@@ -1,0 +1,25 @@
+{
+  "name": "msgr-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Linked-device Messenger desktop app",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "dist/main/main.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/copy-ui.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "node --check scripts/copy-ui.mjs && node --check test/security.test.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "start": "npm run build && electron ."
+  },
+  "devDependencies": {
+    "electron": "45.0.0",
+    "typescript": "7.0.2",
+    "@types/node": "^26.0.0"
+  }
+}

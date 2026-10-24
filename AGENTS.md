@@ -1,0 +1,18 @@
+# Messenger Desktop agent rules
+
+This repository is the linked-device Electron/TypeScript client for macOS, Windows and Linux.
+The product specification is `docs/product/desktop-spec.md`; the MSGR board owns ticket status
+and dependencies. The current app is a development shell. Do not describe planned features as built.
+
+- Keep the renderer sandboxed, context-isolated and without Node or direct filesystem/network access.
+  New capabilities need explicit typed, validated boundaries. Protocol/storage crypto stays native.
+- The phone owns registration, device-link authorization and backup recovery keys. Desktop never
+  registers an account or creates, holds or restores a recovery key.
+- Preserve end-to-end encryption, sealed-delivery requirements, encrypted managed storage and
+  private diagnostics from the first affected feature. Do not log content, names, keys, SDP or ICE.
+- Use the board's shared design exports and tokens; do not invent missing artboards or token values.
+- Install dependencies with `npm ci --ignore-scripts`. Download the pinned Electron runtime explicitly
+  with `node node_modules/electron/install.js` when a local UI launch is needed.
+- Run `npm run check` for changes. Prove behavior through production paths and controlled failures;
+  unavailable OS/device/signing evidence remains incomplete.
+- Gantry owns generated `.claude/` artifacts. Change their canonical generator/input and regenerate.

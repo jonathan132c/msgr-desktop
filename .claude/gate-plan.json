@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "phases": [
+    {
+      "name": "install",
+      "kind": "setup",
+      "argv": [
+        "npm",
+        "ci",
+        "--ignore-scripts"
+      ],
+      "cwd": "."
+    },
+    {
+      "name": "gate",
+      "kind": "test",
+      "argv": [
+        "npm",
+        "run",
+        "check"
+      ],
+      "cwd": "."
+    }
+  ]
+}
