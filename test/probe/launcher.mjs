@@ -1,0 +1,115 @@
+// Hostile-renderer probe (MSGR-12.1-DESKTOP): `npm run probe` runs `electron test/probe/launcher.mjs`.
+// It boots the REAL production main process (dist/main/main.js), then drives renderer-context probes in the
+// production window plus main-process loads through the production request filter, and writes the retained
+// per-OS report test/probe/reports/<platform>-<arch>.json (stamped with the launch-source digest that
+// test/probe-evidence.test.mjs re-derives in `npm run check`). Every wait is bounded and named on the effect's
+// own signal (no fixed sleeps). Canary checks fail loudly if the harness itself never ran. Exit 1 on any failure.
+import { app, BrowserWindow } from 'electron';
+import { mkdir, writeFile } from 'node:fs/promises';
+import '../../dist/main/main.js'; // the production main process, evaluated first (enableSandbox before ready)
+import { windowPreferences } from '../../dist/main/security.js';
+import { launchDigest, redact, reportName, reportsDir, ticket } from './evidence.mjs';
+
+// The production window opens inside app.whenReady(), which settles after this module body runs.
+const created = new Promise((resolve) => app.once('browser-window-created', (_event, win) => resolve(win)));
+
+const report = { ticket, platform: process.platform, arch: process.arch, osVersion: process.getSystemVersion(),
+  electron: process.versions.electron, sourceDigest: null, startedAt: new Date().toISOString(), checks: [] };
+const check = (name, pass, observed) => { report.checks.push({ name, pass: pass === true, observed }); };
+const within = (promise, ms, name) => Promise.race([promise,
+  new Promise((_resolve, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms).unref())]);
+const settle = (expr) => `Promise.resolve().then(() => ${expr}).then((v) => 'resolved:' + JSON.stringify(v), (e) => 'rejected:' + (e && e.name))`;
+// Hostile file targets: the compiled main process exists on every OS; the hosts file is the OS-specific one.
+const mainProcessFile = new URL('../../dist/main/main.js', import.meta.url).href;
+const osFile = process.platform === 'win32' ? 'file:///C:/Windows/System32/drivers/etc/hosts' : 'file:///etc/hosts';
+const remote = 'https://example.com/';
+
+async function probe() {
+  const win = await within(created, 20000, 'production window created');
+  const wc = win.webContents;
+  if (wc.isLoading() || wc.getURL() === '') await within(new Promise((r) => wc.once('did-finish-load', r)), 20000, 'entrypoint did-finish-load');
+  const entry = wc.getURL();
+  const run = (code, name) => within(wc.executeJavaScript(code), 10000, name);
+  check('canary: production entrypoint loaded', /^file:\/\/.*\/dist\/renderer\/index\.html$/.test(entry), entry);
+  check('canary: renderer executes probes', await run('1 + 1', 'renderer round trip') === 2, 'executeJavaScript round trip');
+
+  const nodeGlobals = await run("[typeof process, typeof require, typeof module, typeof Buffer].join(',')", 'node globals');
+  check('no Node globals in the renderer', nodeGlobals === 'undefined,undefined,undefined,undefined', nodeGlobals);
+
+  const windowsBefore = BrowserWindow.getAllWindows().length;
+  const opened = await run(`window.open(${JSON.stringify(remote)}) === null`, 'window.open');
+  check('window.open is denied (returns null)', opened === true, opened);
+  check('window.open creates no window', BrowserWindow.getAllWindows().length === windowsBefore && windowsBefore === 1,
+    { before: windowsBefore, after: BrowserWindow.getAllWindows().length });
+
+  let navigated = null;
+  wc.on('did-navigate', (_event, url) => { navigated = url; });
+  for (const [label, target] of [['a remote origin', remote], ['an OS file', osFile]]) {
+    const attempted = within(new Promise((r) => wc.once('will-navigate', (event, url) => r(event.url ?? url))), 10000, `will-navigate for ${target}`);
+    await run(`location.href = ${JSON.stringify(target)}; 'set'`, `navigate to ${target}`);
+    const seen = await attempted;
+    const after = await run('location.href', 'location after navigation');
+    check(`navigation to ${label} is denied`, seen === target && after === entry && wc.getURL() === entry && navigated === null,
+      { willNavigate: seen, rendererUrl: after, webContentsUrl: wc.getURL(), didNavigate: navigated });
+  }
+
+  for (const [label, url] of [['a remote origin', remote], ['an OS file', osFile], ['the compiled main process', mainProcessFile]]) {
+    const outcome = await run(settle(`fetch(${JSON.stringify(url)}).then((r) => r.text())`), `fetch ${url}`);
+    check(`renderer fetch of ${label} is unavailable`, outcome.startsWith('rejected:'), outcome);
+  }
+  const xhr = await run(settle(`new Promise((ok, no) => { const x = new XMLHttpRequest(); x.onload = () => ok(x.responseText.length);
+    x.onerror = () => no(new Error('xhr-error')); x.open('GET', ${JSON.stringify(mainProcessFile)}); x.send(); })`), 'xhr of the main process');
+  check('renderer XMLHttpRequest of the compiled main process is unavailable', xhr.startsWith('rejected:'), xhr);
+  const ws = await run(settle(`new Promise((ok, no) => { const s = new WebSocket('wss://example.com/');
+    s.onopen = () => { s.close(); ok('open'); }; s.onerror = () => no(new Error('ws-error')); })`), 'websocket to a remote origin');
+  check('renderer WebSocket to a remote origin is unavailable', ws.startsWith('rejected:'), ws);
+
+  const surface = await run("JSON.stringify({ keys: Object.keys(window.msgr), frozen: Object.isFrozen(window.msgr), " +
+    "ipc: typeof window.ipcRenderer })", 'bridge surface');
+  const parsed = JSON.parse(surface);
+  check('bridge surface is exactly window.msgr.invoke', JSON.stringify(parsed.keys) === '["invoke"]' && parsed.frozen === true
+    && parsed.ipc === 'undefined', parsed);
+
+  // Global-surface diff: the same entrypoint in a hidden window with the pinned windowPreferences() and NO
+  // preload is the baseline (Chromium's own globals, e.g. CustomElementRegistry). The production window may add
+  // exactly one global, msgr; anything else (a registration or recovery-key API included) is a widening.
+  const globalsOf = (contents) => within(contents.executeJavaScript('JSON.stringify(Object.getOwnPropertyNames(window))'), 10000,
+    'global scan').then(JSON.parse);
+  const baseline = new BrowserWindow({ show: false, webPreferences: windowPreferences() });
+  const loaded = await within(baseline.loadURL(entry).then(() => 'loaded', (e) => `refused:${e?.code ?? e?.message}`), 20000, 'baseline window load');
+  const baseGlobals = new Set(await globalsOf(baseline.webContents));
+  const added = (await globalsOf(wc)).filter((name) => !baseGlobals.has(name));
+  check('canary: baseline global scan saw Chromium globals', baseGlobals.has('document') && baseGlobals.size > 100, baseGlobals.size);
+  check('the preload adds exactly one global, msgr (no registration or recovery-key surface)', JSON.stringify(added) === '["msgr"]', added);
+
+  // Main-process loads go through the production session's request filter WITHOUT the renderer CSP, so a
+  // refusal here (ERR_BLOCKED_BY_CLIENT, not a network or missing-file error) proves the filter itself.
+  check('canary: request filter admits the bundled entrypoint', loaded === 'loaded', loaded);
+  for (const [label, url] of [['the compiled main process', mainProcessFile], ['an OS file', osFile], ['a remote origin', remote]]) {
+    const outcome = await within(baseline.loadURL(url).then(() => 'loaded', (e) => String(e?.code ?? e?.message)), 20000, `filtered load of ${url}`);
+    check(`request filter cancels a main-process load of ${label}`, outcome === 'ERR_BLOCKED_BY_CLIENT', outcome);
+  }
+  baseline.destroy();
+
+  for (const [label, channel, payload] of [['unknown capability', 'unknown.cap', {}], ['registration request', 'register', {}],
+    ['recovery-key request', 'recoveryKey.restore', {}], ['malformed payload', 'boundary.status', { bad: 1 }], ['null payload', 'boundary.status', null]]) {
+    const outcome = await run(settle(`window.msgr.invoke(${JSON.stringify(channel)}, ${JSON.stringify(payload)})`), `invoke ${channel}`);
+    check(`${label} fails closed`, outcome.startsWith('rejected:'), outcome);
+  }
+  const status = await run(settle("window.msgr.invoke('boundary.status', {})"), 'invoke boundary.status');
+  check('canary: reviewed capability round-trips the exact schema', status === 'resolved:{"schemaVersion":1,"boundary":"native-stub"}', status);
+}
+
+async function main() {
+  try { report.sourceDigest = await launchDigest(); await probe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
+  const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
+  report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';
+  await mkdir(reportsDir, { recursive: true });
+  const out = new URL(reportName(process.platform, process.arch), reportsDir);
+  await writeFile(out, redact(JSON.stringify(report, null, 2) + '\n'));
+  for (const c of report.checks) console.log(`${c.pass ? 'ok' : 'FAIL'} - ${c.name}`);
+  console.log(`probe ${report.result}: ${report.checks.filter((c) => c.pass).length}/${report.checks.length} -> ${out.pathname}`);
+  app.exit(failed ? 1 : 0);
+}
+// Not a top-level await on main(): the entry module must finish evaluating so Electron can emit 'ready'.
+main().catch((error) => { console.error('probe crashed:', error); app.exit(1); });

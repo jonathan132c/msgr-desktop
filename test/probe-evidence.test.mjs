@@ -1,0 +1,46 @@
+// Gate side of the launch evidence (MSGR-12.1-DESKTOP): `npm run check` cannot boot Electron (installs use
+// --ignore-scripts, so no runtime is downloaded), so it verifies the RETAINED per-OS reports `npm run probe`
+// wrote instead. A report counts only if it passed every required check AND its source digest matches the code
+// being gated: change any launch source without re-running the probe and this suite goes red.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { launchDigest, osFloors, redact, reportName, reportsDir, repoRoot, requiredChecks, ticket } from './probe/evidence.mjs';
+
+const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
+const names = (await readdir(reportsDir)).filter((name) => name.endsWith('.json')).sort();
+const reports = await Promise.all(names.map(async (name) => ({ name, report: JSON.parse(await readFile(new URL(name, reportsDir), 'utf8')) })));
+const digest = await launchDigest();
+
+test('at least one retained launch report exists', () => {
+  assert.ok(reports.length > 0, 'no report under test/probe/reports/: run `npm run probe` on an OS floor host');
+});
+for (const { name, report } of reports) {
+  test(`${name}: a passing launch of the pinned Electron for this ticket on the named host`, () => {
+    assert.equal(report.ticket, ticket); assert.equal(name, reportName(report.platform, report.arch));
+    assert.equal(report.electron, pkg.devDependencies.electron); assert.equal(typeof report.osVersion, 'string');
+    assert.equal(report.result, 'pass');
+  });
+  test(`${name}: every required hostile-renderer and request-filter check ran and passed`, () => {
+    assert.deepEqual(report.checks.map((c) => c.name), [...requiredChecks]);
+    assert.deepEqual(report.checks.filter((c) => c.pass !== true).map((c) => c.name), []);
+  });
+  test(`${name}: the main-process request filter itself refused every out-of-bundle load`, () => {
+    const filtered = report.checks.filter((c) => c.name.startsWith('request filter cancels'));
+    assert.equal(filtered.length, 3);
+    for (const c of filtered) assert.equal(c.observed, 'ERR_BLOCKED_BY_CLIENT', c.name);
+  });
+  test(`${name}: the report proves the current launch sources (re-run \`npm run probe\` after changing them)`, () => {
+    assert.equal(report.sourceDigest, digest);
+  });
+  test(`${name}: the report carries no host-absolute path`, async () => {
+    const text = await readFile(new URL(name, reportsDir), 'utf8');
+    assert.equal(redact(text), text); assert.doesNotMatch(text, /\/Users\/|\/home\/|[A-Za-z]:[\\/]+Users[\\/]/);
+  });
+}
+// Per-OS floors: a floor without a retained report is INCOMPLETE evidence, reported as a todo, never as passed.
+for (const { floor, reports: wanted } of osFloors) {
+  const present = wanted.filter((name) => names.includes(name));
+  const todo = present.length === 0 ? `no retained launch report for ${floor} (${wanted.join(' or ')}): evidence incomplete` : false;
+  test(`OS floor ${floor} has retained launch evidence`, { todo }, () => { assert.ok(present.length > 0); });
+}
