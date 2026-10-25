@@ -18,9 +18,10 @@ export const osFloors = Object.freeze([
   { floor: 'Debian/Ubuntu x64', reports: ['linux-x64.json'] },
 ]);
 
-export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/main.ts',
-  'src/main/native-boundary.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
-  'src/renderer/shell.css', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs']);
+// The encrypted device store (MSGR-12.4-DESKTOP) opens at launch, so its sources and the probe's byte scanner count too.
+export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/device-store.ts', 'src/main/main.ts',
+  'src/main/native-boundary.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
+  'src/renderer/shell.css', 'test/fixtures/fake-secret-store.mjs', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -58,6 +59,13 @@ export const requiredChecks = Object.freeze([
   'malformed payload fails closed',
   'null payload fails closed',
   'canary: reviewed capability round-trips the exact schema',
+  // MSGR-12.4-DESKTOP: the encrypted device store through the production main process and the REAL OS secret store.
+  'store: production open through the OS secret store succeeds',
+  'store: reopening through the production path restores seeded protocol/session/profile state and attachment',
+  'canary: the byte scan finds planted fixture plaintext and key material',
+  'store: userData and crash-path scan finds no fixture plaintext or key material',
+  'store: an unavailable OS secret store (injected) fails closed and writes no fallback file',
+  'store: no recovery-key or registration surface on the store modules',
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

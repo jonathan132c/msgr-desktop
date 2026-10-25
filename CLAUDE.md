@@ -2,7 +2,7 @@
 
 # msgr-desktop
 
-Messenger Desktop: an Electron/TypeScript linked-device client for macOS 13+, Windows 10/11 and Linux. It is currently a sandboxed, local-only shell window with a hardened main process; the renderer has no Node, network or file authority, and its only privileged surface is one reviewed, typed IPC capability (MSGR-12.1-DESKTOP). Linking, encrypted storage, messaging and calls are specified on the MSGR board but not yet built.
+Messenger Desktop: an Electron/TypeScript linked-device client for macOS 13+, Windows 10/11 and Linux. It is currently a sandboxed, local-only shell window with a hardened main process; the renderer has no Node, network or file authority, and its only privileged surface is one reviewed, typed IPC capability (MSGR-12.1-DESKTOP). The main process holds an encrypted device store whose key is wrapped by the OS secret store (MSGR-12.4-DESKTOP). Linking, messaging and calls are specified on the MSGR board but not yet built.
 
 ## Project Layout
 ```
@@ -11,6 +11,8 @@ msgr-desktop/
     main.ts            app entry: enableSandbox, BrowserWindow (+ preload), deny-all permission/window-open/navigation, renderer-directory-only file: request filter, ipcMain.handle per registry channel
     security.ts        shared security kernel: windowPreferences(), mayNavigate(), mayRequest(), windowOpenAction(), permissionDecision(), the capability registry, validateCapabilityRequest() and dispatchCapability(); the most-central file
     native-boundary.ts native protocol/storage boundary seam: one handler per capability; key-free stub until the native module lands
+    device-store.ts    encrypted device store (MSGR-12.4-DESKTOP): openDeviceStore() -> typed fail-closed result; AES-256-GCM namespace records + attachments; main-process only, no renderer capability
+    secret-store.ts    OS secret store seam: electronSecretStore(safeStorage) wraps the database key (Keychain/DPAPI/Secret Service); Linux basic_text refused
   src/preload/preload.cjs  sandboxed CommonJS preload: frozen window.msgr.invoke over the registry channel list only
   src/renderer/        static renderer shell copied as-is to dist/renderer (no JS)
     index.html         placeholder "Link desktop to phone" page with a strict CSP meta tag
@@ -20,9 +22,10 @@ msgr-desktop/
     security.test.mjs  pins sandbox webPreferences, exact-entrypoint navigation, request filter, window-open and permission denial
     capabilities.test.mjs / boundary.test.mjs  pin the registry, fail-closed validation/dispatch and the preload channel sync
     architecture-record.test.mjs  pins docs/adr/0001-electron-architecture.md; lint-coverage.test.mjs pins the lint file list
+    device-store.test.mjs / secret-store.test.mjs  the encrypted store's restore, byte-scan and fail-closed contract; fixtures/fake-secret-store.mjs holds the controlled secret-store fakes and the byte scanner
     probe/launcher.mjs `npm run probe`: hostile-renderer + request-filter probes against the production main process (needs Electron); writes the retained probe/reports/<platform>-<arch>.json
     probe/evidence.mjs shared launch-evidence contract (required checks, launch-source digest); probe-evidence.test.mjs gates the retained reports in check, so a launch-source change needs a fresh probe run
-  docs/adr/            architecture decision records (0001: Electron architecture, MSGR-10.1-XREPO decision)
+  docs/adr/            architecture decision records (0001: Electron architecture, MSGR-10.1-XREPO decision; 0002: encrypted device store)
   docs/product/        desktop-spec.md, desktop-coverage.md, epic-12..16.md: the MSGR desktop spec and epic drafts
   docs/signal-blueprint.md  architecture blueprint reference
   dist/                build output (gitignored; main.js is package.json "main")

@@ -1,0 +1,153 @@
+// MSGR-12.4-DESKTOP: the encrypted device store, exercised through the production open path (openDeviceStore in
+// dist/main/device-store.js, the module main.ts wires at app.whenReady) with controlled OS-secret-store fixtures.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as deviceStoreModule from '../dist/main/device-store.js';
+import { electronSecretStore } from '../dist/main/secret-store.js';
+import { fakeSafeStorage, fakeSecretStore, filesUnder, scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
+
+const { openDeviceStore, storeDirName } = deviceStoreModule;
+const scratch = async (t) => { const dir = await mkdtemp(join(tmpdir(), 'msgr-store-')); t.after(() => rm(dir, { recursive: true, force: true })); return dir; };
+// A linked-device fixture: one canary per namespace, plus an attachment carrying its own canary bytes.
+const fixture = () => ({
+  protocol: ['identity', { identityKeyPair: 'CANARY-protocol-identity-7f3a', registrationId: 4242 }],
+  session: ['peer-1.1', { record: 'CANARY-session-ratchet-91bc', counter: 7 }],
+  profile: ['self', { displayName: 'CANARY-profile-Ada-Lovelace', avatar: null }],
+});
+const attachment = Buffer.from('CANARY-attachment-bytes-5d2e'.repeat(64));
+const canaries = ['CANARY-protocol-identity-7f3a', 'CANARY-session-ratchet-91bc', 'CANARY-profile-Ada-Lovelace', 'CANARY-attachment-bytes-5d2e', 'CANARY'];
+async function seeded(t) {
+  const dataDir = await scratch(t), { store: secretStore, spy } = fakeSecretStore();
+  const opened = await openDeviceStore(dataDir, secretStore);
+  assert.equal(opened.ok, true);
+  for (const [ns, [id, value]] of Object.entries(fixture())) await opened.store.put(ns, id, value);
+  await opened.store.putAttachment('att-1', attachment);
+  opened.store.close();
+  return { dataDir, secretStore, spy };
+}
+const keyNeedles = (spy) => spy.wrappedKeys.flatMap((k) => [k, k.toString('hex'), k.toString('base64')]);
+
+test('canary: the byte scanner finds planted plaintext and key material (the absence checks are not vacuous)', async (t) => {
+  const dir = await scratch(t), key = Buffer.from('00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', 'hex');
+  await writeFile(join(dir, 'journal.tmp'), Buffer.concat([Buffer.from('x CANARY-session-ratchet-91bc y'), key]));
+  const found = await scanForSecrets(dir, ['CANARY-session-ratchet-91bc', key]);
+  assert.equal(found.length, 2);
+});
+test('the module exposes only the open path and namespace list (no recovery-key or registration surface)', () => {
+  assert.deepEqual(Object.keys(deviceStoreModule).sort(), ['namespaces', 'openDeviceStore', 'storeDirName']);
+  assert.deepEqual([...deviceStoreModule.namespaces], ['protocol', 'session', 'profile']);
+});
+test('restart restores the linked-device protocol/session/profile state and attachment from encrypted storage', async (t) => {
+  const { dataDir, secretStore } = await seeded(t);
+  const reopened = await openDeviceStore(dataDir, secretStore);
+  assert.equal(reopened.ok, true);
+  for (const [ns, [id, value]] of Object.entries(fixture())) assert.deepEqual(reopened.store.get(ns, id), value, ns);
+  assert.deepEqual(await reopened.store.getAttachment('att-1'), attachment);
+  assert.equal(reopened.store.get('session', 'unknown-peer'), undefined);
+  assert.equal(await reopened.store.getAttachment('unknown'), undefined);
+});
+test('scanning the database, journals and attachment files reveals no fixture plaintext or key material', async (t) => {
+  const { dataDir, spy } = await seeded(t);
+  assert.equal(spy.wrappedKeys.length, 1, 'exactly one database key was generated and wrapped');
+  const files = await filesUnder(dataDir);
+  assert.ok(files.length >= 5, 'the scan saw the key blob, three namespace files and the attachment');
+  assert.deepEqual(await scanForSecrets(dataDir, [...canaries, ...keyNeedles(spy), 'att-1', 'peer-1.1', 'identityKeyPair']), []);
+  assert.deepEqual(files.filter((f) => f.path.endsWith('.tmp')), [], 'no write-ahead/temp residue after completed writes');
+});
+test('a crash-interrupted write leaves only ciphertext, and the next open cleans it up', async (t) => {
+  const { dataDir, secretStore, spy } = await seeded(t);
+  const before = await filesUnder(join(dataDir, storeDirName));
+  const sample = before.find((f) => f.path.endsWith('session.rec'));
+  const stale = join(dataDir, storeDirName, 'session.rec.deadbeef.tmp');
+  await writeFile(stale, sample.bytes);
+  assert.deepEqual(await scanForSecrets(dataDir, [...canaries, ...keyNeedles(spy)]), []);
+  const reopened = await openDeviceStore(dataDir, secretStore);
+  assert.equal(reopened.ok, true);
+  assert.deepEqual((await readdir(join(dataDir, storeDirName))).filter((n) => n.endsWith('.tmp')), []);
+});
+test('records are bound to their namespace: a swapped file is refused, not decrypted', async (t) => {
+  const { dataDir, secretStore } = await seeded(t);
+  const dir = join(dataDir, storeDirName);
+  await writeFile(join(dir, 'profile.rec'), await readFile(join(dir, 'session.rec')));
+  assert.deepEqual(await openDeviceStore(dataDir, secretStore), { ok: false, reason: 'store-unreadable', recoverable: false });
+});
+
+/**
+ * The fail-closed contract: a typed recoverable result, no file or byte written (so no plaintext or file-key
+ * fallback), no new database key generated, and the SAME open succeeding once the secret store is usable again
+ * (recoverability is the retry succeeding, not a flag).
+ */
+async function assertFailsClosed(dataDir, secretStore, spy, { reason, heal }) {
+  const before = await snapshotTree(dataDir), listing = (await readdir(dataDir, { recursive: true })).sort(), wraps = spy.wrapCalls;
+  assert.deepEqual(await openDeviceStore(dataDir, secretStore), { ok: false, reason, recoverable: true });
+  assert.deepEqual((await readdir(dataDir, { recursive: true })).sort(), listing, 'no file or directory was created');
+  assert.deepEqual(await snapshotTree(dataDir), before, 'no byte changed: no plaintext or file-key fallback');
+  assert.equal(spy.wrapCalls, wraps, 'no new database key was generated or wrapped');
+  heal();
+  const retried = await openDeviceStore(dataDir, secretStore);
+  assert.equal(retried.ok, true, 'the same open succeeds once the secret store is usable again');
+  return retried.store;
+}
+for (const [state, reason] of [['missing', 'secret-store-missing'], ['locked', 'secret-store-locked'], ['unavailable', 'secret-store-unavailable']]) {
+  test(`state=${state}: the OS secret store fails closed on a fresh install: recoverable, nothing written`, async (t) => {
+    const dataDir = await scratch(t), { store, spy } = fakeSecretStore(state);
+    await assertFailsClosed(dataDir, store, spy, { reason, heal: () => { spy.availability = 'available'; } });
+  });
+  test(`state=${state}: the OS secret store fails closed on an existing linked store: recoverable, nothing written, state intact`, async (t) => {
+    const { dataDir, secretStore, spy } = await seeded(t);
+    spy.availability = state;
+    const store = await assertFailsClosed(dataDir, secretStore, spy, { reason, heal: () => { spy.availability = 'available'; } });
+    assert.deepEqual(store.get('profile', 'self'), fixture().profile[1]);
+  });
+}
+test('a keychain that refuses to unwrap the stored key fails closed as locked (decrypt failure, distinct from a lost blob)', async (t) => {
+  const { dataDir, secretStore, spy } = await seeded(t);
+  spy.lockedUnwrap = true;
+  const store = await assertFailsClosed(dataDir, secretStore, spy, { reason: 'secret-store-locked', heal: () => { spy.lockedUnwrap = false; } });
+  assert.deepEqual(store.get('session', 'peer-1.1'), fixture().session[1]);
+});
+test('a secret store that refuses to wrap a new key on a fresh install fails closed and writes nothing', async (t) => {
+  const dataDir = await scratch(t), { store, spy } = fakeSecretStore();
+  spy.refuseWrap = true;
+  assert.deepEqual(await openDeviceStore(dataDir, store), { ok: false, reason: 'secret-store-locked', recoverable: true });
+  assert.deepEqual(await readdir(dataDir), []); assert.deepEqual(spy.wrappedKeys, []);
+  spy.refuseWrap = false;
+  assert.equal((await openDeviceStore(dataDir, store)).ok, true);
+});
+test('Linux basic_text through the production adapter fails closed: no file-key fallback is created', async (t) => {
+  const dataDir = await scratch(t), safe = fakeSafeStorage({ backend: 'basic_text' });
+  assert.deepEqual(await openDeviceStore(dataDir, electronSecretStore(safe, 'linux')),
+    { ok: false, reason: 'secret-store-unavailable', recoverable: true });
+  assert.deepEqual(await readdir(dataDir), []); assert.equal(safe.calls.encrypt, 0);
+  const real = await openDeviceStore(dataDir, electronSecretStore(fakeSafeStorage({ backend: 'gnome_libsecret' }), 'linux'));
+  assert.equal(real.ok, true);
+});
+test('a lost key blob with existing encrypted data fails closed: no new key replaces it and nothing is written', async (t) => {
+  const { dataDir, secretStore, spy } = await seeded(t);
+  await rm(join(dataDir, storeDirName, 'key.wrapped'));
+  const before = await snapshotTree(dataDir);
+  assert.deepEqual(await openDeviceStore(dataDir, secretStore), { ok: false, reason: 'key-blob-missing', recoverable: true });
+  assert.deepEqual(await snapshotTree(dataDir), before);
+  assert.equal(spy.wrapCalls, 1, 'only the original key was ever wrapped');
+});
+test('opening, writing and failing log nothing', async (t) => {
+  const logged = [];
+  for (const method of ['log', 'info', 'warn', 'error', 'debug', 'trace']) t.mock.method(console, method, (...args) => logged.push(args));
+  const { dataDir, secretStore, spy } = await seeded(t);
+  spy.lockedUnwrap = true; await openDeviceStore(dataDir, secretStore);
+  spy.lockedUnwrap = false; const reopened = await openDeviceStore(dataDir, secretStore);
+  await assert.rejects(reopened.store.put('contacts', 'x', {}), (error) => error.message === 'device store refused');
+  reopened.store.close();
+  assert.throws(() => reopened.store.get('profile', 'self'), (error) => error.message === 'device store refused');
+  assert.deepEqual(logged, []);
+});
+test('an unlinked installation persists no recovery key and the store code reaches no network', async () => {
+  const sources = await Promise.all(['device-store.js', 'secret-store.js'].map((f) => readFile(new URL(`../dist/main/${f}`, import.meta.url), 'utf8')));
+  const recovery = /recovery|backup[-_ ]?key|regist/i, network = /node:(https?|net|tls|dgram|http2)\b|from ['"]electron['"]|\bnet\.request\b|https?:\/\//;
+  assert.match('const recoveryKey = 1', recovery, 'canary: the recovery scan flags a recovery-key surface');
+  assert.match("import https from 'node:https'", network, 'canary: the network scan flags an https import');
+  for (const source of sources) { assert.doesNotMatch(source, recovery); assert.doesNotMatch(source, network); }
+});

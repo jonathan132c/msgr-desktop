@@ -1,6 +1,8 @@
-import { app, BrowserWindow, ipcMain, session } from 'electron';
+import { app, BrowserWindow, ipcMain, safeStorage, session } from 'electron';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openDeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { nativeBoundary } from './native-boundary.js';
+import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences } from './security.js';
 
@@ -14,6 +16,16 @@ const preload = fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)
 for (const channel of Object.keys(capabilities)) {
   ipcMain.handle(channel, (event, payload: unknown) => dispatchCapability(nativeBoundary,
     { senderUrl: event.senderFrame?.url ?? '', entrypoint, channel, payload }));
+}
+// The encrypted device store (MSGR-12.4-DESKTOP) is main-process only: no renderer capability reaches it. Its key is
+// wrapped by the OS secret store; a failed open is a closed, recoverable state (the window still opens, nothing falls
+// back to plaintext or a file key) and the next deviceStore() call retries the open.
+let deviceStoreOpen: Promise<DeviceStoreOpenResult> | null = null;
+export function deviceStore(): Promise<DeviceStoreOpenResult> {
+  const previous = deviceStoreOpen ?? Promise.resolve(null);
+  deviceStoreOpen = previous.then((result) => result?.ok ? result
+    : openDeviceStore(app.getPath('userData'), electronSecretStore(safeStorage)));
+  return deviceStoreOpen;
 }
 function openWindow(): void {
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
@@ -30,7 +42,9 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
+  void deviceStore();
   openWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) openWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('will-quit', () => { void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc && node scripts/copy-ui.mjs",
     "typecheck": "tsc --noEmit",
-    "lint": "node --check scripts/copy-ui.mjs && node --check src/preload/preload.cjs && node --check test/security.test.mjs && node --check test/capabilities.test.mjs && node --check test/boundary.test.mjs && node --check test/architecture-record.test.mjs && node --check test/lint-coverage.test.mjs && node --check test/probe-evidence.test.mjs && node --check test/probe/evidence.mjs && node --check test/probe/launcher.mjs",
+    "lint": "node --check scripts/copy-ui.mjs && node --check src/preload/preload.cjs && node --check test/security.test.mjs && node --check test/capabilities.test.mjs && node --check test/boundary.test.mjs && node --check test/architecture-record.test.mjs && node --check test/lint-coverage.test.mjs && node --check test/probe-evidence.test.mjs && node --check test/device-store.test.mjs && node --check test/secret-store.test.mjs && node --check test/fixtures/fake-secret-store.mjs && node --check test/probe/evidence.mjs && node --check test/probe/launcher.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
     "check": "npm run typecheck && npm run lint && npm test",
     "start": "npm run build && electron .",
