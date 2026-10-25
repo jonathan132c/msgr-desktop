@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Multi-chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+.theme-root{--bg:#0F1315;--bg-deep:#0A0D0E;--surface:#171C1F;--surface-2:#131719;--raised:#1F262A;--line:#2A3338;--line-strong:#4A565B;--text:#EEF1EC;--muted:#9BA7A6;--accent:#C8F169;--on-accent:#111A00;--accent-soft:#1F2A14;--on-accent-muted:#2E3D0A;--accent-hover:#E2FAA8;--warn:#FFB199;--on-warn:#2A120A;--warn-soft:#3A1F18;--warn-tint:#2A1A14;--tint-green:#2B3A1C;--tint-orange:#3A2A1C;--tint-blue:#1C2F3A;--tint-purple:#2E1F3A;--ink-blue:#9BD3F5;--ink-purple:#D8B4F5;color-scheme:dark}
+.theme-root[data-theme="light"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--on-accent-muted:#DDE8C6;--accent-hover:#344B00;--warn:#B93A10;--on-warn:#FFFFFF;--warn-soft:#FCE4DA;--warn-tint:#FDEBE3;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}
+@media (prefers-color-scheme: light){.theme-root[data-theme="system"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--on-accent-muted:#DDE8C6;--accent-hover:#344B00;--warn:#B93A10;--on-warn:#FFFFFF;--warn-soft:#FCE4DA;--warn-tint:#FDEBE3;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}}
+a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
+.typing-text{background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 35%,var(--text) 50%,var(--muted) 65%,var(--muted) 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:typing-shimmer 1.8s linear infinite}
+.typing-dot{width:4px;height:4px;border-radius:2px;background:var(--muted);animation:typing-bounce 1.2s ease-in-out infinite}
+.typing-dot:nth-child(2){animation-delay:.15s}
+.typing-dot:nth-child(3){animation-delay:.3s}
+@keyframes typing-shimmer{from{background-position:100% 0}to{background-position:-50% 0}}
+@keyframes typing-bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+@media (prefers-reduced-motion: reduce){.typing-text{animation:none;color:var(--muted);background:none}.typing-dot{animation:none;opacity:.8}}
+</style>
+</helmet>
+<div class="theme-root" data-theme="{{theme}}" style="min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--text); font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; display: flex; flex-wrap: wrap">
+
+<nav aria-label="App" style="flex: 0 0 72px; box-sizing: border-box; padding: 20px 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 8px">
+<a href="Desktop.dc.html" aria-label="Chats" aria-current="page" style="width: 48px; height: 48px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg></a>
+<a href="DesktopCall.dc.html" aria-label="Calls" style="width: 48px; height: 48px; border-radius: 16px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></a>
+<button aria-label="{{themeToggleLabel}}" onClick="{{toggleTheme}}" style="margin-top: auto; width: 48px; height: 48px; border: 0; border-radius: 16px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center">
+<sc-if value="{{isLight}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></sc-if>
+<sc-if value="{{isDarkNow}}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></sc-if>
+</button>
+<a href="DesktopSettings.dc.html" aria-label="Settings" style="width: 48px; height: 48px; border-radius: 16px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></a>
+</nav>
+
+<aside style="flex: 0 1 320px; min-width: 260px; max-width: 100%; box-sizing: border-box; border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 8px">
+<h1 style="flex: 1; margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 28px; letter-spacing: -0.5px">Chats</h1>
+<button aria-pressed="{{multiPressed}}" aria-label="Multi-chat" title="Multi-chat: open up to 3 chats side by side" onClick="{{toggleMulti}}" style="height: 44px; padding: 0 12px; border: {{multiBorder}}; border-radius: 15px; background: {{multiBg}}; color: {{multiInk}}; font: inherit; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/></svg>Multi</button>
+<button aria-label="New message" style="width: 44px; height: 44px; border: 0; border-radius: 15px; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/></svg></button>
+</div>
+<label style="display: flex; align-items: center; gap: 10px; height: 44px; margin: 0 8px; padding: 0 12px; border-radius: 14px; background: var(--surface); color: var(--muted)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+<input type="search" placeholder="Search on this device" aria-label="Search on this device" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit">
+</label>
+<sc-if value="{{multi}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0 8px; font-size: 13px; color: var(--muted); line-height: 1.4">{{hint}}</p>
+</sc-if>
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+<div style="position: relative">
+<button aria-current="{{r.current}}" onClick="{{r.open}}" style="width: 100%; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 44px 8px 8px; border: 0; border-radius: 16px; background: {{r.bg}}; box-shadow: {{r.ring}}; color: var(--text); font: inherit; text-align: left">
+<span style="width: 44px; height: 44px; border-radius: 14px; background: {{r.tint}}; color: {{r.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0">{{r.initials}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-weight: 600">{{r.name}}</span><span style="font-size: 13px; color: var(--muted)">{{r.time}}</span></span>
+<span style="color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.preview}}</span>
+</span>
+</button>
+<sc-if value="{{r.showAdd}}" hint-placeholder-val="{{ false }}">
+<button aria-label="Open {{r.name}} in window {{r.next}}" title="Open as window {{r.next}}" onClick="{{r.add}}" style="position: absolute; top: 6px; right: 6px; min-width: 30px; height: 30px; padding: 0 8px; box-sizing: border-box; border: 1px dashed var(--accent); border-radius: 10px; background: var(--surface); color: var(--accent); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 2px">+{{r.next}}</button>
+</sc-if>
+<sc-if value="{{r.showSlot}}" hint-placeholder-val="{{ false }}">
+<span aria-label="Open in window {{r.slot}}" style="position: absolute; top: 6px; right: 6px; min-width: 30px; height: 30px; box-sizing: border-box; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{r.slot}}</span>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</aside>
+
+<main aria-label="Open chats" style="flex: 999 1 560px; min-width: 0; display: grid; grid-template-columns: {{cols}}; gap: 1px; background: var(--line)">
+<sc-for list="{{panes}}" as="p" hint-placeholder-count="2">
+<section aria-label="Window {{p.slot}}: {{p.name}}" onClick="{{p.focus}}" style="min-width: 0; min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; box-shadow: {{p.activeRing}}">
+<header style="display: flex; align-items: center; gap: 10px; padding: 12px 14px 12px 16px; border-bottom: 1px solid var(--line)">
+<span style="width: 40px; height: 40px; border-radius: 13px; background: {{p.tint}}; color: {{p.ink}}; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{p.initials}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.name}}</span>
+<span style="font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.sub}}</span>
+</span>
+<sc-if value="{{p.showSlot}}" hint-placeholder-val="{{ true }}">
+<span title="{{p.slotTitle}}" style="min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box; border-radius: 9px; background: {{p.slotBg}}; color: {{p.slotInk}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; display: flex; align-items: center; justify-content: center">{{p.slot}}</span>
+</sc-if>
+<button aria-label="Call {{p.name}}" style="width: 40px; height: 40px; border: 0; border-radius: 13px; background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></button>
+<sc-if value="{{p.canClose}}" hint-placeholder-val="{{ true }}">
+<button aria-label="Close window {{p.slot}}" onClick="{{p.close}}" style="width: 40px; height: 40px; border: 0; border-radius: 13px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</sc-if>
+</header>
+
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 16px">
+<sc-for list="{{p.messages}}" as="m" hint-placeholder-count="3">
+<sc-if value="{{m.isSystem}}" hint-placeholder-val="{{ false }}"><div style="align-self: center; font-size: 13px; color: var(--muted); text-align: center">{{m.text}}</div></sc-if>
+<sc-if value="{{m.isIn}}" hint-placeholder-val="{{ true }}">
+<div style="align-self: flex-start; max-width: 88%; padding: 10px 14px; border-radius: 6px 20px 20px 20px; background: var(--raised); display: flex; flex-direction: column; gap: 4px">
+<sc-if value="{{m.hasAuthor}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; font-weight: 600; color: {{m.authorInk}}">{{m.author}}</span></sc-if>
+<span>{{m.text}}</span>
+<span style="align-self: flex-end; font-size: 12px; color: var(--muted)">{{m.meta}}</span>
+</div>
+</sc-if>
+<sc-if value="{{m.isOut}}" hint-placeholder-val="{{ false }}">
+<div style="align-self: flex-end; max-width: 88%; padding: 10px 14px; border-radius: 20px 6px 20px 20px; background: var(--accent); color: var(--on-accent); display: flex; flex-direction: column; gap: 4px">
+<span>{{m.text}}</span>
+<span style="align-self: flex-end; font-size: 12px; color: var(--on-accent-muted)">{{m.meta}}</span>
+</div>
+</sc-if>
+</sc-for>
+<sc-if value="{{p.typing}}" hint-placeholder-val="{{ false }}">
+<div role="status" aria-label="{{p.typingWho}} is typing" style="display: flex; align-items: flex-end; gap: 3px; height: 18px; font-size: 13px; color: var(--muted)">
+<span class="typing-text" aria-hidden="true">{{p.typingWho}} is typing</span>
+<span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 3px; padding: 0 0 4px 1px"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></span>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 16px 20px 16px">
+<button aria-label="Add attachment" style="width: 44px; height: 44px; border: 0; border-radius: 15px; background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<label style="flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 15px; background: var(--surface); display: flex; align-items: center"><input type="text" placeholder="Message {{p.name}}" aria-label="Message {{p.name}}" value="{{p.draft}}" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit"></label>
+<button style="height: 44px; padding: 0 16px; border: 0; border-radius: 15px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; flex-shrink: 0">Send</button>
+</div>
+</section>
+</sc-for>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["system","light","dark"],"default":"system"},"maxWindows":{"editor":"int","min":2,"max":4,"default":3},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { multi: true, open: ['tu', 'mo'], active: 'tu', themeOverride: null };
+}
+renderVals() {
+var self = this;
+var s = this.state;
+var max = this.props.maxWindows || 3;
+var mode = s.themeOverride || this.props.theme || 'system';
+var sysLight = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+var effective = mode === 'system' ? (sysLight ? 'light' : 'dark') : mode;
+var C = {
+tu: { name: 'Tenants Union', initials: 'TU', tint: 'var(--tint-orange)', ink: 'var(--warn)', time: '13:44', preview: 'Ines is typing', sub: '248 members · disappears after 4 weeks', typing: 'Ines', draft: '',
+msgs: [['s', 'You added Mara and Jonas'], ['i', '@Rowan can you bring the sign-in sheet?', '13:40', 'Ines Vidal · Treasurer', 'var(--ink-blue)'], ['o', 'Yes, I’ll print twenty copies.', '13:44 · Delivered']] },
+mo: { name: 'Mara Okafor', initials: 'MO', tint: 'var(--tint-green)', ink: 'var(--accent)', time: '14:06', preview: 'Call me when you’re free', sub: 'Verified · disappears after 1 week', typing: '', draft: '',
+msgs: [['i', 'Did the draft agreement come through?', '13:58'], ['o', 'Yes, reading it now. Sending notes tonight.', 'Edited · 14:02 · Read'], ['i', 'Call me when you’re free', '14:06']] },
+ns: { name: 'Note to Self', initials: 'NS', tint: 'var(--raised)', ink: 'var(--text)', time: 'Pinned', preview: 'Boarding pass.pdf', sub: 'Only you · synced to your devices', typing: '', draft: '',
+msgs: [['o', 'Boarding pass.pdf · 212 KB', 'Mon 09:12'], ['o', 'Gate B12, boards 7:40', 'Mon 09:13']] },
+dk: { name: 'Dad', initials: 'DK', tint: 'var(--tint-blue)', ink: 'var(--ink-blue)', time: '11:15', preview: 'Voice message · 0:42', sub: 'Disappearing messages off', typing: '', draft: '',
+msgs: [['i', 'Voice message · 0:42', '11:15'], ['o', 'Will call after work', '11:20 · Read']] },
+fa: { name: 'Family', initials: 'FA', tint: 'var(--tint-purple)', ink: 'var(--ink-purple)', time: 'Yesterday', preview: 'Sofia sent 6 photos', sub: '5 members', typing: '', draft: '',
+msgs: [['i', '6 photos', 'Yesterday 19:02', 'Sofia', 'var(--ink-purple)'], ['i', 'Lovely!', 'Yesterday 19:10', 'Dad', 'var(--ink-blue)']] },
+jr: { name: 'Jonas Reyes', initials: 'JR', tint: 'var(--raised)', ink: 'var(--text)', time: 'Yesterday', preview: 'Missed voice call', sub: 'Disappears after 1 day', typing: '', draft: '',
+msgs: [['s', 'Missed voice call · Yesterday 18:20'], ['i', 'Try me later?', 'Yesterday 18:21']] },
+pl: { name: 'Priya Lal', initials: 'PL', tint: 'var(--raised)', ink: 'var(--text)', time: 'Mon', preview: 'Draft: I can cover Thursday if', sub: 'Disappearing messages off', typing: '', draft: 'I can cover Thursday if',
+msgs: [['i', 'Can anyone cover the Thursday shift?', 'Mon 16:30']] }
+};
+var order = ['tu', 'mo', 'ns', 'dk', 'fa', 'jr', 'pl'];
+var open = s.multi ? s.open : [s.active];
+var full = open.length >= max;
+var next = open.length + 1;
+var replaceActive = function (id) {
+var cur = self.state;
+var o = cur.multi ? cur.open.slice() : [cur.active];
+var at = o.indexOf(id);
+if (at >= 0) { self.setState({ active: id }); return; }
+var i = o.indexOf(cur.active);
+o[i < 0 ? 0 : i] = id;
+self.setState({ open: o, active: id });
+};
+var addWindow = function (id) {
+var cur = self.state;
+if (cur.open.indexOf(id) >= 0 || cur.open.length >= max) return;
+self.setState({ open: cur.open.concat([id]), active: id });
+};
+var rows = order.map(function (id) {
+var c = C[id];
+var slot = open.indexOf(id) + 1;
+var isActive = id === s.active;
+return {
+name: c.name, initials: c.initials, tint: c.tint, ink: c.ink, time: c.time, preview: c.preview,
+current: isActive ? 'true' : 'false',
+bg: isActive ? 'var(--surface)' : (slot ? 'var(--surface-2)' : 'transparent'),
+ring: isActive ? 'inset 0 0 0 2px var(--accent)' : 'none',
+open: function () { replaceActive(id); },
+showAdd: s.multi && !slot && !full,
+next: next,
+add: function () { addWindow(id); },
+showSlot: s.multi && open.length > 1 && slot > 0,
+slot: slot
+};
+});
+var panes = open.map(function (id, i) {
+var c = C[id];
+var isActive = id === s.active;
+return {
+slot: i + 1, name: c.name, initials: c.initials, tint: c.tint, ink: c.ink, sub: c.sub,
+typing: !!c.typing, typingWho: c.typing, draft: c.draft,
+showSlot: open.length > 1,
+slotBg: isActive ? 'var(--accent)' : 'var(--raised)', slotInk: isActive ? 'var(--on-accent)' : 'var(--muted)',
+slotTitle: isActive ? 'Active window: clicking a chat on the left replaces this one' : 'Window ' + (i + 1),
+activeRing: isActive && open.length > 1 ? 'inset 0 3px 0 var(--accent)' : 'none',
+canClose: open.length > 1,
+focus: function () { if (self.state.active !== id) self.setState({ active: id }); },
+close: function (e) {
+if (e && e.stopPropagation) e.stopPropagation();
+var o = self.state.open.filter(function (x) { return x !== id; });
+self.setState({ open: o, active: self.state.active === id ? o[Math.max(0, i - 1)] : self.state.active });
+},
+messages: c.msgs.map(function (m) {
+return { isSystem: m[0] === 's', isIn: m[0] === 'i', isOut: m[0] === 'o', text: m[1], meta: m[2] || '', hasAuthor: !!m[3], author: m[3] || '', authorInk: m[4] || 'var(--muted)' };
+})
+};
+});
+var hint = full ? 'All ' + max + ' windows are open. Close one to add another, or click a chat to replace the active window.' : 'Click a chat to replace the active window. Use +' + next + ' to open it beside the others.';
+return {
+theme: mode,
+isLight: effective === 'light', isDarkNow: effective !== 'light',
+themeToggleLabel: effective === 'light' ? 'Switch to dark mode' : 'Switch to light mode',
+toggleTheme: function () { self.setState({ themeOverride: effective === 'light' ? 'dark' : 'light' }); },
+multi: s.multi,
+multiPressed: s.multi ? 'true' : 'false',
+multiBg: s.multi ? 'var(--accent-soft)' : 'transparent',
+multiInk: s.multi ? 'var(--accent)' : 'var(--text)',
+multiBorder: s.multi ? '1px solid var(--accent)' : '1px solid var(--line)',
+toggleMulti: function () {
+var cur = self.state;
+if (cur.multi) self.setState({ multi: false, open: [cur.active] });
+else self.setState({ multi: true, open: [cur.active] });
+},
+hint: hint,
+rows: rows,
+panes: panes,
+cols: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))'
+};
+}
+}
+</script>
+</body>
+</html>

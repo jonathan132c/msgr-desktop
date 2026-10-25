@@ -1,0 +1,11 @@
+{
+  "format": "msgr-design-tokens/1",
+  "version": "0.0.1",
+  "modes": ["dark", "light"],
+  "color": {
+    "bg": { "dark": "#FFFFFF", "light": null },
+    "text": { "dark": "#767676", "light": null }
+  },
+  "hitTarget": { "desktop": 32, "touch": 44 },
+  "contrastPairs": [{ "role": "just above 4.5:1 (4.54)", "fg": "{color.text}", "bg": "{color.bg}" }]
+}

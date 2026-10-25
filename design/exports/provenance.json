@@ -1,0 +1,66 @@
+{
+  "Desktop": {
+    "file": "design/exports/Desktop.dc.html",
+    "page": "Desktop",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+    "retrieved": "2026-10-25",
+    "method": "original authored HTML from canvas preview srcdoc file map",
+    "sha256": "d23e5c469bb8b143a01aa98ad521782abe1bcf75901aba71a1788e498dcaf10a"
+  },
+  "DesktopLink": {
+    "file": "design/exports/DesktopLink.dc.html",
+    "page": "Desktop",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+    "retrieved": "2026-10-25",
+    "method": "original authored HTML from canvas preview srcdoc file map",
+    "sha256": "d154a79ec17b5531ca04cb955a8e74679d9f4a2158999c4ffb2e31b371ba0d78"
+  },
+  "DesktopAddMembers": {
+    "file": "design/exports/DesktopAddMembers.dc.html",
+    "page": "Desktop",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+    "retrieved": "2026-10-25",
+    "method": "original authored HTML from canvas preview srcdoc file map",
+    "sha256": "a24a9c9e6ff95338d481aaba31276f89f7cbcd397e3d6e591d505b1ca5a2b01e"
+  },
+  "DesktopCall": {
+    "file": "design/exports/DesktopCall.dc.html",
+    "page": "Desktop",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+    "retrieved": "2026-10-25",
+    "method": "original authored HTML from canvas preview srcdoc file map",
+    "sha256": "2221bf8808610eb4328cb33ed264db8b3def92365f2ba21f9f058020255df60e"
+  },
+  "DesktopMultiChat": {
+    "file": "design/exports/DesktopMultiChat.dc.html",
+    "page": "Desktop",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+    "retrieved": "2026-10-25",
+    "method": "original authored HTML from canvas preview srcdoc file map",
+    "sha256": "474dfeee664ab2306ece05a67677c2895ba852e15fe008c9d50382023b5f5e95"
+  },
+  "DesignSystem": {
+    "file": "design/exports/DesignSystem.dc.html",
+    "page": "Design system",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-5a9bf85c1082",
+    "retrieved": "2026-10-25",
+    "method": "original authored HTML from canvas preview srcdoc file map",
+    "sha256": "8b9b00a4dc3424db8108d62b0eb4d94039ccd16ca9435ecfe46fcd6f64fa1779"
+  },
+  "DesktopSettings": {
+    "file": "design/exports/DesktopSettings.dc.html",
+    "page": "Desktop",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+    "retrieved": "2026-10-25",
+    "method": "original authored HTML from canvas preview srcdoc file map",
+    "sha256": "7bbc5f64b0262aa9d9d9b4769363d12f3238982bf9cd18802ec5f86c8ab39e79"
+  },
+  "DesktopFolderMenu": {
+    "file": "design/exports/DesktopFolderMenu.dc.html",
+    "page": "Desktop",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+    "retrieved": "2026-10-25",
+    "method": "original authored HTML from canvas preview srcdoc file map",
+    "sha256": "246e31d4390db0b171781591ad96e9fa87394a887cce743ae0670fd73d41e8c4"
+  }
+}

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Folder right-click menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+.theme-root{--bg:#0F1315;--bg-deep:#0A0D0E;--surface:#171C1F;--surface-2:#131719;--raised:#1F262A;--line:#2A3338;--line-strong:#4A565B;--text:#EEF1EC;--muted:#9BA7A6;--accent:#C8F169;--on-accent:#111A00;--accent-soft:#1F2A14;--on-accent-muted:#2E3D0A;--accent-hover:#E2FAA8;--warn:#FFB199;--on-warn:#2A120A;--warn-soft:#3A1F18;--warn-tint:#2A1A14;--tint-green:#2B3A1C;--tint-orange:#3A2A1C;--tint-blue:#1C2F3A;--tint-purple:#2E1F3A;--ink-blue:#9BD3F5;--ink-purple:#D8B4F5;color-scheme:dark}
+.theme-root[data-theme="light"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--on-accent-muted:#DDE8C6;--accent-hover:#344B00;--warn:#B93A10;--on-warn:#FFFFFF;--warn-soft:#FCE4DA;--warn-tint:#FDEBE3;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}
+@media (prefers-color-scheme: light){.theme-root[data-theme="system"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--on-accent-muted:#DDE8C6;--accent-hover:#344B00;--warn:#B93A10;--on-warn:#FFFFFF;--warn-soft:#FCE4DA;--warn-tint:#FDEBE3;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}}
+
+a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
+</style>
+</helmet>
+<div class="theme-root" data-theme="{{theme}}" style="position: relative; min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--text); font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; display: flex; flex-wrap: wrap; user-select: none; -webkit-user-select: none">
+
+<nav aria-label="App" style="flex: 0 0 72px; box-sizing: border-box; padding: 20px 0; border-right: 1px solid var(--raised); display: flex; flex-direction: column; align-items: center; gap: 8px">
+<a href="Desktop.dc.html" aria-label="Chats" aria-current="page" style="width: 48px; height: 48px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg></a>
+<a href="DesktopCall.dc.html" aria-label="Calls" style="width: 48px; height: 48px; border-radius: 16px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></a>
+<a href="DesktopSettings.dc.html" aria-label="Settings" style="margin-top: auto; width: 48px; height: 48px; border-radius: 16px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></a>
+</nav>
+
+<aside style="flex: 1 1 320px; min-width: 0; max-width: 100%; box-sizing: border-box; border-right: 1px solid var(--raised); padding: 20px 12px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 28px; letter-spacing: -0.5px">Chats</h1>
+<button aria-label="New message" style="width: 44px; height: 44px; border: 0; border-radius: 15px; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/></svg></button>
+</div>
+<label style="display: flex; align-items: center; gap: 10px; height: 44px; margin: 0 8px; padding: 0 12px; border-radius: 14px; background: var(--surface); color: var(--muted)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+<input type="search" placeholder="Search on this device" aria-label="Search on this device" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit">
+</label>
+
+<div style="position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 8px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+<button aria-pressed="{{c.pressed}}" aria-haspopup="{{c.popup}}" onClick="{{c.select}}" onContextMenu="{{c.context}}" onPointerDown="{{c.down}}" onPointerUp="{{c.up}}" onPointerLeave="{{c.up}}" style="height: 36px; padding: 0 14px; box-sizing: border-box; border: {{c.border}}; border-radius: 18px; background: {{c.bg}}; color: {{c.ink}}; font: inherit; font-weight: {{c.weight}}; box-shadow: {{c.ring}}">{{c.name}}</button>
+</sc-for>
+<a href="DesktopSettings.dc.html" aria-label="Edit folders" style="width: 36px; height: 36px; box-sizing: border-box; border: 1px dashed var(--line); border-radius: 18px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/></svg></a>
+
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ true }}">
+<div role="menu" aria-label="{{menuName}} folder options" style="position: absolute; left: {{menuLeft}}px; top: 44px; width: 248px; border-radius: 16px; background: var(--raised); box-shadow: 0 16px 40px rgba(0,0,0,0.6); display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 10px 14px 8px 14px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--line)">
+<span style="font-weight: 600">{{menuName}}</span>
+<span style="font-size: 13px; color: var(--muted)">{{menuMeta}}</span>
+</div>
+<a role="menuitem" href="DesktopSettings.dc.html" style="height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/></svg><span style="flex: 1">Edit folder</span></a>
+<a role="menuitem" href="DesktopSettings.dc.html" style="height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span style="flex: 1">Reorder folders</span></a>
+<button role="menuitem" onClick="{{askDelete}}" style="height: 40px; padding: 0 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--warn); font: inherit; font-weight: 600; display: flex; align-items: center; gap: 10px; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span style="flex: 1">Delete folder</span><kbd style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted); font-weight: 400">Del</kbd></button>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<a href="Desktop.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px; border-radius: 16px">
+<span style="width: 44px; height: 44px; border-radius: 14px; background: {{r.tint}}; color: {{r.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0">{{r.initials}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-weight: 600">{{r.name}}</span><span style="font-size: 13px; color: var(--muted)">{{r.time}}</span></span>
+<span style="color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.preview}}</span>
+</span>
+</a>
+</sc-for>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; min-height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; box-sizing: border-box; color: var(--muted); text-align: center">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--line-strong)" stroke-width="1.5" stroke-linejoin="round"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg>
+<span style="font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 20px; color: var(--text)">Pick a chat</span>
+<span>Right-click a folder tab, or press and hold it, for folder options.</span>
+</main>
+
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ true }}">
+<button aria-label="Close folder options" onClick="{{closeMenu}}" style="position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; border: 0; padding: 0; background: rgba(5,7,8,0.45)"></button>
+</sc-if>
+
+<sc-if value="{{hasUndo}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 96px; bottom: 24px; z-index: 4; display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 0 6px 0 16px; border-radius: 14px; background: var(--raised); box-shadow: 0 8px 24px rgba(0,0,0,0.5)">
+<span>Deleted "{{undoName}}". Chats kept in All.</span>
+<button onClick="{{undo}}" style="height: 40px; padding: 0 14px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600">Undo</button>
+</div>
+</sc-if>
+
+<sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 5; background: rgba(5,7,8,0.7); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box">
+<div role="dialog" aria-label="Delete folder" style="width: 100%; max-width: 420px; box-sizing: border-box; padding: 24px; border-radius: 24px; background: var(--surface); display: flex; flex-direction: column; gap: 14px; box-shadow: 0 24px 60px rgba(0,0,0,0.6)">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 22px">Delete "{{pendingName}}"?</h2>
+<p style="margin: 0; color: var(--muted); line-height: 1.45">The folder is removed. Its chats stay in All chats.</p>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button onClick="{{cancel}}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--raised); color: var(--text); font: inherit; font-weight: 600">Cancel</button>
+<button onClick="{{confirm}}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--warn); color: var(--on-warn); font: inherit; font-weight: 600">Delete folder</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["system","light","dark"],"default":"system"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = {
+folders: [
+{ id: 'work', name: 'Work', meta: '6 chats', left: 64 },
+{ id: 'family', name: 'Family', meta: '3 chats', left: 138 }
+],
+selected: 'all', menu: 'work', pending: null, removed: null
+};
+this.timer = null;
+this.opened = false;
+}
+componentWillUnmount() { clearTimeout(this.timer); }
+renderVals() {
+var v = this.baseVals();
+var self = this;
+var mode = (this.state && this.state.themeOverride) || this.props.theme || 'system';
+var sysLight = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+var effective = mode === 'system' ? (sysLight ? 'light' : 'dark') : mode;
+v.theme = mode;
+v.themeMode = mode;
+v.isLight = effective === 'light';
+v.themeToggleLabel = effective === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
+v.toggleTheme = function () { self.setState({ themeOverride: effective === 'light' ? 'dark' : 'light' }); };
+v.setTheme = function (m) { return function () { self.setState({ themeOverride: m }); }; };
+return v;
+}
+baseVals() {
+var self = this;
+var s = this.state;
+var open = function (id) { self.opened = true; self.setState({ menu: id }); };
+var all = [{ id: 'all', name: 'All', fixed: true }].concat(s.folders, [{ id: 'unread', name: 'Unread', fixed: true }]);
+var menuF = s.folders.filter(function (f) { return f.id === s.menu; })[0];
+var pendF = s.folders.filter(function (f) { return f.id === s.pending; })[0];
+var rows = [
+['MO', 'Mara Okafor', '14:06', 'Call me when you’re free', 'var(--tint-green)', 'var(--accent)'],
+['TU', 'Tenants Union', '13:44', 'Ines: @Rowan can you bring the sign-in sheet?', 'var(--tint-orange)', 'var(--warn)'],
+['NS', 'Note to Self', 'Pinned', 'Boarding pass.pdf', 'var(--raised)', 'var(--text)'],
+['DK', 'Dad', '11:15', 'Voice message · 0:42', 'var(--tint-blue)', 'var(--ink-blue)'],
+['JR', 'Jonas Reyes', 'Yesterday', 'Missed voice call', 'var(--raised)', 'var(--text)'],
+['PL', 'Priya Lal', 'Mon', 'Draft: I can cover Thursday if', 'var(--raised)', 'var(--text)']
+];
+return {
+chips: all.map(function (f) {
+var on = s.selected === f.id;
+return {
+name: f.name,
+pressed: on ? 'true' : 'false',
+popup: f.fixed ? 'false' : 'menu',
+bg: on ? 'var(--accent)' : 'transparent',
+ink: on ? 'var(--on-accent)' : 'var(--text)',
+border: on ? '1px solid var(--accent)' : '1px solid var(--line)',
+weight: on ? 600 : 400,
+ring: (s.menu === f.id && !s.pending) ? '0 0 0 4px rgba(200,241,105,0.45)' : 'none',
+context: function (e) { if (e && e.preventDefault) e.preventDefault(); if (!f.fixed) open(f.id); },
+down: function () { if (f.fixed) return; clearTimeout(self.timer); self.opened = false; self.timer = setTimeout(function () { open(f.id); }, 500); },
+up: function () { clearTimeout(self.timer); },
+select: function () { if (self.opened) { self.opened = false; return; } self.setState({ selected: f.id, menu: null }); }
+};
+}),
+rows: rows.map(function (r) { return { initials: r[0], name: r[1], time: r[2], preview: r[3], tint: r[4], ink: r[5] }; }),
+menuOpen: !!menuF && !pendF,
+menuName: menuF ? menuF.name : '',
+menuMeta: menuF ? menuF.meta : '',
+menuLeft: menuF ? menuF.left : 8,
+closeMenu: function () { self.opened = false; self.setState({ menu: null }); },
+askDelete: function () { self.setState({ pending: s.menu }); },
+confirming: !!pendF,
+pendingName: pendF ? pendF.name : '',
+cancel: function () { self.opened = false; self.setState({ pending: null, menu: null }); },
+confirm: function () {
+var i = s.folders.indexOf(pendF);
+self.opened = false;
+self.setState({
+folders: s.folders.filter(function (f) { return f !== pendF; }),
+removed: { f: pendF, i: i },
+selected: s.selected === pendF.id ? 'all' : s.selected,
+pending: null, menu: null
+});
+},
+hasUndo: !!s.removed,
+undoName: s.removed ? s.removed.f.name : '',
+undo: function () {
+var list = self.state.folders.slice();
+list.splice(self.state.removed.i, 0, self.state.removed.f);
+self.setState({ folders: list, removed: null });
+}
+};
+}
+}
+</script>
+</body>
+</html>

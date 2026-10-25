@@ -20,7 +20,7 @@ export const osFloors = Object.freeze([
 
 export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/main.ts',
   'src/main/native-boundary.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
-  'src/renderer/shell.css', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs']);
+  'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

@@ -1,0 +1,14 @@
+{
+  "format": "msgr-design-tokens/1",
+  "version": "0.0.1",
+  "modes": ["dark", "light"],
+  "color": {},
+  "hitTarget": { "desktop": 32, "touch": 44 },
+  "size": {
+    "desktop-31": { "value": 31, "interactive": true, "platforms": ["desktop"] },
+    "desktop-32": { "value": 32, "interactive": true, "platforms": ["desktop"] },
+    "touch-43": { "value": 43, "interactive": true, "platforms": ["touch"] },
+    "touch-44": { "value": 44, "interactive": true, "platforms": ["touch"] },
+    "decorative-8": { "value": 8, "interactive": false, "platforms": ["desktop", "touch"] }
+  }
+}
