@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Link desktop to phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+.theme-root{--bg:#0F1315;--bg-deep:#0A0D0E;--surface:#171C1F;--surface-2:#131719;--raised:#1F262A;--line:#2A3338;--line-strong:#4A565B;--text:#EEF1EC;--muted:#9BA7A6;--accent:#C8F169;--on-accent:#111A00;--accent-soft:#1F2A14;--on-accent-muted:#2E3D0A;--accent-hover:#E2FAA8;--warn:#FFB199;--on-warn:#2A120A;--warn-soft:#3A1F18;--warn-tint:#2A1A14;--tint-green:#2B3A1C;--tint-orange:#3A2A1C;--tint-blue:#1C2F3A;--tint-purple:#2E1F3A;--ink-blue:#9BD3F5;--ink-purple:#D8B4F5;color-scheme:dark}
+.theme-root[data-theme="light"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--on-accent-muted:#DDE8C6;--accent-hover:#344B00;--warn:#B93A10;--on-warn:#FFFFFF;--warn-soft:#FCE4DA;--warn-tint:#FDEBE3;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}
+@media (prefers-color-scheme: light){.theme-root[data-theme="system"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--on-accent-muted:#DDE8C6;--accent-hover:#344B00;--warn:#B93A10;--on-warn:#FFFFFF;--warn-soft:#FCE4DA;--warn-tint:#FDEBE3;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}}
+
+a{color:var(--accent)}a:hover{color:var(--accent-hover)}
+</style>
+</helmet>
+<div class="theme-root" data-theme="{{theme}}" style="min-height: 100vh; box-sizing: border-box; padding: 48px 24px; background: var(--bg); color: var(--text); font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 16px; display: flex; align-items: center; justify-content: center">
+<div style="width: 100%; max-width: 980px; display: flex; flex-wrap: wrap; align-items: center; gap: 48px">
+
+<div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 3rem; line-height: 1.05; letter-spacing: -1px; text-wrap: balance">Link this computer to your phone</h1>
+<p style="margin: 0; color: var(--muted); line-height: 1.5; max-width: 30rem; text-wrap: pretty">Your account lives on your phone. Scanning the code lets this computer send and read your chats, with the same encryption.</p>
+
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px">
+<li style="display: flex; align-items: center; gap: 14px"><span style="width: 36px; height: 36px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-family: 'JetBrains Mono', ui-monospace, monospace; display: flex; align-items: center; justify-content: center; flex-shrink: 0">1</span><span>Open the app on your phone</span></li>
+<li style="display: flex; align-items: center; gap: 14px"><span style="width: 36px; height: 36px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-family: 'JetBrains Mono', ui-monospace, monospace; display: flex; align-items: center; justify-content: center; flex-shrink: 0">2</span><span>Go to Settings, then Linked devices</span></li>
+<li style="display: flex; align-items: center; gap: 14px"><span style="width: 36px; height: 36px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-family: 'JetBrains Mono', ui-monospace, monospace; display: flex; align-items: center; justify-content: center; flex-shrink: 0">3</span><span>Tap Link a new device and scan this code</span></li>
+</ol>
+
+<div style="display: flex; gap: 12px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); font-size: 14px; color: var(--muted); line-height: 1.45; max-width: 30rem">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round" style="flex-shrink: 0"><rect x="5" y="10" width="14" height="10" rx="2.500"/><path d="M8 10V7.500a4 4 0 0 1 8 0V10"/></svg>
+<span>Up to 5 devices can be linked. You can unlink this one from your phone at any time, and it unlinks itself after 45 days without use.</span>
+</div>
+</div>
+
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 32px; border-radius: 32px; background: var(--accent); color: var(--on-accent)">
+<div role="img" aria-label="QR code placeholder" style="position: relative; width: 100%; max-width: 280px; aspect-ratio: 1; border-radius: 20px; background: var(--text); display: flex; align-items: center; justify-content: center; font-size: 14px; color: #3A4546">
+<span style="position: absolute; left: 20px; top: 20px; width: 52px; height: 52px; box-sizing: border-box; border: 12px solid #111111; border-radius: 12px"></span>
+<span style="position: absolute; right: 20px; top: 20px; width: 52px; height: 52px; box-sizing: border-box; border: 12px solid #111111; border-radius: 12px"></span>
+<span style="position: absolute; left: 20px; bottom: 20px; width: 52px; height: 52px; box-sizing: border-box; border: 12px solid #111111; border-radius: 12px"></span>
+QR code
+</div>
+<span style="font-weight: 600">Waiting for your phone</span>
+<button style="min-height: 44px; padding: 0 18px; border: 1px solid var(--on-accent); border-radius: 14px; background: none; color: var(--on-accent); font: inherit; font-weight: 600">Show a new code</button>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["system","light","dark"],"default":"system"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+var v = this.baseVals();
+var self = this;
+var mode = (this.state && this.state.themeOverride) || this.props.theme || 'system';
+var sysLight = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+var effective = mode === 'system' ? (sysLight ? 'light' : 'dark') : mode;
+v.theme = mode;
+v.themeMode = mode;
+v.isLight = effective === 'light';
+v.themeToggleLabel = effective === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
+v.toggleTheme = function () { self.setState({ themeOverride: effective === 'light' ? 'dark' : 'light' }); };
+v.setTheme = function (m) { return function () { self.setState({ themeOverride: m }); }; };
+return v;
+}
+baseVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

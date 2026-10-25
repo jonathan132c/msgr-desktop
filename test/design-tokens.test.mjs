@@ -1,0 +1,158 @@
+// MSGR-169: acceptance assertions read the actual authored canvas and production artifact/renderer.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile, readdir, mkdtemp, mkdir, writeFile, copyFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { checkContrast, checkHitTargets, checkProvenance, contrastRatio, parseArtifact, renderThemeCss,
+  renderCss, resolveColor, resolveRefs, TokenError } from '../design/tokens/validate.mjs';
+import { artifactFromCanvas, assertReleaseReady, canvasPalette, requiredExports } from '../design/tokens/source.mjs';
+
+const root = new URL('../', import.meta.url);
+const read = (path) => readFile(new URL(path, root), 'utf8');
+const fixture = async (name) => parseArtifact(await read(`test/fixtures/tokens/${name}.json`));
+const artifact = parseArtifact(await read('design/tokens/msgr-tokens.json'));
+const manifest = JSON.parse(await read('design/exports/provenance.json'));
+const exportsText = Object.fromEntries(await Promise.all(Object.entries(manifest)
+  .map(async ([id, e]) => [id, await read(e.file)])));
+const contract = await read('contracts/msgr-12-3-desktop.yaml');
+const mutate = (fn) => { const a = structuredClone(artifact); fn(a); return a; };
+
+test('AC1: 24 canonical canvas names, each with literal dark and light values (no aliases or provisional names)', () => {
+  const expectedNames = ['bg', 'bg-deep', 'surface', 'surface-2', 'raised', 'line', 'line-strong', 'text', 'muted',
+    'accent', 'on-accent', 'accent-soft', 'on-accent-muted', 'accent-hover', 'warn', 'on-warn', 'warn-soft', 'warn-tint',
+    'tint-green', 'tint-orange', 'tint-blue', 'tint-purple', 'ink-blue', 'ink-purple'];
+  assert.deepEqual(Object.keys(artifact.color), expectedNames);
+  assert.deepEqual(artifact.color, canvasPalette(exportsText.DesignSystem));
+  for (const token of Object.values(artifact.color)) {
+    assert.match(token.dark, /^#[0-9A-F]{6}$/); assert.match(token.light, /^#[0-9A-F]{6}$/);
+    assert.equal(token.provisional, undefined); assert.equal(token.ref, undefined);
+  }
+  assert.equal(artifact.color.accent.light, '#4A6A00'); assert.equal(artifact.color.bg.light, '#F7F8F4');
+});
+test('AC1: semver, three sourced font families and exact source-derived radii and spacing', () => {
+  assert.match(artifact.version, /^\d+\.\d+\.\d+$/); assert.deepEqual(artifact.modes, ['dark', 'light']);
+  assert.deepEqual(Object.values(artifact.font).map((f) => f.family), ['Bricolage Grotesque', 'Hanken Grotesk', 'JetBrains Mono']);
+  assert.deepEqual(artifact.radius.scale, [12, 14, 16, 18, 22, 28]);
+  assert.deepEqual(artifact.spacing.scale, [4, 8, 12, 16, 20, 24]);
+  assert.deepEqual(checkProvenance(artifact, exportsText), []);
+  assert.deepEqual(artifactFromCanvas(exportsText, manifest), artifact);
+});
+test('AC1: the canonical source table and its actual theme CSS must agree', () => {
+  assert.throws(() => canvasPalette(exportsText.DesignSystem.replace('--bg:#0F1315;', '--bg:#000000;')), /table and CSS disagree/);
+});
+
+for (const id of requiredExports) {
+  test(`AC2: ${id} authored export exists with source URL, page and verified digest`, () => {
+    const e = manifest[id]; assert.ok(e, id); assert.equal(artifact.exports[id].sha256, e.sha256);
+    assert.equal(createHash('sha256').update(exportsText[id]).digest('hex'), e.sha256);
+    assert.match(e.url, /^https:\/\/claude.ai\/artifact\/JFYEPyG36XYffcSr2oavRU#page-/);
+    assert.equal(e.page, id === 'DesignSystem' ? 'Design system' : 'Desktop');
+    assert.equal(e.retrieved, '2026-10-25'); assert.ok(e.method.includes('original authored HTML'));
+    assert.match(contract, new RegExp(e.sha256));
+  });
+}
+test('AC2: local artboard links are exported; no named prerequisites remain missing', async () => {
+  assert.deepEqual(artifact.prerequisites, []);
+  const files = await readdir(new URL('design/exports/', root));
+  for (const text of Object.values(exportsText)) {
+    for (const [, target] of text.matchAll(/href=["']([A-Za-z]+\.dc\.html)["']/g)) assert.ok(files.includes(target), target);
+  }
+  assert.match(contract, /prerequisites: \[\]/);
+});
+
+test('release refuses missing exports, stale hashes, renamed tokens, null modes, empty contrast and weakened targets', () => {
+  const mutations = [
+    [(a) => { delete a.exports.DesktopCall; }, /missing required export DesktopCall/],
+    [(a) => { a.exports.Desktop.sha256 = '0'.repeat(64); }, /digest mismatch/],
+    [(a) => { a.color.renamed = a.color.bg; delete a.color.bg; }, /color differs/],
+    [(a) => { a.color.bg.light = null; }, /color differs/],
+    [(a) => { a.color.bg.provisional = true; }, /color differs/],
+    [(a) => { a.contrastPairs = []; }, /contrastPairs differs/],
+    [(a) => { a.hitTarget = { desktop: 1, touch: 1 }; }, /hitTarget differs/],
+    [(a) => { a.prerequisites = [{ name: 'missing', status: 'missing' }]; }, /missing design prerequisites/]
+  ];
+  for (const [fn, message] of mutations) assert.throws(() => assertReleaseReady(mutate(fn), exportsText), message);
+  assert.equal(assertReleaseReady(artifact, exportsText), artifact);
+});
+test('production importer and renderer run successfully and preserve deterministic output', async () => {
+  const beforeArtifact = await read('design/tokens/msgr-tokens.json'); const beforeCss = await read('src/renderer/tokens.css');
+  for (const script of ['scripts/import-tokens.mjs', 'scripts/render-tokens.mjs']) {
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  }
+  assert.equal(await read('design/tokens/msgr-tokens.json'), beforeArtifact);
+  assert.equal(await read('src/renderer/tokens.css'), beforeCss);
+});
+test('the production renderer exits nonzero before overwriting CSS when real input lacks a light value', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'msgr-token-release-'));
+  try {
+    for (const path of ['scripts', 'design/tokens', 'design/exports', 'src/renderer']) await mkdir(join(dir, path), { recursive: true });
+    for (const path of ['scripts/render-tokens.mjs', 'design/tokens/source.mjs', 'design/tokens/validate.mjs']) {
+      await copyFile(new URL(path, root), join(dir, path));
+    }
+    for (const [id, entry] of Object.entries(artifact.exports)) await writeFile(join(dir, entry.file), exportsText[id]);
+    await writeFile(join(dir, 'design/tokens/msgr-tokens.json'), JSON.stringify(mutate((a) => { a.color.bg.light = null; })));
+    const css = join(dir, 'src/renderer/tokens.css'); await writeFile(css, 'last known valid CSS');
+    const result = spawnSync(process.execPath, [join(dir, 'scripts/render-tokens.mjs')], { encoding: 'utf8' });
+    assert.equal(result.status, 1); assert.match(result.stderr, /color differs from canonical canvas data/);
+    assert.equal(await readFile(css, 'utf8'), 'last known valid CSS');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('reference validation rejects dangling refs and cycles; malformed data names its error', async () => {
+  assert.ok(resolveRefs(artifact).length > 0);
+  assert.equal(resolveColor(artifact, '{color.accent}').dark, '#C8F169');
+  assert.throws(() => resolveRefs(awaitedDangling), /dangling token reference/);
+  const cyclic = mutate((a) => { a.color.bg = { ref: '{color.text}' }; a.color.text = { ref: '{color.bg}' }; });
+  assert.throws(() => resolveRefs(cyclic), TokenError);
+  assert.throws(() => parseArtifact({ ...artifact, version: '1' }), /version must be semver/);
+  assert.throws(() => parseArtifact({ ...artifact, format: 'other' }), /format must be/);
+  assert.throws(() => parseArtifact({ ...artifact, color: { bg: { dark: 'red', light: null } } }), /color\.bg\.dark/);
+});
+const awaitedDangling = await fixture('dangling-ref');
+test('unsourced light values and false line citations are rejected', async () => {
+  assert.deepEqual(checkProvenance(await fixture('unsourced-light'), exportsText), ['color.bg.light: #FFFFFF has no light-mode provenance']);
+  assert.ok(checkProvenance(mutate((a) => { a.color.bg.dark = '#123456'; }), exportsText)[0].includes('is not on DesignSystem line'));
+});
+test('contrast uses unrounded WCAG values and rejects the pair immediately below 4.5', async () => {
+  assert.equal(contrastRatio('#000000', '#FFFFFF'), 21);
+  const below = checkContrast(await fixture('contrast-below'), 'dark'); assert.equal(below.failures.length, 1);
+  assert.ok(below.failures[0].ratio > 4.47 && below.failures[0].ratio < 4.5);
+  const at = checkContrast(await fixture('contrast-at'), 'dark'); assert.equal(at.failures.length, 0); assert.equal(at.evaluated.length, 1);
+});
+for (const mode of ['dark', 'light']) {
+  test(`AC3: ${mode} evaluates all ten canvas text pairs at >=4.5:1`, () => {
+    const result = checkContrast(artifact, mode);
+    assert.deepEqual(result.unevaluated, []); assert.equal(result.evaluated.length, 10); assert.deepEqual(result.failures, []);
+  });
+}
+test('rendering refuses incomplete or unknown themes', () => {
+  const incomplete = mutate((a) => { a.color.bg.light = null; });
+  assert.throws(() => renderCss(incomplete, 'light'), /color.bg.light: missing value/);
+  assert.throws(() => renderCss(artifact, 'unknown'), /unknown mode/);
+  assert.equal(checkContrast(incomplete, 'light').unevaluated.length > 0, true);
+});
+test('AC3: hit targets enforce 31/32 desktop and 43/44 touch boundaries', async () => {
+  assert.deepEqual(checkHitTargets(await fixture('hit-targets')), ['size.desktop-31: 31px is below the desktop hit-target minimum of 32px',
+    'size.touch-43: 43px is below the touch hit-target minimum of 44px']);
+  assert.deepEqual(artifact.hitTarget, { desktop: 32, touch: 44 }); assert.deepEqual(checkHitTargets(artifact), []);
+});
+test('AC3: production CSS consumes both modes, links before shell.css and keeps the renderer CSP', async () => {
+  const css = await read('src/renderer/tokens.css'); assert.equal(css, renderThemeCss(artifact));
+  assert.match(css, /@media \(prefers-color-scheme: light\)/);
+  assert.match(css, /--color-accent: #C8F169/); assert.match(css, /--color-accent: #4A6A00/);
+  const html = await read('dist/renderer/index.html');
+  assert.ok(html.indexOf('href="./tokens.css"') >= 0 && html.indexOf('href="./tokens.css"') < html.indexOf('href="./shell.css"'));
+  assert.match(html, /content="default-src 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"/);
+  assert.equal(await read('dist/renderer/tokens.css'), css);
+  const shell = await read('src/renderer/shell.css');
+  assert.doesNotMatch(shell, /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(|font-family:(?!\s*var\()/);
+  for (const [, name] of shell.matchAll(/var\((--[a-z0-9-]+)\)/g)) assert.ok(css.includes(`${name}: `), name);
+});
+test('AC3: the same mobile import is plain JSON with bare hex, family names and numeric dimensions', () => {
+  for (const token of Object.values(artifact.color)) for (const mode of artifact.modes) assert.match(token[mode], /^#[0-9A-F]{6}$/);
+  for (const value of [...artifact.radius.scale, ...artifact.spacing.scale]) assert.equal(typeof value, 'number');
+  assert.match(contract, /- desktop\n\s*- mobile/); assert.match(contract, /version: 1.0.0/);
+});

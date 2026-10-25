@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+.theme-root{--bg:#0F1315;--bg-deep:#0A0D0E;--surface:#171C1F;--surface-2:#131719;--raised:#1F262A;--line:#2A3338;--line-strong:#4A565B;--text:#EEF1EC;--muted:#9BA7A6;--accent:#C8F169;--on-accent:#111A00;--accent-soft:#1F2A14;--on-accent-muted:#2E3D0A;--accent-hover:#E2FAA8;--warn:#FFB199;--on-warn:#2A120A;--warn-soft:#3A1F18;--warn-tint:#2A1A14;--tint-green:#2B3A1C;--tint-orange:#3A2A1C;--tint-blue:#1C2F3A;--tint-purple:#2E1F3A;--ink-blue:#9BD3F5;--ink-purple:#D8B4F5;color-scheme:dark}
+.theme-root[data-theme="light"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--on-accent-muted:#DDE8C6;--accent-hover:#344B00;--warn:#B93A10;--on-warn:#FFFFFF;--warn-soft:#FCE4DA;--warn-tint:#FDEBE3;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}
+.typing-text{background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 35%,var(--text) 50%,var(--muted) 65%,var(--muted) 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:typing-shimmer 1.8s linear infinite}
+.typing-dot{width:4px;height:4px;border-radius:2px;background:var(--muted);animation:typing-bounce 1.2s ease-in-out infinite}
+.typing-dot:nth-child(2){animation-delay:.15s}
+.typing-dot:nth-child(3){animation-delay:.3s}
+@keyframes typing-shimmer{from{background-position:100% 0}to{background-position:-50% 0}}
+@keyframes typing-bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+@media (prefers-reduced-motion: reduce){.typing-text{animation:none;color:var(--muted);background:none}.typing-dot{animation:none;opacity:.8}}
+</style>
+</helmet>
+<div class="theme-root" data-theme="{{theme}}" style="width: 1440px; min-height: 2800px; box-sizing: border-box; padding: 72px 80px 96px 80px; background: var(--bg); color: var(--text); font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; display: flex; flex-direction: column; gap: 72px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 14px; max-width: 760px">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent)">Design system · v1</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: -1.5px">One token set, two modes, three platforms</h1>
+<p style="margin: 0; color: var(--muted); font-size: 18px; line-height: 1.5; max-width: 640px">Every screen on the canvas reads these tokens. Dark is ink with a lime accent; light is paper with an olive accent. Phone, tablet and desktop share names and values; only sizes and density change.</p>
+</div>
+<div role="radiogroup" aria-label="Preview this page in" style="display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); flex-shrink: 0">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<button role="radio" aria-checked="{{m.checked}}" onClick="{{m.pick}}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: {{m.bg}}; color: {{m.ink}}; font: inherit; font-weight: 600">{{m.label}}</button>
+</sc-for>
+</div>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 24px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 36px">Color tokens</h2>
+<span style="color: var(--muted)">CSS <code style="font-family: 'JetBrains Mono', ui-monospace, monospace">--name</code> · Compose and SwiftUI <code style="font-family: 'JetBrains Mono', ui-monospace, monospace">MsgrColor.name</code></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{tokens}}" as="t" hint-placeholder-count="24">
+<div style="border-radius: 18px; background: var(--surface); border: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; height: 56px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line)">
+<span style="flex: 1; background: {{t.dark}}; color: {{t.darkInk}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; display: flex; align-items: flex-end; padding: 6px 8px">{{t.dark}}</span>
+<span style="flex: 1; background: {{t.light}}; color: {{t.lightInk}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; display: flex; align-items: flex-end; padding: 6px 8px">{{t.light}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 500">--{{t.name}}</span>
+<span style="font-size: 13px; color: var(--muted)">{{t.role}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 24px; font-size: 13px; color: var(--muted)"><span>Left half of each swatch: dark mode</span><span>Right half: light mode</span></div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 36px">Components in both modes</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<sc-for list="{{panels}}" as="p" hint-placeholder-count="2">
+<div class="theme-root" data-theme="{{p.theme}}" style="border-radius: 28px; background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 28px; display: flex; flex-direction: column; gap: 22px">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted)">{{p.label}}</span>
+
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button style="height: 48px; padding: 0 20px; border: 0; border-radius: 16px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600">Add to group</button>
+<button style="height: 48px; padding: 0 20px; border: 0; border-radius: 16px; background: var(--raised); color: var(--text); font: inherit; font-weight: 600">Cancel</button>
+<button style="height: 48px; padding: 0 20px; border: 0; border-radius: 16px; background: var(--warn); color: var(--on-warn); font: inherit; font-weight: 600">Delete folder</button>
+<button aria-disabled="true" style="height: 48px; padding: 0 20px; border: 0; border-radius: 16px; background: var(--raised); color: var(--muted); font: inherit; font-weight: 600">Select people to add</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<button aria-pressed="true" style="height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600">All</button>
+<button aria-pressed="false" style="height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: 18px; background: none; color: var(--text); font: inherit">Work</button>
+<button aria-pressed="false" style="height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: 18px; background: none; color: var(--text); font: inherit; box-shadow: 0 0 0 4px rgba(200,241,105,0.45)">Family</button>
+<span style="width: 22px"></span>
+<span role="switch" aria-checked="true" aria-label="On" style="width: 48px; height: 28px; box-sizing: border-box; padding: 3px; border-radius: 14px; background: var(--accent); display: flex; justify-content: flex-end"><span style="width: 22px; height: 22px; border-radius: 11px; background: var(--on-accent)"></span></span>
+<span role="switch" aria-checked="false" aria-label="Off" style="width: 48px; height: 28px; box-sizing: border-box; padding: 3px; border-radius: 14px; background: var(--line); display: flex"><span style="width: 22px; height: 22px; border-radius: 11px; background: var(--muted)"></span></span>
+<span style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+<span style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 8px; border: 2px solid var(--line-strong)"></span>
+</div>
+
+<label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 14px; background: var(--surface); color: var(--muted)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" placeholder="Search on this device" aria-label="Search on this device" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit"></label>
+
+<div style="display: flex; flex-direction: column; border-radius: 18px; background: var(--surface)">
+<div style="display: flex; align-items: center; gap: 12px; height: 68px; padding: 0 14px">
+<span style="width: 48px; height: 48px; border-radius: 16px; background: var(--tint-green); color: var(--accent); font-weight: 600; display: flex; align-items: center; justify-content: center">MO</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="display: flex; justify-content: space-between"><span style="font-weight: 600; font-size: 16px">Mara Okafor</span><span style="font-size: 13px; color: var(--accent)">14:06</span></span><span style="display: flex; justify-content: space-between; align-items: center"><span style="color: var(--muted)">Call me when you're free</span><span style="min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">2</span></span></span>
+</div>
+<div style="display: flex; gap: 8px; padding: 0 14px 14px 14px">
+<span style="width: 36px; height: 36px; border-radius: 12px; background: var(--tint-orange); color: var(--warn); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">TU</span>
+<span style="width: 36px; height: 36px; border-radius: 12px; background: var(--tint-blue); color: var(--ink-blue); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">DK</span>
+<span style="width: 36px; height: 36px; border-radius: 12px; background: var(--tint-purple); color: var(--ink-purple); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">JR</span>
+<span style="width: 36px; height: 36px; border-radius: 12px; background: var(--raised); color: var(--text); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">PL</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="align-self: center; font-size: 13px; color: var(--muted)">You set disappearing messages to 1 week</div>
+<div style="align-self: flex-start; max-width: 300px; padding: 10px 14px; border-radius: 6px 20px 20px 20px; background: var(--raised); display: flex; flex-direction: column; gap: 4px"><span>Did the draft agreement come through?</span><span style="align-self: flex-end; font-size: 12px; color: var(--muted)">13:58</span></div>
+<div style="align-self: flex-end; max-width: 300px; padding: 10px 14px; border-radius: 20px 6px 20px 20px; background: var(--accent); color: var(--on-accent); display: flex; flex-direction: column; gap: 4px"><span>Yes, reading it now.</span><span style="align-self: flex-end; font-size: 12px; color: var(--on-accent-muted)">Edited · 14:02 · Read</span></div>
+<div role="status" aria-label="Mara is typing" style="display: flex; align-items: flex-end; gap: 3px; height: 18px; font-size: 13px; color: var(--muted)"><span class="typing-text" aria-hidden="true">Mara is typing</span><span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 3px; padding: 0 0 4px 1px"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></span></div>
+</div>
+
+<div style="display: flex; gap: 12px; padding: 14px; border-radius: 16px; background: var(--warn-tint); color: var(--warn); font-size: 14px; line-height: 1.4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M12 4l9 16H3L12 4zM12 10v4M12 17v.5"/></svg><span>Warning surface: anything that can't be undone or that loses data.</span></div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 36px">Type</h2>
+<div style="display: flex; flex-direction: column; border-top: 1px solid var(--line)">
+<div style="display: grid; grid-template-columns: 1fr 120px; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line)"><span style="font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 32px; letter-spacing: -0.5px">Display · Chats</span><span style="font-size: 13px; color: var(--muted)">Bricolage 700 · 32 / 28 desktop</span></div>
+<div style="display: grid; grid-template-columns: 1fr 120px; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line)"><span style="font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 26px">Title · Chat folders</span><span style="font-size: 13px; color: var(--muted)">Bricolage 700 · 26</span></div>
+<div style="display: grid; grid-template-columns: 1fr 120px; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line)"><span style="font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 20px">Heading · Group details</span><span style="font-size: 13px; color: var(--muted)">Bricolage 700 · 20</span></div>
+<div style="display: grid; grid-template-columns: 1fr 120px; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line)"><span style="font-size: 16px; font-weight: 600">Body strong · Mara Okafor</span><span style="font-size: 13px; color: var(--muted)">Hanken 600 · 16</span></div>
+<div style="display: grid; grid-template-columns: 1fr 120px; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line)"><span style="font-size: 15px">Body · Did the draft agreement come through?</span><span style="font-size: 13px; color: var(--muted)">Hanken 400 · 15</span></div>
+<div style="display: grid; grid-template-columns: 1fr 120px; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line)"><span style="font-size: 13px; color: var(--muted)">Caption · Edited · 14:02 · Read</span><span style="font-size: 13px; color: var(--muted)">Hanken 400 · 13</span></div>
+<div style="display: grid; grid-template-columns: 1fr 120px; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line)"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 17px">Mono · rowan.42 · K7QF M2XP</span><span style="font-size: 13px; color: var(--muted)">JetBrains 500 · 14 to 17</span></div>
+</div>
+<p style="margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5">Sizes are pt on iOS, sp on Android and px on desktop. All three scale with the system text size; layouts must not clip at the largest setting.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 36px">Shape, space and platforms</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px">
+<sc-for list="{{radii}}" as="r" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: 64px; height: 64px; border-radius: {{r.v}}px; background: var(--accent-soft); border: 2px solid var(--accent)"></span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted)">{{r.label}}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 10px">
+<sc-for list="{{spaces}}" as="sp" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: {{sp.v}}px; height: {{sp.v}}px; background: var(--accent)"></span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted)">{{sp.v}}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; border-radius: 18px; background: var(--surface); border: 1px solid var(--line)">
+<div style="display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line)"><span style="font-weight: 600">Phone</span><span style="color: var(--muted)">390 wide frames. One column, bottom tab bar, sheets from the bottom. Targets at least 44.</span></div>
+<div style="display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line)"><span style="font-weight: 600">Tablet</span><span style="color: var(--muted)">Two panes: 380 list, flexible detail. Same components as phone at the same sizes.</span></div>
+<div style="display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 14px 16px"><span style="font-weight: 600">Desktop</span><span style="color: var(--muted)">Fluid window: 72 app rail, list, conversation, details. Dialogs centred instead of sheets; right-click mirrors press-and-hold.</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted)">Contrast (WCAG ratio, dark / light)</h3>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; font-size: 14px">
+<sc-for list="{{contrast}}" as="c" hint-placeholder-count="8">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line)"><span>{{c.pair}}</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--muted)">{{c.v}}</span></div>
+</sc-for>
+</div>
+<span style="font-size: 13px; color: var(--muted)">Every text pair is at least 4.5:1 in both modes.</span>
+</div>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["system","light","dark"],"default":"system"},"$preview":{"width":1440,"height":2800}}'>
+class Component extends DCLogic {
+renderVals() {
+var self = this;
+var mode = (this.state && this.state.themeOverride) || this.props.theme || 'system';
+var T = [
+['bg', 'App background', '#0F1315', '#F7F8F4'],
+['bg-deep', 'Call background', '#0A0D0E', '#EEF0EA'],
+['surface', 'Cards, panels, fields', '#171C1F', '#FFFFFF'],
+['surface-2', 'Secondary panel', '#131719', '#F1F3EE'],
+['raised', 'Incoming bubbles, secondary buttons', '#1F262A', '#E9ECE6'],
+['line', 'Dividers, outlines', '#2A3338', '#D5DAD3'],
+['line-strong', 'Empty checkboxes, handles', '#4A565B', '#A9B2AC'],
+['text', 'Primary text', '#EEF1EC', '#141A16'],
+['muted', 'Secondary text, icons', '#9BA7A6', '#5B6663'],
+['accent', 'Primary actions, selection', '#C8F169', '#4A6A00'],
+['on-accent', 'Text on accent', '#111A00', '#FFFFFF'],
+['accent-soft', 'Selected rows, soft chips', '#1F2A14', '#E8F5C8'],
+['on-accent-muted', 'Meta text on accent', '#2E3D0A', '#DDE8C6'],
+['accent-hover', 'Link hover', '#E2FAA8', '#344B00'],
+['warn', 'Destructive actions', '#FFB199', '#B93A10'],
+['on-warn', 'Text on warn', '#2A120A', '#FFFFFF'],
+['warn-soft', 'Destructive button fill', '#3A1F18', '#FCE4DA'],
+['warn-tint', 'Warning callouts', '#2A1A14', '#FDEBE3'],
+['tint-green', 'Avatar fill', '#2B3A1C', '#E3F0C7'],
+['tint-orange', 'Avatar fill', '#3A2A1C', '#FBE3D6'],
+['tint-blue', 'Avatar fill', '#1C2F3A', '#DCEBF5'],
+['tint-purple', 'Avatar fill', '#2E1F3A', '#ECE0F5'],
+['ink-blue', 'Avatar initials on blue', '#9BD3F5', '#1F5F8B'],
+['ink-purple', 'Avatar initials on purple', '#D8B4F5', '#6B3FA0']
+];
+var C = [['text on bg', '16.4 / 16.6'], ['muted on bg', '7.5 / 5.6'], ['muted on raised', '6.2 / 5.0'], ['on-accent on accent', '13.9 / 6.3'], ['accent on bg', '14.4 / 5.9'], ['warn on bg', '10.7 / 5.4'], ['on-warn on warn', '10.1 / 5.7'], ['on-accent-muted on accent', '9.1 / 4.9'], ['ink-blue on tint-blue', '8.6 / 5.6'], ['warn on tint-orange', '7.9 / 4.6']];
+return {
+theme: mode,
+modes: [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(function (m) {
+var on = mode === m[0];
+return { label: m[1], checked: on ? 'true' : 'false', bg: on ? 'var(--accent)' : 'transparent', ink: on ? 'var(--on-accent)' : 'var(--text)', pick: function () { self.setState({ themeOverride: m[0] }); } };
+}),
+tokens: T.map(function (t) { return { name: t[0], role: t[1], dark: t[2], light: t[3], darkInk: '#EEF1EC', lightInk: '#141A16' }; }).map(function (t) {
+if (t.dark === '#EEF1EC' || t.dark === '#C8F169' || t.dark === '#E2FAA8' || t.dark === '#FFB199' || t.dark === '#9BD3F5' || t.dark === '#D8B4F5' || t.dark === '#9BA7A6') t.darkInk = '#111A00';
+if (t.light === '#141A16' || t.light === '#4A6A00' || t.light === '#344B00' || t.light === '#B93A10' || t.light === '#1F5F8B' || t.light === '#6B3FA0' || t.light === '#5B6663') t.lightInk = '#FFFFFF';
+return t;
+}),
+panels: [{ theme: 'light', label: 'Light mode' }, { theme: 'dark', label: 'Dark mode' }],
+radii: [[12, 'chip 12'], [14, 'field 14'], [16, 'card 16'], [18, 'button 18'], [22, 'tile 22'], [28, 'sheet 28']].map(function (r) { return { v: r[0], label: r[1] }; }),
+spaces: [4, 8, 12, 16, 20, 24].map(function (v) { return { v: v }; }),
+contrast: C.map(function (c) { return { pair: c[0], v: c[1] }; })
+};
+}
+}
+</script>
+</body>
+</html>
