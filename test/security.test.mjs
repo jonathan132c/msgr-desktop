@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { windowPreferences, mayNavigate } from '../dist/main/security.js';
+import { windowPreferences, mayNavigate, mayRequest, windowOpenAction, permissionDecision } from '../dist/main/security.js';
 test('renderer keeps the Chromium sandbox and has no Node or webview surface', () => {
   const p = windowPreferences();
   assert.equal(p.sandbox, true); assert.equal(p.contextIsolation, true);
@@ -13,4 +13,31 @@ test('navigation cannot leave the exact bundled entrypoint', () => {
   for (const url of ['https://example.com', 'javascript:alert(1)', 'file:///etc/passwd', entry + '?remote=1']) {
     assert.equal(mayNavigate(url, entry), false);
   }
+});
+test('webPreferences carry no preload or extra key beyond the pinned set', () => {
+  assert.deepEqual(Object.keys(windowPreferences()).sort(),
+    ['allowRunningInsecureContent', 'contextIsolation', 'nodeIntegration', 'sandbox', 'webSecurity', 'webviewTag']);
+});
+test('the request filter admits only bundled renderer file: loads and devtools: loads', () => {
+  const root = 'file:///app/dist/renderer/';
+  for (const url of [root + 'index.html', root + 'shell.css', 'devtools://devtools/bundled/inspector.html']) assert.equal(mayRequest(url, root), true, url);
+  for (const url of ['https://example.com', 'http://localhost:3000', 'ws://example.com', 'wss://example.com',
+    'blob:file:///x', 'data:text/html,x', 'chrome://gpu', 'FILE-not-a-scheme://x', '']) assert.equal(mayRequest(url, root), false, url);
+});
+test('the request filter refuses every file: read outside the bundled renderer directory', () => {
+  const root = 'file:///app/dist/renderer/';
+  for (const url of ['file:///etc/hosts', 'file:///C:/Windows/System32/drivers/etc/hosts', 'file:///app/dist/main/main.js',
+    'file:///app/dist/preload/preload.cjs', 'file:///app/dist/renderer-evil/index.html', 'file:///app/dist/renderer',
+    root + '../main/main.js', root + '%2e%2e/main/main.js', root + '.%2E/main/main.js', root + '..%2fmain%2fmain.js',
+    root + '..%5Cmain%5Cmain.js', root + '..\\main\\main.js', 'file://evil-host/app/dist/renderer/index.html',
+    'file:/app/dist/main/main.js']) assert.equal(mayRequest(url, root), false, url);
+});
+test('the request filter fails closed on a malformed renderer root', () => {
+  for (const root of ['', 'file:///app/dist/renderer', 'https://example.com/', 'file://host/app/']) {
+    assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
+  }
+});
+test('every window.open is denied and every permission request/check is refused', () => {
+  assert.deepEqual(windowOpenAction(), { action: 'deny' });
+  assert.equal(permissionDecision(), false);
 });

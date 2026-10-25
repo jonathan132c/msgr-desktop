@@ -1,0 +1,64 @@
+# Blackboard contract record for MSGR-12.1-DESKTOP (proposed copy; the lane publishes it to the MSGR board).
+# It is also the board hand-off of the MSGR-10.1-XREPO decision output: MSGR-10.1-XREPO is a discovery ticket
+# with no repository, so its desktop stack decision is recorded here and in docs/adr/0001-electron-architecture.md.
+# test/architecture-record.test.mjs keeps this file, the ADR and the capability registry (src/main/security.ts)
+# in agreement.
+key: MSGR-12.1-DESKTOP
+
+decision:
+  decisionSource: MSGR-10.1-XREPO
+  record: docs/adr/0001-electron-architecture.md
+  status: accepted
+  chosen: Electron
+  alternatives:
+  - option: Tauri
+    outcome: rejected
+    reason: renders through each OS web view (WKWebView, WebView2, WebKitGTK), so codecs and WebRTC differ per OS
+  - option: native per-OS apps
+    outcome: rejected
+    reason: three UI codebases contradict the one-app requirement
+  - option: browser web client
+    outcome: rejected
+    reason: product non-goal
+  osFloors:
+  - macOS 13+
+  - Windows 10
+  - Windows 11
+  - Debian/Ubuntu x64
+  license:
+    spdx: AGPL-3.0-only
+    implications: libsignal (AGPL-3.0) places the combined work under AGPL; installers must offer the complete corresponding source, the network-service obligation applies to any hosted component, and every bundled dependency must be AGPL-compatible
+  nativeModuleBoundary:
+    module: libsignal native module (Rust), loaded by the main process, never in the renderer
+    seam: src/main/native-boundary.ts
+    rendererBridge: window.msgr.invoke
+    validation: dispatchCapability / validateCapabilityRequest; unknown and malformed requests fail closed
+    protocolKeysInRenderer: false
+  memoryBudget:
+    limit: under 400 MB with 3 windows open and media loaded
+    status: unresolved
+  exposedSurface:
+    capabilities:
+    - boundary.status
+    registrationApi: false
+    recoveryKeyApi: false
+
+# The renderer-reachable capability this ticket exposes over the window.msgr.invoke bridge.
+exposes:
+- name: desktop-capability-boundary-status
+  type: mock
+  spec:
+    fields:
+    - schemaVersion
+    - boundary
+    wire:
+      schemaVersion:
+        name: schemaVersion
+        nullable: false
+        optional: false
+      boundary:
+        name: boundary
+        nullable: false
+        optional: false
+
+dependsOn: []

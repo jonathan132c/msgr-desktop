@@ -1,0 +1,8 @@
+'use strict';
+// Sandboxed preload (MSGR-12.1-DESKTOP). Sandboxed preloads cannot be ESM, hence CommonJS. It exposes ONE frozen
+// function, window.msgr.invoke, over the reviewed capability channels only; the main process re-validates every
+// request (dispatchCapability in src/main/security.ts). test/capabilities.test.mjs pins this list to the registry.
+const { contextBridge, ipcRenderer } = require('electron');
+const channels = Object.freeze(['boundary.status']);
+contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
+  ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

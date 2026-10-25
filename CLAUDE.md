@@ -2,20 +2,27 @@
 
 # msgr-desktop
 
-Messenger Desktop: an Electron/TypeScript linked-device client for macOS 13+, Windows 10/11 and Linux. It is currently a sandboxed, local-only shell window with a hardened main process and no Node, network, preload or IPC authority in the renderer. Linking, encrypted storage, messaging and calls are specified on the MSGR board but not yet built.
+Messenger Desktop: an Electron/TypeScript linked-device client for macOS 13+, Windows 10/11 and Linux. It is currently a sandboxed, local-only shell window with a hardened main process; the renderer has no Node, network or file authority, and its only privileged surface is one reviewed, typed IPC capability (MSGR-12.1-DESKTOP). Linking, encrypted storage, messaging and calls are specified on the MSGR board but not yet built.
 
 ## Project Layout
 ```
 msgr-desktop/
   src/main/            Electron main process (TypeScript, compiled to dist/main)
-    main.ts            app entry: enableSandbox, BrowserWindow, deny-all permission/window-open/navigation, file:-only request filter
-    security.ts        shared security kernel: windowPreferences() and mayNavigate(); the most-central file
-  src/renderer/        static renderer shell copied as-is to dist/renderer (no JS, no preload)
+    main.ts            app entry: enableSandbox, BrowserWindow (+ preload), deny-all permission/window-open/navigation, renderer-directory-only file: request filter, ipcMain.handle per registry channel
+    security.ts        shared security kernel: windowPreferences(), mayNavigate(), mayRequest(), windowOpenAction(), permissionDecision(), the capability registry, validateCapabilityRequest() and dispatchCapability(); the most-central file
+    native-boundary.ts native protocol/storage boundary seam: one handler per capability; key-free stub until the native module lands
+  src/preload/preload.cjs  sandboxed CommonJS preload: frozen window.msgr.invoke over the registry channel list only
+  src/renderer/        static renderer shell copied as-is to dist/renderer (no JS)
     index.html         placeholder "Link desktop to phone" page with a strict CSP meta tag
     shell.css          temporary platform defaults (product tokens must come from the shared design export)
-  scripts/copy-ui.mjs  build step: copies src/renderer into dist/renderer
+  scripts/copy-ui.mjs  build step: copies src/renderer into dist/renderer and the preload into dist/preload
   test/                node:test suites against the compiled dist/ output
-    security.test.mjs  pins sandbox webPreferences and exact-entrypoint navigation
+    security.test.mjs  pins sandbox webPreferences, exact-entrypoint navigation, request filter, window-open and permission denial
+    capabilities.test.mjs / boundary.test.mjs  pin the registry, fail-closed validation/dispatch and the preload channel sync
+    architecture-record.test.mjs  pins docs/adr/0001-electron-architecture.md; lint-coverage.test.mjs pins the lint file list
+    probe/launcher.mjs `npm run probe`: hostile-renderer + request-filter probes against the production main process (needs Electron); writes the retained probe/reports/<platform>-<arch>.json
+    probe/evidence.mjs shared launch-evidence contract (required checks, launch-source digest); probe-evidence.test.mjs gates the retained reports in check, so a launch-source change needs a fresh probe run
+  docs/adr/            architecture decision records (0001: Electron architecture, MSGR-10.1-XREPO decision)
   docs/product/        desktop-spec.md, desktop-coverage.md, epic-12..16.md: the MSGR desktop spec and epic drafts
   docs/signal-blueprint.md  architecture blueprint reference
   dist/                build output (gitignored; main.js is package.json "main")
@@ -35,9 +42,9 @@ msgr-desktop/
 - Node built-ins are imported with the node: prefix (node:url, node:fs/promises, node:test).
 
 ## Key Invariants — Never Break These
-- The renderer has no Node, network, preload or IPC authority. windowPreferences() must keep sandbox:true, contextIsolation:true, nodeIntegration:false, webSecurity:true, allowRunningInsecureContent:false and webviewTag:false, and test/security.test.mjs pins each value.
+- The renderer has no Node, network or file authority. Its only IPC authority is the frozen window.msgr.invoke bridge (src/preload/preload.cjs) over the reviewed capability registry in security.ts (MSGR-12.1-DESKTOP); every request goes through dispatchCapability(), which refuses unknown channels, malformed payloads, non-entrypoint senders and off-schema responses before/after the native boundary. No capability may carry protocol key material or expose registration/recovery keys. The preload is added in main.ts by spread, never inside windowPreferences(). windowPreferences() must keep sandbox:true, contextIsolation:true, nodeIntegration:false, webSecurity:true, allowRunningInsecureContent:false and webviewTag:false, and test/security.test.mjs pins each value.
 - Navigation never leaves the exact bundled entrypoint. mayNavigate() is a strict equality check, so other origins, javascript:, other file: paths and the entrypoint with a query string are all refused.
-- main.ts denies every window.open (setWindowOpenHandler returns 'deny'), every permission request and permission check, and cancels every web request whose URL is not file: or devtools:. app.enableSandbox() runs before the app is ready.
+- main.ts denies every window.open (setWindowOpenHandler returns 'deny'), every permission request and permission check, and cancels every web request that is not devtools: or a file: URL inside the bundled dist/renderer/ directory (mayRequest(url, rendererRoot)). app.enableSandbox() runs before the app is ready.
 - The renderer CSP in src/renderer/index.html stays at least this strict: default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'. No inline or remote scripts.
 - Network and crypto capabilities may only be added behind reviewed, typed boundaries introduced by the corresponding MSGR ticket. Never add them ad hoc to the renderer.
 - Desktop never registers an account, and never creates, restores or holds the backup recovery key. The phone owns registration and links desktop by QR.

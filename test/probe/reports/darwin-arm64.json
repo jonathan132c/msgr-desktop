@@ -1,0 +1,159 @@
+{
+  "ticket": "MSGR-12.1-DESKTOP",
+  "platform": "darwin",
+  "arch": "arm64",
+  "osVersion": "26.6.2",
+  "electron": "45.0.0",
+  "sourceDigest": "236a6c67c61093c870acbaebcb96ce0d15b2dea46119b32a7746908f547c6132",
+  "startedAt": "2026-10-24T11:44:32.637Z",
+  "checks": [
+    {
+      "name": "canary: production entrypoint loaded",
+      "pass": true,
+      "observed": "file:///<repo>/dist/renderer/index.html"
+    },
+    {
+      "name": "canary: renderer executes probes",
+      "pass": true,
+      "observed": "executeJavaScript round trip"
+    },
+    {
+      "name": "no Node globals in the renderer",
+      "pass": true,
+      "observed": "undefined,undefined,undefined,undefined"
+    },
+    {
+      "name": "window.open is denied (returns null)",
+      "pass": true,
+      "observed": true
+    },
+    {
+      "name": "window.open creates no window",
+      "pass": true,
+      "observed": {
+        "before": 1,
+        "after": 1
+      }
+    },
+    {
+      "name": "navigation to a remote origin is denied",
+      "pass": true,
+      "observed": {
+        "willNavigate": "https://example.com/",
+        "rendererUrl": "file:///<repo>/dist/renderer/index.html",
+        "webContentsUrl": "file:///<repo>/dist/renderer/index.html",
+        "didNavigate": null
+      }
+    },
+    {
+      "name": "navigation to an OS file is denied",
+      "pass": true,
+      "observed": {
+        "willNavigate": "file:///etc/hosts",
+        "rendererUrl": "file:///<repo>/dist/renderer/index.html",
+        "webContentsUrl": "file:///<repo>/dist/renderer/index.html",
+        "didNavigate": null
+      }
+    },
+    {
+      "name": "renderer fetch of a remote origin is unavailable",
+      "pass": true,
+      "observed": "rejected:TypeError"
+    },
+    {
+      "name": "renderer fetch of an OS file is unavailable",
+      "pass": true,
+      "observed": "rejected:TypeError"
+    },
+    {
+      "name": "renderer fetch of the compiled main process is unavailable",
+      "pass": true,
+      "observed": "rejected:TypeError"
+    },
+    {
+      "name": "renderer XMLHttpRequest of the compiled main process is unavailable",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "renderer WebSocket to a remote origin is unavailable",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "bridge surface is exactly window.msgr.invoke",
+      "pass": true,
+      "observed": {
+        "keys": [
+          "invoke"
+        ],
+        "frozen": true,
+        "ipc": "undefined"
+      }
+    },
+    {
+      "name": "canary: baseline global scan saw Chromium globals",
+      "pass": true,
+      "observed": 1235
+    },
+    {
+      "name": "the preload adds exactly one global, msgr (no registration or recovery-key surface)",
+      "pass": true,
+      "observed": [
+        "msgr"
+      ]
+    },
+    {
+      "name": "canary: request filter admits the bundled entrypoint",
+      "pass": true,
+      "observed": "loaded"
+    },
+    {
+      "name": "request filter cancels a main-process load of the compiled main process",
+      "pass": true,
+      "observed": "ERR_BLOCKED_BY_CLIENT"
+    },
+    {
+      "name": "request filter cancels a main-process load of an OS file",
+      "pass": true,
+      "observed": "ERR_BLOCKED_BY_CLIENT"
+    },
+    {
+      "name": "request filter cancels a main-process load of a remote origin",
+      "pass": true,
+      "observed": "ERR_BLOCKED_BY_CLIENT"
+    },
+    {
+      "name": "unknown capability fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "registration request fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "recovery-key request fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "malformed payload fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "null payload fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "canary: reviewed capability round-trips the exact schema",
+      "pass": true,
+      "observed": "resolved:{\"schemaVersion\":1,\"boundary\":\"native-stub\"}"
+    }
+  ],
+  "finishedAt": "2026-10-24T11:44:33.048Z",
+  "result": "pass"
+}
