@@ -42,6 +42,20 @@ module (SQLCipher, keytar) cannot be added without a toolchain decision of its o
 - **keytar-style storage of the raw key in the OS vault** — rejected for now: same native-module constraint, and
   DPAPI is a blob-wrapping API, not a vault, so a wrapped blob is the common shape on all three systems.
 - **Electron's plaintext fallback on Linux** (`basic_text`, `setUsePlainTextEncryption`) — rejected: it is a file key.
+- **Rollback and deletion detection for namespace files** (a sealed monotonic counter or a manifest MAC) — declined
+  for this ticket. Each `<ns>.rec` is authenticated and bound to its namespace (AAD `record/<ns>`), so it cannot be
+  forged, read or swapped, but an older ciphertext of the same namespace still authenticates and a missing file opens
+  as an empty namespace. MSGR-12.4-DESKTOP requires confidentiality at rest and fail-closed opening, not freshness. A
+  manifest kept beside the records would not close the gap: someone with write access to the profile directory can
+  roll back or delete the manifest together with the records, or remove the whole store (key blob included). Real
+  freshness needs a counter held outside the profile directory, in the OS secret store or the native Signal store that
+  replaces this file store, and is left to that work. This is a known limit, not a guarantee.
+- **Per-record files or an append log instead of rewriting a namespace on every `put`** — declined for this ticket.
+  `put` re-serializes, re-seals and atomically rewrites the whole namespace file (one async temp-file, fsync, rename).
+  The JSON and AES-GCM work runs on the main thread. The namespaces hold the linked device's protocol, session and
+  profile state, which is small. Separate files per record would also show record counts and write patterns on disk. The
+  native database that replaces this store (see the SQLCipher alternative above) owns incremental writes; until then a
+  write's cost grows with its namespace, and that is accepted.
 
 ## Evidence and limits
 

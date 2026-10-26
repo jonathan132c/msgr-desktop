@@ -1,7 +1,19 @@
-# MSGR-12.4-DESKTOP recovery
+# MSGR-12.4-DESKTOP evidence record
 
-Merged current origin/main with encrypted-store work, retaining token validation and storage tests. The real Electron probe regenerated the report (31/31 passed). npm run check passed (Windows/Linux launch evidence remains TODO). Commit/push the reviewed merge resolution before returning to review; do not hand-stamp report digests.
+This record lists where the proof for each acceptance criterion lives. The design and its known limits are in
+`docs/adr/0002-encrypted-device-store.md`.
 
-Original blocker:
+| Acceptance criterion | Proof in this repository |
+|---|---|
+| Restart restores protocol/session/profile state; no plaintext or key material on disk | `test/device-store.test.mjs` (restore, byte scan of every store file, interrupted-write residue) |
+| Missing, locked or unavailable OS secret store fails closed and recoverably | `test/device-store.test.mjs` and `test/secret-store.test.mjs` (each state, fresh and existing store, Linux `basic_text`) |
+| Unlinked installation: no recovery key, no registration endpoint | `test/device-store.test.mjs` (exported surface and source scan of the compiled store modules) |
 
-the ticket-implementer could not safely resolve the merge conflict: test/probe/reports/darwin-arm64.json: I removed every conflict marker, but the merged report s sourceDigest is stale and can t be fixed by hand. launchDigest() is a SHA-256 over the launchSources files, and the merge changed several of them: package.json, test/probe/evidence.mjs, and the newly added
+The tests run the production open path (`src/main/device-store.ts`, `src/main/secret-store.ts`) with controlled
+secret-store fixtures from `test/fixtures/fake-secret-store.mjs`, as part of `npm run check`.
+
+The macOS Keychain run through the real Electron `safeStorage` is `test/probe/reports/darwin-arm64.json`, which
+`test/probe-evidence.test.mjs` checks against the current launch sources.
+
+Incomplete: Windows DPAPI, Linux Secret Service and real locked-keychain runs need attended hosts and have no reports
+yet. They are not passed.
