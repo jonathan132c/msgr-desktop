@@ -1,0 +1,246 @@
+{
+  "format": "msgr-design-tokens/1",
+  "version": "1.0.0",
+  "ticket": "MSGR-12.3-DESKTOP",
+  "modes": [
+    "dark",
+    "light"
+  ],
+  "exports": {
+    "Desktop": {
+      "file": "design/exports/Desktop.dc.html",
+      "page": "Desktop",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+      "retrieved": "2026-10-25",
+      "method": "original authored HTML from canvas preview srcdoc file map",
+      "sha256": "d23e5c469bb8b143a01aa98ad521782abe1bcf75901aba71a1788e498dcaf10a"
+    },
+    "DesktopLink": {
+      "file": "design/exports/DesktopLink.dc.html",
+      "page": "Desktop",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+      "retrieved": "2026-10-25",
+      "method": "original authored HTML from canvas preview srcdoc file map",
+      "sha256": "d154a79ec17b5531ca04cb955a8e74679d9f4a2158999c4ffb2e31b371ba0d78"
+    },
+    "DesktopAddMembers": {
+      "file": "design/exports/DesktopAddMembers.dc.html",
+      "page": "Desktop",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+      "retrieved": "2026-10-25",
+      "method": "original authored HTML from canvas preview srcdoc file map",
+      "sha256": "a24a9c9e6ff95338d481aaba31276f89f7cbcd397e3d6e591d505b1ca5a2b01e"
+    },
+    "DesktopCall": {
+      "file": "design/exports/DesktopCall.dc.html",
+      "page": "Desktop",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+      "retrieved": "2026-10-25",
+      "method": "original authored HTML from canvas preview srcdoc file map",
+      "sha256": "2221bf8808610eb4328cb33ed264db8b3def92365f2ba21f9f058020255df60e"
+    },
+    "DesktopMultiChat": {
+      "file": "design/exports/DesktopMultiChat.dc.html",
+      "page": "Desktop",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+      "retrieved": "2026-10-25",
+      "method": "original authored HTML from canvas preview srcdoc file map",
+      "sha256": "474dfeee664ab2306ece05a67677c2895ba852e15fe008c9d50382023b5f5e95"
+    },
+    "DesignSystem": {
+      "file": "design/exports/DesignSystem.dc.html",
+      "page": "Design system",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-5a9bf85c1082",
+      "retrieved": "2026-10-25",
+      "method": "original authored HTML from canvas preview srcdoc file map",
+      "sha256": "8b9b00a4dc3424db8108d62b0eb4d94039ccd16ca9435ecfe46fcd6f64fa1779"
+    },
+    "DesktopSettings": {
+      "file": "design/exports/DesktopSettings.dc.html",
+      "page": "Desktop",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+      "retrieved": "2026-10-25",
+      "method": "original authored HTML from canvas preview srcdoc file map",
+      "sha256": "7bbc5f64b0262aa9d9d9b4769363d12f3238982bf9cd18802ec5f86c8ab39e79"
+    },
+    "DesktopFolderMenu": {
+      "file": "design/exports/DesktopFolderMenu.dc.html",
+      "page": "Desktop",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-01487ea111e7",
+      "retrieved": "2026-10-25",
+      "method": "original authored HTML from canvas preview srcdoc file map",
+      "sha256": "246e31d4390db0b171781591ad96e9fa87394a887cce743ae0670fd73d41e8c4"
+    }
+  },
+  "color": {
+    "bg": {"dark":"#0F1315","light":"#F7F8F4","role":"App background","source":{"export":"DesignSystem","line":167},"lightSource":{"export":"DesignSystem","line":167}},
+    "bg-deep": {"dark":"#0A0D0E","light":"#EEF0EA","role":"Call background","source":{"export":"DesignSystem","line":168},"lightSource":{"export":"DesignSystem","line":168}},
+    "surface": {"dark":"#171C1F","light":"#FFFFFF","role":"Cards, panels, fields","source":{"export":"DesignSystem","line":169},"lightSource":{"export":"DesignSystem","line":169}},
+    "surface-2": {"dark":"#131719","light":"#F1F3EE","role":"Secondary panel","source":{"export":"DesignSystem","line":170},"lightSource":{"export":"DesignSystem","line":170}},
+    "raised": {"dark":"#1F262A","light":"#E9ECE6","role":"Incoming bubbles, secondary buttons","source":{"export":"DesignSystem","line":171},"lightSource":{"export":"DesignSystem","line":171}},
+    "line": {"dark":"#2A3338","light":"#D5DAD3","role":"Dividers, outlines","source":{"export":"DesignSystem","line":172},"lightSource":{"export":"DesignSystem","line":172}},
+    "line-strong": {"dark":"#4A565B","light":"#A9B2AC","role":"Empty checkboxes, handles","source":{"export":"DesignSystem","line":173},"lightSource":{"export":"DesignSystem","line":173}},
+    "text": {"dark":"#EEF1EC","light":"#141A16","role":"Primary text","source":{"export":"DesignSystem","line":174},"lightSource":{"export":"DesignSystem","line":174}},
+    "muted": {"dark":"#9BA7A6","light":"#5B6663","role":"Secondary text, icons","source":{"export":"DesignSystem","line":175},"lightSource":{"export":"DesignSystem","line":175}},
+    "accent": {"dark":"#C8F169","light":"#4A6A00","role":"Primary actions, selection","source":{"export":"DesignSystem","line":176},"lightSource":{"export":"DesignSystem","line":176}},
+    "on-accent": {"dark":"#111A00","light":"#FFFFFF","role":"Text on accent","source":{"export":"DesignSystem","line":177},"lightSource":{"export":"DesignSystem","line":177}},
+    "accent-soft": {"dark":"#1F2A14","light":"#E8F5C8","role":"Selected rows, soft chips","source":{"export":"DesignSystem","line":178},"lightSource":{"export":"DesignSystem","line":178}},
+    "on-accent-muted": {"dark":"#2E3D0A","light":"#DDE8C6","role":"Meta text on accent","source":{"export":"DesignSystem","line":179},"lightSource":{"export":"DesignSystem","line":179}},
+    "accent-hover": {"dark":"#E2FAA8","light":"#344B00","role":"Link hover","source":{"export":"DesignSystem","line":180},"lightSource":{"export":"DesignSystem","line":180}},
+    "warn": {"dark":"#FFB199","light":"#B93A10","role":"Destructive actions","source":{"export":"DesignSystem","line":181},"lightSource":{"export":"DesignSystem","line":181}},
+    "on-warn": {"dark":"#2A120A","light":"#FFFFFF","role":"Text on warn","source":{"export":"DesignSystem","line":182},"lightSource":{"export":"DesignSystem","line":182}},
+    "warn-soft": {"dark":"#3A1F18","light":"#FCE4DA","role":"Destructive button fill","source":{"export":"DesignSystem","line":183},"lightSource":{"export":"DesignSystem","line":183}},
+    "warn-tint": {"dark":"#2A1A14","light":"#FDEBE3","role":"Warning callouts","source":{"export":"DesignSystem","line":184},"lightSource":{"export":"DesignSystem","line":184}},
+    "tint-green": {"dark":"#2B3A1C","light":"#E3F0C7","role":"Avatar fill","source":{"export":"DesignSystem","line":185},"lightSource":{"export":"DesignSystem","line":185}},
+    "tint-orange": {"dark":"#3A2A1C","light":"#FBE3D6","role":"Avatar fill","source":{"export":"DesignSystem","line":186},"lightSource":{"export":"DesignSystem","line":186}},
+    "tint-blue": {"dark":"#1C2F3A","light":"#DCEBF5","role":"Avatar fill","source":{"export":"DesignSystem","line":187},"lightSource":{"export":"DesignSystem","line":187}},
+    "tint-purple": {"dark":"#2E1F3A","light":"#ECE0F5","role":"Avatar fill","source":{"export":"DesignSystem","line":188},"lightSource":{"export":"DesignSystem","line":188}},
+    "ink-blue": {"dark":"#9BD3F5","light":"#1F5F8B","role":"Avatar initials on blue","source":{"export":"DesignSystem","line":189},"lightSource":{"export":"DesignSystem","line":189}},
+    "ink-purple": {"dark":"#D8B4F5","light":"#6B3FA0","role":"Avatar initials on purple","source":{"export":"DesignSystem","line":190},"lightSource":{"export":"DesignSystem","line":190}}
+  },
+  "font": {
+    "display": {
+      "family": "Bricolage Grotesque",
+      "source": {
+        "export": "DesignSystem",
+        "line": 30
+      }
+    },
+    "body": {
+      "family": "Hanken Grotesk",
+      "source": {
+        "export": "DesignSystem",
+        "line": 25
+      }
+    },
+    "mono": {
+      "family": "JetBrains Mono",
+      "source": {
+        "export": "DesignSystem",
+        "line": 29
+      }
+    }
+  },
+  "radius": {
+    "scale": [
+      12,
+      14,
+      16,
+      18,
+      22,
+      28
+    ],
+    "source": {
+      "export": "DesignSystem",
+      "line": 205
+    }
+  },
+  "spacing": {
+    "scale": [
+      4,
+      8,
+      12,
+      16,
+      20,
+      24
+    ],
+    "source": {
+      "export": "DesignSystem",
+      "line": 206
+    }
+  },
+  "hitTarget": {
+    "desktop": 32,
+    "touch": 44
+  },
+  "size": {
+    "control-sm": {
+      "value": 36,
+      "interactive": true,
+      "platforms": [
+        "desktop"
+      ],
+      "source": {
+        "export": "Desktop",
+        "line": 54
+      }
+    },
+    "control": {
+      "value": 44,
+      "interactive": true,
+      "platforms": [
+        "desktop",
+        "touch"
+      ],
+      "source": {
+        "export": "Desktop",
+        "line": 45
+      }
+    },
+    "control-lg": {
+      "value": 48,
+      "interactive": true,
+      "platforms": [
+        "desktop",
+        "touch"
+      ],
+      "source": {
+        "export": "Desktop",
+        "line": 31
+      }
+    }
+  },
+  "contrastPairs": [
+    {
+      "role": "text on bg",
+      "fg": "{color.text}",
+      "bg": "{color.bg}"
+    },
+    {
+      "role": "muted on bg",
+      "fg": "{color.muted}",
+      "bg": "{color.bg}"
+    },
+    {
+      "role": "muted on raised",
+      "fg": "{color.muted}",
+      "bg": "{color.raised}"
+    },
+    {
+      "role": "on-accent on accent",
+      "fg": "{color.on-accent}",
+      "bg": "{color.accent}"
+    },
+    {
+      "role": "accent on bg",
+      "fg": "{color.accent}",
+      "bg": "{color.bg}"
+    },
+    {
+      "role": "warn on bg",
+      "fg": "{color.warn}",
+      "bg": "{color.bg}"
+    },
+    {
+      "role": "on-warn on warn",
+      "fg": "{color.on-warn}",
+      "bg": "{color.warn}"
+    },
+    {
+      "role": "on-accent-muted on accent",
+      "fg": "{color.on-accent-muted}",
+      "bg": "{color.accent}"
+    },
+    {
+      "role": "ink-blue on tint-blue",
+      "fg": "{color.ink-blue}",
+      "bg": "{color.tint-blue}"
+    },
+    {
+      "role": "warn on tint-orange",
+      "fg": "{color.warn}",
+      "bg": "{color.tint-orange}"
+    }
+  ],
+  "prerequisites": []
+}

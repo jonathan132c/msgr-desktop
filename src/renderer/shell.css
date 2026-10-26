@@ -1,4 +1,7 @@
-/* Temporary platform defaults. Product tokens must come from the shared design export. */
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+/* Shell defaults over the shared design tokens. Every product value is a var() from tokens.css, which is rendered
+   from design/tokens/msgr-tokens.json (MSGR-12.3-DESKTOP); no literal colors, fonts, radii or spacing live here. */
+:root { color-scheme: light dark; font-family: var(--font-body); background: var(--color-bg); color: var(--color-text); }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
-main { max-width: 36rem; padding: 2rem; }
+main { max-width: 36rem; padding: var(--space-6); }
+h1 { font-family: var(--font-display); }
+p { color: var(--color-muted); }

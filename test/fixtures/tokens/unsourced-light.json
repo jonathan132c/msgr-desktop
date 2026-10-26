@@ -1,0 +1,22 @@
+{
+  "format": "msgr-design-tokens/1",
+  "version": "0.0.1",
+  "modes": [
+    "dark",
+    "light"
+  ],
+  "color": {
+    "bg": {
+      "dark": "#0F1315",
+      "light": "#FFFFFF",
+      "source": {
+        "export": "DesignSystem",
+        "line": 167
+      }
+    }
+  },
+  "hitTarget": {
+    "desktop": 32,
+    "touch": 44
+  }
+}

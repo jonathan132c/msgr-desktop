@@ -35,6 +35,20 @@ a todo (incomplete evidence) and is never counted as passed.
 
 The MSGR board is the implementation source of truth. The full desktop spec lives under
 `docs/product/desktop-spec.md`. Shared design exports are maintained on the MSGR board.
+
+## Design tokens (MSGR-12.3-DESKTOP)
+
+`design/tokens/msgr-tokens.json` is the versioned, platform-neutral MSGR token artifact shared by
+desktop and the mobile apps. Every value cites the line of a committed board export
+(`design/exports/*.dc.html`, digests recorded in the artifact and in `contracts/msgr-12-3-desktop.yaml`)
+it was read from; nothing is guessed. The 24 canvas names and both light/dark values are preserved from the Design system page.
+DesktopMultiChat, DesktopAddMembers and DesktopCall are exported alongside the other desktop artboards.
+`design/exports/provenance.json` records the source page, capture method and SHA-256 of each file.
+`npm run tokens:import` deterministically imports the authored source without executing its scripts. `design/tokens/validate.mjs` checks references, WCAG text contrast
+(at least 4.5:1 per theme), provenance and hit-target minima (32 px desktop, 44 px touch).
+The renderer's only theme file, `src/renderer/tokens.css`, is generated from the artifact by
+`npm run tokens`, including the OS light-theme override. Generation refuses incomplete or unsourced data. `shell.css` uses only its `var()` values, and `test/design-tokens.test.mjs`
+fails if the CSS drifts from the artifact.
 Gantry scaffold generation configures agent roles, hooks and proof gates for this stack.
 
 The initial scaffold generated its agents, skills, hooks, domain-review workflow and CI.
