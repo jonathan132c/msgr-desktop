@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "c43c15618ff8181a3e3fbb73fa2d6175a177770c22d632609fe2bf1ea297ed99",
-  "startedAt": "2026-10-25T17:08:05.010Z",
+  "sourceDigest": "c1eb2bb3485450d7bb6e41a4b60b9b887c9eb864cc42ddac1e1d47a07afd48da",
+  "startedAt": "2026-10-26T15:04:08.589Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -152,8 +152,64 @@
       "name": "canary: reviewed capability round-trips the exact schema",
       "pass": true,
       "observed": "resolved:{\"schemaVersion\":1,\"boundary\":\"native-stub\"}"
+    },
+    {
+      "name": "store: production open through the OS secret store succeeds",
+      "pass": true,
+      "observed": "ok"
+    },
+    {
+      "name": "store: reopening through the production path restores seeded protocol/session/profile state and attachment",
+      "pass": true,
+      "observed": {
+        "restored": {
+          "protocol": true,
+          "session": true,
+          "profile": true
+        },
+        "attachment": true
+      }
+    },
+    {
+      "name": "canary: the byte scan finds planted fixture plaintext and key material",
+      "pass": true,
+      "observed": {
+        "plantedHits": 2
+      }
+    },
+    {
+      "name": "store: userData and crash-path scan finds no fixture plaintext or key material",
+      "pass": true,
+      "observed": {
+        "userDataFiles": 53,
+        "storeFiles": 5,
+        "crashDumpFiles": 0,
+        "hits": 0
+      }
+    },
+    {
+      "name": "store: an unavailable OS secret store (injected) fails closed and writes no fallback file",
+      "pass": true,
+      "observed": {
+        "result": {
+          "ok": false,
+          "reason": "secret-store-unavailable",
+          "recoverable": true
+        },
+        "left": []
+      }
+    },
+    {
+      "name": "store: no recovery-key or registration surface on the store modules",
+      "pass": true,
+      "observed": [
+        "namespaces",
+        "openDeviceStore",
+        "storeDirName",
+        "electronSecretStore"
+      ]
     }
   ],
-  "finishedAt": "2026-10-25T17:08:05.515Z",
+  "finishedAt": "2026-10-26T15:04:09.071Z",
   "result": "pass"
 }
