@@ -63,6 +63,9 @@ async function writeAtomic(path: string, bytes: Buffer): Promise<void> {
 
 export async function openDeviceStore(dataDir: string, secretStore: SecretStore): Promise<DeviceStoreOpenResult> {
   const dir = join(dataDir, storeDirName);
+  // Every key buffer is zeroed on every failure path, including the catch-all below.
+  const keys: Buffer[] = [];
+  const failClosed = (reason: DeviceStoreFailure, recoverable = true) => { for (const key of keys) key.fill(0); return fail(reason, recoverable); };
   try {
     // Check the OS store before touching the disk: a refused open must leave nothing behind.
     const availability = await secretStore.availability();
@@ -73,16 +76,19 @@ export async function openDeviceStore(dataDir: string, secretStore: SecretStore)
     if (blob === null) {
       // Encrypted data without its key blob: never mint a replacement key over it.
       if ((await listOrEmpty(dir)).some((name) => !name.endsWith('.tmp'))) return fail('key-blob-missing');
-      dbKey = randomBytes(32);
+      dbKey = randomBytes(32); keys.push(dbKey);
       let wrapped: Buffer;
-      try { wrapped = await secretStore.wrapKey(dbKey); } catch { dbKey.fill(0); return fail('secret-store-locked'); }
-      await mkdir(join(dir, attachmentsDir), { recursive: true, mode: 0o700 });
+      try { wrapped = await secretStore.wrapKey(dbKey); } catch { return failClosed('secret-store-locked'); }
+      // The key blob lands before anything else, so a failed first open leaves at most .tmp residue and stays retryable.
+      await mkdir(dir, { recursive: true, mode: 0o700 });
       await writeAtomic(join(dir, keyFile), wrapped);
     } else {
       try { dbKey = await secretStore.unwrapKey(blob); } catch { return fail('secret-store-locked'); }
-      if (dbKey.length !== 32) { dbKey.fill(0); return fail('secret-store-locked'); }
+      keys.push(dbKey);
+      if (dbKey.length !== 32) return failClosed('secret-store-locked');
     }
     const recordKey = subkey(dbKey, 'records'), nameKey = subkey(dbKey, 'names');
+    keys.push(recordKey, nameKey);
     dbKey.fill(0);
     const records = new Map<Namespace, Map<string, unknown>>();
     for (const ns of namespaces) {
@@ -90,18 +96,19 @@ export async function openDeviceStore(dataDir: string, secretStore: SecretStore)
       let entries: [string, unknown][] = [];
       if (sealed !== null) {
         try { entries = Object.entries(JSON.parse(unseal(recordKey, `record/${ns}`, sealed).toString('utf8')) as object); } catch {
-          recordKey.fill(0); nameKey.fill(0); return fail('store-unreadable', false);
+          return failClosed('store-unreadable', false);
         }
       }
       records.set(ns, new Map(entries));
     }
+    await mkdir(join(dir, attachmentsDir), { recursive: true, mode: 0o700 });
     // Only ciphertext reaches a temp file, so interrupted-write residue is safe to drop once the store is open.
     for (const sub of ['', attachmentsDir]) {
       for (const name of await listOrEmpty(join(dir, sub))) if (name.endsWith('.tmp')) await rm(join(dir, sub, name), { force: true });
     }
     return { ok: true, store: deviceStore(dir, recordKey, nameKey, records) };
   } catch {
-    return fail('store-unreadable');
+    return failClosed('store-unreadable');
   }
 }
 
@@ -116,8 +123,12 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
     if (!open || typeof id !== 'string') throw refused();
     return join(dir, attachmentsDir, `${createHmac('sha256', nameKey).update(id, 'utf8').digest('hex')}.att`);
   };
-  // Writes are serialized so a namespace file always holds the latest complete snapshot.
-  const serial = (write: () => Promise<void>) => { const next = queue.then(write); queue = next.catch(() => undefined); return next; };
+  // Writes are serialized so a namespace file always holds the latest complete snapshot. A write still queued when
+  // close() zeroes the keys is refused before it seals anything, so nothing is ever encrypted under a zeroed key.
+  const serial = (write: () => Promise<void>) => {
+    const next = queue.then(() => { if (!open) throw refused(); return write(); });
+    queue = next.catch(() => undefined); return next;
+  };
   return Object.freeze({
     get(ns: Namespace, id: string): unknown {
       const value = table(ns).get(id);

@@ -133,6 +133,28 @@ test('a lost key blob with existing encrypted data fails closed: no new key repl
   assert.deepEqual(await snapshotTree(dataDir), before);
   assert.equal(spy.wrapCalls, 1, 'only the original key was ever wrapped');
 });
+test('close() with writes still queued refuses them: nothing is sealed under the zeroed key and stored state survives', async (t) => {
+  const { dataDir, secretStore } = await seeded(t);
+  const opened = await openDeviceStore(dataDir, secretStore);
+  assert.equal(opened.ok, true);
+  const pending = [opened.store.put('profile', 'self', { displayName: 'late' }), opened.store.putAttachment('att-1', Buffer.from('late'))];
+  opened.store.close();
+  for (const write of pending) await assert.rejects(write, (error) => error.message === 'device store refused');
+  const reopened = await openDeviceStore(dataDir, secretStore);
+  assert.equal(reopened.ok, true, 'the store still opens: no record was written under an all-zero key');
+  assert.deepEqual(reopened.store.get('profile', 'self'), fixture().profile[1]);
+  assert.deepEqual(await reopened.store.getAttachment('att-1'), attachment);
+});
+test('a fresh install whose key blob write fails stays recoverable: the retry mints a key instead of reporting it lost', async (t) => {
+  const dataDir = await scratch(t), { store, spy } = fakeSecretStore();
+  let breakWrite = true;
+  const flaky = { ...store, wrapKey: async (key) => { const wrapped = await store.wrapKey(key); return breakWrite ? 42 : wrapped; } };
+  assert.deepEqual(await openDeviceStore(dataDir, flaky), { ok: false, reason: 'store-unreadable', recoverable: true });
+  breakWrite = false;
+  const retried = await openDeviceStore(dataDir, flaky);
+  assert.equal(retried.ok, true, 'no encrypted data existed, so the failed first open left nothing that blocks the retry');
+  assert.equal(spy.wrapCalls, 2);
+});
 test('opening, writing and failing log nothing', async (t) => {
   const logged = [];
   for (const method of ['log', 'info', 'warn', 'error', 'debug', 'trace']) t.mock.method(console, method, (...args) => logged.push(args));
