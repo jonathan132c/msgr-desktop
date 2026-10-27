@@ -1,11 +1,17 @@
-import { app, BrowserWindow, ipcMain, safeStorage, session } from 'electron';
+import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openDeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';
 import { startPrivateDiagnostics } from './diagnostics.js';
 import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';
 import { nativeBoundary } from './native-boundary.js';
+import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
+import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
+import { updateBoundary } from './update-boundary.js';
+import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';
 
 app.enableSandbox();
 // Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted
@@ -15,10 +21,35 @@ app.enableSandbox();
 let diagnostics: ReturnType<typeof startPrivateDiagnostics>;
 let mainWindow: BrowserWindow | null = null;
 const entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;
-// The only directory the request filter serves file: loads from (index.html, its stylesheets and diagnostics.js).
+// The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).
 const rendererRoot = new URL('./', entrypoint).href;
 // The sandboxed preload only bridges window.msgr.invoke over the reviewed capability channels (MSGR-12.1-DESKTOP).
 const preload = fileURLToPath(new URL('../preload/preload.cjs', import.meta.url));
+// The production updater (MSGR-16.17-DESKTOP): main-process https fetch, userData staging, OS installer hand-off.
+// Its trust root and feed come only from the validated build-time dist/release-config.json; a missing or invalid
+// file leaves it unconfigured, so it never touches the network.
+export const release = loadReleaseConfig(fileURLToPath(new URL(`../${releaseConfigFile}`, import.meta.url)));
+export const updater = composeUpdater(release, { currentVersion: app.getVersion(), platform: `${process.platform}-${process.arch}`,
+  fetch: httpsFetch(), stage: fileStage(join(app.getPath('userData'), 'pending-update')),
+  install: openerInstall((path) => shell.openPath(path)), timer: systemTimer });
+/** (Re)binds one ipcMain handler per registry channel to `handlers`, always through dispatchCapability(). */
+export function serveCapabilities(handlers: CapabilityHandlers): void {
+  for (const channel of Object.keys(capabilities)) {
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, payload: unknown) => dispatchCapability(handlers,
+      { senderUrl: event.senderFrame?.url ?? '', entrypoint, channel, payload }));
+  }
+}
+// The encrypted device store (MSGR-12.4-DESKTOP) is main-process only: no renderer capability reaches it. Its key is
+// wrapped by the OS secret store; a failed open is a closed, recoverable state (the window still opens, nothing falls
+// back to plaintext or a file key) and the next deviceStore() call retries the open.
+let deviceStoreOpen: Promise<DeviceStoreOpenResult> | null = null;
+export function deviceStore(): Promise<DeviceStoreOpenResult> {
+  const previous = deviceStoreOpen ?? Promise.resolve(null);
+  deviceStoreOpen = previous.then((result) => result?.ok ? result
+    : openDeviceStore(app.getPath('userData'), electronSecretStore(safeStorage)));
+  return deviceStoreOpen;
+}
 function openWindow(): void {
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
     minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload } });
@@ -48,18 +79,18 @@ void app.whenReady().then(async () => {
     extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },
     save: (next) => saveConsent(profileDir, next, cipher), sink: (line) => { process.stderr.write(line + '\n'); },
     appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });
-  const handlers: CapabilityHandlers = Object.freeze({ ...nativeBoundary, ...diagnostics.handlers });
   app.on('child-process-gone', (_event, details) => { diagnostics.log('child.gone'); diagnostics.recordCrash('child.gone', details); });
-
-  for (const channel of Object.keys(capabilities)) {
-    ipcMain.handle(channel, (event, payload: unknown) => dispatchCapability(handlers,
-      { senderUrl: event.senderFrame?.url ?? '', entrypoint, channel, payload }));
-  }
+  // The one total handler table: the key-adjacent native seam, the update boundary and the diagnostics consent pair.
+  serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...diagnostics.handlers }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
+  void deviceStore();
   openWindow();
+  updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) openWindow(); });
 });
+app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('will-quit', () => { void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

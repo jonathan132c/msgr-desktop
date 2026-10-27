@@ -1,0 +1,101 @@
+# EXPECTATION FIXTURE, not a registered or implemented consumer. MSGR-16.13-DESKTOP (verify signed desktop updates,
+# block incompatible clients) is the downstream consumer of this ticket's manifest format and update capabilities,
+# but it has no implementation or contract record yet. scripts/contract-receipts.mjs places this record in an
+# ISOLATED copy of the MSGR contract store only, so contract_gate.py checks the candidate producer proposal
+# contracts/msgr-16-17-desktop.yaml against it. It is never published and proves expected compatibility only.
+# Its requirements are the facts the current consumer-side code reads: src/renderer/update.js renders every state
+# and reason of update.status and calls update.install; a manifest consumer reads every verified field.
+key: MSGR-16.13-DESKTOP
+coverage: expectation-fixture
+exposes: []
+dependsOn:
+- name: msgr-update-manifest
+  requires:
+    fields:
+    - format
+    - version
+    - platform
+    - notes
+    - artifact
+    wire:
+      format:
+        name: format
+        nullable: false
+        optional: false
+        enum:
+        - msgr-update-manifest/1
+      version:
+        name: version
+        nullable: false
+        optional: false
+      platform:
+        name: platform
+        nullable: false
+        optional: false
+      notes:
+        name: notes
+        nullable: false
+        optional: false
+      artifact:
+        name: artifact
+        nullable: false
+        optional: false
+- name: desktop-capability-update-status
+  requires:
+    fields:
+    - schemaVersion
+    - state
+    - reason
+    - offeredVersion
+    - notes
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unconfigured
+        - idle
+        - checking
+        - current
+        - downloading
+        - ready
+        - installing
+        - failed
+      reason:
+        name: reason
+        nullable: false
+        optional: false
+        enum:
+        - ''
+        - download
+        - verification
+        - rollback
+        - install
+      offeredVersion:
+        name: offeredVersion
+        nullable: false
+        optional: false
+      notes:
+        name: notes
+        nullable: false
+        optional: false
+- name: desktop-capability-update-install
+  requires:
+    fields:
+    - schemaVersion
+    - state
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unconfigured
+        - idle
+        - checking
+        - current
+        - downloading
+        - ready
+        - installing
+        - failed

@@ -18,10 +18,17 @@ export const osFloors = Object.freeze([
   { floor: 'Debian/Ubuntu x64', reports: ['linux-x64.json'] },
 ]);
 
-export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/main.ts',
-  'src/main/native-boundary.ts', 'src/main/security.ts', 'src/main/diagnostics.ts', 'src/main/diagnostics-store.ts', 'src/main/diagnostics-crypto.ts',
-  'src/preload/preload.cjs', 'src/renderer/index.html', 'src/renderer/shell.css', 'src/renderer/tokens.css',
-  'src/renderer/diagnostics.js', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs', 'test/probe/user-data.mjs']);
+// The encrypted device store (MSGR-12.4-DESKTOP) opens at launch, so its sources and the probe's byte scanner count too.
+export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/device-store.ts', 'src/main/main.ts',
+  'src/main/native-boundary.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
+  'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/fixtures/fake-secret-store.mjs', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs',
+  // MSGR-16.17-DESKTOP: the updater, its update boundary, the renderer update UI and the probe's update fixtures.
+  'src/main/release-config.ts', 'src/main/update-boundary.ts', 'src/main/update-manifest.ts', 'src/main/update-ports.ts',
+  'src/main/updater.ts', 'src/renderer/update.js', 'test/fixtures/update/make-fixtures.mjs', 'test/fixtures/update/run-case.mjs',
+  'scripts/release-config.mjs',
+  // MSGR-16.15-DESKTOP: private diagnostics wiring, its encrypted store, the consent toggle and the probe profile.
+  'src/main/diagnostics.ts', 'src/main/diagnostics-store.ts', 'src/main/diagnostics-crypto.ts', 'src/renderer/diagnostics.js',
+  'test/probe/user-data.mjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -68,6 +75,26 @@ export const requiredChecks = Object.freeze([
   'diagnostics: opted out, a real renderer crash holding canaries leaves no crash artifact',
   'diagnostics: persisted consent and crash records are authenticated ciphertext',
   'diagnostics: opted in, a real renderer crash holding canaries leaves one redacted record, no canary and no minidump',
+  // MSGR-16.17-DESKTOP: the production updater and update UI, measured in the production window.
+  'production updater is wired and stays unconfigured (no network) without a release trust root',
+  'update UI renders the production unconfigured state',
+  'update.status refuses a malformed payload',
+  'update.install refuses a malformed payload',
+  'update UI renders the no-offer state before a verified offer',
+  'update UI shows the verified offered version and its signed release notes',
+  'tampered update metadata never reaches the update UI',
+  'wrong-signer update metadata never reaches the update UI',
+  'rollback update metadata never reaches the update UI',
+  'failed-download update metadata never reaches the update UI',
+  'failed-verification update metadata never reaches the update UI',
+  'the update UI adds no global and keeps the bridge surface exactly window.msgr.invoke',
+  // MSGR-12.4-DESKTOP: the encrypted device store through the production main process and the REAL OS secret store.
+  'store: production open through the OS secret store succeeds',
+  'store: reopening through the production path restores seeded protocol/session/profile state and attachment',
+  'canary: the byte scan finds planted fixture plaintext and key material',
+  'store: userData and crash-path scan finds no fixture plaintext or key material',
+  'store: an unavailable OS secret store (injected) fails closed and writes no fallback file',
+  'store: no recovery-key or registration surface on the store modules',
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

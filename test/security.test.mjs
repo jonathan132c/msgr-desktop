@@ -37,6 +37,17 @@ test('the request filter fails closed on a malformed renderer root', () => {
     assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
   }
 });
+test('the renderer CSP admits only bundled scripts and the page loads exactly one, no inline script', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+  const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
+  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+  assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]), [['src="./update.js" defer', '']]);
+  assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
+  const ui = await readFile(new URL('../src/renderer/update.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/);
+  assert.match(ui, /^'use strict';\n/); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
+});
 test('every window.open is denied and every permission request/check is refused', () => {
   assert.deepEqual(windowOpenAction(), { action: 'deny' });
   assert.equal(permissionDecision(), false);

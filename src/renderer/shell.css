@@ -9,3 +9,8 @@ p { color: var(--color-muted); }
 .diagnostics { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
 .toggle { display: flex; align-items: center; gap: var(--space-3); min-height: var(--hit-target-desktop); color: var(--color-text); cursor: pointer; }
 .toggle input { inline-size: var(--space-5); block-size: var(--space-5); margin: 0; accent-color: var(--color-accent); }
+#update { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
+#update-version { color: var(--color-text); }
+#update-notes { white-space: pre-line; }
+#update-install { min-height: var(--hit-target-desktop); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-1);
+  font: inherit; background: var(--color-accent); color: var(--color-on-accent); }

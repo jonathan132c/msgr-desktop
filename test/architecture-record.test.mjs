@@ -76,10 +76,17 @@ test('the contract record carries the 400 MB budget as unresolved', () => {
   const budget = block('memoryBudget');
   assert.match(budget, /400 MB/); assert.match(budget, /status: unresolved\n/);
 });
-test('the contract record exposes exactly the registry capabilities and no registration or recovery-key API', () => {
-  // Later tickets record the channels they add in their own contract (diagnostics.*: contracts/msgr-16-15-desktop.yaml,
-  // pinned by test/diagnostics.test.mjs, which asserts the two records together cover the whole registry).
-  assert.deepEqual(items('capabilities'), Object.keys(capabilities).filter((channel) => !channel.startsWith('diagnostics.')));
+test('the contract record exposes exactly the registry capabilities and no registration or recovery-key API', async () => {
+  // Each capability is owned by exactly one ticket's contract record: MSGR-12.1-DESKTOP's here, plus those the
+  // private-diagnostics record (MSGR-16.15-DESKTOP) and the signed-update record (MSGR-16.17-DESKTOP) add.
+  // Together they must be the whole registry, with no overlap.
+  const diagnostics = await readFile(new URL('../contracts/msgr-16-15-desktop.yaml', import.meta.url), 'utf8');
+  const diagnosticsOwned = [...(diagnostics.match(/^    capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(diagnosticsOwned, ['diagnostics.consent', 'diagnostics.setConsent']);
+  const update = await readFile(new URL('../contracts/msgr-16-17-desktop.yaml', import.meta.url), 'utf8');
+  const updateOwned = [...(update.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(updateOwned, ['update.status', 'update.install']);
+  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

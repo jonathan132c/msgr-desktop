@@ -1,0 +1,17 @@
+{
+  "case": "failed-download",
+  "snapshot": {
+    "state": "failed",
+    "reason": "download",
+    "offeredVersion": "",
+    "notes": ""
+  },
+  "requests": [
+    "feed",
+    "artifact"
+  ],
+  "installCalls": 0,
+  "installPreserved": true,
+  "staged": [],
+  "consoleOutput": 0
+}
