@@ -19,8 +19,9 @@ export const osFloors = Object.freeze([
 ]);
 
 export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/main.ts',
-  'src/main/native-boundary.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
-  'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs']);
+  'src/main/native-boundary.ts', 'src/main/security.ts', 'src/main/diagnostics.ts', 'src/main/diagnostics-store.ts', 'src/main/diagnostics-crypto.ts',
+  'src/preload/preload.cjs', 'src/renderer/index.html', 'src/renderer/shell.css', 'src/renderer/tokens.css',
+  'src/renderer/diagnostics.js', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs', 'test/probe/user-data.mjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -58,6 +59,15 @@ export const requiredChecks = Object.freeze([
   'malformed payload fails closed',
   'null payload fails closed',
   'canary: reviewed capability round-trips the exact schema',
+  // MSGR-16.15-DESKTOP private diagnostics, driven through the production toggle in a fresh probe profile.
+  'diagnostics consent defaults to opted out with no crash collection',
+  'diagnostics toggle renders the persisted default (off)',
+  'diagnostics opt-in through the toggle persists to the profile',
+  'diagnostics opt-out through the toggle persists to the profile',
+  'malformed diagnostics consent request fails closed',
+  'diagnostics: opted out, a real renderer crash holding canaries leaves no crash artifact',
+  'diagnostics: persisted consent and crash records are authenticated ciphertext',
+  'diagnostics: opted in, a real renderer crash holding canaries leaves one redacted record, no canary and no minidump',
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

@@ -1,7 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Messenger Desktop</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"></head>
 <body><main><h1>Messenger Desktop</h1><p>Link desktop to phone</p>
 <p>This project is ready for development. Device linking will be added through the MSGR desktop tickets.</p>
-<p>No account is connected.</p></main></body></html>
+<p>No account is connected.</p>
+<section class="diagnostics" aria-labelledby="diagnostics-title"><h2 id="diagnostics-title">Diagnostics</h2>
+<p>Crash reports are off unless you turn them on. They are kept on this device and never uploaded, and they record only error types and codes, never messages, names or files. A change applies immediately.</p>
+<label class="toggle"><input type="checkbox" id="diagnostics-opt-in" disabled> Collect crash reports on this device</label>
+<p id="diagnostics-status" role="status" aria-live="polite">Loading diagnostics setting.</p></section>
+</main><script src="./diagnostics.js"></script></body></html>

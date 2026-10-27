@@ -77,7 +77,9 @@ test('the contract record carries the 400 MB budget as unresolved', () => {
   assert.match(budget, /400 MB/); assert.match(budget, /status: unresolved\n/);
 });
 test('the contract record exposes exactly the registry capabilities and no registration or recovery-key API', () => {
-  assert.deepEqual(items('capabilities'), Object.keys(capabilities));
+  // Later tickets record the channels they add in their own contract (diagnostics.*: contracts/msgr-16-15-desktop.yaml,
+  // pinned by test/diagnostics.test.mjs, which asserts the two records together cover the whole registry).
+  assert.deepEqual(items('capabilities'), Object.keys(capabilities).filter((channel) => !channel.startsWith('diagnostics.')));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

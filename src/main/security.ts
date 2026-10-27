@@ -30,46 +30,65 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * renderer can make, via the frozen `window.msgr.invoke` bridge in src/preload/preload.cjs. Each entry lists
  * the exact request and response fields with their types. No field may carry protocol key material, and no
  * registration or recovery-key capability may ever be added (the phone owns both). Adding a capability is a
- * security review: update this registry, the preload channel list, native-boundary.ts and their tests together.
+ * security review: update this registry, the preload channel list, the handler table main.ts composes and their
+ * tests together. The diagnostics.* channels (MSGR-16.15-DESKTOP) read and set the crash-collection consent only;
+ * they carry no report, log or upload surface.
  */
+const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
+  'diagnostics.consent': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: consentResponse }),
+  'diagnostics.setConsent': Object.freeze({ request: Object.freeze({ optIn: 'boolean' }) as FieldSpec, response: consentResponse }),
 });
 export type Capability = keyof typeof capabilities;
+type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
+  'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
+  'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
 }
 export type CapabilityHandlers = { readonly [C in Capability]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
 export type CapabilityVerdict = { ok: true; channel: Capability; request: CapabilityContract[Capability]['request'] }
   | { ok: false; reason: 'unknown-capability' | 'malformed-request' };
 
+/** Exactly the spec's own data fields (no accessors, extras or foreign prototype), each of its declared type. */
 function exactRecord(value: unknown, spec: FieldSpec): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const proto: unknown = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) return false;
   const own = Reflect.ownKeys(value), fields = Object.keys(spec);
-  return own.length === fields.length && fields.every((f) => Object.hasOwn(value, f)
-    && typeof (value as Record<string, unknown>)[f] === spec[f]);
+  return own.length === fields.length && fields.every((f) => {
+    const field = Object.getOwnPropertyDescriptor(value, f);
+    return field !== undefined && 'value' in field && typeof field.value === spec[f];
+  });
 }
 /** Fail-closed validation: a typed request only for a registered channel with an exactly-shaped payload. */
 export function validateCapabilityRequest(channel: unknown, payload: unknown): CapabilityVerdict {
   if (typeof channel !== 'string' || !Object.hasOwn(capabilities, channel)) return { ok: false, reason: 'unknown-capability' };
   const known = channel as Capability;
-  if (!exactRecord(payload, capabilities[known].request)) return { ok: false, reason: 'malformed-request' };
-  return { ok: true, channel: known, request: {} };
+  const spec = capabilities[known].request;
+  if (!exactRecord(payload, spec)) return { ok: false, reason: 'malformed-request' };
+  // Relay a fresh copy of exactly the validated fields (MSGR-16.15-DESKTOP: a hardcoded {} silently dropped optIn).
+  const request = Object.fromEntries(Object.keys(spec).map((field) => [field, payload[field]]));
+  return { ok: true, channel: known, request: request as CapabilityContract[Capability]['request'] };
 }
 /**
  * The only path from IPC to the native protocol/storage boundary. Refuses (throws 'capability refused', no
  * detail, nothing logged) unless the sender frame is the exact bundled entrypoint, the request validates, and
  * the boundary's response matches the reviewed response schema exactly; a refused request never calls the boundary.
+ * A handler that throws is refused the same way (MSGR-16.15-DESKTOP): its error never crosses IPC, where Electron
+ * would print it to the console and hand its message (paths, names, content) to the renderer.
  */
 export async function dispatchCapability(handlers: CapabilityHandlers,
   call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown }): Promise<unknown> {
   const verdict = mayNavigate(call.senderUrl, call.entrypoint) ? validateCapabilityRequest(call.channel, call.payload) : null;
   if (!verdict?.ok) throw new Error('capability refused');
-  const response: unknown = await handlers[verdict.channel](verdict.request);
+  // The verdict pairs each channel with its own validated request; TS cannot correlate the union, hence the cast.
+  const handler = handlers[verdict.channel] as (request: CapabilityContract[Capability]['request']) => unknown;
+  let response: unknown;
+  try { response = await handler(verdict.request); } catch { throw new Error('capability refused'); }
   if (!exactRecord(response, capabilities[verdict.channel].response)) throw new Error('capability refused');
   return response;
 }

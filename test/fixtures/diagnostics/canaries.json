@@ -1,0 +1,17 @@
+{
+  "comment": "MSGR-16.15-DESKTOP controlled canaries. Each value is fake but shaped like the private data diagnostics must never carry; each marker is a distinctive fragment test/diagnostics.test.mjs requires to be ABSENT from every log line, crash extra and artifact, and PRESENT in the raw input (so an absence check can never pass vacuously).",
+  "canaries": {
+    "name": { "value": "Zephyrine Quillfeather", "markers": ["Zephyrine", "Quillfeather"] },
+    "content": { "value": "canary message: meet at the old lighthouse at 03:00", "markers": ["old lighthouse"] },
+    "credential": { "value": "msgr-canary-credential-7f3a9c2e4b1d", "markers": ["7f3a9c2e4b1d"] },
+    "sdp": {
+      "value": "v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\ns=-\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=ice-ufrag:CnRy\r\na=fingerprint:sha-256 CA:NA:RY:5D:P0",
+      "markers": ["4611731400430051336", "CA:NA:RY:5D:P0", "ice-ufrag:CnRy"]
+    },
+    "ice": {
+      "value": "candidate:842163049 1 udp 1677729535 203.0.113.77 49203 typ srflx raddr 0.0.0.0 rport 0",
+      "markers": ["842163049", "203.0.113.77"]
+    },
+    "attachment": { "value": "canary-passport-scan-Quintessa.pdf", "markers": ["passport-scan-Quintessa"] }
+  }
+}

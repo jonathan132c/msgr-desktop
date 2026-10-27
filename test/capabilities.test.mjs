@@ -5,9 +5,12 @@ import { capabilities, validateCapabilityRequest, dispatchCapability } from '../
 
 const entry = 'file:///app/dist/renderer/index.html';
 const status = { schemaVersion: 1, boundary: 'native-stub' };
+const consent = { schemaVersion: 1, optIn: false, collectingThisSession: false };
 function spyBoundary(response = status) {
   const calls = [];
-  return { calls, handlers: { 'boundary.status': (request) => { calls.push(request); return response; } } };
+  const record = (answer) => (request) => { calls.push(request); return answer; };
+  return { calls, handlers: { 'boundary.status': record(response), 'diagnostics.consent': record(consent),
+    'diagnostics.setConsent': record(consent) } };
 }
 const malformed = () => {
   const polluted = Object.create({ escalate: true });
@@ -16,8 +19,13 @@ const malformed = () => {
     ['own __proto__ key', JSON.parse('{"__proto__":{"admin":true}}')]];
 };
 
-test('the registry holds exactly one reviewed capability and is frozen', () => {
-  assert.deepEqual(Object.keys(capabilities), ['boundary.status']);
+test('the registry holds exactly the reviewed capabilities and is frozen', () => {
+  assert.deepEqual(Object.keys(capabilities), ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent']);
+  assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
+  assert.deepEqual(capabilities['diagnostics.consent'].request, {});
+  for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {
+    assert.deepEqual(capabilities[channel].response, { schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' });
+  }
   assert.equal(Object.isFrozen(capabilities), true);
   for (const spec of Object.values(capabilities)) {
     assert.equal(Object.isFrozen(spec), true);
@@ -35,6 +43,22 @@ test('no capability carries key material or a registration/recovery surface', ()
 test('a well-formed reviewed request validates to its typed request', () => {
   assert.deepEqual(validateCapabilityRequest('boundary.status', {}), { ok: true, channel: 'boundary.status', request: {} });
   assert.deepEqual(validateCapabilityRequest('boundary.status', Object.create(null)).ok, true);
+  assert.deepEqual(validateCapabilityRequest('diagnostics.consent', {}), { ok: true, channel: 'diagnostics.consent', request: {} });
+});
+test('the validated request is a fresh copy of exactly the spec\'d fields (the handler sees the payload, nothing more)', () => {
+  const payload = { optIn: true };
+  const verdict = validateCapabilityRequest('diagnostics.setConsent', payload);
+  assert.deepEqual(verdict, { ok: true, channel: 'diagnostics.setConsent', request: { optIn: true } });
+  assert.notEqual(verdict.request, payload);
+  assert.equal(Object.getPrototypeOf(verdict.request), Object.prototype);
+});
+test('malformed diagnostics.setConsent payloads fail closed', () => {
+  const accessor = Object.defineProperty({}, 'optIn', { enumerable: true, get: () => true });
+  for (const [name, payload] of [...malformed(), ['string optIn', { optIn: 'yes' }], ['numeric optIn', { optIn: 1 }],
+    ['missing optIn', {}], ['extra key', { optIn: true, upload: true }], ['accessor optIn', accessor],
+    ['inherited optIn', Object.create({ optIn: true })], ['own __proto__ optIn', JSON.parse('{"__proto__":{"optIn":true}}')]]) {
+    assert.deepEqual(validateCapabilityRequest('diagnostics.setConsent', payload), { ok: false, reason: 'malformed-request' }, name);
+  }
 });
 test('unknown capabilities fail closed', () => {
   for (const channel of ['unknown.cap', 'register', 'recoveryKey.restore', '', 'toString', '__proto__', 'constructor', 1, null, undefined]) {
