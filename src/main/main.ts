@@ -1,8 +1,10 @@
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openDeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { nativeBoundary } from './native-boundary.js';
 import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
+import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { updateBoundary } from './update-boundary.js';
@@ -31,6 +33,16 @@ export function serveCapabilities(handlers: CapabilityHandlers): void {
   }
 }
 serveCapabilities({ ...nativeBoundary, ...updateBoundary(updater) });
+// The encrypted device store (MSGR-12.4-DESKTOP) is main-process only: no renderer capability reaches it. Its key is
+// wrapped by the OS secret store; a failed open is a closed, recoverable state (the window still opens, nothing falls
+// back to plaintext or a file key) and the next deviceStore() call retries the open.
+let deviceStoreOpen: Promise<DeviceStoreOpenResult> | null = null;
+export function deviceStore(): Promise<DeviceStoreOpenResult> {
+  const previous = deviceStoreOpen ?? Promise.resolve(null);
+  deviceStoreOpen = previous.then((result) => result?.ok ? result
+    : openDeviceStore(app.getPath('userData'), electronSecretStore(safeStorage)));
+  return deviceStoreOpen;
+}
 function openWindow(): void {
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
     minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload } });
@@ -46,9 +58,11 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
+  void deviceStore();
   openWindow();
   updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) openWindow(); });
 });
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('will-quit', () => { void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

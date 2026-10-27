@@ -18,9 +18,10 @@ export const osFloors = Object.freeze([
   { floor: 'Debian/Ubuntu x64', reports: ['linux-x64.json'] },
 ]);
 
-export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/main.ts',
-  'src/main/native-boundary.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
-  'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs',
+// The encrypted device store (MSGR-12.4-DESKTOP) opens at launch, so its sources and the probe's byte scanner count too.
+export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/device-store.ts', 'src/main/main.ts',
+  'src/main/native-boundary.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
+  'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/fixtures/fake-secret-store.mjs', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs',
   // MSGR-16.17-DESKTOP: the updater, its update boundary, the renderer update UI and the probe's update fixtures.
   'src/main/release-config.ts', 'src/main/update-boundary.ts', 'src/main/update-manifest.ts', 'src/main/update-ports.ts',
   'src/main/updater.ts', 'src/renderer/update.js', 'test/fixtures/update/make-fixtures.mjs', 'test/fixtures/update/run-case.mjs',
@@ -75,6 +76,13 @@ export const requiredChecks = Object.freeze([
   'failed-download update metadata never reaches the update UI',
   'failed-verification update metadata never reaches the update UI',
   'the update UI adds no global and keeps the bridge surface exactly window.msgr.invoke',
+  // MSGR-12.4-DESKTOP: the encrypted device store through the production main process and the REAL OS secret store.
+  'store: production open through the OS secret store succeeds',
+  'store: reopening through the production path restores seeded protocol/session/profile state and attachment',
+  'canary: the byte scan finds planted fixture plaintext and key material',
+  'store: userData and crash-path scan finds no fixture plaintext or key material',
+  'store: an unavailable OS secret store (injected) fails closed and writes no fallback file',
+  'store: no recovery-key or registration surface on the store modules',
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

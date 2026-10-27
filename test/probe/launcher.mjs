@@ -4,13 +4,19 @@
 // per-OS report test/probe/reports/<platform>-<arch>.json (stamped with the launch-source digest that
 // test/probe-evidence.test.mjs re-derives in `npm run check`). Every wait is bounded and named on the effect's
 // own signal (no fixed sleeps). Canary checks fail loudly if the harness itself never ran. Exit 1 on any failure.
-import { app, BrowserWindow } from 'electron';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+// MSGR-12.4-DESKTOP adds a store phase: the encrypted device store main.ts opens with the real OS secret store.
+import { app, BrowserWindow, safeStorage } from 'electron';
+import { mkdtempSync } from 'node:fs';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 // The production main process, evaluated first (enableSandbox before ready). It exports its production updater
-// and the capability-serving function so the update probes drive the real IPC path with fixture-backed updaters.
-import { release, serveCapabilities, updater } from '../../dist/main/main.js';
+// and the capability-serving function so the update probes drive the real IPC path with fixture-backed updaters,
+// and the encrypted device store opener the store phase drives.
+import { deviceStore, release, serveCapabilities, updater } from '../../dist/main/main.js';
+import * as deviceStoreModule from '../../dist/main/device-store.js';
+import * as secretStoreModule from '../../dist/main/secret-store.js';
 import { windowPreferences } from '../../dist/main/security.js';
 import { nativeBoundary } from '../../dist/main/native-boundary.js';
 import { updateBoundary } from '../../dist/main/update-boundary.js';
@@ -18,10 +24,15 @@ import { createUpdater } from '../../dist/main/updater.js';
 import { fileStage } from '../../dist/main/update-ports.js';
 import { currentVersion, feedUrl, platform, trusted, updateCases } from '../fixtures/update/make-fixtures.mjs';
 import { fakeTimer, fixtureFetch } from '../fixtures/update/run-case.mjs';
+import { filesUnder, scanForSecrets } from '../fixtures/fake-secret-store.mjs';
 import { launchDigest, redact, reportName, reportsDir, ticket } from './evidence.mjs';
 
-// The production window opens inside app.whenReady(), which settles after this module body runs.
+// The production window and device store open inside app.whenReady(), which settles after this module body runs.
 const created = new Promise((resolve) => app.once('browser-window-created', (_event, win) => resolve(win)));
+// MSGR-12.4-DESKTOP: a throwaway userData so the probe's fixture device never lands in a real profile. Set before
+// ready, so main.ts's production open (app.getPath('userData')) uses it.
+const userData = mkdtempSync(join(tmpdir(), 'msgr-probe-userdata-'));
+app.setPath('userData', userData);
 
 const report = { ticket, platform: process.platform, arch: process.arch, osVersion: process.getSystemVersion(),
   electron: process.versions.electron, sourceDigest: null, startedAt: new Date().toISOString(), checks: [] };
@@ -180,8 +191,60 @@ async function probeUpdates(wc, run, globalsOf, baseGlobals) {
   } finally { await rm(staging, { recursive: true, force: true }); }
 }
 
+// MSGR-12.4-DESKTOP: a linked-device fixture seeded through the store main.ts opened with the REAL OS secret store
+// (Keychain on macOS), reopened, then every byte of userData and the crash-dump path scanned for its plaintext and
+// for the database key. Observed values never carry the canaries or key material.
+const storeFixture = { protocol: ['identity', { identityKeyPair: 'PROBE-CANARY-protocol-3c1e' }],
+  session: ['peer-1.1', { record: 'PROBE-CANARY-session-a47d' }], profile: ['self', { displayName: 'PROBE-CANARY-profile-Grace-Hopper' }] };
+const attachmentCanary = Buffer.from('PROBE-CANARY-attachment-88af'.repeat(32));
+const storeCanaries = ['PROBE-CANARY-protocol-3c1e', 'PROBE-CANARY-session-a47d', 'PROBE-CANARY-profile-Grace-Hopper', 'PROBE-CANARY-attachment-88af'];
+const { namespaces, openDeviceStore, storeDirName } = deviceStoreModule;
+const { electronSecretStore } = secretStoreModule;
+
+async function storeProbe() {
+  const opened = await within(deviceStore(), 20000, 'production device store open');
+  check('store: production open through the OS secret store succeeds', opened.ok === true, opened.ok ? 'ok' : opened);
+  if (!opened.ok) return;
+  for (const ns of namespaces) await opened.store.put(ns, ...storeFixture[ns]);
+  await opened.store.putAttachment('probe-attachment', attachmentCanary);
+  opened.store.close();
+  const reopened = await openDeviceStore(app.getPath('userData'), electronSecretStore(safeStorage));
+  const restored = reopened.ok ? Object.fromEntries(namespaces.map((ns) => [ns, isDeepStrictEqual(reopened.store.get(ns, storeFixture[ns][0]), storeFixture[ns][1])])) : reopened;
+  const attachmentBack = reopened.ok && attachmentCanary.equals(await reopened.store.getAttachment('probe-attachment') ?? Buffer.alloc(0));
+  if (reopened.ok) reopened.store.close();
+  check('store: reopening through the production path restores seeded protocol/session/profile state and attachment',
+    reopened.ok && namespaces.every((ns) => restored[ns] === true) && attachmentBack, { restored, attachment: attachmentBack });
+
+  // The database key, unwrapped with the real OS store only to search the disk for it (raw, hex and base64).
+  const keyHex = (await safeStorage.decryptStringAsync(await readFile(join(userData, storeDirName, 'key.wrapped')))).result;
+  const key = Buffer.from(keyHex, 'hex'), needles = [...storeCanaries, keyHex, key, key.toString('base64')];
+  const planted = mkdtempSync(join(tmpdir(), 'msgr-probe-planted-'));
+  await writeFile(join(planted, 'leak.bin'), Buffer.concat([Buffer.from(`x ${storeCanaries[1]} y`), key]));
+  const plantedHits = (await scanForSecrets(planted, needles)).length;
+  await rm(planted, { recursive: true, force: true });
+  check('canary: the byte scan finds planted fixture plaintext and key material', plantedHits === 2 && key.length === 32, { plantedHits });
+  const crashDumps = app.getPath('crashDumps');
+  const scanned = { userDataFiles: (await filesUnder(userData)).length, storeFiles: (await filesUnder(join(userData, storeDirName))).length,
+    crashDumpFiles: (await filesUnder(crashDumps)).length };
+  const hits = [...await scanForSecrets(userData, needles), ...await scanForSecrets(crashDumps, needles)].length;
+  check('store: userData and crash-path scan finds no fixture plaintext or key material', hits === 0 && scanned.storeFiles >= 5, { ...scanned, hits });
+
+  // The REAL safeStorage behind an injected "no encryption available" answer: the open must refuse and write nothing.
+  const refusedDir = mkdtempSync(join(tmpdir(), 'msgr-probe-refused-'));
+  const unavailable = { isAsyncEncryptionAvailable: async () => false, encryptStringAsync: (text) => safeStorage.encryptStringAsync(text),
+    decryptStringAsync: (blob) => safeStorage.decryptStringAsync(blob) };
+  const refused = await openDeviceStore(refusedDir, electronSecretStore(unavailable));
+  const left = await readdir(refusedDir, { recursive: true });
+  await rm(refusedDir, { recursive: true, force: true });
+  check('store: an unavailable OS secret store (injected) fails closed and writes no fallback file',
+    refused.ok === false && refused.reason === 'secret-store-unavailable' && refused.recoverable === true && left.length === 0, { result: refused, left });
+  const surface = [...Object.keys(deviceStoreModule), ...Object.keys(secretStoreModule)];
+  check('store: no recovery-key or registration surface on the store modules', surface.every((name) => !/recover|regist|backup/i.test(name)), surface);
+}
+
 async function main() {
-  try { report.sourceDigest = await launchDigest(); await probe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
+  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
+  await rm(userData, { recursive: true, force: true }).catch(() => undefined);
   const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
   report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';
   await mkdir(reportsDir, { recursive: true });

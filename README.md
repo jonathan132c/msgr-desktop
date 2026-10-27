@@ -10,8 +10,13 @@ Use Node 22 or newer. Install with `npm ci --ignore-scripts`, then run
 Run `npm run check` for the gate and `npm start` for the local application.
 
 This repository starts with a sandboxed local-only window and a development placeholder.
-Linking, encrypted storage, messaging, calls and signed distribution are specified work;
-this initial shell implements none of those features. It holds no account credentials.
+Linking, messaging, calls and signed distribution are specified work that this shell does not
+implement yet. It holds no account credentials. The encrypted device store
+(`src/main/device-store.ts`, MSGR-12.4-DESKTOP) is main-process only: AES-256-GCM records and
+attachments under the user-data directory, with the database key wrapped by the OS secret store
+(Keychain, DPAPI, Secret Service via Electron `safeStorage`, `src/main/secret-store.ts`) and never
+written as a file key. A missing, locked or unavailable secret store fails closed and writes nothing.
+See `docs/adr/0002-encrypted-device-store.md`.
 The renderer has no Node, network or file authority. Its only privileged surface is the
 frozen `window.msgr.invoke` bridge (sandboxed preload) over the reviewed, typed and validated
 capability registry in `src/main/security.ts`; unknown or malformed requests fail closed before
