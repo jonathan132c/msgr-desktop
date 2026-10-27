@@ -1,0 +1,83 @@
+# Blackboard contract record for MSGR-16.15-DESKTOP (proposed copy; the lane publishes it to the MSGR board).
+# Private diagnostics: crash collection is off by default and opt-in, nothing is uploaded, and every log line and
+# crash record is built by the redacting policy in src/main/diagnostics.ts. Electron's crashReporter (Crashpad
+# minidumps, unscrubbable memory snapshots) is never started. test/diagnostics.test.mjs pins this file.
+key: MSGR-16.15-DESKTOP
+
+diagnostics:
+  policy: src/main/diagnostics.ts
+  store: src/main/diagnostics-store.ts
+  ui: src/renderer/diagnostics.js
+  defaultOptIn: false
+  uploadToServer: false
+  memoryDumps: false
+  crashReporter: false
+  consentFile: userData/diagnostics-consent.json
+  crashStore: userData/crash-reports/crashes.jsonl (one redacted crash record per line, owner-only, capped at 256 KiB)
+  encryption: src/main/diagnostics-crypto.ts (consent and every crash record are AES-256-GCM ciphertext; the 256-bit key lives only in userData/diagnostics-key.bin wrapped by Electron safeStorage; unavailable OS encryption or a Linux basic_text/unknown backend refuses persistence and loads as opted out; legacy plaintext consent migrates to opted out)
+  consentEffect: immediate for main, renderer and child processes (collectingThisSession reports whether crash records are being written now)
+  logRecordFields:
+  - ts
+  - event
+  - errorName
+  - errorCode
+  crashRecordFields:
+  - ts
+  - event
+  - errorName
+  - errorCode
+  - processType
+  - reason
+  - exitCode
+  - extra
+  crashExtraFields:
+  - appVersion
+  - platform
+  - arch
+  exposedSurface:
+    capabilities:
+    - diagnostics.consent
+    - diagnostics.setConsent
+    registrationApi: false
+    recoveryKeyApi: false
+
+proof:
+  suite: test/diagnostics.test.mjs
+  gate: npm run check
+  fixtures:
+  - path: test/fixtures/diagnostics/canaries.json
+    sha256: 16b57dab9685cd7295f41f40e47515c47d5100109ec3511628acf95b1ae27ada
+  controlledCrash: test/fixtures/diagnostics/crash-child.mjs (a real process running the production wiring dies holding every canary; every profile artifact is scanned)
+  launchEvidence: test/probe/reports/darwin-arm64.json (npm run probe; diagnostics checks drive the production toggle and a real renderer crash)
+
+# Named gaps: stated, never claimed as built.
+gaps:
+- No reviewed crash-upload endpoint or analytics service exists on the MSGR board, so opt-in enables LOCAL collection only; uploadToServer is false in every consent state and no endpoint is configured.
+- A host without OS-backed safeStorage (or a Linux basic_text backend) cannot persist consent or crash records, so diagnostics stay opted out there; there is deliberately no weaker fallback.
+- Crash reports are redacted identifier records, not memory snapshots, so they carry no native stack; native-stack minidumps would need a reviewed scrubbing pipeline (and its own ticket) before they could be enabled.
+- An OS-level crash handler outside the app (for example the platform crash reporter) is not governed by this setting.
+- Windows 10/11 and Debian/Ubuntu launch evidence is not available from this host and remains incomplete.
+
+exposes:
+- name: desktop-capability-diagnostics-consent
+  type: mock
+  spec:
+    fields:
+    - schemaVersion
+    - optIn
+    - collectingThisSession
+    wire:
+      schemaVersion:
+        name: schemaVersion
+        nullable: false
+        optional: false
+      optIn:
+        name: optIn
+        nullable: false
+        optional: false
+      collectingThisSession:
+        name: collectingThisSession
+        nullable: false
+        optional: false
+
+dependsOn: []

@@ -46,8 +46,8 @@ The product budget is under 400 MB with 3 windows open and media loaded (`docs/p
 
 ## Exposed surface
 
-- The renderer-reachable surface is exactly `window.msgr.invoke` over one reviewed capability, `boundary.status`.
-  Amendment (MSGR-16.17-DESKTOP): two update capabilities, `update.status` and `update.install`, were added by the signed-update ticket. They are served by `src/main/update-boundary.ts`, never by the key-adjacent native boundary, and carry only the updater state and the verified offer (version, release notes). Their contract record is `contracts/msgr-16-17-desktop.yaml`. The renderer CSP gained `script-src 'self'` for the bundled update UI script only.
+- The renderer-reachable surface is exactly `window.msgr.invoke` over the reviewed capabilities: `boundary.status` (this ticket) and, since MSGR-16.15-DESKTOP, the diagnostics consent pair `diagnostics.consent` / `diagnostics.setConsent` (recorded in `contracts/msgr-16-15-desktop.yaml`).
+  Amendment (MSGR-16.17-DESKTOP): two update capabilities, `update.status` and `update.install`, were added by the signed-update ticket. They are served by `src/main/update-boundary.ts`, never by the key-adjacent native boundary, and carry only the updater state and the verified offer (version, release notes). Their contract record is `contracts/msgr-16-17-desktop.yaml`. The renderer CSP gained `script-src 'self'` for bundled scripts only: the update UI script and the MSGR-16.15-DESKTOP diagnostics consent toggle (`src/renderer/diagnostics.js`); no inline or remote script.
 - There is no standalone registration API and no recovery-key API: no capability creates, restores or holds an account registration or a backup recovery key. The phone owns registration and the recovery key; desktop is always a linked device.
 - Window opening, navigation away from the bundled entrypoint and permission requests remain denied. The main-process request filter admits only `devtools:` and `file:` loads inside the bundled `dist/renderer/` directory, so file-read denial does not rest on the renderer CSP alone.
 

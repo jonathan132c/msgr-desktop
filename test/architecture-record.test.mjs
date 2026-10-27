@@ -78,11 +78,15 @@ test('the contract record carries the 400 MB budget as unresolved', () => {
 });
 test('the contract record exposes exactly the registry capabilities and no registration or recovery-key API', async () => {
   // Each capability is owned by exactly one ticket's contract record: MSGR-12.1-DESKTOP's here, plus those the
-  // signed-update record (MSGR-16.17-DESKTOP) adds. Together they must be the whole registry, with no overlap.
+  // private-diagnostics record (MSGR-16.15-DESKTOP) and the signed-update record (MSGR-16.17-DESKTOP) add.
+  // Together they must be the whole registry, with no overlap.
+  const diagnostics = await readFile(new URL('../contracts/msgr-16-15-desktop.yaml', import.meta.url), 'utf8');
+  const diagnosticsOwned = [...(diagnostics.match(/^    capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(diagnosticsOwned, ['diagnostics.consent', 'diagnostics.setConsent']);
   const update = await readFile(new URL('../contracts/msgr-16-17-desktop.yaml', import.meta.url), 'utf8');
   const updateOwned = [...(update.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual(updateOwned, ['update.status', 'update.install']);
-  assert.deepEqual([...items('capabilities'), ...updateOwned], Object.keys(capabilities));
+  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

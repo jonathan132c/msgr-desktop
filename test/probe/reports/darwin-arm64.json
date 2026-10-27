@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "f7b763b3d36299f74b0cd6cea89e72faaf192b79f4abc03f931607e065958b39",
-  "startedAt": "2026-10-27T05:29:30.709Z",
+  "sourceDigest": "e89195df6bfb428c107883d5b1c3b68d4ae40c210c59739befae1bf8b0a264c6",
+  "startedAt": "2026-10-27T12:10:52.163Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -152,6 +152,98 @@
       "name": "canary: reviewed capability round-trips the exact schema",
       "pass": true,
       "observed": "resolved:{\"schemaVersion\":1,\"boundary\":\"native-stub\"}"
+    },
+    {
+      "name": "diagnostics consent defaults to opted out with no crash collection",
+      "pass": true,
+      "observed": "resolved:{\"schemaVersion\":1,\"optIn\":false,\"collectingThisSession\":false}"
+    },
+    {
+      "name": "diagnostics toggle renders the persisted default (off)",
+      "pass": true,
+      "observed": {
+        "checked": false,
+        "status": "Crash reports are off."
+      }
+    },
+    {
+      "name": "diagnostics opt-in through the toggle persists to the profile",
+      "pass": true,
+      "observed": {
+        "toggle": {
+          "checked": true,
+          "status": "Crash reports are collected on this device only."
+        },
+        "persisted": "{\"schemaVersion\":1,\"optIn\":true}"
+      }
+    },
+    {
+      "name": "diagnostics opt-out through the toggle persists to the profile",
+      "pass": true,
+      "observed": {
+        "toggle": {
+          "checked": false,
+          "status": "Crash reports are off."
+        },
+        "persisted": "{\"schemaVersion\":1,\"optIn\":false}"
+      }
+    },
+    {
+      "name": "malformed diagnostics consent request fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "diagnostics: opted out, a real renderer crash holding canaries leaves no crash artifact",
+      "pass": true,
+      "observed": {
+        "held": 10,
+        "reason": "killed",
+        "artifacts": [
+          "diagnostics-consent.json",
+          "diagnostics-key.bin"
+        ],
+        "scanned": 51,
+        "leaks": []
+      }
+    },
+    {
+      "name": "diagnostics: persisted consent and crash records are authenticated ciphertext",
+      "pass": true,
+      "observed": {
+        "consentEncrypted": true,
+        "crashEncrypted": true
+      }
+    },
+    {
+      "name": "diagnostics: opted in, a real renderer crash holding canaries leaves one redacted record, no canary and no minidump",
+      "pass": true,
+      "observed": {
+        "held": 10,
+        "reason": "killed",
+        "artifacts": [
+          "crash-reports/crashes.jsonl",
+          "diagnostics-consent.json",
+          "diagnostics-key.bin"
+        ],
+        "scanned": 52,
+        "leaks": [],
+        "record": [
+          {
+            "event": "renderer.gone",
+            "errorName": null,
+            "errorCode": null,
+            "processType": "renderer",
+            "reason": "killed",
+            "exitCode": 2,
+            "extra": {
+              "appVersion": "45.0.0",
+              "platform": "darwin",
+              "arch": "arm64"
+            }
+          }
+        ]
+      }
     },
     {
       "name": "production updater is wired and stays unconfigured (no network) without a release trust root",
@@ -358,7 +450,7 @@
       "name": "store: userData and crash-path scan finds no fixture plaintext or key material",
       "pass": true,
       "observed": {
-        "userDataFiles": 53,
+        "userDataFiles": 56,
         "storeFiles": 5,
         "crashDumpFiles": 0,
         "hits": 0
@@ -387,6 +479,6 @@
       ]
     }
   ],
-  "finishedAt": "2026-10-27T05:29:31.250Z",
+  "finishedAt": "2026-10-27T12:10:52.828Z",
   "result": "pass"
 }
