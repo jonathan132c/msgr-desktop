@@ -26,7 +26,8 @@ VIAddVersionKey "ProductName" "${PRODUCT}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "${PRODUCT} installer"
-Page directory
+; No directory page: $INSTDIR stays the dedicated per-user folder above, so the uninstaller's RMDir /r can only
+; remove what this installer created, never a user-chosen folder holding unrelated data.
 Page instfiles
 UninstPage uninstConfirm
 UninstPage instfiles

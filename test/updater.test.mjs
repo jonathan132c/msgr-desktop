@@ -124,6 +124,28 @@ test('concurrent checks share one in-flight run', async () => {
   const [a, b] = await Promise.all([updater.check(), updater.check()]);
   assert.deepEqual(a, b); assert.deepEqual(requests, ['feed', 'artifact']);
 });
+test('a re-check of the already-staged offer keeps it ready and never downloads the artifact again', async () => {
+  const requests = []; const s = stage(); const seen = [];
+  const updater = createUpdater(ports(byName.trusted, { stage: s.port, fetch: fixtureFetch(byName.trusted, requests) }));
+  const ready = await updater.check();
+  assert.equal(ready.state, 'ready');
+  const recheck = updater.check(); seen.push(updater.snapshot()); // the offer stays visible while the re-check runs
+  assert.deepEqual(await recheck, ready); assert.deepEqual(seen, [ready]);
+  assert.deepEqual(requests, ['feed', 'artifact', 'feed'], 'the artifact is fetched exactly once');
+  assert.deepEqual(s.ops, [`write:${byName.trusted.artifactFile}`], 'the staged artifact is never discarded');
+});
+test('a failed re-check (feed download or verification) preserves the verified, staged offer', async () => {
+  for (const second of [async () => { throw new Error('offline'); }, async () => Uint8Array.from(byName['wrong-signer'].feed)]) {
+    const s = stage(); let calls = 0; const inner = fixtureFetch(byName.trusted); const installs = [];
+    const updater = createUpdater(ports(byName.trusted, { stage: s.port, install: async (p) => { installs.push(p); },
+      fetch: async (u, l) => (++calls === 3 ? second(u, l) : inner(u, l)) }));
+    const ready = await updater.check();
+    assert.deepEqual(await updater.check(), ready); assert.deepEqual(updater.snapshot(), ready);
+    assert.equal(ready.offeredVersion, byName.trusted.expected.offeredVersion); assert.equal(ready.notes, byName.trusted.expected.notes);
+    assert.equal(s.ops.includes('discard'), false, 'stage.discard is never called');
+    assert.equal((await updater.install()).state, 'installing'); assert.deepEqual(installs, [`/staged/${byName.trusted.artifactFile}`]);
+  }
+});
 test('the updater modules hold no key-bearing import and no logging', async () => {
   for (const file of ['updater.js', 'update-ports.js', 'update-boundary.js', 'release-config.js']) {
     const source = await readFile(new URL(`../dist/main/${file}`, import.meta.url), 'utf8');

@@ -133,6 +133,9 @@ test('the NSIS script and entitlements the plan names exist; entitlements grant 
   const nsi = await readFile(new URL('../build/installer.nsi', import.meta.url), 'utf8');
   for (const define of ['PRODUCT', 'VERSION', 'SRC', 'OUT', 'EXE']) assert.match(nsi, new RegExp(`!ifndef ${define}\\n`));
   assert.match(nsi, /RequestExecutionLevel user/);
+  // Uninstall removes a whole tree only because the install folder is fixed: no directory page lets a user point it elsewhere.
+  assert.match(nsi, /\nInstallDir "\$LOCALAPPDATA\\Programs\\\$\{PRODUCT\}"\n/);
+  assert.doesNotMatch(nsi, /^\s*Page\s+directory\b/mi, 'the install folder is not user-selectable');
   const entitlements = await readFile(new URL('../build/entitlements.mac.plist', import.meta.url), 'utf8');
   assert.deepEqual([...entitlements.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]), ['com.apple.security.cs.allow-jit']);
 });

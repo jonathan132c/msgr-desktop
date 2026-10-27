@@ -26,11 +26,21 @@
   const unavailable = () => render({ state: 'unavailable', reason: '', offeredVersion: '', notes: '' });
   const bridge = window.msgr;
   if (!bridge) { unavailable(); return; }
-  const refresh = () => bridge.invoke('update.status', {}).then(render, unavailable);
+  // The main process does not push status, so the UI polls update.status: fast while a check is running, slower
+  // otherwise, and not at all once the state is final. One timer at a time, re-armed only after a refresh settles.
+  const final = new Set(['unconfigured', 'installing', 'unavailable']), busy = new Set(['checking', 'downloading']);
+  let timer = null;
+  const refresh = () => bridge.invoke('update.status', {})
+    .then((s) => { render(s); return s.state; }, () => { unavailable(); return 'unavailable'; });
+  const schedule = (state) => {
+    if (timer !== null || final.has(state)) return;
+    timer = setTimeout(() => { timer = null; void refresh().then(schedule); }, busy.has(state) ? 1000 : 5000);
+  };
   install.addEventListener('click', () => {
     install.disabled = true;
-    bridge.invoke('update.install', {}).then(refresh, unavailable).finally(() => { install.disabled = false; });
+    bridge.invoke('update.install', {}).then(() => refresh(), () => { unavailable(); return 'unavailable'; }).then(schedule)
+      .finally(() => { install.disabled = false; });
   });
-  window.addEventListener('focus', () => { void refresh(); });
-  void refresh();
+  window.addEventListener('focus', () => { void refresh().then(schedule); });
+  void refresh().then(schedule);
 })();

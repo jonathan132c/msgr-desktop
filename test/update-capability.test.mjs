@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { nativeBoundary } from '../dist/main/native-boundary.js';
 import * as updateBoundaryModule from '../dist/main/update-boundary.js';
@@ -75,6 +76,43 @@ test('update channels fail closed for malformed payloads and foreign senders wit
     await assert.rejects(call(handlers, channel, {}, 'https://updates.example/'), /^Error: capability refused$/);
   }
   assert.equal(reached, 0);
+});
+// The production renderer update UI (src/renderer/update.js, loaded verbatim) against a stubbed bridge, DOM and timer.
+// Waits are on the UI's own signal (data-state written), bounded and named; the drain only flushes queued promise jobs.
+const within = (promise, name) => Promise.race([promise,
+  new Promise((_r, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), 2000).unref())]);
+const drain = () => new Promise((r) => setImmediate(r));
+async function loadUpdateUi(snapshots) {
+  const source = await readFile(new URL('../src/renderer/update.js', import.meta.url), 'utf8');
+  const states = []; let onRender = () => {};
+  const node = () => ({ textContent: '', hidden: false, disabled: false, addEventListener() {} });
+  const dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; if (k === 'state') { states.push(v); onRender(); } return true; } });
+  const nodes = { update: { ...node(), dataset }, 'update-status': node(), 'update-version': node(), 'update-notes': node(), 'update-install': node() };
+  const calls = []; const timers = [];
+  const invoke = async (channel) => { calls.push(channel); return { schemaVersion: 1, ...snapshots[Math.min(calls.length, snapshots.length) - 1] }; };
+  vm.runInNewContext(source, { window: { msgr: Object.freeze({ invoke }), addEventListener() {} },
+    document: { getElementById: (id) => nodes[id] ?? null }, setTimeout: (fn, ms) => timers.push({ fn, ms }), clearTimeout() {} });
+  const rendered = (n) => within(new Promise((resolve) => { onRender = () => { if (states.length >= n) resolve(); }; onRender(); }), `update UI render ${n}`);
+  return { nodes, states, calls, timers, rendered };
+}
+const none = { reason: '', offeredVersion: '', notes: '' };
+test('the update UI polls status, so a window that keeps focus shows the verified offer and its notes', async () => {
+  const want = updateCases().find((c) => c.name === 'trusted').expected;
+  const ui = await loadUpdateUi([{ state: 'idle', ...none }, want]);
+  await ui.rendered(1); await drain();
+  assert.equal(ui.states[0], 'idle'); assert.equal(ui.timers.length, 1, 'a status poll is scheduled without any focus event');
+  ui.timers.shift().fn(); await ui.rendered(2); await drain();
+  assert.deepEqual(ui.calls, ['update.status', 'update.status']);
+  assert.equal(ui.nodes.update.dataset.state, 'ready'); assert.equal(ui.nodes['update-install'].hidden, false);
+  assert.equal(ui.nodes['update-version'].textContent, `Version ${want.offeredVersion}`); assert.equal(ui.nodes['update-notes'].textContent, want.notes);
+  assert.equal(ui.timers.length, 1, 'polling continues while an offer is shown');
+});
+test('the update UI stops polling in a final state (unconfigured, installing)', async () => {
+  for (const state of ['unconfigured', 'installing']) {
+    const ui = await loadUpdateUi([{ state, ...none }]);
+    await ui.rendered(1); await drain();
+    assert.equal(ui.nodes.update.dataset.state, state); assert.deepEqual(ui.timers, [], state);
+  }
 });
 test('the preload, ADR contract records and registry agree on the channel list', async () => {
   const source = await readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8');

@@ -52,22 +52,28 @@ export function createUpdater(ports: UpdaterPorts): Updater {
   };
   const run = async (): Promise<UpdateSnapshot> => {
     if (!feed) return current;
-    current = snap('checking');
+    // A re-check while a verified offer is staged keeps it ready (visible, installable): the same version is never
+    // downloaded again, and a failed feed/artifact fetch or verification keeps the staged offer instead of discarding
+    // it. Only a newer, verified, staged artifact replaces it; rollback / current still discard as on a first check.
+    const prior = current.state === 'ready' ? offer : null;
+    const refuse = (reason: UpdateReason): Promise<UpdateSnapshot> => (prior ? Promise.resolve(current) : fail(reason));
+    if (!prior) current = snap('checking');
     let envelope: Uint8Array;
-    try { envelope = await ports.fetch(feed.href, maxEnvelopeBytes); } catch { return fail('download'); }
+    try { envelope = await ports.fetch(feed.href, maxEnvelopeBytes); } catch { return refuse('download'); }
     const verdict = verifyEnvelope(envelope, ports.trustRoot);
-    if (!verdict.ok || verdict.manifest.platform !== ports.platform) return fail('verification');
+    if (!verdict.ok || verdict.manifest.platform !== ports.platform) return refuse('verification');
     const { manifest } = verdict;
     const order = compareVersions(manifest.version, ports.currentVersion);
     if (order === null || order < 0) return fail('rollback');
     if (order === 0) { offer = null; await ports.stage.discard().catch(() => {}); return (current = snap('current')); }
+    if (prior && manifest.version === prior.version) return current;
     const artifactUrl = new URL(manifest.artifact.file, feed);
-    if (artifactUrl.origin !== feed.origin) return fail('verification');
-    current = snap('downloading');
+    if (artifactUrl.origin !== feed.origin) return refuse('verification');
+    if (!prior) current = snap('downloading');
     let artifact: Uint8Array;
-    try { artifact = await ports.fetch(artifactUrl.href, manifest.artifact.size); } catch { return fail('download'); }
-    if (artifact.length !== manifest.artifact.size) return fail('download');
-    if (!verifyArtifact(artifact, manifest)) return fail('verification');
+    try { artifact = await ports.fetch(artifactUrl.href, manifest.artifact.size); } catch { return refuse('download'); }
+    if (artifact.length !== manifest.artifact.size) return refuse('download');
+    if (!verifyArtifact(artifact, manifest)) return refuse('verification');
     let path: string;
     try { path = await ports.stage.write(manifest.artifact.file, artifact); } catch { return fail('download'); }
     offer = { version: manifest.version, notes: manifest.notes, path };
