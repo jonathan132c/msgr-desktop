@@ -1,10 +1,14 @@
-import { app, BrowserWindow, ipcMain, safeStorage, session } from 'electron';
+import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { openDeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { nativeBoundary } from './native-boundary.js';
+import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
-  windowPreferences } from './security.js';
+  windowPreferences, type CapabilityHandlers } from './security.js';
+import { updateBoundary } from './update-boundary.js';
+import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';
 
 app.enableSandbox();
 let mainWindow: BrowserWindow | null = null;
@@ -13,10 +17,22 @@ const entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html',
 const rendererRoot = new URL('./', entrypoint).href;
 // The sandboxed preload only bridges window.msgr.invoke over the reviewed capability channels (MSGR-12.1-DESKTOP).
 const preload = fileURLToPath(new URL('../preload/preload.cjs', import.meta.url));
-for (const channel of Object.keys(capabilities)) {
-  ipcMain.handle(channel, (event, payload: unknown) => dispatchCapability(nativeBoundary,
-    { senderUrl: event.senderFrame?.url ?? '', entrypoint, channel, payload }));
+// The production updater (MSGR-16.17-DESKTOP): main-process https fetch, userData staging, OS installer hand-off.
+// Its trust root and feed come only from the validated build-time dist/release-config.json; a missing or invalid
+// file leaves it unconfigured, so it never touches the network.
+export const release = loadReleaseConfig(fileURLToPath(new URL(`../${releaseConfigFile}`, import.meta.url)));
+export const updater = composeUpdater(release, { currentVersion: app.getVersion(), platform: `${process.platform}-${process.arch}`,
+  fetch: httpsFetch(), stage: fileStage(join(app.getPath('userData'), 'pending-update')),
+  install: openerInstall((path) => shell.openPath(path)), timer: systemTimer });
+/** (Re)binds one ipcMain handler per registry channel to `handlers`, always through dispatchCapability(). */
+export function serveCapabilities(handlers: CapabilityHandlers): void {
+  for (const channel of Object.keys(capabilities)) {
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, payload: unknown) => dispatchCapability(handlers,
+      { senderUrl: event.senderFrame?.url ?? '', entrypoint, channel, payload }));
+  }
 }
+serveCapabilities({ ...nativeBoundary, ...updateBoundary(updater) });
 // The encrypted device store (MSGR-12.4-DESKTOP) is main-process only: no renderer capability reaches it. Its key is
 // wrapped by the OS secret store; a failed open is a closed, recoverable state (the window still opens, nothing falls
 // back to plaintext or a file key) and the next deviceStore() call retries the open.
@@ -44,7 +60,9 @@ void app.whenReady().then(() => {
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
   void deviceStore();
   openWindow();
+  updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) openWindow(); });
 });
+app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('will-quit', () => { void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

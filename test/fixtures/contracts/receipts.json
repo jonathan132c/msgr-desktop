@@ -1,0 +1,912 @@
+{
+  "ticket": "MSGR-16.17-DESKTOP",
+  "generatedBy": "scripts/contract-receipts.mjs",
+  "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/instance MSGR-16.17-DESKTOP --worktree <worktree|mutant>",
+  "engine": [
+    {
+      "file": "contract_gate.py",
+      "sha256": "df177c4fd92b1963c4855bd2432b9665368aae2a6fe7ac4b1516a0db16ab4355"
+    },
+    {
+      "file": "contract_checkers.py",
+      "sha256": "b971ed91cd3618b713a200e89133c28833afef0e5e2287d22d105f7fa7d87b2f"
+    },
+    {
+      "file": "lane_contracts.py",
+      "sha256": "6a288beff9609f71b5c15ad1c1d22e525b0e892613f4aa44c378eb49993b686c"
+    }
+  ],
+  "assignedNames": [
+    "msgr-update-manifest"
+  ],
+  "preservedNames": [
+    "desktop-capability-update-status",
+    "desktop-capability-update-install"
+  ],
+  "consumedNames": [],
+  "referencedFiles": [],
+  "producerProposal": {
+    "record": "contracts/msgr-16-17-desktop.yaml",
+    "sha256": "033e80745e79508bd9fea8540915a3a6a11689bdd3bac75cdec59b639de21d4f"
+  },
+  "consumerFixtures": [
+    {
+      "key": "MSGR-16.13-DESKTOP",
+      "coverage": "expectation-fixture",
+      "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+      "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+    }
+  ],
+  "isolatedStore": {
+    "publishedRecords": [
+      {
+        "file": "contracts/msgr-12-1-desktop.yaml",
+        "key": "MSGR-12.1-DESKTOP",
+        "sha256": "c21d461685d66a846e4f33f12b69d2b7ebacda0085d8382f9ffa8b3ae9cb0018"
+      },
+      {
+        "file": "contracts/msgr-12-3-desktop.yaml",
+        "key": "MSGR-12.3-DESKTOP",
+        "sha256": "dac4e5e22efc47cf66303798ea1e299ca428f08db212cdd4f595ad6a63107907"
+      },
+      {
+        "file": "contracts/msgr-2-8-android.yaml",
+        "key": "MSGR-2.8-ANDROID",
+        "sha256": "9b8fc085d5a55d1289b11b74ae2e61688735def49c44315188f76df099c94d57"
+      },
+      {
+        "file": "contracts/msgr-2-9-ios.yaml",
+        "key": "MSGR-2.9-IOS",
+        "sha256": "bd102798197ba01f7b87e5486ca0bb0606136dab4bfa2ae11511cf30a1f170d4"
+      },
+      {
+        "file": "contracts/msgr-3-4-android.yaml",
+        "key": "MSGR-3.4-ANDROID",
+        "sha256": "e1a2cbdffc21a0673adb64d9f2c99286239aefeaacffe09eddef5d1aa49b612d"
+      },
+      {
+        "file": "contracts/msgr-3-6-android.yaml",
+        "key": "MSGR-3.6-ANDROID",
+        "sha256": "55b5d7f3d91db63cdb9bece725b876e194913609fc5e215dd02d9d5f0dd9f186"
+      },
+      {
+        "file": "contracts/msgr-3-7-android.yaml",
+        "key": "MSGR-3.7-ANDROID",
+        "sha256": "86d4109f8fa098a754a876555f0770339c8af9956897738b159a10152da0fa87"
+      },
+      {
+        "file": "contracts/msgr-5-12-android.yaml",
+        "key": "MSGR-5.12-ANDROID",
+        "sha256": "5b68097899ddb81f7d715791a5691fef872102ec9b7dc0833054c64b96f7a414"
+      },
+      {
+        "file": "contracts/msgr-5-13-ios.yaml",
+        "key": "MSGR-5.13-IOS",
+        "sha256": "af8f1ee0b2748e7fb2fdfb35914004428e1e49ce336b8a37ff46724a17c80c6b"
+      },
+      {
+        "file": "contracts/msgr-5-4-android.yaml",
+        "key": "MSGR-5.4-ANDROID",
+        "sha256": "c7b55edf82850347452af6dc0faa1c41677c4c80545d319ce6db35a6cbae9738"
+      },
+      {
+        "file": "contracts/msgr-5-5-ios.yaml",
+        "key": "MSGR-5.5-IOS",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      {
+        "file": "contracts/msgr-5-6-android.yaml",
+        "key": "MSGR-5.6-ANDROID",
+        "sha256": "1fdac270f269f595c4ae7f33aba51b5fdb6112346b13a237255e55e99ed508e9"
+      },
+      {
+        "file": "contracts/msgr-6-2-android.yaml",
+        "key": "MSGR-6.2-ANDROID",
+        "sha256": "35d0d36b1dd92fde26acbb3e9ccca592e1dacbcbc7395835e4cc3f30bf6fa98e"
+      },
+      {
+        "file": "contracts/msgr-7-2-android.yaml",
+        "key": "MSGR-7.2-ANDROID",
+        "sha256": "44dbd3e1b3c44518d0283c80df88736b7a3767769d58ca99adfd8a43ff3b7498"
+      },
+      {
+        "file": "contracts/msgr-8-2-android.yaml",
+        "key": "MSGR-8.2-ANDROID",
+        "sha256": "59e6b2f57898830d6b3e9538c25210a3eaa783cd676577c959866d2a15e48c72"
+      },
+      {
+        "file": "contracts/msgr-9-2-android.yaml",
+        "key": "MSGR-9.2-ANDROID",
+        "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      }
+    ],
+    "candidates": [
+      {
+        "record": "contracts/msgr-16-17-desktop.yaml",
+        "as": "contracts/msgr-16-17-desktop.yaml"
+      },
+      {
+        "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+        "as": "contracts/msgr-16-13-desktop.yaml"
+      }
+    ]
+  },
+  "registeredStoreConsumers": {
+    "desktop-capability-update-status": [],
+    "desktop-capability-update-install": [],
+    "msgr-update-manifest": []
+  },
+  "resolved": {
+    "desktop-capability-update-install": {
+      "consumers": [
+        {
+          "key": "MSGR-16.13-DESKTOP",
+          "requires": {
+            "fields": [
+              "schemaVersion",
+              "state"
+            ],
+            "wire": {
+              "state": {
+                "enum": [
+                  "unconfigured",
+                  "idle",
+                  "checking",
+                  "current",
+                  "downloading",
+                  "ready",
+                  "installing",
+                  "failed"
+                ],
+                "name": "state",
+                "nullable": false,
+                "optional": false
+              }
+            }
+          }
+        }
+      ],
+      "producers": [
+        "MSGR-16.17-DESKTOP"
+      ]
+    },
+    "desktop-capability-update-status": {
+      "consumers": [
+        {
+          "key": "MSGR-16.13-DESKTOP",
+          "requires": {
+            "fields": [
+              "schemaVersion",
+              "state",
+              "reason",
+              "offeredVersion",
+              "notes"
+            ],
+            "wire": {
+              "notes": {
+                "name": "notes",
+                "nullable": false,
+                "optional": false
+              },
+              "offeredVersion": {
+                "name": "offeredVersion",
+                "nullable": false,
+                "optional": false
+              },
+              "reason": {
+                "enum": [
+                  "",
+                  "download",
+                  "verification",
+                  "rollback",
+                  "install"
+                ],
+                "name": "reason",
+                "nullable": false,
+                "optional": false
+              },
+              "state": {
+                "enum": [
+                  "unconfigured",
+                  "idle",
+                  "checking",
+                  "current",
+                  "downloading",
+                  "ready",
+                  "installing",
+                  "failed"
+                ],
+                "name": "state",
+                "nullable": false,
+                "optional": false
+              }
+            }
+          }
+        }
+      ],
+      "producers": [
+        "MSGR-16.17-DESKTOP"
+      ]
+    },
+    "msgr-update-manifest": {
+      "consumers": [
+        {
+          "key": "MSGR-16.13-DESKTOP",
+          "requires": {
+            "fields": [
+              "format",
+              "version",
+              "platform",
+              "notes",
+              "artifact"
+            ],
+            "wire": {
+              "artifact": {
+                "name": "artifact",
+                "nullable": false,
+                "optional": false
+              },
+              "format": {
+                "enum": [
+                  "msgr-update-manifest/1"
+                ],
+                "name": "format",
+                "nullable": false,
+                "optional": false
+              },
+              "notes": {
+                "name": "notes",
+                "nullable": false,
+                "optional": false
+              },
+              "platform": {
+                "name": "platform",
+                "nullable": false,
+                "optional": false
+              },
+              "version": {
+                "name": "version",
+                "nullable": false,
+                "optional": false
+              }
+            }
+          }
+        }
+      ],
+      "producers": [
+        "MSGR-16.17-DESKTOP"
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "scenario": "compatible candidate pair",
+      "names": [
+        "desktop-capability-update-status",
+        "desktop-capability-update-install",
+        "msgr-update-manifest"
+      ],
+      "expectedExit": 0,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "candidate-proposal",
+        "record": "contracts/msgr-16-17-desktop.yaml",
+        "sha256": "033e80745e79508bd9fea8540915a3a6a11689bdd3bac75cdec59b639de21d4f"
+      },
+      "consumers": {
+        "desktop-capability-update-status": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ],
+        "desktop-capability-update-install": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ],
+        "msgr-update-manifest": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "manifest required-field removal",
+      "names": [
+        "msgr-update-manifest"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "    - platform\n    - notes\n",
+          "to": "    - platform\n"
+        },
+        "sha256": "b345670b60801e24e1ca6a880c1d2853f3a503259867bdddc028796494410d03"
+      },
+      "consumers": {
+        "msgr-update-manifest": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-16.13-DESKTOP"
+        ],
+        "details": [
+          "MSGR-16.13-DESKTOP requires field(s) ['notes'] absent from the proposed contract"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "manifest wire-name mismatch",
+      "names": [
+        "msgr-update-manifest"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "      version:\n        name: version\n",
+          "to": "      version:\n        name: releaseVersion\n"
+        },
+        "sha256": "05e3f8fee9e77b89ae51823ddbf7bec4eabd4cd6808914942f743ca64e10da41"
+      },
+      "consumers": {
+        "msgr-update-manifest": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-16.13-DESKTOP"
+        ],
+        "details": [
+          "MSGR-16.13-DESKTOP: field 'version': producer serializes it as 'releaseVersion' but the consumer decodes 'version'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "manifest nullable boundary",
+      "names": [
+        "msgr-update-manifest"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "      notes:\n        name: notes\n        nullable: false\n        optional: false\n",
+          "to": "      notes:\n        name: notes\n        nullable: true\n        optional: false\n"
+        },
+        "sha256": "4e6c40accdceb18af2d118d7a6189d79e4c7772c2e94d7fd29f5124e4b6c5de5"
+      },
+      "consumers": {
+        "msgr-update-manifest": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-16.13-DESKTOP"
+        ],
+        "details": [
+          "MSGR-16.13-DESKTOP: field 'notes': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "manifest optional boundary",
+      "names": [
+        "msgr-update-manifest"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "      artifact:\n        name: artifact\n        nullable: false\n        optional: false\n",
+          "to": "      artifact:\n        name: artifact\n        nullable: false\n        optional: true\n"
+        },
+        "sha256": "829f86bbe0e14fb4b54162cf63612989ed69561a379d4f97b3a5038c50202f69"
+      },
+      "consumers": {
+        "msgr-update-manifest": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-16.13-DESKTOP"
+        ],
+        "details": [
+          "MSGR-16.13-DESKTOP: field 'artifact': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "manifest enum boundary",
+      "names": [
+        "msgr-update-manifest"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "        - msgr-update-manifest/1\n",
+          "to": "        - msgr-update-manifest/1\n        - msgr-update-manifest/2\n"
+        },
+        "sha256": "ebc046ea2d2292d415a78be9cc0a15ff38f938bd7a1900d793e8fb40916d24f1"
+      },
+      "consumers": {
+        "msgr-update-manifest": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-16.13-DESKTOP"
+        ],
+        "details": [
+          "MSGR-16.13-DESKTOP: field 'format': producer emits ['msgr-update-manifest/2'] which the consumer's enum ['msgr-update-manifest/1'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "manifest unverifiable wire assertion",
+      "names": [
+        "msgr-update-manifest"
+      ],
+      "expectedExit": 2,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "      platform:\n        name: platform\n        nullable: false\n        optional: false\n",
+          "to": ""
+        },
+        "sha256": "cca029aaa3a15cce5c97d39b7b4ce87008e265b46eda8b5ef33dc38d48b46912"
+      },
+      "consumers": {
+        "msgr-update-manifest": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-update-manifest: the store's copy of this record publishes wire facts for ['platform'] that this proposal dropped; re-carry or update them (a producer proposal must re-carry its `wire:` block — the gate never carries it forward for you)",
+          "msgr-update-manifest: could not run — unverifiable wire assertion(s) — publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-16.13-DESKTOP: field 'platform': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "update.status required-field removal",
+      "names": [
+        "desktop-capability-update-status"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "    - reason\n    - offeredVersion\n",
+          "to": "    - reason\n"
+        },
+        "sha256": "c77a7f355f3b5ad045301cd3a5c9463ac44a2ea7654ddeb4860008b423673e78"
+      },
+      "consumers": {
+        "desktop-capability-update-status": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-16.13-DESKTOP"
+        ],
+        "details": [
+          "MSGR-16.13-DESKTOP requires field(s) ['offeredVersion'] absent from the proposed contract"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "update.status enum boundary",
+      "names": [
+        "desktop-capability-update-status"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "        - failed\n      reason:",
+          "to": "        - failed\n        - paused\n      reason:"
+        },
+        "sha256": "ada7ba3005a4ab4d70525988c9f7baeaac039096df12eeb2c1d16891abfdfea3"
+      },
+      "consumers": {
+        "desktop-capability-update-status": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-16.13-DESKTOP"
+        ],
+        "details": [
+          "MSGR-16.13-DESKTOP: field 'state': producer emits ['paused'] which the consumer's enum ['checking', 'current', 'downloading', 'failed', 'idle', 'installing', 'ready', 'unconfigured'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "update.install required-field removal",
+      "names": [
+        "desktop-capability-update-install"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "    - schemaVersion\n    - state\n    wire:",
+          "to": "    - schemaVersion\n    wire:"
+        },
+        "sha256": "806d2759ecf8dbdd7587cbf6c9075531b586a4201929b31b5556710b56f27358"
+      },
+      "consumers": {
+        "desktop-capability-update-install": [
+          {
+            "key": "MSGR-16.13-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml",
+            "sha256": "caa7387caab5904f024479b7eb6e2fc6c63ce7d552a28d683479b58ee90ab94a"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-16.13-DESKTOP"
+        ],
+        "details": [
+          "MSGR-16.13-DESKTOP requires field(s) ['state'] absent from the proposed contract"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "no consumer in the store (rejected as a no-op, never compatibility evidence)",
+      "names": [
+        "desktop-capability-update-status",
+        "desktop-capability-update-install",
+        "msgr-update-manifest"
+      ],
+      "expectedExit": 0,
+      "countsAsEvidence": false,
+      "producer": {
+        "key": "MSGR-16.17-DESKTOP",
+        "source": "candidate-proposal",
+        "record": "contracts/msgr-16-17-desktop.yaml",
+        "sha256": "033e80745e79508bd9fea8540915a3a6a11689bdd3bac75cdec59b639de21d4f"
+      },
+      "consumers": {},
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-16.17-DESKTOP",
+        "contracts": [
+          {
+            "name": "desktop-capability-update-status",
+            "type": "mock"
+          },
+          {
+            "name": "desktop-capability-update-install",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-update-manifest",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "desktop-capability-update-status: no consumers in the store — nothing can break",
+          "desktop-capability-update-install: no consumers in the store — nothing can break",
+          "msgr-update-manifest: no consumers in the store — nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    }
+  ],
+  "allPass": true
+}

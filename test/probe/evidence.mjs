@@ -21,7 +21,11 @@ export const osFloors = Object.freeze([
 // The encrypted device store (MSGR-12.4-DESKTOP) opens at launch, so its sources and the probe's byte scanner count too.
 export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/device-store.ts', 'src/main/main.ts',
   'src/main/native-boundary.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
-  'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/fixtures/fake-secret-store.mjs', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs']);
+  'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/fixtures/fake-secret-store.mjs', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs',
+  // MSGR-16.17-DESKTOP: the updater, its update boundary, the renderer update UI and the probe's update fixtures.
+  'src/main/release-config.ts', 'src/main/update-boundary.ts', 'src/main/update-manifest.ts', 'src/main/update-ports.ts',
+  'src/main/updater.ts', 'src/renderer/update.js', 'test/fixtures/update/make-fixtures.mjs', 'test/fixtures/update/run-case.mjs',
+  'scripts/release-config.mjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -59,6 +63,19 @@ export const requiredChecks = Object.freeze([
   'malformed payload fails closed',
   'null payload fails closed',
   'canary: reviewed capability round-trips the exact schema',
+  // MSGR-16.17-DESKTOP: the production updater and update UI, measured in the production window.
+  'production updater is wired and stays unconfigured (no network) without a release trust root',
+  'update UI renders the production unconfigured state',
+  'update.status refuses a malformed payload',
+  'update.install refuses a malformed payload',
+  'update UI renders the no-offer state before a verified offer',
+  'update UI shows the verified offered version and its signed release notes',
+  'tampered update metadata never reaches the update UI',
+  'wrong-signer update metadata never reaches the update UI',
+  'rollback update metadata never reaches the update UI',
+  'failed-download update metadata never reaches the update UI',
+  'failed-verification update metadata never reaches the update UI',
+  'the update UI adds no global and keeps the bridge surface exactly window.msgr.invoke',
   // MSGR-12.4-DESKTOP: the encrypted device store through the production main process and the REAL OS secret store.
   'store: production open through the OS secret store succeeds',
   'store: reopening through the production path restores seeded protocol/session/profile state and attachment',

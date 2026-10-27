@@ -1,0 +1,22 @@
+{
+  "case": "trusted",
+  "snapshot": {
+    "state": "ready",
+    "reason": "",
+    "offeredVersion": "1.1.0",
+    "notes": "Version 1.1.0\nFaster linking and fixed notification badges."
+  },
+  "requests": [
+    "feed",
+    "artifact"
+  ],
+  "installCalls": 0,
+  "installPreserved": true,
+  "staged": [
+    {
+      "file": "msgr-desktop-1.1.0-test-x64.bin",
+      "sha256": "2662cc8a7249c84da70840a0d054a258dfb6c0a2f96c6cffdbdf6ef37e14e5e4"
+    }
+  ],
+  "consoleOutput": 0
+}

@@ -24,6 +24,12 @@ the native boundary seam (`src/main/native-boundary.ts`, a key-free stub today).
 capabilities must be introduced behind that reviewed typed boundary by the corresponding tickets.
 The architecture decision is recorded in `docs/adr/0001-electron-architecture.md`.
 
+`npm run installer` (MSGR-16.17-DESKTOP) builds the signed installer for the host it runs on:
+a notarized dmg on macOS, an Authenticode-signed NSIS installer on Windows, a dpkg-sig-signed deb
+on Debian/Ubuntu. It uses only the OS vendor's tools and reads the release identity from
+environment identifiers (see `contracts/msgr-16-17-desktop.yaml` `installers`). It writes evidence
+only after the OS's own verification passes. A missing identity or host exits 3 (incomplete).
+
 `npm run probe` (after downloading Electron) boots the production main process, runs
 hostile-renderer probes in the production window and main-process loads through the production
 request filter, and writes the retained per-OS report `test/probe/reports/<platform>-<arch>.json`.
@@ -56,5 +62,26 @@ The project check and applicable kit validators pass, and the local Electron win
 The native bootstrap was stopped during semantic review after repeatedly queuing syntax lint
 and log readback behind a device test. Its CI reconciliation and native readiness receipt
 remain incomplete; the generated setup is not yet certified operationally ready.
+
+## Signed updates (MSGR-16.17-DESKTOP)
+
+`src/main/update-manifest.ts` owns the signed update format (`msgr-update-manifest/1`, Ed25519 over the
+manifest bytes). `src/main/updater.ts` checks the feed from the main process, refuses wrong-signer, altered,
+off-platform and rollback offers before any download, verifies the artifact's signed size and SHA-256, and only
+then stages it and offers its version and notes to the renderer through `update.status` (`src/main/update-boundary.ts`).
+Install is an explicit `update.install` hand-off to the OS installer.
+
+The release trust root and feed are build-time configuration, never source. Set `MSGR_RELEASE_CONFIG` to a JSON file
+`{ "format": "msgr-release-config/1", "trustRoot": "<release Ed25519 public key, SPKI PEM>", "feedUrl": "https://..." }`
+and `npm run build` writes `dist/release-config.json` after validating it with the app's own parser
+(`src/main/release-config.ts`); an invalid file fails the build. The app loads that file at launch and composes its
+updater from it. Without it (the default build) the updater is unconfigured, schedules nothing and makes no network
+request, and `npm run installer` refuses to package the build. Signed installers per OS remain incomplete evidence that
+MSGR-16.14-DESKTOP certifies (`contracts/msgr-16-17-desktop.yaml`); installer runs with test tool ports report
+`simulated`, never `verified`.
+`npm run update:evidence` regenerates the retained per-case transcripts under `test/fixtures/update/retained/`.
+`npm run contract:receipts -- --kit <gantry checkout> --instance <MSGR board dir>` re-runs the lane's `contract_gate.py`
+for this ticket's contract proposal on an isolated copy of the board's contract store and rewrites
+`test/fixtures/contracts/receipts.json`; `test/update-contract.test.mjs` fails until it is re-run after a proposal change.
 
 License: AGPL-3.0-only, consistent with the other MSGR repositories.

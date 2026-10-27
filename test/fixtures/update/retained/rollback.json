@@ -1,0 +1,16 @@
+{
+  "case": "rollback",
+  "snapshot": {
+    "state": "failed",
+    "reason": "rollback",
+    "offeredVersion": "",
+    "notes": ""
+  },
+  "requests": [
+    "feed"
+  ],
+  "installCalls": 0,
+  "installPreserved": true,
+  "staged": [],
+  "consoleOutput": 0
+}

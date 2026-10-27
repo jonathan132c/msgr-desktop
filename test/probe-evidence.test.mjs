@@ -38,6 +38,14 @@ for (const { name, report } of reports) {
     assert.equal(redact(text), text); assert.doesNotMatch(text, /\/Users\/|\/home\/|[A-Za-z]:[\\/]+Users[\\/]/);
   });
 }
+// MSGR-16.17-DESKTOP: every named update case carries measured UI evidence, and the contract names that check.
+test('every named update case has a required UI check that the contract records', async () => {
+  const { updateCases } = await import('./fixtures/update/make-fixtures.mjs');
+  const contract = await readFile(new URL('contracts/msgr-16-17-desktop.yaml', repoRoot), 'utf8');
+  const listed = [...(contract.match(/^    uiCases:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- '([^:]+): ([^']+)'/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(listed.map(([name]) => name), updateCases().map((c) => c.name));
+  for (const [name, check] of listed) assert.ok(requiredChecks.includes(check), `${name}: ${check} is not a required probe check`);
+});
 // Per-OS floors: a floor without a retained report is INCOMPLETE evidence, reported as a todo, never as passed.
 for (const { floor, reports: wanted } of osFloors) {
   const present = wanted.filter((name) => names.includes(name));
