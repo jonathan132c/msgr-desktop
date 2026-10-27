@@ -1,0 +1,50 @@
+/* Link screen theme (MSGR-12.6-DESKTOP): the ONE place every visual value of the link screen lives, laid out exactly as
+   the board's design of record design/msgr/DesktopLink.dc.html. Colors, fonts, radii, spacing and the control height
+   are var()s from tokens.css (rendered from design/tokens/msgr-tokens.json, MSGR-12.3-DESKTOP). The few reference
+   values the token export does not carry are named once below, so they can be swapped for tokens later. Fonts fall back
+   to system-ui: the renderer CSP forbids the reference's remote font stylesheet. */
+:root {
+  --link-page-padding: 48px 24px;        /* reference page padding */
+  --link-layout-max: 980px;              /* reference content width */
+  --link-layout-gap: 48px;
+  --link-intro-gap: 24px;                /* = --space-6 */
+  --link-title-size: 3rem;
+  --link-title-line: 1.05;
+  --link-title-tracking: -1px;
+  --link-copy-max: 30rem;
+  --link-step-gap: 14px;
+  --link-panel-padding: 32px;
+  --link-panel-radius: 32px;
+  --link-qr-max: 280px;
+  --link-qr-radius: 20px;
+  /* The QR must stay dark modules on a light field in both color modes for a phone camera, so it does not follow
+     the mode tokens: these are the reference's QR field (#EEF1EC) and ink (#111A00). */
+  --link-qr-light: #EEF1EC;
+  --link-qr-dark: #111A00;
+  --link-qr-placeholder: #3A4546;
+}
+main.link-page { max-width: var(--link-layout-max); width: 100%; box-sizing: border-box; padding: var(--link-page-padding); }
+.link-layout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--link-layout-gap); }
+.link-intro { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: var(--link-intro-gap); }
+.link-intro h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--link-title-size);
+  line-height: var(--link-title-line); letter-spacing: var(--link-title-tracking); text-wrap: balance; color: var(--color-text); }
+.link-lede { margin: 0; color: var(--color-muted); line-height: 1.5; max-width: var(--link-copy-max); text-wrap: pretty; }
+.link-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--link-step-gap); }
+.link-steps li { display: flex; align-items: center; gap: var(--link-step-gap); color: var(--color-text); }
+.link-step-number { width: var(--size-control-sm); height: var(--size-control-sm); border-radius: var(--radius-1); flex-shrink: 0;
+  background: var(--color-accent-soft); color: var(--color-accent); font-family: var(--font-mono);
+  display: flex; align-items: center; justify-content: center; }
+.link-note { display: flex; gap: var(--space-3); padding: var(--link-step-gap) var(--space-4); border-radius: var(--radius-3);
+  border: 1px solid var(--color-line); font-size: 14px; color: var(--color-muted); line-height: 1.45; max-width: var(--link-copy-max); }
+.link-note-icon { flex-shrink: 0; fill: none; stroke: var(--color-accent); stroke-width: 1.8; stroke-linejoin: round; }
+.link-panel { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-4);
+  padding: var(--link-panel-padding); border-radius: var(--link-panel-radius); background: var(--color-accent); color: var(--color-on-accent); }
+.link-qr { position: relative; width: 100%; max-width: var(--link-qr-max); aspect-ratio: 1; border-radius: var(--link-qr-radius);
+  background: var(--link-qr-light); display: flex; align-items: center; justify-content: center; overflow: hidden;
+  font-size: 14px; color: var(--link-qr-placeholder); }
+.link-qr-code { width: 100%; height: 100%; image-rendering: pixelated; }
+.link-status { margin: 0; font-weight: 600; color: inherit; text-align: center; }
+.link-new-code { min-height: var(--size-control); padding: 0 18px; border: 1px solid currentColor; border-radius: var(--radius-2);
+  background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.link-new-code:disabled { opacity: 0.6; cursor: default; }
+main.link-page #update { margin-top: var(--link-layout-gap); }

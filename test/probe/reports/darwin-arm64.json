@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "f7b763b3d36299f74b0cd6cea89e72faaf192b79f4abc03f931607e065958b39",
-  "startedAt": "2026-10-27T05:29:30.709Z",
+  "sourceDigest": "e5bc36f7f508699e1e305369ede5dc506835dcd48a3781e6b07776ece4f54065",
+  "startedAt": "2026-10-27T07:31:34.464Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -385,8 +385,83 @@
         "storeDirName",
         "electronSecretStore"
       ]
+    },
+    {
+      "name": "link: production composition stays unconfigured (no network) without a server origin",
+      "pass": true,
+      "observed": {
+        "server": {
+          "state": "unconfigured",
+          "reason": "missing"
+        },
+        "prod": {
+          "state": "unconfigured",
+          "reason": "",
+          "qr": "",
+          "uri": ""
+        }
+      }
+    },
+    {
+      "name": "link UI renders the production unconfigured state",
+      "pass": true,
+      "observed": {
+        "state": "unconfigured",
+        "reason": "",
+        "text": "Linking is not configured for this build.",
+        "qrVisible": false,
+        "qr": "",
+        "button": false
+      }
+    },
+    {
+      "name": "link screen has no text input of any kind",
+      "pass": true,
+      "observed": 0
+    },
+    {
+      "name": "link UI paints the QR of the real ephemeral code (msgr://link URI)",
+      "pass": true,
+      "observed": {
+        "state": "waiting",
+        "text": "Waiting for your phone",
+        "uriShape": "msgr://link?address=<…>&key=<…>"
+      }
+    },
+    {
+      "name": "link UI Show a new code replaces the painted code and discards the old one",
+      "pass": true,
+      "observed": {
+        "changed": true,
+        "oldDiscarded": true,
+        "oldClosed": true
+      }
+    },
+    {
+      "name": "link UI shows the 5-device refusal copy and no linked store remains",
+      "pass": true,
+      "observed": {
+        "refused": {
+          "state": "failed",
+          "reason": "device-limit",
+          "text": "This account already has 5 linked devices",
+          "qrVisible": false,
+          "qr": "",
+          "button": true
+        },
+        "puts": 1
+      }
+    },
+    {
+      "name": "link UI shows ready-for-initial-sync after a phone envelope links, with no secret in the renderer",
+      "pass": true,
+      "observed": {
+        "state": "ready-for-initial-sync",
+        "text": "Linked. Getting your chats ready.",
+        "leaked": 0
+      }
     }
   ],
-  "finishedAt": "2026-10-27T05:29:31.250Z",
+  "finishedAt": "2026-10-27T07:31:37.117Z",
   "result": "pass"
 }

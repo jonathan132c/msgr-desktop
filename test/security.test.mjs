@@ -37,16 +37,39 @@ test('the request filter fails closed on a malformed renderer root', () => {
     assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
   }
 });
-test('the renderer CSP admits only bundled scripts and the page loads exactly one, no inline script', async () => {
+test('the renderer CSP admits only bundled scripts and the page loads exactly the two bundled ones, no inline script', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
   assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
-  assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]), [['src="./update.js" defer', '']]);
+  // The bundled update UI (MSGR-16.17-DESKTOP) and link screen (MSGR-12.6-DESKTOP), nothing else.
+  assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]),
+    [['src="./update.js" defer', ''], ['src="./link.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
-  const ui = await readFile(new URL('../src/renderer/update.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/);
-  assert.match(ui, /^'use strict';\n/); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
+  assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
+  assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
+  for (const script of ['update.js', 'link.js']) {
+    const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
+    assert.match(ui, /^'use strict';\n/); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} is wrapped: adds no global`);
+  }
+});
+test('the link capabilities (MSGR-12.6-DESKTOP) take no input and return no secret through the dispatcher', async () => {
+  const { capabilities, dispatchCapability } = await import('../dist/main/security.js');
+  const entry = 'file:///app/dist/renderer/index.html';
+  for (const channel of ['link.status', 'link.newCode']) {
+    assert.deepEqual(Object.keys(capabilities[channel].request), [], channel);
+    // A handler that tried to leak an identity key or password is cut off by the reviewed response schema.
+    for (const leak of [{ identityKeyPair: 'AA==' }, { password: 'p' }, { linkCode: 'c' }]) {
+      await assert.rejects(dispatchCapability({ [channel]: () => ({ schemaVersion: 1, state: 'waiting', reason: '', qr: '', ...leak }) },
+        { senderUrl: entry, entrypoint: entry, channel, payload: {} }), /capability refused/, `${channel} ${Object.keys(leak)[0]}`);
+    }
+  }
+});
+test('the provisioning network calls are main-process only: the renderer keeps connect-src none and the filter refuses wss', () => {
+  const root = 'file:///app/dist/renderer/';
+  for (const url of ['wss://chat.example/v1/provisioning/address', 'https://chat.example/v1/devices/link']) assert.equal(mayRequest(url, root), false, url);
+  for (const url of [root + 'link.js', root + 'link.css']) assert.equal(mayRequest(url, root), true, url);
 });
 test('every window.open is denied and every permission request/check is refused', () => {
   assert.deepEqual(windowOpenAction(), { action: 'deny' });

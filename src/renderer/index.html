@@ -1,11 +1,27 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Messenger Desktop</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css">
-<script src="./update.js" defer></script></head>
-<body><main><h1>Messenger Desktop</h1><p>Link desktop to phone</p>
-<p>This project is ready for development. Device linking will be added through the MSGR desktop tickets.</p>
-<p>No account is connected.</p>
+<title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css">
+<script src="./update.js" defer></script><script src="./link.js" defer></script></head>
+<body><main class="link-page">
+<div class="link-layout">
+<section class="link-intro" aria-labelledby="link-title">
+<h1 id="link-title">Link this computer to your phone</h1>
+<p class="link-lede">Your account lives on your phone. Scanning the code lets this computer send and read your chats, with the same encryption.</p>
+<ol class="link-steps">
+<li><span class="link-step-number">1</span><span>Open the app on your phone</span></li>
+<li><span class="link-step-number">2</span><span>Go to Settings, then Linked devices</span></li>
+<li><span class="link-step-number">3</span><span>Tap Link a new device and scan this code</span></li>
+</ol>
+<div class="link-note"><svg class="link-note-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg>
+<span>Up to 5 devices can be linked. You can unlink this one from your phone at any time, and it unlinks itself after 45 days without use.</span></div>
+</section>
+<section id="link" class="link-panel" aria-label="Link code">
+<div class="link-qr" role="img" aria-label="QR code"><canvas id="link-qr-code" class="link-qr-code" hidden></canvas><span id="link-qr-placeholder">QR code</span></div>
+<p id="link-status" class="link-status" role="status">Waiting for your phone</p>
+<button id="link-new-code" class="link-new-code" type="button">Show a new code</button>
+</section>
+</div>
 <section id="update" aria-labelledby="update-title"><h2 id="update-title">Updates</h2>
 <p id="update-status" role="status"></p><p id="update-version"></p><p id="update-notes"></p>
 <button id="update-install" type="button" hidden>Install update</button></section></main></body></html>

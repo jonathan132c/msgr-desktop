@@ -1,0 +1,11 @@
+{
+  "source": "MSGR-7.1-SERVER PUT /v1/devices/link (msgr-server src/devices/routes.ts registerDeviceLinkRoute): 200 {aci, deviceId>=2}, 409 DEVICE_LIMIT, 410 LINK_CODE_USED / LINK_CODE_EXPIRED, 404 LINK_CODE_NOT_FOUND, in the server's {error:{code,message,requestId}} envelope. Transcribed from the route's response schema and sendError calls, not captured from a live server: a live exchange remains incomplete evidence.",
+  "linked": { "status": 200, "body": { "aci": "6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8", "deviceId": 2 } },
+  "deviceLimit": { "status": 409, "body": { "error": { "code": "DEVICE_LIMIT", "message": "this account already has the maximum number of devices", "requestId": "req-1" } } },
+  "codeUsed": { "status": 410, "body": { "error": { "code": "LINK_CODE_USED", "message": "this link code has already been used", "requestId": "req-2" } } },
+  "codeExpired": { "status": 410, "body": { "error": { "code": "LINK_CODE_EXPIRED", "message": "this link code has expired; mint a new one", "requestId": "req-3" } } },
+  "codeNotFound": { "status": 404, "body": { "error": { "code": "LINK_CODE_NOT_FOUND", "message": "unknown link code", "requestId": "req-4" } } },
+  "otherAccount": { "status": 200, "body": { "aci": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e", "deviceId": 2 } },
+  "offSchema": { "status": 200, "body": { "aci": "6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8", "deviceId": 2, "password": "injected" } },
+  "primaryDeviceId": { "status": 200, "body": { "aci": "6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8", "deviceId": 1 } }
+}

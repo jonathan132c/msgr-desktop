@@ -1,0 +1,18 @@
+{
+  "source": "MSGR-7.3-IOS: msgr-ios docs/provisioning.md 'Test vector', pinned byte for byte by Tests/MsgrProtocolTests/ProvisioningEnvelopeTests.swift testTheContractVectorSealsToThePinnedCiphertext (LibSignalClient 0.105.0 keyAgreement + hkdf, CryptoKit AES-256-GCM seal)",
+  "alsoPinnedBy": "MSGR-7.2-ANDROID: msgr-android docs/provisioning.md 'Vector' (same bytes), checked by core/src/test/kotlin/app/msgr/core/devices/ProvisioningVectorsTest.kt",
+  "note": "Counterpart-generated crypto vector: the iOS producer sealed these exact bytes with an injected ephemeral key and nonce. Its plaintext carries placeholder identityKeyPair ('AA==') and linkCode ('L') values, so the desktop decoder must open it byte-exactly and then refuse it as an invalid link. Fixture keys live only in the test build.",
+  "newDevicePrivateHex": "1111111111111111111111111111111111111111111111111111111111111111",
+  "newDevicePublicHex": "057b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13",
+  "ephemeralPrivateHex": "2222222222222222222222222222222222222222222222222222222222222222",
+  "ephemeralPublicHex": "050faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20",
+  "agreementHex": "9e004098efc091d4ec2663b4e9f5cfd4d7064571690b4bea97ab146ab9f35056",
+  "derivedKeyHex": "08489c751487ad0ec94ad835023fc2b829745f33b873744b608a2f386b52074d",
+  "nonceHex": "333333333333333333333333",
+  "plaintext": "{\"v\":1,\"aci\":\"00000000-0000-4000-8000-000000000001\",\"identityKeyPair\":\"AA==\",\"linkCode\":\"L\"}",
+  "envelope": {
+    "ephemeralPublicKey": "BQ+qaE7SiGe5f0pqLe5d+M6XTna3AY4/IqHEzyZ4Vw8g",
+    "nonce": "MzMzMzMzMzMzMzMz",
+    "ciphertext": "TFiOLI2U4YlKXN4bv5rD44oJNdIdDlk0KtplAE8iwJRkWVOBPjbNojHw2P5B0mQzpj9rno9k6oFDps+R61t7qMOpP4mdcqgzbFmviXkIkzO+FS9+isNvb2WpL7BE5ytwQsUBCkULV7Xl3r87"
+  }
+}

@@ -119,7 +119,12 @@ test('the production runner and staging ports lay out the Debian package; a fail
     const opt = join(dir, 'out/deb/opt/messenger-desktop');
     for (const file of ['messenger-desktop', 'chrome-sandbox', 'resources/app/package.json', 'resources/app/LICENSE',
       'resources/app/dist/main/main.js', 'resources/app/dist/main/release-config.js', 'resources/app/dist/renderer/index.html',
-      'resources/app/dist/preload/preload.cjs']) assert.ok((await stat(join(opt, file))).isFile(), file);
+      'resources/app/dist/preload/preload.cjs',
+      // MSGR-12.6-DESKTOP: the main process loads the pinned native libsignal module, so the app ships it and its prebuild.
+      'resources/app/node_modules/@signalapp/libsignal-client/package.json',
+      'resources/app/node_modules/@signalapp/libsignal-client/dist/index.js',
+      'resources/app/node_modules/node-gyp-build/package.json']) assert.ok((await stat(join(opt, file))).isFile(), file);
+    await assert.rejects(stat(join(opt, 'resources/app/node_modules/electron')), 'devDependencies never ship inside the app');
     await assert.rejects(stat(join(opt, 'electron')), 'the runtime binary is renamed to the product');
     assert.match(await readFile(join(dir, 'out/deb/DEBIAN/control'), 'utf8'), /^Package: messenger-desktop\nVersion: 1\.2\.3\nArchitecture: amd64\n/);
     assert.equal((await stat(join(dir, 'out/deb/DEBIAN/postinst'))).mode & 0o777, 0o755);
