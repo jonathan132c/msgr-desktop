@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import * as boundaryModule from '../dist/main/native-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 
-test('the native boundary module exports only the capability handler table', () => {
+test('the native boundary module exports only its capability handler table', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
-  assert.deepEqual(Object.keys(boundaryModule.nativeBoundary), Object.keys(capabilities));
+  // The update capabilities (MSGR-16.17-DESKTOP) are served by src/main/update-boundary.ts, never by this
+  // key-adjacent seam; main.ts composes both into the total handler table.
+  assert.deepEqual(Object.keys(boundaryModule.nativeBoundary), ['boundary.status']);
+  assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('boundary.status answers through the production dispatcher with the exact reviewed schema', async () => {

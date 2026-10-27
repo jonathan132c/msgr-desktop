@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "c43c15618ff8181a3e3fbb73fa2d6175a177770c22d632609fe2bf1ea297ed99",
-  "startedAt": "2026-10-25T17:08:05.010Z",
+  "sourceDigest": "355cfecd0468b3963ec602dd055c5098fffd6b1752082f7278c58e78e733882a",
+  "startedAt": "2026-10-26T23:56:19.638Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -152,8 +152,185 @@
       "name": "canary: reviewed capability round-trips the exact schema",
       "pass": true,
       "observed": "resolved:{\"schemaVersion\":1,\"boundary\":\"native-stub\"}"
+    },
+    {
+      "name": "production updater is wired and stays unconfigured (no network) without a release trust root",
+      "pass": true,
+      "observed": {
+        "state": "unconfigured",
+        "reason": "",
+        "offeredVersion": "",
+        "notes": "",
+        "scheduled": false,
+        "release": {
+          "state": "unconfigured",
+          "reason": "missing"
+        }
+      }
+    },
+    {
+      "name": "update UI renders the production unconfigured state",
+      "pass": true,
+      "observed": {
+        "state": "unconfigured",
+        "text": "Updates\nAutomatic updates are not configured for this build.\nInstall update",
+        "version": "",
+        "notes": "",
+        "installVisible": false
+      }
+    },
+    {
+      "name": "update.status refuses a malformed payload",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "update.install refuses a malformed payload",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "update UI renders the no-offer state before a verified offer",
+      "pass": true,
+      "observed": {
+        "state": "idle",
+        "text": "Updates\nNo update offered.\nInstall update",
+        "version": "",
+        "notes": "",
+        "installVisible": false
+      }
+    },
+    {
+      "name": "update UI shows the verified offered version and its signed release notes",
+      "pass": true,
+      "observed": {
+        "before": {
+          "state": "idle",
+          "text": "Updates\nNo update offered.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        },
+        "after": {
+          "state": "ready",
+          "text": "Updates\nAn update is ready to install.Version 1.1.0Version 1.1.0\nFaster linking and fixed notification badges.\nInstall update",
+          "version": "Version 1.1.0",
+          "notes": "Version 1.1.0\nFaster linking and fixed notification badges.",
+          "installVisible": true
+        }
+      }
+    },
+    {
+      "name": "tampered update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "verification",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The update failed signature verification.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "wrong-signer update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "verification",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The update failed signature verification.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "rollback update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "rollback",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The offered version is older than the installed version.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "failed-download update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "download",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The download failed.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "failed-verification update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "verification",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The update failed signature verification.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "the update UI adds no global and keeps the bridge surface exactly window.msgr.invoke",
+      "pass": true,
+      "observed": {
+        "surface": {
+          "keys": [
+            "invoke"
+          ],
+          "frozen": true
+        },
+        "added": [
+          "msgr"
+        ]
+      }
     }
   ],
-  "finishedAt": "2026-10-25T17:08:05.515Z",
+  "finishedAt": "2026-10-26T23:56:20.095Z",
   "result": "pass"
 }

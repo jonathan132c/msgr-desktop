@@ -11,6 +11,11 @@ msgr-desktop/
     main.ts            app entry: enableSandbox, BrowserWindow (+ preload), deny-all permission/window-open/navigation, renderer-directory-only file: request filter, ipcMain.handle per registry channel
     security.ts        shared security kernel: windowPreferences(), mayNavigate(), mayRequest(), windowOpenAction(), permissionDecision(), the capability registry, validateCapabilityRequest() and dispatchCapability(); the most-central file
     native-boundary.ts native protocol/storage boundary seam: one handler per capability; key-free stub until the native module lands
+    update-manifest.ts signed update metadata format msgr-update-manifest/1 (MSGR-16.17-DESKTOP; pure, single owner): Ed25519 envelope, exact fields, versions, artifact digest
+    updater.ts         update state machine over injected ports (fetch/stage/install/timer); offers only verified metadata
+    update-ports.ts    production ports: main-process node:https fetch, userData staging, shell.openPath installer hand-off, real timers
+    update-boundary.ts update.status / update.install handlers (separate from native-boundary.ts)
+    release-config.ts  release update configuration seam msgr-release-config/1: parse/loadReleaseConfig() of the build-time dist/release-config.json (Ed25519 public trust root + https feed) and composeUpdater(); missing/invalid -> unconfigured, no network; no defaults in source
   src/preload/preload.cjs  sandboxed CommonJS preload: frozen window.msgr.invoke over the registry channel list only
   src/renderer/        static renderer shell copied as-is to dist/renderer (no JS)
     index.html         placeholder "Link desktop to phone" page with a strict CSP meta tag
@@ -19,10 +24,15 @@ msgr-desktop/
   design/tokens/       msgr-tokens.json: versioned platform-neutral MSGR token artifact (MSGR-12.3-DESKTOP); validate.mjs: pure ref/contrast/provenance/hit-target checks
   design/exports/      verbatim board exports the tokens cite (digests in contracts/msgr-12-3-desktop.yaml); missing artboards stay named prerequisites
   scripts/copy-ui.mjs  build step: copies src/renderer into dist/renderer and the preload into dist/preload
+  scripts/installer.mjs `npm run installer` (MSGR-16.17-DESKTOP): signed per-OS installer plan + runner on the native host, vendor tools only, credentials as env identifiers; incomplete when a host, identity or release configuration is missing; fixture tool ports yield 'simulated', never 'verified'
+  scripts/release-config.mjs build step (`npm run build`): writes dist/release-config.json from the operator file named by MSGR_RELEASE_CONFIG, validated by the app's own parser; unset -> unconfigured build, invalid -> build fails
+  scripts/contract-receipts.mjs `npm run contract:receipts -- --kit <gantry> --instance <MSGR board>`: contract_gate.py runs on an isolated store copy (compatible + deliberate field/wire mutations), retained as test/fixtures/contracts/receipts.json
+  build/               installer inputs: entitlements.mac.plist (hardened runtime, allow-jit only), installer.nsi (Windows NSIS)
   test/                node:test suites against the compiled dist/ output
     security.test.mjs  pins sandbox webPreferences, exact-entrypoint navigation, request filter, window-open and permission denial
     capabilities.test.mjs / boundary.test.mjs  pin the registry, fail-closed validation/dispatch and the preload channel sync
     architecture-record.test.mjs  pins docs/adr/0001-electron-architecture.md; lint-coverage.test.mjs pins the lint file list
+    release-config.test.mjs / update-contract.test.mjs  the release configuration seam through the build step and app composition; the contract proposal's fields/wire against the production codec and its pinned gate receipts
     design-tokens.test.mjs  pins the token artifact, its export provenance/digests, contracts/msgr-12-3-desktop.yaml, the tokens.css drift and the validator boundary fixtures (test/fixtures/tokens/)
     probe/launcher.mjs `npm run probe`: hostile-renderer + request-filter probes against the production main process (needs Electron); writes the retained probe/reports/<platform>-<arch>.json
     probe/evidence.mjs shared launch-evidence contract (required checks, launch-source digest); probe-evidence.test.mjs gates the retained reports in check, so a launch-source change needs a fresh probe run

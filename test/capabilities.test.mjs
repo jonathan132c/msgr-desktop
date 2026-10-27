@@ -16,8 +16,9 @@ const malformed = () => {
     ['own __proto__ key', JSON.parse('{"__proto__":{"admin":true}}')]];
 };
 
-test('the registry holds exactly one reviewed capability and is frozen', () => {
-  assert.deepEqual(Object.keys(capabilities), ['boundary.status']);
+test('the registry holds exactly the reviewed capabilities and is frozen', () => {
+  // boundary.status (MSGR-12.1-DESKTOP); update.status and update.install (MSGR-16.17-DESKTOP).
+  assert.deepEqual(Object.keys(capabilities), ['boundary.status', 'update.status', 'update.install']);
   assert.equal(Object.isFrozen(capabilities), true);
   for (const spec of Object.values(capabilities)) {
     assert.equal(Object.isFrozen(spec), true);

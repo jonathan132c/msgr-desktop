@@ -1,4 +1,4 @@
-import type { CapabilityHandlers } from './security.js';
+import type { CapabilityHandlersFor } from './security.js';
 
 /**
  * The native protocol/storage boundary seam (MSGR-12.1-DESKTOP). It is reached only through
@@ -6,6 +6,6 @@ import type { CapabilityHandlers } from './security.js';
  * keys, and protocol/storage crypto (libsignal) lands behind this seam as a native module in a later MSGR ticket.
  * No handler may accept or return key material; responses are re-checked against the reviewed schema.
  */
-export const nativeBoundary: CapabilityHandlers = Object.freeze({
+export const nativeBoundary: CapabilityHandlersFor<'boundary.status'> = Object.freeze({
   'boundary.status': () => ({ schemaVersion: 1, boundary: 'native-stub' }),
 });

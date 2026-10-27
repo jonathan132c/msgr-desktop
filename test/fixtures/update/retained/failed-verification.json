@@ -1,0 +1,16 @@
+{
+  "case": "failed-verification",
+  "snapshot": {
+    "state": "failed",
+    "reason": "verification",
+    "offeredVersion": "",
+    "notes": ""
+  },
+  "requests": [
+    "feed"
+  ],
+  "installCalls": 0,
+  "installPreserved": true,
+  "staged": [],
+  "consoleOutput": 0
+}

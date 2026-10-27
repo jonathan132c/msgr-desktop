@@ -5,9 +5,19 @@
 // test/probe-evidence.test.mjs re-derives in `npm run check`). Every wait is bounded and named on the effect's
 // own signal (no fixed sleeps). Canary checks fail loudly if the harness itself never ran. Exit 1 on any failure.
 import { app, BrowserWindow } from 'electron';
-import { mkdir, writeFile } from 'node:fs/promises';
-import '../../dist/main/main.js'; // the production main process, evaluated first (enableSandbox before ready)
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+// The production main process, evaluated first (enableSandbox before ready). It exports its production updater
+// and the capability-serving function so the update probes drive the real IPC path with fixture-backed updaters.
+import { release, serveCapabilities, updater } from '../../dist/main/main.js';
 import { windowPreferences } from '../../dist/main/security.js';
+import { nativeBoundary } from '../../dist/main/native-boundary.js';
+import { updateBoundary } from '../../dist/main/update-boundary.js';
+import { createUpdater } from '../../dist/main/updater.js';
+import { fileStage } from '../../dist/main/update-ports.js';
+import { currentVersion, feedUrl, platform, trusted, updateCases } from '../fixtures/update/make-fixtures.mjs';
+import { fakeTimer, fixtureFetch } from '../fixtures/update/run-case.mjs';
 import { launchDigest, redact, reportName, reportsDir, ticket } from './evidence.mjs';
 
 // The production window opens inside app.whenReady(), which settles after this module body runs.
@@ -98,6 +108,76 @@ async function probe() {
   }
   const status = await run(settle("window.msgr.invoke('boundary.status', {})"), 'invoke boundary.status');
   check('canary: reviewed capability round-trips the exact schema', status === 'resolved:{"schemaVersion":1,"boundary":"native-stub"}', status);
+  await probeUpdates(wc, run, globalsOf, baseGlobals);
+}
+
+// MSGR-16.17-DESKTOP. The UI is MEASURED: the probe waits for the renderer's own data-state signal, then reads the
+// rendered text. The probe build carries no dist/release-config.json (no MSGR_RELEASE_CONFIG), so the production
+// updater must report that missing configuration and stay unconfigured; the offer cases re-serve the production IPC
+// path (serveCapabilities + updateBoundary + dispatchCapability) with fixture-backed production updaters, then
+// reload the production entrypoint.
+async function probeUpdates(wc, run, globalsOf, baseGlobals) {
+  const readUi = (name) => run(`new Promise((resolve) => {
+    const region = document.getElementById('update'), by = (id) => document.getElementById(id);
+    const read = () => resolve(JSON.stringify({ state: region.dataset.state, text: region.textContent, version: by('update-version').textContent,
+      notes: by('update-notes').textContent, installVisible: !by('update-install').hidden }));
+    if (region.dataset.state) { read(); return; }
+    new MutationObserver((_m, o) => { if (region.dataset.state) { o.disconnect(); read(); } }).observe(region, { attributes: true });
+  })`, name).then(JSON.parse);
+  const reload = async () => {
+    const loaded = within(new Promise((r) => wc.once('did-finish-load', r)), 20000, 'reload did-finish-load');
+    wc.reload(); await loaded;
+  };
+  const prod = { ...updater.snapshot(), scheduled: updater.scheduled(), release: { ...release } };
+  check('production updater is wired and stays unconfigured (no network) without a release trust root',
+    prod.state === 'unconfigured' && prod.scheduled === false && prod.offeredVersion === '' && prod.notes === ''
+    && release.state === 'unconfigured' && release.reason === 'missing', prod);
+  const initial = await readUi('production update UI');
+  check('update UI renders the production unconfigured state', initial.state === 'unconfigured' && initial.version === ''
+    && initial.notes === '' && !initial.installVisible, initial);
+  for (const channel of ['update.status', 'update.install']) {
+    const outcome = await run(settle(`window.msgr.invoke(${JSON.stringify(channel)}, { force: true })`), `invoke ${channel} malformed`);
+    check(`${channel} refuses a malformed payload`, outcome.startsWith('rejected:'), outcome);
+  }
+
+  const staging = await mkdtemp(join(tmpdir(), 'msgr-probe-update-'));
+  try {
+    const cases = Object.fromEntries(updateCases().map((c) => [c.name, c]));
+    const fixtureUpdater = (c) => createUpdater({ currentVersion, platform, feedUrl, trustRoot: trusted.trustRoot, fetch: fixtureFetch(c),
+      stage: fileStage(join(staging, c.name)), install: async () => { throw new Error('the probe never installs'); },
+      timer: fakeTimer().port, firstCheckMs: 1000, intervalMs: 3600000 });
+    const offered = fixtureUpdater(cases.trusted);
+    serveCapabilities({ ...nativeBoundary, ...updateBoundary(offered) });
+    await reload();
+    const before = await readUi('update UI before the offer');
+    check('update UI renders the no-offer state before a verified offer', before.state === 'idle' && before.version === ''
+      && before.notes === '' && !before.installVisible, before);
+    await offered.check();
+    await reload();
+    const after = await readUi('update UI after the verified offer');
+    const want = cases.trusted.expected;
+    check('update UI shows the verified offered version and its signed release notes', after.state === 'ready'
+      && after.version === `Version ${want.offeredVersion}` && after.notes === want.notes && after.installVisible
+      && after.text.includes(want.offeredVersion) && after.text.length > before.text.length, { before, after });
+    // Every refused case (all five non-trusted named cases), each measured in the production window: the failure
+    // reason the updater recorded is the one the UI names, and none of the refused offer's version or notes leak.
+    const reasonText = { verification: 'signature verification', download: 'download failed', rollback: 'older than the installed version' };
+    for (const name of ['tampered', 'wrong-signer', 'rollback', 'failed-download', 'failed-verification']) {
+      const refused = fixtureUpdater(cases[name]);
+      serveCapabilities({ ...nativeBoundary, ...updateBoundary(refused) });
+      const snapshot = await refused.check();
+      await reload();
+      const shown = await readUi(`update UI after the ${name} offer`);
+      const want = cases[name].expected;
+      check(`${name} update metadata never reaches the update UI`, snapshot.state === want.state && snapshot.reason === want.reason
+        && shown.state === 'failed' && shown.text.includes(reasonText[want.reason]) && !shown.text.includes(cases[name].hiddenNotes)
+        && !/\d+\.\d+\.\d+/.test(shown.text) && shown.version === '' && shown.notes === '' && !shown.installVisible, { snapshot, shown });
+    }
+    const surface = JSON.parse(await run('JSON.stringify({ keys: Object.keys(window.msgr), frozen: Object.isFrozen(window.msgr) })', 'bridge after updates'));
+    const added = (await globalsOf(wc)).filter((name) => !baseGlobals.has(name));
+    check('the update UI adds no global and keeps the bridge surface exactly window.msgr.invoke',
+      JSON.stringify(surface.keys) === '["invoke"]' && surface.frozen === true && JSON.stringify(added) === '["msgr"]', { surface, added });
+  } finally { await rm(staging, { recursive: true, force: true }); }
 }
 
 async function main() {

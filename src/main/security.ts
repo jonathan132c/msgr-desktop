@@ -30,18 +30,29 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * renderer can make, via the frozen `window.msgr.invoke` bridge in src/preload/preload.cjs. Each entry lists
  * the exact request and response fields with their types. No field may carry protocol key material, and no
  * registration or recovery-key capability may ever be added (the phone owns both). Adding a capability is a
- * security review: update this registry, the preload channel list, native-boundary.ts and their tests together.
+ * security review: update this registry, the preload channel list, the serving boundary and their tests together.
+ * boundary.status is served by native-boundary.ts; update.status and update.install (MSGR-16.17-DESKTOP) by
+ * update-boundary.ts, which never touches the key-adjacent native seam.
  */
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
+  'update.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', offeredVersion: 'string', notes: 'string' }) as FieldSpec }),
+  'update.install': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
+  'update.status': { request: Record<string, never>;
+    response: { schemaVersion: number; state: string; reason: string; offeredVersion: string; notes: string } };
+  'update.install': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
 }
-export type CapabilityHandlers = { readonly [C in Capability]:
+export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
+/** The total handler table main.ts serves: every registered channel must have exactly one handler. */
+export type CapabilityHandlers = CapabilityHandlersFor<Capability>;
 export type CapabilityVerdict = { ok: true; channel: Capability; request: CapabilityContract[Capability]['request'] }
   | { ok: false; reason: 'unknown-capability' | 'malformed-request' };
 
@@ -64,12 +75,14 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
  * The only path from IPC to the native protocol/storage boundary. Refuses (throws 'capability refused', no
  * detail, nothing logged) unless the sender frame is the exact bundled entrypoint, the request validates, and
  * the boundary's response matches the reviewed response schema exactly; a refused request never calls the boundary.
+ * A handler table missing the requested channel also refuses.
  */
-export async function dispatchCapability(handlers: CapabilityHandlers,
+export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
   call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown }): Promise<unknown> {
   const verdict = mayNavigate(call.senderUrl, call.entrypoint) ? validateCapabilityRequest(call.channel, call.payload) : null;
-  if (!verdict?.ok) throw new Error('capability refused');
-  const response: unknown = await handlers[verdict.channel](verdict.request);
+  const handler = verdict?.ok && Object.hasOwn(handlers, verdict.channel) ? handlers[verdict.channel] : undefined;
+  if (!verdict?.ok || typeof handler !== 'function') throw new Error('capability refused');
+  const response: unknown = await (handler as (request: Record<string, never>) => unknown)(verdict.request);
   if (!exactRecord(response, capabilities[verdict.channel].response)) throw new Error('capability refused');
   return response;
 }
