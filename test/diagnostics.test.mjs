@@ -334,13 +334,24 @@ test('AC1 no request: the scan catches a planted network or upload call (not vac
     assert.notDeepEqual(networkHits(planted), [], planted);
   }
 });
+// The one reviewed network path is MSGR-16.17-DESKTOP's signed-update boundary: a main-process https GET of the
+// operator-configured update feed and artifact only (an unconfigured build, the default, never touches the network:
+// test/release-config.test.mjs). It is pinned to exactly its known hits, so any other network, upload or analytics
+// call anywhere in the main process still fails, and no diagnostics module may reach it.
+const updateNetwork = Object.freeze({ updater: [String(networkPatterns[1])], 'update-ports': [String(networkPatterns[3])] });
 test('AC1 no request: the compiled main process and its sources contain no network, upload or analytics call', async () => {
   const files = [];
   for (const [dir, ext] of [['src/main/', '.ts'], ['dist/main/', '.js']]) {
     for (const name of await readdir(new URL(dir, root))) if (name.endsWith(ext)) files.push(dir + name);
   }
   assert.ok(files.includes('dist/main/diagnostics.js') && files.includes('src/main/main.ts'), 'the scan saw the production files');
-  for (const file of files) assert.deepEqual(networkHits(await readFile(new URL(file, root), 'utf8')), [], file);
+  for (const file of files) {
+    const module = file.replace(/^.*\//, '').replace(/\.(ts|js)$/, '');
+    assert.deepEqual(networkHits(await readFile(new URL(file, root), 'utf8')), updateNetwork[module] ?? [], file);
+  }
+  for (const file of ['src/main/diagnostics.ts', 'src/main/diagnostics-store.ts', 'src/main/diagnostics-crypto.ts']) {
+    assert.doesNotMatch(await readFile(new URL(file, root), 'utf8'), /update-ports|updater|update-boundary/, `${file} never reaches the update network path`);
+  }
 });
 // Crashpad minidumps are memory snapshots no builder can scrub, so the production main process never starts them.
 const dumpPatterns = [/\bcrashReporter\s*\./, /import\s*\{[^}]*\bcrashReporter\b[^}]*\}\s*from\s*['"]electron['"]/, /\bminidump\b.*\bstart/i];
@@ -361,7 +372,9 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   assert.doesNotMatch(script, /\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|innerHTML|outerHTML|eval|Function|import)\b/);
   const html = await readFile(new URL('src/renderer/index.html', root), 'utf8');
   assert.match(html, /<script src="\.\/diagnostics\.js"><\/script>/);
-  assert.equal([...html.matchAll(/<script\b[^>]*>/g)].length, 1, 'exactly one script, and it is external');
+  // The bundled scripts are exactly this toggle and the MSGR-16.17-DESKTOP update UI, both external.
+  assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
+    ['<script src="./diagnostics.js">', '<script src="./update.js" defer>'], 'exactly the two bundled scripts, both external');
   assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
@@ -380,14 +393,16 @@ test('contract: the record states the exact log-record and crash-extra fields th
   for (const flag of ['uploadToServer: false', 'memoryDumps: false', 'crashReporter: false']) assert.match(contract, new RegExp(`^  ${flag}$`, 'm'));
   assert.deepEqual(Object.keys(diagnostics.crashCollectionSettings({ optIn: true }, {})), ['uploadToServer', 'memoryDumps', 'crashReporter', 'extra']);
 });
-test('contract: the record lists the diagnostics capabilities, which with MSGR-12.1 cover the whole registry', async () => {
+test('contract: the record lists the diagnostics capabilities, which with MSGR-12.1 and MSGR-16.17 cover the whole registry', async () => {
   assert.match(contract, /^key: MSGR-16\.15-DESKTOP$/m);
   assert.deepEqual(listed('capabilities'), ['diagnostics.consent', 'diagnostics.setConsent']);
   assert.match(contract, /registrationApi: false\n/); assert.match(contract, /recoveryKeyApi: false\n/);
   assert.deepEqual(listed('fields'), Object.keys(capabilities['diagnostics.consent'].response));
   const base = await readFile(new URL('contracts/msgr-12-1-desktop.yaml', root), 'utf8');
   const baseList = [...base.match(/^  exposedSurface:\n    capabilities:\n((?:    - .*\n)+)/m)[1].matchAll(/- (\S+)/g)].map((m) => m[1]);
-  assert.deepEqual([...baseList, ...listed('capabilities')], Object.keys(capabilities));
+  const update = await readFile(new URL('contracts/msgr-16-17-desktop.yaml', root), 'utf8');
+  const updateList = [...(update.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

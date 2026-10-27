@@ -37,16 +37,20 @@ test('the request filter fails closed on a malformed renderer root', () => {
     assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
   }
 });
-test('the renderer CSP admits only bundled scripts and the page loads exactly one, no inline script', async () => {
+test('the renderer CSP admits only bundled scripts and the page loads exactly the two reviewed ones, no inline script', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
   assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
-  assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]), [['src="./update.js" defer', '']]);
+  // update.js (MSGR-16.17-DESKTOP) and diagnostics.js (MSGR-16.15-DESKTOP), both external and empty-bodied.
+  assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]),
+    [['src="./update.js" defer', ''], ['src="./diagnostics.js"', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
-  const ui = await readFile(new URL('../src/renderer/update.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/);
-  assert.match(ui, /^'use strict';\n/); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
+  for (const script of ['update.js', 'diagnostics.js']) {
+    const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
+    assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);
+  }
 });
 test('every window.open is denied and every permission request/check is refused', () => {
   assert.deepEqual(windowOpenAction(), { action: 'deny' });

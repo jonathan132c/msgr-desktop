@@ -22,7 +22,8 @@ const call = (handlers, channel, ...args) => dispatchCapability(handlers,
 const handlersFor = (updater) => ({ ...nativeBoundary, ...updateBoundary(updater) });
 
 test('the update capabilities are registered with flat, key-free schemas', () => {
-  assert.deepEqual(Object.keys(capabilities), ['boundary.status', 'update.status', 'update.install']);
+  assert.deepEqual(Object.keys(capabilities),
+    ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install']);
   assert.deepEqual(capabilities['update.status'].request, {});
   assert.deepEqual(capabilities['update.status'].response,
     { schemaVersion: 'number', state: 'string', reason: 'string', offeredVersion: 'string', notes: 'string' });
@@ -34,7 +35,10 @@ test('the update boundary module exports only its handler factory and serves exa
   const handlers = updateBoundary(updaterFor(updateCases()[0]));
   assert.deepEqual(Object.keys(handlers), ['update.status', 'update.install']); assert.equal(Object.isFrozen(handlers), true);
   assert.deepEqual(Object.keys(nativeBoundary), ['boundary.status'], 'the key-adjacent native boundary is unchanged');
-  assert.deepEqual(Object.keys(handlersFor(updaterFor(updateCases()[0]))).sort(), Object.keys(capabilities).sort());
+  // The diagnostics.* consent channels (MSGR-16.15-DESKTOP) are served by diagnostics.ts; test/boundary.test.mjs pins
+  // that all three tables main.ts composes are disjoint and cover the whole registry.
+  assert.deepEqual(Object.keys(handlersFor(updaterFor(updateCases()[0]))).sort(),
+    Object.keys(capabilities).filter((c) => !c.startsWith('diagnostics.')).sort());
 });
 test('a verified offer round-trips its version and signed notes through the dispatcher', async () => {
   const trustedCase = updateCases().find((c) => c.name === 'trusted');
