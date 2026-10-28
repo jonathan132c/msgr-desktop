@@ -1,0 +1,28 @@
+# Blackboard contract record for MSGR-12.10-DESKTOP (proposed copy; the lane's Contracts phase verifies/publishes it).
+# test/architecture-record.test.mjs keeps the capability list below, the 12.1, 16.15, 16.17, 12.6 and 12.9 lists and the
+# registry in src/main/security.ts in agreement; test/idle-capability.test.mjs pins the schema. The consumed server facts
+# are re-carried from msgr-server as notes: no published contract record exists for them yet, so nothing here is a
+# dependsOn entry.
+key: MSGR-12.10-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated; no request fields).
+# idle.status is read-only: it writes and renews nothing, and returns only a state (unlinked | ok | warning | expired)
+# and whole days left, never a timestamp, id, credential or key.
+exposedSurface:
+  capabilities:
+    - idle.status
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  idleUse: 'encrypted device store (AES-256-GCM, namespace session, id idle-use): exactly {format: msgr-idle-use/1, lastUseAt, highWater}, finite ms times, lastUseAt <= highWater; lastUseAt is written only on authenticated contact (a watch socket whose wss upgrade succeeded, or its end; a probe answered linked; a fresh link); highWater is the effective time persisted at each check'
+  clockRule: 'effective time = max(wall clock, persisted highWater, in-session anchor + monotonic elapsed): a clock moved back cannot shorten the idle time (or, while running, stop it growing); a clock moved forward only brings expiry sooner; neither renews'
+  missingRecord: 'a linked store with no idle-use record (linked before 12.10) is initialized to the effective time at the launch check, once'
+  offSchemaRecord: 'fails closed: reads as expired, is never overwritten by a renewal, and the check runs the expiry wipe'
+  tamperedCiphertext: 'a session.rec that fails GCM authentication makes the whole store unopenable (store-unreadable): no linked state, no renewal'
+  knownLimit: 'deleting the session.rec file (rather than editing it) resets the LOCAL 45-day clock; authorization stays relay-owned, so an idle-unlinked device still wipes on its next authenticated contact (WS 4403 / 401 UNAUTHORIZED)'
+  expiry: 'from day 38 the footer and the launch banner warn; at day 45 the launch or hourly check calls unlink.ts expireIdle(), the SAME wipeOnce(null) as a revocation (stop link, close store, wipe, reset windows, relink); nothing is sent and no remote revocation is owed; the record goes with the store'
+
+consumedServerFacts:
+  - 'the relay unlinks a linked device after 45 days without authenticated use'
+  - 'an idle-unlinked device''s next authenticated contact gets WS /v1/websocket close 4403 or 401 UNAUTHORIZED on GET /v1/devices, handled by the existing MSGR-12.9-DESKTOP revocation path'

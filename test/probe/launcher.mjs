@@ -24,6 +24,8 @@ import { parseLinkUri } from '../../dist/main/link-codec.js';
 import { createLinkFlow, deviceLimitMessage, staticLinkFlow } from '../../dist/main/provisioning.js';
 import { encodeQr, qrRows } from '../../dist/main/qr.js';
 import { unlinkBoundary } from '../../dist/main/unlink-boundary.js';
+import { idleBoundary } from '../../dist/main/idle-boundary.js';
+import { createIdleExpiry, idleUseFormat } from '../../dist/main/idle-expiry.js';
 import { createUnlinkService, wipeSequence } from '../../dist/main/unlink.js';
 import { recordUnlinkIntent, wipeDeviceState } from '../../dist/main/wipe.js';
 import { freshStore, linkHarness, phoneEnvelope, spyNative } from '../fixtures/provisioning/flow.mjs';
@@ -529,8 +531,48 @@ async function unlinkProbe() {
   }
 }
 
+// MSGR-12.10-DESKTOP: the linked-state footer and the launch idle warning, MEASURED in the production window over the
+// production IPC path: the production idle boundary over the production idle expiry with an injected clock (last use at
+// T0, an in-memory record), each case a fresh window load (= a launch).
+async function idleProbe() {
+  const wc = BrowserWindow.getAllWindows()[0].webContents;
+  const run = (code, name) => within(wc.executeJavaScript(code), 10000, name);
+  const loadedOnce = (contents, name) => within(new Promise((r) => contents.once('did-finish-load', r)), 20000, name);
+  const reload = async () => { const loaded = loadedOnce(wc, 'reload did-finish-load'); wc.reload(); await loaded; };
+  const readFooter = (name) => run(`new Promise((resolve) => {
+    const footer = document.getElementById('idle-footer'), banner = document.getElementById('idle-banner');
+    const read = () => JSON.stringify({ state: footer.dataset.state ?? '', warn: footer.dataset.warn ?? '', text: document.getElementById('idle-footer-text').textContent,
+      footerDisplay: getComputedStyle(footer).display, footerHeight: Math.round(footer.getBoundingClientRect().height), footerBackground: getComputedStyle(footer).backgroundColor,
+      bannerDisplay: getComputedStyle(banner).display, bannerHeight: Math.round(banner.getBoundingClientRect().height) });
+    const ok = () => (footer.dataset.state ?? '') !== '';
+    new MutationObserver((_m, o) => { if (ok()) { o.disconnect(); resolve(read()); } }).observe(footer, { attributes: true });
+    if (ok()) resolve(read());
+  })`, name).then(JSON.parse);
+  const T0 = Date.UTC(2026, 9, 1), day = 86400000;
+  const clock = { wall: T0 };
+  const idle = createIdleExpiry({ linked: () => true, read: () => ({ format: idleUseFormat, lastUseAt: T0, highWater: T0 }), write: async () => {},
+    now: () => clock.wall, monotonic: () => 0, expire: async () => {} });
+  try {
+    serveCapabilities({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow), ...idleBoundary(() => idle) });
+    clock.wall = T0 + 38 * day - 60000;
+    await reload();
+    const before = await readFooter('footer before day 38');
+    check('idle UI shows the normal footer before day 38 (measured: displayed, no warning, no launch banner)', before.state === 'ok'
+      && before.warn === '' && before.text === 'Linked to your phone. This computer unlinks after 45 days without use.'
+      && before.footerDisplay === 'flex' && before.footerHeight > 0 && before.bannerDisplay === 'none' && before.bannerHeight === 0, before);
+    clock.wall = T0 + 38 * day;
+    await reload();
+    const after = await readFooter('footer at day 38');
+    check('idle UI at day 38 shows the warning footer and the launch banner (measured: warn background, banner displayed with height)',
+      after.state === 'warning' && after.warn === 'true' && /unlinks in 7 days/.test(after.text) && after.footerDisplay === 'flex'
+      && after.footerBackground !== before.footerBackground && after.bannerDisplay === 'flex' && after.bannerHeight > 0, after);
+  } finally {
+    serveCapabilities({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow) });
+  }
+}
+
 async function main() {
-  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); await unlinkProbe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
+  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); await unlinkProbe(); await idleProbe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
   await rm(userData, { recursive: true, force: true }).catch(() => undefined);
   const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
   report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';

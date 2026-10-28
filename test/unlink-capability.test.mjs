@@ -20,7 +20,8 @@ const call = (handlers, channel, ...args) => dispatchCapability(handlers,
 const boundaryFor = (h, pending = false) => unlinkBoundary({ context: () => h.link().context(), unlink: () => h.service, pendingRevocation: async () => pending });
 
 test('AC3: the registry gains exactly a read-only devices view and the unlink confirm; nothing can mint a code or link another device', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-2), ['settings.devices', 'unlink.confirm']);
+  // Followed only by MSGR-12.10-DESKTOP's read-only idle.status (test/idle-capability.test.mjs pins it).
+  assert.deepEqual(Object.keys(capabilities).slice(-3), ['settings.devices', 'unlink.confirm', 'idle.status']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.

@@ -34,7 +34,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/identity-adapter.ts', 'src/main/qr.ts', 'src/renderer/link.css', 'src/renderer/link.js', 'scripts/server-config.mjs',
   'test/fixtures/provisioning/phone.mjs', 'test/fixtures/provisioning/flow.mjs',
   // MSGR-12.9-DESKTOP: the startup wipe completion, the unlink service, its ports, boundary and the settings screen.
-  'src/main/wipe.ts', 'src/main/unlink.ts', 'src/main/unlink-ports.ts', 'src/main/unlink-boundary.ts', 'src/renderer/settings.js']);
+  'src/main/wipe.ts', 'src/main/unlink.ts', 'src/main/unlink-ports.ts', 'src/main/unlink-boundary.ts', 'src/renderer/settings.js',
+  // MSGR-12.10-DESKTOP: the idle-expiry clock, its read-only boundary and the linked-state footer.
+  'src/main/idle-expiry.ts', 'src/main/idle-boundary.ts', 'src/renderer/footer.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -115,6 +117,9 @@ export const requiredChecks = Object.freeze([
   'unlink UI opens the confirm dialog (measured: displayed with height)',
   'unlink UI Cancel closes the dialog and preserves the link and every stored byte',
   'unlink UI Confirm revokes this device, wipes the store and returns every window to the link screen with a fresh code',
+  // MSGR-12.10-DESKTOP: the linked-state footer and the launch idle warning, measured in the production window.
+  'idle UI shows the normal footer before day 38 (measured: displayed, no warning, no launch banner)',
+  'idle UI at day 38 shows the warning footer and the launch banner (measured: warn background, banner displayed with height)',
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

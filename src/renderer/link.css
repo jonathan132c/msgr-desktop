@@ -66,3 +66,20 @@ main.link-page #update { margin-top: var(--link-layout-gap); }
 .unlink-dialog p { margin: 0; line-height: 1.5; }
 .unlink-actions { display: flex; gap: var(--space-3); justify-content: flex-end; }
 .unlink-confirm { border-color: var(--color-warn); background: var(--color-warn); color: var(--color-on-warn); }
+/* The linked-state footer + launch idle warning (MSGR-12.10-DESKTOP). The footer is the design of record's chat-list
+   footer (design/msgr/Desktop.dc.html: surface card, --radius-3, 12px padding, 13px muted text at 1.35, accent phone
+   icon). The board has no warning artboard, so the warning state invents no values: the same card over the existing
+   warn tokens (--color-warn-soft field, --color-warn icon), and the launch banner reuses that warning card. */
+:root {
+  --idle-gap: 10px;                      /* reference footer gap */
+  --idle-text-size: 13px;                /* reference footer type size */
+  --idle-line: 1.35;                     /* reference footer line height */
+}
+.idle-footer, .idle-banner { display: flex; align-items: center; gap: var(--idle-gap); padding: var(--space-3); border-radius: var(--radius-3);
+  background: var(--color-surface); font-size: var(--idle-text-size); color: var(--color-muted); line-height: var(--idle-line); }
+.idle-footer { margin-top: var(--link-layout-gap); }
+.idle-banner { margin-bottom: var(--space-6); }
+.idle-footer[hidden], .idle-banner[hidden] { display: none; }
+.idle-icon { flex-shrink: 0; fill: none; stroke: var(--color-accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.idle-footer[data-warn], .idle-banner { background: var(--color-warn-soft); color: var(--color-text); }
+.idle-footer[data-warn] .idle-icon, .idle-banner .idle-icon { stroke: var(--color-warn); }

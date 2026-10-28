@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "e97cdf8893a88360ca944cb9188be2f5df10fad305af9519304986e4d552503f",
-  "startedAt": "2026-10-28T10:20:14.134Z",
+  "sourceDigest": "c7cae13091adb3433cf27008523aad2fc33945b676aab5db68abc83bf2b05b22",
+  "startedAt": "2026-10-28T13:12:08.280Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -612,8 +612,36 @@
         "storeLeft": 1,
         "leaks": 0
       }
+    },
+    {
+      "name": "idle UI shows the normal footer before day 38 (measured: displayed, no warning, no launch banner)",
+      "pass": true,
+      "observed": {
+        "state": "ok",
+        "warn": "",
+        "text": "Linked to your phone. This computer unlinks after 45 days without use.",
+        "footerDisplay": "flex",
+        "footerHeight": 42,
+        "footerBackground": "rgb(23, 28, 31)",
+        "bannerDisplay": "none",
+        "bannerHeight": 0
+      }
+    },
+    {
+      "name": "idle UI at day 38 shows the warning footer and the launch banner (measured: warn background, banner displayed with height)",
+      "pass": true,
+      "observed": {
+        "state": "warning",
+        "warn": "true",
+        "text": "Linked to your phone. This computer unlinks in 7 days unless it connects to the internet.",
+        "footerDisplay": "flex",
+        "footerHeight": 42,
+        "footerBackground": "rgb(58, 31, 24)",
+        "bannerDisplay": "flex",
+        "bannerHeight": 42
+      }
     }
   ],
-  "finishedAt": "2026-10-28T10:20:17.280Z",
+  "finishedAt": "2026-10-28T13:12:12.603Z",
   "result": "pass"
 }

@@ -378,10 +378,11 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   const html = await readFile(new URL('src/renderer/index.html', root), 'utf8');
   assert.match(html, /<script src="\.\/diagnostics\.js"><\/script>/);
   // The bundled scripts are exactly this toggle, the MSGR-16.17-DESKTOP update UI, the MSGR-12.6-DESKTOP link
-  // screen and the MSGR-12.9-DESKTOP Linked devices settings, all external.
+  // screen, the MSGR-12.9-DESKTOP Linked devices settings and the MSGR-12.10-DESKTOP linked-state footer, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
-    ['<script src="./diagnostics.js">', '<script src="./link.js" defer>', '<script src="./settings.js" defer>', '<script src="./update.js" defer>'],
-    'exactly the four bundled scripts, all external');
+    ['<script src="./diagnostics.js">', '<script src="./footer.js" defer>', '<script src="./link.js" defer>', '<script src="./settings.js" defer>',
+      '<script src="./update.js" defer>'],
+    'exactly the five bundled scripts, all external');
   assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
@@ -413,7 +414,9 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const linkList = [...(link.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const unlink = await readFile(new URL('contracts/msgr-12-9-desktop.yaml', root), 'utf8');
   const unlinkList = [...(unlink.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
-  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList], Object.keys(capabilities));
+  const idle = await readFile(new URL('contracts/msgr-12-10-desktop.yaml', root), 'utf8');
+  const idleList = [...(idle.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {
