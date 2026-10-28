@@ -144,6 +144,24 @@ test('AC3: a wipe interrupted between its marker and the pending record still re
     assert.deepEqual(await relative(s.dir), [pendingRevocationFile]);
   } finally { await s.cleanup(); }
 });
+test('AC3: a revocation owed for an unknown device id (unlink over an unreadable store) is recorded as deviceId null, also after a crash', async () => {
+  const s = await seededStore();
+  try {
+    s.store.close();
+    const failing = { ...nodeWipeFs, writeAtomic: async (path, text) => {
+      if (path.endsWith(pendingRevocationFile)) throw new Error('interrupted');
+      await nodeWipeFs.writeAtomic(path, text);
+    } };
+    await assert.rejects(wipeDeviceState(s.dir, 'unknown', failing), /interrupted/);
+    assert.deepEqual(JSON.parse(await readFile(join(s.dir, wipeMarkerFile), 'utf8')), { format: wipeMarkerFormat, deviceId: null });
+    assert.equal(await completeWipeAtStartup(s.dir), true);
+    assert.deepEqual(await relative(s.dir), [pendingRevocationFile]);
+    assert.deepEqual(JSON.parse(await readFile(join(s.dir, pendingRevocationFile), 'utf8')), { format: 'msgr-pending-revocation/1', deviceId: null });
+    assert.deepEqual(await readPendingRevocation(s.dir), { deviceId: null });
+    assert.deepEqual(await scanForSecrets(s.dir, s.needles), []);
+    await assert.rejects(wipeDeviceState(s.dir, 'other'), /wipe refused/);
+  } finally { await s.cleanup(); }
+});
 test('AC2: an off-schema marker still completes the wipe but records nothing owed', async () => {
   for (const text of ['', '{', '{"format":"msgr-wipe/1","deviceId":1}', '{"deviceId":4,"format":"msgr-wipe/1"}',
     '{"format":"msgr-wipe/1","deviceId":4,"x":1}', '{"format":"other","deviceId":4}', '{"format":"msgr-wipe/1","deviceId":"4"}']) {

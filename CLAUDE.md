@@ -29,7 +29,7 @@ msgr-desktop/
     identity-adapter.ts linked-device context (msgr-linked-device-context-v1): readLinkedDevice(store, native) for later prekey/delivery composition roots; main-process only
     qr.ts              QR encoder (byte mode, level M) producing the module matrix the renderer paints
     wipe.ts            local wipe (MSGR-12.9-DESKTOP): persistent marker first, key.wrapped first, then the store, marker last; completeWipeAtStartup(); the {format, deviceId}-only pending-revocation record
-    unlink.ts          unlink service over injected ports: revocation watcher (close 4403/4401 = revoked; any other end -> 401 probe, else backoff, never a wipe), confirmUnlink() (durable marker, DELETE, then the same wipe), wipeSequence() (stop link, close store, wipe, reset windows, relink)
+    unlink.ts          unlink service over injected ports: revocation watcher (close 4403/4401 = revoked; any other end -> 401 probe when the upgrade never opened, then jittered backoff reset only by a socket open for stableOpenMs, never a wipe), confirmUnlink() (durable marker, DELETE, then the same wipe), wipeSequence() (stop link, close store, wipe, reset windows, relink)
     unlink-ports.ts    production ports: authenticated wss /v1/websocket watcher (close codes only, frames never read), https DELETE /v1/devices/:id, GET /v1/devices 401 probe
     unlink-boundary.ts settings.devices (read-only: this computer only) / unlink.confirm handlers (no id, credential or key)
   src/preload/preload.cjs  sandboxed CommonJS preload: frozen window.msgr.invoke over the registry channel list only

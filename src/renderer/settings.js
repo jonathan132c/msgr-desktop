@@ -13,7 +13,9 @@
   const messages = { linked: 'This computer is linked to your phone.', unlinked: 'This computer is not linked.',
     unlinking: 'Unlinking this computer.', unreadable: 'Secure storage on this computer cannot be read.',
     unavailable: 'Linked devices are unavailable.' };
-  const pendingNote = ' The server could not be reached, so also remove this computer from Linked devices on your phone.';
+  // Shown whenever a remote revocation is still owed: the server was unreachable, or (unlink over unreadable secure
+  // storage) this computer's own device id could not be read, so nothing could be sent.
+  const pendingNote = ' The server could not be told, so also remove this computer from Linked devices on your phone.';
   const render = (s) => {
     name.textContent = s.deviceName;
     status.textContent = (messages[s.state] ?? messages.unavailable) + (s.remoteRevocationPending === true && s.state !== 'linked' ? pendingNote : '');

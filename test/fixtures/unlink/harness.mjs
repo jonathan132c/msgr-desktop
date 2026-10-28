@@ -47,7 +47,7 @@ export async function linkedDevice() {
  * DELETE /v1/devices/:id (a number, 'network' to reject, or 'held' to keep it in flight until the test answers it
  * through `held`); `probeAnswer` answers the revocation probe.
  */
-export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked', windows = 2, failWipe = null } = {}) {
+export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked', windows = 2, failWipe = null, jitter = 1 } = {}) {
   const device = await linkedDevice();
   const { s } = device;
   let link = device.flow, store = s.store;
@@ -78,8 +78,10 @@ export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked'
     watch: (auth) => {
       authUse.push({ port: 'watch', username: auth.username });
       let finish; const ended = new Promise((resolve) => { finish = resolve; });
-      const socket = { auth, closed: false, ended, end: (kind, code, opened = true) => finish(Object.freeze({ kind, code, opened })),
-        close() { socket.closed = true; finish(Object.freeze({ kind: 'network', code: 1000, opened: true })); } };
+      // `openMs`: how long the socket stayed open before it ended (0 when it never opened).
+      const socket = { auth, closed: false, ended,
+        end: (kind, code, opened = true, openMs = 0) => finish(Object.freeze({ kind, code, opened, openMs: opened ? openMs : 0 })),
+        close() { socket.closed = true; finish(Object.freeze({ kind: 'network', code: 1000, opened: true, openMs: 0 })); } };
       sockets.push(socket);
       return socket;
     },
@@ -94,6 +96,8 @@ export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked'
     },
     wipe: spied,
     delay: (ms) => { let release; const p = new Promise((r) => { release = r; }); delays.push({ ms, release }); return p; },
+    // The jitter source, pinned: `jitter` (0..1) picks where in [half, full] each backoff lands; 1 = the full backoffMs.
+    random: () => jitter,
   };
   const service = createUnlinkService(ports);
   return { ...device, service, ports, sockets, delays, wipes, held, steps, deletes, probes, authUse, marks, pages, relinked,

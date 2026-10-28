@@ -9,9 +9,9 @@ import { join } from 'node:path';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
 import { linkNative } from '../dist/main/link-native.js';
 import { readLinkedDevice } from '../dist/main/identity-adapter.js';
-import { backoffMs, remoteDoneStatuses, wipeSequence } from '../dist/main/unlink.js';
+import { backoffMs, jitteredMs, remoteDoneStatuses, stableOpenMs, wipeSequence } from '../dist/main/unlink.js';
 import { classifyClose, httpsDeleteDevice, httpsProbe, revokedCloseCodes, watchSocket } from '../dist/main/unlink-ports.js';
-import { completeWipeAtStartup, pendingRevocationFile, readPendingRevocation, wipeMarkerFile, wipeMarkerFormat } from '../dist/main/wipe.js';
+import { completeWipeAtStartup, nodeWipeFs, pendingRevocationFile, readPendingRevocation, wipeMarkerFile, wipeMarkerFormat } from '../dist/main/wipe.js';
 import { filesUnder, scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { aci } from './fixtures/provisioning/phone.mjs';
 import { entrypoint, unlinkHarness } from './fixtures/unlink/harness.mjs';
@@ -71,19 +71,38 @@ test('AC1: network loss is NOT a revocation: the same socket ending with a netwo
     first.end('network', 1006, true);
     const wait = await h.delays.next(0, 'reconnect backoff requested');
     assert.equal(wait.ms, backoffMs(0)); assert.equal(h.wipes.items.length, 0, 'no wipe on network loss');
-    assert.equal(h.probes.length, 1, 'the credentials were checked once, not assumed revoked');
+    assert.equal(h.probes.length, 0, 'a socket that opened just proved the credentials: no extra probe');
     assert.equal(h.link().context().state, 'ready-for-initial-sync', 'still linked'); assert.equal(h.steps.length, 0, 'store untouched');
     wait.release();
     const second = await h.sockets.next(1, 'watcher reconnected');
     assert.equal(second.auth.username, first.auth.username);
     second.end('network', 1006, false);
     assert.equal((await h.delays.next(1, 'second backoff')).ms, backoffMs(1), 'a socket that never opened backs off further');
+    assert.equal(h.probes.length, 1, 'a refused upgrade checks the credentials once, not assumed revoked');
     assert.equal(h.wipes.items.length, 0);
     // The signal the branch pins: the very same fake, ending with the revocation code, DOES wipe.
     h.delays.items[1].release();
     (await h.sockets.next(2, 'watcher reconnected again')).end('revoked', 4403);
     await h.wipes.next(0, 'wipe after revocation'); await h.service.settled();
     await assertWipedAndRelinked(h);
+  } finally { await h.cleanup(); }
+});
+test('AC1: a server that closes every socket right after it opens (4409 replaced, 1011) keeps backing off, never a 1 s loop', async () => {
+  const h = await unlinkHarness({ probeAnswer: 'linked' });
+  try {
+    h.service.start();
+    const codes = [4409, 1011, 4409, 1013, 4409];
+    for (const [i, code] of codes.entries()) {
+      (await h.sockets.next(i, `watcher socket ${i}`)).end('network', code, true, 10);
+      const wait = await h.delays.next(i, `backoff ${i}`);
+      assert.equal(wait.ms, backoffMs(i), `an open-then-closed socket ${i} does not reset the backoff`);
+      wait.release();
+    }
+    // A socket that STAYED open past the stability threshold resets the backoff to its first step.
+    (await h.sockets.next(codes.length, 'stable socket')).end('network', 1006, true, stableOpenMs);
+    assert.equal((await h.delays.next(codes.length, 'backoff after a stable socket')).ms, backoffMs(0));
+    assert.equal(h.wipes.items.length, 0, 'none of these ends is a revocation');
+    assert.equal(h.probes.length, 0, 'every socket opened, so no extra authenticated probe was sent');
   } finally { await h.cleanup(); }
 });
 test('AC1: a refused reconnect whose probe answers 401 UNAUTHORIZED (revoked while unreachable) wipes', async () => {
@@ -179,17 +198,44 @@ test('the wipe sequence resets every window even when the local wipe fails, and 
   await assert.rejects(run(null), /disk/);
   assert.deepEqual(steps, ['stopLink', 'closeStore', 'wipeState', 'resetWindows']);
 });
-test('a failed local wipe is reported, the watcher stays stopped, and the marker finishes it at the next start', async () => {
-  const failing = { writeAtomic: async () => { throw new Error('disk full'); }, rm: async () => undefined };
-  const h = await unlinkHarness({ failWipe: failing });
+// A disk that refuses every write (disk full, EACCES): no marker can land, so the deletion itself must not wait on it.
+const writesRefused = { writeAtomic: async () => { throw new Error('disk full'); }, rm: (path, options) => nodeWipeFs.rm(path, options) };
+test('a marker that cannot be written does not stop the wipe: the store is deleted, so a restart reveals no history', async () => {
+  const h = await unlinkHarness({ failWipe: writesRefused, deleteStatus: 204 });
+  try {
+    assert.equal(await h.service.confirmUnlink(), 'unlinked');
+    await assertWipedAndRelinked(h);
+    // Restart: no marker exists, and none is needed: nothing linked is left to open.
+    h.store().close();
+    assert.equal(await completeWipeAtStartup(h.s.dir), false);
+    const reopened = await openDeviceStore(h.s.dir, h.s.secret.store);
+    assert.equal(reopened.ok, true); assert.equal(readLinkedDevice(reopened.store, linkNative).state, 'unlinked'); reopened.store.close();
+  } finally { await h.cleanup(); }
+});
+test('a network-unavailable unlink whose pending record cannot be written is reported failed, yet the store is still deleted', async () => {
+  const h = await unlinkHarness({ failWipe: writesRefused, deleteStatus: 'network' });
   try {
     assert.equal(await h.service.confirmUnlink(), 'failed');
-    assert.equal(h.service.state(), 'wiped');
+    assert.equal(h.service.state(), 'wiped', 'the watcher stays stopped: nothing authenticates again');
     assert.deepEqual(h.steps, ['stopLink', 'closeStore', 'wipeState', 'resetWindows']);
+    for (const page of h.pages) assert.deepEqual(page.loads, [entrypoint], `window ${page.id} no longer shows account state`);
+    assert.equal(await exists(join(h.s.dir, storeDirName, 'key.wrapped')), false, 'the database key is gone');
+    const reopened = await openDeviceStore(h.s.dir, h.s.secret.store);
+    assert.equal(reopened.ok, true); assert.equal(readLinkedDevice(reopened.store, linkNative).state, 'unlinked'); reopened.store.close();
+    assert.deepEqual(await scanForSecrets(h.s.dir, secretsOf(h)), [], 'no credential, key or account id remains on disk');
   } finally { await h.cleanup(); }
 });
 test('backoff doubles from 1 s to a 60 s ceiling', () => {
   assert.deepEqual([0, 1, 2, 5, 6, 7, 50].map(backoffMs), [1000, 2000, 4000, 32000, 60000, 60000, 60000]);
+});
+test('each backoff wait is jittered within [half, full] of its step', async () => {
+  assert.deepEqual([0, 0.5, 1, -1, 2].map((r) => jitteredMs(8000, r)), [4000, 6000, 8000, 4000, 8000]);
+  const h = await unlinkHarness({ jitter: 0 });
+  try {
+    h.service.start();
+    (await h.sockets.next(0, 'watcher socket opened')).end('network', 1006, true, 10);
+    assert.equal((await h.delays.next(0, 'jittered backoff')).ms, backoffMs(0) / 2, 'the service applies the jitter source');
+  } finally { await h.cleanup(); }
 });
 
 // Production ports, with the socket and HTTPS sender replaced at their seams.
@@ -205,7 +251,8 @@ test('ports: the watch socket dials wss://<host>/v1/websocket with Basic device 
     const socket = { url, headers, listeners, closed: 0, addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); }, close() { socket.closed++; } };
     opened.push(socket); return socket;
   };
-  const watch = watchSocket('https://chat.example', open);
+  let clock = 1000;
+  const watch = watchSocket('https://chat.example', open, () => clock);
   const auth = { username: `${aci}.3`, password: 'p'.repeat(24) };
   const live = watch(auth);
   const [socket] = opened;
@@ -213,12 +260,12 @@ test('ports: the watch socket dials wss://<host>/v1/websocket with Basic device 
   assert.deepEqual(socket.headers, { authorization: `Basic ${Buffer.from(`${aci}.3:${'p'.repeat(24)}`).toString('base64')}` });
   assert.ok(!socket.url.includes(auth.password), 'the credential is never in the URL');
   assert.deepEqual(Object.keys(socket.listeners).sort(), ['close', 'error', 'open'], 'no message listener: frames are never read');
-  socket.listeners.open[0](); socket.listeners.close[0]({ code: 4403 });
-  assert.deepEqual(await live.ended, { kind: 'revoked', code: 4403, opened: true });
+  socket.listeners.open[0](); clock += 75000; socket.listeners.close[0]({ code: 4403 });
+  assert.deepEqual(await live.ended, { kind: 'revoked', code: 4403, opened: true, openMs: 75000 }, 'how long it stayed open is measured');
   const second = watch(auth); opened[1].listeners.error[0](); opened[1].listeners.close[0]({ code: 1006 });
-  assert.deepEqual(await second.ended, { kind: 'network', code: 1006, opened: false });
+  assert.deepEqual(await second.ended, { kind: 'network', code: 1006, opened: false, openMs: 0 });
   const refused = watchSocket('http://chat.example', open)(auth);
-  assert.deepEqual(await refused.ended, { kind: 'network', code: 0, opened: false }); assert.equal(opened.length, 2, 'a non-https origin opens nothing');
+  assert.deepEqual(await refused.ended, { kind: 'network', code: 0, opened: false, openMs: 0 }); assert.equal(opened.length, 2, 'a non-https origin opens nothing');
 });
 test('ports: the probe reads only the server\'s exact 401 UNAUTHORIZED as revoked', async () => {
   const body = (value) => new Uint8Array(Buffer.from(JSON.stringify(value)));

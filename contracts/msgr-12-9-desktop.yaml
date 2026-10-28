@@ -16,8 +16,8 @@ exposedSurface:
   recoveryKeyApi: false
 
 localState:
-  wipeMarker: '<userData>/device-store.wipe: exactly {format: msgr-wipe/1} or {format: msgr-wipe/1, deviceId} while the remote revocation may be owed; a confirmed unlink writes it (with deviceId) BEFORE its DELETE is sent, every wipe writes it before deletion and removes it last; completed at startup before the store opens, a carried deviceId becoming the pendingRevocation record'
-  pendingRevocation: '<userData>/pending-revocation.json: exactly {format: msgr-pending-revocation/1, deviceId}; no account id, password, key, name or content'
+  wipeMarker: '<userData>/device-store.wipe: exactly {format: msgr-wipe/1} or {format: msgr-wipe/1, deviceId} while the remote revocation may be owed (deviceId null when an unlink over an unreadable store could not read it); a confirmed unlink writes it (with deviceId) BEFORE its DELETE is sent, every wipe writes it before deletion and removes it last; completed at startup before the store opens, a carried deviceId becoming the pendingRevocation record'
+  pendingRevocation: '<userData>/pending-revocation.json: exactly {format: msgr-pending-revocation/1, deviceId}, deviceId an integer or null (owed, but this computer''s id could not be read: unlink over an unreadable store sends nothing); no account id, password, key, name or content'
 
 consumedServerFacts:
   - 'DELETE /v1/devices/:deviceId with Basic <aci>.<deviceId>:<password>: 204 unlinked (a linked device may unlink itself), 401 UNAUTHORIZED, 403 NOT_PRIMARY_DEVICE for another device, 404 DEVICE_NOT_FOUND'

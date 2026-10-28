@@ -22,28 +22,31 @@ export interface AuthedSocketLike {
   close(): void;
 }
 /** Maps how a socket ended to the watcher's two kinds: only the server's revocation codes are 'revoked'. */
-export function classifyClose(code: unknown, opened: boolean): WatchEnd {
+export function classifyClose(code: unknown, opened: boolean, openMs = 0): WatchEnd {
   const known = typeof code === 'number' && Number.isInteger(code) ? code : 0;
-  return Object.freeze({ kind: (revokedCloseCodes as readonly number[]).includes(known) ? 'revoked' : 'network', code: known, opened });
+  return Object.freeze({ kind: (revokedCloseCodes as readonly number[]).includes(known) ? 'revoked' : 'network', code: known, opened,
+    openMs: opened && Number.isFinite(openMs) && openMs > 0 ? openMs : 0 });
 }
 /**
  * Opens wss://<host>/v1/websocket with this device's auth and reports only how it ended. Incoming frames are never
- * read (no message listener is attached), so no envelope is parsed, kept or acknowledged here.
+ * read (no message listener is attached), so no envelope is parsed, kept or acknowledged here. `now` times how long
+ * the socket stayed open, which decides whether its end resets the reconnect backoff.
  */
 export function watchSocket(origin: string, open: (url: string, headers: Record<string, string>) => AuthedSocketLike
-  = (url, headers) => new WebSocket(url, { headers } as unknown as string[]) as unknown as AuthedSocketLike): (auth: DeviceAuth) => RevocationSocket {
+  = (url, headers) => new WebSocket(url, { headers } as unknown as string[]) as unknown as AuthedSocketLike,
+now: () => number = Date.now): (auth: DeviceAuth) => RevocationSocket {
   return (auth) => {
     let finish: (end: WatchEnd) => void = () => undefined;
     const ended = new Promise<WatchEnd>((resolve) => { finish = resolve; });
     const checked = httpsOrigin(origin);
     if (!checked) { finish(classifyClose(0, false)); return Object.freeze({ ended, close: () => undefined }); }
-    let opened = false, done = false;
-    const end = (code: unknown) => { if (!done) { done = true; finish(classifyClose(code, opened)); } };
+    let opened = false, done = false, openedAt = 0;
+    const end = (code: unknown) => { if (!done) { done = true; finish(classifyClose(code, opened, opened ? now() - openedAt : 0)); } };
     let socket: AuthedSocketLike;
     try { socket = open(`wss://${new URL(checked).host}${websocketPath}`, { authorization: basic(auth) }); } catch {
       end(0); return Object.freeze({ ended, close: () => undefined });
     }
-    socket.addEventListener('open', () => { opened = true; });
+    socket.addEventListener('open', () => { opened = true; openedAt = now(); });
     socket.addEventListener('close', (event) => end(event?.code));
     socket.addEventListener('error', () => undefined);
     return Object.freeze({ ended, close: () => { end(1000); try { socket.close(); } catch { /* already closed */ } } });

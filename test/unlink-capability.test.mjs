@@ -4,8 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import * as unlinkBoundaryModule from '../dist/main/unlink-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
+import { pendingRevocationFile, readPendingRevocation } from '../dist/main/wipe.js';
 import { snapshotTree } from './fixtures/fake-secret-store.mjs';
 import { unlinkHarness } from './fixtures/unlink/harness.mjs';
 import { drain, loadSettingsUi } from './fixtures/unlink/settings-ui.mjs';
@@ -102,7 +104,29 @@ test('AC2: in the production settings script, Confirm sends unlink.confirm once 
 test('AC3: a remaining remote revocation is named on the settings screen', async () => {
   const ui = await loadSettingsUi(async () => ({ schemaVersion: 1, state: 'unlinked', deviceName: '', remoteRevocationPending: true }));
   await ui.rendered(1);
-  assert.match(ui.nodes['devices-status'].textContent, /^This computer is not linked\. The server could not be reached/);
+  assert.match(ui.nodes['devices-status'].textContent, /^This computer is not linked\. The server could not be told/);
+});
+test('AC3: Unlink from an unreadable store sends nothing, yet records the owed revocation and tells the user to finish it on the phone', async () => {
+  const h = await unlinkHarness();
+  try {
+    // A tampered linked-device record: the store opens, but no device id or credential can be read from it.
+    await h.s.store.put('protocol', 'linked-device', { format: 'tampered' });
+    assert.equal(h.link().context().state, 'unreadable');
+    const handlers = unlinkBoundary({ context: () => h.link().context(), unlink: () => h.service,
+      pendingRevocation: () => readPendingRevocation(h.s.dir).then((pending) => pending !== null) });
+    const ui = await loadSettingsUi((channel) => call(handlers, channel, {}));
+    await ui.rendered(1);
+    assert.equal(ui.nodes.devices.dataset.state, 'unreadable'); assert.equal(ui.nodes['unlink-open'].hidden, false);
+    ui.click('unlink-open'); ui.click('unlink-confirm');
+    await ui.rendered(2);
+    assert.equal(h.deletes.length + h.probes.length, 0, 'no credential can be read, so nothing authenticated is sent');
+    assert.deepEqual(h.wipes.items, ['unknown'], 'the shared wipe, told the remote revocation is owed for an unknown device id');
+    await h.relinked.next(0, 'relinked');
+    assert.deepEqual(await readPendingRevocation(h.s.dir), { deviceId: null }, 'the owed revocation is recorded, with no id to hold');
+    assert.deepEqual(JSON.parse(await readFile(join(h.s.dir, pendingRevocationFile), 'utf8')), { format: 'msgr-pending-revocation/1', deviceId: null });
+    assert.equal(ui.nodes.devices.dataset.state, 'unlinked');
+    assert.match(ui.nodes['devices-status'].textContent, /^This computer is not linked\. .*also remove this computer from Linked devices on your phone\.$/);
+  } finally { await h.cleanup(); }
 });
 test('AC3: the settings markup lists this computer read-only and holds no link-another-device control or input', async () => {
   const html = await readFile(new URL('../dist/renderer/index.html', import.meta.url), 'utf8');
@@ -114,7 +138,9 @@ test('AC3: the settings markup lists this computer read-only and holds no link-a
     [['unlink-open', 'Unlink this computer'], ['unlink-cancel', 'Cancel'], ['unlink-confirm', 'Unlink']]);
   assert.doesNotMatch(region, /<input\b|<textarea\b|<select\b|contenteditable|<form\b|<a\b/i);
   assert.doesNotMatch(region, /link a (new )?device|scan|link code|add device/i);
-  assert.match(region, /<div id="unlink-dialog"[^>]*role="alertdialog"[^>]*aria-modal="true"[^>]*hidden>/);
+  assert.match(region, /<div id="unlink-dialog"[^>]*role="alertdialog"[^>]*hidden>/);
+  // An inline panel without a focus trap must not claim modality: aria-modal would hide the still-reachable page controls.
+  assert.doesNotMatch(region, /aria-modal/);
   assert.match(html, /<script src="\.\/settings\.js" defer><\/script>/);
   const ui = await readFile(new URL('../src/renderer/settings.js', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|prompt\(/);
