@@ -32,7 +32,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-12.6-DESKTOP: the link flow, its native adapter, ports, boundary and screen, and the probe's link fixtures.
   'src/main/link-boundary.ts', 'src/main/link-codec.ts', 'src/main/link-native.ts', 'src/main/link-ports.ts', 'src/main/provisioning.ts',
   'src/main/identity-adapter.ts', 'src/main/qr.ts', 'src/renderer/link.css', 'src/renderer/link.js', 'scripts/server-config.mjs',
-  'test/fixtures/provisioning/phone.mjs', 'test/fixtures/provisioning/flow.mjs']);
+  'test/fixtures/provisioning/phone.mjs', 'test/fixtures/provisioning/flow.mjs',
+  // MSGR-12.9-DESKTOP: the startup wipe completion, the unlink service, its ports, boundary and the settings screen.
+  'src/main/wipe.ts', 'src/main/unlink.ts', 'src/main/unlink-ports.ts', 'src/main/unlink-boundary.ts', 'src/renderer/settings.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -107,6 +109,12 @@ export const requiredChecks = Object.freeze([
   'link UI Show a new code replaces the painted code and discards the old one',
   'link UI shows the 5-device refusal copy and no linked store remains',
   'link UI shows ready-for-initial-sync after a phone envelope links, with no secret in the renderer',
+  // MSGR-12.9-DESKTOP: Settings > Linked devices and the unlink wipe, measured in the production window.
+  'unlink: production unlink service stays idle (no authenticated socket) in an unconfigured build',
+  'unlink UI lists this computer read-only and offers Unlink this computer, dialog closed',
+  'unlink UI opens the confirm dialog (measured: displayed with height)',
+  'unlink UI Cancel closes the dialog and preserves the link and every stored byte',
+  'unlink UI Confirm revokes this device, wipes the store and returns every window to the link screen with a fresh code',
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

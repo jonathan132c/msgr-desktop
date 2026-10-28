@@ -339,9 +339,10 @@ test('AC1 no request: the scan catches a planted network or upload call (not vac
 // test/release-config.test.mjs). It is pinned to exactly its known hits, so any other network, upload or analytics
 // call anywhere in the main process still fails, and no diagnostics module may reach it. The second reviewed path is
 // MSGR-12.6-DESKTOP's device link: link-ports' main-process https PUT /v1/devices/link to the server origin from
-// dist/server-config.json only (unconfigured by default: no request). Both are pinned to exactly their known hits.
+// dist/server-config.json only (unconfigured by default: no request). The third is MSGR-12.9-DESKTOP's unlink-ports
+// (DELETE /v1/devices/:id and the 401 probe, same origin, only while linked). All are pinned to exactly their known hits.
 const updateNetwork = Object.freeze({ updater: [String(networkPatterns[1])], 'update-ports': [String(networkPatterns[3])],
-  'link-ports': [String(networkPatterns[3])] });
+  'link-ports': [String(networkPatterns[3])], 'unlink-ports': [String(networkPatterns[3])] });
 test('AC1 no request: the compiled main process and its sources contain no network, upload or analytics call', async () => {
   const files = [];
   for (const [dir, ext] of [['src/main/', '.ts'], ['dist/main/', '.js']]) {
@@ -376,11 +377,11 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   assert.doesNotMatch(script, /\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|innerHTML|outerHTML|eval|Function|import)\b/);
   const html = await readFile(new URL('src/renderer/index.html', root), 'utf8');
   assert.match(html, /<script src="\.\/diagnostics\.js"><\/script>/);
-  // The bundled scripts are exactly this toggle, the MSGR-16.17-DESKTOP update UI and the MSGR-12.6-DESKTOP link
-  // screen, all external.
+  // The bundled scripts are exactly this toggle, the MSGR-16.17-DESKTOP update UI, the MSGR-12.6-DESKTOP link
+  // screen and the MSGR-12.9-DESKTOP Linked devices settings, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
-    ['<script src="./diagnostics.js">', '<script src="./link.js" defer>', '<script src="./update.js" defer>'],
-    'exactly the three bundled scripts, all external');
+    ['<script src="./diagnostics.js">', '<script src="./link.js" defer>', '<script src="./settings.js" defer>', '<script src="./update.js" defer>'],
+    'exactly the four bundled scripts, all external');
   assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
@@ -410,7 +411,9 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const updateList = [...(update.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const link = await readFile(new URL('contracts/msgr-12-6-desktop.yaml', root), 'utf8');
   const linkList = [...(link.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
-  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList], Object.keys(capabilities));
+  const unlink = await readFile(new URL('contracts/msgr-12-9-desktop.yaml', root), 'utf8');
+  const unlinkList = [...(unlink.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

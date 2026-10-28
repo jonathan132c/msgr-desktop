@@ -89,7 +89,9 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const updateOwned = await owned('msgr-16-17-desktop.yaml'), linkOwned = await owned('msgr-12-6-desktop.yaml');
   assert.deepEqual(updateOwned, ['update.status', 'update.install']);
   assert.deepEqual(linkOwned, ['link.status', 'link.newCode'], 'MSGR-12.6-DESKTOP owns the link screen capabilities');
-  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned], Object.keys(capabilities));
+  const unlinkOwned = await owned('msgr-12-9-desktop.yaml');
+  assert.deepEqual(unlinkOwned, ['settings.devices', 'unlink.confirm'], 'MSGR-12.9-DESKTOP owns the Linked devices capabilities');
+  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

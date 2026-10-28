@@ -14,8 +14,12 @@ import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
+import { unlinkBoundary } from './unlink-boundary.js';
+import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';
+import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';
 import { updateBoundary } from './update-boundary.js';
 import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';
+import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';
 
 app.enableSandbox();
 // Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted
@@ -70,10 +74,31 @@ export async function composeLink(): Promise<LinkFlow> {
   const opened = await deviceStore();
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
-    store: opened.store, now: Date.now });
+    store: opened.store, now: Date.now, onLinked: () => unlink.start() });
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
   return link;
 }
+// Unlinking (MSGR-12.9-DESKTOP): the revocation watcher and "Unlink this computer" share ONE wipe: stop linking, close
+// the store (zeroing its keys), wipe it (key blob first, behind a persistent marker), reload every window to the exact
+// entrypoint, then compose a fresh store + link flow whose only network path is the unauthenticated provisioning socket.
+// The finished service never authenticates again; a new one is composed for the next link.
+function composeUnlink(): UnlinkService {
+  const origin = server.state === 'configured' ? server.origin : '';
+  const send = httpsAuthed(origin);
+  const sequence = wipeSequence({
+    stopLink: () => { link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
+    closeStore: async () => { const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
+    resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
+    relink: async () => { await composeLink(); unlink = composeUnlink(); unlink.start(); },
+  });
+  return createUnlinkService({ context: () => link.context(), watch: watchSocket(origin), probe: httpsProbe(send),
+    markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
+    wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store'); throw error; } } });
+}
+let unlink: UnlinkService = composeUnlink();
+/** The current unlink service, served to the renderer only through unlink-boundary.ts. */
+export const unlinkService = (): UnlinkService => unlink;
 function openWindow(): void {
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
     minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload } });
@@ -91,6 +116,10 @@ function openWindow(): void {
 }
 void app.whenReady().then(async () => {
   const profileDir = app.getPath('userData');
+  // MSGR-12.9-DESKTOP: an interrupted wipe whose marker landed is finished BEFORE the store opens or any window shows,
+  // so it reveals no history. If it cannot finish, the store stays closed (linking failed/store), never half-open. No
+  // marker means nothing to finish (wipe.ts: key.wrapped goes first, so such a store is unopenable).
+  const wipeFinished = await completeWipeAtStartup(profileDir).then(() => true, () => false);
   let cipher: DiagnosticsCipher;
   try {
     cipher = await openDiagnosticsCipher(profileDir, safeStorage);
@@ -104,20 +133,23 @@ void app.whenReady().then(async () => {
     save: (next) => saveConsent(profileDir, next, cipher), sink: (line) => { process.stderr.write(line + '\n'); },
     appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });
   app.on('child-process-gone', (_event, details) => { diagnostics.log('child.gone'); diagnostics.recordCrash('child.gone', details); });
-  // The one total handler table: the key-adjacent native seam, the update boundary, the link status/new-code pair
-  // and the diagnostics consent pair.
+  // The one total handler table: the key-adjacent native seam, the update boundary, the link status/new-code pair,
+  // the diagnostics consent pair and the Settings > Linked devices pair.
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
-    ...diagnostics.handlers }));
+    ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
+      pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
-  void deviceStore();
-  void composeLink();
+  if (wipeFinished) {
+    void deviceStore();
+    void composeLink().then(() => unlink.start());
+  } else link = staticLinkFlow('failed', 'store');
   openWindow();
   updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) openWindow(); });
 });
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('will-quit', () => { link.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { link.stop(); unlink.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

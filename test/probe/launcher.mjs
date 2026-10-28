@@ -18,13 +18,16 @@ import { probeProfile } from './user-data.mjs';
 // The production main process, evaluated next (enableSandbox before ready). It exports its production updater
 // and the capability-serving function so the update probes drive the real IPC path with fixture-backed updaters,
 // and the encrypted device store opener the store phase drives.
-import { deviceStore, linkFlow, release, server, serveCapabilities, updater } from '../../dist/main/main.js';
+import { deviceStore, linkFlow, release, server, serveCapabilities, unlinkService, updater } from '../../dist/main/main.js';
 import { linkBoundary } from '../../dist/main/link-boundary.js';
 import { parseLinkUri } from '../../dist/main/link-codec.js';
-import { deviceLimitMessage } from '../../dist/main/provisioning.js';
+import { createLinkFlow, deviceLimitMessage, staticLinkFlow } from '../../dist/main/provisioning.js';
 import { encodeQr, qrRows } from '../../dist/main/qr.js';
-import { freshStore, linkHarness, phoneEnvelope } from '../fixtures/provisioning/flow.mjs';
-import { respondWith, serverResponses } from '../fixtures/provisioning/phone.mjs';
+import { unlinkBoundary } from '../../dist/main/unlink-boundary.js';
+import { createUnlinkService, wipeSequence } from '../../dist/main/unlink.js';
+import { recordUnlinkIntent, wipeDeviceState } from '../../dist/main/wipe.js';
+import { freshStore, linkHarness, phoneEnvelope, spyNative } from '../fixtures/provisioning/flow.mjs';
+import { controlledPorts, respondWith, serverResponses } from '../fixtures/provisioning/phone.mjs';
 import * as deviceStoreModule from '../../dist/main/device-store.js';
 import * as secretStoreModule from '../../dist/main/secret-store.js';
 import { openDiagnosticsCipher } from '../../dist/main/diagnostics-crypto.js';
@@ -35,7 +38,7 @@ import { createUpdater } from '../../dist/main/updater.js';
 import { fileStage } from '../../dist/main/update-ports.js';
 import { currentVersion, feedUrl, platform, trusted, updateCases } from '../fixtures/update/make-fixtures.mjs';
 import { fakeTimer, fixtureFetch } from '../fixtures/update/run-case.mjs';
-import { filesUnder, scanForSecrets } from '../fixtures/fake-secret-store.mjs';
+import { filesUnder, scanForSecrets, snapshotTree } from '../fixtures/fake-secret-store.mjs';
 import { launchDigest, redact, reportName, reportsDir, ticket } from './evidence.mjs';
 
 // The production window and device store open inside app.whenReady(), which settles after this module body runs.
@@ -423,8 +426,111 @@ async function linkProbe() {
   }
 }
 
+// MSGR-12.9-DESKTOP: Settings > Linked devices and the unlink wipe, MEASURED in the production window over the
+// production IPC path. The probe build is unconfigured, so the production unlink service must stay idle (no
+// authenticated socket); the measured case re-serves the production unlink boundary over a production unlink service
+// whose wipe is the production wipeSequence + wipeDeviceState on a store the fixture phone linked, with the window
+// reset step reloading every real BrowserWindow, and fakes only at the network edge (DELETE answers 204).
+async function unlinkProbe() {
+  const wc = BrowserWindow.getAllWindows()[0].webContents;
+  const entry = wc.getURL();
+  const run = (code, name) => within(wc.executeJavaScript(code), 10000, name);
+  const loadedOnce = (contents, name) => within(new Promise((r) => contents.once('did-finish-load', r)), 20000, name);
+  const reload = async () => { const loaded = loadedOnce(wc, 'reload did-finish-load'); wc.reload(); await loaded; };
+  const readDevices = (want, name, act = '') => run(`new Promise((resolve) => {
+    const region = document.getElementById('devices'), dialog = document.getElementById('unlink-dialog'), open = document.getElementById('unlink-open');
+    const read = () => JSON.stringify({ state: region.dataset.state ?? '', dialogDisplay: getComputedStyle(dialog).display,
+      dialogHeight: Math.round(dialog.getBoundingClientRect().height), openVisible: getComputedStyle(open).display !== 'none',
+      status: document.getElementById('devices-status').textContent });
+    const ok = () => ${want};
+    new MutationObserver((_m, o) => { if (ok()) { o.disconnect(); resolve(read()); } }).observe(region, { attributes: true, subtree: true });
+    ${act}
+    if (ok()) resolve(read());
+  })`, name).then(JSON.parse);
+  const readLinkState = (want, name) => run(`new Promise((resolve) => {
+    const region = document.getElementById('link'), canvas = document.getElementById('link-qr-code');
+    const read = () => JSON.stringify({ state: region.dataset.state, qrVisible: !canvas.hidden, text: document.getElementById('link-status').textContent });
+    const ok = () => region.dataset.state === ${JSON.stringify(want)};
+    new MutationObserver((_m, o) => { if (ok()) { o.disconnect(); resolve(read()); } }).observe(region, { attributes: true });
+    if (ok()) resolve(read());
+  })`, name).then(JSON.parse);
+
+  const prod = unlinkService().state();
+  check('unlink: production unlink service stays idle (no authenticated socket) in an unconfigured build',
+    prod === 'unlinked' && server.state === 'unconfigured' && linkFlow().context().state === 'unlinked', { prod, server: server.state });
+
+  const s = await freshStore();
+  const extra = new BrowserWindow({ show: false, webPreferences: windowPreferences() });
+  try {
+    const h = linkHarness({ store: s.store });
+    const shown = await h.flow.newCode();
+    const phone = phoneEnvelope(shown);
+    h.channels[0].deliver(phone.frame); await h.flow.settled();
+    const ctx = h.flow.context();
+    let current = h.flow, store = s.store, relinked = null;
+    const deletes = [], marks = [];
+    const wipe = wipeSequence({
+      stopLink: () => { current.stop(); current = staticLinkFlow('connecting'); },
+      closeStore: async () => { store.close(); },
+      wipeState: (pending) => wipeDeviceState(s.dir, pending),
+      resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entry); },
+      relink: async () => {
+        const opened = await openDeviceStore(s.dir, s.secret.store);
+        if (!opened.ok) throw new Error(opened.reason);
+        store = opened.store;
+        relinked = controlledPorts({ native: spyNative().native, store, respond: respondWith(serverResponses.linked) });
+        const flow = createLinkFlow(relinked.ports);
+        await flow.newCode(); current = flow;
+      },
+    });
+    const never = () => new Promise(() => {});
+    const service = createUnlinkService({ context: () => current.context(), watch: () => ({ ended: never(), close: () => undefined }),
+      probe: async () => 'linked',
+      markUnlink: async (deviceId) => { marks.push({ deviceId, deletesBefore: deletes.length }); await recordUnlinkIntent(s.dir, deviceId); },
+      deleteDevice: async (auth, deviceId) => { deletes.push({ username: auth.username, deviceId }); return 204; },
+      wipe, delay: never });
+    serveCapabilities({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(() => current),
+      ...unlinkBoundary({ context: () => current.context(), unlink: () => service, pendingRevocation: async () => false }) });
+    await reload();
+    const linked = await readDevices("region.dataset.state === 'linked'", 'Linked devices while linked');
+    check('unlink UI lists this computer read-only and offers Unlink this computer, dialog closed',
+      linked.state === 'linked' && linked.openVisible && linked.dialogDisplay === 'none' && linked.dialogHeight === 0, linked);
+    const opened = await readDevices("getComputedStyle(dialog).display !== 'none'", 'confirm dialog opens', "open.click();");
+    check('unlink UI opens the confirm dialog (measured: displayed with height)', opened.dialogDisplay === 'flex' && opened.dialogHeight > 0, opened);
+    const before = await snapshotTree(s.dir);
+    const cancelled = await readDevices("getComputedStyle(dialog).display === 'none'", 'Cancel closes the dialog',
+      "document.getElementById('unlink-cancel').click();");
+    check('unlink UI Cancel closes the dialog and preserves the link and every stored byte', cancelled.dialogDisplay === 'none'
+      && current.context().state === 'ready-for-initial-sync' && deletes.length === 0 && isDeepStrictEqual(await snapshotTree(s.dir), before),
+    { dialog: cancelled.dialogDisplay, state: current.context().state, deletes: deletes.length });
+
+    await within(extra.loadURL(`${entry}#account-state`), 20000, 'second window load');
+    const reloads = [loadedOnce(wc, 'production window reloaded by the wipe'), loadedOnce(extra.webContents, 'second window reloaded by the wipe')];
+    await readDevices("getComputedStyle(dialog).display !== 'none'", 'dialog reopened', "open.click();");
+    await run("document.getElementById('unlink-confirm').click(); 'clicked'", 'confirm unlink');
+    await Promise.all(reloads);
+    await service.settled();
+    const back = await readLinkState('waiting', 'link screen after the wipe');
+    const storeLeft = (await filesUnder(join(s.dir, storeDirName))).map((f) => f.path.slice(s.dir.length + 1).split('\\').join('/'));
+    const secrets = [ctx.deviceAuth().password, ctx.identityKeyPair().toString('base64'), ctx.profileKey().toString('base64'), ctx.aci, phone.code];
+    const leaks = (await scanForSecrets(s.dir, secrets)).length;
+    check('unlink UI Confirm revokes this device, wipes the store and returns every window to the link screen with a fresh code',
+      deletes.length === 1 && deletes[0].username === `${ctx.aci}.${ctx.deviceId}` && service.state() === 'wiped'
+      && marks.length === 1 && marks[0].deviceId === ctx.deviceId && marks[0].deletesBefore === 0
+      && back.state === 'waiting' && back.qrVisible && wc.getURL() === entry && extra.webContents.getURL() === entry
+      && relinked?.channels.length === 1 && current.status().uri !== shown.uri && current.context().state === 'unlinked'
+      && storeLeft.every((p) => p === `${storeDirName}/key.wrapped`) && leaks === 0,
+    { deletes: deletes.length, markedBeforeDelete: marks.length === 1 && marks[0].deletesBefore === 0, state: back.state, qrVisible: back.qrVisible, windowsAtEntry: [wc.getURL() === entry, extra.webContents.getURL() === entry],
+      storeLeft: storeLeft.length, leaks });
+  } finally {
+    extra.destroy();
+    serveCapabilities({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow) });
+    await s.cleanup();
+  }
+}
+
 async function main() {
-  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
+  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); await unlinkProbe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
   await rm(userData, { recursive: true, force: true }).catch(() => undefined);
   const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
   report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';
