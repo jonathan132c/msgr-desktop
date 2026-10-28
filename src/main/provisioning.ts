@@ -49,6 +49,8 @@ export interface LinkPorts {
   store: LinkedDeviceStore;
   now(): number;
   deviceName?: string;
+  /** Called once the flow reaches ready-for-initial-sync by linking (MSGR-12.9-DESKTOP starts its revocation watcher). */
+  onLinked?: () => void;
 }
 export type LinkStatus = Readonly<{ state: LinkState; reason: LinkReason; qr: string; uri: string }>;
 export interface LinkFlow {
@@ -135,6 +137,7 @@ export function createLinkFlow(ports: LinkPorts): LinkFlow {
     } catch { fail('store'); return; }
     const ready = context().state === 'ready-for-initial-sync';
     state = ready ? 'ready-for-initial-sync' : 'failed'; reason = ready ? '' : 'store';
+    if (ready) { try { ports.onLinked?.(); } catch { /* the link itself stands */ } }
   }
 
   return Object.freeze({

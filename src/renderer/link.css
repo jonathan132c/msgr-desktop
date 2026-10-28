@@ -48,3 +48,21 @@ main.link-page { max-width: var(--link-layout-max); width: 100%; box-sizing: bor
   background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .link-new-code:disabled { opacity: 0.6; cursor: default; }
 main.link-page #update { margin-top: var(--link-layout-gap); }
+/* Settings > Linked devices + the unlink confirm (MSGR-12.9-DESKTOP). The design of record has no artboard for this
+   surface, so it invents no layout language or values: the link screen's vocabulary (the note's 1px line border and
+   --radius-3 card, the "Show a new code" control's 44px height and --radius-2) over tokens.css values only. */
+.devices { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
+.devices-list { margin: 0; padding: 0; list-style: none; }
+.devices-item { display: flex; gap: var(--space-3); align-items: center; padding: var(--link-step-gap) var(--space-4);
+  border: 1px solid var(--color-line); border-radius: var(--radius-3); color: var(--color-text); }
+.devices-name { color: var(--color-muted); }
+.devices-button { min-height: var(--size-control); padding: 0 18px; border: 1px solid currentColor; border-radius: var(--radius-2);
+  background: none; color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
+.devices-button:disabled { opacity: 0.6; cursor: default; }
+.unlink-dialog { margin-top: var(--space-4); padding: var(--space-6); border: 1px solid var(--color-line-strong); border-radius: var(--radius-3);
+  background: var(--color-surface); display: flex; flex-direction: column; gap: var(--space-3); }
+.unlink-dialog[hidden] { display: none; }
+.unlink-dialog h3 { margin: 0; font-family: var(--font-display); color: var(--color-text); }
+.unlink-dialog p { margin: 0; line-height: 1.5; }
+.unlink-actions { display: flex; gap: var(--space-3); justify-content: flex-end; }
+.unlink-confirm { border-color: var(--color-warn); background: var(--color-warn); color: var(--color-on-warn); }

@@ -36,7 +36,10 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * The diagnostics.* channels (MSGR-16.15-DESKTOP, served by diagnostics.ts) read and set the crash-collection
  * consent only; they carry no report, log or upload surface. link.status and link.newCode (MSGR-12.6-DESKTOP) are
  * served by link-boundary.ts: they take no input and return only a state, a reason code and the public QR matrix;
- * no secret, credential or key ever crosses them, and the renderer never types one.
+ * no secret, credential or key ever crosses them, and the renderer never types one. settings.devices and unlink.confirm
+ * (MSGR-12.9-DESKTOP) are served by unlink-boundary.ts: a read-only view of THIS computer's link (no channel can mint
+ * a link code or link another device) and the confirmed "Unlink this computer"; neither takes input or returns an id,
+ * credential or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -51,6 +54,10 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'link.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: linkResponse }),
   'link.newCode': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: linkResponse }),
+  'settings.devices': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' }) as FieldSpec }),
+  'unlink.confirm': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -64,6 +71,9 @@ export interface CapabilityContract {
   'update.install': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
   'link.status': { request: Record<string, never>; response: LinkView };
   'link.newCode': { request: Record<string, never>; response: LinkView };
+  'settings.devices': { request: Record<string, never>;
+    response: { schemaVersion: number; state: string; deviceName: string; remoteRevocationPending: boolean } };
+  'unlink.confirm': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

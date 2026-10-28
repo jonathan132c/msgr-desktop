@@ -1,0 +1,241 @@
+// MSGR-12.9-DESKTOP AC1/AC2/AC3: phone revocation while running and the confirmed "Unlink this computer" produce the
+// SAME wipe and return to linking without an authenticated reconnect; a network-unavailable unlink never keeps local
+// credentials and records the remaining remote work without plaintext. Driven through the production unlink service,
+// wipeSequence and wipe over a real store the production link flow linked; the network is a controlled fake.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
+import { linkNative } from '../dist/main/link-native.js';
+import { readLinkedDevice } from '../dist/main/identity-adapter.js';
+import { backoffMs, remoteDoneStatuses, wipeSequence } from '../dist/main/unlink.js';
+import { classifyClose, httpsDeleteDevice, httpsProbe, revokedCloseCodes, watchSocket } from '../dist/main/unlink-ports.js';
+import { completeWipeAtStartup, pendingRevocationFile, readPendingRevocation, wipeMarkerFile, wipeMarkerFormat } from '../dist/main/wipe.js';
+import { filesUnder, scanForSecrets } from './fixtures/fake-secret-store.mjs';
+import { aci } from './fixtures/provisioning/phone.mjs';
+import { entrypoint, unlinkHarness } from './fixtures/unlink/harness.mjs';
+
+const secretsOf = (h) => [h.ctx.deviceAuth().password, h.ctx.identityKeyPair().toString('base64'), h.ctx.profileKey().toString('base64'),
+  h.ctx.identityKeyPair(), h.ctx.aci, h.phone.code];
+const exists = (path) => readFile(path).then(() => true, () => false);
+
+async function assertWipedAndRelinked(h) {
+  const relinked = await h.relinked.next(0, 'relinked flow composed');
+  assert.deepEqual(h.steps, ['stopLink', 'closeStore', 'wipeState', 'resetWindows', 'relink'], 'the one wipe sequence, in order');
+  assert.equal(relinked.status.state, 'waiting', 'back on the link screen'); assert.match(relinked.status.uri, /^msgr:\/\/link\?/);
+  assert.equal(relinked.controlled.channels.length, 1, 'the fresh code came from the UNauthenticated provisioning socket');
+  assert.equal(relinked.flow.context().state, 'unlinked');
+  for (const page of h.pages) assert.deepEqual(page.loads, [entrypoint], `window ${page.id} reloaded to the exact entrypoint`);
+  assert.equal(await exists(join(h.s.dir, wipeMarkerFile)), false, 'the marker is removed last');
+  // The old store's keys are zeroed: the old handle refuses every read.
+  assert.throws(() => h.s.store.get('protocol', 'linked-device'), /device store refused/);
+  const left = (await filesUnder(join(h.s.dir, storeDirName))).map((f) => f.path.slice(h.s.dir.length));
+  assert.deepEqual(left.filter((p) => !p.endsWith('key.wrapped')), [], 'no old record or attachment survives');
+  assert.deepEqual(await scanForSecrets(h.s.dir, secretsOf(h)), [], 'no credential, key or account id remains on disk');
+  return relinked;
+}
+
+test('AC1: an explicit server revocation (close 4403) while running wipes exactly once and returns to linking', async () => {
+  const h = await unlinkHarness();
+  try {
+    h.service.start();
+    const socket = await h.sockets.next(0, 'watcher socket opened');
+    assert.equal(socket.auth.username, `${aci}.${h.ctx.deviceId}`, 'the watcher authenticates as this device');
+    assert.equal(h.service.state(), 'watching');
+    socket.end('revoked', 4403);
+    await h.wipes.next(0, 'wipe started'); await h.service.settled();
+    assert.deepEqual(h.wipes.items, [null], 'one wipe; the server already revoked, so nothing is owed remotely');
+    assert.equal(h.service.state(), 'wiped');
+    await assertWipedAndRelinked(h);
+    assert.equal(await exists(join(h.s.dir, pendingRevocationFile)), false);
+    // No authenticated reconnect: one watch, no probe, no DELETE, and start() after the wipe is inert.
+    h.service.start();
+    assert.deepEqual(h.authUse.map((u) => u.port), ['watch']);
+  } finally { await h.cleanup(); }
+});
+test('AC1: close 4401 (account deleted) is a revocation too', async () => {
+  const h = await unlinkHarness();
+  try {
+    h.service.start();
+    (await h.sockets.next(0, 'watcher socket opened')).end('revoked', 4401);
+    await h.wipes.next(0, 'wipe started'); await h.service.settled();
+    await assertWipedAndRelinked(h);
+  } finally { await h.cleanup(); }
+});
+test('AC1: network loss is NOT a revocation: the same socket ending with a network close reconnects and never wipes', async () => {
+  const h = await unlinkHarness({ probeAnswer: 'network' });
+  try {
+    h.service.start();
+    const first = await h.sockets.next(0, 'watcher socket opened');
+    first.end('network', 1006, true);
+    const wait = await h.delays.next(0, 'reconnect backoff requested');
+    assert.equal(wait.ms, backoffMs(0)); assert.equal(h.wipes.items.length, 0, 'no wipe on network loss');
+    assert.equal(h.probes.length, 1, 'the credentials were checked once, not assumed revoked');
+    assert.equal(h.link().context().state, 'ready-for-initial-sync', 'still linked'); assert.equal(h.steps.length, 0, 'store untouched');
+    wait.release();
+    const second = await h.sockets.next(1, 'watcher reconnected');
+    assert.equal(second.auth.username, first.auth.username);
+    second.end('network', 1006, false);
+    assert.equal((await h.delays.next(1, 'second backoff')).ms, backoffMs(1), 'a socket that never opened backs off further');
+    assert.equal(h.wipes.items.length, 0);
+    // The signal the branch pins: the very same fake, ending with the revocation code, DOES wipe.
+    h.delays.items[1].release();
+    (await h.sockets.next(2, 'watcher reconnected again')).end('revoked', 4403);
+    await h.wipes.next(0, 'wipe after revocation'); await h.service.settled();
+    await assertWipedAndRelinked(h);
+  } finally { await h.cleanup(); }
+});
+test('AC1: a refused reconnect whose probe answers 401 UNAUTHORIZED (revoked while unreachable) wipes', async () => {
+  const h = await unlinkHarness({ probeAnswer: 'revoked' });
+  try {
+    h.service.start();
+    (await h.sockets.next(0, 'watcher socket opened')).end('network', 1006, false);
+    await h.wipes.next(0, 'wipe started'); await h.service.settled();
+    assert.deepEqual(h.wipes.items, [null]);
+    await assertWipedAndRelinked(h);
+  } finally { await h.cleanup(); }
+});
+test('AC2: Confirm revokes this device with its own auth, then runs the SAME wipe; nothing is owed after a 204', async () => {
+  const h = await unlinkHarness({ deleteStatus: 204 });
+  try {
+    h.service.start();
+    const socket = await h.sockets.next(0, 'watcher socket opened');
+    assert.equal(await h.service.confirmUnlink(), 'unlinked');
+    assert.equal(socket.closed, true, 'the watcher is stopped before the wipe');
+    assert.equal(h.deletes.length, 1, 'exactly one DELETE');
+    assert.deepEqual({ username: h.deletes[0].auth.username, deviceId: h.deletes[0].deviceId }, { username: `${aci}.${h.ctx.deviceId}`, deviceId: h.ctx.deviceId });
+    assert.deepEqual(h.wipes.items, [null], 'the shared wipe port, called once');
+    await assertWipedAndRelinked(h);
+    assert.equal(await readPendingRevocation(h.s.dir), null);
+    assert.equal(await h.service.confirmUnlink(), 'unlinked', 'a second confirm joins the first');
+    assert.equal(h.deletes.length, 1); assert.equal(h.wipes.items.length, 1);
+  } finally { await h.cleanup(); }
+});
+test('AC2: an app stopped DURING the confirmed DELETE finishes the wipe at the next start, before history can be revealed', async () => {
+  const h = await unlinkHarness({ deleteStatus: 'held' });
+  try {
+    h.service.start();
+    await h.sockets.next(0, 'watcher socket opened');
+    void h.service.confirmUnlink();
+    const inFlight = await h.held.next(0, 'DELETE in flight');
+    assert.deepEqual(h.marks, [{ deviceId: h.ctx.deviceId, deletesBefore: 0 }], 'the confirmed unlink was made durable BEFORE the DELETE');
+    assert.equal(inFlight.deviceId, h.ctx.deviceId);
+    assert.deepEqual(JSON.parse(await readFile(join(h.s.dir, wipeMarkerFile), 'utf8')), { format: wipeMarkerFormat, deviceId: h.ctx.deviceId });
+    assert.deepEqual(h.steps, [], 'nothing deleted yet: the store is intact while the server is being told');
+    // The quit / crash / power loss: the DELETE never answers and the wipe never runs. Only the disk survives.
+    h.s.store.close();
+    const before = await openDeviceStore(h.s.dir, h.s.secret.store);
+    assert.equal(before.ok, true); assert.equal(readLinkedDevice(before.store, linkNative).state, 'ready-for-initial-sync', 'history WOULD be readable');
+    before.store.close();
+    // Restart: main.ts awaits this before it opens the store or shows a window.
+    assert.equal(await completeWipeAtStartup(h.s.dir), true, 'startup found the confirmed unlink');
+    assert.equal(await exists(join(h.s.dir, wipeMarkerFile)), false);
+    assert.deepEqual(await readPendingRevocation(h.s.dir), { deviceId: h.ctx.deviceId }, 'the DELETE outcome is unknown, so the revocation is owed');
+    assert.deepEqual(Object.keys(JSON.parse(await readFile(join(h.s.dir, pendingRevocationFile), 'utf8'))), ['format', 'deviceId']);
+    const after = await openDeviceStore(h.s.dir, h.s.secret.store);
+    assert.equal(after.ok, true); assert.equal(readLinkedDevice(after.store, linkNative).state, 'unlinked', 'no linked identity or history after restart');
+    after.store.close();
+    assert.deepEqual(await scanForSecrets(h.s.dir, secretsOf(h)), [], 'no credential, key or account id remains on disk');
+  } finally { await h.cleanup(); }
+});
+test('AC2: a held DELETE answered 204 completes the same wipe, and the durable marker leaves nothing owed', async () => {
+  const h = await unlinkHarness({ deleteStatus: 'held' });
+  try {
+    const confirming = h.service.confirmUnlink();
+    (await h.held.next(0, 'DELETE in flight')).answer(204);
+    assert.equal(await confirming, 'unlinked');
+    assert.deepEqual(h.wipes.items, [null]);
+    await assertWipedAndRelinked(h);
+    assert.equal(await readPendingRevocation(h.s.dir), null, 'the server confirmed: nothing owed');
+  } finally { await h.cleanup(); }
+});
+for (const [label, deleteStatus] of [['network-unavailable', 'network'], ['server error', 500], ['rate limited', 429]]) {
+  test(`AC3: a ${label} unlink still wipes, never keeps credentials, and records only {format, deviceId}`, async () => {
+    const h = await unlinkHarness({ deleteStatus });
+    try {
+      assert.equal(await h.service.confirmUnlink(), 'unlinked');
+      assert.deepEqual(h.wipes.items, [h.ctx.deviceId], 'the remaining remote revocation is handed to the wipe');
+      await assertWipedAndRelinked(h);
+      const raw = await readFile(join(h.s.dir, pendingRevocationFile), 'utf8');
+      assert.deepEqual(Object.keys(JSON.parse(raw)), ['format', 'deviceId']);
+      assert.deepEqual(JSON.parse(raw), { format: 'msgr-pending-revocation/1', deviceId: h.ctx.deviceId });
+      assert.deepEqual(await readPendingRevocation(h.s.dir), { deviceId: h.ctx.deviceId });
+      assert.deepEqual(await scanForSecrets(h.s.dir, [...secretsOf(h), 'Messenger Desktop']), [], 'no plaintext credential, key, account id or name');
+      // Credentials were not restored: the store reopened from disk has no linked device.
+      const reopened = await openDeviceStore(h.s.dir, h.s.secret.store);
+      assert.equal(reopened.ok, true); assert.equal(readLinkedDevice(reopened.store, linkNative).state, 'unlinked'); reopened.store.close();
+    } finally { await h.cleanup(); }
+  });
+}
+test('AC3: only 204, 401 (already revoked) and 404 (already gone) clear the remote work', () => {
+  assert.deepEqual([...remoteDoneStatuses], [204, 401, 404]);
+});
+test('the wipe sequence resets every window even when the local wipe fails, and then does not relink', async () => {
+  const steps = [];
+  const run = wipeSequence({ stopLink: () => steps.push('stopLink'), closeStore: async () => { steps.push('closeStore'); },
+    wipeState: async () => { steps.push('wipeState'); throw new Error('disk'); }, resetWindows: () => steps.push('resetWindows'),
+    relink: async () => { steps.push('relink'); } });
+  await assert.rejects(run(null), /disk/);
+  assert.deepEqual(steps, ['stopLink', 'closeStore', 'wipeState', 'resetWindows']);
+});
+test('a failed local wipe is reported, the watcher stays stopped, and the marker finishes it at the next start', async () => {
+  const failing = { writeAtomic: async () => { throw new Error('disk full'); }, rm: async () => undefined };
+  const h = await unlinkHarness({ failWipe: failing });
+  try {
+    assert.equal(await h.service.confirmUnlink(), 'failed');
+    assert.equal(h.service.state(), 'wiped');
+    assert.deepEqual(h.steps, ['stopLink', 'closeStore', 'wipeState', 'resetWindows']);
+  } finally { await h.cleanup(); }
+});
+test('backoff doubles from 1 s to a 60 s ceiling', () => {
+  assert.deepEqual([0, 1, 2, 5, 6, 7, 50].map(backoffMs), [1000, 2000, 4000, 32000, 60000, 60000, 60000]);
+});
+
+// Production ports, with the socket and HTTPS sender replaced at their seams.
+test('ports: only 4403 and 4401 classify as revoked; every other end is network', () => {
+  assert.deepEqual([...revokedCloseCodes], [4403, 4401]);
+  for (const code of [4403, 4401]) assert.equal(classifyClose(code, true).kind, 'revoked');
+  for (const code of [1000, 1001, 1006, 1011, 4409, 4400, 0, undefined, '4403', 4403.5]) assert.equal(classifyClose(code, true).kind, 'network', String(code));
+});
+test('ports: the watch socket dials wss://<host>/v1/websocket with Basic device auth and never reads a frame', async () => {
+  const opened = [];
+  const open = (url, headers) => {
+    const listeners = {};
+    const socket = { url, headers, listeners, closed: 0, addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); }, close() { socket.closed++; } };
+    opened.push(socket); return socket;
+  };
+  const watch = watchSocket('https://chat.example', open);
+  const auth = { username: `${aci}.3`, password: 'p'.repeat(24) };
+  const live = watch(auth);
+  const [socket] = opened;
+  assert.equal(socket.url, 'wss://chat.example/v1/websocket');
+  assert.deepEqual(socket.headers, { authorization: `Basic ${Buffer.from(`${aci}.3:${'p'.repeat(24)}`).toString('base64')}` });
+  assert.ok(!socket.url.includes(auth.password), 'the credential is never in the URL');
+  assert.deepEqual(Object.keys(socket.listeners).sort(), ['close', 'error', 'open'], 'no message listener: frames are never read');
+  socket.listeners.open[0](); socket.listeners.close[0]({ code: 4403 });
+  assert.deepEqual(await live.ended, { kind: 'revoked', code: 4403, opened: true });
+  const second = watch(auth); opened[1].listeners.error[0](); opened[1].listeners.close[0]({ code: 1006 });
+  assert.deepEqual(await second.ended, { kind: 'network', code: 1006, opened: false });
+  const refused = watchSocket('http://chat.example', open)(auth);
+  assert.deepEqual(await refused.ended, { kind: 'network', code: 0, opened: false }); assert.equal(opened.length, 2, 'a non-https origin opens nothing');
+});
+test('ports: the probe reads only the server\'s exact 401 UNAUTHORIZED as revoked', async () => {
+  const body = (value) => new Uint8Array(Buffer.from(JSON.stringify(value)));
+  const answer = (status, b = body({})) => httpsProbe(async (method, path) => { assert.deepEqual([method, path], ['GET', '/v1/devices']); return { status, body: b }; });
+  const auth = { username: `${aci}.3`, password: 'p'.repeat(24) };
+  assert.equal(await answer(403, body({ error: { code: 'NOT_PRIMARY_DEVICE' } }))(auth), 'linked');
+  assert.equal(await answer(401, body({ error: { code: 'UNAUTHORIZED', message: 'invalid credentials' } }))(auth), 'revoked');
+  assert.equal(await answer(401, body({ error: { code: 'PROXY' } }))(auth), 'network');
+  assert.equal(await answer(401, new Uint8Array(Buffer.from('<html>')))(auth), 'network');
+  assert.equal(await answer(502)(auth), 'network');
+  assert.equal(await httpsProbe(async () => { throw new Error('offline'); })(auth), 'network');
+});
+test('ports: DELETE /v1/devices/<this deviceId> only, and a malformed id is refused before any request', async () => {
+  const sent = [];
+  const del = httpsDeleteDevice(async (method, path, auth) => { sent.push([method, path, auth.username]); return { status: 204, body: new Uint8Array() }; });
+  assert.equal(await del({ username: `${aci}.3`, password: 'x'.repeat(16) }, 3), 204);
+  assert.deepEqual(sent, [['DELETE', '/v1/devices/3', `${aci}.3`]]);
+  for (const bad of [1, 0, 2.5, NaN, '3']) await assert.rejects(del({ username: 'u', password: 'p' }, bad), /request refused/);
+  assert.equal(sent.length, 1);
+});

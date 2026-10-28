@@ -1,0 +1,25 @@
+# Blackboard contract record for MSGR-12.9-DESKTOP (proposed copy; the lane's Contracts phase verifies/publishes it).
+# test/architecture-record.test.mjs and test/diagnostics.test.mjs keep the capability list below, the 12.1, 16.15,
+# 16.17 and 12.6 lists and the registry in src/main/security.ts in agreement; test/unlink-capability.test.mjs pins the
+# schemas. The consumed server facts are re-carried from msgr-server (MSGR-7.1/1.7) as notes: no published contract
+# record exists for them yet, so nothing here is a dependsOn entry.
+key: MSGR-12.9-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated; no request
+# fields; no id, credential or key in any response). settings.devices is read-only (this computer only);
+# unlink.confirm is the confirmed "Unlink this computer". No capability can mint a link code or link another device.
+exposedSurface:
+  capabilities:
+    - settings.devices
+    - unlink.confirm
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  wipeMarker: '<userData>/device-store.wipe: exactly {format: msgr-wipe/1} or {format: msgr-wipe/1, deviceId} while the remote revocation may be owed; a confirmed unlink writes it (with deviceId) BEFORE its DELETE is sent, every wipe writes it before deletion and removes it last; completed at startup before the store opens, a carried deviceId becoming the pendingRevocation record'
+  pendingRevocation: '<userData>/pending-revocation.json: exactly {format: msgr-pending-revocation/1, deviceId}; no account id, password, key, name or content'
+
+consumedServerFacts:
+  - 'DELETE /v1/devices/:deviceId with Basic <aci>.<deviceId>:<password>: 204 unlinked (a linked device may unlink itself), 401 UNAUTHORIZED, 403 NOT_PRIMARY_DEVICE for another device, 404 DEVICE_NOT_FOUND'
+  - 'WS /v1/websocket with the same Basic auth header: closed 4403 (device unlinked) after a DELETE, 4401 (account deleted), 4409 (replaced; not a revocation)'
+  - 'GET /v1/devices is primary-only: a linked device with valid credentials gets 403 NOT_PRIMARY_DEVICE, revoked credentials get 401 UNAUTHORIZED'

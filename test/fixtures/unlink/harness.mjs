@@ -1,0 +1,101 @@
+// TEST BUILD ONLY (MSGR-12.9-DESKTOP): drives the PRODUCTION unlink service (dist/main/unlink.js) and the PRODUCTION
+// wipe (dist/main/wipe.js, wipeSequence) over a REAL encrypted store that the PRODUCTION link flow linked with the
+// fixture phone. The server is replaced by controlled fakes: a watch socket the test ends with a chosen close code, a
+// probe and a DELETE port with chosen answers, and a reconnect delay the test releases. Every wait is on the fake's own
+// signal (a socket opened, a delay requested, the service's settled()), bounded and named.
+import { openDeviceStore } from '../../../dist/main/device-store.js';
+import { createLinkFlow } from '../../../dist/main/provisioning.js';
+import { createUnlinkService, wipeSequence } from '../../../dist/main/unlink.js';
+import { recordUnlinkIntent, wipeDeviceState } from '../../../dist/main/wipe.js';
+import { freshStore, linkHarness, phoneEnvelope, spyNative } from '../provisioning/flow.mjs';
+import { controlledPorts, respondWith, serverResponses } from '../provisioning/phone.mjs';
+
+export const entrypoint = 'file:///app/dist/renderer/index.html';
+export const within = (promise, name, ms = 5000) => Promise.race([promise,
+  new Promise((_r, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms).unref())]);
+
+/** A signal queue: push() records an item and wakes the next waiter; next(i) resolves once item i exists. */
+function signals() {
+  const items = [], waiters = [];
+  return {
+    items,
+    push(item) { items.push(item); for (const w of waiters.splice(0)) w(); },
+    next(i, name) {
+      return within(new Promise((resolve) => {
+        const check = () => { if (items.length > i) resolve(items[i]); else waiters.push(check); };
+        check();
+      }), name);
+    },
+  };
+}
+
+/** A real store linked through the production link flow by the fixture phone (ready-for-initial-sync). */
+export async function linkedDevice() {
+  const s = await freshStore();
+  const h = linkHarness({ store: s.store });
+  const shown = await h.flow.newCode();
+  const phone = phoneEnvelope(shown);
+  h.channels[0].deliver(phone.frame);
+  await h.flow.settled();
+  const ctx = h.flow.context();
+  if (ctx.state !== 'ready-for-initial-sync') throw new Error('fixture did not link');
+  return { s, flow: h.flow, ctx, phone };
+}
+
+/**
+ * The whole unlink composition as main.ts wires it, with fakes at the network edge only. `deleteStatus` answers
+ * DELETE /v1/devices/:id (a number, 'network' to reject, or 'held' to keep it in flight until the test answers it
+ * through `held`); `probeAnswer` answers the revocation probe.
+ */
+export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked', windows = 2, failWipe = null } = {}) {
+  const device = await linkedDevice();
+  const { s } = device;
+  let link = device.flow, store = s.store;
+  const sockets = signals(), delays = signals(), wipes = signals(), held = signals(), steps = [];
+  const deletes = [], probes = [], authUse = [], marks = [];
+  const pages = Array.from({ length: windows }, (_, i) => ({ id: i, url: `${entrypoint}#chat-${i}`, loads: [] }));
+  const relinked = signals();
+  const wipe = wipeSequence({
+    stopLink: () => { steps.push('stopLink'); link.stop(); },
+    closeStore: async () => { steps.push('closeStore'); store.close(); },
+    wipeState: async (pending) => { steps.push('wipeState'); await wipeDeviceState(s.dir, pending, failWipe ?? undefined); },
+    resetWindows: () => { steps.push('resetWindows'); for (const page of pages) { page.url = entrypoint; page.loads.push(entrypoint); } },
+    relink: async () => {
+      steps.push('relink');
+      const opened = await openDeviceStore(s.dir, s.secret.store);
+      if (!opened.ok) throw new Error(`fresh store did not open: ${opened.reason}`);
+      store = opened.store;
+      const native = spyNative();
+      const controlled = controlledPorts({ native: native.native, store, respond: respondWith(serverResponses.linked) });
+      link = createLinkFlow(controlled.ports);
+      const status = await link.newCode();
+      relinked.push({ status, controlled, native, flow: link });
+    },
+  });
+  const spied = async (pending) => { wipes.push(pending); await wipe(pending); };
+  const ports = {
+    context: () => link.context(),
+    watch: (auth) => {
+      authUse.push({ port: 'watch', username: auth.username });
+      let finish; const ended = new Promise((resolve) => { finish = resolve; });
+      const socket = { auth, closed: false, ended, end: (kind, code, opened = true) => finish(Object.freeze({ kind, code, opened })),
+        close() { socket.closed = true; finish(Object.freeze({ kind: 'network', code: 1000, opened: true })); } };
+      sockets.push(socket);
+      return socket;
+    },
+    probe: async (auth) => { authUse.push({ port: 'probe', username: auth.username }); probes.push(auth); return probeAnswer; },
+    markUnlink: async (deviceId) => { marks.push({ deviceId, deletesBefore: deletes.length }); await recordUnlinkIntent(s.dir, deviceId, failWipe ?? undefined); },
+    deleteDevice: async (auth, deviceId) => {
+      authUse.push({ port: 'deleteDevice', username: auth.username }); deletes.push({ auth, deviceId });
+      if (deleteStatus === 'network') throw new Error('request failed');
+      // 'held': the DELETE is in flight until the test answers it (or never, to model a quit/crash mid-request).
+      if (deleteStatus === 'held') return new Promise((answer) => { held.push({ deviceId, answer }); });
+      return deleteStatus;
+    },
+    wipe: spied,
+    delay: (ms) => { let release; const p = new Promise((r) => { release = r; }); delays.push({ ms, release }); return p; },
+  };
+  const service = createUnlinkService(ports);
+  return { ...device, service, ports, sockets, delays, wipes, held, steps, deletes, probes, authUse, marks, pages, relinked,
+    store: () => store, link: () => link, cleanup: () => s.cleanup() };
+}

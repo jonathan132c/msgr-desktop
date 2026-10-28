@@ -1,0 +1,27 @@
+// TEST BUILD ONLY (MSGR-12.9-DESKTOP): loads the production Settings > Linked devices script (src/renderer/settings.js,
+// verbatim) in a vm context with a stubbed bridge and DOM. Waits are on the screen's own signal (data-state written),
+// bounded and named.
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+import { within } from './harness.mjs';
+
+export const drain = () => new Promise((r) => setImmediate(r));
+
+export async function loadSettingsUi(answer) {
+  const source = await readFile(new URL('../../../src/renderer/settings.js', import.meta.url), 'utf8');
+  const states = []; let onRender = () => {};
+  const listeners = {}, focused = [];
+  const node = (id, hidden = false) => ({ id, textContent: '', hidden, disabled: false, focus: () => focused.push(id),
+    addEventListener(type, fn) { (listeners[`${id}:${type}`] ??= []).push(fn); } });
+  const dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; if (k === 'state') { states.push(v); onRender(); } return true; } });
+  // The markup's initial attributes: the open button and the dialog start hidden.
+  const nodes = { devices: { ...node('devices'), dataset }, 'devices-name': node('devices-name'), 'devices-status': node('devices-status'),
+    'unlink-open': node('unlink-open', true), 'unlink-dialog': node('unlink-dialog', true), 'unlink-cancel': node('unlink-cancel'),
+    'unlink-confirm': node('unlink-confirm') };
+  const calls = [];
+  const invoke = async (channel, payload) => { calls.push({ channel, payload }); return answer(channel, calls.length); };
+  vm.runInNewContext(source, { window: { msgr: Object.freeze({ invoke }) }, document: { getElementById: (id) => nodes[id] ?? null } });
+  const rendered = (n) => within(new Promise((resolve) => { onRender = () => { if (states.length >= n) resolve(); }; onRender(); }), `settings UI render ${n}`);
+  const fire = (id, type, event = {}) => { for (const fn of listeners[`${id}:${type}`] ?? []) fn(event); };
+  return { nodes, states, calls, focused, rendered, click: (id) => fire(id, 'click'), fire };
+}
