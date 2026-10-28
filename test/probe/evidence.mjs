@@ -26,6 +26,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/release-config.ts', 'src/main/update-boundary.ts', 'src/main/update-manifest.ts', 'src/main/update-ports.ts',
   'src/main/updater.ts', 'src/renderer/update.js', 'test/fixtures/update/make-fixtures.mjs', 'test/fixtures/update/run-case.mjs',
   'scripts/release-config.mjs',
+  // MSGR-16.15-DESKTOP: private diagnostics wiring, its encrypted store, the consent toggle and the probe profile.
+  'src/main/diagnostics.ts', 'src/main/diagnostics-store.ts', 'src/main/diagnostics-crypto.ts', 'src/renderer/diagnostics.js',
+  'test/probe/user-data.mjs',
   // MSGR-12.6-DESKTOP: the link flow, its native adapter, ports, boundary and screen, and the probe's link fixtures.
   'src/main/link-boundary.ts', 'src/main/link-codec.ts', 'src/main/link-native.ts', 'src/main/link-ports.ts', 'src/main/provisioning.ts',
   'src/main/identity-adapter.ts', 'src/main/qr.ts', 'src/renderer/link.css', 'src/renderer/link.js', 'scripts/server-config.mjs',
@@ -67,6 +70,15 @@ export const requiredChecks = Object.freeze([
   'malformed payload fails closed',
   'null payload fails closed',
   'canary: reviewed capability round-trips the exact schema',
+  // MSGR-16.15-DESKTOP private diagnostics, driven through the production toggle in a fresh probe profile.
+  'diagnostics consent defaults to opted out with no crash collection',
+  'diagnostics toggle renders the persisted default (off)',
+  'diagnostics opt-in through the toggle persists to the profile',
+  'diagnostics opt-out through the toggle persists to the profile',
+  'malformed diagnostics consent request fails closed',
+  'diagnostics: opted out, a real renderer crash holding canaries leaves no crash artifact',
+  'diagnostics: persisted consent and crash records are authenticated ciphertext',
+  'diagnostics: opted in, a real renderer crash holding canaries leaves one redacted record, no canary and no minidump',
   // MSGR-16.17-DESKTOP: the production updater and update UI, measured in the production window.
   'production updater is wired and stays unconfigured (no network) without a release trust root',
   'update UI renders the production unconfigured state',

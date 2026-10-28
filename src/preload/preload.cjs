@@ -1,10 +1,11 @@
 'use strict';
-// Sandboxed preload (MSGR-12.1-DESKTOP). Sandboxed preloads cannot be ESM, hence CommonJS. It exposes ONE frozen
+// Sandboxed preload (MSGR-12.1-DESKTOP; diagnostics consent channels MSGR-16.15-DESKTOP). Sandboxed preloads cannot be ESM, hence CommonJS. It exposes ONE frozen
 // function, window.msgr.invoke, over the reviewed capability channels only; the main process re-validates every
 // request (dispatchCapability in src/main/security.ts). test/capabilities.test.mjs pins this list to the registry;
 // update.status and update.install are the signed-update capabilities (MSGR-16.17-DESKTOP); link.status and
 // link.newCode are the device-link screen's (MSGR-12.6-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
-const channels = Object.freeze(['boundary.status', 'update.status', 'update.install', 'link.status', 'link.newCode']);
+const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
+  'update.status', 'update.install', 'link.status', 'link.newCode']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

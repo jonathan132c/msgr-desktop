@@ -1,0 +1,486 @@
+// MSGR-16.15-DESKTOP: private diagnostics. Crash collection is off by default and opt-in, nothing is ever uploaded,
+// consent persists across restarts, and every log line / crash extra is built by the redacting production builders
+// in dist/main/diagnostics.js. Canary fixtures (test/fixtures/diagnostics/canaries.json) are proven PRESENT in each
+// raw input before they are asserted ABSENT from the output, so no absence check can pass vacuously.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inspect } from 'node:util';
+import * as diagnostics from '../dist/main/diagnostics.js';
+import * as rawStore from '../dist/main/diagnostics-store.js';
+import { cipher } from './fixtures/diagnostics/cipher.mjs';
+import { openDiagnosticsCipher, diagnosticsKeyFile } from '../dist/main/diagnostics-crypto.js';
+const store = { ...rawStore,
+  loadConsent: (dir) => rawStore.loadConsent(dir, cipher),
+  saveConsent: (dir, value) => rawStore.saveConsent(dir, value, cipher),
+  appendCrashRecord: (dir, value) => rawStore.appendCrashRecord(dir, value, cipher),
+};
+import { nativeBoundary } from '../dist/main/native-boundary.js';
+import { capabilities, dispatchCapability, validateCapabilityRequest } from '../dist/main/security.js';
+
+const root = new URL('../', import.meta.url);
+const fixturePath = 'test/fixtures/diagnostics/canaries.json';
+const { canaries } = JSON.parse(await readFile(new URL(fixturePath, root), 'utf8'));
+const markers = Object.entries(canaries).flatMap(([kind, c]) => c.markers.map((marker) => ({ kind, marker })));
+/** Every canary marker found in `text` (the matcher every absence assertion uses). */
+const leaks = (text) => markers.filter(({ marker }) => text.includes(marker)).map(({ kind, marker }) => `${kind}:${marker}`);
+const rawText = (value) => {
+  let str; try { str = String(value); } catch { str = ''; }
+  return `${inspect(value, { depth: Infinity, showHidden: true })}\n${str}`;
+};
+const entry = 'file:///app/dist/renderer/index.html';
+const fixedClock = () => new Date('2026-10-25T12:00:00.000Z');
+const tempDir = () => mkdtemp(join(tmpdir(), 'msgr-diagnostics-'));
+
+/** Error shapes that reach the production logging path, each carrying canaries somewhere in its graph. */
+function errorTable() {
+  const { name, content, credential, sdp, ice, attachment } = canaries;
+  const fsError = Object.assign(new Error(`ENOENT: no such file, open '/Users/${name.value}/${attachment.value}'`),
+    { code: 'ENOENT', path: `/Users/${name.value}/${attachment.value}`, syscall: 'open' });
+  const renamed = new Error(content.value); renamed.name = name.value;
+  const badCode = Object.assign(new Error(content.value), { code: credential.value });
+  const hostileString = { toString: () => `${credential.value} ${content.value}` };
+  return [
+    ['plain Error with message content', new Error(`${content.value} from ${name.value}`), { errorName: 'Error', errorCode: null }],
+    ['TypeError carrying a credential', new TypeError(`bad token ${credential.value}`), { errorName: 'TypeError', errorCode: null }],
+    ['fs error naming an attachment path', fsError, { errorName: 'Error', errorCode: 'ENOENT' }],
+    ['Error with an SDP/ICE cause chain', new Error('negotiation failed', { cause: new Error(sdp.value, { cause: new Error(ice.value) }) }),
+      { errorName: 'Error', errorCode: null }],
+    ['AggregateError of call failures', new AggregateError([new Error(ice.value), new RangeError(sdp.value)], `call with ${name.value}`),
+      { errorName: 'AggregateError', errorCode: null }],
+    ['Error whose name is attacker-chosen', renamed, { errorName: 'Error', errorCode: null }],
+    ['Error whose code is not an identifier', badCode, { errorName: 'Error', errorCode: null }],
+    ['thrown non-Error string', `${content.value} ${attachment.value}`, { errorName: 'NonError', errorCode: null }],
+    ['thrown object with a hostile toString', hostileString, { errorName: 'NonError', errorCode: null }],
+    ['thrown payload object', { sdp: sdp.value, ice: ice.value, peer: name.value, code: 'ECONNRESET' }, { errorName: 'NonError', errorCode: null }],
+  ];
+}
+
+test('canary fixtures: every canary marker is present in its own raw value and the fixture covers every private kind', () => {
+  assert.deepEqual(Object.keys(canaries).sort(), ['attachment', 'content', 'credential', 'ice', 'name', 'sdp']);
+  for (const [kind, c] of Object.entries(canaries)) for (const marker of c.markers) assert.ok(c.value.includes(marker), `${kind}:${marker}`);
+});
+test('canary matcher: a deliberately unredacted record is caught (the absence checks are not vacuous)', () => {
+  for (const [label, error] of errorTable()) {
+    assert.notDeepEqual(leaks(rawText(error)), [], `raw input must carry a canary: ${label}`);
+    const naive = JSON.stringify({ event: 'consent.save-failed', detail: rawText(error) });
+    assert.notDeepEqual(leaks(naive), [], `naive record must be caught: ${label}`);
+  }
+});
+
+test('AC2 logs: the redacting logger keeps no canary from any error shape', () => {
+  const lines = [];
+  const log = diagnostics.createDiagnosticLog((line) => lines.push(line), fixedClock);
+  for (const [, error] of errorTable()) log('main.uncaught-exception', error);
+  log(`${canaries.name.value} opened ${canaries.attachment.value}`);
+  assert.equal(lines.length, errorTable().length + 1);
+  for (const line of lines) assert.deepEqual(leaks(line), [], line);
+});
+test('AC2 identifiers only: a record is exactly {ts, event, errorName, errorCode} with the useful identifiers preserved', () => {
+  for (const [label, error, expected] of errorTable()) {
+    const record = diagnostics.redactedRecord('main.uncaught-exception', error, fixedClock());
+    assert.deepEqual(Object.keys(record), ['ts', 'event', 'errorName', 'errorCode'], label);
+    assert.deepEqual(record, { ts: '2026-10-25T12:00:00.000Z', event: 'main.uncaught-exception', ...expected }, label);
+  }
+  assert.deepEqual(diagnostics.redactedRecord('consent.changed', undefined, fixedClock()),
+    { ts: '2026-10-25T12:00:00.000Z', event: 'consent.changed', errorName: null, errorCode: null });
+  assert.equal(diagnostics.redactedRecord(canaries.content.value, undefined, fixedClock()).event, 'unregistered-event');
+  assert.equal(diagnostics.redactedRecord({ toString: () => 'consent.changed' }, undefined, fixedClock()).event, 'unregistered-event');
+});
+test('AC2 identifiers only: the event and error-name allowlists are frozen and carry no private data', () => {
+  assert.equal(Object.isFrozen(diagnostics.diagnosticEvents), true); assert.equal(Object.isFrozen(diagnostics.errorNames), true);
+  for (const id of [...diagnostics.diagnosticEvents, ...diagnostics.errorNames]) {
+    assert.match(id, /^[A-Za-z][A-Za-z0-9.-]*$/); assert.deepEqual(leaks(id), []);
+  }
+  const line = []; diagnostics.createDiagnosticLog((l) => line.push(l), fixedClock)('consent.save-failed', errorTable()[2][1]);
+  assert.deepEqual(JSON.parse(line[0]), { ts: '2026-10-25T12:00:00.000Z', event: 'consent.save-failed', errorName: 'Error', errorCode: 'ENOENT' });
+});
+
+test('AC2 crash payloads: crash extras keep only allowlisted, identifier-shaped build facts', () => {
+  const extra = diagnostics.crashExtra({ appVersion: '0.1.0', platform: 'darwin', arch: 'arm64', userName: canaries.name.value,
+    lastMessage: canaries.content.value, sdp: canaries.sdp.value, attachment: canaries.attachment.value, token: canaries.credential.value });
+  assert.deepEqual(extra, { appVersion: '0.1.0', platform: 'darwin', arch: 'arm64' });
+  for (const [kind, c] of Object.entries(canaries)) {
+    const hostile = diagnostics.crashExtra({ appVersion: c.value, platform: c.value, arch: c.value });
+    assert.deepEqual(hostile, {}, kind);
+  }
+  assert.deepEqual(diagnostics.crashExtra(null), {}); assert.deepEqual(diagnostics.crashExtra('darwin'), {});
+  for (const field of Object.keys(extra)) assert.doesNotMatch(field, /key|secret|seed|prekey|identity|private|password|pin/i);
+});
+test('AC2 crash payloads: a crash record keeps only identifiers and drops every private process detail', () => {
+  const { name, content, credential, sdp, ice, attachment } = canaries;
+  const details = { type: 'Utility', reason: 'crashed', exitCode: 11, name: name.value, serviceName: attachment.value,
+    message: content.value, sdp: sdp.value, ice: ice.value, token: credential.value };
+  const error = errorTable()[2][1];
+  assert.notDeepEqual(leaks(rawText(details)), [], 'the raw details carry canaries');
+  const record = diagnostics.crashRecord('child.gone', details, error, { appVersion: '0.1.0', platform: 'darwin', arch: 'arm64', user: name.value }, fixedClock());
+  assert.deepEqual(record, { ts: '2026-10-25T12:00:00.000Z', event: 'child.gone', errorName: 'Error', errorCode: 'ENOENT',
+    processType: 'Utility', reason: 'crashed', exitCode: 11, extra: { appVersion: '0.1.0', platform: 'darwin', arch: 'arm64' } });
+  assert.deepEqual(leaks(JSON.stringify(record)), []);
+  for (const [kind, c] of Object.entries(canaries)) {
+    const hostile = diagnostics.crashRecord(c.value, { type: c.value, reason: c.value, exitCode: c.value }, c.value, { appVersion: c.value }, fixedClock());
+    assert.deepEqual(hostile, { ts: '2026-10-25T12:00:00.000Z', event: 'unregistered-event', errorName: 'NonError', errorCode: null,
+      processType: null, reason: null, exitCode: null, extra: {} }, kind);
+  }
+  const accessor = Object.defineProperty({}, 'type', { enumerable: true, get: () => 'renderer' });
+  assert.equal(diagnostics.crashRecord('renderer.gone', accessor, undefined, {}).processType, null, 'accessors are never read');
+  for (const exitCode of [1.5, Number.NaN, 2 ** 40, '11']) assert.equal(diagnostics.crashRecord('renderer.gone', { exitCode }, undefined, {}).exitCode, null);
+});
+test('AC1 default off: crash collection runs only for an explicit opt-in; every other consent value fails closed', () => {
+  for (const consent of [undefined, null, {}, { optIn: false }, { optIn: 'true' }, { optIn: 1 }, [true], 'optIn',
+    Object.create({ optIn: true }), Object.defineProperty({}, 'optIn', { get: () => true })]) {
+    assert.equal(diagnostics.crashCollectionSettings(consent, {}), null, inspect(consent));
+  }
+});
+test('AC1 no upload, AC2 no memory dumps: opt-in enables LOCAL redacted records only, never Crashpad minidumps', () => {
+  const extra = { appVersion: '0.1.0', platform: 'darwin', arch: 'arm64' };
+  const settings = diagnostics.crashCollectionSettings({ optIn: true }, extra);
+  assert.deepEqual(settings, { uploadToServer: false, memoryDumps: false, crashReporter: false, extra });
+  assert.equal(Object.hasOwn(settings, 'submitURL'), false); assert.equal(Object.isFrozen(settings), true);
+});
+
+test('AC1 restart: the production store round-trips opt-in and opt-out through a fresh load from disk', async () => {
+  const dir = await tempDir();
+  try {
+    assert.deepEqual(store.loadConsent(dir), { optIn: false }, 'a never-configured profile is opted out');
+    store.saveConsent(dir, { optIn: true });
+    assert.deepEqual(store.loadConsent(dir), { optIn: true });
+    assert.deepEqual(await readdir(dir), [store.consentFileName], 'the atomic write leaves no temp file');
+    store.saveConsent(dir, { optIn: false });
+    assert.deepEqual(store.loadConsent(dir), { optIn: false });
+    const persisted = await readFile(join(dir, store.consentFileName), 'utf8');
+    assert.deepEqual(JSON.parse(cipher.decrypt(persisted)), { schemaVersion: 1, optIn: false }, 'explicit opt-out is recorded, not just absent');
+    assert.deepEqual(leaks(persisted), []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('AC1 restart: a missing, corrupt or off-schema consent file always loads as opted OUT, never in', async () => {
+  for (const text of ['', '{', 'null', '[]', 'true', '{"optIn":true}', '{"schemaVersion":1,"optIn":"true"}', '{"schemaVersion":1,"optIn":1}',
+    '{"schemaVersion":2,"optIn":true}', '{"schemaVersion":1,"optIn":true,"extra":1}', '{"schemaVersion":"1","optIn":true}',
+    '{"__proto__":{"optIn":true},"schemaVersion":1}', '{"schemaVersion":1,"optIn":true', '\u0000\u0001']) {
+    assert.deepEqual(store.parseConsent(text), { optIn: false }, JSON.stringify(text));
+  }
+  assert.deepEqual(store.parseConsent('{"schemaVersion":1,"optIn":true}'), { optIn: true });
+  assert.deepEqual(store.parseConsent(undefined), { optIn: false });
+  const dir = await tempDir();
+  try {
+    await writeFile(join(dir, store.consentFileName), '{"schemaVersion":1,"optIn":tr');
+    assert.deepEqual(store.loadConsent(dir), { optIn: false }, 'truncated file');
+    await rm(join(dir, store.consentFileName)); await mkdir(join(dir, store.consentFileName));
+    assert.deepEqual(store.loadConsent(dir), { optIn: false }, 'unreadable (a directory)');
+    assert.deepEqual(store.loadConsent(join(dir, 'missing', 'profile')), { optIn: false }, 'missing profile dir');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('AC1 restart: serialization accepts only a boolean opt-in', () => {
+  assert.equal(store.serializeConsent({ optIn: true }), '{"schemaVersion":1,"optIn":true}\n');
+  for (const bad of [{ optIn: 'yes' }, {}, null]) assert.throws(() => store.serializeConsent(bad), /invalid consent/);
+});
+
+function diagnosticsTable({ initial = { optIn: false }, save } = {}) {
+  const saved = [], logged = [];
+  const handlers = diagnostics.createDiagnosticsHandlers({ initial,
+    save: save ?? ((consent) => { saved.push(consent); }), log: (event, error) => logged.push(diagnostics.redactedRecord(event, error, fixedClock())) });
+  return { saved, logged, handlers: Object.freeze({ ...nativeBoundary, ...handlers }) };
+}
+const invoke = (handlers, channel, payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+
+test('AC1 relay: diagnostics.setConsent relays the validated optIn to the handler (never a dropped payload)', () => {
+  assert.deepEqual(validateCapabilityRequest('diagnostics.setConsent', { optIn: true }),
+    { ok: true, channel: 'diagnostics.setConsent', request: { optIn: true } });
+  assert.deepEqual(validateCapabilityRequest('diagnostics.setConsent', { optIn: false }).request, { optIn: false });
+});
+test('AC1 production path: opt-in then opt-out through the dispatcher persist and apply to collection at once', async () => {
+  const t = diagnosticsTable();
+  assert.deepEqual(await invoke(t.handlers, 'diagnostics.consent', {}), { schemaVersion: 1, optIn: false, collectingThisSession: false });
+  assert.deepEqual(await invoke(t.handlers, 'diagnostics.setConsent', { optIn: true }), { schemaVersion: 1, optIn: true, collectingThisSession: true });
+  assert.deepEqual(await invoke(t.handlers, 'diagnostics.consent', {}), { schemaVersion: 1, optIn: true, collectingThisSession: true });
+  assert.deepEqual(await invoke(t.handlers, 'diagnostics.setConsent', { optIn: false }), { schemaVersion: 1, optIn: false, collectingThisSession: false });
+  assert.deepEqual(t.saved, [{ optIn: true }, { optIn: false }]);
+  assert.deepEqual(t.logged.map((r) => r.event), ['consent.changed', 'consent.changed']);
+});
+test('AC1 production path: dispatcher + real store survive a simulated restart, and opt-out differs from never-opted on disk', async () => {
+  const dir = await tempDir();
+  try {
+    const first = diagnosticsTable({ initial: store.loadConsent(dir), save: (c) => store.saveConsent(dir, c) });
+    await invoke(first.handlers, 'diagnostics.setConsent', { optIn: true });
+    const relaunch = store.loadConsent(dir);
+    assert.deepEqual(relaunch, { optIn: true });
+    assert.notEqual(diagnostics.crashCollectionSettings(relaunch, {}), null, 'the next launch collects');
+    const second = diagnosticsTable({ initial: relaunch, save: (c) => store.saveConsent(dir, c) });
+    assert.deepEqual(await invoke(second.handlers, 'diagnostics.setConsent', { optIn: false }),
+      { schemaVersion: 1, optIn: false, collectingThisSession: false });
+    assert.equal(diagnostics.crashCollectionSettings(store.loadConsent(dir), {}), null, 'the launch after opt-out does not collect');
+    assert.deepEqual(await readdir(dir), [store.consentFileName]);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('AC1 + AC2 failures: a store failure is logged redacted and refused to the renderer with no detail', async () => {
+  const [, fsError] = errorTable()[2];
+  const t = diagnosticsTable({ save: () => { throw fsError; } });
+  await assert.rejects(invoke(t.handlers, 'diagnostics.setConsent', { optIn: true }), (error) => {
+    assert.equal(error.message, 'capability refused'); assert.deepEqual(leaks(rawText(error)), []); return true;
+  });
+  assert.deepEqual(t.logged, [{ ts: '2026-10-25T12:00:00.000Z', event: 'consent.save-failed', errorName: 'Error', errorCode: 'ENOENT' }]);
+  assert.deepEqual(await invoke(t.handlers, 'diagnostics.consent', {}), { schemaVersion: 1, optIn: false, collectingThisSession: false },
+    'a failed save never claims the new state');
+});
+test('AC2 across errors: any throwing handler reaches the renderer only as the generic refusal', async () => {
+  for (const [label, error] of errorTable()) {
+    const handlers = { ...diagnosticsTable().handlers, 'boundary.status': () => { throw error; } };
+    await assert.rejects(invoke(handlers, 'boundary.status', {}), (refused) => {
+      assert.equal(refused.message, 'capability refused', label); assert.deepEqual(leaks(rawText(refused)), [], label); return true;
+    });
+  }
+});
+test('AC1 hostile requests: malformed diagnostics payloads fail closed and never reach the store', async () => {
+  const t = diagnosticsTable();
+  for (const payload of [{ optIn: 'yes' }, { optIn: 1 }, {}, { optIn: true, upload: true }, null, [true],
+    JSON.parse('{"__proto__":{"optIn":true}}'), Object.create({ optIn: true })]) {
+    await assert.rejects(invoke(t.handlers, 'diagnostics.setConsent', payload), /capability refused/, inspect(payload));
+  }
+  const accessor = Object.defineProperty({}, 'optIn', { enumerable: true, get: () => true });
+  await assert.rejects(invoke(t.handlers, 'diagnostics.setConsent', accessor), /capability refused/, 'accessor property');
+  await assert.rejects(invoke(t.handlers, 'diagnostics.consent', { optIn: true }), /capability refused/);
+  assert.deepEqual(t.saved, []);
+});
+
+// Controlled crashes: a real process running the production wiring dies holding every canary; the test waits on that
+// process's own exit (bounded, named) and then scans every artifact it left in its profile directory.
+const crashChild = fileURLToPath(new URL('test/fixtures/diagnostics/crash-child.mjs', root));
+function runCrashChild(profile, mode) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [crashChild, profile, mode], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; }); child.stderr.on('data', (d) => { stderr += d; });
+    const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`timed out waiting for: crash child (${mode}) to exit`)); }, 30000);
+    child.on('error', (error) => { clearTimeout(timer); reject(error); });
+    child.on('close', (code, signal) => { clearTimeout(timer); resolve({ code, signal, stdout, stderr }); });
+  });
+}
+/** Every file the crash left in the profile, as relative path -> text. */
+async function artifacts(dir) {
+  const found = {};
+  for (const e of await readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (e.isFile()) { const path = join(e.parentPath ?? e.path, e.name); found[path.slice(dir.length + 1)] = await readFile(path, 'utf8'); }
+  }
+  return found;
+}
+const crashFile = join(store.crashDirName, store.crashFileName);
+const records = (text) => text.trim().split('\n').map((line) => JSON.parse(line.startsWith('msgr-diagnostics-v1:') ? cipher.decrypt(line) : line));
+const withoutTs = ({ ts, ...rest }) => { assert.match(ts, /^\d{4}-\d\d-\d\dT[\d:.]+Z$/); return rest; };
+const build = { appVersion: '0.1.0', platform: process.platform, arch: process.arch };
+
+test('AC2 controlled crash: opted in, a real crash holding every canary leaves only redacted crash records and logs', async () => {
+  const dir = await tempDir();
+  try {
+    store.saveConsent(dir, { optIn: true });
+    const run = await runCrashChild(dir, 'seeded');
+    assert.equal(run.code, 1, `the uncaught exception exits(1): ${run.stdout}`);
+    assert.deepEqual(JSON.parse(run.stdout), { held: markers.length, collecting: true }, 'every canary was live in memory at the crash');
+    const files = await artifacts(dir);
+    assert.deepEqual(Object.keys(files).sort(), [crashFile, store.consentFileName].sort(), 'no minidump or other artifact exists');
+    for (const [file, text] of Object.entries(files)) assert.deepEqual(leaks(text), [], file);
+    const extra = diagnostics.crashExtra(build);
+    assert.deepEqual(records(files[crashFile]).map(withoutTs), [
+      { event: 'renderer.gone', errorName: null, errorCode: null, processType: 'renderer', reason: 'crashed', exitCode: 11, extra },
+      { event: 'child.gone', errorName: null, errorCode: null, processType: 'Utility', reason: 'oom', exitCode: -1, extra },
+      { event: 'main.unhandled-rejection', errorName: 'TypeError', errorCode: null, processType: 'main', reason: null, exitCode: null, extra },
+      { event: 'main.uncaught-exception', errorName: 'Error', errorCode: 'ENOENT', processType: 'main', reason: null, exitCode: null, extra },
+    ]);
+    assert.deepEqual(leaks(run.stderr), [], 'the crash log lines carry no canary');
+    assert.deepEqual(records(run.stderr).map((r) => r.event), ['main.unhandled-rejection', 'main.uncaught-exception']);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('AC1 controlled crash: default-off and a live opt-out write no crash artifact; a live opt-in collects at once', async () => {
+  for (const [label, seed, mode, collecting] of [['never configured', null, 'seeded', false], ['opted out live', true, 'toggle-off', false],
+    ['opted in live', false, 'toggle-on', true]]) {
+    const dir = await tempDir();
+    try {
+      if (seed !== null) store.saveConsent(dir, { optIn: seed });
+      const run = await runCrashChild(dir, mode);
+      assert.equal(run.code, 1, label); assert.equal(JSON.parse(run.stdout).collecting, collecting, label);
+      const files = await artifacts(dir);
+      assert.deepEqual(Object.keys(files).sort(), (collecting ? [crashFile, store.consentFileName] : seed === null ? [] : [store.consentFileName]).sort(), label);
+      if (collecting) assert.equal(records(files[crashFile]).length, 4, label);
+      for (const text of [...Object.values(files), run.stderr]) assert.deepEqual(leaks(text), [], label);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+});
+test('AC2 crash store: records are single-line, owner-only and bounded so a crash loop cannot grow it without limit', async () => {
+  const dir = await tempDir();
+  try {
+    for (const bad of ['', 'a\nb', 'a\rb']) assert.throws(() => store.appendCrashRecord(dir, bad), /invalid crash record/);
+    const line = JSON.stringify(diagnostics.crashRecord('renderer.gone', { type: 'renderer', reason: 'crashed', exitCode: 1 }, undefined, build));
+    for (let i = 0; i < Math.ceil(store.crashStoreMaxBytes / line.length) + 5; i += 1) store.appendCrashRecord(dir, line);
+    const text = await readFile(join(dir, crashFile), 'utf8');
+    assert.ok(Buffer.byteLength(text) <= store.crashStoreMaxBytes); assert.ok(records(text).length > 1);
+    if (process.platform !== 'win32') {
+      assert.equal((await stat(join(dir, crashFile))).mode & 0o077, 0); assert.equal((await stat(join(dir, store.crashDirName))).mode & 0o077, 0);
+    }
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+// Absence scan over the production main process: no network or analytics path exists, so with default settings
+// there is nothing that COULD send an analytics/crash request (not merely a request that happens to fail).
+const networkPatterns = [/\bnet\.(request|fetch)\b/, /\bfetch\s*\(/, /\bhttps?\.(request|get)\b/, /from ['"](node:)?https?['"]/,
+  /\bsubmitURL\b/, /uploadToServer\s*:\s*true/, /setUploadToServer/, /import[^;]*\b(analytics|telemetry|sentry|segment|mixpanel)\b/i];
+const networkHits = (text) => networkPatterns.filter((p) => p.test(text)).map(String);
+test('AC1 no request: the scan catches a planted network or upload call (not vacuous)', () => {
+  for (const planted of ["net.request('https://x')", "await fetch('https://x')", "https.request(opts)", "import https from 'node:https'",
+    "crashReporter.start({ submitURL: 'https://x', uploadToServer: true })", "import { init } from 'analytics'"]) {
+    assert.notDeepEqual(networkHits(planted), [], planted);
+  }
+});
+// The one reviewed network path is MSGR-16.17-DESKTOP's signed-update boundary: a main-process https GET of the
+// operator-configured update feed and artifact only (an unconfigured build, the default, never touches the network:
+// test/release-config.test.mjs). It is pinned to exactly its known hits, so any other network, upload or analytics
+// call anywhere in the main process still fails, and no diagnostics module may reach it.
+const updateNetwork = Object.freeze({ updater: [String(networkPatterns[1])], 'update-ports': [String(networkPatterns[3])] });
+test('AC1 no request: the compiled main process and its sources contain no network, upload or analytics call', async () => {
+  const files = [];
+  for (const [dir, ext] of [['src/main/', '.ts'], ['dist/main/', '.js']]) {
+    for (const name of await readdir(new URL(dir, root))) if (name.endsWith(ext)) files.push(dir + name);
+  }
+  assert.ok(files.includes('dist/main/diagnostics.js') && files.includes('src/main/main.ts'), 'the scan saw the production files');
+  for (const file of files) {
+    const module = file.replace(/^.*\//, '').replace(/\.(ts|js)$/, '');
+    assert.deepEqual(networkHits(await readFile(new URL(file, root), 'utf8')), updateNetwork[module] ?? [], file);
+  }
+  for (const file of ['src/main/diagnostics.ts', 'src/main/diagnostics-store.ts', 'src/main/diagnostics-crypto.ts']) {
+    assert.doesNotMatch(await readFile(new URL(file, root), 'utf8'), /update-ports|updater|update-boundary/, `${file} never reaches the update network path`);
+  }
+});
+// Crashpad minidumps are memory snapshots no builder can scrub, so the production main process never starts them.
+const dumpPatterns = [/\bcrashReporter\s*\./, /import\s*\{[^}]*\bcrashReporter\b[^}]*\}\s*from\s*['"]electron['"]/, /\bminidump\b.*\bstart/i];
+const dumpHits = (text) => dumpPatterns.filter((p) => p.test(text)).map(String);
+test('AC2 no memory dumps: the scan catches a planted crashReporter start, and the main process contains none', async () => {
+  for (const planted of ['crashReporter.start({ uploadToServer: false })', "import { app, crashReporter } from 'electron';"]) {
+    assert.notDeepEqual(dumpHits(planted), [], planted);
+  }
+  for (const file of ['src/main/main.ts', 'src/main/diagnostics.ts', 'dist/main/main.js', 'dist/main/diagnostics.js']) {
+    assert.deepEqual(dumpHits(await readFile(new URL(file, root), 'utf8')), [], file);
+  }
+});
+
+test('UI: the renderer toggle uses only the reviewed bridge channels and loads as a bundled script under the CSP', async () => {
+  const script = await readFile(new URL('src/renderer/diagnostics.js', root), 'utf8');
+  const used = [...script.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...new Set(used)], ['diagnostics.consent', 'diagnostics.setConsent']);
+  assert.doesNotMatch(script, /\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|innerHTML|outerHTML|eval|Function|import)\b/);
+  const html = await readFile(new URL('src/renderer/index.html', root), 'utf8');
+  assert.match(html, /<script src="\.\/diagnostics\.js"><\/script>/);
+  // The bundled scripts are exactly this toggle and the MSGR-16.17-DESKTOP update UI, both external.
+  assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
+    ['<script src="./diagnostics.js">', '<script src="./update.js" defer>'], 'exactly the two bundled scripts, both external');
+  assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
+  const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
+    assert.ok(csp.split('; ').includes(directive), directive);
+  }
+  assert.doesNotMatch(csp, /unsafe|https?:|\*|data:|blob:/);
+});
+
+const contract = await readFile(new URL('contracts/msgr-16-15-desktop.yaml', root), 'utf8');
+const listed = (name, indent = '    ') => [...(contract.match(new RegExp(`^${indent}${name}:\\n((?:${indent}- .*\\n)+)`, 'm'))?.[1] ?? '')
+  .matchAll(/- (\S+)/g)].map((m) => m[1]);
+test('contract: the record states the exact log-record and crash-extra fields the production builders emit', () => {
+  assert.deepEqual(listed('logRecordFields', '  '), Object.keys(diagnostics.redactedRecord('consent.changed')));
+  assert.deepEqual(listed('crashExtraFields', '  '), Object.keys(diagnostics.crashExtra({ appVersion: '1.2.3', platform: 'linux', arch: 'x64' })));
+  assert.deepEqual(listed('crashRecordFields', '  '), Object.keys(diagnostics.crashRecord('renderer.gone', {}, undefined, {})));
+  for (const flag of ['uploadToServer: false', 'memoryDumps: false', 'crashReporter: false']) assert.match(contract, new RegExp(`^  ${flag}$`, 'm'));
+  assert.deepEqual(Object.keys(diagnostics.crashCollectionSettings({ optIn: true }, {})), ['uploadToServer', 'memoryDumps', 'crashReporter', 'extra']);
+});
+test('contract: the record lists the diagnostics capabilities, which with MSGR-12.1 and MSGR-16.17 cover the whole registry', async () => {
+  assert.match(contract, /^key: MSGR-16\.15-DESKTOP$/m);
+  assert.deepEqual(listed('capabilities'), ['diagnostics.consent', 'diagnostics.setConsent']);
+  assert.match(contract, /registrationApi: false\n/); assert.match(contract, /recoveryKeyApi: false\n/);
+  assert.deepEqual(listed('fields'), Object.keys(capabilities['diagnostics.consent'].response));
+  const base = await readFile(new URL('contracts/msgr-12-1-desktop.yaml', root), 'utf8');
+  const baseList = [...base.match(/^  exposedSurface:\n    capabilities:\n((?:    - .*\n)+)/m)[1].matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const update = await readFile(new URL('contracts/msgr-16-17-desktop.yaml', root), 'utf8');
+  const updateList = [...(update.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList], Object.keys(capabilities));
+  assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
+});
+test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {
+  const digest = createHash('sha256').update(await readFile(new URL(fixturePath, root))).digest('hex');
+  assert.match(contract, new RegExp(`path: ${fixturePath.replaceAll('.', '\\.')}\\n\\s+sha256: ${digest}\\n`));
+  assert.deepEqual(leaks(contract), []);
+});
+
+
+test('encrypted diagnostics: ciphertext round-trips across restart, plaintext and tampering fail closed', async () => {
+  const dir = await tempDir();
+  const provider = {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (text) => Buffer.from(cipher.encrypt(text)),
+    decryptStringAsync: async (bytes) => ({ result: cipher.decrypt(bytes.toString()) }),
+  };
+  try {
+    const first = await openDiagnosticsCipher(dir, provider, 'darwin');
+    rawStore.saveConsent(dir, { optIn: true }, first);
+    rawStore.appendCrashRecord(dir, '{"event":"renderer.gone"}', first);
+    const bytes = await readFile(join(dir, store.consentFileName), 'utf8');
+    assert.ok(!bytes.includes('optIn') && !bytes.includes('true'), 'no plaintext preference');
+    const crash = await readFile(join(dir, crashFile), 'utf8');
+    assert.ok(!crash.includes('renderer.gone'), 'no plaintext crash record');
+    const next = await openDiagnosticsCipher(dir, provider, 'darwin');
+    assert.deepEqual(rawStore.loadConsent(dir, next), { optIn: true });
+    assert.equal(next.decrypt(crash), '{"event":"renderer.gone"}');
+    await writeFile(join(dir, store.consentFileName), '{"schemaVersion":1,"optIn":true}');
+    assert.deepEqual(rawStore.loadConsent(dir, next), { optIn: false }, 'plaintext cannot opt in');
+    const tampered = bytes.slice(0, -8) + 'AAAAAAAA';
+    await writeFile(join(dir, store.consentFileName), tampered);
+    assert.deepEqual(rawStore.loadConsent(dir, next), { optIn: false }, 'authentication required');
+    assert.ok(!(await readFile(join(dir, diagnosticsKeyFile), 'utf8')).includes('optIn'));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('encrypted diagnostics: absent OS store and Linux plaintext backends create no fallback', async () => {
+  for (const backend of ['basic_text', 'unknown']) {
+    const dir = await tempDir();
+    try {
+      const provider = { isAsyncEncryptionAvailable: async () => true,
+        getSelectedStorageBackend: () => backend,
+        encryptStringAsync: async () => { throw new Error('must not wrap'); },
+        decryptStringAsync: async () => { throw new Error('must not unwrap'); } };
+      await assert.rejects(openDiagnosticsCipher(dir, provider, 'linux'), /unavailable/);
+      await assert.rejects(openDiagnosticsCipher(dir, { ...provider,
+        isAsyncEncryptionAvailable: async () => false }, 'darwin'), /unavailable/);
+      assert.deepEqual(await readdir(dir), []);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+});
+
+
+test('legacy diagnostics migrate atomically; plaintext consent cannot opt in and plaintext appends refuse', async () => {
+  const dir = await tempDir();
+  try {
+    await writeFile(join(dir, store.consentFileName), '{"schemaVersion":1,"optIn":true}');
+    await mkdir(join(dir, store.crashDirName));
+    const legacy = '{"event":"renderer.gone"}';
+    await writeFile(join(dir, crashFile), legacy + '\n');
+    assert.throws(() => rawStore.appendCrashRecord(dir, legacy, cipher), /unencrypted/);
+    rawStore.migrateDiagnostics(dir, cipher);
+    assert.deepEqual(store.loadConsent(dir), { optIn: false });
+    const consentBytes = await readFile(join(dir, store.consentFileName), 'utf8');
+    const crashBytes = await readFile(join(dir, crashFile), 'utf8');
+    assert.ok(!consentBytes.includes('optIn') && !crashBytes.includes('renderer.gone'));
+    assert.equal(cipher.decrypt(crashBytes), legacy);
+    rawStore.appendCrashRecord(dir, legacy, cipher);
+    assert.equal(records(await readFile(join(dir, crashFile), 'utf8')).length, 2);
+    assert.deepEqual((await readdir(dir, { recursive: true })).filter((n) => n.endsWith('.tmp')), []);
+    const malformed = Buffer.concat([Buffer.from('{\"event\":\"PRIVATE-LEGACY-MARKER'), Buffer.from([255, 254]), Buffer.from('\"}')]);
+    await writeFile(join(dir, crashFile), malformed);
+    assert.throws(() => rawStore.migrateDiagnostics(dir, cipher));
+    assert.throws(() => rawStore.appendCrashRecord(dir, legacy, cipher));
+    const quarantine = await readFile(join(dir, store.crashDirName, rawStore.quarantineFileName), 'utf8');
+    assert.deepEqual(Buffer.from(cipher.decrypt(quarantine), 'base64'), malformed);
+    assert.ok(!JSON.stringify(await artifacts(dir)).includes('PRIVATE-LEGACY-MARKER'));
+    await assert.rejects(readFile(join(dir, crashFile)), { code: 'ENOENT' });
+    assert.deepEqual(store.loadConsent(dir), { optIn: false });
+    assert.throws(() => rawStore.migrateDiagnostics(dir, cipher), /recovery required/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

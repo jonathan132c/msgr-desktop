@@ -12,7 +12,10 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-// The production main process, evaluated first (enableSandbox before ready). It exports its production updater
+// A fresh throwaway userData profile, set before the production main process evaluates (MSGR-16.15-DESKTOP), so the
+// probe's diagnostics consent, crash records and fixture device never land in (or read from) a real profile.
+import { probeProfile } from './user-data.mjs';
+// The production main process, evaluated next (enableSandbox before ready). It exports its production updater
 // and the capability-serving function so the update probes drive the real IPC path with fixture-backed updaters,
 // and the encrypted device store opener the store phase drives.
 import { deviceStore, linkFlow, release, server, serveCapabilities, updater } from '../../dist/main/main.js';
@@ -24,6 +27,7 @@ import { freshStore, linkHarness, phoneEnvelope } from '../fixtures/provisioning
 import { respondWith, serverResponses } from '../fixtures/provisioning/phone.mjs';
 import * as deviceStoreModule from '../../dist/main/device-store.js';
 import * as secretStoreModule from '../../dist/main/secret-store.js';
+import { openDiagnosticsCipher } from '../../dist/main/diagnostics-crypto.js';
 import { windowPreferences } from '../../dist/main/security.js';
 import { nativeBoundary } from '../../dist/main/native-boundary.js';
 import { updateBoundary } from '../../dist/main/update-boundary.js';
@@ -36,10 +40,9 @@ import { launchDigest, redact, reportName, reportsDir, ticket } from './evidence
 
 // The production window and device store open inside app.whenReady(), which settles after this module body runs.
 const created = new Promise((resolve) => app.once('browser-window-created', (_event, win) => resolve(win)));
-// MSGR-12.4-DESKTOP: a throwaway userData so the probe's fixture device never lands in a real profile. Set before
-// ready, so main.ts's production open (app.getPath('userData')) uses it.
-const userData = mkdtempSync(join(tmpdir(), 'msgr-probe-userdata-'));
-app.setPath('userData', userData);
+// MSGR-12.4-DESKTOP: the throwaway userData (probeProfile, set before main.js evaluated) so the probe's fixture
+// device never lands in a real profile; main.ts's production open (app.getPath('userData')) uses it.
+const userData = probeProfile;
 
 const report = { ticket, platform: process.platform, arch: process.arch, osVersion: process.getSystemVersion(),
   electron: process.versions.electron, sourceDigest: null, startedAt: new Date().toISOString(), checks: [] };
@@ -126,6 +129,92 @@ async function probe() {
   }
   const status = await run(settle("window.msgr.invoke('boundary.status', {})"), 'invoke boundary.status');
   check('canary: reviewed capability round-trips the exact schema', status === 'resolved:{"schemaVersion":1,"boundary":"native-stub"}', status);
+
+  // Private diagnostics (MSGR-16.15-DESKTOP), driven through the production toggle, preload, dispatcher and store.
+  const consent = await run(settle("window.msgr.invoke('diagnostics.consent', {})"), 'invoke diagnostics.consent');
+  check('diagnostics consent defaults to opted out with no crash collection',
+    consent === 'resolved:{"schemaVersion":1,"optIn":false,"collectingThisSession":false}', consent);
+  // Wait on the toggle's own signal: enabled AND showing `text` (a MutationObserver, bounded by run()'s timeout).
+  const toggleSettles = (text, click) => `new Promise((ok) => { const b = document.getElementById('diagnostics-opt-in');
+    const s = document.getElementById('diagnostics-status'); const done = () => !b.disabled && s.textContent === ${JSON.stringify(text)};
+    const report = () => ok({ checked: b.checked, status: s.textContent });
+    const watch = new MutationObserver(() => { if (done()) { watch.disconnect(); report(); } });
+    watch.observe(b, { attributes: true }); watch.observe(s, { childList: true, characterData: true, subtree: true });
+    ${click ? 'b.click();' : 'if (done()) { watch.disconnect(); report(); }'} })`;
+  const shown = await run(toggleSettles('Crash reports are off.', false), 'diagnostics toggle shows the persisted state');
+  check('diagnostics toggle renders the persisted default (off)', shown.checked === false, shown);
+  const cipher = await openDiagnosticsCipher(probeProfile, safeStorage);
+  const persisted = () => readFile(join(probeProfile, 'diagnostics-consent.json'), 'utf8').then((text) => cipher.decrypt(text).trim(), (e) => `missing:${e?.code}`);
+  const optedIn = await run(toggleSettles('Crash reports are collected on this device only.', true), 'toggle opt-in');
+  const afterIn = await persisted();
+  check('diagnostics opt-in through the toggle persists to the profile',
+    optedIn.checked === true && afterIn === '{"schemaVersion":1,"optIn":true}', { toggle: optedIn, persisted: afterIn });
+  const optedOut = await run(toggleSettles('Crash reports are off.', true), 'toggle opt-out');
+  const afterOut = await persisted();
+  check('diagnostics opt-out through the toggle persists to the profile',
+    optedOut.checked === false && afterOut === '{"schemaVersion":1,"optIn":false}', { toggle: optedOut, persisted: afterOut });
+  const hostile = await run(settle("window.msgr.invoke('diagnostics.setConsent', { optIn: 'yes' })"), 'invoke malformed setConsent');
+  check('malformed diagnostics consent request fails closed', hostile.startsWith('rejected:') && await persisted() === afterOut, hostile);
+
+  // Real renderer crashes holding every canary in renderer memory: opted out, then opted in through the toggle.
+  // Each wait is on the crash's own signal (render-process-gone, which the production handler sees first).
+  const { canaries } = JSON.parse(await readFile(new URL('../fixtures/diagnostics/canaries.json', import.meta.url), 'utf8'));
+  const markers = Object.values(canaries).flatMap((c) => c.markers);
+  const dumpsDir = app.getPath('crashDumps');
+  // Every file in the profile (Chromium's own included) is scanned for canaries; the crash artifacts named are the
+  // diagnostics store and any crash dump Crashpad could write (*.dmp, or a report in its new/pending/completed queues).
+  const crashArtifact = /^diagnostics-consent\.json$|^diagnostics-key\.bin$|^crash-reports\/|\.dmp$|(?:^|\/)(?:new|pending|completed|reports)\//i;
+  const scan = async () => {
+    const files = {};
+    const bases = [[probeProfile, ''], ...(dumpsDir.startsWith(probeProfile) ? [] : [[dumpsDir, 'crashDumps/']])];
+    for (const [base, prefix] of bases) {
+      const entries = await readdir(base, { recursive: true, withFileTypes: true }).catch(() => []);
+      for (const e of entries) {
+        if (!e.isFile()) continue;
+        const path = join(e.parentPath ?? e.path, e.name);
+        files[prefix + path.slice(base.length + 1).split('\\').join('/')] = await readFile(path, 'latin1').catch(() => '');
+      }
+    }
+    const all = Object.keys(files).sort();
+    return { names: all.filter((n) => crashArtifact.test(n)), scanned: all.length,
+      leaks: all.flatMap((n) => markers.filter((m) => files[n].includes(m)).map((m) => `${n}:${m}`)), files };
+  };
+  const crashHolding = async (label) => {
+    const held = await run(`(() => { window.__privateCanaries = ${JSON.stringify(canaries)};
+      return Object.values(window.__privateCanaries).flatMap((c) => c.markers).filter((m) => JSON.stringify(window.__privateCanaries).includes(m)).length; })()`,
+    `${label}: canaries in renderer memory`);
+    const gone = within(new Promise((r) => wc.once('render-process-gone', (_event, details) => r(details.reason))), 20000, `${label}: render-process-gone`);
+    wc.forcefullyCrashRenderer();
+    const reason = await gone;
+    const reloaded = within(new Promise((r) => wc.once('did-finish-load', r)), 20000, `${label}: reload after crash`);
+    wc.reload(); await reloaded;
+    return { held, reason };
+  };
+  const offCrash = await crashHolding('opted-out crash');
+  const off = await scan();
+  check('diagnostics: opted out, a real renderer crash holding canaries leaves no crash artifact',
+    offCrash.held === markers.length && JSON.stringify(off.names) === JSON.stringify(['diagnostics-consent.json', 'diagnostics-key.bin']) && off.leaks.length === 0,
+    { held: offCrash.held, reason: offCrash.reason, artifacts: off.names, scanned: off.scanned, leaks: off.leaks });
+  await run(toggleSettles('Crash reports are off.', false), 'toggle renders after the crash reload');
+  const reIn = await run(toggleSettles('Crash reports are collected on this device only.', true), 'toggle opt-in before crash');
+  const onCrash = await crashHolding('opted-in crash');
+  const on = await scan();
+  const crashLines = (on.files['crash-reports/crashes.jsonl'] ?? '').trim().split('\n').filter(Boolean).map((l) => JSON.parse(cipher.decrypt(l)));
+  const fields = crashLines.map((r) => Object.keys(r).join(','));
+  check('diagnostics: persisted consent and crash records are authenticated ciphertext',
+    on.files['diagnostics-consent.json'].startsWith('msgr-diagnostics-v1:')
+    && on.files['crash-reports/crashes.jsonl'].startsWith('msgr-diagnostics-v1:')
+    && !on.files['diagnostics-consent.json'].includes('optIn')
+    && !on.files['crash-reports/crashes.jsonl'].includes('renderer.gone'),
+    { consentEncrypted: true, crashEncrypted: true });
+  check('diagnostics: opted in, a real renderer crash holding canaries leaves one redacted record, no canary and no minidump',
+    reIn.checked === true && onCrash.held === markers.length && on.leaks.length === 0
+    && JSON.stringify(on.names) === JSON.stringify(['crash-reports/crashes.jsonl', 'diagnostics-consent.json', 'diagnostics-key.bin'])
+    && crashLines.length === 1 && crashLines[0].event === 'renderer.gone' && crashLines[0].processType === 'renderer'
+    && fields[0] === 'ts,event,errorName,errorCode,processType,reason,exitCode,extra',
+    { held: onCrash.held, reason: onCrash.reason, artifacts: on.names, scanned: on.scanned, leaks: on.leaks,
+      record: crashLines.map(({ ts, ...rest }) => rest) });
+
   await probeUpdates(wc, run, globalsOf, baseGlobals);
 }
 
@@ -338,6 +427,7 @@ async function main() {
   await mkdir(reportsDir, { recursive: true });
   const out = new URL(reportName(process.platform, process.arch), reportsDir);
   await writeFile(out, redact(JSON.stringify(report, null, 2) + '\n'));
+  await rm(probeProfile, { recursive: true, force: true }).catch(() => {});
   for (const c of report.checks) console.log(`${c.pass ? 'ok' : 'FAIL'} - ${c.name}`);
   console.log(`probe ${report.result}: ${report.checks.filter((c) => c.pass).length}/${report.checks.length} -> ${out.pathname}`);
   app.exit(failed ? 1 : 0);
