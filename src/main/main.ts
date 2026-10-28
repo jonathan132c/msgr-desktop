@@ -116,8 +116,9 @@ function openWindow(): void {
 }
 void app.whenReady().then(async () => {
   const profileDir = app.getPath('userData');
-  // MSGR-12.9-DESKTOP: an interrupted wipe is finished BEFORE the store opens or any window shows, so no history is
-  // ever revealed after it. If it cannot finish, the store stays closed (linking failed/store), never half-open.
+  // MSGR-12.9-DESKTOP: an interrupted wipe whose marker landed is finished BEFORE the store opens or any window shows,
+  // so it reveals no history. If it cannot finish, the store stays closed (linking failed/store), never half-open. No
+  // marker means nothing to finish (wipe.ts: key.wrapped goes first, so such a store is unopenable).
   const wipeFinished = await completeWipeAtStartup(profileDir).then(() => true, () => false);
   let cipher: DiagnosticsCipher;
   try {

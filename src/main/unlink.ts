@@ -12,7 +12,8 @@ import type { PendingRevocation } from './wipe.js';
  *     and never wipes. Only a socket that stayed open for stableOpenMs resets that backoff, so a server that closes each
  *     socket right after it opens (4409 replaced, 1011/1013) cannot hold the watcher in a 1 s reconnect loop.
  *   - Unlink this computer, confirmed: the confirmed unlink is first made durable (the wipe marker, carrying this
- *     device id, so a quit, crash or power loss during the DELETE still finishes the wipe at the next start), then
+ *     device id, so when that write landed a quit, crash or power loss during the DELETE still finishes the wipe at the
+ *     next start; a marker that could not be written covers nothing, and the wipe then relies on key.wrapped going first), then
  *     DELETE /v1/devices/<this deviceId> with this device's auth, then the wipe whatever the outcome. When the server did not confirm (network failure, 5xx, ...), the wipe records the remaining
  *     remote revocation as this device id only; the credentials are never kept or written back. Over an UNREADABLE
  *     store no id or credential can be read, so nothing is sent and the wipe records the revocation as owed for an
@@ -116,8 +117,10 @@ export function createUnlinkService(ports: UnlinkPorts): UnlinkService {
       let pending: PendingRevocation = current.state === 'unreadable' ? 'unknown' : null;
       if (ctx) {
         pending = ctx.deviceId;
-        // Durable BEFORE the network: if the app stops during the DELETE, startup finds the marker and finishes the
-        // wipe (recording the revocation as owed). A failed write is not fatal: the wipe below writes the marker again.
+        // Durable BEFORE the network: if this marker landed and the app stops during the DELETE, startup finds it and
+        // finishes the wipe (recording the revocation as owed). A failed write is not fatal, but then a stop during the
+        // DELETE leaves no marker and nothing is finished at the next start; the wipe below tries the marker again and
+        // deletes key.wrapped first either way.
         await ports.markUnlink(ctx.deviceId).catch(() => undefined);
         try {
           const status = await ports.deleteDevice(ctx.deviceAuth(), ctx.deviceId);
@@ -144,7 +147,8 @@ export interface WipeSteps {
 }
 /**
  * The wipe port: stop linking, close the store, wipe, reset every window, relink. The windows are reset even when the
- * wipe itself failed (a marker that landed then finishes it at the next start), so no window keeps showing account state.
+ * wipe itself failed (a marker that landed then finishes it at the next start; with no marker nothing does), so no
+ * window keeps showing account state.
  */
 export function wipeSequence(steps: WipeSteps): (pendingDeviceId: PendingRevocation) => Promise<void> {
   return async (pendingDeviceId) => {

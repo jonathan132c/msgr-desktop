@@ -5,8 +5,8 @@ import { storeDirName } from './device-store.js';
 /**
  * The local wipe (MSGR-12.9-DESKTOP): what "this computer is no longer linked" leaves on disk. One path serves both
  * triggers (the phone revoked this device while it runs, or the user confirmed Unlink this computer). A confirmed
- * unlink writes the marker (carrying this device id) through recordUnlinkIntent() BEFORE its DELETE leaves, so a quit,
- * crash or power loss while the server is being told still finishes the wipe at the next start. Order:
+ * unlink writes the marker (carrying this device id) through recordUnlinkIntent() BEFORE its DELETE leaves, so when that
+ * write landed a quit, crash or power loss while the server is being told still finishes the wipe at the next start. Order:
  *   1. a persistent marker `<dataDir>/device-store.wipe` ({format}, or {format, deviceId} while the remote revocation
  *      may still be owed) is written BEFORE anything is deleted (a write that fails does not stop the deletion);
  *   2. when the server could not be told (network-unavailable unlink, or an unlink over an unreadable store, whose
@@ -17,8 +17,11 @@ import { storeDirName } from './device-store.js';
  *   4. the rest of the store (every *.rec, attachments/*.att, temp residue) and its directory;
  *   5. the marker, last.
  * completeWipeAtStartup() re-runs 2-5 whenever the marker survived a crash or power loss (step 2 only when the marker
- * carries a device id), and main.ts awaits it before it opens the store or shows a window, so no history is ever
- * revealed after an interrupted wipe. Nothing here logs.
+ * carries a device id), and main.ts awaits it before it opens the store or shows a window, so an interrupted wipe whose
+ * marker landed reveals no history. The marker covers an interruption ONLY if it was written: when its write fails
+ * (disk full, EACCES) there is nothing for startup to find. The deletion still runs then, and because key.wrapped goes
+ * first, whatever store it leaves behind cannot be opened. Only a wipe that could neither write the marker nor delete
+ * key.wrapped leaves the store readable at the next start; that wipe rejects, so it is reported failed. Nothing here logs.
  */
 export const wipeMarkerFile = 'device-store.wipe';
 export const wipeMarkerFormat = 'msgr-wipe/1';
@@ -77,8 +80,11 @@ const removeMarker = (dataDir: string, fs: WipeFs) => fs.rm(join(dataDir, wipeMa
  * thing kept. The caller closes the open store (zeroing its in-memory keys) first; nothing is ever written back into
  * the store.
  * A marker or pending record that cannot be written does not stop the deletion: without a marker, a wipe that gave up
- * here would leave the store (and history) readable at the next start. When the pending record could not be written
- * the marker (if it landed) is KEPT and the wipe rejects, so startup still records the owed revocation.
+ * here would leave the store (and history) readable at the next start. With no marker an interruption after this point
+ * is NOT finished at the next start; key.wrapped is deleted first, so a store left with no marker is unopenable. A
+ * deletion that fails rejects (also when no marker landed), so the caller reports the wipe failed. When the pending
+ * record could not be written the marker (if it landed) is KEPT and the wipe rejects, so startup still records the owed
+ * revocation.
  */
 export async function wipeDeviceState(dataDir: string, pendingDeviceId: PendingRevocation, fs: WipeFs = nodeWipeFs): Promise<void> {
   if (pendingDeviceId !== null && pendingDeviceId !== 'unknown' && !validDeviceId(pendingDeviceId)) throw new Error('wipe refused');

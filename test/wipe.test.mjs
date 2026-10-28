@@ -99,6 +99,43 @@ test('AC2: the startup step finishes a marker left with ciphertext residue and i
     assert.deepEqual(await relative(s.dir), []);
   } finally { await s.cleanup(); }
 });
+// Only the marker write fails (disk full, EACCES); `rmFailsOn` names the one rm that is interrupted, if any.
+const markerRefused = (rmFailsOn) => ({ writeAtomic: async (path) => { if (path.endsWith(wipeMarkerFile)) throw new Error('disk full'); },
+  rm: async (path, options) => { if (rmFailsOn && path.endsWith(rmFailsOn)) throw new Error('interrupted'); await nodeWipeFs.rm(path, options); } });
+test('AC2: a marker that cannot be written still deletes key.wrapped and the store, and startup then has nothing to finish', async () => {
+  const s = await seededStore();
+  try {
+    s.store.close();
+    await wipeDeviceState(s.dir, null, markerRefused());
+    assert.deepEqual(await relative(s.dir), [], 'the store dir, key.wrapped included, is gone and no marker was ever written');
+    assert.equal(await completeWipeAtStartup(s.dir), false, 'no marker: startup finds nothing to finish');
+    const after = await openDeviceStore(s.dir, s.secret.store);
+    assert.equal(after.ok, true, 'only a fresh, empty store under a NEW key can open');
+    assert.equal(after.store.get('session', 'peer.1'), undefined); assert.equal(after.store.get('protocol', 'linked-device'), undefined);
+    after.store.close();
+    assert.deepEqual(await scanForSecrets(s.dir, s.needles), []);
+  } finally { await s.cleanup(); }
+});
+test('AC2: with no marker, a wipe interrupted after key.wrapped rejects and leaves only unopenable ciphertext (not finished at startup)', async () => {
+  const s = await seededStore();
+  try {
+    s.store.close();
+    await assert.rejects(wipeDeviceState(s.dir, null, markerRefused(storeDirName)), /interrupted/, 'the caller sees the failure');
+    const left = await relative(s.dir);
+    assert.ok(!left.includes(wipeMarkerFile) && !left.includes(`${storeDirName}/key.wrapped`), 'no marker, and the key is already gone');
+    assert.ok(left.some((p) => p.endsWith('.rec')), 'ciphertext records are still on disk');
+    assert.equal(await completeWipeAtStartup(s.dir), false, 'the marker covers an interruption only if it was written');
+    assert.deepEqual(await openDeviceStore(s.dir, s.secret.store), { ok: false, reason: 'key-blob-missing', recoverable: true }, 'the leftover can never be opened');
+  } finally { await s.cleanup(); }
+});
+test('a wipe that can neither write its marker nor delete key.wrapped rejects, so the caller reports it failed', async () => {
+  const s = await seededStore();
+  try {
+    s.store.close();
+    await assert.rejects(wipeDeviceState(s.dir, null, markerRefused('key.wrapped')), /interrupted/);
+    assert.equal(await completeWipeAtStartup(s.dir), false, 'the one uncovered case: no marker, key still present');
+  } finally { await s.cleanup(); }
+});
 test('AC3: an owed remote revocation is recorded as exactly {format, deviceId}, with no plaintext', async () => {
   const s = await seededStore();
   try {
