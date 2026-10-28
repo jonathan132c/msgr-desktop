@@ -5,6 +5,7 @@
 // test/probe-evidence.test.mjs re-derives in `npm run check`). Every wait is bounded and named on the effect's
 // own signal (no fixed sleeps). Canary checks fail loudly if the harness itself never ran. Exit 1 on any failure.
 // MSGR-12.4-DESKTOP adds a store phase: the encrypted device store main.ts opens with the real OS secret store.
+// MSGR-12.6-DESKTOP adds a link phase: the link screen measured in the production window (linkProbe below).
 import { app, BrowserWindow, safeStorage } from 'electron';
 import { mkdtempSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -17,7 +18,13 @@ import { probeProfile } from './user-data.mjs';
 // The production main process, evaluated next (enableSandbox before ready). It exports its production updater
 // and the capability-serving function so the update probes drive the real IPC path with fixture-backed updaters,
 // and the encrypted device store opener the store phase drives.
-import { deviceStore, release, serveCapabilities, updater } from '../../dist/main/main.js';
+import { deviceStore, linkFlow, release, server, serveCapabilities, updater } from '../../dist/main/main.js';
+import { linkBoundary } from '../../dist/main/link-boundary.js';
+import { parseLinkUri } from '../../dist/main/link-codec.js';
+import { deviceLimitMessage } from '../../dist/main/provisioning.js';
+import { encodeQr, qrRows } from '../../dist/main/qr.js';
+import { freshStore, linkHarness, phoneEnvelope } from '../fixtures/provisioning/flow.mjs';
+import { respondWith, serverResponses } from '../fixtures/provisioning/phone.mjs';
 import * as deviceStoreModule from '../../dist/main/device-store.js';
 import * as secretStoreModule from '../../dist/main/secret-store.js';
 import { openDiagnosticsCipher } from '../../dist/main/diagnostics-crypto.js';
@@ -247,7 +254,7 @@ async function probeUpdates(wc, run, globalsOf, baseGlobals) {
       stage: fileStage(join(staging, c.name)), install: async () => { throw new Error('the probe never installs'); },
       timer: fakeTimer().port, firstCheckMs: 1000, intervalMs: 3600000 });
     const offered = fixtureUpdater(cases.trusted);
-    serveCapabilities({ ...nativeBoundary, ...updateBoundary(offered) });
+    serveCapabilities({ ...nativeBoundary, ...updateBoundary(offered), ...linkBoundary(linkFlow) });
     await reload();
     const before = await readUi('update UI before the offer');
     check('update UI renders the no-offer state before a verified offer', before.state === 'idle' && before.version === ''
@@ -264,7 +271,7 @@ async function probeUpdates(wc, run, globalsOf, baseGlobals) {
     const reasonText = { verification: 'signature verification', download: 'download failed', rollback: 'older than the installed version' };
     for (const name of ['tampered', 'wrong-signer', 'rollback', 'failed-download', 'failed-verification']) {
       const refused = fixtureUpdater(cases[name]);
-      serveCapabilities({ ...nativeBoundary, ...updateBoundary(refused) });
+      serveCapabilities({ ...nativeBoundary, ...updateBoundary(refused), ...linkBoundary(linkFlow) });
       const snapshot = await refused.check();
       await reload();
       const shown = await readUi(`update UI after the ${name} offer`);
@@ -331,8 +338,93 @@ async function storeProbe() {
   check('store: no recovery-key or registration surface on the store modules', surface.every((name) => !/recover|regist|backup/i.test(name)), surface);
 }
 
+// MSGR-12.6-DESKTOP: the link screen, MEASURED in the production window. The probe build carries no
+// dist/server-config.json, so the production composition must stay unconfigured; the code cases then re-serve the
+// production IPC path with production link flows over controlled ports (fixture phone + server, real native libsignal
+// adapter, real encrypted store over a fake secret store) and read what the renderer actually painted and said.
+async function linkProbe() {
+  const win = BrowserWindow.getAllWindows()[0];
+  const wc = win.webContents;
+  const run = (code, name) => within(wc.executeJavaScript(code), 10000, name);
+  const reload = async () => { const loaded = within(new Promise((r) => wc.once('did-finish-load', r)), 20000, 'reload did-finish-load'); wc.reload(); await loaded; };
+  // Resolves with the screen once #link carries a data-state satisfying `want` (the screen's own signal), bounded.
+  const readLink = (want, name, act = '') => run(`new Promise((resolve) => {
+    const region = document.getElementById('link'), canvas = document.getElementById('link-qr-code');
+    const read = () => JSON.stringify({ state: region.dataset.state, reason: region.dataset.reason, text: document.getElementById('link-status').textContent,
+      qrVisible: !canvas.hidden, qr: canvas.hidden ? '' : canvas.toDataURL(), button: !document.getElementById('link-new-code').hidden });
+    const ok = () => ${want};
+    new MutationObserver((_m, o) => { if (ok()) { o.disconnect(); resolve(read()); } }).observe(region, { attributes: true });
+    ${act}
+    if (!${JSON.stringify(act)} && ok()) resolve(read());
+  })`, name).then(JSON.parse);
+  const handlersWith = (flow) => ({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(() => flow) });
+
+  const prod = linkFlow().status();
+  check('link: production composition stays unconfigured (no network) without a server origin',
+    server.state === 'unconfigured' && server.reason === 'missing' && prod.state === 'unconfigured' && prod.qr === '', { server, prod });
+  // The update cases re-served fixture updaters; restore the production handler table before measuring the link UI.
+  serveCapabilities(handlersWith(linkFlow()));
+  await reload();
+  const initial = await readLink("region.dataset.state === 'unconfigured'", 'production link UI');
+  check('link UI renders the production unconfigured state', initial.text === 'Linking is not configured for this build.' && !initial.qrVisible, initial);
+  // The link screen holds no input at all; page-wide, the only input is the MSGR-16.15-DESKTOP diagnostics consent
+  // checkbox, which cannot carry typed text.
+  const inputs = JSON.parse(await run(`JSON.stringify({ link: document.querySelector('.link-layout')?.querySelectorAll('input, textarea, select, [contenteditable], form').length ?? -1,
+    page: [...document.querySelectorAll('input, textarea, select, [contenteditable], form')].map((e) => e.id + ':' + (e.type ?? e.tagName)) })`, 'input scan'));
+  check('link screen has no text input of any kind',
+    inputs.link === 0 && JSON.stringify(inputs.page) === JSON.stringify(['diagnostics-opt-in:checkbox']), inputs);
+
+  const limited = await freshStore();
+  const linked = await freshStore();
+  try {
+    let answer = serverResponses.deviceLimit;
+    const h = linkHarness({ store: limited.store, respond: (body) => respondWith(answer)(body) });
+    const first = await h.flow.newCode();
+    serveCapabilities(handlersWith(h.flow));
+    await reload();
+    const painted = await readLink("region.dataset.state === 'waiting'", 'link UI waiting');
+    const scanned = parseLinkUri(first.uri);
+    check('link UI paints the QR of the real ephemeral code (msgr://link URI)', painted.state === 'waiting' && painted.qrVisible
+      && painted.text === 'Waiting for your phone' && painted.qr.startsWith('data:image/png') && scanned !== null
+      && scanned.key.equals(h.keys[0].publicKey) && first.qr === qrRows(encodeQr(first.uri)),
+    { state: painted.state, text: painted.text, uriShape: first.uri.replace(/=[A-Za-z0-9_-]+/g, '=<…>') });
+    const renewed = await readLink(`region.dataset.state === 'waiting' && canvas.toDataURL() !== ${JSON.stringify(painted.qr)}`,
+      'link UI after Show a new code', "document.getElementById('link-new-code').click();");
+    const second = h.flow.status();
+    check('link UI Show a new code replaces the painted code and discards the old one', renewed.qr !== painted.qr && renewed.qrVisible
+      && second.uri !== first.uri && h.keys[0].discarded === true && h.channels[0].closed === true && h.keys.length === 2,
+    { changed: renewed.qr !== painted.qr, oldDiscarded: h.keys[0].discarded, oldClosed: h.channels[0].closed });
+    h.channels[1].deliver(phoneEnvelope(second).frame);
+    const refusedAt = await h.flow.settled();
+    const refused = await readLink("region.dataset.state === 'failed'", 'link UI device-limit refusal');
+    check('link UI shows the 5-device refusal copy and no linked store remains', refusedAt.reason === 'device-limit'
+      && refused.text === deviceLimitMessage && h.flow.context().state === 'unlinked' && h.puts.length === 1, { refused, puts: h.puts.length });
+    answer = serverResponses.linked;
+
+    const ok = linkHarness({ store: linked.store });
+    const shown = await ok.flow.newCode();
+    serveCapabilities(handlersWith(ok.flow));
+    await reload();
+    await readLink("region.dataset.state === 'waiting'", 'link UI waiting for the linking phone');
+    const phone = phoneEnvelope(shown);
+    ok.channels[0].deliver(phone.frame);
+    await ok.flow.settled();
+    const done = await readLink("region.dataset.state === 'ready-for-initial-sync'", 'link UI linked');
+    const ctx = ok.flow.context();
+    const seen = JSON.stringify(await run("window.msgr.invoke('link.status', {})", 'link.status after linking')) + JSON.stringify(done)
+      + await run('document.documentElement.outerHTML', 'rendered DOM');
+    const secrets = [ctx.identityKeyPair().toString('base64'), ctx.deviceAuth().password, phone.code, ctx.profileKey().toString('base64'), ctx.aci];
+    check('link UI shows ready-for-initial-sync after a phone envelope links, with no secret in the renderer',
+      done.text === 'Linked. Getting your chats ready.' && !done.qrVisible && ctx.state === 'ready-for-initial-sync'
+      && secrets.every((s) => !seen.includes(s)), { state: done.state, text: done.text, leaked: secrets.filter((s) => seen.includes(s)).length });
+  } finally {
+    serveCapabilities(handlersWith(linkFlow()));
+    await limited.cleanup(); await linked.cleanup();
+  }
+}
+
 async function main() {
-  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
+  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
   await rm(userData, { recursive: true, force: true }).catch(() => undefined);
   const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
   report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';

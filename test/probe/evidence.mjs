@@ -28,7 +28,11 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'scripts/release-config.mjs',
   // MSGR-16.15-DESKTOP: private diagnostics wiring, its encrypted store, the consent toggle and the probe profile.
   'src/main/diagnostics.ts', 'src/main/diagnostics-store.ts', 'src/main/diagnostics-crypto.ts', 'src/renderer/diagnostics.js',
-  'test/probe/user-data.mjs']);
+  'test/probe/user-data.mjs',
+  // MSGR-12.6-DESKTOP: the link flow, its native adapter, ports, boundary and screen, and the probe's link fixtures.
+  'src/main/link-boundary.ts', 'src/main/link-codec.ts', 'src/main/link-native.ts', 'src/main/link-ports.ts', 'src/main/provisioning.ts',
+  'src/main/identity-adapter.ts', 'src/main/qr.ts', 'src/renderer/link.css', 'src/renderer/link.js', 'scripts/server-config.mjs',
+  'test/fixtures/provisioning/phone.mjs', 'test/fixtures/provisioning/flow.mjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -95,6 +99,14 @@ export const requiredChecks = Object.freeze([
   'store: userData and crash-path scan finds no fixture plaintext or key material',
   'store: an unavailable OS secret store (injected) fails closed and writes no fallback file',
   'store: no recovery-key or registration surface on the store modules',
+  // MSGR-12.6-DESKTOP: the link screen in the production window over the production IPC path.
+  'link: production composition stays unconfigured (no network) without a server origin',
+  'link UI renders the production unconfigured state',
+  'link screen has no text input of any kind',
+  'link UI paints the QR of the real ephemeral code (msgr://link URI)',
+  'link UI Show a new code replaces the painted code and discards the old one',
+  'link UI shows the 5-device refusal copy and no linked store remains',
+  'link UI shows ready-for-initial-sync after a phone envelope links, with no secret in the renderer',
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

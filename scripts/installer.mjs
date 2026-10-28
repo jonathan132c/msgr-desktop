@@ -98,6 +98,27 @@ export function installerPlan({ target, host, version, env, release, out = 'out/
     : os === 'win32' ? id.MSGR_WIN_CERT_SHA1 : id.MSGR_DEB_SIGN_KEYID, steps });
 }
 
+/**
+ * The installed runtime dependency closure (MSGR-12.6-DESKTOP: the pinned native libsignal module the main process
+ * loads, plus what it requires): every package.json `dependencies` entry and, transitively, theirs, as node_modules
+ * paths. devDependencies (Electron, TypeScript) never ship inside the app. A declared dependency that is not installed
+ * throws, so an installer can never ship an app whose main process would fail to load its native module.
+ */
+export async function runtimeModules(root = '.') {
+  const seen = new Set(), queue = Object.keys(JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).dependencies ?? {});
+  while (queue.length > 0) {
+    const name = queue.shift();
+    if (seen.has(name)) continue;
+    seen.add(name);
+    let manifest;
+    try { manifest = JSON.parse(await readFile(join(root, 'node_modules', name, 'package.json'), 'utf8')); } catch {
+      throw new Error(`runtime dependency not installed: ${name}`);
+    }
+    queue.push(...Object.keys(manifest.dependencies ?? {}));
+  }
+  return [...seen].sort().map((name) => join('node_modules', name));
+}
+
 /** Production ports: vendor tools via execFile (no shell), the built app copied into the runtime, real files. */
 export const systemPorts = Object.freeze({
   exec: (tool, args) => new Promise((resolve) => { execFile(tool, args, { windowsHide: true }, (error) => resolve(error ? 1 : 0)); }),
@@ -106,6 +127,7 @@ export const systemPorts = Object.freeze({
     if (names) await rename(join(to, names[0]), join(to, names[1]));
     await mkdir(appDir, { recursive: true });
     await cp('dist', join(appDir, 'dist'), { recursive: true }); await cp('package.json', join(appDir, 'package.json'));
+    for (const module of await runtimeModules()) await cp(module, join(appDir, module), { recursive: true });
     await cp('LICENSE', join(appDir, 'LICENSE')); // AGPL-3.0-only: every distributed installer carries the license
   },
   write: async (path, text, mode = 0o644) => { await mkdir(join(path, '..'), { recursive: true }); await writeFile(path, text); await chmod(path, mode); },

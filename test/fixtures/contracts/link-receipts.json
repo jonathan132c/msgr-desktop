@@ -1,0 +1,1261 @@
+{
+  "ticket": "MSGR-12.6-DESKTOP",
+  "generatedBy": "scripts/link-contract-receipts.mjs",
+  "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> <MSGR-12.6-DESKTOP|MSGR-7.2-ANDROID> --worktree <worktree|mutant>",
+  "engine": [
+    {
+      "file": "contract_gate.py",
+      "sha256": "df177c4fd92b1963c4855bd2432b9665368aae2a6fe7ac4b1516a0db16ab4355"
+    },
+    {
+      "file": "contract_checkers.py",
+      "sha256": "b971ed91cd3618b713a200e89133c28833afef0e5e2287d22d105f7fa7d87b2f"
+    },
+    {
+      "file": "lane_contracts.py",
+      "sha256": "6a288beff9609f71b5c15ad1c1d22e525b0e892613f4aa44c378eb49993b686c"
+    }
+  ],
+  "assignedNames": {
+    "exposes": [
+      "msgr-linked-device-context-v1"
+    ],
+    "dependsOn": [
+      "link-qr",
+      "provisioning-put",
+      "provisioning-plaintext"
+    ]
+  },
+  "producerProposal": {
+    "record": "contracts/msgr-12-6-desktop.yaml",
+    "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+  },
+  "upstreamProducer": {
+    "key": "MSGR-7.2-ANDROID",
+    "record": "contracts/msgr-7-2-android.yaml",
+    "sha256": "44dbd3e1b3c44518d0283c80df88736b7a3767769d58ca99adfd8a43ff3b7498"
+  },
+  "consumerFixtures": [
+    {
+      "key": "MSGR-12.5-DESKTOP",
+      "coverage": "expectation-fixture",
+      "record": "test/fixtures/contracts/msgr-12-5-desktop.expectation.yaml",
+      "sha256": "595e04355562bd9ae974f29f18c597c5479df5e031a623896bc8dd8fb67b2ffa"
+    }
+  ],
+  "isolatedStore": {
+    "publishedRecords": [
+      {
+        "file": "contracts/msgr-1-10-server.yaml",
+        "key": "MSGR-1.10-SERVER",
+        "sha256": "a098f10c04f2218a5df53967f3c3505e01d9f1ed9cccc50eee12fd768f4876c2"
+      },
+      {
+        "file": "contracts/msgr-12-1-desktop.yaml",
+        "key": "MSGR-12.1-DESKTOP",
+        "sha256": "c21d461685d66a846e4f33f12b69d2b7ebacda0085d8382f9ffa8b3ae9cb0018"
+      },
+      {
+        "file": "contracts/msgr-12-3-desktop.yaml",
+        "key": "MSGR-12.3-DESKTOP",
+        "sha256": "dac4e5e22efc47cf66303798ea1e299ca428f08db212cdd4f595ad6a63107907"
+      },
+      {
+        "file": "contracts/msgr-16-17-desktop.yaml",
+        "key": "MSGR-16.17-DESKTOP",
+        "sha256": "da82ca00f21de08fc29dad99beb6058898429f00910b8873f1633c1dbe431ece"
+      },
+      {
+        "file": "contracts/msgr-2-8-android.yaml",
+        "key": "MSGR-2.8-ANDROID",
+        "sha256": "9b8fc085d5a55d1289b11b74ae2e61688735def49c44315188f76df099c94d57"
+      },
+      {
+        "file": "contracts/msgr-2-9-ios.yaml",
+        "key": "MSGR-2.9-IOS",
+        "sha256": "bd102798197ba01f7b87e5486ca0bb0606136dab4bfa2ae11511cf30a1f170d4"
+      },
+      {
+        "file": "contracts/msgr-3-4-android.yaml",
+        "key": "MSGR-3.4-ANDROID",
+        "sha256": "e1a2cbdffc21a0673adb64d9f2c99286239aefeaacffe09eddef5d1aa49b612d"
+      },
+      {
+        "file": "contracts/msgr-3-6-android.yaml",
+        "key": "MSGR-3.6-ANDROID",
+        "sha256": "55b5d7f3d91db63cdb9bece725b876e194913609fc5e215dd02d9d5f0dd9f186"
+      },
+      {
+        "file": "contracts/msgr-3-7-android.yaml",
+        "key": "MSGR-3.7-ANDROID",
+        "sha256": "86d4109f8fa098a754a876555f0770339c8af9956897738b159a10152da0fa87"
+      },
+      {
+        "file": "contracts/msgr-5-12-android.yaml",
+        "key": "MSGR-5.12-ANDROID",
+        "sha256": "5b68097899ddb81f7d715791a5691fef872102ec9b7dc0833054c64b96f7a414"
+      },
+      {
+        "file": "contracts/msgr-5-13-ios.yaml",
+        "key": "MSGR-5.13-IOS",
+        "sha256": "af8f1ee0b2748e7fb2fdfb35914004428e1e49ce336b8a37ff46724a17c80c6b"
+      },
+      {
+        "file": "contracts/msgr-5-4-android.yaml",
+        "key": "MSGR-5.4-ANDROID",
+        "sha256": "c7b55edf82850347452af6dc0faa1c41677c4c80545d319ce6db35a6cbae9738"
+      },
+      {
+        "file": "contracts/msgr-5-5-ios.yaml",
+        "key": "MSGR-5.5-IOS",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      {
+        "file": "contracts/msgr-5-6-android.yaml",
+        "key": "MSGR-5.6-ANDROID",
+        "sha256": "1fdac270f269f595c4ae7f33aba51b5fdb6112346b13a237255e55e99ed508e9"
+      },
+      {
+        "file": "contracts/msgr-6-2-android.yaml",
+        "key": "MSGR-6.2-ANDROID",
+        "sha256": "35d0d36b1dd92fde26acbb3e9ccca592e1dacbcbc7395835e4cc3f30bf6fa98e"
+      },
+      {
+        "file": "contracts/msgr-7-2-android.yaml",
+        "key": "MSGR-7.2-ANDROID",
+        "sha256": "44dbd3e1b3c44518d0283c80df88736b7a3767769d58ca99adfd8a43ff3b7498"
+      },
+      {
+        "file": "contracts/msgr-8-2-android.yaml",
+        "key": "MSGR-8.2-ANDROID",
+        "sha256": "59e6b2f57898830d6b3e9538c25210a3eaa783cd676577c959866d2a15e48c72"
+      },
+      {
+        "file": "contracts/msgr-9-2-android.yaml",
+        "key": "MSGR-9.2-ANDROID",
+        "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      }
+    ],
+    "candidates": [
+      {
+        "record": "contracts/msgr-12-6-desktop.yaml",
+        "as": "contracts/msgr-12-6-desktop.yaml"
+      },
+      {
+        "record": "test/fixtures/contracts/msgr-12-5-desktop.expectation.yaml",
+        "as": "contracts/msgr-12-5-desktop.yaml"
+      }
+    ]
+  },
+  "resolved": {
+    "exposed": {
+      "msgr-linked-device-context-v1": {
+        "consumers": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "requires": {
+              "fields": [
+                "state",
+                "aci",
+                "deviceId",
+                "registrationId",
+                "identityKeyPair",
+                "deviceAuth"
+              ],
+              "wire": {
+                "aci": {
+                  "name": "aci",
+                  "nullable": false,
+                  "optional": true
+                },
+                "deviceAuth": {
+                  "name": "deviceAuth",
+                  "nullable": false,
+                  "optional": true
+                },
+                "deviceId": {
+                  "name": "deviceId",
+                  "nullable": false,
+                  "optional": true
+                },
+                "identityKeyPair": {
+                  "name": "identityKeyPair",
+                  "nullable": false,
+                  "optional": true
+                },
+                "registrationId": {
+                  "name": "registrationId",
+                  "nullable": false,
+                  "optional": true
+                },
+                "state": {
+                  "enum": [
+                    "unlinked",
+                    "unreadable",
+                    "ready-for-initial-sync"
+                  ],
+                  "name": "state",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          }
+        ],
+        "producers": [
+          "MSGR-12.6-DESKTOP"
+        ]
+      }
+    },
+    "consumed": {
+      "link-qr": {
+        "consumers": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "requires": {
+              "fields": [
+                "address",
+                "key"
+              ],
+              "wire": {
+                "address": {
+                  "name": "address",
+                  "nullable": false,
+                  "optional": false
+                },
+                "key": {
+                  "name": "key",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          }
+        ],
+        "producers": [
+          "MSGR-7.2-ANDROID"
+        ]
+      },
+      "provisioning-plaintext": {
+        "consumers": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "requires": {
+              "fields": [
+                "v",
+                "aci",
+                "identityKeyPair",
+                "linkCode",
+                "profileKey"
+              ],
+              "wire": {
+                "aci": {
+                  "name": "aci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "identityKeyPair": {
+                  "name": "identityKeyPair",
+                  "nullable": false,
+                  "optional": false
+                },
+                "linkCode": {
+                  "name": "linkCode",
+                  "nullable": false,
+                  "optional": false
+                },
+                "profileKey": {
+                  "name": "profileKey",
+                  "nullable": false,
+                  "optional": true
+                },
+                "v": {
+                  "name": "v",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          }
+        ],
+        "producers": [
+          "MSGR-7.2-ANDROID"
+        ]
+      },
+      "provisioning-put": {
+        "consumers": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "requires": {
+              "fields": [
+                "ephemeralPublicKey",
+                "nonce",
+                "ciphertext"
+              ],
+              "wire": {
+                "ciphertext": {
+                  "name": "ciphertext",
+                  "nullable": false,
+                  "optional": false
+                },
+                "ephemeralPublicKey": {
+                  "name": "ephemeralPublicKey",
+                  "nullable": false,
+                  "optional": false
+                },
+                "nonce": {
+                  "name": "nonce",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          }
+        ],
+        "producers": [
+          "MSGR-7.2-ANDROID"
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenario": "exposed: compatible candidate pair",
+      "direction": "exposed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 0,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "candidate-proposal",
+        "record": "contracts/msgr-12-6-desktop.yaml",
+        "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-12-5-desktop.expectation.yaml",
+            "sha256": "595e04355562bd9ae974f29f18c597c5479df5e031a623896bc8dd8fb67b2ffa"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context required-field removal",
+      "direction": "exposed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "    - registrationId\n    - identityKeyPair\n",
+          "to": "    - identityKeyPair\n"
+        },
+        "sha256": "1c4713bd5b03465d60236a26f8825a7d28b5f1fb311e2edc04b86bb8b5194fd0"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-12-5-desktop.expectation.yaml",
+            "sha256": "595e04355562bd9ae974f29f18c597c5479df5e031a623896bc8dd8fb67b2ffa"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP requires field(s) ['registrationId'] absent from the proposed contract"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context wire-name mismatch",
+      "direction": "exposed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "      aci:\n        name: aci\n",
+          "to": "      aci:\n        name: accountId\n"
+        },
+        "sha256": "5d485cbef98f0e7e3d13ab69ec34e2b7a9780576b596b0b214f05edb43f1cd33"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-12-5-desktop.expectation.yaml",
+            "sha256": "595e04355562bd9ae974f29f18c597c5479df5e031a623896bc8dd8fb67b2ffa"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'aci': producer serializes it as 'accountId' but the consumer decodes 'aci'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context nullable boundary",
+      "direction": "exposed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "      identityKeyPair:\n        name: identityKeyPair\n        nullable: false\n        optional: true\n",
+          "to": "      identityKeyPair:\n        name: identityKeyPair\n        nullable: true\n        optional: true\n"
+        },
+        "sha256": "39e3d0798b33ee2742bf903da7a5f33162cea26c332c7e9e48e76708e54faec5"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-12-5-desktop.expectation.yaml",
+            "sha256": "595e04355562bd9ae974f29f18c597c5479df5e031a623896bc8dd8fb67b2ffa"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'identityKeyPair': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context optional boundary",
+      "direction": "exposed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "      state:\n        name: state\n        nullable: false\n        optional: false\n",
+          "to": "      state:\n        name: state\n        nullable: false\n        optional: true\n"
+        },
+        "sha256": "4f0126a914027beb4d02aa1009baa54e2c3e41e7e638e0e79d0a0385ce6790af"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-12-5-desktop.expectation.yaml",
+            "sha256": "595e04355562bd9ae974f29f18c597c5479df5e031a623896bc8dd8fb67b2ffa"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'state': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context enum boundary",
+      "direction": "exposed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "        - ready-for-initial-sync\n",
+          "to": "        - ready-for-initial-sync\n        - linking\n"
+        },
+        "sha256": "c64562bd0efa2b26987e5110c3d1e4540ee7a827d3c95e6c650c9fb004b129c4"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-12-5-desktop.expectation.yaml",
+            "sha256": "595e04355562bd9ae974f29f18c597c5479df5e031a623896bc8dd8fb67b2ffa"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'state': producer emits ['linking'] which the consumer's enum ['ready-for-initial-sync', 'unlinked', 'unreadable'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context unverifiable wire assertion",
+      "direction": "exposed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 2,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-candidate-proposal",
+        "mutation": {
+          "from": "      deviceAuth:\n        name: deviceAuth\n        nullable: false\n        optional: true\n",
+          "to": ""
+        },
+        "sha256": "e4cdf9f9e554a478ee8e387ffe55eb71526bac62c216f02c1bc299157435a7e2"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "expectation-fixture",
+            "record": "test/fixtures/contracts/msgr-12-5-desktop.expectation.yaml",
+            "sha256": "595e04355562bd9ae974f29f18c597c5479df5e031a623896bc8dd8fb67b2ffa"
+          }
+        ]
+      },
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-linked-device-context-v1: the store's copy of this record publishes wire facts for ['deviceAuth'] that this proposal dropped; re-carry or update them (a producer proposal must re-carry its `wire:` block — the gate never carries it forward for you)",
+          "msgr-linked-device-context-v1: could not run — unverifiable wire assertion(s) — publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-12.5-DESKTOP: field 'deviceAuth': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "exposed: no consumer in the store (rejected as a no-op, never compatibility evidence)",
+      "direction": "exposed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 0,
+      "countsAsEvidence": false,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "candidate-proposal",
+        "record": "contracts/msgr-12-6-desktop.yaml",
+        "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+      },
+      "consumers": {},
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-linked-device-context-v1: no consumers in the store — nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumed: compatible pair (published upstream producer vs candidate consumer)",
+      "direction": "consumed",
+      "names": [
+        "link-qr",
+        "provisioning-put",
+        "provisioning-plaintext"
+      ],
+      "expectedExit": 0,
+      "producer": {
+        "key": "MSGR-7.2-ANDROID",
+        "source": "published-record",
+        "record": "contracts/msgr-7-2-android.yaml",
+        "sha256": "44dbd3e1b3c44518d0283c80df88736b7a3767769d58ca99adfd8a43ff3b7498"
+      },
+      "consumers": {
+        "link-qr": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-6-desktop.yaml",
+            "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+          }
+        ],
+        "provisioning-put": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-6-desktop.yaml",
+            "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+          }
+        ],
+        "provisioning-plaintext": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-6-desktop.yaml",
+            "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-7.2-ANDROID",
+        "contracts": [
+          {
+            "name": "link-qr",
+            "type": "mock"
+          },
+          {
+            "name": "device-list-response",
+            "type": "mock"
+          },
+          {
+            "name": "device-unlink",
+            "type": "mock"
+          },
+          {
+            "name": "link-code-response",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-put",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-plaintext",
+            "type": "mock"
+          },
+          {
+            "name": "content-document-sent-sync",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "device-list-response: no consumers in the store — nothing can break",
+          "device-unlink: no consumers in the store — nothing can break",
+          "link-code-response: no consumers in the store — nothing can break",
+          "content-document-sent-sync: no consumers in the store — nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "provisioning-plaintext required-field removal (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "provisioning-plaintext"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-7.2-ANDROID",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "    - linkCode\n",
+          "to": ""
+        },
+        "sha256": "6f442e966e5036e54f1676292c6db9ee9f601fdca98ddba65feb42e89b32c764"
+      },
+      "consumers": {
+        "provisioning-plaintext": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-6-desktop.yaml",
+            "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-7.2-ANDROID",
+        "contracts": [
+          {
+            "name": "link-qr",
+            "type": "mock"
+          },
+          {
+            "name": "device-list-response",
+            "type": "mock"
+          },
+          {
+            "name": "device-unlink",
+            "type": "mock"
+          },
+          {
+            "name": "link-code-response",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-put",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-plaintext",
+            "type": "mock"
+          },
+          {
+            "name": "content-document-sent-sync",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.6-DESKTOP"
+        ],
+        "details": [
+          "device-list-response: no consumers in the store — nothing can break",
+          "device-unlink: no consumers in the store — nothing can break",
+          "link-code-response: no consumers in the store — nothing can break",
+          "MSGR-12.6-DESKTOP requires field(s) ['linkCode'] absent from the proposed contract",
+          "content-document-sent-sync: no consumers in the store — nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "link-qr wire-name mismatch (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "link-qr"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-7.2-ANDROID",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      key:\n        name: key\n",
+          "to": "      key:\n        name: publicKey\n"
+        },
+        "sha256": "cb6046f017de905d9c94469d7ed7ce54817822f894c2d82e4b406aa80241770c"
+      },
+      "consumers": {
+        "link-qr": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-6-desktop.yaml",
+            "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-7.2-ANDROID",
+        "contracts": [
+          {
+            "name": "link-qr",
+            "type": "mock"
+          },
+          {
+            "name": "device-list-response",
+            "type": "mock"
+          },
+          {
+            "name": "device-unlink",
+            "type": "mock"
+          },
+          {
+            "name": "link-code-response",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-put",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-plaintext",
+            "type": "mock"
+          },
+          {
+            "name": "content-document-sent-sync",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.6-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.6-DESKTOP: field 'key': producer serializes it as 'publicKey' but the consumer decodes 'key'",
+          "device-list-response: no consumers in the store — nothing can break",
+          "device-unlink: no consumers in the store — nothing can break",
+          "link-code-response: no consumers in the store — nothing can break",
+          "content-document-sent-sync: no consumers in the store — nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "provisioning-put nullable boundary (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "provisioning-put"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-7.2-ANDROID",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      nonce:\n        name: nonce\n        nullable: false\n        optional: false\n",
+          "to": "      nonce:\n        name: nonce\n        nullable: true\n        optional: false\n"
+        },
+        "sha256": "d6ae2c5b89beaddda6107f5974a1d17b3f6be92171e3d2689497afb076d29bfe"
+      },
+      "consumers": {
+        "provisioning-put": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-6-desktop.yaml",
+            "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-7.2-ANDROID",
+        "contracts": [
+          {
+            "name": "link-qr",
+            "type": "mock"
+          },
+          {
+            "name": "device-list-response",
+            "type": "mock"
+          },
+          {
+            "name": "device-unlink",
+            "type": "mock"
+          },
+          {
+            "name": "link-code-response",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-put",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-plaintext",
+            "type": "mock"
+          },
+          {
+            "name": "content-document-sent-sync",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.6-DESKTOP"
+        ],
+        "details": [
+          "device-list-response: no consumers in the store — nothing can break",
+          "device-unlink: no consumers in the store — nothing can break",
+          "link-code-response: no consumers in the store — nothing can break",
+          "MSGR-12.6-DESKTOP: field 'nonce': producer may emit null but the consumer cannot decode null",
+          "content-document-sent-sync: no consumers in the store — nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "provisioning-plaintext optional boundary (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "provisioning-plaintext"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-7.2-ANDROID",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      aci:\n        name: aci\n        nullable: false\n        optional: false\n",
+          "to": "      aci:\n        name: aci\n        nullable: false\n        optional: true\n"
+        },
+        "sha256": "74dae0d8b9a94f34fa919f3c526a9de8f2be2762b1992c50720540bb06a0e303"
+      },
+      "consumers": {
+        "provisioning-plaintext": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-6-desktop.yaml",
+            "sha256": "959d7946ac86c3dbe29758cc1008d1dc40a709a4c87553f9844ad77d1aad986c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-7.2-ANDROID",
+        "contracts": [
+          {
+            "name": "link-qr",
+            "type": "mock"
+          },
+          {
+            "name": "device-list-response",
+            "type": "mock"
+          },
+          {
+            "name": "device-unlink",
+            "type": "mock"
+          },
+          {
+            "name": "link-code-response",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-put",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-plaintext",
+            "type": "mock"
+          },
+          {
+            "name": "content-document-sent-sync",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.6-DESKTOP"
+        ],
+        "details": [
+          "device-list-response: no consumers in the store — nothing can break",
+          "device-unlink: no consumers in the store — nothing can break",
+          "link-code-response: no consumers in the store — nothing can break",
+          "MSGR-12.6-DESKTOP: field 'aci': producer may omit it but the consumer requires it present",
+          "content-document-sent-sync: no consumers in the store — nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumer requires profileKey present (candidate consumer change)",
+      "direction": "consumed",
+      "names": [
+        "provisioning-plaintext"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-7.2-ANDROID",
+        "source": "published-record",
+        "record": "contracts/msgr-7-2-android.yaml",
+        "sha256": "44dbd3e1b3c44518d0283c80df88736b7a3767769d58ca99adfd8a43ff3b7498"
+      },
+      "consumers": {
+        "provisioning-plaintext": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "source": "mutant-of-candidate-proposal",
+            "mutation": {
+              "from": "      profileKey:\n        name: profileKey\n        nullable: false\n        optional: true\n",
+              "to": "      profileKey:\n        name: profileKey\n        nullable: false\n        optional: false\n"
+            },
+            "sha256": "edd1485998b403678a4b976816f331a951f713e831cb1156b8e140f399109e2f"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-7.2-ANDROID",
+        "contracts": [
+          {
+            "name": "link-qr",
+            "type": "mock"
+          },
+          {
+            "name": "device-list-response",
+            "type": "mock"
+          },
+          {
+            "name": "device-unlink",
+            "type": "mock"
+          },
+          {
+            "name": "link-code-response",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-put",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-plaintext",
+            "type": "mock"
+          },
+          {
+            "name": "content-document-sent-sync",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.6-DESKTOP"
+        ],
+        "details": [
+          "device-list-response: no consumers in the store — nothing can break",
+          "device-unlink: no consumers in the store — nothing can break",
+          "link-code-response: no consumers in the store — nothing can break",
+          "MSGR-12.6-DESKTOP: field 'profileKey': producer may omit it but the consumer requires it present",
+          "content-document-sent-sync: no consumers in the store — nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumer asserts a field the producer never publishes (unverifiable)",
+      "direction": "consumed",
+      "names": [
+        "provisioning-plaintext"
+      ],
+      "expectedExit": 2,
+      "producer": {
+        "key": "MSGR-7.2-ANDROID",
+        "source": "published-record",
+        "record": "contracts/msgr-7-2-android.yaml",
+        "sha256": "44dbd3e1b3c44518d0283c80df88736b7a3767769d58ca99adfd8a43ff3b7498"
+      },
+      "consumers": {
+        "provisioning-plaintext": [
+          {
+            "key": "MSGR-12.6-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "source": "mutant-of-candidate-proposal",
+            "mutation": {
+              "from": "      profileKey:\n        name: profileKey\n        nullable: false\n        optional: true\n",
+              "to": "      profileKey:\n        name: profileKey\n        nullable: false\n        optional: true\n      deviceCredential:\n        name: deviceCredential\n        nullable: false\n        optional: false\n"
+            },
+            "sha256": "1a0a2bc149bde32567ad637a2e931b20755c7d4276a12f0efd8db3980469723c"
+          }
+        ]
+      },
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-7.2-ANDROID",
+        "contracts": [
+          {
+            "name": "link-qr",
+            "type": "mock"
+          },
+          {
+            "name": "device-list-response",
+            "type": "mock"
+          },
+          {
+            "name": "device-unlink",
+            "type": "mock"
+          },
+          {
+            "name": "link-code-response",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-put",
+            "type": "mock"
+          },
+          {
+            "name": "provisioning-plaintext",
+            "type": "mock"
+          },
+          {
+            "name": "content-document-sent-sync",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "device-list-response: no consumers in the store — nothing can break",
+          "device-unlink: no consumers in the store — nothing can break",
+          "link-code-response: no consumers in the store — nothing can break",
+          "provisioning-plaintext: could not run — unverifiable wire assertion(s) — publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-12.6-DESKTOP: field 'deviceCredential': the consumer asserts wire facts the producer publishes none for",
+          "content-document-sent-sync: no consumers in the store — nothing can break"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    }
+  ],
+  "allPass": true
+}

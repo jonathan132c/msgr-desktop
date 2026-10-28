@@ -34,9 +34,12 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * composes and their tests together. boundary.status is served by native-boundary.ts; update.status and
  * update.install (MSGR-16.17-DESKTOP) by update-boundary.ts, which never touches the key-adjacent native seam.
  * The diagnostics.* channels (MSGR-16.15-DESKTOP, served by diagnostics.ts) read and set the crash-collection
- * consent only; they carry no report, log or upload surface.
+ * consent only; they carry no report, log or upload surface. link.status and link.newCode (MSGR-12.6-DESKTOP) are
+ * served by link-boundary.ts: they take no input and return only a state, a reason code and the public QR matrix;
+ * no secret, credential or key ever crosses them, and the renderer never types one.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
+const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -46,9 +49,12 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', offeredVersion: 'string', notes: 'string' }) as FieldSpec }),
   'update.install': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
+  'link.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: linkResponse }),
+  'link.newCode': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: linkResponse }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
+type LinkView = { schemaVersion: number; state: string; reason: string; qr: string };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
@@ -56,6 +62,8 @@ export interface CapabilityContract {
   'update.status': { request: Record<string, never>;
     response: { schemaVersion: number; state: string; reason: string; offeredVersion: string; notes: string } };
   'update.install': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
+  'link.status': { request: Record<string, never>; response: LinkView };
+  'link.newCode': { request: Record<string, never>; response: LinkView };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

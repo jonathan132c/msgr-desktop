@@ -1,0 +1,48 @@
+# EXPECTATION FIXTURE, not a registered or implemented consumer. MSGR-12.5-DESKTOP (generate and publish the desktop's
+# prekeys) is the downstream consumer of msgr-linked-device-context-v1, but it has no implementation or contract record
+# yet. scripts/link-contract-receipts.mjs places this record in an ISOLATED copy of the MSGR contract store only, so
+# contract_gate.py checks this ticket's candidate producer proposal (contracts/msgr-12-6-desktop.yaml) against it. It
+# is never published and proves expected compatibility only. Its requirements are what a prekey composition root reads:
+# the readiness state, the account/device/registration identity, the identity key pair it signs with and device auth.
+key: MSGR-12.5-DESKTOP
+coverage: expectation-fixture
+exposes: []
+dependsOn:
+- name: msgr-linked-device-context-v1
+  requires:
+    fields:
+    - state
+    - aci
+    - deviceId
+    - registrationId
+    - identityKeyPair
+    - deviceAuth
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unlinked
+        - unreadable
+        - ready-for-initial-sync
+      aci:
+        name: aci
+        nullable: false
+        optional: true
+      deviceId:
+        name: deviceId
+        nullable: false
+        optional: true
+      registrationId:
+        name: registrationId
+        nullable: false
+        optional: true
+      identityKeyPair:
+        name: identityKeyPair
+        nullable: false
+        optional: true
+      deviceAuth:
+        name: deviceAuth
+        nullable: false
+        optional: true

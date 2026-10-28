@@ -5,7 +5,11 @@ import { openDeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';
 import { startPrivateDiagnostics } from './diagnostics.js';
 import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';
+import { linkBoundary } from './link-boundary.js';
+import { linkNative } from './link-native.js';
+import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';
 import { nativeBoundary } from './native-boundary.js';
+import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';
 import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
@@ -40,6 +44,12 @@ export function serveCapabilities(handlers: CapabilityHandlers): void {
       { senderUrl: event.senderFrame?.url ?? '', entrypoint, channel, payload }));
   }
 }
+// The device link flow (MSGR-12.6-DESKTOP): main-process only. The server origin comes only from the validated
+// build-time dist/server-config.json; without it linking stays `unconfigured` and makes no request.
+export const server = loadServerConfig(fileURLToPath(new URL(`../${serverConfigFile}`, import.meta.url)));
+let link: LinkFlow = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured');
+/** The current link flow, served to the renderer only through link-boundary.ts. */
+export const linkFlow = (): LinkFlow => link;
 // The encrypted device store (MSGR-12.4-DESKTOP) is main-process only: no renderer capability reaches it. Its key is
 // wrapped by the OS secret store; a failed open is a closed, recoverable state (the window still opens, nothing falls
 // back to plaintext or a file key) and the next deviceStore() call retries the open.
@@ -49,6 +59,20 @@ export function deviceStore(): Promise<DeviceStoreOpenResult> {
   deviceStoreOpen = previous.then((result) => result?.ok ? result
     : openDeviceStore(app.getPath('userData'), electronSecretStore(safeStorage)));
   return deviceStoreOpen;
+}
+/**
+ * Composes the production link flow over the encrypted store: the native libsignal adapter, the main-process
+ * provisioning socket and PUT /v1/devices/link. An already-linked store resumes as ready-for-initial-sync; otherwise
+ * the first code is shown. A store that refuses to open leaves linking failed (`store`), never a plaintext fallback.
+ */
+export async function composeLink(): Promise<LinkFlow> {
+  if (server.state !== 'configured') return link;
+  const opened = await deviceStore();
+  if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
+  link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
+    store: opened.store, now: Date.now });
+  if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
+  return link;
 }
 function openWindow(): void {
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
@@ -80,17 +104,20 @@ void app.whenReady().then(async () => {
     save: (next) => saveConsent(profileDir, next, cipher), sink: (line) => { process.stderr.write(line + '\n'); },
     appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });
   app.on('child-process-gone', (_event, details) => { diagnostics.log('child.gone'); diagnostics.recordCrash('child.gone', details); });
-  // The one total handler table: the key-adjacent native seam, the update boundary and the diagnostics consent pair.
-  serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...diagnostics.handlers }));
+  // The one total handler table: the key-adjacent native seam, the update boundary, the link status/new-code pair
+  // and the diagnostics consent pair.
+  serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
+    ...diagnostics.handlers }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
   void deviceStore();
+  void composeLink();
   openWindow();
   updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) openWindow(); });
 });
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('will-quit', () => { void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { link.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

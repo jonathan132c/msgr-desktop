@@ -9,9 +9,9 @@ Use Node 22 or newer. Install with `npm ci --ignore-scripts`, then run
 `node node_modules/electron/install.js` to download the pinned Electron runtime.
 Run `npm run check` for the gate and `npm start` for the local application.
 
-This repository starts with a sandboxed local-only window and a development placeholder.
-Linking, messaging, calls and signed distribution are specified work that this shell does not
-implement yet. It holds no account credentials. The encrypted device store
+This repository is a sandboxed window whose first screen links the computer to the phone
+(MSGR-12.6-DESKTOP, below). Messaging and calls are specified work that it does not implement yet.
+Account credentials exist only after linking, inside the encrypted device store. The encrypted device store
 (`src/main/device-store.ts`, MSGR-12.4-DESKTOP) is main-process only: AES-256-GCM records and
 attachments under the user-data directory, with the database key wrapped by the OS secret store
 (Keychain, DPAPI, Secret Service via Electron `safeStorage`, `src/main/secret-store.ts`) and never
@@ -83,5 +83,37 @@ MSGR-16.14-DESKTOP certifies (`contracts/msgr-16-17-desktop.yaml`); installer ru
 `npm run contract:receipts -- --kit <gantry checkout> --instance <MSGR board dir>` re-runs the lane's `contract_gate.py`
 for this ticket's contract proposal on an isolated copy of the board's contract store and rewrites
 `test/fixtures/contracts/receipts.json`; `test/update-contract.test.mjs` fails until it is re-run after a proposal change.
+
+## Linking to the phone (MSGR-12.6-DESKTOP)
+
+The first-run screen is the board's `design/msgr/DesktopLink.dc.html` (`src/renderer/index.html`, every visual value in
+`src/renderer/link.css` over `tokens.css`, behavior in `src/renderer/link.js`). It shows a QR code for
+`msgr://link?address=<provisioning address>&key=<unpadded base64url public key>` and a "Show a new code" button; nothing is
+typed on the computer. The main process owns the whole flow (`src/main/provisioning.ts`):
+
+- a fresh ephemeral key from the pinned native libsignal module (`@signalapp/libsignal-client` 0.105.0, the version the
+  iOS producer links; `src/main/link-native.ts`) and a provisioning address from the server socket
+  (`wss://<origin>/v1/provisioning/address`). "Show a new code" discards the old key and closes its socket;
+- the phone's relayed envelope is opened natively (X25519 + HKDF-SHA256 `msgr-provisioning` + AES-256-GCM, the MSGR-7.3-IOS
+  contract; its pinned vector is `test/fixtures/provisioning/ios-vector.json`) and must carry exactly `v`, `aci`,
+  `identityKeyPair`, `linkCode` and an optional `profileKey`. Tampered, expired (10 minutes), replayed or otherwise invalid
+  envelopes never reach the server;
+- the desktop generates its own registration id and device password and spends the one-time link code on
+  `PUT /v1/devices/link`. The answer must be `{aci, deviceId}` for the same account before one atomic write commits the
+  linked identity and device auth to the encrypted device store; the state is then `ready-for-initial-sync`. A 409
+  `DEVICE_LIMIT` shows "This account already has 5 linked devices" and writes nothing.
+
+Later composition roots (prekeys, delivery) read the result through `readLinkedDevice()` (`src/main/identity-adapter.ts`,
+contract `msgr-linked-device-context-v1`); the renderer only ever receives a state, a reason code and the QR matrix
+(`link.status` / `link.newCode`, `src/main/link-boundary.ts`). Prekey publication, initial sync and sending belong to
+MSGR-12.5/12.7/12.12-DESKTOP.
+
+The server origin is build-time configuration, never source: set `MSGR_SERVER_CONFIG` to
+`{ "format": "msgr-server-config/1", "origin": "https://<host>" }` and `npm run build` writes `dist/server-config.json`
+(validated by `src/main/link-ports.ts`). Without it linking is unconfigured and makes no network request.
+`npm run installer` ships the runtime `dependencies` (the native module and its prebuilds) inside the app.
+`npm run contract:link-receipts -- --kit <gantry checkout> --instance <MSGR board dir>` rewrites
+`test/fixtures/contracts/link-receipts.json` (contract_gate.py on an isolated store, both directions);
+`test/link-contract.test.mjs` fails until it is re-run after a proposal change.
 
 License: AGPL-3.0-only, consistent with the other MSGR repositories.

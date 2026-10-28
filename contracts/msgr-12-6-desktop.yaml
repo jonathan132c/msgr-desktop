@@ -1,0 +1,138 @@
+# Blackboard contract record for MSGR-12.6-DESKTOP (proposed copy; the lane publishes it to the MSGR board through
+# contract_gate.py --publish). Every field and wire fact below is pinned to production code by test/link-contract.test.mjs:
+# the exposes entry to src/main/identity-adapter.ts (the linked-device context), the dependsOn entries to the decoders
+# in src/main/link-codec.ts that read what MSGR-7.2-ANDROID publishes (and what MSGR-7.3-IOS produces; its pinned
+# vector is test/fixtures/provisioning/ios-vector.json). The mock checker compares field names and wire facts only:
+# byte lengths, base64 forms, the AES-GCM/HKDF construction, libsignal key validity and runtime behavior are proven by
+# test/provisioning.test.mjs, test/link-capability.test.mjs and test/identity-adapter.test.mjs.
+key: MSGR-12.6-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated; state, reason
+# and the public QR matrix only; no request fields). test/architecture-record.test.mjs keeps this list, the 12.1 and
+# 16.17 lists and the registry in src/main/security.ts in agreement.
+exposedSurface:
+  capabilities:
+    - link.status
+    - link.newCode
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes:
+- name: msgr-linked-device-context-v1
+  type: mock
+  spec:
+    owner: src/main/identity-adapter.ts
+    accessor: readLinkedDevice(store, native)
+    store: encrypted device store (MSGR-12.4-DESKTOP), namespace protocol, record linked-device, format msgr-linked-device/1
+    readiness: state is ready-for-initial-sync only after PUT /v1/devices/link returned a validated aci/deviceId and the record committed; every other member is present exactly when state is ready-for-initial-sync
+    rendererCapability: none
+    fields:
+    - state
+    - aci
+    - deviceId
+    - registrationId
+    - identityKeyPair
+    - profileKey
+    - deviceAuth
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unlinked
+        - unreadable
+        - ready-for-initial-sync
+      aci:
+        name: aci
+        nullable: false
+        optional: true
+      deviceId:
+        name: deviceId
+        nullable: false
+        optional: true
+      registrationId:
+        name: registrationId
+        nullable: false
+        optional: true
+      identityKeyPair:
+        name: identityKeyPair
+        nullable: false
+        optional: true
+      profileKey:
+        name: profileKey
+        nullable: true
+        optional: true
+      deviceAuth:
+        name: deviceAuth
+        nullable: false
+        optional: true
+    vectors:
+    - test/fixtures/provisioning/ios-vector.json
+    - test/fixtures/provisioning/server-responses.json
+
+# Consumed contracts, all produced by MSGR-7.2-ANDROID (published record msgr-7-2-android.yaml); the facts are
+# re-carried unchanged. Jira Blocks links (MSGR-12.4-DESKTOP, MSGR-7.1-SERVER, MSGR-7.3-IOS) remain the merge order.
+dependsOn:
+- name: link-qr
+  requires:
+    fields:
+    - address
+    - key
+    wire:
+      address:
+        name: address
+        nullable: false
+        optional: false
+      key:
+        name: key
+        nullable: false
+        optional: false
+- name: provisioning-put
+  requires:
+    fields:
+    - ephemeralPublicKey
+    - nonce
+    - ciphertext
+    wire:
+      ephemeralPublicKey:
+        name: ephemeralPublicKey
+        nullable: false
+        optional: false
+      nonce:
+        name: nonce
+        nullable: false
+        optional: false
+      ciphertext:
+        name: ciphertext
+        nullable: false
+        optional: false
+- name: provisioning-plaintext
+  requires:
+    fields:
+    - v
+    - aci
+    - identityKeyPair
+    - linkCode
+    - profileKey
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      aci:
+        name: aci
+        nullable: false
+        optional: false
+      identityKeyPair:
+        name: identityKeyPair
+        nullable: false
+        optional: false
+      linkCode:
+        name: linkCode
+        nullable: false
+        optional: false
+      profileKey:
+        name: profileKey
+        nullable: false
+        optional: true
