@@ -99,7 +99,39 @@ test('AC2: in the production settings script, Confirm sends unlink.confirm once 
     assert.equal(ui.nodes.devices.dataset.state, 'unlinked'); assert.equal(ui.nodes['unlink-open'].hidden, true);
     assert.equal(ui.nodes['unlink-dialog'].hidden, true);
     assert.equal(h.deletes.length, 1); assert.deepEqual(h.wipes.items, [null]);
+    await drain();
+    assert.equal(ui.pending(), 1, 'unlinked again: polling resumes, so a new link in this window is shown');
   } finally { await h.cleanup(); }
+});
+// The main process never pushes to the renderer, so the screen polls settings.devices while not linked: a QR link in the
+// running window, or a settings.devices call that lands before the real link flow is composed at startup, must not leave
+// it stuck on "not linked" with no Unlink button. Time is controlled: the loader's fake setTimeout runs only on tick().
+const view = (state) => ({ schemaVersion: 1, state, deviceName: state === 'linked' ? 'Messenger Desktop' : '', remoteRevocationPending: false });
+test('AC2: linking while the settings screen is open shows the link and offers Unlink this computer without a restart', async () => {
+  const ui = await loadSettingsUi(async (channel, n) => view(n === 1 ? 'unlinked' : 'linked'));
+  await ui.rendered(1); await drain();
+  assert.equal(ui.nodes.devices.dataset.state, 'unlinked'); assert.equal(ui.nodes['unlink-open'].hidden, true);
+  assert.equal(ui.pending(), 1, 'one poll is armed while not linked');
+  assert.ok(ui.timers[0].ms >= 500 && ui.timers[0].ms <= 2000, 'polled at about once a second');
+  assert.equal(ui.tick(), 1); await ui.rendered(2);
+  assert.equal(ui.nodes.devices.dataset.state, 'linked'); assert.equal(ui.nodes['unlink-open'].hidden, false);
+  assert.equal(ui.nodes['devices-status'].textContent, 'This computer is linked to your phone.');
+  assert.deepEqual(ui.calls.map((c) => c.channel), ['settings.devices', 'settings.devices']);
+});
+test('AC2: polling stops once linked (startup race), stops on an unavailable bridge, and never touches the dialog', async () => {
+  const ui = await loadSettingsUi(async (channel, n) => view(n <= 2 ? 'unlinked' : 'linked'));
+  await ui.rendered(1); await drain();
+  assert.equal(ui.pending(), 1, 'only one poll is ever pending');
+  ui.tick(); await ui.rendered(2); await drain();
+  assert.equal(ui.pending(), 1, 'still not linked: the next poll is armed');
+  ui.tick(); await ui.rendered(3); await drain();
+  assert.equal(ui.nodes.devices.dataset.state, 'linked');
+  assert.equal(ui.pending(), 0, 'linked is terminal: no timer left pending');
+  assert.equal(ui.nodes['unlink-dialog'].hidden, true, 'a poll never opens the dialog');
+  assert.equal(ui.calls.length, 3);
+  const down = await loadSettingsUi(async () => { throw new Error('ipc down'); });
+  await down.rendered(1); await drain();
+  assert.equal(down.nodes.devices.dataset.state, 'unavailable'); assert.equal(down.pending(), 0, 'unavailable is terminal too');
 });
 test('AC3: a remaining remote revocation is named on the settings screen', async () => {
   const ui = await loadSettingsUi(async () => ({ schemaVersion: 1, state: 'unlinked', deviceName: '', remoteRevocationPending: true }));

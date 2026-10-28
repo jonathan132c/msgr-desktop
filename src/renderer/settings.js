@@ -3,7 +3,8 @@
 // authority is the frozen window.msgr.invoke bridge over settings.devices (a READ-ONLY view of this computer: the list
 // offers no way to link another device) and unlink.confirm. "Unlink this computer" opens a confirm dialog in the
 // renderer; Cancel closes it WITHOUT any request, so the link is untouched; Confirm sends unlink.confirm, after which
-// the main process wipes this computer and reloads the window to the link screen. Text is written with textContent.
+// the main process wipes this computer and reloads the window to the link screen. While this computer is not linked it
+// polls settings.devices, so a link made in the running window is shown. Text is written with textContent.
 (() => {
   const region = document.getElementById('devices');
   if (!region) return;
@@ -18,7 +19,9 @@
   const pendingNote = ' The server could not be told, so also remove this computer from Linked devices on your phone.';
   const render = (s) => {
     name.textContent = s.deviceName;
-    status.textContent = (messages[s.state] ?? messages.unavailable) + (s.remoteRevocationPending === true && s.state !== 'linked' ? pendingNote : '');
+    // Written only when it changes, so a poll does not re-announce the same text in the polite live region.
+    const text = (messages[s.state] ?? messages.unavailable) + (s.remoteRevocationPending === true && s.state !== 'linked' ? pendingNote : '');
+    if (status.textContent !== text) status.textContent = text;
     open.hidden = !(s.state === 'linked' || s.state === 'unreadable');
     region.dataset.state = s.state;
   };
@@ -30,15 +33,24 @@
     region.dataset.dialog = shown ? 'open' : 'closed';
     (shown ? cancel : open).focus?.();
   };
-  const refresh = () => bridge.invoke('settings.devices', {}).then(render, unavailable);
+  // The main process does not push, so the screen polls settings.devices while this computer is not linked (a QR link
+  // in this window, or a view answered before startup composed the real link flow) and stops once linked, unreadable or
+  // unavailable. One timer at a time, re-armed only after a refresh settles; a poll never touches the dialog.
+  const polling = new Set(['unlinked', 'unlinking']);
+  let timer = null;
+  const refresh = () => bridge.invoke('settings.devices', {}).then((s) => { render(s); return s.state; }, () => { unavailable(); return 'unavailable'; });
+  const schedule = (state) => {
+    if (timer !== null || !polling.has(state)) return;
+    timer = setTimeout(() => { timer = null; void refresh().then(schedule); }, 1000);
+  };
   open.addEventListener('click', () => showDialog(true));
   // Cancel is renderer-local: nothing is sent, so the link and every stored byte stay as they were.
   cancel.addEventListener('click', () => showDialog(false));
   dialog.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !confirm.disabled) showDialog(false); });
   confirm.addEventListener('click', () => {
     confirm.disabled = true; cancel.disabled = true; status.textContent = messages.unlinking;
-    const done = () => { confirm.disabled = false; cancel.disabled = false; showDialog(false); return refresh(); };
+    const done = () => { confirm.disabled = false; cancel.disabled = false; showDialog(false); return refresh().then(schedule); };
     bridge.invoke('unlink.confirm', {}).then(done, done);
   });
-  void refresh();
+  void refresh().then(schedule);
 })();

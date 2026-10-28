@@ -20,8 +20,13 @@ export async function loadSettingsUi(answer) {
     'unlink-confirm': node('unlink-confirm') };
   const calls = [];
   const invoke = async (channel, payload) => { calls.push({ channel, payload }); return answer(channel, calls.length); };
-  vm.runInNewContext(source, { window: { msgr: Object.freeze({ invoke }) }, document: { getElementById: (id) => nodes[id] ?? null } });
+  // Controlled time: the script's timers only queue here, and run only when the test calls tick(); no wall-clock wait.
+  const timers = [];
+  const setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  vm.runInNewContext(source, { window: { msgr: Object.freeze({ invoke }) }, document: { getElementById: (id) => nodes[id] ?? null }, setTimeout });
   const rendered = (n) => within(new Promise((resolve) => { onRender = () => { if (states.length >= n) resolve(); }; onRender(); }), `settings UI render ${n}`);
   const fire = (id, type, event = {}) => { for (const fn of listeners[`${id}:${type}`] ?? []) fn(event); };
-  return { nodes, states, calls, focused, rendered, click: (id) => fire(id, 'click'), fire };
+  /** Fires every timer pending now (not ones they arm); returns how many ran. */
+  const tick = () => { const due = timers.splice(0); for (const t of due) t.fn(); return due.length; };
+  return { nodes, states, calls, focused, rendered, click: (id) => fire(id, 'click'), fire, tick, pending: () => timers.length, timers };
 }
