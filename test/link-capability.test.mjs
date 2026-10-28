@@ -106,7 +106,13 @@ test('AC1: an unconfigured build shows no code and makes no request', async () =
 });
 test('AC1: the link screen has no input of any kind; secrets are never typed on the computer', async () => {
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
-  assert.doesNotMatch(html, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
+  // The link screen itself has no input at all; the page's only input is the MSGR-16.15-DESKTOP diagnostics consent
+  // checkbox, which cannot carry typed text.
+  const linkScreen = html.slice(html.indexOf('<div class="link-layout">'), html.indexOf('<section class="diagnostics"'));
+  assert.match(linkScreen, /id="link-new-code"/, 'the sliced region is the link screen');
+  assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
+  assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input type="checkbox" id="diagnostics-opt-in" disabled>']);
+  assert.doesNotMatch(html, /<textarea\b|<select\b|contenteditable|<form\b/i);
   const ui = await readFile(new URL('../src/renderer/link.js', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|keydown|keypress|'input'|prompt\(/);
   assert.deepEqual([...ui.matchAll(/invoke\('([^']+)', (\{\})\)/g)].map((m) => [m[1], m[2]]), [['link.status', '{}'], ['link.newCode', '{}']]);

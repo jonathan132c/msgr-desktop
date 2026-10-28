@@ -367,8 +367,12 @@ async function linkProbe() {
   await reload();
   const initial = await readLink("region.dataset.state === 'unconfigured'", 'production link UI');
   check('link UI renders the production unconfigured state', initial.text === 'Linking is not configured for this build.' && !initial.qrVisible, initial);
-  const inputs = await run("document.querySelectorAll('input, textarea, select, [contenteditable], form').length", 'input scan');
-  check('link screen has no text input of any kind', inputs === 0, inputs);
+  // The link screen holds no input at all; page-wide, the only input is the MSGR-16.15-DESKTOP diagnostics consent
+  // checkbox, which cannot carry typed text.
+  const inputs = JSON.parse(await run(`JSON.stringify({ link: document.querySelector('.link-layout')?.querySelectorAll('input, textarea, select, [contenteditable], form').length ?? -1,
+    page: [...document.querySelectorAll('input, textarea, select, [contenteditable], form')].map((e) => e.id + ':' + (e.type ?? e.tagName)) })`, 'input scan'));
+  check('link screen has no text input of any kind',
+    inputs.link === 0 && JSON.stringify(inputs.page) === JSON.stringify(['diagnostics-opt-in:checkbox']), inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();

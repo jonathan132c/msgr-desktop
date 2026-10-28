@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "e89195df6bfb428c107883d5b1c3b68d4ae40c210c59739befae1bf8b0a264c6",
-  "startedAt": "2026-10-27T12:10:52.163Z",
+  "sourceDigest": "150d6f0fec9391a2059ac163fc9cd78f88c809bdfcf6e1d15c69420742ef1f62",
+  "startedAt": "2026-10-28T00:37:39.178Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -509,7 +509,12 @@
     {
       "name": "link screen has no text input of any kind",
       "pass": true,
-      "observed": 0
+      "observed": {
+        "link": 0,
+        "page": [
+          "diagnostics-opt-in:checkbox"
+        ]
+      }
     },
     {
       "name": "link UI paints the QR of the real ephemeral code (msgr://link URI)",
@@ -554,6 +559,6 @@
       }
     }
   ],
-  "finishedAt": "2026-10-27T12:10:52.828Z",
+  "finishedAt": "2026-10-28T00:37:42.152Z",
   "result": "pass"
 }
