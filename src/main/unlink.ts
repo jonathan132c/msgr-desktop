@@ -18,6 +18,8 @@ import type { PendingRevocation } from './wipe.js';
  *     remote revocation as this device id only; the credentials are never kept or written back. Over an UNREADABLE
  *     store no id or credential can be read, so nothing is sent and the wipe records the revocation as owed for an
  *     unknown id ('unknown'), which the settings screen names so the user removes this computer on the phone.
+ *   - Relay idle expiry (MSGR-12.10-DESKTOP, idle-expiry.ts): 45 days without use; expireIdle() is the same wipe, owing
+ *     nothing remotely (the relay already unlinked this device).
  * After the wipe this service never authenticates again: only a NEW link (a fresh service) can.
  */
 export type DeviceAuth = { username: string; password: string };
@@ -26,6 +28,8 @@ export type WatchEnd = Readonly<{ kind: 'revoked' | 'network'; code: number; ope
 export interface RevocationSocket {
   /** Resolves once with how the socket ended; never rejects. */
   readonly ended: Promise<WatchEnd>;
+  /** Resolves once the authenticated upgrade succeeded (MSGR-12.10-DESKTOP renewal evidence); stays pending otherwise. */
+  readonly opened?: Promise<void>;
   close(): void;
 }
 export type ProbeResult = 'revoked' | 'linked' | 'network';
@@ -52,6 +56,11 @@ export interface UnlinkService {
   start(): void;
   /** Unlink this computer (confirmed): remote revocation attempt, then the wipe. */
   confirmUnlink(): Promise<'unlinked' | 'failed'>;
+  /**
+   * Relay idle expiry (MSGR-12.10-DESKTOP): 45 days without use. The relay has already unlinked this device, so nothing
+   * is owed remotely and nothing is sent: the SAME wipe as a revocation (wipeOnce(null)), joining any wipe in flight.
+   */
+  expireIdle(): Promise<'unlinked' | 'failed'>;
   state(): UnlinkState;
   /** Resolves when the in-flight wipe (if any) finished; for tests and the probe. */
   settled(): Promise<void>;
@@ -103,6 +112,7 @@ export function createUnlinkService(ports: UnlinkPorts): UnlinkService {
     state: () => state,
     settled: async () => { await wiping; },
     stop: () => { halt(); if (state !== 'wiped') state = 'stopped'; },
+    expireIdle: () => wipeOnce(null),
     start(): void {
       if (state !== 'unlinked' || wiping || !linked()) return;
       state = 'watching';

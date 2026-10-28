@@ -4,6 +4,7 @@
 // probe and a DELETE port with chosen answers, and a reconnect delay the test releases. Every wait is on the fake's own
 // signal (a socket opened, a delay requested, the service's settled()), bounded and named.
 import { openDeviceStore } from '../../../dist/main/device-store.js';
+import { createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from '../../../dist/main/idle-expiry.js';
 import { createLinkFlow } from '../../../dist/main/provisioning.js';
 import { createUnlinkService, wipeSequence } from '../../../dist/main/unlink.js';
 import { recordUnlinkIntent, wipeDeviceState } from '../../../dist/main/wipe.js';
@@ -47,7 +48,7 @@ export async function linkedDevice() {
  * DELETE /v1/devices/:id (a number, 'network' to reject, or 'held' to keep it in flight until the test answers it
  * through `held`); `probeAnswer` answers the revocation probe.
  */
-export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked', windows = 2, failWipe = null, jitter = 1 } = {}) {
+export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked', windows = 2, failWipe = null, jitter = 1, idle = null } = {}) {
   const device = await linkedDevice();
   const { s } = device;
   let link = device.flow, store = s.store;
@@ -77,9 +78,11 @@ export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked'
     context: () => link.context(),
     watch: (auth) => {
       authUse.push({ port: 'watch', username: auth.username });
-      let finish; const ended = new Promise((resolve) => { finish = resolve; });
+      let finish, markOpen; const ended = new Promise((resolve) => { finish = resolve; });
+      // `opened` resolves when the test calls open() (the authenticated upgrade succeeded), as watchSocket's does.
+      const opened = new Promise((resolve) => { markOpen = resolve; });
       // `openMs`: how long the socket stayed open before it ended (0 when it never opened).
-      const socket = { auth, closed: false, ended,
+      const socket = { auth, closed: false, ended, opened, open: () => markOpen(),
         end: (kind, code, opened = true, openMs = 0) => finish(Object.freeze({ kind, code, opened, openMs: opened ? openMs : 0 })),
         close() { socket.closed = true; finish(Object.freeze({ kind: 'network', code: 1000, opened: true, openMs: 0 })); } };
       sockets.push(socket);
@@ -99,7 +102,19 @@ export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked'
     // The jitter source, pinned: `jitter` (0..1) picks where in [half, full] each backoff lands; 1 = the full backoffMs.
     random: () => jitter,
   };
-  const service = createUnlinkService(ports);
+  // MSGR-12.10-DESKTOP (opt-in, `idle: { wall, mono }` the controlled clocks): idle expiry composed exactly as main.ts
+  // does: the record in the real store's session namespace, renewingPorts around the unlink ports, expire -> the
+  // service's expireIdle(). `idleWrites` signals each persisted record.
+  let service, idleExpiry = null, renewal = null;
+  const idleWrites = signals();
+  if (idle) {
+    idleExpiry = createIdleExpiry({ linked: () => link.context().state === 'ready-for-initial-sync',
+      read: () => store.get(idleUseNamespace, idleUseRecordId),
+      write: async (record) => { await store.put(idleUseNamespace, idleUseRecordId, record); idleWrites.push(record); },
+      now: () => idle.wall, monotonic: () => idle.mono, expire: () => service.expireIdle(), inUse: () => renewal.inUse() });
+    renewal = renewingPorts(ports, () => idleExpiry.recordUse());
+    service = createUnlinkService(renewal.ports);
+  } else service = createUnlinkService(ports);
   return { ...device, service, ports, sockets, delays, wipes, held, steps, deletes, probes, authUse, marks, pages, relinked,
-    store: () => store, link: () => link, cleanup: () => s.cleanup() };
+    idle: idleExpiry, renewal, idleWrites, store: () => store, link: () => link, cleanup: () => s.cleanup() };
 }

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
+import { dayMs, expireAfterDays, idleUseFormat, idleUseNamespace, idleUseRecordId } from '../dist/main/idle-expiry.js';
 import { linkNative } from '../dist/main/link-native.js';
 import { readLinkedDevice } from '../dist/main/identity-adapter.js';
 import { backoffMs, jitteredMs, remoteDoneStatuses, stableOpenMs, wipeSequence } from '../dist/main/unlink.js';
@@ -223,6 +224,76 @@ test('a network-unavailable unlink whose pending record cannot be written is rep
     const reopened = await openDeviceStore(h.s.dir, h.s.secret.store);
     assert.equal(reopened.ok, true); assert.equal(readLinkedDevice(reopened.store, linkNative).state, 'unlinked'); reopened.store.close();
     assert.deepEqual(await scanForSecrets(h.s.dir, secretsOf(h)), [], 'no credential, key or account id remains on disk');
+  } finally { await h.cleanup(); }
+});
+// MSGR-12.10-DESKTOP AC2: relay idle expiry (45 days) enters the SAME wipe-and-relink as a revocation, over the harness
+// composed as main.ts composes it (idle record in the real store's session namespace, renewingPorts, expireIdle()).
+const T0 = Date.UTC(2026, 9, 1);
+test('MSGR-12.10 AC2: at day 45 the idle check runs the SAME wipe as a revocation, sends nothing and relinks', async () => {
+  const clock = { wall: T0, mono: 0 };
+  const h = await unlinkHarness({ idle: clock });
+  try {
+    assert.equal(await h.idle.check(), 'ok');
+    assert.deepEqual(h.store().get(idleUseNamespace, idleUseRecordId), { format: idleUseFormat, lastUseAt: T0, highWater: T0 }, 'initialized in the encrypted store');
+    clock.wall = T0 + expireAfterDays * dayMs - 60000;
+    assert.equal(await h.idle.check(), 'warning'); assert.deepEqual(h.wipes.items, [], 'one minute early: no wipe');
+    clock.wall = T0 + expireAfterDays * dayMs;
+    assert.equal(await h.idle.check(), 'expired');
+    await h.service.settled();
+    assert.deepEqual(h.wipes.items, [null], 'one wipe, owing nothing: the relay already unlinked this device');
+    assert.equal(h.service.state(), 'wiped');
+    await assertWipedAndRelinked(h);
+    assert.deepEqual([h.deletes.length, h.probes.length, h.marks.length], [0, 0, 0], 'expiry sends nothing and marks no confirmed unlink');
+    assert.equal(await exists(join(h.s.dir, pendingRevocationFile)), false);
+    assert.equal(h.store().get(idleUseNamespace, idleUseRecordId), undefined, 'the record went with the store: a new link starts a fresh clock');
+    assert.equal(await h.idle.check(), 'unlinked', 'not linked any more: idle expiry is inert');
+    assert.equal(h.wipes.items.length, 1);
+  } finally { await h.cleanup(); }
+});
+test('MSGR-12.10 AC2: an expiry while the watcher holds a socket stops it and wipes once; stop() alone never wipes', async () => {
+  const clock = { wall: T0, mono: 0 };
+  const h = await unlinkHarness({ idle: clock });
+  try {
+    await h.idle.check();
+    h.service.start();
+    const socket = await h.sockets.next(0, 'watcher socket opened');
+    clock.wall = T0 + 50 * dayMs;
+    await Promise.all([h.idle.check(), h.idle.check()]);
+    await h.service.settled();
+    assert.equal(socket.closed, true, 'the watcher is stopped before the wipe');
+    assert.deepEqual(h.wipes.items, [null], 'two checks, one wipe');
+    await assertWipedAndRelinked(h);
+    assert.deepEqual(h.authUse.map((u) => u.port), ['watch'], 'no DELETE, no probe');
+  } finally { await h.cleanup(); }
+  const stopped = await unlinkHarness({ idle: { wall: T0, mono: 0 } });
+  try {
+    await stopped.idle.check();
+    stopped.service.start(); await stopped.sockets.next(0, 'watcher socket opened');
+    stopped.service.stop();
+    assert.equal(stopped.service.state(), 'stopped'); assert.deepEqual(stopped.wipes.items, [], 'an explicit stop is not an expiry');
+  } finally { await stopped.cleanup(); }
+});
+test('MSGR-12.10 AC2: reconnect attempts never renew the idle clock; only an authenticated socket does', async () => {
+  const clock = { wall: T0, mono: 0 };
+  const h = await unlinkHarness({ idle: clock, probeAnswer: 'network' });
+  try {
+    await h.idle.check();
+    const initial = h.store().get(idleUseNamespace, idleUseRecordId);
+    h.service.start();
+    for (let i = 0; i < 3; i++) {
+      clock.wall = T0 + (10 + i) * dayMs;
+      (await h.sockets.next(i, `watcher socket ${i}`)).end('network', 1006, false);
+      (await h.delays.next(i, `backoff ${i}`)).release();
+    }
+    assert.equal(h.probes.length, 3, 'each refused upgrade was probed, and the probe hit the network');
+    assert.deepEqual(h.idleWrites.items, [initial], 'refused upgrades and unanswered probes wrote nothing');
+    assert.deepEqual(h.store().get(idleUseNamespace, idleUseRecordId), initial, 'lastUseAt unchanged');
+    clock.wall = T0 + 20 * dayMs;
+    (await h.sockets.next(3, 'watcher socket 3')).open();
+    assert.deepEqual(await h.idleWrites.next(1, 'authenticated contact recorded'),
+      { format: idleUseFormat, lastUseAt: T0 + 20 * dayMs, highWater: T0 + 20 * dayMs }, 'the authenticated upgrade renewed');
+    assert.equal(h.renewal.inUse(), true);
+    assert.deepEqual(h.wipes.items, []);
   } finally { await h.cleanup(); }
 });
 test('backoff doubles from 1 s to a 60 s ceiling', () => {

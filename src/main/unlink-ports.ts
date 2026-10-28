@@ -41,15 +41,18 @@ now: () => number = Date.now): (auth: DeviceAuth) => RevocationSocket {
     const checked = httpsOrigin(origin);
     if (!checked) { finish(classifyClose(0, false)); return Object.freeze({ ended, close: () => undefined }); }
     let opened = false, done = false, openedAt = 0;
+    // MSGR-12.10-DESKTOP: resolves when the authenticated upgrade succeeded (renewal evidence for idle expiry).
+    let markOpen: () => void = () => undefined;
+    const openedSignal = new Promise<void>((resolve) => { markOpen = resolve; });
     const end = (code: unknown) => { if (!done) { done = true; finish(classifyClose(code, opened, opened ? now() - openedAt : 0)); } };
     let socket: AuthedSocketLike;
     try { socket = open(`wss://${new URL(checked).host}${websocketPath}`, { authorization: basic(auth) }); } catch {
       end(0); return Object.freeze({ ended, close: () => undefined });
     }
-    socket.addEventListener('open', () => { opened = true; openedAt = now(); });
+    socket.addEventListener('open', () => { if (done) return; opened = true; openedAt = now(); markOpen(); });
     socket.addEventListener('close', (event) => end(event?.code));
     socket.addEventListener('error', () => undefined);
-    return Object.freeze({ ended, close: () => { end(1000); try { socket.close(); } catch { /* already closed */ } } });
+    return Object.freeze({ ended, opened: openedSignal, close: () => { end(1000); try { socket.close(); } catch { /* already closed */ } } });
   };
 }
 

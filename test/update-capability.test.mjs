@@ -22,7 +22,8 @@ const call = (handlers, channel, ...args) => dispatchCapability(handlers,
 const handlersFor = (updater) => ({ ...nativeBoundary, ...updateBoundary(updater) });
 
 test('the update capabilities are registered with flat, key-free schemas', () => {
-  assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.')),
+  assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.')
+    && !c.startsWith('idle.')),
     ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install']);
   assert.deepEqual(capabilities['update.status'].request, {});
   assert.deepEqual(capabilities['update.status'].response,
@@ -37,10 +38,11 @@ test('the update boundary module exports only its handler factory and serves exa
   assert.deepEqual(Object.keys(nativeBoundary), ['boundary.status'], 'the key-adjacent native boundary is unchanged');
   // The diagnostics.* consent channels (MSGR-16.15-DESKTOP) are served by diagnostics.ts and the link channels
   // (MSGR-12.6-DESKTOP) by link-boundary.ts, the Linked devices pair (MSGR-12.9-DESKTOP) by unlink-boundary.ts;
-  // test/boundary.test.mjs pins that all five tables main.ts composes are disjoint and cover the whole registry.
+  // the idle-expiry view (MSGR-12.10-DESKTOP) by idle-boundary.ts; test/boundary.test.mjs pins that all six tables
+  // main.ts composes are disjoint and cover the whole registry.
   assert.deepEqual(Object.keys(handlersFor(updaterFor(updateCases()[0]))).sort(),
     Object.keys(capabilities).filter((c) => !c.startsWith('diagnostics.') && !c.startsWith('link.') && !c.startsWith('settings.')
-      && !c.startsWith('unlink.')).sort());
+      && !c.startsWith('unlink.') && !c.startsWith('idle.')).sort());
 });
 test('a verified offer round-trips its version and signed notes through the dispatcher', async () => {
   const trustedCase = updateCases().find((c) => c.name === 'trusted');

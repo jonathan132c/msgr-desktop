@@ -1,10 +1,13 @@
 import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
 import { join } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { openDeviceStore, type DeviceStoreOpenResult } from './device-store.js';
+import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';
 import { startPrivateDiagnostics } from './diagnostics.js';
 import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';
+import { idleBoundary } from './idle-boundary.js';
+import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';
 import { linkBoundary } from './link-boundary.js';
 import { linkNative } from './link-native.js';
 import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';
@@ -73,8 +76,9 @@ export async function composeLink(): Promise<LinkFlow> {
   if (server.state !== 'configured') return link;
   const opened = await deviceStore();
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
+  openStore = opened.store;
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
-    store: opened.store, now: Date.now, onLinked: () => unlink.start() });
+    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); } });
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
   return link;
 }
@@ -82,19 +86,32 @@ export async function composeLink(): Promise<LinkFlow> {
 // the store (zeroing its keys), wipe it (key blob first, behind a persistent marker), reload every window to the exact
 // entrypoint, then compose a fresh store + link flow whose only network path is the unauthenticated provisioning socket.
 // The finished service never authenticates again; a new one is composed for the next link.
+// Idle expiry (MSGR-12.10-DESKTOP): the 45-day relay idle clock, mirrored in the encrypted store (session/idle-use).
+// Only authenticated contact renews it (renewingPorts around the unlink ports, and a fresh link); startup and an hourly
+// unref'd timer check it, warning from day 38 and, at day 45, running the SAME wipe-and-relink as a revocation. The
+// wipe deletes the record with the store, so a relinked computer starts a fresh clock.
+let openStore: DeviceStore | null = null, renewal: { inUse(): boolean } | null = null;
+const storeOrRefuse = () => { if (!openStore) throw new Error('device store closed'); return openStore; };
+const idle = createIdleExpiry({ linked: () => link.context().state === 'ready-for-initial-sync',
+  read: () => storeOrRefuse().get(idleUseNamespace, idleUseRecordId),
+  write: (record) => storeOrRefuse().put(idleUseNamespace, idleUseRecordId, record),
+  now: Date.now, monotonic: () => performance.now(), expire: () => unlink.expireIdle(), inUse: () => renewal?.inUse() === true });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
   const sequence = wipeSequence({
     stopLink: () => { link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
-    closeStore: async () => { const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { openStore = null; const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
-  return createUnlinkService({ context: () => link.context(), watch: watchSocket(origin), probe: httpsProbe(send),
+  const renewing = renewingPorts({ context: () => link.context(), watch: watchSocket(origin), probe: httpsProbe(send),
     markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
-    wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store'); throw error; } } });
+    wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store'); throw error; } } },
+  () => idle.recordUse());
+  renewal = renewing;
+  return createUnlinkService(renewing.ports);
 }
 let unlink: UnlinkService = composeUnlink();
 /** The current unlink service, served to the renderer only through unlink-boundary.ts. */
@@ -137,14 +154,18 @@ void app.whenReady().then(async () => {
   // the diagnostics consent pair and the Settings > Linked devices pair.
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
-      pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }) }));
+      pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
   if (wipeFinished) {
     void deviceStore();
-    void composeLink().then(() => unlink.start());
+    // MSGR-12.10-DESKTOP: the launch idle check runs before the watcher starts; an expired computer wipes and relinks
+    // (wipeOnce makes the old service's start() inert), and the hourly check keeps the clock while it runs.
+    void composeLink().then(() => idle.check()).then(() => unlink.start(), () => unlink.start());
+    idleTimer = setInterval(() => { void idle.check(); }, checkIntervalMs);
+    idleTimer.unref();
   } else link = staticLinkFlow('failed', 'store');
   openWindow();
   updater.start();
@@ -152,4 +173,5 @@ void app.whenReady().then(async () => {
 });
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('will-quit', () => { link.stop(); unlink.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+let idleTimer: ReturnType<typeof setInterval> | null = null;
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); link.stop(); unlink.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
