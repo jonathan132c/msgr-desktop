@@ -130,15 +130,42 @@ test('AC1: the production scheduler wakes exactly when the rotation falls due: n
   assert.equal(nextMaintenanceDelay({ ok: false, reason: 'publish-failed', recoverable: true }, clock), maintenanceIntervalMs, 'a failure retries hourly');
   scheduler.stop(); assert.equal(armed, null, 'stop disarms the timer');
 });
+test('a wipe stops maintenance: stop() resolves only after the in-flight tick finished, and nothing runs or re-arms after it', async () => {
+  let release, entered, runs = 0, armed = 0;
+  const order = [];
+  const started = new Promise((resolve) => { entered = resolve; });
+  const scheduler = schedulePrekeys({ now: () => T0, timer: () => { armed++; return () => {}; },
+    run: async () => { runs++; entered(); await new Promise((resolve) => { release = resolve; }); order.push('tick finished'); return null; } });
+  const tick = scheduler.kick();
+  await started;
+  const stopping = scheduler.stop();
+  assert.ok(stopping instanceof Promise, 'stop() hands the wipe a promise to await');
+  const stopped = stopping.then(() => order.push('stop resolved'));
+  release(); await Promise.all([tick, stopped]);
+  assert.deepEqual(order, ['tick finished', 'stop resolved'], 'the store is not closed under a running tick');
+  assert.equal(armed, 0, 'a tick that finishes after stop() arms no timer');
+  await scheduler.kick();
+  assert.equal(runs, 1, 'a stopped scheduler never runs again');
+});
 test('main.ts composes maintenance from the linked context, kicks it at launch and after a link, and stops it on quit', async () => {
   const main = await readFile(new URL('../dist/main/main.js', import.meta.url), 'utf8');
   assert.match(main, /from '\.\/prekey-ports\.js'/);
-  assert.match(main, /prekeyProvisioning\(\{ store: opened\.store, native: linkNative, origin, send: httpsAuthed\(origin, 30000\) \}\)/);
+  assert.match(main, /prekeyProvisioning\(\{ store, native: linkNative, origin, send: httpsAuthed\(origin, 30000\) \}\)/);
   assert.match(main, /schedulePrekeys\(\{ run: prekeyTick, now: Date\.now,/);
   assert.match(main, /t\.unref\(\)/);
-  assert.match(main, /deviceStore\(\);\s*void prekeys\.kick\(\);/);
+  assert.match(main, /openStore = opened\.store;[\s\S]{0,600}?void link\.newCode\(\);\s*void prekeys\.kick\(\);\s*return link;/, 'composeLink kicks a tick once the store is open');
   assert.match(main, /onLinked: \(\) => \{[^}]*void prekeys\.kick\(\);/);
-  assert.match(main, /prekeys\.stop\(\);/);
+  assert.match(main, /void prekeys\.stop\(\);/);
+});
+test('main.ts: a tick racing an unlink/idle wipe never reopens the store or authenticates, and relink composes a fresh scheduler', async () => {
+  const main = await readFile(new URL('../dist/main/main.js', import.meta.url), 'utf8');
+  const tick = main.match(/function prekeyTick\(\) \{[\s\S]*?\n\}/)?.[0] ?? '';
+  assert.notEqual(tick, '', 'prekeyTick found');
+  assert.doesNotMatch(tick, /deviceStore\(|deviceStoreOpen/, 'a tick only uses the store composeLink opened, never opens one');
+  assert.match(tick, /const store = openStore;\s*if \(!store\)\s*return Promise\.resolve\(null\);/);
+  assert.match(main, /closeStore: async \(\) => \{ openStore = null; await prekeys\.stop\(\);/,
+    'the wipe stops maintenance and waits out an in-flight tick before closing and deleting the store');
+  assert.match(main, /relink: async \(\) => \{ prekeys = composePrekeys\(\); await composeLink\(\);/);
 });
 test('AC4: no renderer capability, log or prekey-ports network primitive carries prekey material', async (t) => {
   for (const [channel, spec] of Object.entries(capabilities)) {

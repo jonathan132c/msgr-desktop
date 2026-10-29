@@ -95,11 +95,12 @@ export function nextMaintenanceDelay(result: PrekeyMaintenanceResult | null, now
   if (!result?.ok) return maintenanceIntervalMs;
   return Math.max(0, Math.min(maintenanceIntervalMs, result.rotationDueAt - now));
 }
-export interface PrekeyScheduler { kick(): Promise<void>; stop(): void }
+export interface PrekeyScheduler { kick(): Promise<void>; stop(): Promise<void> }
 /**
  * The production scheduler main.ts runs: ticks are serialized (never two at once); after each tick one timer is armed
  * for nextMaintenanceDelay(). `timer(fn, ms)` returns its own cancel; kick() runs a tick now (launch, a fresh link) and
- * resolves when that tick has finished. stop() disarms it for good.
+ * resolves when that tick has finished. stop() disarms it for good and resolves once any in-flight tick has finished,
+ * so an unlink/idle wipe can await it before it closes and deletes the store that tick is using.
  */
 export function schedulePrekeys({ run, now, timer }: { run: () => Promise<PrekeyMaintenanceResult | null>; now: () => number;
   timer: (fn: () => void, ms: number) => () => void }): PrekeyScheduler {
@@ -115,7 +116,7 @@ export function schedulePrekeys({ run, now, timer }: { run: () => Promise<Prekey
     });
     return chain;
   };
-  return Object.freeze({ kick, stop: () => { stopped = true; cancel?.(); cancel = null; } });
+  return Object.freeze({ kick, stop: () => { stopped = true; cancel?.(); cancel = null; return chain.catch(() => undefined); } });
 }
 
 const failed = (reason: PrekeyFailure, recoverable: boolean): PrekeyMaintenanceResult => ({ ok: false, reason, recoverable });
@@ -173,13 +174,13 @@ const hasPending = (s: PrekeyState) => s.unpublished.signed || s.unpublished.las
 const kemWire = (serialized: string) => Buffer.from(serialized, 'base64').subarray(1).toString('base64');
 /** The msgr-prekey-upload-v1 body for `state`: the current signed and last-resort keys always, plus every pending one-time key. */
 function uploadBody(state: PrekeyState, identityKey: Uint8Array): KeyUploadBody {
-  const { unpublished: pending } = state;
+  const pending = { oneTime: new Set(state.unpublished.oneTime), pq: new Set(state.unpublished.pq) };
   const signedKey = (k: StoredSignedPrekey, kem: boolean): WireSignedKey =>
     ({ keyId: k.id, publicKey: kem ? kemWire(k.publicKey) : k.publicKey, signature: k.signature });
   return { identityKey: b64(identityKey), signedPreKey: signedKey(state.signed.current, false),
     pqLastResortPreKey: signedKey(state.lastResort.current, true),
-    oneTimePreKeys: state.oneTime.filter((k) => pending.oneTime.includes(k.id)).map((k) => ({ keyId: k.id, publicKey: k.publicKey })),
-    pqOneTimePreKeys: state.pq.filter((k) => pending.pq.includes(k.id)).map((k) => signedKey(k, true)) };
+    oneTimePreKeys: state.oneTime.filter((k) => pending.oneTime.has(k.id)).map((k) => ({ keyId: k.id, publicKey: k.publicKey })),
+    pqOneTimePreKeys: state.pq.filter((k) => pending.pq.has(k.id)).map((k) => signedKey(k, true)) };
 }
 
 /** One maintenance tick. Never throws; every failure is a typed result that the next tick can retry. */

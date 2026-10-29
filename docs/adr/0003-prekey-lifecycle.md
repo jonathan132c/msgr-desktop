@@ -54,3 +54,14 @@ serialization without its 0x08 type byte), Curve25519 keys serialized (33 bytes)
 - The counterpart parser is a transcription, not the server process: a live authenticated publish against a running
   msgr-server and the attended OS/device/signing checks remain INCOMPLETE until run on those hosts.
 - One-time key retention after use (deleting a record once a session consumes it) belongs to the session ticket.
+- OPEN (tracked here until the session ticket lands): the local one-time EC and PQ pools only grow. Each refill appends
+  about 91 EC and 91 Kyber-1024 records, and a key the server handed out whose first message never reaches this device
+  is never consumed, so nothing deletes it. Pruning by local age or count is NOT safe from this module alone: the server
+  may still hold an old key (it reports only counts, not ids), and deleting its record would break the session a peer
+  opens with it. The retention bound (a cap or createdAt-based pruning reconciled against keys the server can no longer
+  hand out) must ship with the session ticket that owns consumption. Until then the state record is cloned and re-sealed
+  per tick and its pending filter is a Set lookup, so cost grows linearly with the pool.
+- Unlink/idle wipes stop maintenance first: `closeStore` clears the open store, then awaits `prekeys.stop()` (which
+  resolves once any in-flight tick has finished) before the store is closed and deleted. A tick only uses the store
+  `composeLink` opened and never opens one itself, so nothing authenticates during or after a wipe; `relink` composes a
+  fresh scheduler, and `composeLink` kicks it once the new store is open.
