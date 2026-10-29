@@ -3,23 +3,31 @@ import { decodeEnvelope, isGuid, maxBatchMessages, validOutgoing, type CompatAdv
   type SendAnswer } from './delivery-codec.js';
 
 /**
- * The local mailbox (MSGR-12.12-DESKTOP): three records in the encrypted device store's `session` namespace (AES-256-GCM,
- * MSGR-12.4-DESKTOP), main process only, no renderer capability reads them.
- *   - outbox  {format: msgr-outbox/1, entries}: queued sends, each already-encrypted ciphertext per recipient device (the
- *     session layer that produces it is MSGR-12.7/12.8's); oldest first. `pending` until PUT /v1/messages/:aci answered
- *     200, then `sent` (persisted, kept as local history and never sent again); a 409/410/404/400 answer `parked` with
- *     its typed reason (kept, shown, never dropped and never retried in a hot loop).
- *   - inbox   {format: msgr-inbox/1, envelopes}: every envelope the server pushed, stored as received ciphertext, keyed by
- *     its server guid: a redelivered guid is a duplicate and creates no second record.
- *   - drafts  {format: msgr-drafts/1, drafts}: unsent compose text per conversation (the compose UI is epic 13's).
- * Records are validated on every read and fail closed: an off-schema record makes the mailbox refuse (never a partial
- * read) and is never overwritten. Writes are serialized; nothing here logs or touches the network.
+ * The local mailbox (MSGR-12.12-DESKTOP): records in the encrypted device store (AES-256-GCM, MSGR-12.4-DESKTOP), main
+ * process only, no renderer capability reads them.
+ *   - outbox  session/outbox {format: msgr-outbox/1, entries}: queued sends, each already-encrypted ciphertext per
+ *     recipient device (the session layer that produces it is MSGR-12.7/12.8's); oldest first. `pending` until PUT
+ *     /v1/messages/:aci answered 200, then `sent` (persisted, kept as local history and never sent again); a
+ *     409/410/404/400 answer `parked` with its typed reason (kept, shown, never dropped and never retried in a hot loop).
+ *   - inbox   inbox/segment-NNNNNNNN {format: msgr-inbox/1, envelopes}: every envelope the server pushed, stored as
+ *     received ciphertext, keyed by its server guid (a redelivered guid is a duplicate and creates no second record).
+ *     Envelopes are appended to numbered segments of at most inboxSegmentEnvelopes envelopes / inboxSegmentChars
+ *     content characters, in the device store's per-record `inbox` namespace: a received frame seals and writes only
+ *     its own segment, never the lifetime inbox and never the `session` namespace (outbox, drafts, idle record).
+ *   - drafts  session/drafts {format: msgr-drafts/1, drafts}: unsent compose text per conversation (the compose UI is
+ *     epic 13's).
+ * Records are validated when first read from an opened store and fail closed: an off-schema record makes the mailbox
+ * refuse (never a partial read) and is never overwritten. A validated record is then served from a frozen in-memory copy
+ * (the inbox with a guid index) that is replaced only after each validated write landed, so polling, flushing and
+ * receiving never re-read or re-validate history. Writes are serialized; nothing here logs or touches the network.
  *
  * Idempotence ceiling (named, not hidden): PUT /v1/messages carries no client dedup key (the server mints the guids),
  * so a quit or crash between the server's 200 and the `sent` write sends that entry again on the next flush.
  */
-export const mailboxNamespace = 'session';
-export const outboxRecordId = 'outbox', inboxRecordId = 'inbox', draftsRecordId = 'drafts';
+export const mailboxNamespace = 'session', inboxNamespace = 'inbox';
+export const outboxRecordId = 'outbox', draftsRecordId = 'drafts';
+export const inboxSegmentEnvelopes = 64, inboxSegmentChars = 1024 * 1024;
+export const inboxSegmentId = (n: number) => `segment-${String(n).padStart(8, '0')}`;
 export const outboxFormat = 'msgr-outbox/1', inboxFormat = 'msgr-inbox/1', draftsFormat = 'msgr-drafts/1';
 export const outboxEntryFields = Object.freeze(['id', 'destinationAci', 'timestamp', 'messages', 'state', 'reason'] as const);
 export const outboxStates = Object.freeze(['pending', 'sent', 'parked'] as const);
@@ -32,7 +40,8 @@ export type OutboxEntry = Readonly<{ id: string; destinationAci: string; timesta
   state: OutboxState; reason: ParkReason | null }>;
 export type Draft = Readonly<{ conversationId: string; text: string; updatedAt: number }>;
 export type FlushResult = Readonly<{ sent: number; parked: number; stopped: null | 'retry' | 'incompatible'; advice: CompatAdvice | null }>;
-export interface MailboxStore { get(namespace: 'session', id: string): unknown; put(namespace: 'session', id: string, value: unknown): Promise<void> }
+type MailboxNamespace = typeof mailboxNamespace | typeof inboxNamespace;
+export interface MailboxStore { get(namespace: MailboxNamespace, id: string): unknown; put(namespace: MailboxNamespace, id: string, value: unknown): Promise<void> }
 export interface Mailbox {
   /** Queues one send (idempotent on `id`) as pending; resolves once it is persisted. */
   enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }): Promise<OutboxEntry>;
@@ -68,28 +77,72 @@ export function validEntry(v: unknown): v is OutboxEntry {
 const validDraft = (v: unknown): v is Draft => isObject(v) && keysAre(v, ['conversationId', 'text', 'updatedAt'])
   && typeof v.conversationId === 'string' && v.conversationId.length > 0 && v.conversationId.length <= 128
   && typeof v.text === 'string' && v.text.length <= maxDraftLength && safeTime(v.updatedAt);
-/** Reads one record: missing -> empty list; anything off-schema throws (fail closed, never overwritten). */
-function readList<T>(store: MailboxStore, id: string, format: string, field: string, valid: (v: unknown) => boolean): T[] {
-  const value = store.get(mailboxNamespace, id);
-  if (value === undefined) return [];
+/** Reads one record: missing -> undefined; anything off-schema throws (fail closed, never overwritten). */
+function readRecord<T>(store: MailboxStore, ns: MailboxNamespace, id: string, format: string, field: string, valid: (v: unknown) => boolean): T[] | undefined {
+  const value = store.get(ns, id);
+  if (value === undefined) return undefined;
   if (!isObject(value) || !keysAre(value, ['format', field]) || value.format !== format || !Array.isArray(value[field])
     || !(value[field] as unknown[]).every(valid)) throw unreadable();
   return value[field] as T[];
 }
+const readList = <T>(store: MailboxStore, id: string, format: string, field: string, valid: (v: unknown) => boolean): T[] =>
+  readRecord<T>(store, mailboxNamespace, id, format, field, valid) ?? [];
+const contentChars = (envelopes: readonly DeliveredEnvelope[]) => envelopes.reduce((n, e) => n + e.content.length, 0);
+type InboxCache = { all: DeliveredEnvelope[]; guids: Set<string>; last: { index: number; envelopes: readonly DeliveredEnvelope[]; chars: number } | null };
+/** Reads every inbox segment in order (segment-00000000 up to the first missing one); an empty or oversized segment is off-schema. */
+function readInbox(store: MailboxStore): InboxCache {
+  const all: DeliveredEnvelope[] = [];
+  let last: InboxCache['last'] = null;
+  for (let index = 0; ; index++) {
+    const segment = readRecord<DeliveredEnvelope>(store, inboxNamespace, inboxSegmentId(index), inboxFormat, 'envelopes', validStoredEnvelope);
+    if (segment === undefined) break;
+    if (segment.length === 0 || segment.length > inboxSegmentEnvelopes) throw unreadable();
+    const envelopes = Object.freeze(segment.map((e) => Object.freeze({ ...e })));
+    all.push(...envelopes);
+    last = { index, envelopes, chars: contentChars(envelopes) };
+  }
+  return { all, guids: new Set(all.map((e) => e.guid)), last };
+}
 const validStoredEnvelope = (v: unknown) => { const decoded = decodeEnvelope(v); return decoded !== null && decoded.guid === (v as { guid: unknown }).guid; };
 
+const freezeEntry = (e: OutboxEntry): OutboxEntry => Object.freeze({ ...e, messages: Object.freeze(e.messages.map((m) => Object.freeze({ ...m }))) });
+const freezeAll = <T>(list: readonly T[], each: (v: T) => T = (v) => Object.freeze(v)): readonly T[] => Object.freeze(list.map(each));
+
 export function createMailbox(current: () => MailboxStore | null): Mailbox {
-  const store = () => { const s = current(); if (!s) throw new Error('device store closed'); return s; };
+  const store = () => { const s = current(); if (!s) { cache = null; throw new Error('device store closed'); } return s; };
   let queue: Promise<unknown> = Promise.resolve(), flushing: Promise<FlushResult> | null = null;
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
-  const outbox = () => readList<OutboxEntry>(store(), outboxRecordId, outboxFormat, 'entries', validEntry);
-  const inbox = () => readList<DeliveredEnvelope>(store(), inboxRecordId, inboxFormat, 'envelopes', validStoredEnvelope);
-  const drafts = () => readList<Draft>(store(), draftsRecordId, draftsFormat, 'drafts', validDraft);
-  const saveOutbox = (entries: OutboxEntry[]) => store().put(mailboxNamespace, outboxRecordId, { format: outboxFormat, entries });
-  /** Rewrites one entry in place (re-read inside the queue, so a concurrent enqueue is never lost). */
+  // Each record is read and validated ONCE per opened store and then served from a frozen in-memory copy (plus the inbox's
+  // guid index), so a status poll, a flush pass or a received frame costs nothing proportional to history. The mailbox is
+  // the only writer of these records and validates everything it writes; the copy is replaced only after a put landed. A
+  // different store object (restart, relink) drops the copy. An off-schema record is never cached, so it keeps refusing.
+  let cache: { store: MailboxStore; lists: Map<string, readonly unknown[]>; inbox: InboxCache | null; received: readonly DeliveredEnvelope[] | null } | null = null;
+  const cached = () => {
+    const s = store();
+    if (cache?.store !== s) cache = { store: s, lists: new Map(), inbox: null, received: null };
+    return cache;
+  };
+  function read<T>(id: string, format: string, field: string, valid: (v: unknown) => boolean, freeze: (v: T) => T): readonly T[] {
+    const c = cached(), hit = c.lists.get(id);
+    if (hit) return hit as readonly T[];
+    const list = freezeAll(readList<T>(c.store, id, format, field, valid), freeze);
+    c.lists.set(id, list);
+    return list;
+  }
+  async function write<T>(id: string, format: string, field: string, list: readonly T[]): Promise<void> {
+    const c = cached();
+    await c.store.put(mailboxNamespace, id, { format, [field]: list });
+    if (cache === c) c.lists.set(id, Object.freeze([...list]));
+  }
+  const outbox = () => read<OutboxEntry>(outboxRecordId, outboxFormat, 'entries', validEntry, freezeEntry);
+  const inbox = () => { const c = cached(); c.inbox ??= readInbox(c.store); return c.inbox; };
+  const received = () => { const c = cached(), state = inbox(); c.received ??= Object.freeze([...state.all]); return c.received; };
+  const drafts = () => read<Draft>(draftsRecordId, draftsFormat, 'drafts', validDraft, (d) => Object.freeze({ ...d }));
+  const saveOutbox = (entries: readonly OutboxEntry[]) => write(outboxRecordId, outboxFormat, 'entries', entries);
+  /** Rewrites one entry in place (read inside the queue, so a concurrent enqueue is never lost). */
   const update = (id: string, next: Pick<OutboxEntry, 'state' | 'reason'>) => serial(async () => {
     const entries = outbox();
-    await saveOutbox(entries.map((e) => (e.id === id ? { ...e, state: next.state, reason: next.reason } : e)));
+    await saveOutbox(entries.map((e) => (e.id === id ? Object.freeze({ ...e, state: next.state, reason: next.reason }) : e)));
   });
   async function runFlush(send: (entry: OutboxEntry) => Promise<SendAnswer>): Promise<FlushResult> {
     let sent = 0, parked = 0;
@@ -110,28 +163,36 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
       if (!validEntry(entry)) throw new Error('outbox entry refused');
       const entries = outbox(), known = entries.find((e) => e.id === entry.id);
       if (known) return known;
-      await saveOutbox([...entries, entry]);
-      return entry;
+      const frozen = freezeEntry(entry);
+      await saveOutbox([...entries, frozen]);
+      return frozen;
     }),
     outbox: () => outbox(),
     counts: () => {
-      const entries = outbox();
-      return Object.freeze({ pending: entries.filter((e) => e.state === 'pending').length, parked: entries.filter((e) => e.state === 'parked').length });
+      let pending = 0, parked = 0;
+      for (const e of outbox()) { if (e.state === 'pending') pending++; else if (e.state === 'parked') parked++; }
+      return Object.freeze({ pending, parked });
     },
     receive: (envelope: DeliveredEnvelope) => serial(async () => {
       const checked = decodeEnvelope(envelope);
       if (!checked) throw new Error('envelope refused');
-      const envelopes = inbox();
-      if (envelopes.some((e) => e.guid === checked.guid)) return 'duplicate' as const;
-      await store().put(mailboxNamespace, inboxRecordId, { format: inboxFormat, envelopes: [...envelopes, checked] });
+      const state = inbox(), c = cached();
+      if (state.guids.has(checked.guid)) return 'duplicate' as const;
+      const frozen = Object.freeze({ ...checked }), chars = frozen.content.length, last = state.last;
+      // Append to the newest segment while it has room, else open the next one: only that one bounded segment is written.
+      const next = last && last.envelopes.length < inboxSegmentEnvelopes && last.chars + chars <= inboxSegmentChars
+        ? { index: last.index, envelopes: Object.freeze([...last.envelopes, frozen]), chars: last.chars + chars }
+        : { index: (last?.index ?? -1) + 1, envelopes: Object.freeze([frozen]), chars };
+      await c.store.put(inboxNamespace, inboxSegmentId(next.index), { format: inboxFormat, envelopes: next.envelopes });
+      if (cache === c && c.inbox === state) { state.all.push(frozen); state.guids.add(frozen.guid); state.last = next; c.received = null; }
       return 'stored' as const;
     }),
-    history: () => Object.freeze({ received: inbox(), sent: outbox().filter((e) => e.state === 'sent') }),
+    history: () => Object.freeze({ received: received(), sent: Object.freeze(outbox().filter((e) => e.state === 'sent')) }),
     saveDraft: (conversationId: string, text: string, updatedAt: number) => serial(async () => {
       const draft = { conversationId, text, updatedAt };
       if (!validDraft(draft)) throw new Error('draft refused');
       const rest = drafts().filter((d) => d.conversationId !== conversationId);
-      await store().put(mailboxNamespace, draftsRecordId, { format: draftsFormat, drafts: text === '' ? rest : [...rest, draft] });
+      await write(draftsRecordId, draftsFormat, 'drafts', text === '' ? rest : [...rest, Object.freeze(draft)]);
     }),
     drafts: () => drafts(),
     flush(send: (entry: OutboxEntry) => Promise<SendAnswer>): Promise<FlushResult> {

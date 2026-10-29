@@ -4,7 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openDeviceStore } from '../dist/main/device-store.js';
-import { createMailbox, draftsFormat, inboxFormat, mailboxNamespace, outboxFormat, outboxRecordId, parkReasons } from '../dist/main/outbox.js';
+import { createMailbox, draftsFormat, inboxFormat, inboxNamespace, inboxSegmentChars, inboxSegmentEnvelopes, inboxSegmentId, mailboxNamespace, outboxFormat,
+  outboxRecordId, parkReasons } from '../dist/main/outbox.js';
+import { maxContentBytes } from '../dist/main/delivery-codec.js';
 import { freshStore } from './fixtures/provisioning/flow.mjs';
 import { batch, frame, guid, recipient } from './fixtures/delivery/harness.mjs';
 
@@ -117,10 +119,73 @@ test('fail closed: an off-schema record refuses every read and is never overwrit
     await assert.rejects(m.enqueue({ id: 'a', destinationAci: recipient, timestamp: 1, messages: batch(1) }), /mailbox unreadable/);
     await assert.rejects(m.flush(f.recording()), /mailbox unreadable/);
     assert.deepEqual(f.store().get(mailboxNamespace, outboxRecordId), bad, 'left exactly as found'); assert.deepEqual(f.sends, []);
-    await f.store().put(mailboxNamespace, 'inbox', { format: inboxFormat, envelopes: [{ ...envelope(1), content: 'not base64!' }] });
+    await f.store().put(inboxNamespace, inboxSegmentId(0), { format: inboxFormat, envelopes: [{ ...envelope(1), content: 'not base64!' }] });
     assert.throws(() => m.history(), /mailbox unreadable/);
+    await assert.rejects(m.receive(envelope(2)), /mailbox unreadable/, 'a receive never appends past an unreadable segment');
+    const fresh = await f.restart();
+    await f.store().put(inboxNamespace, inboxSegmentId(0), { format: inboxFormat, envelopes: [] });
+    await assert.rejects(fresh.receive(envelope(2)), /mailbox unreadable/, 'an empty segment is off-schema');
     await f.store().put(mailboxNamespace, 'drafts', { format: draftsFormat, drafts: 'x' });
     assert.throws(() => m.drafts(), /mailbox unreadable/);
+  } finally { await f.cleanup(); }
+});
+test('each record is read and validated once per opened store: polled counts(), a flush and a received backlog never re-read history (RED against a read-every-call mailbox)', async () => {
+  const f = await fixture();
+  try {
+    const store = f.store(), reads = [];
+    const counted = { get: (ns, id) => { reads.push(`${ns}/${id}`); return store.get(ns, id); }, put: (ns, id, v) => store.put(ns, id, v) };
+    const m = createMailbox(() => counted);
+    for (const id of ['a', 'b', 'c']) await m.enqueue({ id, destinationAci: recipient, timestamp: 1, messages: batch(1) });
+    for (let i = 0; i < 20; i++) assert.deepEqual(m.counts(), { pending: 3, parked: 0 });
+    assert.deepEqual(await m.flush(f.recording()), { sent: 3, parked: 0, stopped: null, advice: null });
+    for (let n = 1; n <= 20; n++) assert.equal(await m.receive(envelope(n)), 'stored');
+    assert.equal(await m.receive({ ...envelope(7), guid: guid(7).toUpperCase() }), 'duplicate', 'the in-memory guid index still dedups');
+    assert.equal(m.history().received.length, 20); assert.deepEqual(m.counts(), { pending: 0, parked: 0 });
+    assert.deepEqual(reads.sort(), [`inbox/${inboxSegmentId(0)}`, 'session/outbox'], 'one store read per record, not one per call');
+    assert.throws(() => { m.outbox()[0].state = 'pending'; }, TypeError, 'cached entries are frozen: a caller cannot alter them');
+    const restarted = await f.restart();
+    assert.deepEqual(restarted.outbox().map((e) => e.state), ['sent', 'sent', 'sent'], 'what the cache holds is what landed on disk');
+    assert.deepEqual(restarted.history().received.map((e) => e.guid), Array.from({ length: 20 }, (_, i) => guid(i + 1)));
+    const reread = f.mailbox(); assert.equal(reread.history().received.length, 20);
+    await f.restart(); assert.equal(reread.history().received.length, 20, 'a replaced store (restart/relink) is read afresh');
+  } finally { await f.cleanup(); }
+});
+test('per-frame write cost is bounded: a received envelope re-seals only its inbox segment, never the session namespace or lifetime history (RED against a whole-inbox session record)', async () => {
+  const f = await fixture();
+  try {
+    const store = f.store(), puts = [];
+    const recorded = { get: (ns, id) => store.get(ns, id),
+      put: (ns, id, v) => { puts.push({ ns, id, envelopes: Array.isArray(v?.envelopes) ? v.envelopes.length : null }); return store.put(ns, id, v); } };
+    const m = createMailbox(() => recorded);
+    await m.saveDraft('conv-1', 'draft', 1);
+    const total = 3 * inboxSegmentEnvelopes + 5;
+    for (let n = 1; n <= total; n++) assert.equal(await m.receive(envelope(n)), 'stored');
+    const frames = puts.filter((p) => p.envelopes !== null);
+    assert.equal(frames.length, total, 'one write per stored envelope');
+    assert.deepEqual(frames.filter((p) => p.ns === mailboxNamespace), [], 'no received frame re-seals the session namespace (outbox, drafts, idle record)');
+    assert.ok(Math.max(...frames.map((p) => p.envelopes)) <= inboxSegmentEnvelopes, 'each frame writes one bounded segment, not the lifetime inbox');
+    assert.deepEqual([...new Set(frames.map((p) => p.id))], [0, 1, 2, 3].map(inboxSegmentId), 'segments fill in order');
+    assert.equal(store.get(mailboxNamespace, 'inbox'), undefined, 'the session namespace holds no inbox');
+    const restarted = await f.restart();
+    assert.deepEqual(restarted.history().received.map((e) => e.guid), Array.from({ length: total }, (_, i) => guid(i + 1)), 'every segment is read back in order');
+    assert.equal(await restarted.receive(envelope(1)), 'duplicate', 'the dedup spans every segment across a restart');
+    assert.equal(await restarted.receive(envelope(total + 1)), 'stored');
+    assert.deepEqual(restarted.drafts().map((d) => d.text), ['draft']);
+  } finally { await f.cleanup(); }
+});
+test('an inbound envelope larger than the server\'s MAX_CONTENT_BYTES is refused before it is stored', async () => {
+  const f = await fixture();
+  try {
+    const m = f.mailbox();
+    const sized = (bytes) => ({ ...envelope(1), content: Buffer.alloc(bytes, 7).toString('base64') });
+    await assert.rejects(m.receive(sized(maxContentBytes + 1)), /envelope refused/);
+    assert.equal(m.history().received.length, 0);
+    assert.equal(await m.receive(sized(maxContentBytes)), 'stored', 'exactly the cap is accepted');
+    // Large envelopes roll segments by content size too, so one frame's write stays bounded in bytes as well as count.
+    for (const n of [2, 3]) assert.equal(await m.receive({ ...sized(maxContentBytes), guid: guid(n) }), 'stored');
+    const chars = (id) => (f.store().get(inboxNamespace, id)?.envelopes ?? []).reduce((sum, e) => sum + e.content.length, 0);
+    assert.ok(chars(inboxSegmentId(0)) <= inboxSegmentChars && chars(inboxSegmentId(1)) > 0, 'the third cap-sized envelope opened a new segment');
+    assert.equal(m.history().received.length, 3);
   } finally { await f.cleanup(); }
 });
 test('a closed store (wipe in progress) refuses the mailbox instead of reading or writing anything', async () => {

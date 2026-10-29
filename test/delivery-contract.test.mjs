@@ -129,6 +129,8 @@ test('AC4: the retained contract_gate.py receipts checked these exact records an
   assert.equal(receipts.ticket, 'MSGR-12.12-DESKTOP'); assert.equal(receipts.allPass, true);
   assert.deepEqual(receipts.consumerProposal, { record: proposalFile, sha256: sha256(proposalText) }, 're-run `npm run contract:delivery-receipts`');
   assert.deepEqual(receipts.assignedNames, { exposes: [], dependsOn: [...consumedNames] });
+  assert.ok(receipts.isolatedStore.publishedRecords.every((r) => r.key !== 'MSGR-12.12-DESKTOP'), 'an older published record of this ticket is never a participant');
+  for (const r of receipts.isolatedStore.supersededByCandidate) assert.equal(r.file, `contracts/${proposalFile.split('/').pop()}`, 'replaced in place by the candidate');
   const byName = Object.fromEntries(receipts.scenarios.map((s) => [s.scenario, s]));
   for (const u of upstreams) {
     const ok = byName[`consumed: compatible pair (published ${u.key} vs candidate consumer)`];

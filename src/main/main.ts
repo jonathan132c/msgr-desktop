@@ -105,7 +105,7 @@ const idle = createIdleExpiry({ linked: () => link.context().state === 'ready-fo
   write: (record) => storeOrRefuse().put(idleUseNamespace, idleUseRecordId, record),
   now: Date.now, monotonic: () => performance.now(), expire: () => unlink.expireIdle(), inUse: () => renewal?.inUse() === true });
 // Delivery (MSGR-12.12-DESKTOP): no push service on desktop, so while the app runs the watcher's ONE authenticated socket
-// carries delivery: each pushed envelope is persisted to the encrypted inbox (session namespace) before its ack, and every
+// carries delivery: each pushed envelope is persisted to the encrypted inbox (per-record inbox namespace) before its ack, and every
 // (re)connect flushes the encrypted outbox over PUT /v1/messages/:aci. Every delivery request, the probe and the socket
 // upgrade declare x-msgr-protocol/x-msgr-client (msgr-protocol-compatibility-v1); a 426 PROTOCOL_INCOMPATIBLE stops
 // delivery for good, with no downgrade. The mailbox reads the store composeLink() opened; during a wipe it finds none.

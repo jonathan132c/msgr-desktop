@@ -6,9 +6,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { backoffMs } from '../dist/main/unlink.js';
+import { inboxNamespace, inboxSegmentId } from '../dist/main/outbox.js';
 import { batch, deliveryHarness, frame, guid, headers, origin, recipient } from './fixtures/delivery/harness.mjs';
 
 const compat = JSON.parse(await readFile(new URL('./fixtures/delivery/server-compat-vectors.json', import.meta.url), 'utf8'));
+const persistedInbox = `persisted ${inboxNamespace}/${inboxSegmentId(0)}`;
 
 test('AC1 reconnect: a network close reopens wss /v1/websocket with the SAME device auth and compatibility headers once the backoff timer fires', async () => {
   const h = await deliveryHarness();
@@ -58,7 +60,7 @@ test('AC1 acknowledgements: each pushed envelope is persisted to the encrypted i
     (await h.sockets.next(0, 'socket')).accept();
     await h.server.acks.next(1, 'both envelopes acknowledged');
     assert.deepEqual(h.server.acks.items, [guid(1), guid(2)], 'acked in arrival order');
-    assert.deepEqual(h.order, ['persisted session/inbox', `ack ${guid(1)}`, 'persisted session/inbox', `ack ${guid(2)}`]);
+    assert.deepEqual(h.order, [persistedInbox, `ack ${guid(1)}`, persistedInbox, `ack ${guid(2)}`]);
     assert.equal(h.server.pending.size, 0, 'the server deleted what was acked');
     assert.deepEqual(h.mailbox.history().received.map((e) => e.guid), [guid(1), guid(2)]);
     assert.equal(h.mailbox.history().received[0].content, JSON.parse(frame(guid(1), 1)).content, 'kept as the ciphertext received');
@@ -69,7 +71,7 @@ test('AC1 acknowledgements boundary: a failed persist sends NO ack; the server r
   const h = await deliveryHarness();
   try {
     h.server.deposit(frame(guid(3), 3));
-    h.faults.put = (ns, id) => ns === 'session' && id === 'inbox';
+    h.faults.put = (ns) => ns === inboxNamespace;
     h.service.start();
     const first = await h.sockets.next(0, 'socket'); first.accept();
     await h.session.settled();
@@ -100,7 +102,7 @@ test('AC1 duplicate server delivery creates ONE message: a redelivered guid (los
     await h.server.acks.next(2, 'redelivery acked');
     assert.deepEqual(h.server.acks.items, [guid(4), guid(4), guid(4)]);
     assert.deepEqual(h.mailbox.history().received.map((e) => e.guid), [guid(4)], 'exactly one stored message');
-    assert.equal(h.order.filter((o) => o === 'persisted session/inbox').length, 1, 'duplicates write nothing');
+    assert.equal(h.order.filter((o) => o === persistedInbox).length, 1, 'duplicates write nothing');
   } finally { await h.cleanup(); }
 });
 test('AC1 malformed frames are neither stored nor acknowledged', async () => {

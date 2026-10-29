@@ -89,13 +89,26 @@ export function isCiphertext(v: unknown): v is string {
 }
 const safeTime = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
-/** One pushed envelope frame, exactly (unknown keys, a wrong type or non-canonical content refuse it), or null. */
+/** The server's MAX_BATCH_MESSAGES, MAX_DEVICE_ID, MAX_REGISTRATION_ID and MAX_CONTENT_BYTES. */
+export const maxBatchMessages = 50;
+export const maxDeviceId = 32767;
+export const maxRegistrationId = 2147483647;
+export const maxContentBytes = 256 * 1024;
+/** Base64 text longer than this cannot decode to at most maxContentBytes, so it is refused before any decode. */
+const maxContentChars = Math.ceil(maxContentBytes / 3) * 4;
+const boundedCiphertext = (v: unknown): v is string => typeof v === 'string' && v.length <= maxContentChars && isCiphertext(v)
+  && Buffer.byteLength(v, 'base64') <= maxContentBytes;
+
+/**
+ * One pushed envelope frame, exactly (unknown keys, a wrong type, non-canonical content or content over the server's
+ * MAX_CONTENT_BYTES refuse it), or null.
+ */
 export function decodeEnvelope(value: unknown): DeliveredEnvelope | null {
   if (!isObject(value) || !exactKeys(value, envelopeFields, envelopeOptionalFields)) return null;
   const { guid, type, sourceAci, sourceDeviceId, timestamp, content, groupId } = value;
   if (!isGuid(guid) || !(envelopeTypes as readonly unknown[]).includes(type) || !(sourceAci === null || isGuid(sourceAci))
     || !(sourceDeviceId === null || (typeof sourceDeviceId === 'number' && Number.isInteger(sourceDeviceId) && sourceDeviceId >= 1))
-    || !safeTime(timestamp) || !isCiphertext(content) || !(groupId === undefined || (typeof groupId === 'string' && groupId.length > 0))) return null;
+    || !safeTime(timestamp) || !boundedCiphertext(content) || !(groupId === undefined || (typeof groupId === 'string' && groupId.length > 0))) return null;
   return Object.freeze({ guid: guid.toLowerCase(), type: type as EnvelopeType, sourceAci, sourceDeviceId, timestamp, content,
     ...(groupId === undefined ? {} : { groupId }) });
 }
@@ -111,17 +124,11 @@ export const messagesPath = '/v1/messages';
 /** PUT /v1/messages/:aci item fields, in the server's schema order. */
 export const outgoingFields = Object.freeze(['destinationDeviceId', 'destinationRegistrationId', 'type', 'content'] as const);
 export type OutgoingMessage = Readonly<{ destinationDeviceId: number; destinationRegistrationId: number; type: EnvelopeType; content: string }>;
-/** The server's MAX_BATCH_MESSAGES, MAX_DEVICE_ID, MAX_REGISTRATION_ID and MAX_CONTENT_BYTES. */
-export const maxBatchMessages = 50;
-export const maxDeviceId = 32767;
-export const maxRegistrationId = 2147483647;
-export const maxContentBytes = 256 * 1024;
 export function validOutgoing(m: unknown): m is OutgoingMessage {
   if (!isObject(m) || !exactKeys(m, outgoingFields)) return false;
   const { destinationDeviceId: d, destinationRegistrationId: r, type, content } = m;
   return typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= maxDeviceId && typeof r === 'number' && Number.isInteger(r)
-    && r >= 0 && r <= maxRegistrationId && (envelopeTypes as readonly unknown[]).includes(type) && isCiphertext(content)
-    && Buffer.from(content, 'base64').length <= maxContentBytes;
+    && r >= 0 && r <= maxRegistrationId && (envelopeTypes as readonly unknown[]).includes(type) && boundedCiphertext(content);
 }
 /** The exact PUT body; refuses an empty, oversized or malformed batch or a repeated device. */
 export function encodeSendBody(timestamp: number, messages: readonly OutgoingMessage[]): string {

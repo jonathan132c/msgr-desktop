@@ -75,6 +75,16 @@ test('the UI names parked sends Not sent, shows the incompatible copy, and hides
   const down = await loadDeliveryUi(async () => { throw new Error('ipc down'); });
   assert.deepEqual(await down.rendered(1), { state: 'unavailable', hidden: true, text: '', rows: [] });
 });
+test('AC1 pending stays visible after a transient status failure: polling continues at the slow interval and the rows come back (RED against a poll that stops for good)', async () => {
+  const answers = [{ state: 'offline', pending: 2, parked: 0 }, null, { state: 'offline', pending: 2, parked: 0 }];
+  const ui = await loadDeliveryUi(async (_c, _p, n) => { if (answers[n - 1] === null) throw new Error('ipc hiccup'); return { schemaVersion: 1, ...answers[n - 1] }; });
+  assert.deepEqual((await ui.rendered(1)).rows, ['Pending', 'Pending']);
+  await ui.scheduled(1); ui.tick();
+  assert.deepEqual(await ui.rendered(2), { state: 'unavailable', hidden: true, text: '', rows: [] });
+  await ui.scheduled(2); assert.equal(ui.timers[0].ms, 5000, 'a failed answer re-arms the poll at the slow interval');
+  ui.tick();
+  assert.deepEqual(await ui.rendered(3), { state: 'offline', hidden: false, text: offlineCopy, rows: ['Pending', 'Pending'] }, 'the queued sends are shown again');
+});
 test('the markup holds the delivery region in the BUILT entrypoint, and the script adds no global, network or HTML sink', async () => {
   const html = await readFile(new URL('../dist/renderer/index.html', import.meta.url), 'utf8');
   assert.match(html, /<script src="\.\/delivery\.js" defer><\/script>/);

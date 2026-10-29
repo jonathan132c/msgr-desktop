@@ -25,7 +25,7 @@
   },
   "consumerProposal": {
     "record": "contracts/msgr-12-12-desktop.yaml",
-    "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+    "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
   },
   "upstreamProducers": [
     {
@@ -208,6 +208,13 @@
         "record": "contracts/msgr-12-12-desktop.yaml",
         "as": "contracts/msgr-12-12-desktop.yaml"
       }
+    ],
+    "supersededByCandidate": [
+      {
+        "file": "contracts/msgr-12-12-desktop.yaml",
+        "key": "MSGR-12.12-DESKTOP",
+        "sha256": "8b12340883ad3e9ea2c2759b4b570072485dbfe253131213c7bd18ff1fb55484"
+      }
     ]
   },
   "resolved": {
@@ -368,7 +375,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           }
         ]
       },
@@ -411,7 +418,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           },
           {
             "key": "MSGR-12.5-DESKTOP",
@@ -463,7 +470,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           }
         ]
       },
@@ -513,7 +520,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           }
         ]
       },
@@ -563,7 +570,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           }
         ]
       },
@@ -613,7 +620,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           }
         ]
       },
@@ -663,7 +670,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           }
         ]
       },
@@ -713,7 +720,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           },
           {
             "key": "MSGR-12.5-DESKTOP",
@@ -771,7 +778,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           },
           {
             "key": "MSGR-12.5-DESKTOP",
@@ -829,7 +836,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           },
           {
             "key": "MSGR-12.5-DESKTOP",
@@ -887,7 +894,7 @@
             "key": "MSGR-12.12-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-12-desktop.yaml",
-            "sha256": "9075dbbcfa7cd6fb1cb53a0710d8bc53e7028a68804f0ab0063a6760f2bb28b4"
+            "sha256": "c7701a013219616c5ecbba60d6b94b8db7cd3089ff6cd4332e298f3f2ab30cb8"
           },
           {
             "key": "MSGR-12.5-DESKTOP",
@@ -946,7 +953,7 @@
               "from": "      compat.updateUrl:\n        name: updateUrl\n        nullable: true\n        optional: false",
               "to": "      compat.updateUrl:\n        name: updateUrl\n        nullable: false\n        optional: false"
             },
-            "sha256": "f73741884c0451a77545acfe885f4f14f85d11e41107ae0eb436237e8bb771d9"
+            "sha256": "f2303a635f3247ec5510c5307f2a1eb4fd0b8edf6d92f20f46a6d9244e370ed8"
           }
         ]
       },
@@ -997,7 +1004,7 @@
               "from": "      x-msgr-client:\n        name: x-msgr-client\n        nullable: false\n        optional: true\n",
               "to": "      x-msgr-client:\n        name: x-msgr-client\n        nullable: false\n        optional: false\n"
             },
-            "sha256": "4cd4c5688cff110b5bc769dc0bb107f4791b8a54fdfe1e8615d4c973540d51a7"
+            "sha256": "13585c14068b1e5c1063e43fb93099cd86eb7ac511bf2f6049bef2a6e2bd1ec8"
           }
         ]
       },
@@ -1048,7 +1055,7 @@
               "from": "      state:\n        name: state\n",
               "to": "      state:\n        name: status\n"
             },
-            "sha256": "146f905cd93d91b7e7e98085af3a5a546c832ffd2b02818cb32e6e8acc259ce1"
+            "sha256": "1057dc80ec779e3b8e98ebd3c4477cf163a79603456de79765e0c9093694b753"
           }
         ]
       },
@@ -1099,7 +1106,7 @@
               "from": "      compat.acceptedMax:\n        name: acceptedMax\n        nullable: false\n        optional: false\n",
               "to": "      compat.acceptedMax:\n        name: acceptedMax\n        nullable: false\n        optional: false\n      compat.retryAfter:\n        name: retryAfter\n        nullable: false\n        optional: false\n"
             },
-            "sha256": "d0aa29e4f318bcd113cea3c60381a6deb335e49a2dbbdbe6cd53ecd5f361d410"
+            "sha256": "08509e9c112b54394f42327d8edbb7f5eca4798a3f12b749f6cc4a45a59f24be"
           }
         ]
       },

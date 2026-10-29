@@ -41,12 +41,14 @@
   const bridge = window.msgr;
   if (!bridge) { render({ state: 'unavailable', pending: 0, parked: 0 }); return; }
   // The main process does not push. One timer at a time, re-armed after each answer: every second while not linked or
-  // with sends queued (so a flush shows promptly), every five seconds otherwise.
+  // with sends queued (so a flush shows promptly), every five seconds otherwise. A failed answer hides the region but
+  // keeps polling at the slow interval, so one transient failure never hides queued sends until a reload.
   let timer = null;
+  const unavailable = { state: 'unavailable', pending: 0, parked: 0 };
   const refresh = () => bridge.invoke('delivery.status', {}).then((s) => { render(s); return s; },
-    () => { render({ state: 'unavailable', pending: 0, parked: 0 }); return null; });
+    () => { render(unavailable); return unavailable; });
   const schedule = (s) => {
-    if (timer !== null || s === null) return;
+    if (timer !== null) return;
     const busy = s.state === 'unlinked' || count(s.pending) > 0;
     timer = setTimeout(() => { timer = null; void refresh().then(schedule); }, busy ? 1000 : 5000);
   };

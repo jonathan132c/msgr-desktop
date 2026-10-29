@@ -97,7 +97,11 @@ export async function collectDeliveryReceipts({ kit, instance }) {
   const gate = join(engine, 'contract_gate.py');
   const proposal = await readFile(join(root, proposalFile), 'utf8');
   const store = await storeRecords(instance);
-  if (store.some((r) => r.key === ticket)) throw new Error(`${ticket} already has a published record: label it registered-store, not a candidate`);
+  // A record this ticket published in an earlier round is REPLACED by this round's candidate in every isolated store (same
+  // file), so the older stored consumer never participates; it is retained as superseded, never as coverage. A record
+  // for this ticket under any other file would sit beside the candidate and is refused.
+  const own = store.filter((r) => r.key === ticket);
+  if (own.some((r) => r.file !== `contracts/${storeName}`)) throw new Error(`${ticket} has a published record outside ${storeName}: refusing a second consumer record`);
   const texts = Object.fromEntries(await Promise.all(upstreams.map(async (u) => [u.key, await readFile(join(instance, u.record), 'utf8')])));
   const tmp = await realpath(await mkdtemp(join(tmpdir(), 'msgr-delivery-receipts-')));
   const scrub = (text) => text.split(tmp).join('<isolated>').split(root.replace(/\/$/, '')).join('<worktree>').split(kit.replace(/\/$/, '')).join('<gantry>');
@@ -172,7 +176,8 @@ export async function collectDeliveryReceipts({ kit, instance }) {
       engine: engineFiles, assignedNames: { exposes: [...exposedNames], dependsOn: [...consumedNames] },
       consumerProposal: { record: proposalFile, sha256: sha256(proposal) },
       upstreamProducers: upstreams.map((x) => ({ key: x.key, record: x.record, names: x.names, sha256: sha256(texts[x.key]) })),
-      isolatedStore: { publishedRecords: store, candidates: [{ record: proposalFile, as: `contracts/${storeName}` }] },
+      isolatedStore: { publishedRecords: store.filter((r) => r.key !== ticket), candidates: [{ record: proposalFile, as: `contracts/${storeName}` }],
+        supersededByCandidate: own },
       resolved, scenarios, allPass: scenarios.every((s) => s.pass) };
   } finally { await rm(tmp, { recursive: true, force: true }); }
 }

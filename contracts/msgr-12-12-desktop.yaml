@@ -32,7 +32,7 @@ delivery:
   socket: the MSGR-12.9-DESKTOP watcher's authenticated wss /v1/websocket (one socket per device), with frames read
   pushService: none
   storage:
-    namespace: session
+    namespace: session (outbox msgr-outbox/1, drafts msgr-drafts/1); inbox (per-record files, msgr-inbox/1 segments of at most 64 envelopes)
     records: outbox (msgr-outbox/1), inbox (msgr-inbox/1), drafts (msgr-drafts/1)
     encryptedAtRest: true
   persistBeforeAck: true
