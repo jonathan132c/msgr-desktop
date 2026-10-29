@@ -1,0 +1,100 @@
+# Blackboard contract record for MSGR-12.5-DESKTOP (proposed copy; the lane gates and publishes it to the MSGR board).
+#
+# Assignments: no exposed handoff; this ticket CONSUMES two published contracts.
+#   - msgr-prekey-upload-v1 (producer MSGR-1.10-SERVER): the authenticated PUT /v1/keys body. The production encoder is
+#     src/main/prekeys.ts uploadBody() (KeyUploadBody, keyUploadFields): every one of the five fields is sent on every
+#     upload and none is ever null (the current signed and last-resort prekeys are re-sent with each refill). Byte
+#     formats follow the governing MSGR-1.10-SERVER decision (contracts/msgr-1-10-server.yaml): Curve25519 keys
+#     serialized (0x05 + 32 = 33 bytes), Kyber-1024 keys RAW (KEMPublicKey.serialize() without its 0x08 type byte,
+#     1568 bytes), 64-byte XEdDSA identity signatures over the SERIALIZED key. That decision resolves the old
+#     1568-vs-1569 discrepancy; the desktop sends the raw form. Device auth is Basic <aci>.<deviceId>:<password>
+#     from msgr-linked-device-context-v1 (src/main/prekey-ports.ts). Success is 204; anything else stays unconfirmed.
+#   - msgr-linked-device-context-v1 (producer MSGR-12.6-DESKTOP): src/main/prekey-ports.ts prekeyProvisioning() reads
+#     only `state` (it composes nothing unless ready-for-initial-sync), `identityKeyPair` (handed to the native
+#     generator, then zeroed) and `deviceAuth` (the PUT /v1/keys and GET /v1/keys/count credential).
+#
+# Reconciliation with keys-upload-body (owned by MSGR-3.4-ANDROID; that record is NOT edited here): it marks
+# signedPreKey and pqLastResortPreKey `optional: true`, matching Android's refill-only uploads. The server
+# (msgr-prekey-upload-v1) requires both, and this desktop always sends both, so it requires them `optional: false`.
+# A producer that adopted Android's optional facts would BREAK this consumer; the retained receipts include that
+# boundary (test/fixtures/contracts/prekey-receipts.json). The desktop is not a consumer of keys-upload-body.
+#
+# What the `mock` checker proves: field names and wire name/nullable/optional/enum facts only. Byte lengths, type
+# bytes, signatures, libsignal record validity, authentication and runtime behavior are proven by production-path
+# tests: test/prekey-contract.test.mjs (counterpart vectors + server-rule transcription), test/prekeys.test.mjs and
+# test/prekey-composition.test.mjs. Counterpart vectors: test/fixtures/prekeys/server-native-prekey-vectors.json.
+key: MSGR-12.5-DESKTOP
+
+lifecycle:
+  module: src/main/prekeys.ts
+  entry: maintainPrekeys
+  scheduler: schedulePrekeys
+  composition: src/main/prekey-ports.ts
+  process: main
+  rendererCapability: false
+  storage:
+    namespace: protocol
+    record: prekey-state
+    encryptedAtRest: true
+  signedPrekeyRotationMs: 172800000
+  oneTimeRefillBelow: 10
+  oneTimePoolTarget: 100
+  refillSource: GET /v1/keys/count
+  persistBeforePublish: true
+  touchesSessionNamespace: false
+
+exposes: []
+
+dependsOn:
+- name: msgr-prekey-upload-v1
+  requires:
+    fields:
+    - identityKey
+    - signedPreKey
+    - pqLastResortPreKey
+    - oneTimePreKeys
+    - pqOneTimePreKeys
+    wire:
+      identityKey:
+        name: identityKey
+        nullable: false
+        optional: false
+      signedPreKey:
+        name: signedPreKey
+        nullable: false
+        optional: false
+      pqLastResortPreKey:
+        name: pqLastResortPreKey
+        nullable: false
+        optional: false
+      oneTimePreKeys:
+        name: oneTimePreKeys
+        nullable: false
+        optional: false
+      pqOneTimePreKeys:
+        name: pqOneTimePreKeys
+        nullable: false
+        optional: false
+- name: msgr-linked-device-context-v1
+  requires:
+    fields:
+    - state
+    - identityKeyPair
+    - deviceAuth
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unlinked
+        - unreadable
+        - ready-for-initial-sync
+      identityKeyPair:
+        name: identityKeyPair
+        nullable: false
+        optional: true
+      deviceAuth:
+        name: deviceAuth
+        nullable: false
+        optional: true

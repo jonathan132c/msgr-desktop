@@ -1,0 +1,1023 @@
+{
+  "ticket": "MSGR-12.5-DESKTOP",
+  "generatedBy": "scripts/prekey-contract-receipts.mjs",
+  "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> <MSGR-1.10-SERVER|MSGR-12.6-DESKTOP> --worktree <upstream|mutant>",
+  "engine": [
+    {
+      "file": "contract_gate.py",
+      "sha256": "df177c4fd92b1963c4855bd2432b9665368aae2a6fe7ac4b1516a0db16ab4355"
+    },
+    {
+      "file": "contract_checkers.py",
+      "sha256": "b971ed91cd3618b713a200e89133c28833afef0e5e2287d22d105f7fa7d87b2f"
+    },
+    {
+      "file": "lane_contracts.py",
+      "sha256": "6a288beff9609f71b5c15ad1c1d22e525b0e892613f4aa44c378eb49993b686c"
+    }
+  ],
+  "assignedNames": {
+    "exposes": [],
+    "dependsOn": [
+      "msgr-prekey-upload-v1",
+      "msgr-linked-device-context-v1"
+    ]
+  },
+  "consumerProposal": {
+    "record": "contracts/msgr-12-5-desktop.yaml",
+    "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+  },
+  "upstreamProducers": [
+    {
+      "key": "MSGR-1.10-SERVER",
+      "record": "contracts/msgr-1-10-server.yaml",
+      "names": [
+        "msgr-prekey-upload-v1"
+      ],
+      "sha256": "a098f10c04f2218a5df53967f3c3505e01d9f1ed9cccc50eee12fd768f4876c2"
+    },
+    {
+      "key": "MSGR-12.6-DESKTOP",
+      "record": "contracts/msgr-12-6-desktop.yaml",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "sha256": "5eabcea16d52defbd913ddba73fcea9e89c8dfb344ab13ec6fdea2531281b396"
+    }
+  ],
+  "isolatedStore": {
+    "publishedRecords": [
+      {
+        "file": "contracts/msgr-1-10-server.yaml",
+        "key": "MSGR-1.10-SERVER",
+        "sha256": "a098f10c04f2218a5df53967f3c3505e01d9f1ed9cccc50eee12fd768f4876c2"
+      },
+      {
+        "file": "contracts/msgr-1-11-server.yaml",
+        "key": "MSGR-1.11-SERVER",
+        "sha256": "92e661d0f58802e0343706c3edb7da67afb32ada65a4d908534163eac0376ea6"
+      },
+      {
+        "file": "contracts/msgr-1-12-server.yaml",
+        "key": "MSGR-1.12-SERVER",
+        "sha256": "74373822bfdedcbe93527e1a515bbc70f65a5881bf4bc5ae0946d81da91c6ffc"
+      },
+      {
+        "file": "contracts/msgr-1-13-server.yaml",
+        "key": "MSGR-1.13-SERVER",
+        "sha256": "14889947af353971d34a7e489eee0366a8610a566bc5c3201a59b02fb635b01e"
+      },
+      {
+        "file": "contracts/msgr-1-14-server.yaml",
+        "key": "MSGR-1.14-SERVER",
+        "sha256": "7a4b113d59537de5f652ac5e0261e08330cd1ae307f0f85f1302865a4eb3b6fe"
+      },
+      {
+        "file": "contracts/msgr-1-15-server.yaml",
+        "key": "MSGR-1.15-SERVER",
+        "sha256": "6fedbea3332f8b2d82e5a087c843749a2cfccf71ae7fdf1cf4db1a25990ceff8"
+      },
+      {
+        "file": "contracts/msgr-12-1-desktop.yaml",
+        "key": "MSGR-12.1-DESKTOP",
+        "sha256": "c21d461685d66a846e4f33f12b69d2b7ebacda0085d8382f9ffa8b3ae9cb0018"
+      },
+      {
+        "file": "contracts/msgr-12-10-desktop.yaml",
+        "key": "MSGR-12.10-DESKTOP",
+        "sha256": "0fa42c493aaacf7f89708ffcbfb8ef5ca835e04c853f2c50db9520094163309c"
+      },
+      {
+        "file": "contracts/msgr-12-3-desktop.yaml",
+        "key": "MSGR-12.3-DESKTOP",
+        "sha256": "dac4e5e22efc47cf66303798ea1e299ca428f08db212cdd4f595ad6a63107907"
+      },
+      {
+        "file": "contracts/msgr-12-6-desktop.yaml",
+        "key": "MSGR-12.6-DESKTOP",
+        "sha256": "5eabcea16d52defbd913ddba73fcea9e89c8dfb344ab13ec6fdea2531281b396"
+      },
+      {
+        "file": "contracts/msgr-12-9-desktop.yaml",
+        "key": "MSGR-12.9-DESKTOP",
+        "sha256": "826cef48624d51c0d3ad7b7325179b29173eae1ecf7b9223653223c7e105fcee"
+      },
+      {
+        "file": "contracts/msgr-16-15-desktop.yaml",
+        "key": "MSGR-16.15-DESKTOP",
+        "sha256": "4714fa4c44c7f18e267b9f9ad9a1af69016367c00c25611dba1c7571a0336f11"
+      },
+      {
+        "file": "contracts/msgr-16-17-desktop.yaml",
+        "key": "MSGR-16.17-DESKTOP",
+        "sha256": "da82ca00f21de08fc29dad99beb6058898429f00910b8873f1633c1dbe431ece"
+      },
+      {
+        "file": "contracts/msgr-2-8-android.yaml",
+        "key": "MSGR-2.8-ANDROID",
+        "sha256": "9b8fc085d5a55d1289b11b74ae2e61688735def49c44315188f76df099c94d57"
+      },
+      {
+        "file": "contracts/msgr-2-9-ios.yaml",
+        "key": "MSGR-2.9-IOS",
+        "sha256": "bd102798197ba01f7b87e5486ca0bb0606136dab4bfa2ae11511cf30a1f170d4"
+      },
+      {
+        "file": "contracts/msgr-3-4-android.yaml",
+        "key": "MSGR-3.4-ANDROID",
+        "sha256": "e1a2cbdffc21a0673adb64d9f2c99286239aefeaacffe09eddef5d1aa49b612d"
+      },
+      {
+        "file": "contracts/msgr-3-6-android.yaml",
+        "key": "MSGR-3.6-ANDROID",
+        "sha256": "55b5d7f3d91db63cdb9bece725b876e194913609fc5e215dd02d9d5f0dd9f186"
+      },
+      {
+        "file": "contracts/msgr-3-7-android.yaml",
+        "key": "MSGR-3.7-ANDROID",
+        "sha256": "86d4109f8fa098a754a876555f0770339c8af9956897738b159a10152da0fa87"
+      },
+      {
+        "file": "contracts/msgr-5-12-android.yaml",
+        "key": "MSGR-5.12-ANDROID",
+        "sha256": "5b68097899ddb81f7d715791a5691fef872102ec9b7dc0833054c64b96f7a414"
+      },
+      {
+        "file": "contracts/msgr-5-13-ios.yaml",
+        "key": "MSGR-5.13-IOS",
+        "sha256": "af8f1ee0b2748e7fb2fdfb35914004428e1e49ce336b8a37ff46724a17c80c6b"
+      },
+      {
+        "file": "contracts/msgr-5-4-android.yaml",
+        "key": "MSGR-5.4-ANDROID",
+        "sha256": "c7b55edf82850347452af6dc0faa1c41677c4c80545d319ce6db35a6cbae9738"
+      },
+      {
+        "file": "contracts/msgr-5-5-ios.yaml",
+        "key": "MSGR-5.5-IOS",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      {
+        "file": "contracts/msgr-5-6-android.yaml",
+        "key": "MSGR-5.6-ANDROID",
+        "sha256": "1fdac270f269f595c4ae7f33aba51b5fdb6112346b13a237255e55e99ed508e9"
+      },
+      {
+        "file": "contracts/msgr-6-2-android.yaml",
+        "key": "MSGR-6.2-ANDROID",
+        "sha256": "35d0d36b1dd92fde26acbb3e9ccca592e1dacbcbc7395835e4cc3f30bf6fa98e"
+      },
+      {
+        "file": "contracts/msgr-7-2-android.yaml",
+        "key": "MSGR-7.2-ANDROID",
+        "sha256": "44dbd3e1b3c44518d0283c80df88736b7a3767769d58ca99adfd8a43ff3b7498"
+      },
+      {
+        "file": "contracts/msgr-7-4-ios.yaml",
+        "key": "MSGR-7.4-IOS",
+        "sha256": "8bfc00b5fcc94a24b7028d27c35e1a940cfdfed14d3c78d67f362522a2c733e3"
+      },
+      {
+        "file": "contracts/msgr-7-6-ios.yaml",
+        "key": "MSGR-7.6-IOS",
+        "sha256": "a2f2ccdc5705573e8e84b5efe43a8388e781eedbb831771582288c46a55f66bf"
+      },
+      {
+        "file": "contracts/msgr-8-2-android.yaml",
+        "key": "MSGR-8.2-ANDROID",
+        "sha256": "59e6b2f57898830d6b3e9538c25210a3eaa783cd676577c959866d2a15e48c72"
+      },
+      {
+        "file": "contracts/msgr-9-2-android.yaml",
+        "key": "MSGR-9.2-ANDROID",
+        "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      }
+    ],
+    "candidates": [
+      {
+        "record": "contracts/msgr-12-5-desktop.yaml",
+        "as": "contracts/msgr-12-5-desktop.yaml"
+      }
+    ]
+  },
+  "resolved": {
+    "MSGR-1.10-SERVER": {
+      "msgr-prekey-upload-v1": {
+        "consumers": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "requires": {
+              "fields": [
+                "identityKey",
+                "signedPreKey",
+                "pqLastResortPreKey",
+                "oneTimePreKeys",
+                "pqOneTimePreKeys"
+              ],
+              "wire": {
+                "identityKey": {
+                  "name": "identityKey",
+                  "nullable": false,
+                  "optional": false
+                },
+                "oneTimePreKeys": {
+                  "name": "oneTimePreKeys",
+                  "nullable": false,
+                  "optional": false
+                },
+                "pqLastResortPreKey": {
+                  "name": "pqLastResortPreKey",
+                  "nullable": false,
+                  "optional": false
+                },
+                "pqOneTimePreKeys": {
+                  "name": "pqOneTimePreKeys",
+                  "nullable": false,
+                  "optional": false
+                },
+                "signedPreKey": {
+                  "name": "signedPreKey",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          }
+        ],
+        "producers": [
+          "MSGR-1.10-SERVER"
+        ]
+      }
+    },
+    "MSGR-12.6-DESKTOP": {
+      "msgr-linked-device-context-v1": {
+        "consumers": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "requires": {
+              "fields": [
+                "state",
+                "identityKeyPair",
+                "deviceAuth"
+              ],
+              "wire": {
+                "deviceAuth": {
+                  "name": "deviceAuth",
+                  "nullable": false,
+                  "optional": true
+                },
+                "identityKeyPair": {
+                  "name": "identityKeyPair",
+                  "nullable": false,
+                  "optional": true
+                },
+                "state": {
+                  "enum": [
+                    "unlinked",
+                    "unreadable",
+                    "ready-for-initial-sync"
+                  ],
+                  "name": "state",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          }
+        ],
+        "producers": [
+          "MSGR-12.6-DESKTOP"
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenario": "consumed: compatible pair (published MSGR-1.10-SERVER vs candidate consumer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-prekey-upload-v1"
+      ],
+      "expectedExit": 0,
+      "producer": {
+        "key": "MSGR-1.10-SERVER",
+        "source": "published-record",
+        "record": "contracts/msgr-1-10-server.yaml",
+        "sha256": "a098f10c04f2218a5df53967f3c3505e01d9f1ed9cccc50eee12fd768f4876c2"
+      },
+      "consumers": {
+        "msgr-prekey-upload-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-1.10-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-prekey-upload-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumed: compatible pair (published MSGR-12.6-DESKTOP vs candidate consumer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 0,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "published-record",
+        "record": "contracts/msgr-12-6-desktop.yaml",
+        "sha256": "5eabcea16d52defbd913ddba73fcea9e89c8dfb344ab13ec6fdea2531281b396"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "prekey upload required-field removal (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-prekey-upload-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-1.10-SERVER",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "    - pqLastResortPreKey\n",
+          "to": ""
+        },
+        "sha256": "5a98c1c612f80ad20e9b6c027236f0f8431cc0130eef2530b6ef9b590fc548ac"
+      },
+      "consumers": {
+        "msgr-prekey-upload-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.10-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-prekey-upload-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP requires field(s) ['pqLastResortPreKey'] absent from the proposed contract"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "prekey upload wire-name mismatch (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-prekey-upload-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-1.10-SERVER",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      oneTimePreKeys:\n        name: oneTimePreKeys\n",
+          "to": "      oneTimePreKeys:\n        name: preKeys\n"
+        },
+        "sha256": "46673490c8cee9ad4500eee64e853ebcd02841851048c00b2d960a548325705a"
+      },
+      "consumers": {
+        "msgr-prekey-upload-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.10-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-prekey-upload-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'oneTimePreKeys': producer serializes it as 'preKeys' but the consumer decodes 'oneTimePreKeys'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "prekey upload nullable boundary (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-prekey-upload-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-1.10-SERVER",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      identityKey:\n        name: identityKey\n        nullable: false\n        optional: false\n",
+          "to": "      identityKey:\n        name: identityKey\n        nullable: true\n        optional: false\n"
+        },
+        "sha256": "3b65b0bae51c5f83f27a51bf469ad37544d709b9957921bc74f995bc9eaef711"
+      },
+      "consumers": {
+        "msgr-prekey-upload-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.10-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-prekey-upload-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'identityKey': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "prekey upload optional boundary: keys-upload-body's optional signedPreKey (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-prekey-upload-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-1.10-SERVER",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      signedPreKey:\n        name: signedPreKey\n        nullable: false\n        optional: false\n",
+          "to": "      signedPreKey:\n        name: signedPreKey\n        nullable: false\n        optional: true\n"
+        },
+        "sha256": "c611a32b38fc1de30e2b63bb5e1704ad8752434d31977bf69fc3f4fcf5241180"
+      },
+      "consumers": {
+        "msgr-prekey-upload-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.10-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-prekey-upload-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'signedPreKey': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context required-field removal (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "    - identityKeyPair\n",
+          "to": ""
+        },
+        "sha256": "349db4935fbf8e5251d3c54f54e7fadb1c1d4b0e7e41c61f2834554f19d80f68"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP requires field(s) ['identityKeyPair'] absent from the proposed contract"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context wire-name mismatch (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      deviceAuth:\n        name: deviceAuth\n",
+          "to": "      deviceAuth:\n        name: auth\n"
+        },
+        "sha256": "8e28036d1a346f01b8f2ef983a22dfe0ee554cbb5996799bc63fad252aae9235"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'deviceAuth': producer serializes it as 'auth' but the consumer decodes 'deviceAuth'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context nullable boundary (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      identityKeyPair:\n        name: identityKeyPair\n        nullable: false\n        optional: true\n",
+          "to": "      identityKeyPair:\n        name: identityKeyPair\n        nullable: true\n        optional: true\n"
+        },
+        "sha256": "a95a5d734c7dde14b48a6e159a2b19f82d5b0a197352e74a34d82ed5e6bb7c7e"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'identityKeyPair': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context optional boundary (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      state:\n        name: state\n        nullable: false\n        optional: false\n",
+          "to": "      state:\n        name: state\n        nullable: false\n        optional: true\n"
+        },
+        "sha256": "3eb5cf51c146510d406dc1c43985baf04dafd3d73f83c20ed0a6cb43b54c04ef"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'state': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "context enum boundary (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "        - ready-for-initial-sync\n",
+          "to": "        - ready-for-initial-sync\n        - linking\n"
+        },
+        "sha256": "a2570bb6e109f22424adca2ac00bbffc98a95d4b31e9ec1a267440d111006941"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-12-5-desktop.yaml",
+            "sha256": "5385931ee89c9f136756e021fcda55d927dd261d00b8ab4c3bdd2cd1f97f28d1"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'state': producer emits ['linking'] which the consumer's enum ['ready-for-initial-sync', 'unlinked', 'unreadable'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumer renames a field it decodes (candidate consumer change)",
+      "direction": "consumed",
+      "names": [
+        "msgr-prekey-upload-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-1.10-SERVER",
+        "source": "published-record",
+        "record": "contracts/msgr-1-10-server.yaml",
+        "sha256": "a098f10c04f2218a5df53967f3c3505e01d9f1ed9cccc50eee12fd768f4876c2"
+      },
+      "consumers": {
+        "msgr-prekey-upload-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "source": "mutant-of-candidate-proposal",
+            "mutation": {
+              "from": "      pqOneTimePreKeys:\n        name: pqOneTimePreKeys\n",
+              "to": "      pqOneTimePreKeys:\n        name: pqPreKeys\n"
+            },
+            "sha256": "c3a7e806bafb49a887a7090fa347ea2fbf97a293da1ebcbf5223e07780f35e90"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.10-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-prekey-upload-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'pqOneTimePreKeys': producer serializes it as 'pqOneTimePreKeys' but the consumer decodes 'pqPreKeys'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumer requires identityKeyPair present (candidate consumer change)",
+      "direction": "consumed",
+      "names": [
+        "msgr-linked-device-context-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-12.6-DESKTOP",
+        "source": "published-record",
+        "record": "contracts/msgr-12-6-desktop.yaml",
+        "sha256": "5eabcea16d52defbd913ddba73fcea9e89c8dfb344ab13ec6fdea2531281b396"
+      },
+      "consumers": {
+        "msgr-linked-device-context-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "source": "mutant-of-candidate-proposal",
+            "mutation": {
+              "from": "      identityKeyPair:\n        name: identityKeyPair\n        nullable: false\n        optional: true\n",
+              "to": "      identityKeyPair:\n        name: identityKeyPair\n        nullable: false\n        optional: false\n"
+            },
+            "sha256": "bce3fe0902073bc6781fe70e433c8dc636a0dc72cd1773bda1f5b09b3b4822b8"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-12.6-DESKTOP",
+        "contracts": [
+          {
+            "name": "msgr-linked-device-context-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.5-DESKTOP"
+        ],
+        "details": [
+          "MSGR-12.5-DESKTOP: field 'identityKeyPair': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumer asserts a field the producer never publishes (unverifiable)",
+      "direction": "consumed",
+      "names": [
+        "msgr-prekey-upload-v1"
+      ],
+      "expectedExit": 2,
+      "producer": {
+        "key": "MSGR-1.10-SERVER",
+        "source": "published-record",
+        "record": "contracts/msgr-1-10-server.yaml",
+        "sha256": "a098f10c04f2218a5df53967f3c3505e01d9f1ed9cccc50eee12fd768f4876c2"
+      },
+      "consumers": {
+        "msgr-prekey-upload-v1": [
+          {
+            "key": "MSGR-12.5-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "source": "mutant-of-candidate-proposal",
+            "mutation": {
+              "from": "      identityKey:\n        name: identityKey\n        nullable: false\n        optional: false\n",
+              "to": "      identityKey:\n        name: identityKey\n        nullable: false\n        optional: false\n      kyberPreKeys:\n        name: kyberPreKeys\n        nullable: false\n        optional: false\n"
+            },
+            "sha256": "8cc6ad01c926da55a17b51a664acd1b4982e56cce9d0103287651bfe53421461"
+          }
+        ]
+      },
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-1.10-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-prekey-upload-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-prekey-upload-v1: could not run — unverifiable wire assertion(s) — publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-12.5-DESKTOP: field 'kyberPreKeys': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumed: store without this consumer (rejected as a no-op, never compatibility evidence)",
+      "direction": "consumed",
+      "names": [
+        "msgr-prekey-upload-v1"
+      ],
+      "expectedExit": 0,
+      "countsAsEvidence": false,
+      "producer": {
+        "key": "MSGR-1.10-SERVER",
+        "source": "published-record",
+        "record": "contracts/msgr-1-10-server.yaml",
+        "sha256": "a098f10c04f2218a5df53967f3c3505e01d9f1ed9cccc50eee12fd768f4876c2"
+      },
+      "consumers": {
+        "msgr-prekey-upload-v1": []
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-1.10-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-prekey-upload-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-prekey-upload-v1: no consumers in the store — nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    }
+  ],
+  "allPass": true
+}

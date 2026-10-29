@@ -1,0 +1,259 @@
+import { randomInt } from 'node:crypto';
+import type { DeviceStore } from './device-store.js';
+
+/**
+ * Linked-device prekey maintenance (MSGR-12.5-DESKTOP), main-process only: no renderer capability reaches it.
+ * One maintenance tick over the encrypted device store's protocol/prekey-state record:
+ *   1. a pending (unconfirmed) upload is republished unchanged before anything new is generated;
+ *   2. otherwise the server-reported one-time pool counts (GET /v1/keys/count) are read, the signed EC prekey and the
+ *      Kyber-1024 last-resort prekey rotate once 48 hours have elapsed, and each one-time pool (EC and PQ) whose
+ *      server count is below `refillThreshold` is topped back up to `poolTarget` (the server's per-pool cap);
+ *   3. every generated key is re-derived natively (generator.verify: libsignal record, id, public key, identity
+ *      signature) and refused before anything is stored when it does not verify;
+ *   4. every new private half (inside its libsignal record) is persisted encrypted BEFORE any public half is sent;
+ *   5. the upload goes out as the msgr-prekey-upload-v1 body of the authenticated PUT /v1/keys (MSGR-1.5/1.10-SERVER).
+ * Only a confirmed upload (204) clears the pending set; a failed, rejected or thrown publication keeps every key, and
+ * the next tick republishes the same body without regenerating. A rotation waits until the previous one is confirmed,
+ * and the previous signed/last-resort prekey is kept for one rotation period so in-flight sessions still complete.
+ * This module never reads or writes the 'session' namespace and never logs; results carry no key material.
+ *
+ * The generator is the native libsignal seam (link-native.ts prekeyNative, signing with the linked identity from
+ * msgr-linked-device-context-v1) and the publisher is the authenticated device API (prekey-ports.ts).
+ */
+export const rotationIntervalMs = 48 * 60 * 60 * 1000;
+export const refillThreshold = 10;
+/** The server keeps at most 100 one-time keys per device per pool (msgr-server ONE_TIME_POOL_CAP), so refill tops up to it. */
+export const poolTarget = 100;
+/** The scheduler's longest wait between ticks; a due rotation shortens it. */
+export const maintenanceIntervalMs = 60 * 60 * 1000;
+export const prekeyStateId = 'prekey-state';
+export const prekeyStateVersion = 2;
+/**
+ * msgr-prekey-upload-v1 wire formats, fixed by the governing MSGR-1.10-SERVER decision (contracts/msgr-1-10-server.yaml):
+ * Curve25519 keys travel serialized (0x05 + 32 = 33 bytes); Kyber-1024 keys travel RAW, libsignal's 1569-byte
+ * serialization without its 0x08 type byte (1568 bytes); every signature is the identity key's 64-byte XEdDSA
+ * signature over the SERIALIZED key (so a Kyber signature covers 0x08 || raw).
+ */
+export const prekeyWire = Object.freeze({ ecType: 0x05, ecBytes: 33, kemType: 0x08, kemSerializedBytes: 1569, kemWireBytes: 1568,
+  signatureBytes: 64, maxKeyId: 0xffffff });
+/** The PUT /v1/keys body fields in wire order; every one is sent, none is ever null. */
+export const keyUploadFields = Object.freeze(['identityKey', 'signedPreKey', 'pqLastResortPreKey', 'oneTimePreKeys', 'pqOneTimePreKeys'] as const);
+
+export type PrekeyKind = 'signed' | 'lastResort' | 'oneTime' | 'pq';
+/** One generated prekey: the serialized public key, the identity signature (signed kinds) and the private libsignal record. */
+export interface GeneratedPrekey { id: number; publicKey: Uint8Array; signature?: Uint8Array; record: Uint8Array }
+export interface PrekeyGenerator {
+  /** The 33-byte serialized identity public key that signs every signed prekey. */
+  identityKey(): Uint8Array;
+  generateSignedPrekey(id: number, timestamp: number): Promise<GeneratedPrekey>;
+  generateOneTimePrekeys(ids: readonly number[]): Promise<GeneratedPrekey[]>;
+  generatePqPrekeys(ids: readonly number[], timestamp: number): Promise<GeneratedPrekey[]>;
+  /** Native re-derivation of one generated key (link-native.ts verifyPrekey); false refuses it. */
+  verify(kind: PrekeyKind, key: GeneratedPrekey): boolean;
+}
+export interface WireOneTimeKey { keyId: number; publicKey: string }
+export interface WireSignedKey extends WireOneTimeKey { signature: string }
+/** The msgr-prekey-upload-v1 body (base64 fields): all five fields required and non-null. */
+export interface KeyUploadBody {
+  identityKey: string; signedPreKey: WireSignedKey; pqLastResortPreKey: WireSignedKey;
+  oneTimePreKeys: WireOneTimeKey[]; pqOneTimePreKeys: WireSignedKey[];
+}
+/** GET /v1/keys/count: the one-time keys the server still holds for this device, per pool. */
+export interface KeyCounts { oneTime: number; pqOneTime: number }
+/** The authenticated device API. Only `{ ok: true }` (a 204) confirms; anything else, or a throw, leaves the upload pending. */
+export interface PrekeyPublisher { counts(): Promise<KeyCounts>; publish(body: KeyUploadBody): Promise<{ ok: boolean }> }
+export interface PrekeyMaintenance { store: Pick<DeviceStore, 'get' | 'put'>; now: number; generator?: PrekeyGenerator; publisher?: PrekeyPublisher }
+export type PrekeyFailure = 'not-provisioned' | 'invalid-clock' | 'state-unreadable' | 'counts-failed' | 'generator-failed'
+  | 'invalid-key-material' | 'persist-failed' | 'publish-failed';
+export type PrekeyMaintenanceResult =
+  | { ok: true; rotated: boolean; refilled: { oneTime: number; pq: number }; published: boolean; rotationDueAt: number }
+  | { ok: false; reason: PrekeyFailure; recoverable: boolean };
+
+interface StoredPrekey { id: number; publicKey: string; record: string }
+interface StoredSignedPrekey extends StoredPrekey { signature: string }
+interface StoredRotatingPrekey extends StoredSignedPrekey { createdAt: number }
+interface PrekeyState {
+  version: typeof prekeyStateVersion;
+  signed: { current: StoredRotatingPrekey; previous: StoredRotatingPrekey | null };
+  lastResort: { current: StoredRotatingPrekey; previous: StoredRotatingPrekey | null };
+  oneTime: StoredPrekey[];
+  pq: StoredSignedPrekey[];
+  nextId: { signed: number; oneTime: number; pq: number };
+  unpublished: { signed: boolean; lastResort: boolean; oneTime: number[]; pq: number[] };
+}
+
+/** True once 48 hours have elapsed since `createdAt`; a clock that moved backwards never rotates. */
+export function shouldRotateSignedPrekey(createdAt: number, now: number): boolean {
+  return now - createdAt >= rotationIntervalMs;
+}
+/** How many keys to generate for a pool the server reports holding `serverCount` keys: none at 10 or more, else up to the cap. */
+export function refillCount(serverCount: number): number {
+  return serverCount >= refillThreshold ? 0 : poolTarget - serverCount;
+}
+/** The scheduler's wait after a tick: the hourly interval, shortened to the moment the next rotation falls due. */
+export function nextMaintenanceDelay(result: PrekeyMaintenanceResult | null, now: number): number {
+  if (!result?.ok) return maintenanceIntervalMs;
+  return Math.max(0, Math.min(maintenanceIntervalMs, result.rotationDueAt - now));
+}
+export interface PrekeyScheduler { kick(): Promise<void>; stop(): void }
+/**
+ * The production scheduler main.ts runs: ticks are serialized (never two at once); after each tick one timer is armed
+ * for nextMaintenanceDelay(). `timer(fn, ms)` returns its own cancel; kick() runs a tick now (launch, a fresh link) and
+ * resolves when that tick has finished. stop() disarms it for good.
+ */
+export function schedulePrekeys({ run, now, timer }: { run: () => Promise<PrekeyMaintenanceResult | null>; now: () => number;
+  timer: (fn: () => void, ms: number) => () => void }): PrekeyScheduler {
+  let chain: Promise<void> = Promise.resolve(), cancel: (() => void) | null = null, stopped = false;
+  const kick = (): Promise<void> => {
+    chain = chain.then(async () => {
+      if (stopped) return;
+      let result: PrekeyMaintenanceResult | null = null;
+      try { result = await run(); } catch { result = null; }
+      if (stopped) return;
+      cancel?.();
+      cancel = timer(() => { void kick(); }, nextMaintenanceDelay(result, now()));
+    });
+    return chain;
+  };
+  return Object.freeze({ kick, stop: () => { stopped = true; cancel?.(); cancel = null; } });
+}
+
+const failed = (reason: PrekeyFailure, recoverable: boolean): PrekeyMaintenanceResult => ({ ok: false, reason, recoverable });
+class Refused extends Error { constructor(readonly reason: PrekeyFailure, readonly recoverable: boolean) { super('prekeys refused'); } }
+const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= prekeyWire.maxKeyId;
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+
+/** `count` fresh ids from `next`, wrapping within 1..maxKeyId and skipping every id still held locally. */
+function allocate(next: number, count: number, taken: ReadonlySet<number>): { ids: number[]; next: number } {
+  const ids: number[] = [];
+  for (let guard = 0; ids.length < count && guard <= prekeyWire.maxKeyId; guard++) {
+    if (!taken.has(next)) ids.push(next);
+    next = next >= prekeyWire.maxKeyId ? 1 : next + 1;
+  }
+  if (ids.length !== count) throw new Refused('invalid-key-material', false);
+  return { ids, next };
+}
+/** Refuses generator output that is not the wire shape for its kind or that the native verifier does not re-derive. */
+function checked(generator: PrekeyGenerator, kind: PrekeyKind, value: unknown, id: number, taken: Set<number>): StoredPrekey | StoredSignedPrekey {
+  const ec = kind === 'signed' || kind === 'oneTime', signed = kind !== 'oneTime';
+  const bytes = (v: unknown, length?: number): v is Uint8Array => v instanceof Uint8Array && (length === undefined ? v.length > 0 : v.length === length);
+  const shaped = isObject(value) && value.id === id && !taken.has(id) && bytes(value.record)
+    && bytes(value.publicKey, ec ? prekeyWire.ecBytes : prekeyWire.kemSerializedBytes)
+    && value.publicKey[0] === (ec ? prekeyWire.ecType : prekeyWire.kemType)
+    && (signed ? bytes(value.signature, prekeyWire.signatureBytes) : value.signature === undefined);
+  let verified = false;
+  if (shaped) { try { verified = generator.verify(kind, value as unknown as GeneratedPrekey) === true; } catch { verified = false; } }
+  if (!verified) throw new Refused('invalid-key-material', false);
+  taken.add(id);
+  const v = value as unknown as GeneratedPrekey;
+  const stored: StoredPrekey = { id, publicKey: b64(v.publicKey), record: b64(v.record) };
+  return signed ? { ...stored, signature: b64(v.signature as Uint8Array) } : stored;
+}
+async function generated<T>(produce: () => Promise<T>): Promise<T> {
+  try { return await produce(); } catch { throw new Refused('generator-failed', true); }
+}
+function parseState(value: unknown): PrekeyState | null {
+  const key = (v: unknown, signed: boolean, rotating: boolean) => isObject(v) && isId(v.id) && typeof v.publicKey === 'string'
+    && typeof v.record === 'string' && (!signed || typeof v.signature === 'string') && (!rotating || Number.isFinite(v.createdAt));
+  const pair = (v: unknown) => isObject(v) && key(v.current, true, true) && (v.previous === null || key(v.previous, true, true));
+  const ids = (v: unknown) => Array.isArray(v) && v.every(isId);
+  if (!isObject(value) || value.version !== prekeyStateVersion || !pair(value.signed) || !pair(value.lastResort)) return null;
+  if (!Array.isArray(value.oneTime) || !value.oneTime.every((k) => key(k, false, false))) return null;
+  if (!Array.isArray(value.pq) || !value.pq.every((k) => key(k, true, false))) return null;
+  const { nextId, unpublished } = value;
+  if (!isObject(nextId) || !isId(nextId.signed) || !isId(nextId.oneTime) || !isId(nextId.pq)) return null;
+  if (!isObject(unpublished) || typeof unpublished.signed !== 'boolean' || typeof unpublished.lastResort !== 'boolean'
+    || !ids(unpublished.oneTime) || !ids(unpublished.pq)) return null;
+  return value as unknown as PrekeyState;
+}
+const hasPending = (s: PrekeyState) => s.unpublished.signed || s.unpublished.lastResort || s.unpublished.oneTime.length > 0 || s.unpublished.pq.length > 0;
+/** A stored Kyber public key (serialized, base64) as the wire carries it: the raw key without libsignal's 0x08 type byte. */
+const kemWire = (serialized: string) => Buffer.from(serialized, 'base64').subarray(1).toString('base64');
+/** The msgr-prekey-upload-v1 body for `state`: the current signed and last-resort keys always, plus every pending one-time key. */
+function uploadBody(state: PrekeyState, identityKey: Uint8Array): KeyUploadBody {
+  const { unpublished: pending } = state;
+  const signedKey = (k: StoredSignedPrekey, kem: boolean): WireSignedKey =>
+    ({ keyId: k.id, publicKey: kem ? kemWire(k.publicKey) : k.publicKey, signature: k.signature });
+  return { identityKey: b64(identityKey), signedPreKey: signedKey(state.signed.current, false),
+    pqLastResortPreKey: signedKey(state.lastResort.current, true),
+    oneTimePreKeys: state.oneTime.filter((k) => pending.oneTime.includes(k.id)).map((k) => ({ keyId: k.id, publicKey: k.publicKey })),
+    pqOneTimePreKeys: state.pq.filter((k) => pending.pq.includes(k.id)).map((k) => signedKey(k, true)) };
+}
+
+/** One maintenance tick. Never throws; every failure is a typed result that the next tick can retry. */
+export async function maintainPrekeys({ store, now, generator, publisher }: PrekeyMaintenance): Promise<PrekeyMaintenanceResult> {
+  if (!generator || !publisher) return failed('not-provisioned', true);
+  if (!Number.isFinite(now)) return failed('invalid-clock', true);
+  let stored: unknown;
+  try { stored = store.get('protocol', prekeyStateId); } catch { return failed('persist-failed', true); }
+  const previous = stored === undefined ? null : parseState(stored);
+  // Never mint keys over state this code cannot read: that would discard the private keys peers still use.
+  if (stored !== undefined && previous === null) return failed('state-unreadable', false);
+  let identityKey: Uint8Array;
+  try { identityKey = generator.identityKey(); } catch { return failed('generator-failed', true); }
+  if (!(identityKey instanceof Uint8Array) || identityKey.length !== prekeyWire.ecBytes || identityKey[0] !== prekeyWire.ecType) {
+    return failed('invalid-key-material', false);
+  }
+  const pending = previous !== null && hasPending(previous);
+  // A pending upload is retried unchanged: no count is read and nothing is generated until the server confirms it.
+  let counts: KeyCounts = { oneTime: poolTarget, pqOneTime: poolTarget };
+  if (!pending) {
+    try { counts = await publisher.counts(); } catch { return failed('counts-failed', true); }
+    if (!isObject(counts) || !isCount(counts.oneTime) || !isCount(counts.pqOneTime)) return failed('counts-failed', true);
+  }
+  const seed = () => randomInt(1, prekeyWire.maxKeyId + 1);
+  const state: PrekeyState = previous ? structuredClone(previous) : { version: prekeyStateVersion, signed: null as never,
+    lastResort: null as never, oneTime: [], pq: [], nextId: { signed: seed(), oneTime: seed(), pq: seed() },
+    unpublished: { signed: false, lastResort: false, oneTime: [], pq: [] } };
+  // Rotate only once the current pair is confirmed, so the key the server holds is never the one discarded.
+  const rotate = previous === null || (!pending && shouldRotateSignedPrekey(previous.signed.current.createdAt, now));
+  const refilled = pending ? { oneTime: 0, pq: 0 } : { oneTime: refillCount(counts.oneTime), pq: refillCount(counts.pqOneTime) };
+  try {
+    if (rotate) {
+      const signedIds = new Set([state.signed?.current.id, state.signed?.previous?.id].filter(isId));
+      const spkId = allocate(state.nextId.signed, 1, signedIds);
+      const spk = checked(generator, 'signed', await generated(() => generator.generateSignedPrekey(spkId.ids[0] as number, now)),
+        spkId.ids[0] as number, signedIds) as StoredSignedPrekey;
+      const pqIds = new Set([...state.pq.map((k) => k.id), state.lastResort?.current.id, state.lastResort?.previous?.id].filter(isId));
+      const lr = allocate(state.nextId.pq, 1, pqIds);
+      const lrKeys = await generated(() => generator.generatePqPrekeys(lr.ids, now));
+      if (!Array.isArray(lrKeys) || lrKeys.length !== 1) throw new Refused('invalid-key-material', false);
+      const lastResort = checked(generator, 'lastResort', lrKeys[0], lr.ids[0] as number, pqIds) as StoredSignedPrekey;
+      state.signed = { current: { ...spk, createdAt: now }, previous: previous?.signed.current ?? null };
+      state.lastResort = { current: { ...lastResort, createdAt: now }, previous: previous?.lastResort.current ?? null };
+      state.nextId = { ...state.nextId, signed: spkId.next, pq: lr.next };
+      state.unpublished = { ...state.unpublished, signed: true, lastResort: true };
+    }
+    for (const pool of ['oneTime', 'pq'] as const) {
+      if (refilled[pool] === 0) continue;
+      const taken = new Set<number>([...state[pool].map((k) => k.id),
+        ...(pool === 'pq' ? [state.lastResort.current.id, state.lastResort.previous?.id] : [])].filter(isId));
+      const { ids, next } = allocate(state.nextId[pool], refilled[pool], taken);
+      const keys = await generated(() => pool === 'oneTime' ? generator.generateOneTimePrekeys(ids) : generator.generatePqPrekeys(ids, now));
+      if (!Array.isArray(keys) || keys.length !== ids.length) throw new Refused('invalid-key-material', false);
+      const fresh = keys.map((key, i) => checked(generator, pool, key, ids[i] as number, taken));
+      if (pool === 'oneTime') state.oneTime = [...state.oneTime, ...fresh];
+      else state.pq = [...state.pq, ...(fresh as StoredSignedPrekey[])];
+      state.nextId = { ...state.nextId, [pool]: next };
+      state.unpublished = { ...state.unpublished, [pool]: [...state.unpublished[pool], ...ids] };
+    }
+  } catch (error) {
+    return error instanceof Refused ? failed(error.reason, error.recoverable) : failed('invalid-key-material', false);
+  }
+  // Private halves land encrypted before any public half leaves the process.
+  if (rotate || refilled.oneTime > 0 || refilled.pq > 0) {
+    try { await store.put('protocol', prekeyStateId, state); } catch { return failed('persist-failed', true); }
+  }
+  const done: PrekeyMaintenanceResult = { ok: true, rotated: rotate, refilled, published: hasPending(state),
+    rotationDueAt: state.signed.current.createdAt + rotationIntervalMs };
+  if (!hasPending(state)) return done;
+  let confirmed = false;
+  try { confirmed = (await publisher.publish(uploadBody(state, identityKey)))?.ok === true; } catch { confirmed = false; }
+  if (!confirmed) return failed('publish-failed', true);
+  try {
+    await store.put('protocol', prekeyStateId, { ...state, unpublished: { signed: false, lastResort: false, oneTime: [], pq: [] } });
+  } catch { return failed('persist-failed', true); }
+  return done;
+}

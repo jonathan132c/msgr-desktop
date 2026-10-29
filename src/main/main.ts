@@ -14,6 +14,8 @@ import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from 
 import { nativeBoundary } from './native-boundary.js';
 import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';
 import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
+import { prekeyProvisioning } from './prekey-ports.js';
+import { maintainPrekeys, schedulePrekeys } from './prekeys.js';
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
@@ -78,7 +80,7 @@ export async function composeLink(): Promise<LinkFlow> {
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
   openStore = opened.store;
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
-    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); } });
+    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); } });
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
   return link;
 }
@@ -116,6 +118,21 @@ function composeUnlink(): UnlinkService {
 let unlink: UnlinkService = composeUnlink();
 /** The current unlink service, served to the renderer only through unlink-boundary.ts. */
 export const unlinkService = (): UnlinkService => unlink;
+// Prekey maintenance (MSGR-12.5-DESKTOP) runs in the main process on the store main.ts already opened: at launch, right
+// after a fresh link, then on an unref'd timer that waits at most an hour and wakes exactly when the 48-hour rotation
+// falls due. Ticks are serialized. Each tick composes from the linked-device context: the native libsignal generator
+// signing with the linked identity and PUT /v1/keys with this device's auth. An unconfigured build, an unlinked or
+// unreadable store composes nothing ('not-provisioned'): no keys, no network.
+function prekeyTick() {
+  return (deviceStoreOpen ?? deviceStore()).then((opened) => {
+    if (!opened.ok) return null;
+    const origin = server.state === 'configured' ? server.origin : '';
+    return maintainPrekeys({ store: opened.store, now: Date.now(),
+      ...prekeyProvisioning({ store: opened.store, native: linkNative, origin, send: httpsAuthed(origin, 30000) }) });
+  });
+}
+const prekeys = schedulePrekeys({ run: prekeyTick, now: Date.now,
+  timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 function openWindow(): void {
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
     minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload } });
@@ -161,6 +178,7 @@ void app.whenReady().then(async () => {
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
   if (wipeFinished) {
     void deviceStore();
+    void prekeys.kick();
     // MSGR-12.10-DESKTOP: the launch idle check runs before the watcher starts; an expired computer wipes and relinks
     // (wipeOnce makes the old service's start() inert), and the hourly check keeps the clock while it runs.
     void composeLink().then(() => idle.check()).then(() => unlink.start(), () => unlink.start());
@@ -174,4 +192,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); link.stop(); unlink.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); prekeys.stop(); link.stop(); unlink.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
