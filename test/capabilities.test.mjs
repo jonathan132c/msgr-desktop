@@ -22,10 +22,10 @@ const malformed = () => {
 test('the registry holds exactly the reviewed capabilities and is frozen', () => {
   // boundary.status (MSGR-12.1-DESKTOP); the diagnostics consent pair (MSGR-16.15-DESKTOP); update.status and
   // update.install (MSGR-16.17-DESKTOP); link.status and link.newCode (MSGR-12.6-DESKTOP); settings.devices and
-  // unlink.confirm (MSGR-12.9-DESKTOP); idle.status (MSGR-12.10-DESKTOP).
+  // unlink.confirm (MSGR-12.9-DESKTOP); idle.status (MSGR-12.10-DESKTOP); delivery.status (MSGR-12.12-DESKTOP).
   assert.deepEqual(Object.keys(capabilities),
     ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install', 'link.status', 'link.newCode',
-      'settings.devices', 'unlink.confirm', 'idle.status']);
+      'settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

@@ -41,6 +41,9 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * a link code or link another device) and the confirmed "Unlink this computer"; neither takes input or returns an id,
  * credential or key. idle.status (MSGR-12.10-DESKTOP) is served by idle-boundary.ts: a read-only idle-expiry view (a
  * state and whole days left before the 45-day relay unlink) that takes no input and returns no timestamp, id or key.
+ * delivery.status (MSGR-12.12-DESKTOP) is served by delivery-boundary.ts: a read-only view of the delivery connection
+ * state and how many queued sends are pending or parked; it takes no input and returns no message, recipient, guid,
+ * credential or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -61,6 +64,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'idle.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string', daysLeft: 'number' }) as FieldSpec }),
+  'delivery.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', pending: 'number', parked: 'number' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -78,6 +83,7 @@ export interface CapabilityContract {
     response: { schemaVersion: number; state: string; deviceName: string; remoteRevocationPending: boolean } };
   'unlink.confirm': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
   'idle.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; daysLeft: number } };
+  'delivery.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; pending: number; parked: number } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

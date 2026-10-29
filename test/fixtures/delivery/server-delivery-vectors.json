@@ -1,0 +1,29 @@
+{
+  "provenance": {
+    "note": "TEST FIXTURE: msgr-server delivery wire shapes, transcribed from the implemented server (MSGR-1.6/1.7/2.5/6.1-SERVER), with synthetic ciphertext. Frames are what DeviceConnection.drain() sends (JSON.stringify of toDelivered(row), field order as written there; groupId present only on group mail). The ack frame is the only client frame parseAck() accepts. Answers are the PUT /v1/messages/:aci replies of registerMessageRoutes(). No real content, key or credential.",
+    "sources": ["src/delivery/websocket.ts", "src/messages/message-store.ts", "src/messages/routes.ts", "src/messages/envelope-type.ts"],
+    "envelopeTypes": ["prekey", "ciphertext", "receipt", "typing", "sync", "call"]
+  },
+  "frames": {
+    "direct": "{\"guid\":\"0b6f1c2e-6d0a-4c1e-9a55-3a1f2b7c9d01\",\"type\":\"ciphertext\",\"sourceAci\":\"5e2c8f9a-1b3d-4e6f-8a7b-9c0d1e2f3a4b\",\"sourceDeviceId\":1,\"timestamp\":1761700000000,\"content\":\"AwRjaXBoZXJ0ZXh0LW9uZQ==\"}",
+    "group": "{\"guid\":\"1c7a2d3f-7e1b-4d2f-8b66-4b2a3c8d0e12\",\"type\":\"ciphertext\",\"sourceAci\":\"5e2c8f9a-1b3d-4e6f-8a7b-9c0d1e2f3a4b\",\"sourceDeviceId\":2,\"timestamp\":1761700000500,\"content\":\"AwRjaXBoZXJ0ZXh0LXR3bw==\",\"groupId\":\"7d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6\"}",
+    "unsourced": "{\"guid\":\"2d8b3e40-8f2c-4e30-9c77-5c3b4d9e1f23\",\"type\":\"prekey\",\"sourceAci\":null,\"sourceDeviceId\":null,\"timestamp\":1761700001000,\"content\":\"AwRwcmVrZXk=\"}"
+  },
+  "refusedFrames": {
+    "extraField": "{\"guid\":\"0b6f1c2e-6d0a-4c1e-9a55-3a1f2b7c9d01\",\"type\":\"ciphertext\",\"sourceAci\":null,\"sourceDeviceId\":null,\"timestamp\":1,\"content\":\"AQ==\",\"body\":\"plain\"}",
+    "unknownType": "{\"guid\":\"0b6f1c2e-6d0a-4c1e-9a55-3a1f2b7c9d01\",\"type\":\"text\",\"sourceAci\":null,\"sourceDeviceId\":null,\"timestamp\":1,\"content\":\"AQ==\"}",
+    "badGuid": "{\"guid\":\"not-a-guid\",\"type\":\"ciphertext\",\"sourceAci\":null,\"sourceDeviceId\":null,\"timestamp\":1,\"content\":\"AQ==\"}",
+    "nonCanonicalContent": "{\"guid\":\"0b6f1c2e-6d0a-4c1e-9a55-3a1f2b7c9d01\",\"type\":\"ciphertext\",\"sourceAci\":null,\"sourceDeviceId\":null,\"timestamp\":1,\"content\":\"AQ==x\"}",
+    "missingTimestamp": "{\"guid\":\"0b6f1c2e-6d0a-4c1e-9a55-3a1f2b7c9d01\",\"type\":\"ciphertext\",\"sourceAci\":null,\"sourceDeviceId\":null,\"content\":\"AQ==\"}",
+    "notJson": "hello"
+  },
+  "ack": "{\"ack\":\"0b6f1c2e-6d0a-4c1e-9a55-3a1f2b7c9d01\"}",
+  "answers": {
+    "stored": { "status": 200, "body": {} },
+    "blocked": { "status": 200, "body": {}, "note": "MSGR-2.5: byte-identical to stored" },
+    "mismatched": { "status": 409, "body": { "error": { "code": "MISMATCHED_DEVICES", "message": "the batch does not address the recipient's current devices", "requestId": "<requestId>" }, "missingDevices": [3], "extraDevices": [] } },
+    "stale": { "status": 410, "body": { "error": { "code": "STALE_DEVICES", "message": "some destinationRegistrationIds are out of date", "requestId": "<requestId>" }, "staleDevices": [2] } },
+    "unknownRecipient": { "status": 404, "body": { "error": { "code": "NOT_FOUND", "message": "no account with that aci", "requestId": "<requestId>" } } },
+    "rateLimited": { "status": 429, "body": { "error": { "code": "RATE_LIMITED", "message": "too many requests", "requestId": "<requestId>" } } }
+  }
+}

@@ -1,0 +1,112 @@
+import { decodeEnvelopeFrame, encodeAck, type CompatAdvice, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
+import type { LinkedDeviceContext } from './identity-adapter.js';
+import type { FlushResult, Mailbox, OutboxEntry } from './outbox.js';
+import type { DeliveryConnection, FrameSink, SocketLink } from './unlink-ports.js';
+import type { DeviceAuth } from './unlink.js';
+
+/**
+ * The delivery session (MSGR-12.12-DESKTOP): desktop has no push service (no mobile push token is ever registered), so while
+ * the app runs, including in the tray, the ONE authenticated per-device socket is the delivery channel. That socket is
+ * owned by the MSGR-12.9-DESKTOP revocation watcher (unlink.ts): it reconnects with bounded, jittered backoff, stop()
+ * cancels a pending reconnect for good, and a revocation close still wipes. This session attaches to each socket the
+ * watcher opens (unlink-ports SocketLink) and, per opened socket:
+ *   - every pushed envelope is decoded strictly, persisted to the encrypted inbox and only THEN acknowledged with
+ *     {"ack": guid}; a failed persist sends no ack, so the server keeps it and redelivers it on the next connect. A
+ *     redelivered guid already stored is a duplicate (no second record) and is acknowledged again;
+ *   - the outbox is flushed oldest first over PUT /v1/messages/:aci (outbox.ts: sent is persisted, 409/410 park);
+ * A 426 PROTOCOL_INCOMPATIBLE answer (on a flush or on the watcher's probe) makes the session `incompatible` for good:
+ * it stops flushing and acknowledging, exposes the server's accepted range and update destination, and never retries
+ * with another protocol version. Messages are opaque ciphertext here; nothing decrypts, logs or reaches the renderer
+ * but a state and two counts.
+ */
+export type DeliveryState = 'unlinked' | 'offline' | 'online' | 'incompatible';
+export const deliveryStates = Object.freeze(['unlinked', 'offline', 'online', 'incompatible'] as const);
+export interface DeliveryPorts {
+  context(): LinkedDeviceContext;
+  mailbox: Mailbox;
+  send(auth: DeviceAuth, entry: OutboxEntry): Promise<SendAnswer>;
+}
+export type DeliveryStatus = Readonly<{ state: DeliveryState; pending: number; parked: number }>;
+export interface DeliverySession {
+  /** The SocketLink the watcher's socket factory takes: the compatibility headers plus attach(). */
+  link(headers: Readonly<Record<string, string>>): SocketLink;
+  /** Called with each opened socket; returns how its frames and its end are handled. */
+  attach(connection: DeliveryConnection): FrameSink;
+  /** Queues one already-encrypted send (pending, visible) and flushes at once when online. */
+  enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }): Promise<OutboxEntry>;
+  /** Flushes the outbox when online; null when nothing may be sent (offline, unlinked, incompatible, stopped). */
+  flush(): Promise<FlushResult | null>;
+  /** Enters the terminal incompatible state with the server's advice. */
+  incompatible(advice: CompatAdvice): void;
+  advice(): CompatAdvice | null;
+  status(): DeliveryStatus;
+  /** Resolves when every frame and flush started so far has finished (tests and the probe wait on it). */
+  settled(): Promise<void>;
+  /** Stops for good: no more acknowledgements or sends from this session. */
+  stop(): void;
+}
+/** How many back-to-back flush passes pick up entries queued while a flush ran. */
+export const maxFlushPasses = 8;
+
+export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
+  let stopped = false, compat: CompatAdvice | null = null, open = 0, flushing: Promise<FlushResult | null> | null = null;
+  const inFlight = new Set<Promise<unknown>>();
+  const track = <T>(work: Promise<T>): Promise<T> => { inFlight.add(work); void work.finally(() => inFlight.delete(work)).catch(() => undefined); return work; };
+  const linked = () => { const ctx = ports.context(); return ctx.state === 'ready-for-initial-sync' ? ctx : null; };
+  const state = (): DeliveryState => (compat ? 'incompatible' : !linked() ? 'unlinked' : open > 0 && !stopped ? 'online' : 'offline');
+  const enterIncompatible = (advice: CompatAdvice) => { compat ??= Object.freeze({ ...advice }); };
+  async function passes(): Promise<FlushResult | null> {
+    let last: FlushResult | null = null;
+    for (let pass = 0; pass < maxFlushPasses; pass++) {
+      const ctx = linked();
+      if (stopped || compat || !ctx || open === 0) return last;
+      const auth = ctx.deviceAuth();
+      last = await ports.mailbox.flush((entry) => ports.send(auth, entry));
+      if (last.stopped === 'incompatible' && last.advice) enterIncompatible(last.advice);
+      if (last.stopped !== null || ports.mailbox.counts().pending === 0) return last;
+    }
+    return last;
+  }
+  const flush = (): Promise<FlushResult | null> => {
+    if (stopped || compat || open === 0 || !linked()) return Promise.resolve(null);
+    flushing ??= track(passes().catch(() => null).finally(() => { flushing = null; }));
+    return flushing;
+  };
+  const session: DeliverySession = Object.freeze({
+    link: (headers: Readonly<Record<string, string>>): SocketLink => Object.freeze({ headers: Object.freeze({ ...headers }), attach: session.attach }),
+    attach(connection: DeliveryConnection): FrameSink {
+      if (stopped || compat) return Object.freeze({ frame: () => undefined, ended: () => undefined });
+      open++;
+      let ended = false, chain: Promise<void> = Promise.resolve();
+      // Frames are handled one at a time, in arrival order: each is persisted before its ack, and a duplicate is seen.
+      const handle = async (data: unknown) => {
+        const envelope = decodeEnvelopeFrame(data);
+        if (!envelope || stopped || compat) return;
+        await ports.mailbox.receive(envelope);
+        if (!ended && !stopped && !compat) connection.send(encodeAck(envelope.guid));
+      };
+      void flush();
+      return Object.freeze({
+        frame: (data: unknown) => { chain = track(chain.then(() => handle(data)).catch(() => undefined)); },
+        ended: () => { if (!ended) { ended = true; open--; } },
+      });
+    },
+    enqueue: async (input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }) => {
+      if (stopped || !linked()) throw new Error('delivery unavailable');
+      const entry = await ports.mailbox.enqueue(input);
+      void flush();
+      return entry;
+    },
+    flush,
+    incompatible: enterIncompatible,
+    advice: () => compat,
+    status(): DeliveryStatus {
+      let counts = { pending: 0, parked: 0 };
+      try { if (linked()) counts = ports.mailbox.counts(); } catch { /* closed or unreadable store: nothing to show */ }
+      return Object.freeze({ state: state(), pending: counts.pending, parked: counts.parked });
+    },
+    settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
+    stop: () => { stopped = true; },
+  });
+  return session;
+}

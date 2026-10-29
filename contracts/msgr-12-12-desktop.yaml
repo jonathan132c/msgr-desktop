@@ -1,0 +1,116 @@
+# Blackboard contract record for MSGR-12.12-DESKTOP (proposed copy; the lane gates and publishes it to the MSGR board).
+#
+# Assignments: no exposed handoff; this ticket CONSUMES two published contracts.
+#   - msgr-protocol-compatibility-v1 (producer MSGR-1.11-SERVER, msgr-server src/compat/policy.ts): the production codec is
+#     src/main/delivery-codec.ts. protocolHeaders() sends x-msgr-protocol (always "1", never omitted: absent means the
+#     server's legacy protocol 1, so omitting it would be a downgrade path) and x-msgr-client (msgr-desktop/<version>
+#     <platform>, the server's CLIENT_PATTERN, at most 64 characters) on the delivery socket upgrade, PUT
+#     /v1/messages/:aci and the revocation probe (src/main/main.ts). decodeCompatRefusal() accepts exactly the 426 body
+#     {error: {code, message, requestId}, compat: {acceptedMin, acceptedMax, updateUrl}}: error.code is exactly
+#     PROTOCOL_INCOMPATIBLE (case-sensitive), every member is required, updateUrl is the one nullable member (null when
+#     MSGR_COMPAT_UPDATE_URL is unset). Any other 426 body is not an incompatibility (the queue is kept, nothing is
+#     downgraded). On the result the delivery session (src/main/delivery.ts) is `incompatible` for good: no further send
+#     or acknowledgement, and no retry with another version. Facts are re-carried unchanged from the published record.
+#   - msgr-linked-device-context-v1 (producer MSGR-12.6-DESKTOP): src/main/delivery.ts reads only `state` (nothing is
+#     sent or acknowledged unless ready-for-initial-sync) and `deviceAuth` (the Basic credential of PUT /v1/messages; the
+#     socket's is read by the MSGR-12.9-DESKTOP watcher it rides on). Facts are re-carried unchanged.
+#
+# What the `mock` checker proves: field names and wire name/nullable/optional/enum facts only. The 426/400 bodies, the
+# delivered-envelope frame, the {ack} frame, the PUT /v1/messages body and 409/410 answers, persist-before-ack, dedup,
+# flush idempotence, the sent marker, parking, downgrade refusal and the renderer view are proven by production-path
+# tests: test/delivery-contract.test.mjs (counterpart vectors), test/delivery.test.mjs, test/outbox.test.mjs,
+# test/delivery-offline.test.mjs and test/delivery-capability.test.mjs. Counterpart vectors (retained from msgr-server):
+# test/fixtures/delivery/server-compat-vectors.json and test/fixtures/delivery/server-delivery-vectors.json.
+key: MSGR-12.12-DESKTOP
+
+delivery:
+  session: src/main/delivery.ts
+  codec: src/main/delivery-codec.ts
+  mailbox: src/main/outbox.ts
+  ports: src/main/delivery-ports.ts
+  process: main
+  socket: the MSGR-12.9-DESKTOP watcher's authenticated wss /v1/websocket (one socket per device), with frames read
+  pushService: none
+  storage:
+    namespace: session
+    records: outbox (msgr-outbox/1), inbox (msgr-inbox/1), drafts (msgr-drafts/1)
+    encryptedAtRest: true
+  persistBeforeAck: true
+  dedupKey: server guid
+  sentMarkerPersisted: true
+  parkedAnswers: 409 mismatched-devices, 410 stale-devices, 404 unknown-recipient, 400 refused
+  knownLimit: PUT /v1/messages carries no client dedup key, so a stop between the server's 200 and the sent write resends that entry
+
+exposedSurface:
+  capabilities:
+    - delivery.status
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+
+dependsOn:
+- name: msgr-protocol-compatibility-v1
+  requires:
+    fields:
+    - x-msgr-protocol
+    - x-msgr-client
+    - error.code
+    - error.message
+    - error.requestId
+    - compat.acceptedMin
+    - compat.acceptedMax
+    - compat.updateUrl
+    wire:
+      x-msgr-protocol:
+        name: x-msgr-protocol
+        nullable: false
+        optional: true
+      x-msgr-client:
+        name: x-msgr-client
+        nullable: false
+        optional: true
+      error.code:
+        name: code
+        nullable: false
+        optional: false
+        enum:
+        - PROTOCOL_INCOMPATIBLE
+      error.message:
+        name: message
+        nullable: false
+        optional: false
+      error.requestId:
+        name: requestId
+        nullable: false
+        optional: false
+      compat.acceptedMin:
+        name: acceptedMin
+        nullable: false
+        optional: false
+      compat.acceptedMax:
+        name: acceptedMax
+        nullable: false
+        optional: false
+      compat.updateUrl:
+        name: updateUrl
+        nullable: true
+        optional: false
+- name: msgr-linked-device-context-v1
+  requires:
+    fields:
+    - state
+    - deviceAuth
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unlinked
+        - unreadable
+        - ready-for-initial-sync
+      deviceAuth:
+        name: deviceAuth
+        nullable: false
+        optional: true
