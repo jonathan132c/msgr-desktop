@@ -18,9 +18,10 @@ export const osFloors = Object.freeze([
   { floor: 'Debian/Ubuntu x64', reports: ['linux-x64.json'] },
 ]);
 
-// The encrypted device store (MSGR-12.4-DESKTOP) opens at launch, so its sources and the probe's byte scanner count too.
+// The encrypted device store (MSGR-12.4-DESKTOP) opens at launch, so its sources and the probe's byte scanner count too;
+// so does prekey maintenance (MSGR-12.5-DESKTOP), which main.ts runs on that store at launch.
 export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/device-store.ts', 'src/main/main.ts',
-  'src/main/native-boundary.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
+  'src/main/native-boundary.ts', 'src/main/prekeys.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
   'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/fixtures/fake-secret-store.mjs', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs',
   // MSGR-16.17-DESKTOP: the updater, its update boundary, the renderer update UI and the probe's update fixtures.
   'src/main/release-config.ts', 'src/main/update-boundary.ts', 'src/main/update-manifest.ts', 'src/main/update-ports.ts',
@@ -36,7 +37,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-12.9-DESKTOP: the startup wipe completion, the unlink service, its ports, boundary and the settings screen.
   'src/main/wipe.ts', 'src/main/unlink.ts', 'src/main/unlink-ports.ts', 'src/main/unlink-boundary.ts', 'src/renderer/settings.js',
   // MSGR-12.10-DESKTOP: the idle-expiry clock, its read-only boundary and the linked-state footer.
-  'src/main/idle-expiry.ts', 'src/main/idle-boundary.ts', 'src/renderer/footer.js']);
+  'src/main/idle-expiry.ts', 'src/main/idle-boundary.ts', 'src/renderer/footer.js',
+  // MSGR-12.5-DESKTOP: the prekey composition main.ts runs at launch (linked context -> native generator + PUT /v1/keys).
+  'src/main/prekey-ports.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

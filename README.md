@@ -17,6 +17,16 @@ attachments under the user-data directory, with the database key wrapped by the 
 (Keychain, DPAPI, Secret Service via Electron `safeStorage`, `src/main/secret-store.ts`) and never
 written as a file key. A missing, locked or unavailable secret store fails closed and writes nothing.
 See `docs/adr/0002-encrypted-device-store.md`.
+Prekey maintenance (`src/main/prekeys.ts`, MSGR-12.5-DESKTOP) runs in the main process on that
+store: once a device is linked, it rotates the signed EC and Kyber-1024 last-resort prekeys every
+48 hours, refills each one-time pool (EC and PQ) to 100 when the server-reported count
+(`GET /v1/keys/count`) is below 10, persists every private key (inside its libsignal record)
+encrypted before publishing, and retries an interrupted publication with the same keys. Keys are
+generated and signed with the linked identity by the native libsignal module
+(`src/main/link-native.ts`); the upload is the existing authenticated `PUT /v1/keys` of msgr-server
+(`src/main/prekey-ports.ts`, Kyber keys sent raw per the MSGR-1.10-SERVER wire decision). An
+unconfigured build or an unlinked device composes nothing and sends nothing. See
+`docs/adr/0003-prekey-lifecycle.md` and `contracts/msgr-12-5-desktop.yaml`.
 The renderer has no Node, network or file authority. Its only privileged surface is the
 frozen `window.msgr.invoke` bridge (sandboxed preload) over the reviewed, typed and validated
 capability registry in `src/main/security.ts`; unknown or malformed requests fail closed before
@@ -105,8 +115,8 @@ typed on the computer. The main process owns the whole flow (`src/main/provision
 
 Later composition roots (prekeys, delivery) read the result through `readLinkedDevice()` (`src/main/identity-adapter.ts`,
 contract `msgr-linked-device-context-v1`); the renderer only ever receives a state, a reason code and the QR matrix
-(`link.status` / `link.newCode`, `src/main/link-boundary.ts`). Prekey publication, initial sync and sending belong to
-MSGR-12.5/12.7/12.12-DESKTOP.
+(`link.status` / `link.newCode`, `src/main/link-boundary.ts`). Prekey publication (MSGR-12.5-DESKTOP) composes from it;
+initial sync and sending belong to MSGR-12.7/12.12-DESKTOP.
 
 The server origin is build-time configuration, never source: set `MSGR_SERVER_CONFIG` to
 `{ "format": "msgr-server-config/1", "origin": "https://<host>" }` and `npm run build` writes `dist/server-config.json`

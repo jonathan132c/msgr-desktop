@@ -56,13 +56,19 @@ now: () => number = Date.now): (auth: DeviceAuth) => RevocationSocket {
   };
 }
 
-/** One main-process HTTPS request with this device's auth: https only, no redirects, bounded body, timeout. */
+/**
+ * One main-process HTTPS request with this device's auth: https only, no redirects, bounded body, timeout. A JSON
+ * `body` (MSGR-12.5-DESKTOP's PUT /v1/keys) is sent with its exact byte length; it is never logged or echoed.
+ */
 export function httpsAuthed(origin: string, timeoutMs = 20000, limit = 4096):
-  (method: 'GET' | 'DELETE', path: string, auth: DeviceAuth) => Promise<{ status: number; body: Uint8Array }> {
-  return (method, path, auth) => new Promise((resolve, reject) => {
+  (method: 'GET' | 'DELETE' | 'PUT', path: string, auth: DeviceAuth, body?: string) => Promise<{ status: number; body: Uint8Array }> {
+  return (method, path, auth, body) => new Promise((resolve, reject) => {
     const checked = httpsOrigin(origin);
     if (!checked) { reject(new Error('request refused')); return; }
-    const req = request(new URL(path, checked), { method, timeout: timeoutMs, headers: { authorization: basic(auth), accept: 'application/json' } }, (res) => {
+    const payload = body === undefined ? null : Buffer.from(body, 'utf8');
+    const headers: Record<string, string> = { authorization: basic(auth), accept: 'application/json',
+      ...(payload ? { 'content-type': 'application/json', 'content-length': String(payload.length) } : {}) };
+    const req = request(new URL(path, checked), { method, timeout: timeoutMs, headers }, (res) => {
       const chunks: Buffer[] = []; let total = 0;
       res.on('data', (chunk: Buffer) => {
         total += chunk.length;
@@ -74,7 +80,7 @@ export function httpsAuthed(origin: string, timeoutMs = 20000, limit = 4096):
     });
     req.on('timeout', () => req.destroy(new Error('request timed out')));
     req.on('error', () => reject(new Error('request failed')));
-    req.end();
+    req.end(payload ?? undefined);
   });
 }
 type Authed = ReturnType<typeof httpsAuthed>;

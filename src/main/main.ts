@@ -14,6 +14,8 @@ import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from 
 import { nativeBoundary } from './native-boundary.js';
 import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';
 import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
+import { prekeyProvisioning } from './prekey-ports.js';
+import { maintainPrekeys, schedulePrekeys } from './prekeys.js';
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
@@ -78,8 +80,9 @@ export async function composeLink(): Promise<LinkFlow> {
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
   openStore = opened.store;
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
-    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); } });
+    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); } });
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
+  void prekeys.kick();
   return link;
 }
 // Unlinking (MSGR-12.9-DESKTOP): the revocation watcher and "Unlink this computer" share ONE wipe: stop linking, close
@@ -101,10 +104,12 @@ function composeUnlink(): UnlinkService {
   const send = httpsAuthed(origin);
   const sequence = wipeSequence({
     stopLink: () => { link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
-    closeStore: async () => { openStore = null; const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    // MSGR-12.5-DESKTOP: prekey maintenance stops before the store closes (no new tick can find a store, and an in-flight
+    // one finishes first), so nothing reopens the store or authenticates during the wipe; relink composes a fresh scheduler.
+    closeStore: async () => { openStore = null; await prekeys.stop(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
-    relink: async () => { await composeLink(); unlink = composeUnlink(); unlink.start(); },
+    relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
   const renewing = renewingPorts({ context: () => link.context(), watch: watchSocket(origin), probe: httpsProbe(send),
     markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
@@ -116,6 +121,24 @@ function composeUnlink(): UnlinkService {
 let unlink: UnlinkService = composeUnlink();
 /** The current unlink service, served to the renderer only through unlink-boundary.ts. */
 export const unlinkService = (): UnlinkService => unlink;
+// Prekey maintenance (MSGR-12.5-DESKTOP) runs in the main process on the store composeLink() opened: once that store is
+// open (launch, relink), right after a fresh link, then on an unref'd timer that waits at most an hour and wakes exactly
+// when the 48-hour rotation falls due. Ticks are serialized. Each tick composes from the linked-device context: the
+// native libsignal generator signing with the linked identity and PUT /v1/keys with this device's auth. An unconfigured
+// build, an unlinked or unreadable store composes nothing ('not-provisioned'): no keys, no network. A tick never opens
+// the store itself: during an unlink/idle wipe (openStore cleared) it finds none and does nothing.
+function prekeyTick() {
+  const store = openStore;
+  if (!store) return Promise.resolve(null);
+  const origin = server.state === 'configured' ? server.origin : '';
+  return maintainPrekeys({ store, now: Date.now(),
+    ...prekeyProvisioning({ store, native: linkNative, origin, send: httpsAuthed(origin, 30000) }) });
+}
+function composePrekeys() {
+  return schedulePrekeys({ run: prekeyTick, now: Date.now,
+    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
+}
+let prekeys = composePrekeys();
 function openWindow(): void {
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
     minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload } });
@@ -174,4 +197,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); link.stop(); unlink.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); void prekeys.stop(); link.stop(); unlink.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
