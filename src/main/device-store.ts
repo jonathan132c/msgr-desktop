@@ -8,6 +8,9 @@ import type { SecretStore } from './secret-store.js';
  * attachment blobs, encrypted at rest in the main process. Layout under `<dataDir>/device-store/`:
  *   key.wrapped              the random 256-bit database key, wrapped by the OS secret store (never a file key)
  *   <namespace>.rec          one AES-256-GCM record file per namespace, bound to its namespace by the AAD
+ *   inbox/<hmac>.rec         the `inbox` namespace (append-heavy received history, MSGR-12.12-DESKTOP): one AES-256-GCM
+ *                            file PER RECORD, so a put re-seals only that record, never the rest of the namespace; the
+ *                            file name is an HMAC of the record id (bound by the AAD) and the id travels sealed inside
  *   attachments/<hmac>.att   one AES-256-GCM file per attachment; the file name is an HMAC, never the id
  * Every write is temp-file + fsync + rename, and only ciphertext ever reaches a temp file.
  *
@@ -15,8 +18,10 @@ import type { SecretStore } from './secret-store.js';
  * returns a typed failure and touches nothing on disk (no plaintext store, no fallback key file), so the same open
  * can be retried once the OS store is usable. Nothing here logs; errors carry no content, names or keys.
  */
-export const namespaces = Object.freeze(['protocol', 'session', 'profile'] as const);
+export const namespaces = Object.freeze(['protocol', 'session', 'profile', 'inbox'] as const);
 export type Namespace = (typeof namespaces)[number];
+/** Namespaces stored one sealed file per record (under `<dir>/<namespace>/`) instead of one file for the namespace. */
+const perRecord: ReadonlySet<Namespace> = new Set<Namespace>(['inbox']);
 export const storeDirName = 'device-store';
 
 export interface DeviceStore {
@@ -41,6 +46,15 @@ const isMissing = (error: unknown) => (error as { code?: unknown } | null)?.code
 const readOrNull = (path: string) => readFile(path).catch((error: unknown) => { if (isMissing(error)) return null; throw error; });
 const listOrEmpty = (path: string) => readdir(path).catch((error: unknown) => { if (isMissing(error)) return [] as string[]; throw error; });
 const subkey = (key: Buffer, info: string) => Buffer.from(hkdfSync('sha256', key, Buffer.alloc(0), `msgr-device-store/v1/${info}`, 32));
+const recordName = (nameKey: Buffer, ns: Namespace, id: string) => createHmac('sha256', nameKey).update(`${ns}/${id}`, 'utf8').digest('hex');
+/** One per-record file: {id, value} sealed under an AAD naming its namespace and file, refused unless the name is the id's HMAC. */
+function unsealRecord(recordKey: Buffer, nameKey: Buffer, ns: Namespace, name: string, sealed: Buffer): [string, unknown] {
+  const record: unknown = JSON.parse(unseal(recordKey, `record/${ns}/${name}`, sealed).toString('utf8'));
+  if (typeof record !== 'object' || record === null || Object.keys(record).join() !== 'id,value') throw refused();
+  const { id, value } = record as { id: unknown; value: unknown };
+  if (typeof id !== 'string' || recordName(nameKey, ns, id) !== name) throw refused();
+  return [id, value];
+}
 
 function seal(key: Buffer, aad: string, plain: Buffer): Buffer {
   const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key, iv);
@@ -92,18 +106,28 @@ export async function openDeviceStore(dataDir: string, secretStore: SecretStore)
     dbKey.fill(0);
     const records = new Map<Namespace, Map<string, unknown>>();
     for (const ns of namespaces) {
-      const sealed = await readOrNull(join(dir, `${ns}.rec`));
       let entries: [string, unknown][] = [];
-      if (sealed !== null) {
-        try { entries = Object.entries(JSON.parse(unseal(recordKey, `record/${ns}`, sealed).toString('utf8')) as object); } catch {
-          return failClosed('store-unreadable', false);
+      if (perRecord.has(ns)) {
+        for (const file of (await listOrEmpty(join(dir, ns))).filter((name) => name.endsWith('.rec')).sort()) {
+          const sealed = await readFile(join(dir, ns, file));
+          try { entries.push(unsealRecord(recordKey, nameKey, ns, file.slice(0, -'.rec'.length), sealed)); } catch {
+            return failClosed('store-unreadable', false);
+          }
+        }
+      } else {
+        const sealed = await readOrNull(join(dir, `${ns}.rec`));
+        if (sealed !== null) {
+          try { entries = Object.entries(JSON.parse(unseal(recordKey, `record/${ns}`, sealed).toString('utf8')) as object); } catch {
+            return failClosed('store-unreadable', false);
+          }
         }
       }
       records.set(ns, new Map(entries));
     }
     await mkdir(join(dir, attachmentsDir), { recursive: true, mode: 0o700 });
+    for (const ns of perRecord) await mkdir(join(dir, ns), { recursive: true, mode: 0o700 });
     // Only ciphertext reaches a temp file, so interrupted-write residue is safe to drop once the store is open.
-    for (const sub of ['', attachmentsDir]) {
+    for (const sub of ['', attachmentsDir, ...perRecord]) {
       for (const name of await listOrEmpty(join(dir, sub))) if (name.endsWith('.tmp')) await rm(join(dir, sub, name), { force: true });
     }
     return { ok: true, store: deviceStore(dir, recordKey, nameKey, records) };
@@ -139,8 +163,14 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
       if (typeof id !== 'string') throw refused();
       const copy: unknown = JSON.parse(JSON.stringify(value) ?? 'null');
       await serial(async () => {
-        const next = new Map(entries).set(id, copy);
-        await writeAtomic(join(dir, `${ns}.rec`), seal(recordKey, `record/${ns}`, Buffer.from(JSON.stringify(Object.fromEntries(next)), 'utf8')));
+        if (perRecord.has(ns)) {
+          // Only this record is sealed and written: a put's cost never grows with the rest of the namespace.
+          const name = recordName(nameKey, ns, id);
+          await writeAtomic(join(dir, ns, `${name}.rec`), seal(recordKey, `record/${ns}/${name}`, Buffer.from(JSON.stringify({ id, value: copy }), 'utf8')));
+        } else {
+          const next = new Map(entries).set(id, copy);
+          await writeAtomic(join(dir, `${ns}.rec`), seal(recordKey, `record/${ns}`, Buffer.from(JSON.stringify(Object.fromEntries(next)), 'utf8')));
+        }
         entries.set(id, copy);
       });
     },

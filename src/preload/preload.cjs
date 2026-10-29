@@ -4,9 +4,11 @@
 // request (dispatchCapability in src/main/security.ts). test/capabilities.test.mjs pins this list to the registry;
 // update.status and update.install are the signed-update capabilities (MSGR-16.17-DESKTOP); link.status and
 // link.newCode are the device-link screen's (MSGR-12.6-DESKTOP); settings.devices and unlink.confirm are Settings >
-// Linked devices (MSGR-12.9-DESKTOP); idle.status is the read-only idle-expiry view (MSGR-12.10-DESKTOP).
+// Linked devices (MSGR-12.9-DESKTOP); idle.status is the read-only idle-expiry view (MSGR-12.10-DESKTOP); delivery.status is
+// the read-only connection state and pending-send count (MSGR-12.12-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
-  'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status']);
+  'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
+  'delivery.status']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

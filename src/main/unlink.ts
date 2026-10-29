@@ -3,8 +3,9 @@ import type { PendingRevocation } from './wipe.js';
 
 /**
  * Unlinking (MSGR-12.9-DESKTOP): the two ways this computer stops being a linked device, both ending in the SAME wipe.
- *   - Phone revocation while running: a main-process watcher holds this device's authenticated socket only to observe
- *     how the server closes it (it reads no frame and acks nothing; delivery is MSGR-12.12-DESKTOP's). A close with
+ *   - Phone revocation while running: a main-process watcher holds this device's authenticated socket and observes
+ *     how the server closes it (the watcher itself reads no frame and acks nothing; MSGR-12.12-DESKTOP's delivery session
+ *     rides the same socket through unlink-ports' SocketLink, and this loop stays its only owner). A close with
  *     4403 (device unlinked) or 4401 (account deleted) is an explicit server revocation and wipes once. Any other end
  *     (network loss, error, replaced, refused upgrade) is NOT a revocation. When the upgrade failed before the socket
  *     opened, the watcher asks one authenticated probe whether the credentials still hold (401 = revoked, wipe); a socket

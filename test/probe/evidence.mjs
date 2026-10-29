@@ -39,7 +39,10 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-12.10-DESKTOP: the idle-expiry clock, its read-only boundary and the linked-state footer.
   'src/main/idle-expiry.ts', 'src/main/idle-boundary.ts', 'src/renderer/footer.js',
   // MSGR-12.5-DESKTOP: the prekey composition main.ts runs at launch (linked context -> native generator + PUT /v1/keys).
-  'src/main/prekey-ports.ts']);
+  'src/main/prekey-ports.ts',
+  // MSGR-12.12-DESKTOP: the delivery session main.ts composes on the watcher's socket, its codec, mailbox, ports, boundary and status UI.
+  'src/main/delivery.ts', 'src/main/delivery-codec.ts', 'src/main/outbox.ts', 'src/main/delivery-ports.ts', 'src/main/delivery-boundary.ts',
+  'src/renderer/delivery.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

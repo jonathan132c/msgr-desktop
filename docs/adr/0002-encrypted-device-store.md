@@ -17,7 +17,10 @@ module (SQLCipher, keytar) cannot be added without a toolchain decision of its o
 
 - `src/main/device-store.ts` is a file store under `<userData>/device-store/`: one AES-256-GCM file per namespace
   (`protocol`, `session`, `profile`), bound to its namespace by the GCM additional data, and one AES-256-GCM file per
-  attachment named by an HMAC of its id. Record and name keys are HKDF-SHA256 subkeys of a random 256-bit database
+  attachment named by an HMAC of its id. The `inbox` namespace (received message history, added by MSGR-12.12-DESKTOP)
+  is append-heavy, so it is stored one AES-256-GCM file per record (`inbox/<HMAC of the id>.rec`, AAD
+  `record/inbox/<name>`, the id sealed inside and checked against the name): a put re-seals only that record, never the
+  rest of the history or the `session` namespace. Record and name keys are HKDF-SHA256 subkeys of a random 256-bit database
   key. Every write is temp file, fsync, rename; only ciphertext reaches a temp file, and the next successful open
   removes interrupted-write residue.
 - The database key is persisted only as `key.wrapped`, a blob produced by Electron `safeStorage`

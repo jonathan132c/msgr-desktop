@@ -1,0 +1,104 @@
+// MSGR-12.12-DESKTOP AC2: an offline restart. Encrypted history (received envelopes, sent entries) and drafts written
+// through the production mailbox are readable again after the store is reopened and unlocked through the secret-store
+// seam (the controlled fake; real Keychain/DPAPI/Secret Service evidence stays operator-attended), with no network at all.
+// A locked secret store fails closed. No push service and no plaintext network path exist in the delivery composition.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { createDeliverySession } from '../dist/main/delivery.js';
+import { httpsSendMessages } from '../dist/main/delivery-ports.js';
+import { openDeviceStore } from '../dist/main/device-store.js';
+import { readLinkedDevice } from '../dist/main/identity-adapter.js';
+import { linkNative } from '../dist/main/link-native.js';
+import { createMailbox } from '../dist/main/outbox.js';
+import { httpsAuthed, watchSocket } from '../dist/main/unlink-ports.js';
+import { scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
+import { batch, deliveryHarness, frame, guid, headers, recipient } from './fixtures/delivery/harness.mjs';
+import { linkedDevice } from './fixtures/unlink/harness.mjs';
+
+const root = new URL('../', import.meta.url);
+const read = (path) => readFile(new URL(path, root), 'utf8');
+const draftText = 'offline draft: meet at the north entrance';
+
+async function seededOfflineDevice() {
+  const device = await linkedDevice();
+  const m = createMailbox(() => device.s.store);
+  await m.receive(JSON.parse(frame(guid(1), 1))); await m.receive(JSON.parse(frame(guid(2), 2)));
+  await m.enqueue({ id: 'sent-1', destinationAci: recipient, timestamp: 5, messages: batch(5) });
+  await m.flush(async () => ({ kind: 'sent' }));
+  await m.enqueue({ id: 'queued-1', destinationAci: recipient, timestamp: 6, messages: batch(6) });
+  await m.saveDraft('conv-1', draftText, 7);
+  return { device, before: { history: m.history(), drafts: m.drafts(), outbox: m.outbox() } };
+}
+
+test('AC2: after an offline restart and local unlock, history and drafts read back exactly, with zero network calls', async () => {
+  const { device, before } = await seededOfflineDevice();
+  try {
+    device.s.store.close();
+    const reopened = await openDeviceStore(device.s.dir, device.s.secret.store);
+    assert.equal(reopened.ok, true, 'unlocked through the secret-store seam');
+    const m = createMailbox(() => reopened.store);
+    assert.deepEqual(m.history(), before.history); assert.deepEqual(m.drafts(), before.drafts); assert.deepEqual(m.outbox(), before.outbox);
+    assert.deepEqual(m.history().received.map((e) => e.guid), [guid(1), guid(2)]);
+    assert.deepEqual(m.drafts().map((d) => d.text), [draftText]);
+    // The delivery composition over the reopened store, never connected: everything is local, nothing is requested.
+    const requests = [];
+    const session = createDeliverySession({ context: () => readLinkedDevice(reopened.store, linkNative), mailbox: m,
+      send: httpsSendMessages(async (...args) => { requests.push(args); throw new Error('offline'); }) });
+    assert.deepEqual(session.status(), { state: 'offline', pending: 1, parked: 0 }, 'the queued send shows Pending after the restart');
+    assert.equal(await session.flush(), null, 'offline: no flush is attempted');
+    assert.deepEqual(requests, [], 'zero network calls');
+    reopened.store.close();
+    assert.deepEqual(await scanForSecrets(device.s.dir, [draftText, 'meet at the north entrance', Buffer.from('queued-ciphertext-6'),
+      Buffer.from('pushed-ciphertext-1'), JSON.parse(frame(guid(1), 1)).content, guid(1)]), [], 'nothing readable on disk without the key');
+  } finally { await device.s.cleanup().catch(() => undefined); }
+});
+test('AC2 boundary: a LOCKED secret store fails closed: nothing readable, no fallback file, nothing sent', async () => {
+  const { device } = await seededOfflineDevice();
+  try {
+    device.s.store.close();
+    const files = await snapshotTree(device.s.dir);
+    device.s.secret.spy.lockedUnwrap = true;
+    const refused = await openDeviceStore(device.s.dir, device.s.secret.store);
+    assert.deepEqual(refused, { ok: false, reason: 'secret-store-locked', recoverable: true });
+    assert.deepEqual(await snapshotTree(device.s.dir), files, 'no plaintext or fallback-key file was written');
+    const m = createMailbox(() => null);
+    assert.throws(() => m.history(), /device store closed/); assert.throws(() => m.drafts(), /device store closed/);
+    device.s.secret.spy.lockedUnwrap = false;
+    const unlocked = await openDeviceStore(device.s.dir, device.s.secret.store);
+    assert.equal(unlocked.ok, true, 'readable again once unlocked');
+    assert.deepEqual(createMailbox(() => unlocked.store).drafts().map((d) => d.text), [draftText]);
+    unlocked.store.close();
+  } finally { await device.s.cleanup().catch(() => undefined); }
+});
+test('AC2: no APNs/FCM dependency: a full connect-ack-flush cycle requests nothing but PUT /v1/messages and registers no push token', async () => {
+  const h = await deliveryHarness();
+  try {
+    await h.session.enqueue({ id: 'q1', destinationAci: recipient, timestamp: 1, messages: batch(1) });
+    h.server.deposit(frame(guid(1), 1));
+    h.service.start(); (await h.sockets.next(0, 'socket')).accept();
+    await h.server.acks.next(0, 'ack'); await h.requests.next(0, 'flush'); await h.session.settled();
+    assert.deepEqual(h.requests.items.map((r) => `${r.method} ${r.path}`), [`PUT /v1/messages/${recipient}`]);
+    assert.ok(h.requests.items.every((r) => !r.path.includes('/push')), 'no /v1/accounts/push');
+  } finally { await h.cleanup(); }
+  const pkg = JSON.parse(await read('package.json'));
+  assert.deepEqual(Object.keys(pkg.dependencies), ['@signalapp/libsignal-client'], 'no push SDK');
+  for (const file of (await readdir(new URL('src/main/', root))).filter((f) => f.endsWith('.ts'))) {
+    assert.doesNotMatch(await read(`src/main/${file}`), /\/v1\/accounts\/push|apns|firebase|\bfcm\b|pushToken/i, `${file}: no push wake path`);
+  }
+});
+test('AC2: no plaintext network fallback: a non-https origin opens no socket and sends no request', async () => {
+  const opened = [];
+  const open = (url) => { opened.push(url); return { addEventListener() {}, close() {} }; };
+  const live = watchSocket('http://chat.example.test', open, Date.now, { headers, attach: () => ({ frame() {}, ended() {} }) })({ username: 'u', password: 'p' });
+  assert.deepEqual(await live.ended, { kind: 'network', code: 0, opened: false, openMs: 0 }); assert.deepEqual(opened, []);
+  for (const origin of ['http://chat.example.test', 'ws://chat.example.test', 'https://chat.example.test/path', 'not a url', '']) {
+    const send = httpsSendMessages(httpsAuthed(origin, 20000, 16384, headers));
+    await assert.rejects(send({ username: 'u', password: 'p' }, { id: 'a', destinationAci: recipient, timestamp: 1, messages: batch(1), state: 'pending', reason: null }),
+      /request refused/, origin);
+  }
+  for (const file of ['delivery.ts', 'delivery-codec.ts', 'delivery-ports.ts', 'delivery-boundary.ts', 'outbox.ts']) {
+    assert.doesNotMatch(await read(`src/main/${file}`), /from ['"](node:)?(https?|net|tls|dgram)['"]|new WebSocket|fetch\(|console\./,
+      `${file}: no network primitive of its own and no logging`);
+  }
+});

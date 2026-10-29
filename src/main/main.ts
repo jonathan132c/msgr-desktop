@@ -2,6 +2,10 @@ import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electr
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createDeliverySession } from './delivery.js';
+import { deliveryBoundary } from './delivery-boundary.js';
+import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';
+import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';
 import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';
 import { startPrivateDiagnostics } from './diagnostics.js';
@@ -12,6 +16,7 @@ import { linkBoundary } from './link-boundary.js';
 import { linkNative } from './link-native.js';
 import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';
 import { nativeBoundary } from './native-boundary.js';
+import { createMailbox } from './outbox.js';
 import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';
 import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
 import { prekeyProvisioning } from './prekey-ports.js';
@@ -99,9 +104,19 @@ const idle = createIdleExpiry({ linked: () => link.context().state === 'ready-fo
   read: () => storeOrRefuse().get(idleUseNamespace, idleUseRecordId),
   write: (record) => storeOrRefuse().put(idleUseNamespace, idleUseRecordId, record),
   now: Date.now, monotonic: () => performance.now(), expire: () => unlink.expireIdle(), inUse: () => renewal?.inUse() === true });
+// Delivery (MSGR-12.12-DESKTOP): no push service on desktop, so while the app runs the watcher's ONE authenticated socket
+// carries delivery: each pushed envelope is persisted to the encrypted inbox (per-record inbox namespace) before its ack, and every
+// (re)connect flushes the encrypted outbox over PUT /v1/messages/:aci. Every delivery request, the probe and the socket
+// upgrade declare x-msgr-protocol/x-msgr-client (msgr-protocol-compatibility-v1); a 426 PROTOCOL_INCOMPATIBLE stops
+// delivery for good, with no downgrade. The mailbox reads the store composeLink() opened; during a wipe it finds none.
+const compatHeaders = protocolHeaders(app.getVersion(), process.platform) ?? { [protocolHeader]: String(protocolVersion) };
+const deliveryOrigin = server.state === 'configured' ? server.origin : '';
+const delivery = createDeliverySession({ context: () => link.context(), mailbox: createMailbox(() => openStore),
+  send: httpsSendMessages(observingCompat(httpsAuthed(deliveryOrigin, 30000, deliveryResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))) });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
+  const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
     stopLink: () => { link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-12.5-DESKTOP: prekey maintenance stops before the store closes (no new tick can find a store, and an in-flight
@@ -111,7 +126,8 @@ function composeUnlink(): UnlinkService {
     resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
-  const renewing = renewingPorts({ context: () => link.context(), watch: watchSocket(origin), probe: httpsProbe(send),
+  const renewing = renewingPorts({ context: () => link.context(), watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
+    probe: httpsProbe(probeSend),
     markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
     wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store'); throw error; } } },
   () => idle.recordUse());
@@ -177,7 +193,8 @@ void app.whenReady().then(async () => {
   // the diagnostics consent pair and the Settings > Linked devices pair.
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
-      pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle) }));
+      pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
+    ...deliveryBoundary(() => delivery) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
@@ -197,4 +214,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); void prekeys.stop(); link.stop(); unlink.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); void prekeys.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

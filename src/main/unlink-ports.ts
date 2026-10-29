@@ -6,7 +6,8 @@ import type { DeviceAuth, ProbeResult, RevocationSocket, WatchEnd } from './unli
  * Production ports for unlinking (MSGR-12.9-DESKTOP), main process only; the renderer keeps connect-src 'none'. The
  * origin is the same validated dist/server-config.json origin linking uses. Every request carries this device's
  * Basic <aci>.<deviceId>:<password> auth in a header, never in a URL; nothing here logs, and no error carries a body,
- * a frame, a header or a credential.
+ * a frame, a header or a credential. MSGR-12.12-DESKTOP adds the delivery SocketLink to the same socket and optional
+ * extra request headers (the protocol-compatibility pair); neither adds a network path.
  */
 export const websocketPath = '/v1/websocket';
 export const devicesPath = '/v1/devices';
@@ -19,8 +20,21 @@ const basic = (auth: DeviceAuth) => `Basic ${Buffer.from(`${auth.username}:${aut
 export interface AuthedSocketLike {
   addEventListener(type: 'open' | 'error', fn: () => void): void;
   addEventListener(type: 'close', fn: (event: { code?: unknown }) => void): void;
+  addEventListener(type: 'message', fn: (event: { data?: unknown }) => void): void;
+  send?(data: string): void;
   close(): void;
 }
+/** One opened authenticated socket as the delivery session sees it (MSGR-12.12-DESKTOP): send a text frame; false once ended. */
+export interface DeliveryConnection { send(text: string): boolean }
+/** What the delivery session does with one opened socket's frames and its end. */
+export interface FrameSink { frame(data: unknown): void; ended(): void }
+/**
+ * MSGR-12.12-DESKTOP: the delivery session rides on the SAME authenticated socket (the server keeps one socket per device
+ * and closes an older one with 4409), so the watcher stays its only owner and reconnect loop. `headers` are sent on the
+ * upgrade (the msgr-protocol-compatibility-v1 x-msgr-protocol/x-msgr-client pair); `attach` is called once the upgrade
+ * opened, and only then are frames read.
+ */
+export interface SocketLink { headers?: Readonly<Record<string, string>>; attach?(connection: DeliveryConnection): FrameSink }
 /** Maps how a socket ended to the watcher's two kinds: only the server's revocation codes are 'revoked'. */
 export function classifyClose(code: unknown, opened: boolean, openMs = 0): WatchEnd {
   const known = typeof code === 'number' && Number.isInteger(code) ? code : 0;
@@ -28,46 +42,68 @@ export function classifyClose(code: unknown, opened: boolean, openMs = 0): Watch
     openMs: opened && Number.isFinite(openMs) && openMs > 0 ? openMs : 0 });
 }
 /**
- * Opens wss://<host>/v1/websocket with this device's auth and reports only how it ended. Incoming frames are never
- * read (no message listener is attached), so no envelope is parsed, kept or acknowledged here. `now` times how long
- * the socket stayed open, which decides whether its end resets the reconnect backoff.
+ * Opens wss://<host>/v1/websocket with this device's auth and reports how it ended. Without a delivery `link` incoming
+ * frames are never read; with one (MSGR-12.12-DESKTOP) they are handed, only after the upgrade opened and only until the
+ * socket ended, to the link's FrameSink, which parses, persists and acknowledges them. `now` times how long the socket
+ * stayed open, which decides whether its end resets the reconnect backoff.
  */
 export function watchSocket(origin: string, open: (url: string, headers: Record<string, string>) => AuthedSocketLike
   = (url, headers) => new WebSocket(url, { headers } as unknown as string[]) as unknown as AuthedSocketLike,
-now: () => number = Date.now): (auth: DeviceAuth) => RevocationSocket {
+now: () => number = Date.now, link: SocketLink = {}): (auth: DeviceAuth) => RevocationSocket {
   return (auth) => {
     let finish: (end: WatchEnd) => void = () => undefined;
     const ended = new Promise<WatchEnd>((resolve) => { finish = resolve; });
     const checked = httpsOrigin(origin);
     if (!checked) { finish(classifyClose(0, false)); return Object.freeze({ ended, close: () => undefined }); }
-    let opened = false, done = false, openedAt = 0;
+    let opened = false, done = false, openedAt = 0, sink: FrameSink | null = null;
     // MSGR-12.10-DESKTOP: resolves when the authenticated upgrade succeeded (renewal evidence for idle expiry).
     let markOpen: () => void = () => undefined;
     const openedSignal = new Promise<void>((resolve) => { markOpen = resolve; });
-    const end = (code: unknown) => { if (!done) { done = true; finish(classifyClose(code, opened, opened ? now() - openedAt : 0)); } };
+    const end = (code: unknown) => {
+      if (done) return;
+      done = true; finish(classifyClose(code, opened, opened ? now() - openedAt : 0));
+      try { sink?.ended(); } catch { /* the session's own failure never changes how the socket ended */ }
+    };
     let socket: AuthedSocketLike;
-    try { socket = open(`wss://${new URL(checked).host}${websocketPath}`, { authorization: basic(auth) }); } catch {
+    try { socket = open(`wss://${new URL(checked).host}${websocketPath}`, { ...link.headers, authorization: basic(auth) }); } catch {
       end(0); return Object.freeze({ ended, close: () => undefined });
     }
-    socket.addEventListener('open', () => { if (done) return; opened = true; openedAt = now(); markOpen(); });
+    socket.addEventListener('open', () => {
+      if (done) return;
+      opened = true; openedAt = now(); markOpen();
+      if (!link.attach) return;
+      const connection: DeliveryConnection = Object.freeze({ send: (text: string) => {
+        if (done || typeof socket.send !== 'function') return false;
+        try { socket.send(text); return true; } catch { return false; }
+      } });
+      try { sink = link.attach(connection); } catch { sink = null; }
+    });
+    // No link, no message listener: the revocation-only watcher never reads a frame.
+    if (link.attach) socket.addEventListener('message', (event) => { if (!done && sink) { try { sink.frame(event?.data); } catch { /* refused frame */ } } });
     socket.addEventListener('close', (event) => end(event?.code));
     socket.addEventListener('error', () => undefined);
     return Object.freeze({ ended, opened: openedSignal, close: () => { end(1000); try { socket.close(); } catch { /* already closed */ } } });
   };
 }
 
+/** The request headers httpsAuthed sends: `extra` first, so it can never replace auth, accept or the content headers. */
+export function authedHeaders(auth: DeviceAuth, payload: Buffer | null, extra: Readonly<Record<string, string>> = {}): Record<string, string> {
+  return { ...extra, authorization: basic(auth), accept: 'application/json',
+    ...(payload ? { 'content-type': 'application/json', 'content-length': String(payload.length) } : {}) };
+}
 /**
  * One main-process HTTPS request with this device's auth: https only, no redirects, bounded body, timeout. A JSON
- * `body` (MSGR-12.5-DESKTOP's PUT /v1/keys) is sent with its exact byte length; it is never logged or echoed.
+ * `body` (MSGR-12.5-DESKTOP's PUT /v1/keys) is sent with its exact byte length; it is never logged or echoed. `extra`
+ * headers (MSGR-12.12-DESKTOP: the x-msgr-protocol/x-msgr-client pair) are sent as given and can never replace the
+ * authorization, accept or content headers.
  */
-export function httpsAuthed(origin: string, timeoutMs = 20000, limit = 4096):
+export function httpsAuthed(origin: string, timeoutMs = 20000, limit = 4096, extra: Readonly<Record<string, string>> = {}):
   (method: 'GET' | 'DELETE' | 'PUT', path: string, auth: DeviceAuth, body?: string) => Promise<{ status: number; body: Uint8Array }> {
   return (method, path, auth, body) => new Promise((resolve, reject) => {
     const checked = httpsOrigin(origin);
     if (!checked) { reject(new Error('request refused')); return; }
     const payload = body === undefined ? null : Buffer.from(body, 'utf8');
-    const headers: Record<string, string> = { authorization: basic(auth), accept: 'application/json',
-      ...(payload ? { 'content-type': 'application/json', 'content-length': String(payload.length) } : {}) };
+    const headers = authedHeaders(auth, payload, extra);
     const req = request(new URL(path, checked), { method, timeout: timeoutMs, headers }, (res) => {
       const chunks: Buffer[] = []; let total = 0;
       res.on('data', (chunk: Buffer) => {

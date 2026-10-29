@@ -16,9 +16,11 @@ const fixture = () => ({
   protocol: ['identity', { identityKeyPair: 'CANARY-protocol-identity-7f3a', registrationId: 4242 }],
   session: ['peer-1.1', { record: 'CANARY-session-ratchet-91bc', counter: 7 }],
   profile: ['self', { displayName: 'CANARY-profile-Ada-Lovelace', avatar: null }],
+  inbox: ['segment-00000000', { envelopes: ['CANARY-inbox-envelope-2c6b'] }],
 });
 const attachment = Buffer.from('CANARY-attachment-bytes-5d2e'.repeat(64));
-const canaries = ['CANARY-protocol-identity-7f3a', 'CANARY-session-ratchet-91bc', 'CANARY-profile-Ada-Lovelace', 'CANARY-attachment-bytes-5d2e', 'CANARY'];
+const canaries = ['CANARY-protocol-identity-7f3a', 'CANARY-session-ratchet-91bc', 'CANARY-profile-Ada-Lovelace', 'CANARY-inbox-envelope-2c6b',
+  'CANARY-attachment-bytes-5d2e', 'CANARY'];
 async function seeded(t) {
   const dataDir = await scratch(t), { store: secretStore, spy } = fakeSecretStore();
   const opened = await openDeviceStore(dataDir, secretStore);
@@ -38,7 +40,28 @@ test('canary: the byte scanner finds planted plaintext and key material (the abs
 });
 test('the module exposes only the open path and namespace list (no recovery-key or registration surface)', () => {
   assert.deepEqual(Object.keys(deviceStoreModule).sort(), ['namespaces', 'openDeviceStore', 'storeDirName']);
-  assert.deepEqual([...deviceStoreModule.namespaces], ['protocol', 'session', 'profile']);
+  assert.deepEqual([...deviceStoreModule.namespaces], ['protocol', 'session', 'profile', 'inbox']);
+});
+test('the per-record inbox namespace seals one file per record: a put rewrites only its own file (RED against one file per namespace)', async (t) => {
+  const { dataDir, secretStore } = await seeded(t);
+  const dir = join(dataDir, storeDirName), opened = await openDeviceStore(dataDir, secretStore);
+  assert.equal(opened.ok, true);
+  const before = await snapshotTree(dir);
+  await opened.store.put('inbox', 'segment-00000001', { envelopes: ['second'] });
+  const after = await snapshotTree(dir), changed = Object.keys(after).filter((p) => before[p] !== after[p]);
+  assert.equal(changed.length, 1, 'exactly one new file and no other byte rewritten (session.rec and the first segment untouched)');
+  assert.match(changed[0], /inbox[\\/][0-9a-f]{64}\.rec$/, 'its name is an HMAC, never the record id');
+  await opened.store.put('inbox', 'segment-00000001', { envelopes: ['second', 'third'] });
+  assert.equal((await readdir(join(dir, 'inbox'))).length, 2, 'a re-put replaces its own file in place');
+  opened.store.close();
+  const reopened = await openDeviceStore(dataDir, secretStore);
+  assert.deepEqual(reopened.store.get('inbox', 'segment-00000001'), { envelopes: ['second', 'third'] });
+  assert.deepEqual(reopened.store.get('inbox', 'segment-00000000'), fixture().inbox[1]);
+  reopened.store.close();
+  const [a, b] = (await readdir(join(dir, 'inbox'))).sort();
+  await writeFile(join(dir, 'inbox', a), await readFile(join(dir, 'inbox', b)));
+  assert.deepEqual(await openDeviceStore(dataDir, secretStore), { ok: false, reason: 'store-unreadable', recoverable: false },
+    'a record file copied under another record\'s name is refused, not decrypted');
 });
 test('restart restores the linked-device protocol/session/profile state and attachment from encrypted storage', async (t) => {
   const { dataDir, secretStore } = await seeded(t);
@@ -54,7 +77,7 @@ test('scanning the database, journals and attachment files reveals no fixture pl
   assert.equal(spy.wrappedKeys.length, 1, 'exactly one database key was generated and wrapped');
   const files = await filesUnder(dataDir);
   assert.ok(files.length >= 5, 'the scan saw the key blob, three namespace files and the attachment');
-  assert.deepEqual(await scanForSecrets(dataDir, [...canaries, ...keyNeedles(spy), 'att-1', 'peer-1.1', 'identityKeyPair']), []);
+  assert.deepEqual(await scanForSecrets(dataDir, [...canaries, ...keyNeedles(spy), 'att-1', 'peer-1.1', 'segment-00000000', 'identityKeyPair']), []);
   assert.deepEqual(files.filter((f) => f.path.endsWith('.tmp')), [], 'no write-ahead/temp residue after completed writes');
 });
 test('a crash-interrupted write leaves only ciphertext, and the next open cleans it up', async (t) => {

@@ -296,9 +296,11 @@ async function probeUpdates(wc, run, globalsOf, baseGlobals) {
 // (Keychain on macOS), reopened, then every byte of userData and the crash-dump path scanned for its plaintext and
 // for the database key. Observed values never carry the canaries or key material.
 const storeFixture = { protocol: ['identity', { identityKeyPair: 'PROBE-CANARY-protocol-3c1e' }],
-  session: ['peer-1.1', { record: 'PROBE-CANARY-session-a47d' }], profile: ['self', { displayName: 'PROBE-CANARY-profile-Grace-Hopper' }] };
+  session: ['peer-1.1', { record: 'PROBE-CANARY-session-a47d' }], profile: ['self', { displayName: 'PROBE-CANARY-profile-Grace-Hopper' }],
+  inbox: ['segment-00000000', { envelopes: ['PROBE-CANARY-inbox-6d0f'] }] };
 const attachmentCanary = Buffer.from('PROBE-CANARY-attachment-88af'.repeat(32));
-const storeCanaries = ['PROBE-CANARY-protocol-3c1e', 'PROBE-CANARY-session-a47d', 'PROBE-CANARY-profile-Grace-Hopper', 'PROBE-CANARY-attachment-88af'];
+const storeCanaries = ['PROBE-CANARY-protocol-3c1e', 'PROBE-CANARY-session-a47d', 'PROBE-CANARY-profile-Grace-Hopper', 'PROBE-CANARY-inbox-6d0f',
+  'PROBE-CANARY-attachment-88af'];
 const { namespaces, openDeviceStore, storeDirName } = deviceStoreModule;
 const { electronSecretStore } = secretStoreModule;
 
