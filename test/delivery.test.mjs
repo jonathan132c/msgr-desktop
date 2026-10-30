@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createDeliverySession } from '../dist/main/delivery.js';
 import { backoffMs } from '../dist/main/unlink.js';
 import { inboxNamespace, inboxSegmentId } from '../dist/main/outbox.js';
 import { batch, deliveryHarness, frame, guid, headers, origin, recipient } from './fixtures/delivery/harness.mjs';
@@ -188,5 +189,57 @@ test('AC1 a 426 that is not exactly the server envelope is not an incompatibilit
     h.service.start(); (await h.sockets.next(0, 'socket')).accept();
     await h.requests.next(0, 'PUT'); await h.session.settled();
     assert.deepEqual(h.session.status(), { state: 'online', pending: 1, parked: 0 }, 'case-sensitive code: kept for the next attempt');
+    assert.deepEqual(h.updates.items, [], 'not an incompatibility: the update flow is NOT started');
   } finally { await h.cleanup(); }
+});
+
+// MSGR-16.13-DESKTOP: the incompatibility signal starts the verified update flow (the session's REQUIRED update port, which
+// main.ts binds to the MSGR-16.17 updater's check). Driven through the same production composition as above.
+test('MSGR-16.13 AC1: a 426 on a flush starts the update flow exactly once, after the session is already incompatible; nothing else is sent, never another version', async () => {
+  const h = await deliveryHarness({ answer: () => compat.responses.incompatible });
+  try {
+    await h.session.enqueue({ id: 'q1', destinationAci: recipient, timestamp: 1, messages: batch(1) });
+    await h.session.enqueue({ id: 'q2', destinationAci: recipient, timestamp: 2, messages: batch(2) });
+    h.service.start(); const s = await h.sockets.next(0, 'socket'); s.accept();
+    assert.deepEqual(await h.updates.next(0, 'update flow started'), { state: 'incompatible' }, 'messaging already stopped when the prompt starts');
+    await h.session.settled();
+    h.session.incompatible(compat.responses.incompatible.body.compat);
+    s.drop(1006); await (await h.delays.next(0, 'backoff')).release(); (await h.sockets.next(1, 'reconnect')).accept();
+    await h.session.settled();
+    assert.equal(h.updates.items.length, 1, 'a second incompatibility does not start it again');
+    assert.equal(h.requests.items.length, 1, 'no request after the terminal answer');
+    assert.deepEqual(h.sockets.items.map((x) => x.headers['x-msgr-protocol']), ['1', '1'], 'every upgrade still declares protocol 1: no downgrade');
+  } finally { await h.cleanup(); }
+});
+test('MSGR-16.13 AC1: a 426 on the PRODUCTION revocation probe (an upgrade that never opened) starts the update flow once and is never a revocation', async () => {
+  const h = await deliveryHarness({ probeAnswer: 'http', answer: (r) => (r.method === 'GET' ? compat.responses.incompatible : { status: 200, body: {} }) });
+  try {
+    await h.session.enqueue({ id: 'q1', destinationAci: recipient, timestamp: 1, messages: batch(1) });
+    h.service.start(); (await h.sockets.next(0, 'socket')).drop(1006);
+    await h.updates.next(0, 'update flow started by the probe');
+    await (await h.delays.next(0, 'backoff: a network end, never a wipe')).release();
+    (await h.sockets.next(1, 'reconnect')).accept(); await h.session.settled();
+    assert.deepEqual(h.requests.items.map((r) => `${r.method} ${r.path}`), ['GET /v1/devices'], 'the probe only: the queued send is never PUT');
+    assert.deepEqual(h.session.status(), { state: 'incompatible', pending: 1, parked: 0 });
+    assert.equal(h.updates.items.length, 1); assert.notEqual(h.service.state(), 'revoked');
+  } finally { await h.cleanup(); }
+});
+test('MSGR-16.13 AC1 boundaries: an explicit stop() starts nothing (even if a 426 lands after it); a failing update port leaves the terminal state; the port gets no advice', async () => {
+  const stopped = await deliveryHarness();
+  try {
+    stopped.session.stop(); stopped.session.incompatible(compat.responses.incompatible.body.compat);
+    assert.deepEqual(stopped.updates.items, [], 'stopping is not an incompatibility, and a stopped session launches nothing');
+  } finally { await stopped.cleanup(); }
+  const h = await deliveryHarness({ answer: () => compat.responses.incompatible, update: () => { throw new Error('updater down'); } });
+  try {
+    await h.session.enqueue({ id: 'q1', destinationAci: recipient, timestamp: 1, messages: batch(1) });
+    h.service.start(); (await h.sockets.next(0, 'socket')).accept();
+    await h.updates.next(0, 'update attempted'); await h.session.settled();
+    assert.deepEqual(h.session.status(), { state: 'incompatible', pending: 1, parked: 0 }, 'the updater failing changes nothing');
+  } finally { await h.cleanup(); }
+  const args = [];
+  const bare = createDeliverySession({ context: () => ({ state: 'unlinked' }), mailbox: { counts: () => ({ pending: 0, parked: 0 }) },
+    send: async () => { throw new Error('unused'); }, update: (...a) => { args.push(a); } });
+  bare.incompatible({ acceptedMin: 2, acceptedMax: 2, updateUrl: 'https://attacker.example/fake-update' });
+  assert.deepEqual(args, [[]], 'called once with nothing: the unauthenticated updateUrl never reaches the update flow');
 });

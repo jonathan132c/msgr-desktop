@@ -44,7 +44,7 @@ test('AC2: after an offline restart and local unlock, history and drafts read ba
     // The delivery composition over the reopened store, never connected: everything is local, nothing is requested.
     const requests = [];
     const session = createDeliverySession({ context: () => readLinkedDevice(reopened.store, linkNative), mailbox: m,
-      send: httpsSendMessages(async (...args) => { requests.push(args); throw new Error('offline'); }) });
+      send: httpsSendMessages(async (...args) => { requests.push(args); throw new Error('offline'); }), update: () => { throw new Error('no update offline'); } });
     assert.deepEqual(session.status(), { state: 'offline', pending: 1, parked: 0 }, 'the queued send shows Pending after the restart');
     assert.equal(await session.flush(), null, 'offline: no flush is attempted');
     assert.deepEqual(requests, [], 'zero network calls');
@@ -52,6 +52,36 @@ test('AC2: after an offline restart and local unlock, history and drafts read ba
     assert.deepEqual(await scanForSecrets(device.s.dir, [draftText, 'meet at the north entrance', Buffer.from('queued-ciphertext-6'),
       Buffer.from('pushed-ciphertext-1'), JSON.parse(frame(guid(1), 1)).content, guid(1)]), [], 'nothing readable on disk without the key');
   } finally { await device.s.cleanup().catch(() => undefined); }
+});
+test('MSGR-16.13 AC2: stopping on a 426 incompatibility keeps the encrypted store intact: the queue and history survive a restart, on-disk bytes stay ciphertext and nothing is logged', async () => {
+  const compatVectors = JSON.parse(await read('test/fixtures/delivery/server-compat-vectors.json'));
+  const updates = [];
+  const h = await deliveryHarness({ answer: () => compatVectors.responses.incompatible, update: () => { updates.push('update'); } });
+  const logged = []; const methods = ['log', 'info', 'warn', 'error', 'debug', 'trace']; const saved = methods.map((m) => console[m]);
+  try {
+    for (const m of methods) console[m] = (...args) => { logged.push(m); void args; };
+    h.server.deposit(frame(guid(1), 1));
+    await h.session.enqueue({ id: 'q1', destinationAci: recipient, timestamp: 1, messages: batch(1) });
+    await h.session.enqueue({ id: 'q2', destinationAci: recipient, timestamp: 2, messages: batch(2) });
+    h.service.start(); (await h.sockets.next(0, 'socket')).accept();
+    await h.updates.next(0, 'update flow started by the 426'); await h.session.settled();
+    for (const [i, m] of methods.entries()) console[m] = saved[i];
+    assert.deepEqual(h.session.status(), { state: 'incompatible', pending: 2, parked: 0 }, 'stopped by incompatibility, nothing dropped');
+    assert.deepEqual(updates, ['update']);
+    const before = { outbox: h.mailbox.outbox(), history: h.mailbox.history() };
+    h.service.stop(); h.session.stop(); h.linked.s.store.close();
+    const reopened = await openDeviceStore(h.linked.s.dir, h.linked.s.secret.store);
+    assert.equal(reopened.ok, true, 'the store reopens after the incompatible stop');
+    const m = createMailbox(() => reopened.store);
+    assert.deepEqual(m.outbox(), before.outbox, 'the queued sends survive the restart, still pending');
+    assert.deepEqual(m.outbox().map((e) => [e.id, e.state]), [['q1', 'pending'], ['q2', 'pending']]);
+    assert.deepEqual(m.history(), before.history);
+    reopened.store.close();
+    const advice = compatVectors.responses.incompatible.body.compat;
+    assert.deepEqual(await scanForSecrets(h.linked.s.dir, [Buffer.from('queued-ciphertext-1'), Buffer.from('queued-ciphertext-2'),
+      JSON.parse(frame(guid(1), 1)).content, advice.updateUrl, 'PROTOCOL_INCOMPATIBLE']), [], 'nothing readable on disk, no compat advice persisted');
+    assert.deepEqual(logged, [], 'nothing was logged on the incompatible path');
+  } finally { for (const [i, m] of methods.entries()) console[m] = saved[i]; await h.cleanup().catch(() => undefined); }
 });
 test('AC2 boundary: a LOCKED secret store fails closed: nothing readable, no fallback file, nothing sent', async () => {
   const { device } = await seededOfflineDevice();
