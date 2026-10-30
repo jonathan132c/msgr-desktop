@@ -10,7 +10,7 @@ import { capabilities } from '../dist/main/security.js';
 import { manifestFields, manifestFormat } from '../dist/main/update-manifest.js';
 import { updateReasons, updateStates } from '../dist/main/updater.js';
 import { mutateEntry } from '../scripts/contract-receipts.mjs';
-import { consumedNames, consumerMutations, exposedNames, proposalFile, receiptsFile, upstreamMutations, upstreams }
+import { consumedNames, consumerMutations, exposedNames, proposalFile, receiptsFile, referencedVectors, upstreamMutations, upstreams }
   from '../scripts/update-incompat-contract-receipts.mjs';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
 
@@ -22,7 +22,8 @@ const record = parseYamlSubset(proposalText);
 const depends = Object.fromEntries(record.dependsOn.map((d) => [d.name, d]));
 const expectation = parseYamlSubset(await read('test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml'));
 const sibling = parseYamlSubset(await read('contracts/msgr-12-12-desktop.yaml'));
-const producer1617 = parseYamlSubset(await read('contracts/msgr-16-17-desktop.yaml'));
+const producer1617Text = await read('contracts/msgr-16-17-desktop.yaml');
+const producer1617 = parseYamlSubset(producer1617Text);
 
 test('AC4: the proposal exposes nothing and depends on the two assigned names (plus the preserved update capability records), as structured {name, requires: {fields, wire}} maps', () => {
   assert.equal(record.key, 'MSGR-16.13-DESKTOP');
@@ -118,4 +119,30 @@ test('AC5: the retained contract_gate.py receipts checked these exact records an
   assert.equal(noops.length, upstreams.length);
   for (const noop of noops) { assert.equal(noop.exit, 0); assert.equal(noop.countsAsEvidence, false, 'a zero exit with no consumer is never compatibility evidence'); }
   assert.doesNotMatch(JSON.stringify(receipts), /\/Users\/|\/home\/|\/private\/|\/var\/folders\//, 'no host path is retained');
+});
+test('AC5: referencedVectors reads every vectors list of a record, top-level and nested, exactly as the YAML parser does', () => {
+  assert.deepEqual(referencedVectors(proposalText), record.vectors);
+  const nested = producer1617.exposes.flatMap((e) => e.spec?.vectors ?? []);
+  assert.ok(nested.length > 0, 'the published MSGR-16.17-DESKTOP record references vectors');
+  assert.deepEqual(referencedVectors(producer1617Text), [...new Set(nested)]);
+  assert.deepEqual(referencedVectors('key: X\nexposes: []\n'), [], 'no vectors, nothing to bind');
+});
+test('AC5: the receipts bind the exact referenced schema/vector bytes behind every compatible pair', async () => {
+  const receipts = JSON.parse(await read(receiptsFile));
+  assert.equal(receipts.schemasBound, true);
+  const consumerFiles = record.vectors;
+  const producerFiles = { 'MSGR-1.11-SERVER': [], 'MSGR-16.17-DESKTOP': referencedVectors(producer1617Text) };
+  assert.deepEqual(receipts.referencedSchemas.map((s) => [s.referencedBy, s.file]),
+    [...consumerFiles.map((f) => ['MSGR-16.13-DESKTOP', f]), ...upstreams.flatMap((u) => producerFiles[u.key].map((f) => [u.key, f]))],
+    'every vectors path of the candidate proposal and of each published producer record');
+  for (const s of receipts.referencedSchemas) {
+    assert.equal(s.resolvedIn, 'worktree', `${s.file}: a DESKTOP record's vectors resolve in this checkout`);
+    assert.equal(s.sha256, sha256(await read(s.file)), `${s.file}: schema bytes bound (re-run \`npm run contract:update-incompat-receipts\`)`);
+  }
+  for (const u of upstreams) {
+    const ok = receipts.scenarios.find((s) => s.scenario === `consumed: compatible pair (published ${u.key} vs candidate consumer)`);
+    assert.deepEqual(ok.schemas.map((s) => [s.referencedBy, s.file]),
+      [...consumerFiles.map((f) => ['MSGR-16.13-DESKTOP', f]), ...producerFiles[u.key].map((f) => [u.key, f])], `${u.key}: the pair's schemas`);
+    for (const s of ok.schemas) assert.equal(s.sha256, receipts.referencedSchemas.find((r) => r.referencedBy === s.referencedBy && r.file === s.file).sha256);
+  }
 });

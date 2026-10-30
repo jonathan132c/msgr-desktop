@@ -10,7 +10,8 @@
 // consumer participates; an unverifiable assertion must be could-not-run, exit 2). A run against a store without this
 // consumer is retained as a rejected no-op. The collector is scripts/delivery-contract-receipts.mjs (MSGR-12.12-DESKTOP)
 // parameterized for this ticket. Writes test/fixtures/contracts/update-incompat-receipts.json, which
-// test/update-incompat-contract.test.mjs pins. No host path is retained. Publication (contract_gate.py --publish) is the lane's.
+// test/update-incompat-contract.test.mjs pins. The receipt also binds the referenced schemas: every `vectors` path of the
+// candidate proposal and of each published producer record, hashed (referencedSchemas; per compatible pair, schemas). No host path is retained. Publication (contract_gate.py --publish) is the lane's.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
@@ -80,6 +81,29 @@ export const consumerMutations = Object.freeze([
     from: wire('compat.acceptedMax', 'acceptedMax'), to: wire('compat.acceptedMax', 'acceptedMax') + wire('compat.retryAfter', 'retryAfter') },
 ]);
 
+/** Every schema/vector path a record references (any `vectors:` list, top-level or nested), in record order, deduplicated. */
+export function referencedVectors(text) {
+  const paths = [];
+  for (const m of text.matchAll(/^( *)vectors:\n((?:\1- [^\n]+\n?)+)/gm)) {
+    for (const line of m[2].split('\n')) {
+      const path = line.trim().replace(/^- /, '').trim();
+      if (path && !paths.includes(path)) paths.push(path);
+    }
+  }
+  return paths;
+}
+/** This repository's tag: a referencing record's vectors resolve against THIS checkout only when that record belongs to it. */
+export const repoTag = 'DESKTOP';
+// Hash the referenced schema bytes that stood behind the checked pair. A path from another repository's record cannot be read
+// here, so it is retained unbound (sha256 null) and fails schemasBound rather than being skipped or guessed.
+async function bindSchemas(referencedBy, record, text) {
+  const local = referencedBy.endsWith(`-${repoTag}`);
+  return Promise.all(referencedVectors(text).map(async (file) => {
+    const bytes = local ? await readFile(join(root, file), 'utf8').catch(() => null) : null;
+    return { referencedBy, record, file, resolvedIn: local ? 'worktree' : 'unresolvable-other-repo', sha256: bytes === null ? null : sha256(bytes) };
+  }));
+}
+
 async function storeRecords(instance) {
   const names = (await readdir(join(instance, 'contracts'))).filter((n) => n.endsWith('.yaml')).sort();
   return Promise.all(names.map(async (file) => {
@@ -112,6 +136,10 @@ export async function collectUpdateIncompatReceipts({ kit, instance }) {
   const own = store.filter((r) => r.key === ticket);
   if (own.some((r) => r.file !== `contracts/${storeName}`)) throw new Error(`${ticket} has a published record outside ${storeName}: refusing a second consumer record`);
   const texts = Object.fromEntries(await Promise.all(upstreams.map(async (u) => [u.key, await readFile(join(instance, u.record), 'utf8')])));
+  const consumerSchemas = await bindSchemas(ticket, proposalFile, proposal);
+  const producerSchemas = Object.fromEntries(await Promise.all(upstreams.map(async (u) => [u.key, await bindSchemas(u.key, u.record, texts[u.key])])));
+  const referencedSchemas = [...consumerSchemas, ...upstreams.flatMap((u) => producerSchemas[u.key])];
+  const pairSchemas = (key) => [...consumerSchemas, ...producerSchemas[key]].map(({ referencedBy, file, sha256: digest }) => ({ referencedBy, file, sha256: digest }));
   const tmp = await realpath(await mkdtemp(join(tmpdir(), 'msgr-update-incompat-receipts-')));
   const scrub = (text) => text.split(tmp).join('<isolated>').split(root.replace(/\/$/, '')).join('<worktree>').split(kit.replace(/\/$/, '')).join('<gantry>');
   try {
@@ -140,8 +168,9 @@ export async function collectUpdateIncompatReceipts({ kit, instance }) {
       const r = gateRun(iso, u.key, wt);
       scenarios.push({ scenario: `consumed: compatible pair (published ${u.key} vs candidate consumer)`, direction: 'consumed', names: [...u.names], expectedExit: 0,
         producer: { key: u.key, source: 'published-record', record: u.record, sha256: sha256(upstreamText) },
-        consumers: Object.fromEntries(u.names.map((n) => [n, coverage(resolved[u.key], n, proposal)])), ...r,
-        pass: r.exit === 0 && u.names.every((n) => resolved[u.key][n].consumers.some((c) => c.key === ticket)
+        consumers: Object.fromEntries(u.names.map((n) => [n, coverage(resolved[u.key], n, proposal)])),
+        schemas: pairSchemas(u.key), ...r,
+        pass: r.exit === 0 && pairSchemas(u.key).every((s) => s.sha256 !== null) && u.names.every((n) => resolved[u.key][n].consumers.some((c) => c.key === ticket)
           && resolved[u.key][n].producers.includes(u.key) && r.verdict?.contracts?.some((c) => c.name === n && c.type === 'mock')) });
     }
     for (const m of upstreamMutations) {
@@ -186,9 +215,10 @@ export async function collectUpdateIncompatReceipts({ kit, instance }) {
       engine: engineFiles, assignedNames: { exposes: [...exposedNames], dependsOn: [compat, manifest] }, consumedNames: [...consumedNames],
       consumerProposal: { record: proposalFile, sha256: sha256(proposal) },
       upstreamProducers: upstreams.map((x) => ({ key: x.key, record: x.record, names: x.names, sha256: sha256(texts[x.key]) })),
+      referencedSchemas, schemasBound: referencedSchemas.every((s) => s.sha256 !== null),
       isolatedStore: { publishedRecords: store.filter((r) => r.key !== ticket), candidates: [{ record: proposalFile, as: `contracts/${storeName}` }],
         supersededByCandidate: own },
-      resolved, scenarios, allPass: scenarios.every((s) => s.pass) };
+      resolved, scenarios, allPass: referencedSchemas.every((s) => s.sha256 !== null) && scenarios.every((s) => s.pass) };
   } finally { await rm(tmp, { recursive: true, force: true }); }
 }
 

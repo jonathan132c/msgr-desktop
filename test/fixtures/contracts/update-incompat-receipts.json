@@ -53,6 +53,79 @@
       "sha256": "da82ca00f21de08fc29dad99beb6058898429f00910b8873f1633c1dbe431ece"
     }
   ],
+  "referencedSchemas": [
+    {
+      "referencedBy": "MSGR-16.13-DESKTOP",
+      "record": "contracts/msgr-16-13-desktop.yaml",
+      "file": "test/fixtures/delivery/server-compat-vectors.json",
+      "resolvedIn": "worktree",
+      "sha256": "cf57caa2bdb46f87ea03e142f3db6a7d3e7ba73a35e78f8a1136eddc0ac25b7e"
+    },
+    {
+      "referencedBy": "MSGR-16.13-DESKTOP",
+      "record": "contracts/msgr-16-13-desktop.yaml",
+      "file": "test/fixtures/update/make-fixtures.mjs",
+      "resolvedIn": "worktree",
+      "sha256": "a17365f5c9b4b786cd5fcb97029e4223ffadd9c05af3dd9a8f4d71661cba511f"
+    },
+    {
+      "referencedBy": "MSGR-16.13-DESKTOP",
+      "record": "contracts/msgr-16-13-desktop.yaml",
+      "file": "test/fixtures/update/retained/trusted.json",
+      "resolvedIn": "worktree",
+      "sha256": "aedf4040d0920959bb3534ed4b5d9b43446ae7bbca650ce6fb26fef303153ae4"
+    },
+    {
+      "referencedBy": "MSGR-16.17-DESKTOP",
+      "record": "contracts/msgr-16-17-desktop.yaml",
+      "file": "test/fixtures/update/make-fixtures.mjs",
+      "resolvedIn": "worktree",
+      "sha256": "a17365f5c9b4b786cd5fcb97029e4223ffadd9c05af3dd9a8f4d71661cba511f"
+    },
+    {
+      "referencedBy": "MSGR-16.17-DESKTOP",
+      "record": "contracts/msgr-16-17-desktop.yaml",
+      "file": "test/fixtures/update/retained/trusted.json",
+      "resolvedIn": "worktree",
+      "sha256": "aedf4040d0920959bb3534ed4b5d9b43446ae7bbca650ce6fb26fef303153ae4"
+    },
+    {
+      "referencedBy": "MSGR-16.17-DESKTOP",
+      "record": "contracts/msgr-16-17-desktop.yaml",
+      "file": "test/fixtures/update/retained/tampered.json",
+      "resolvedIn": "worktree",
+      "sha256": "65ea4c17ff119cfebec3f7fc4a3a22a4ff4696803c16ab1e589f2d810361e38a"
+    },
+    {
+      "referencedBy": "MSGR-16.17-DESKTOP",
+      "record": "contracts/msgr-16-17-desktop.yaml",
+      "file": "test/fixtures/update/retained/wrong-signer.json",
+      "resolvedIn": "worktree",
+      "sha256": "867efd114c9b6eaa80732cde8d28939adb7c219e32b527d5bfddd67c55565102"
+    },
+    {
+      "referencedBy": "MSGR-16.17-DESKTOP",
+      "record": "contracts/msgr-16-17-desktop.yaml",
+      "file": "test/fixtures/update/retained/rollback.json",
+      "resolvedIn": "worktree",
+      "sha256": "170df669d1a0e5c9511efa6e460c6035ccd891bde338b626f0870c9f353f1338"
+    },
+    {
+      "referencedBy": "MSGR-16.17-DESKTOP",
+      "record": "contracts/msgr-16-17-desktop.yaml",
+      "file": "test/fixtures/update/retained/failed-download.json",
+      "resolvedIn": "worktree",
+      "sha256": "4ccddcea9b5f16955437822604e57b034285cb1d35da2b41298b61646bd7c750"
+    },
+    {
+      "referencedBy": "MSGR-16.17-DESKTOP",
+      "record": "contracts/msgr-16-17-desktop.yaml",
+      "file": "test/fixtures/update/retained/failed-verification.json",
+      "resolvedIn": "worktree",
+      "sha256": "eacc4e74f520297e40f5ac21400cc02493ea2de6234fb2e8f35513ded47a5390"
+    }
+  ],
+  "schemasBound": true,
   "isolatedStore": {
     "publishedRecords": [
       {
@@ -222,7 +295,13 @@
         "as": "contracts/msgr-16-13-desktop.yaml"
       }
     ],
-    "supersededByCandidate": []
+    "supersededByCandidate": [
+      {
+        "file": "contracts/msgr-16-13-desktop.yaml",
+        "key": "MSGR-16.13-DESKTOP",
+        "sha256": "752c9ea9e7598a5992b7b476ba6288c3871f16d3c452545051699febaf60a493"
+      }
+    ]
   },
   "resolved": {
     "MSGR-1.11-SERVER": {
@@ -527,6 +606,23 @@
           }
         ]
       },
+      "schemas": [
+        {
+          "referencedBy": "MSGR-16.13-DESKTOP",
+          "file": "test/fixtures/delivery/server-compat-vectors.json",
+          "sha256": "cf57caa2bdb46f87ea03e142f3db6a7d3e7ba73a35e78f8a1136eddc0ac25b7e"
+        },
+        {
+          "referencedBy": "MSGR-16.13-DESKTOP",
+          "file": "test/fixtures/update/make-fixtures.mjs",
+          "sha256": "a17365f5c9b4b786cd5fcb97029e4223ffadd9c05af3dd9a8f4d71661cba511f"
+        },
+        {
+          "referencedBy": "MSGR-16.13-DESKTOP",
+          "file": "test/fixtures/update/retained/trusted.json",
+          "sha256": "aedf4040d0920959bb3534ed4b5d9b43446ae7bbca650ce6fb26fef303153ae4"
+        }
+      ],
       "exit": 0,
       "verdict": {
         "key": "MSGR-1.11-SERVER",
@@ -588,6 +684,58 @@
           }
         ]
       },
+      "schemas": [
+        {
+          "referencedBy": "MSGR-16.13-DESKTOP",
+          "file": "test/fixtures/delivery/server-compat-vectors.json",
+          "sha256": "cf57caa2bdb46f87ea03e142f3db6a7d3e7ba73a35e78f8a1136eddc0ac25b7e"
+        },
+        {
+          "referencedBy": "MSGR-16.13-DESKTOP",
+          "file": "test/fixtures/update/make-fixtures.mjs",
+          "sha256": "a17365f5c9b4b786cd5fcb97029e4223ffadd9c05af3dd9a8f4d71661cba511f"
+        },
+        {
+          "referencedBy": "MSGR-16.13-DESKTOP",
+          "file": "test/fixtures/update/retained/trusted.json",
+          "sha256": "aedf4040d0920959bb3534ed4b5d9b43446ae7bbca650ce6fb26fef303153ae4"
+        },
+        {
+          "referencedBy": "MSGR-16.17-DESKTOP",
+          "file": "test/fixtures/update/make-fixtures.mjs",
+          "sha256": "a17365f5c9b4b786cd5fcb97029e4223ffadd9c05af3dd9a8f4d71661cba511f"
+        },
+        {
+          "referencedBy": "MSGR-16.17-DESKTOP",
+          "file": "test/fixtures/update/retained/trusted.json",
+          "sha256": "aedf4040d0920959bb3534ed4b5d9b43446ae7bbca650ce6fb26fef303153ae4"
+        },
+        {
+          "referencedBy": "MSGR-16.17-DESKTOP",
+          "file": "test/fixtures/update/retained/tampered.json",
+          "sha256": "65ea4c17ff119cfebec3f7fc4a3a22a4ff4696803c16ab1e589f2d810361e38a"
+        },
+        {
+          "referencedBy": "MSGR-16.17-DESKTOP",
+          "file": "test/fixtures/update/retained/wrong-signer.json",
+          "sha256": "867efd114c9b6eaa80732cde8d28939adb7c219e32b527d5bfddd67c55565102"
+        },
+        {
+          "referencedBy": "MSGR-16.17-DESKTOP",
+          "file": "test/fixtures/update/retained/rollback.json",
+          "sha256": "170df669d1a0e5c9511efa6e460c6035ccd891bde338b626f0870c9f353f1338"
+        },
+        {
+          "referencedBy": "MSGR-16.17-DESKTOP",
+          "file": "test/fixtures/update/retained/failed-download.json",
+          "sha256": "4ccddcea9b5f16955437822604e57b034285cb1d35da2b41298b61646bd7c750"
+        },
+        {
+          "referencedBy": "MSGR-16.17-DESKTOP",
+          "file": "test/fixtures/update/retained/failed-verification.json",
+          "sha256": "eacc4e74f520297e40f5ac21400cc02493ea2de6234fb2e8f35513ded47a5390"
+        }
+      ],
       "exit": 0,
       "verdict": {
         "key": "MSGR-16.17-DESKTOP",
