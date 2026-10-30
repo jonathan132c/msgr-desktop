@@ -1,0 +1,64 @@
+{
+  "case": "incompatible-peer-off-schema",
+  "serverAnswer": {
+    "status": 426,
+    "code": "protocol_incompatible"
+  },
+  "requests": [
+    "PUT /v1/messages/6f1e2d3c-4b5a-4968-8776-655443322110",
+    "PUT /v1/messages/6f1e2d3c-4b5a-4968-8776-655443322110"
+  ],
+  "upgrades": [
+    {
+      "x-msgr-protocol": "1",
+      "x-msgr-client": "msgr-desktop/0.1.0 darwin"
+    },
+    {
+      "x-msgr-protocol": "1",
+      "x-msgr-client": "msgr-desktop/0.1.0 darwin"
+    }
+  ],
+  "acks": 1,
+  "delivery": {
+    "state": "online",
+    "pending": 2,
+    "parked": 0
+  },
+  "outbox": [
+    [
+      "q1",
+      "pending"
+    ],
+    [
+      "q2",
+      "pending"
+    ]
+  ],
+  "updateStarts": 0,
+  "updaterTimer": "never scheduled",
+  "updateRequests": [],
+  "offer": null,
+  "ui": [
+    {
+      "state": "online",
+      "hidden": false,
+      "text": "Connected. Messages arrive while this app is running.",
+      "rows": [
+        "Pending",
+        "Pending"
+      ],
+      "prompt": {
+        "hidden": true,
+        "text": "",
+        "version": "",
+        "notes": "",
+        "installHidden": true
+      }
+    }
+  ],
+  "uiChannels": [
+    "delivery.status"
+  ],
+  "installedArtifacts": [],
+  "consoleOutput": 0
+}

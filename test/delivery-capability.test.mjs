@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import * as deliveryBoundaryModule from '../dist/main/delivery-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { batch, deliveryHarness, recipient } from './fixtures/delivery/harness.mjs';
-import { loadDeliveryUi } from './fixtures/delivery/delivery-ui.mjs';
+import { loadDeliveryUi, noPrompt } from './fixtures/delivery/delivery-ui.mjs';
 
 const { deliveryBoundary } = deliveryBoundaryModule;
 const entry = 'file:///app/dist/renderer/index.html';
@@ -16,6 +16,8 @@ const call = (handlers, channel, ...args) => dispatchCapability(handlers,
   { senderUrl: args.length > 1 ? args[1] : entry, entrypoint: entry, channel, payload: args.length > 0 ? args[0] : {} });
 const offlineCopy = 'Offline. Messages you send wait on this computer and go out when it reconnects.';
 const onlineCopy = 'Connected. Messages arrive while this app is running.';
+const incompatibleCopy = 'This version of the app can no longer send or receive messages. Update it to continue.';
+const checking = { state: 'checking', reason: '', offeredVersion: '', notes: '' };
 
 test('the registry gains exactly delivery.status: no input; a state and two counts; no message, recipient, guid or key', () => {
   assert.deepEqual(Object.keys(capabilities).at(-1), 'delivery.status');
@@ -46,18 +48,18 @@ test('AC1 pending stays visible: N Pending rows offline, the same N while the re
     // structuredClone: IPC hands the main process a fresh plain object, not the renderer realm's.
     const ui = await loadDeliveryUi((channel, payload) => call(handlers, channel, structuredClone(payload)));
     const offline = await ui.rendered(1);
-    assert.deepEqual(offline, { state: 'offline', hidden: false, text: offlineCopy, rows: ['Pending', 'Pending', 'Pending'] });
+    assert.deepEqual(offline, { state: 'offline', hidden: false, text: offlineCopy, rows: ['Pending', 'Pending', 'Pending'], prompt: noPrompt });
     await ui.scheduled(1); assert.equal(ui.timers[0].ms, 1000, 'sends queued: polled every second');
     h.service.start(); (await h.sockets.next(0, 'socket')).accept();
     ui.tick();
     const during = await ui.rendered(2);
-    assert.deepEqual(during, { state: 'online', hidden: false, text: onlineCopy, rows: ['Pending', 'Pending', 'Pending'] },
+    assert.deepEqual(during, { state: 'online', hidden: false, text: onlineCopy, rows: ['Pending', 'Pending', 'Pending'], prompt: noPrompt },
       'reconnected, flush in flight: still visible as Pending');
     releaseFlush();
     await h.requests.next(2, 'all three flushed'); await h.session.settled();
     await ui.scheduled(2); ui.tick();
     const after = await ui.rendered(3);
-    assert.deepEqual(after, { state: 'online', hidden: false, text: onlineCopy, rows: [] }, 'flushed: the rows are gone');
+    assert.deepEqual(after, { state: 'online', hidden: false, text: onlineCopy, rows: [], prompt: noPrompt }, 'flushed: the rows are gone');
     assert.deepEqual([offline.rows.length, during.rows.length, after.rows.length], [3, 3, 0], 'a measured content change');
     await ui.scheduled(3); assert.equal(ui.timers[0].ms, 5000, 'nothing queued: polled every five seconds');
     assert.deepEqual([...new Set(ui.calls.map((c) => c.channel))], ['delivery.status']);
@@ -65,25 +67,27 @@ test('AC1 pending stays visible: N Pending rows offline, the same N while the re
 });
 test('the UI names parked sends Not sent, shows the incompatible copy, and hides itself while unlinked or unavailable', async () => {
   const answers = [{ state: 'online', pending: 1, parked: 2 }, { state: 'incompatible', pending: 2, parked: 0 }, { state: 'unlinked', pending: 0, parked: 0 }];
-  const ui = await loadDeliveryUi(async (_c, _p, n) => ({ schemaVersion: 1, ...answers[n - 1] }));
+  let n = 0;
+  const ui = await loadDeliveryUi(async (channel) => (channel === 'update.status' ? { schemaVersion: 1, ...checking }
+    : { schemaVersion: 1, ...answers[n++] }));
   assert.deepEqual((await ui.rendered(1)).rows, ['Pending', 'Not sent', 'Not sent']);
   await ui.scheduled(1); ui.tick();
   assert.deepEqual(await ui.rendered(2), { state: 'incompatible', hidden: false,
-    text: 'This version of the app can no longer send or receive messages. Update it to continue.', rows: ['Pending', 'Pending'] });
+    text: incompatibleCopy, rows: ['Pending', 'Pending'], prompt: { ...noPrompt, hidden: false, text: 'Checking for an update.' } });
   await ui.scheduled(2); ui.tick();
-  assert.deepEqual(await ui.rendered(3), { state: 'unlinked', hidden: true, text: '', rows: [] });
+  assert.deepEqual(await ui.rendered(3), { state: 'unlinked', hidden: true, text: '', rows: [], prompt: noPrompt });
   const down = await loadDeliveryUi(async () => { throw new Error('ipc down'); });
-  assert.deepEqual(await down.rendered(1), { state: 'unavailable', hidden: true, text: '', rows: [] });
+  assert.deepEqual(await down.rendered(1), { state: 'unavailable', hidden: true, text: '', rows: [], prompt: noPrompt });
 });
 test('AC1 pending stays visible after a transient status failure: polling continues at the slow interval and the rows come back (RED against a poll that stops for good)', async () => {
   const answers = [{ state: 'offline', pending: 2, parked: 0 }, null, { state: 'offline', pending: 2, parked: 0 }];
   const ui = await loadDeliveryUi(async (_c, _p, n) => { if (answers[n - 1] === null) throw new Error('ipc hiccup'); return { schemaVersion: 1, ...answers[n - 1] }; });
   assert.deepEqual((await ui.rendered(1)).rows, ['Pending', 'Pending']);
   await ui.scheduled(1); ui.tick();
-  assert.deepEqual(await ui.rendered(2), { state: 'unavailable', hidden: true, text: '', rows: [] });
+  assert.deepEqual(await ui.rendered(2), { state: 'unavailable', hidden: true, text: '', rows: [], prompt: noPrompt });
   await ui.scheduled(2); assert.equal(ui.timers[0].ms, 5000, 'a failed answer re-arms the poll at the slow interval');
   ui.tick();
-  assert.deepEqual(await ui.rendered(3), { state: 'offline', hidden: false, text: offlineCopy, rows: ['Pending', 'Pending'] }, 'the queued sends are shown again');
+  assert.deepEqual(await ui.rendered(3), { state: 'offline', hidden: false, text: offlineCopy, rows: ['Pending', 'Pending'], prompt: noPrompt }, 'the queued sends are shown again');
 });
 test('the markup holds the delivery region in the BUILT entrypoint, and the script adds no global, network or HTML sink', async () => {
   const html = await readFile(new URL('../dist/renderer/index.html', import.meta.url), 'utf8');
@@ -94,6 +98,67 @@ test('the markup holds the delivery region in the BUILT entrypoint, and the scri
   assert.match(html, /connect-src 'none'/);
   const ui = await readFile(new URL('../src/renderer/delivery.js', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/);
-  assert.deepEqual([...ui.matchAll(/invoke\('([^']+)', (\{\})\)/g)].map((m) => [m[1], m[2]]), [['delivery.status', '{}']]);
+  // MSGR-16.13-DESKTOP: the prompt reuses the reviewed MSGR-16.17 update channels; no new capability, no link to updateUrl.
+  assert.deepEqual([...ui.matchAll(/invoke\('([^']+)', (\{\})\)/g)].map((m) => [m[1], m[2]]),
+    [['delivery.status', '{}'], ['update.status', '{}'], ['update.install', '{}']]);
+  assert.doesNotMatch(ui, /updateUrl|href|open\(|location/, 'the server\'s unauthenticated update destination is never used');
+  assert.match(html, /<div id="delivery-update" role="alert" hidden><p id="delivery-update-text"><\/p><p id="delivery-update-version"><\/p><p id="delivery-update-notes"><\/p>/);
+  assert.match(html, /<button id="delivery-update-install" class="devices-button" type="button" hidden>Install update<\/button><\/div><\/section>/);
   assert.match(ui, /^'use strict';\n/); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
+});
+
+// MSGR-16.13-DESKTOP AC1: the actionable update prompt. Measured content before/after the incompatibility, over stubbed
+// answers shaped exactly as the production dispatcher returns them (the end-to-end path is test/delivery-update.test.mjs).
+const ready = { state: 'ready', reason: '', offeredVersion: '1.1.0', notes: 'Version 1.1.0\nFaster linking and fixed notification badges.' };
+const scripted = (deliveryAnswers, updateAnswers) => {
+  let d = 0, u = 0; const installs = [];
+  return { installs, answer: async (channel) => {
+    if (channel === 'update.install') { installs.push(channel); return { schemaVersion: 1, state: 'installing' }; }
+    if (channel === 'update.status') return { schemaVersion: 1, ...updateAnswers[Math.min(u++, updateAnswers.length - 1)] };
+    return { schemaVersion: 1, ...deliveryAnswers[Math.min(d++, deliveryAnswers.length - 1)] };
+  } };
+};
+test('MSGR-16.13 AC1 prompt: incompatibility shows the verified offered version, its signed notes and Install; Install hands off to update.install (measured before/after)', async () => {
+  const s = scripted([{ state: 'online', pending: 1, parked: 0 }, { state: 'incompatible', pending: 1, parked: 0 }],
+    [ready, { ...ready, state: 'installing' }]);
+  const ui = await loadDeliveryUi(s.answer);
+  const before = await ui.rendered(1);
+  assert.deepEqual(before.prompt, noPrompt, 'compatible: no prompt');
+  await ui.scheduled(1); ui.tick();
+  const after = await ui.rendered(2);
+  assert.deepEqual(after, { state: 'incompatible', hidden: false, text: incompatibleCopy, rows: ['Pending'],
+    prompt: { hidden: false, text: 'An update is ready. Install it to continue messaging.', version: 'Version 1.1.0', notes: ready.notes, installHidden: false } });
+  assert.deepEqual([before.prompt.hidden, after.prompt.hidden, before.prompt.version, after.prompt.version], [true, false, '', 'Version 1.1.0'], 'a measured change');
+  assert.deepEqual(ui.calls.map((c) => c.channel), ['delivery.status', 'delivery.status', 'update.status'], 'update.status is read only once incompatible');
+  ui.click('delivery-update-install');
+  assert.equal(ui.nodes['delivery-update-install'].disabled, true, 'no double install while the hand-off runs');
+  const installing = await ui.rendered(3);
+  assert.deepEqual(s.installs, ['update.install'], 'Install invoked update.install exactly once');
+  assert.deepEqual(installing.prompt, { hidden: false, text: 'The installer has been opened. Messaging resumes after the update.', version: 'Version 1.1.0', notes: ready.notes, installHidden: true });
+  // JSON: the payloads are renderer-realm objects (vm context), so compare their serialized form.
+  assert.deepEqual(ui.calls.map((c) => JSON.stringify(c.payload)), ui.calls.map(() => '{}'), 'every request carries an empty payload');
+});
+test('MSGR-16.13 AC1 prompt boundaries: honest copy when the updater is unconfigured, checking, failed or unavailable; no version or notes without a verified offer', async () => {
+  const cases = [
+    [{ state: 'unconfigured', reason: '', offeredVersion: '', notes: '' }, 'Automatic updates are not configured for this build. Install the latest version of Messenger Desktop to continue messaging.'],
+    [checking, 'Checking for an update.'],
+    [{ state: 'downloading', reason: '', offeredVersion: '', notes: '' }, 'Downloading the update.'],
+    [{ state: 'current', reason: '', offeredVersion: '', notes: '' }, 'No newer version has been released yet. Messaging stays paused until one is.'],
+    [{ state: 'failed', reason: 'verification', offeredVersion: '', notes: '' }, 'The update did not complete. The current version is unchanged. The update failed signature verification.'],
+    [{ state: 'failed', reason: 'download', offeredVersion: '', notes: '' }, 'The update did not complete. The current version is unchanged. The download failed.'],
+    // Defense in depth: an offer outside ready/installing is never shown, whatever the answer carries.
+    [{ state: 'checking', reason: '', offeredVersion: '9.9.9', notes: 'unverified notes' }, 'Checking for an update.'],
+  ];
+  for (const [answer, text] of cases) {
+    const ui = await loadDeliveryUi(scripted([{ state: 'incompatible', pending: 0, parked: 0 }], [answer]).answer);
+    assert.deepEqual((await ui.rendered(1)).prompt, { hidden: false, text, version: '', notes: '', installHidden: true }, answer.state);
+  }
+  const down = await loadDeliveryUi(async (channel) => { if (channel === 'update.status') throw new Error('ipc down'); return { schemaVersion: 1, state: 'incompatible', pending: 0, parked: 0 }; });
+  assert.deepEqual((await down.rendered(1)).prompt, { hidden: false, text: 'Update status is unavailable.', version: '', notes: '', installHidden: true });
+  const busy = await loadDeliveryUi(scripted([{ state: 'incompatible', pending: 0, parked: 0 }], [checking]).answer);
+  await busy.rendered(1); await busy.scheduled(1);
+  assert.equal(busy.timers[0].ms, 1000, 'a running update check is polled every second');
+  const idle = await loadDeliveryUi(scripted([{ state: 'incompatible', pending: 0, parked: 0 }], [{ state: 'unconfigured', reason: '', offeredVersion: '', notes: '' }]).answer);
+  await idle.rendered(1); await idle.scheduled(1);
+  assert.equal(idle.timers[0].ms, 5000, 'otherwise every five seconds');
 });

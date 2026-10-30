@@ -1,0 +1,225 @@
+# Blackboard contract record for MSGR-16.13-DESKTOP (proposed copy; the lane gates and publishes it to the MSGR board).
+#
+# Assignments: no exposed handoff; this ticket CONSUMES msgr-protocol-compatibility-v1 (producer MSGR-1.11-SERVER) and
+# msgr-update-manifest (producer MSGR-16.17-DESKTOP). The desktop-capability-update-status / desktop-capability-update-install
+# requirement records (producer MSGR-16.17-DESKTOP) are preserved from the expectation fixture
+# test/fixtures/contracts/msgr-16-13-desktop.expectation.yaml: the update prompt in src/renderer/delivery.js now reads
+# update.status (state, reason, offeredVersion, notes) and calls update.install, so they are real requirements of this code.
+#
+# The incompatibility signal and its authority (recorded before any code, ticket task 3): the exact 426 PROTOCOL_INCOMPATIBLE
+# result of msgr-protocol-compatibility-v1, implemented by MSGR-1.11-SERVER (published record contracts/msgr-1-11-server.yaml)
+# and decoded by src/main/delivery-codec.ts decodeCompatRefusal() (also consumed by MSGR-12.12-DESKTOP). No new server endpoint
+# was needed or invented. compat.updateUrl is unauthenticated advice: it is never opened, passed to the updater, rendered or
+# logged. The update offer comes only from the MSGR-16.17 updater's Ed25519-verified signed manifest.
+#
+# What the `mock` checker proves: field names and wire name/nullable/optional/enum facts only. The 426 body decoding, the
+# terminal stop with no downgrade, the update port, the signature/rollback/download/verification behavior, the prompt and the
+# install hand-off are proven by production-path tests: test/delivery.test.mjs, test/delivery-update.test.mjs,
+# test/delivery-capability.test.mjs, test/delivery-offline.test.mjs, test/delivery-contract.test.mjs (codec vs server vectors),
+# test/updater.test.mjs and test/update-manifest.test.mjs; this record's facts against the production constants by
+# test/update-incompat-contract.test.mjs.
+key: MSGR-16.13-DESKTOP
+
+provenance:
+  source: input/desktop-2026-10-23/original-spec.md
+  sourceLines:
+  - 'line 338: Signed auto-update; a client too old for the protocol is blocked with an update prompt, never silently degraded.'
+  ownershipMap: input/desktop-2026-10-23/coverage.md
+  ownershipLines:
+  - 'line 74 (MSGR-16.13-DESKTOP): Signed installers for each OS; auto-update validates signatures; release notes; too-old protocol gets explicit update prompt.'
+  ownershipNote: this ticket owns the protocol-version compatibility prompt; MSGR-16.17-DESKTOP owns the signed update metadata format and updater, MSGR-16.14-DESKTOP per-OS packaging and signing
+
+incompatibility:
+  signal: 'HTTP 426 with exactly {error: {code: PROTOCOL_INCOMPATIBLE, message, requestId}, compat: {acceptedMin, acceptedMax, updateUrl}}'
+  authority: msgr-protocol-compatibility-v1 (MSGR-1.11-SERVER)
+  decoder: src/main/delivery-codec.ts decodeCompatRefusal
+  observedOn: PUT /v1/messages/:aci (src/main/delivery-ports.ts httpsSendMessages) and the revocation probe GET /v1/devices (observingCompat in src/main/main.ts)
+  offSchema: any other 426 body is not an incompatibility; the queue is kept and the update flow is not started
+  session: src/main/delivery.ts enters the terminal incompatible state, then calls its required update port once (never after stop, never with the advice)
+  wiring: src/main/main.ts binds the update port to the composed MSGR-16.17 updater check
+  downgrade: never; every request and upgrade keeps x-msgr-protocol 1 and nothing is retried after the terminal answer
+  updateUrl: unauthenticated advice, never used
+  prompt: src/renderer/delivery.js (Messages region, index.html delivery-update nodes) over update.status and update.install; version and notes only for a verified offer
+  storage: the encrypted outbox and inbox are untouched by the stop and survive a restart
+
+exposedSurface:
+  capabilities: []
+  registrationApi: false
+  recoveryKeyApi: false
+  keyMaterial: false
+
+exposes: []
+
+dependsOn:
+- name: msgr-protocol-compatibility-v1
+  requires:
+    fields:
+    - x-msgr-protocol
+    - x-msgr-client
+    - error.code
+    - error.message
+    - error.requestId
+    - compat.acceptedMin
+    - compat.acceptedMax
+    - compat.updateUrl
+    wire:
+      x-msgr-protocol:
+        name: x-msgr-protocol
+        nullable: false
+        optional: true
+      x-msgr-client:
+        name: x-msgr-client
+        nullable: false
+        optional: true
+      error.code:
+        name: code
+        nullable: false
+        optional: false
+        enum:
+        - PROTOCOL_INCOMPATIBLE
+      error.message:
+        name: message
+        nullable: false
+        optional: false
+      error.requestId:
+        name: requestId
+        nullable: false
+        optional: false
+      compat.acceptedMin:
+        name: acceptedMin
+        nullable: false
+        optional: false
+      compat.acceptedMax:
+        name: acceptedMax
+        nullable: false
+        optional: false
+      compat.updateUrl:
+        name: updateUrl
+        nullable: true
+        optional: false
+- name: msgr-update-manifest
+  requires:
+    fields:
+    - format
+    - version
+    - platform
+    - notes
+    - artifact
+    wire:
+      format:
+        name: format
+        nullable: false
+        optional: false
+        enum:
+        - msgr-update-manifest/1
+      version:
+        name: version
+        nullable: false
+        optional: false
+      platform:
+        name: platform
+        nullable: false
+        optional: false
+      notes:
+        name: notes
+        nullable: false
+        optional: false
+      artifact:
+        name: artifact
+        nullable: false
+        optional: false
+- name: desktop-capability-update-status
+  requires:
+    fields:
+    - schemaVersion
+    - state
+    - reason
+    - offeredVersion
+    - notes
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unconfigured
+        - idle
+        - checking
+        - current
+        - downloading
+        - ready
+        - installing
+        - failed
+      reason:
+        name: reason
+        nullable: false
+        optional: false
+        enum:
+        - ''
+        - download
+        - verification
+        - rollback
+        - install
+      offeredVersion:
+        name: offeredVersion
+        nullable: false
+        optional: false
+      notes:
+        name: notes
+        nullable: false
+        optional: false
+- name: desktop-capability-update-install
+  requires:
+    fields:
+    - schemaVersion
+    - state
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unconfigured
+        - idle
+        - checking
+        - current
+        - downloading
+        - ready
+        - installing
+        - failed
+
+vectors:
+- test/fixtures/delivery/server-compat-vectors.json
+- test/fixtures/update/make-fixtures.mjs
+- test/fixtures/update/retained/trusted.json
+
+retainedEvidence:
+  command: npm run compat:evidence
+  runner: test/fixtures/delivery/compat-cases.mjs
+  cases:
+  - file: test/fixtures/delivery/retained/compatible.json
+    sha256: 8b7ef9f350f598bc5664fb4dc5338a60a3ea06e93b48ecb00fb366f1682b194c
+  - file: test/fixtures/delivery/retained/too-old.json
+    sha256: 4b8ab90c5ffc1e4c38381d414cb9325bf1b6d438cd5c5a2972e156bbc0568422
+  - file: test/fixtures/delivery/retained/incompatible-peer-off-schema.json
+    sha256: 83fb2b4c5c6b5326d98b50beed0b459bc6eedee3a7c2f05117e972160e1b00cb
+  - file: test/fixtures/delivery/retained/attempted-downgrade.json
+    sha256: 4f2e42bd8f5cc3d2953a0bd33969a3ea8e7593898614753519c82d87c8455810
+  uiEvidence: each transcript's ui entries are the measured Messages region snapshots (status, rows, prompt text, version, notes, Install shown) through the production renderer script; test/probe/reports/darwin-arm64.json is the launch probe of the production window on darwin-arm64
+  receipts: test/fixtures/contracts/update-incompat-receipts.json (npm run contract:update-incompat-receipts)
+
+incomplete:
+- item: launch probe on Windows and Linux (win32-x64, win32-arm64, linux-x64)
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  verify: npm run probe on each OS floor host (test/probe/reports/<platform>-<arch>.json)
+- item: a live too-old client against a deployed msgr-server and a production signed update feed
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  detail: no msgr-release-config/1 trust root or feed exists yet (see contracts/msgr-16-17-desktop.yaml), so a production build's updater is unconfigured and the prompt says so; the verified-offer path is proven only with the test-only fixture signer
+- item: signed installers and attended install/update on each OS
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP

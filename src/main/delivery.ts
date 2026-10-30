@@ -18,6 +18,10 @@ import type { DeviceAuth } from './unlink.js';
  * it stops flushing and acknowledging, exposes the server's accepted range and update destination, and never retries
  * with another protocol version. Messages are opaque ciphertext here; nothing decrypts, logs or reaches the renderer
  * but a state and two counts.
+ * MSGR-16.13-DESKTOP: that 426 is the ONE incompatibility signal (msgr-protocol-compatibility-v1, MSGR-1.11-SERVER). The
+ * first time it lands on a running session, the REQUIRED `update` port is called once, with no argument: main.ts starts
+ * the MSGR-16.17-DESKTOP signature-verified updater check, whose verified offer the renderer's update prompt shows. The
+ * server's compat.updateUrl is unauthenticated advice; it is never passed on, opened or logged.
  */
 export type DeliveryState = 'unlinked' | 'offline' | 'online' | 'incompatible';
 export const deliveryStates = Object.freeze(['unlinked', 'offline', 'online', 'incompatible'] as const);
@@ -25,6 +29,8 @@ export interface DeliveryPorts {
   context(): LinkedDeviceContext;
   mailbox: Mailbox;
   send(auth: DeviceAuth, entry: OutboxEntry): Promise<SendAnswer>;
+  /** Starts the verified update flow; called once, when the running session first becomes incompatible. */
+  update(): void;
 }
 export type DeliveryStatus = Readonly<{ state: DeliveryState; pending: number; parked: number }>;
 export interface DeliverySession {
@@ -54,7 +60,12 @@ export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
   const track = <T>(work: Promise<T>): Promise<T> => { inFlight.add(work); void work.finally(() => inFlight.delete(work)).catch(() => undefined); return work; };
   const linked = () => { const ctx = ports.context(); return ctx.state === 'ready-for-initial-sync' ? ctx : null; };
   const state = (): DeliveryState => (compat ? 'incompatible' : !linked() ? 'unlinked' : open > 0 && !stopped ? 'online' : 'offline');
-  const enterIncompatible = (advice: CompatAdvice) => { compat ??= Object.freeze({ ...advice }); };
+  // The advice is kept for advice() only; the update port gets nothing from it, and its failure never changes the state.
+  const enterIncompatible = (advice: CompatAdvice) => {
+    if (compat) return;
+    compat = Object.freeze({ ...advice });
+    if (!stopped) { try { ports.update(); } catch { /* the terminal state stands either way */ } }
+  };
   async function passes(): Promise<FlushResult | null> {
     let last: FlushResult | null = null;
     for (let pass = 0; pass < maxFlushPasses; pass++) {

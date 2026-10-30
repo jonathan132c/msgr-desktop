@@ -1,0 +1,92 @@
+{
+  "case": "too-old",
+  "serverAnswer": {
+    "status": 426,
+    "code": "PROTOCOL_INCOMPATIBLE"
+  },
+  "requests": [
+    "PUT /v1/messages/6f1e2d3c-4b5a-4968-8776-655443322110"
+  ],
+  "upgrades": [
+    {
+      "x-msgr-protocol": "1",
+      "x-msgr-client": "msgr-desktop/0.1.0 darwin"
+    },
+    {
+      "x-msgr-protocol": "1",
+      "x-msgr-client": "msgr-desktop/0.1.0 darwin"
+    }
+  ],
+  "acks": 0,
+  "delivery": {
+    "state": "incompatible",
+    "pending": 2,
+    "parked": 0
+  },
+  "outbox": [
+    [
+      "q1",
+      "pending"
+    ],
+    [
+      "q2",
+      "pending"
+    ]
+  ],
+  "updateStarts": 1,
+  "updaterTimer": "never scheduled",
+  "updateRequests": [
+    "feed",
+    "artifact"
+  ],
+  "offer": {
+    "state": "ready",
+    "reason": "",
+    "offeredVersion": "1.1.0"
+  },
+  "ui": [
+    {
+      "state": "incompatible",
+      "hidden": false,
+      "text": "This version of the app can no longer send or receive messages. Update it to continue.",
+      "rows": [
+        "Pending",
+        "Pending"
+      ],
+      "prompt": {
+        "hidden": false,
+        "text": "An update is ready. Install it to continue messaging.",
+        "version": "Version 1.1.0",
+        "notes": "Version 1.1.0\nFaster linking and fixed notification badges.",
+        "installHidden": false
+      }
+    },
+    {
+      "state": "incompatible",
+      "hidden": false,
+      "text": "This version of the app can no longer send or receive messages. Update it to continue.",
+      "rows": [
+        "Pending",
+        "Pending"
+      ],
+      "prompt": {
+        "hidden": false,
+        "text": "The installer has been opened. Messaging resumes after the update.",
+        "version": "Version 1.1.0",
+        "notes": "Version 1.1.0\nFaster linking and fixed notification badges.",
+        "installHidden": true
+      }
+    }
+  ],
+  "uiChannels": [
+    "delivery.status",
+    "update.status",
+    "update.install",
+    "delivery.status",
+    "update.status"
+  ],
+  "installedArtifacts": [
+    "msgr-desktop-1.1.0-test-x64.bin"
+  ],
+  "consoleOutput": 0
+}

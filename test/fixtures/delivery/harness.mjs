@@ -11,7 +11,7 @@ import { protocolHeaders } from '../../../dist/main/delivery-codec.js';
 import { httpsSendMessages, observingCompat } from '../../../dist/main/delivery-ports.js';
 import { renewingPorts } from '../../../dist/main/idle-expiry.js';
 import { createMailbox } from '../../../dist/main/outbox.js';
-import { watchSocket } from '../../../dist/main/unlink-ports.js';
+import { httpsProbe, watchSocket } from '../../../dist/main/unlink-ports.js';
 import { createUnlinkService } from '../../../dist/main/unlink.js';
 import { linkedDevice, within } from '../unlink/harness.mjs';
 
@@ -63,11 +63,14 @@ function faultableStore(current, order) {
 
 /**
  * `answer(request, n)` answers the n-th HTTPS request ({status, body}); default 200 {}. Returns the composed pieces plus
- * the fakes. `device` reuses an already linked device (a restart over the same store directory).
+ * the fakes. `device` reuses an already linked device (a restart over the same store directory). `probeAnswer: 'http'`
+ * composes the PRODUCTION revocation probe (unlink-ports httpsProbe through observingCompat, as main.ts does) over the
+ * same scripted HTTPS fake, so GET /v1/devices is answered by `answer` too. `update` is the session's update port
+ * (MSGR-16.13-DESKTOP; main.ts passes the verified updater's check); every call is also signalled on `updates`.
  */
-export async function deliveryHarness({ answer = () => ({ status: 200, body: {} }), probeAnswer = 'linked', device = null } = {}) {
+export async function deliveryHarness({ answer = () => ({ status: 200, body: {} }), probeAnswer = 'linked', device = null, update = () => {} } = {}) {
   const linked = device ?? await linkedDevice();
-  const order = [], server = fakeServer(order), sockets = signals(), delays = signals(), requests = signals();
+  const order = [], server = fakeServer(order), sockets = signals(), delays = signals(), requests = signals(), updates = signals();
   const store = faultableStore(() => linked.s.store, order);
   const mailbox = createMailbox(store.store);
   const http = async (method, path, auth, body) => {
@@ -78,7 +81,9 @@ export async function deliveryHarness({ answer = () => ({ status: 200, body: {} 
     return { status: reply.status, body: new Uint8Array(Buffer.from(JSON.stringify(reply.body))) };
   };
   const session = createDeliverySession({ context: () => linked.flow.context(), mailbox,
-    send: httpsSendMessages(observingCompat(http, (advice) => session.incompatible(advice))) });
+    send: httpsSendMessages(observingCompat(http, (advice) => session.incompatible(advice))),
+    update: () => { updates.push({ state: session.status().state }); update(); } });
+  const probe = probeAnswer === 'http' ? httpsProbe(observingCompat(http, (advice) => session.incompatible(advice))) : async () => probeAnswer;
   // The platform WebSocket, faked: accept() is the authenticated upgrade succeeding (then the server drains), drop() a close.
   const open = (url, sent) => {
     const listeners = {};
@@ -94,13 +99,13 @@ export async function deliveryHarness({ answer = () => ({ status: 200, body: {} 
     return socket;
   };
   const renewal = renewingPorts({ context: () => linked.flow.context(), watch: watchSocket(origin, open, Date.now, session.link(headers)),
-    probe: async () => probeAnswer, markUnlink: async () => {}, deleteDevice: async () => 204, wipe: async () => {},
+    probe, markUnlink: async () => {}, deleteDevice: async () => 204, wipe: async () => {},
     delay: (ms) => { let release; const p = new Promise((r) => { release = r; });
       // `resumed` settles only after the watcher's own continuation of this delay ran (its reaction was registered first).
       delays.push({ ms, release: () => { release(); return p.then(() => undefined); } }); return p; },
     random: () => 1 }, async () => {});
   const service = createUnlinkService(renewal.ports);
-  return { ...linked, linked, order, session, mailbox, server, sockets, delays, requests, service, store, faults: store.faults,
+  return { ...linked, linked, order, session, mailbox, server, sockets, delays, requests, updates, service, store, faults: store.faults,
     sends: () => requests.items.filter((r) => r.method === 'PUT'), cleanup: async () => { service.stop(); session.stop(); await linked.s.cleanup(); } };
 }
 

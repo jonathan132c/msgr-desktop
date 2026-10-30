@@ -109,10 +109,13 @@ const idle = createIdleExpiry({ linked: () => link.context().state === 'ready-fo
 // (re)connect flushes the encrypted outbox over PUT /v1/messages/:aci. Every delivery request, the probe and the socket
 // upgrade declare x-msgr-protocol/x-msgr-client (msgr-protocol-compatibility-v1); a 426 PROTOCOL_INCOMPATIBLE stops
 // delivery for good, with no downgrade. The mailbox reads the store composeLink() opened; during a wipe it finds none.
+// MSGR-16.13-DESKTOP: that incompatibility starts the signature-verified updater check at once (update port), and the
+// Messages region's update prompt offers only what it verified; an unconfigured build makes no request and says so.
 const compatHeaders = protocolHeaders(app.getVersion(), process.platform) ?? { [protocolHeader]: String(protocolVersion) };
 const deliveryOrigin = server.state === 'configured' ? server.origin : '';
 const delivery = createDeliverySession({ context: () => link.context(), mailbox: createMailbox(() => openStore),
-  send: httpsSendMessages(observingCompat(httpsAuthed(deliveryOrigin, 30000, deliveryResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))) });
+  send: httpsSendMessages(observingCompat(httpsAuthed(deliveryOrigin, 30000, deliveryResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+  update: () => { void updater.check(); } });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);

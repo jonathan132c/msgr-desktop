@@ -94,6 +94,20 @@ MSGR-16.14-DESKTOP certifies (`contracts/msgr-16-17-desktop.yaml`); installer ru
 for this ticket's contract proposal on an isolated copy of the board's contract store and rewrites
 `test/fixtures/contracts/receipts.json`; `test/update-contract.test.mjs` fails until it is re-run after a proposal change.
 
+## Too-old protocol: update prompt (MSGR-16.13-DESKTOP)
+
+The only incompatibility signal is msgr-server's exact `426 PROTOCOL_INCOMPATIBLE` result
+(`msgr-protocol-compatibility-v1`, MSGR-1.11-SERVER), decoded by `src/main/delivery-codec.ts` on any delivery request or the
+revocation probe. The delivery session (`src/main/delivery.ts`) then stops sending and acknowledging for good (every request
+keeps `x-msgr-protocol: 1`; nothing is retried with another version) and calls its required `update` port once, which
+`src/main/main.ts` binds to the signed updater's check. The Messages region (`src/renderer/delivery.js`) shows the prompt over
+the existing `update.status` / `update.install` channels: an offered version and release notes appear only for a verified
+offer, and Install hands that verified artifact to the OS installer. The server's `compat.updateUrl` is unauthenticated and is
+never used. An unconfigured build (no release trust root) makes no update request and says so.
+`npm run compat:evidence` regenerates the named-case transcripts under `test/fixtures/delivery/retained/`, and
+`npm run contract:update-incompat-receipts -- --kit <gantry checkout> --instance <MSGR board dir>` rewrites
+`test/fixtures/contracts/update-incompat-receipts.json` (see `contracts/msgr-16-13-desktop.yaml`).
+
 ## Linking to the phone (MSGR-12.6-DESKTOP)
 
 The first-run screen is the board's `design/msgr/DesktopLink.dc.html` (`src/renderer/index.html`, every visual value in
