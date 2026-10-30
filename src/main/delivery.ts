@@ -1,4 +1,4 @@
-import { decodeEnvelopeFrame, encodeAck, type CompatAdvice, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
+import { decodeEnvelopeFrame, encodeAck, type CompatAdvice, type DeliveredEnvelope, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { FlushResult, Mailbox, OutboxEntry } from './outbox.js';
 import type { DeliveryConnection, FrameSink, SocketLink } from './unlink-ports.js';
@@ -31,6 +31,16 @@ export interface DeliveryPorts {
   send(auth: DeviceAuth, entry: OutboxEntry): Promise<SendAnswer>;
   /** Starts the verified update flow; called once, when the running session first becomes incompatible. */
   update(): void;
+  /**
+   * MSGR-12.7-DESKTOP: told about each envelope newly persisted to the inbox (after the write landed, before the ack;
+   * never for a duplicate). The inbox stays the durable source: a consumer that misses one replays the inbox at start.
+   */
+  received?(envelope: DeliveredEnvelope): void;
+  /**
+   * MSGR-12.7-DESKTOP: told the server's answer to each flushed entry (never for a send that threw). The outbox still
+   * records it exactly as before (sent / parked); a consumer only learns, e.g. a 409's device lists, to correct its next send.
+   */
+  answered?(entry: OutboxEntry, answer: SendAnswer): void;
 }
 export type DeliveryStatus = Readonly<{ state: DeliveryState; pending: number; parked: number }>;
 export interface DeliverySession {
@@ -72,15 +82,29 @@ export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
       const ctx = linked();
       if (stopped || compat || !ctx || open === 0) return last;
       const auth = ctx.deviceAuth();
-      last = await ports.mailbox.flush((entry) => ports.send(auth, entry));
+      last = await ports.mailbox.flush(async (entry) => {
+        const answer = await ports.send(auth, entry);
+        try { ports.answered?.(entry, answer); } catch { /* a consumer's failure never changes the outbox */ }
+        return answer;
+      });
       if (last.stopped === 'incompatible' && last.advice) enterIncompatible(last.advice);
       if (last.stopped !== null || ports.mailbox.counts().pending === 0) return last;
     }
     return last;
   }
+  // A flush requested while one runs (e.g. an entry queued from an answered() hook) runs once more after it, so an entry
+  // persisted after the running pass's last pending check is never left waiting for the next reconnect. A pass that
+  // stopped (retry/incompatible) is not repeated: the next reconnect flushes, as before.
+  let again = false;
   const flush = (): Promise<FlushResult | null> => {
     if (stopped || compat || open === 0 || !linked()) return Promise.resolve(null);
-    flushing ??= track(passes().catch(() => null).finally(() => { flushing = null; }));
+    if (flushing) { again = true; return flushing; }
+    again = false;
+    flushing = track(passes().catch(() => null).then((result) => {
+      flushing = null;
+      if (again && result?.stopped == null) { again = false; void flush(); }
+      return result;
+    }));
     return flushing;
   };
   const session: DeliverySession = Object.freeze({
@@ -93,7 +117,8 @@ export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
       const handle = async (data: unknown) => {
         const envelope = decodeEnvelopeFrame(data);
         if (!envelope || stopped || compat) return;
-        await ports.mailbox.receive(envelope);
+        const stored = await ports.mailbox.receive(envelope);
+        if (stored === 'stored') { try { ports.received?.(envelope); } catch { /* a consumer's failure never costs the ack */ } }
         if (!ended && !stopped && !compat) connection.send(encodeAck(envelope.guid));
       };
       void flush();

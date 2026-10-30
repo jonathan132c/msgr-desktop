@@ -1,8 +1,11 @@
 import { createDecipheriv, randomBytes, randomInt } from 'node:crypto';
-import { hkdf, IdentityKeyPair, KEMKeyPair, KyberPreKeyRecord, PreKeyRecord, PrivateKey, PublicKey, SignedPreKeyRecord }
+import { Direction, hkdf, IdentityChange, IdentityKeyPair, IdentityKeyStore, KEMKeyPair, KEMPublicKey, KyberPreKeyRecord, KyberPreKeyStore,
+  PreKeyBundle, PreKeyRecord, PreKeySignalMessage, PreKeyStore, PrivateKey, processPreKeyBundle, ProtocolAddress, PublicKey, SessionRecord,
+  SessionStore, signalDecrypt, signalDecryptPreKey, signalEncrypt, SignalMessage, SignedPreKeyRecord, SignedPreKeyStore }
   from '@signalapp/libsignal-client';
 import { nonceLength, publicKeyLength, registrationIdRange, tagLength, type ProvisioningEnvelope } from './link-codec.js';
-import type { GeneratedPrekey, PrekeyGenerator, PrekeyKind } from './prekeys.js';
+import { prekeyStateId, type GeneratedPrekey, type PrekeyGenerator, type PrekeyKind } from './prekeys.js';
+import { strictBase64, type WireBundle } from './sync-codec.js';
 
 /**
  * The native provisioning/identity adapter (MSGR-12.6-DESKTOP), main process only, behind the MSGR-12.1-DESKTOP native
@@ -15,7 +18,8 @@ import type { GeneratedPrekey, PrekeyGenerator, PrekeyKind } from './prekeys.js'
  *   plaintext = AES-256-GCM-open(key, nonce, ciphertext || 16-byte tag, no associated data)
  * No key material is ever returned to the renderer, logged, or carried in an error; failures are null.
  * MSGR-12.5-DESKTOP adds prekey generation and verification here too (prekeyNative / verifyPrekey), so this file stays
- * the only module that loads libsignal.
+ * the only module that loads libsignal. MSGR-12.7-DESKTOP adds the own-device Signal session layer (ownDeviceSessions)
+ * the initial sync rides: libsignal's own X3DH/PQXDH + Double Ratchet, never a hand-rolled primitive.
  */
 export const provisioningInfo = 'msgr-provisioning';
 const bytes = (value: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(value);
@@ -146,3 +150,155 @@ export const linkNative: LinkNative = Object.freeze({
   devicePassword: () => randomBytes(24).toString('base64url'),
   prekeys: prekeyNative,
 });
+
+/**
+ * Own-device Signal sessions (MSGR-12.7-DESKTOP): the libsignal session layer between this computer and the account's
+ * OTHER devices (the phone is device 1), the only peers the initial sync talks to. Authorization lives here, natively:
+ *   - every address is the account's OWN aci; a session for any other aci is never stored or used;
+ *   - an own-aci identity key is trusted ONLY when it equals this device's identity key (the phone shares the account's
+ *     identity pair at link time), so a relay-made ghost device gets no session (install() refuses its bundle before
+ *     any processing) and a message under another identity is refused by libsignal's own trust check (open() reports
+ *     `identity`, distinct from a `decrypt` failure of tampered ciphertext);
+ *   - sessions live only as libsignal SessionRecord bytes in the encrypted store (protocol/signal-sessions); this
+ *     device's prekeys are read from MSGR-12.5-DESKTOP's protocol/prekey-state record and never written there: a consumed
+ *     one-time prekey is recorded in protocol/prekeys-used instead (a last-resort Kyber prekey is reusable by design).
+ * Nothing is logged or thrown with content; every failure is a typed result.
+ */
+export interface ProtocolBacking { get(namespace: 'protocol', id: string): unknown; put(namespace: 'protocol', id: string, value: unknown): Promise<void> }
+export const signalSessionsRecordId = 'signal-sessions', signalSessionsFormat = 'msgr-signal-sessions/1';
+export const usedPrekeysRecordId = 'prekeys-used', usedPrekeysFormat = 'msgr-prekeys-used/1';
+export type InstallResult = 'installed' | 'foreign-identity' | 'invalid';
+export type OpenResult = Readonly<{ ok: true; plaintext: Buffer } | { ok: false; reason: 'identity' | 'decrypt' }>;
+export interface OwnDeviceSessions {
+  hasSession(deviceId: number): Promise<boolean>;
+  /** Installs a session from the server's bundle for one own device; a bundle under another identity key is refused untouched. */
+  install(bundle: WireBundle): Promise<InstallResult>;
+  /** Encrypts padded plaintext for one own device: base64 CiphertextMessage bytes + the peer's registration id, or null. */
+  seal(deviceId: number, padded: Uint8Array): Promise<{ content: string; registrationId: number } | null>;
+  /** Decrypts one own-device envelope's content (a PreKeySignalMessage when it parses as one, else a SignalMessage). */
+  open(deviceId: number, content: string): Promise<OpenResult>;
+}
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+type StoredKey = { id: number; record: string };
+/** The private libsignal records of protocol/prekey-state (prekeys.ts PrekeyState), read only. */
+function prekeyRecords(backing: ProtocolBacking) {
+  const state = backing.get('protocol', prekeyStateId);
+  const used = backing.get('protocol', usedPrekeysRecordId);
+  const usedIds = isRecord(used) && used.format === usedPrekeysFormat && Array.isArray(used.oneTime) && Array.isArray(used.pq)
+    ? { oneTime: new Set(used.oneTime as number[]), pq: new Set(used.pq as number[]) } : { oneTime: new Set<number>(), pq: new Set<number>() };
+  const list = (v: unknown): StoredKey[] => (Array.isArray(v) ? v.filter((k): k is StoredKey => isRecord(k) && typeof k.id === 'number' && typeof k.record === 'string') : []);
+  const pair = (v: unknown) => (isRecord(v) ? list([v.current, v.previous]) : []);
+  const s = isRecord(state) ? state : {};
+  return { signed: pair(s.signed), lastResort: pair(s.lastResort), oneTime: list(s.oneTime).filter((k) => !usedIds.oneTime.has(k.id)),
+    pq: list(s.pq).filter((k) => !usedIds.pq.has(k.id)), used: usedIds };
+}
+const recordBytes = (keys: readonly StoredKey[], id: number) => {
+  const found = keys.find((k) => k.id === id), raw = found ? strictBase64(found.record) : null;
+  if (!raw) throw new Error('prekey unavailable');
+  return bytes(raw);
+};
+
+export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPair, store }: { aci: string; deviceId: number; registrationId: number;
+  identityKeyPair: Uint8Array; store: ProtocolBacking }): OwnDeviceSessions | null {
+  let pair: IdentityKeyPair;
+  try { pair = IdentityKeyPair.deserialize(bytes(identityKeyPair)); } catch { return null; }
+  const ownKey = Buffer.from(pair.publicKey.serialize());
+  if (ownKey.length !== publicKeyLength || !ownKey.equals(Buffer.from(pair.privateKey.getPublicKey().serialize()))) return null;
+  let local: ProtocolAddress;
+  try { local = ProtocolAddress.new(aci, deviceId); } catch { return null; }
+  const own =(name: ProtocolAddress) => name.name() === aci && name.deviceId() !== deviceId;
+  const readSessions = (): Record<string, string> => {
+    const value = store.get('protocol', signalSessionsRecordId);
+    if (value === undefined) return {};
+    if (!isRecord(value) || value.format !== signalSessionsFormat || !isRecord(value.sessions)) throw new Error('sessions unreadable');
+    return { ...(value.sessions as Record<string, string>) };
+  };
+  const sessions = new (class extends SessionStore {
+    async saveSession(name: ProtocolAddress, record: SessionRecord): Promise<void> {
+      if (!own(name)) throw new Error('session refused');
+      await store.put('protocol', signalSessionsRecordId, { format: signalSessionsFormat,
+        sessions: { ...readSessions(), [String(name.deviceId())]: Buffer.from(record.serialize()).toString('base64') } });
+    }
+    async getSession(name: ProtocolAddress): Promise<SessionRecord | null> {
+      const raw = own(name) ? strictBase64(readSessions()[String(name.deviceId())]) : null;
+      return raw ? SessionRecord.deserialize(bytes(raw)) : null;
+    }
+    async getExistingSessions(addresses: ProtocolAddress[]): Promise<SessionRecord[]> {
+      const found = await Promise.all(addresses.map((a) => this.getSession(a)));
+      if (found.some((r) => r === null)) throw new Error('session missing');
+      return found as SessionRecord[];
+    }
+  })();
+  let untrusted = false;
+  const identity = new (class extends IdentityKeyStore {
+    async getIdentityKey(): Promise<PrivateKey> { return pair.privateKey; }
+    async getLocalRegistrationId(): Promise<number> { return registrationId; }
+    async saveIdentity(): Promise<IdentityChange> { return IdentityChange.NewOrUnchanged; }
+    async isTrustedIdentity(name: ProtocolAddress, key: PublicKey, _direction: Direction): Promise<boolean> {
+      const trusted = own(name) && Buffer.from(key.serialize()).equals(ownKey);
+      if (!trusted) untrusted = true;
+      return trusted;
+    }
+    async getIdentity(name: ProtocolAddress): Promise<PublicKey | null> { return own(name) ? pair.publicKey : null; }
+  })();
+  const markUsed = async (pool: 'oneTime' | 'pq', id: number) => {
+    const { used } = prekeyRecords(store);
+    used[pool].add(id);
+    await store.put('protocol', usedPrekeysRecordId, { format: usedPrekeysFormat, oneTime: [...used.oneTime], pq: [...used.pq] });
+  };
+  const prekeyStore = new (class extends PreKeyStore {
+    async savePreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
+    async getPreKey(id: number): Promise<PreKeyRecord> { return PreKeyRecord.deserialize(recordBytes(prekeyRecords(store).oneTime, id)); }
+    async removePreKey(id: number): Promise<void> { await markUsed('oneTime', id); }
+  })();
+  const signedStore = new (class extends SignedPreKeyStore {
+    async saveSignedPreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
+    async getSignedPreKey(id: number): Promise<SignedPreKeyRecord> { return SignedPreKeyRecord.deserialize(recordBytes(prekeyRecords(store).signed, id)); }
+  })();
+  const kyberStore = new (class extends KyberPreKeyStore {
+    async saveKyberPreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
+    async getKyberPreKey(id: number): Promise<KyberPreKeyRecord> {
+      const r = prekeyRecords(store);
+      return KyberPreKeyRecord.deserialize(recordBytes([...r.pq, ...r.lastResort], id));
+    }
+    async markKyberPreKeyUsed(id: number): Promise<void> { if (prekeyRecords(store).pq.some((k) => k.id === id)) await markUsed('pq', id); }
+  })();
+  const address = (peer: number) => ProtocolAddress.new(aci, peer);
+  return Object.freeze({
+    hasSession: async (peer: number) => {
+      try { return peer !== deviceId && (await sessions.getSession(address(peer)))?.hasCurrentState() === true; } catch { return false; }
+    },
+    async install(bundle: WireBundle): Promise<InstallResult> {
+      if (!bundle.identityKey.equals(ownKey) || bundle.deviceId === deviceId) return 'foreign-identity';
+      try {
+        const kem = KEMPublicKey.deserialize(bytes(Buffer.concat([Buffer.of(0x08), bundle.pqPreKey.publicKey])));
+        const prekeyBundle = PreKeyBundle.new(bundle.registrationId, bundle.deviceId, bundle.preKey?.keyId ?? null,
+          bundle.preKey ? PublicKey.deserialize(bytes(bundle.preKey.publicKey)) : null, bundle.signedPreKey.keyId,
+          PublicKey.deserialize(bytes(bundle.signedPreKey.publicKey)), bytes(bundle.signedPreKey.signature), pair.publicKey,
+          bundle.pqPreKey.keyId, kem, bytes(bundle.pqPreKey.signature));
+        await processPreKeyBundle(prekeyBundle, address(bundle.deviceId), local, sessions, identity);
+        return 'installed';
+      } catch { return 'invalid'; }
+    },
+    async seal(peer: number, padded: Uint8Array) {
+      try {
+        const message = await signalEncrypt(bytes(padded), address(peer), local, sessions, identity);
+        const record = await sessions.getSession(address(peer));
+        return record ? { content: Buffer.from(message.serialize()).toString('base64'), registrationId: record.remoteRegistrationId() } : null;
+      } catch { return null; }
+    },
+    async open(peer: number, content: string): Promise<OpenResult> {
+      untrusted = false;
+      const raw = strictBase64(content);
+      if (!raw || peer === deviceId) return Object.freeze({ ok: false, reason: 'decrypt' });
+      try {
+        let prekeyMessage: PreKeySignalMessage | null = null;
+        try { prekeyMessage = PreKeySignalMessage.deserialize(bytes(raw)); } catch { prekeyMessage = null; }
+        const plaintext = prekeyMessage
+          ? await signalDecryptPreKey(prekeyMessage, address(peer), local, sessions, identity, prekeyStore, signedStore, kyberStore)
+          : await signalDecrypt(SignalMessage.deserialize(bytes(raw)), address(peer), local, sessions, identity);
+        return Object.freeze({ ok: true, plaintext: Buffer.from(plaintext) });
+      } catch { return Object.freeze({ ok: false, reason: untrusted ? 'identity' : 'decrypt' }); }
+    },
+  });
+}

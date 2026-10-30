@@ -24,6 +24,9 @@ import { maintainPrekeys, schedulePrekeys } from './prekeys.js';
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
+import { createInitialSync, type InitialSync } from './sync.js';
+import { syncBoundary } from './sync-boundary.js';
+import { bundleResponseLimit, httpsKeyBundle, syncSessions } from './sync-ports.js';
 import { unlinkBoundary } from './unlink-boundary.js';
 import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';
 import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';
@@ -85,7 +88,9 @@ export async function composeLink(): Promise<LinkFlow> {
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
   openStore = opened.store;
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
-    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); } });
+    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); } });
+  // MSGR-12.7-DESKTOP: an already-linked store resumes the initial sync (replays the inbox, re-requests if not applied).
+  void initialSync.start();
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
   void prekeys.kick();
   return link;
@@ -113,9 +118,23 @@ const idle = createIdleExpiry({ linked: () => link.context().state === 'ready-fo
 // Messages region's update prompt offers only what it verified; an unconfigured build makes no request and says so.
 const compatHeaders = protocolHeaders(app.getVersion(), process.platform) ?? { [protocolHeader]: String(protocolVersion) };
 const deliveryOrigin = server.state === 'configured' ? server.origin : '';
-const delivery = createDeliverySession({ context: () => link.context(), mailbox: createMailbox(() => openStore),
+const mailbox = createMailbox(() => openStore);
+const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   send: httpsSendMessages(observingCompat(httpsAuthed(deliveryOrigin, 30000, deliveryResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
-  update: () => { void updater.check(); } });
+  update: () => { void updater.check(); }, received: (envelope) => initialSync.received(envelope),
+  answered: (entry, answer) => initialSync.answered(entry, answer) });
+// The initial linked-device sync (MSGR-12.7-DESKTOP): main-process only, over the same store, outbox and inbox. The phone's
+// snapshot arrives as own-device Signal ciphertext in `sync` envelopes; a session to each own device is installed only from
+// a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
+// corrected from the server's 409/410 answers the delivery session reports) leaves only through the encrypted outbox. The
+// applied state is read by the renderer only through sync-boundary.ts. A wipe stops it; a relink composes a fresh one.
+function composeSync(): InitialSync {
+  return createInitialSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
+    fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+    enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now,
+    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
+}
+let initialSync = composeSync();
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
@@ -124,7 +143,8 @@ function composeUnlink(): UnlinkService {
     stopLink: () => { link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-12.5-DESKTOP: prekey maintenance stops before the store closes (no new tick can find a store, and an in-flight
     // one finishes first), so nothing reopens the store or authenticates during the wipe; relink composes a fresh scheduler.
-    closeStore: async () => { openStore = null; await prekeys.stop(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
+    closeStore: async () => { openStore = null; await prekeys.stop(); initialSync.stop(); await initialSync.settled(); initialSync = composeSync(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -197,7 +217,7 @@ void app.whenReady().then(async () => {
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
-    ...deliveryBoundary(() => delivery) }));
+    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
@@ -217,4 +237,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); void prekeys.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); void prekeys.stop(); initialSync.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

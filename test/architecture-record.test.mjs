@@ -95,8 +95,10 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(idleOwned, ['idle.status'], 'MSGR-12.10-DESKTOP owns the idle-expiry view');
   const deliveryOwned = await owned('msgr-12-12-desktop.yaml');
   assert.deepEqual(deliveryOwned, ['delivery.status'], 'MSGR-12.12-DESKTOP owns the delivery status view');
-  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned],
-    Object.keys(capabilities));
+  const syncOwned = await owned('msgr-12-7-desktop.yaml');
+  assert.deepEqual(syncOwned, ['sync.status', 'sync.conversation'], 'MSGR-12.7-DESKTOP owns the synced conversation list view');
+  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
+    ...syncOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

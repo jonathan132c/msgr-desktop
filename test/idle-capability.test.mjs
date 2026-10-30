@@ -28,8 +28,9 @@ function production(now, { linked = true } = {}) {
 }
 
 test('the registry gains exactly idle.status: no input, a state and whole days left, no timestamp, id or key', () => {
-  // Followed only by MSGR-12.12-DESKTOP's read-only delivery.status (test/delivery-capability.test.mjs pins it).
-  assert.deepEqual(Object.keys(capabilities).slice(-2), ['idle.status', 'delivery.status']);
+  // Followed only by MSGR-12.12-DESKTOP's read-only delivery.status (test/delivery-capability.test.mjs pins it) and
+  // MSGR-12.7-DESKTOP's read-only sync pair (test/sync-capability.test.mjs).
+  assert.deepEqual(Object.keys(capabilities).slice(-4), ['idle.status', 'delivery.status', 'sync.status', 'sync.conversation']);
   assert.deepEqual(capabilities['idle.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', daysLeft: 'number' } });
   assert.deepEqual(Object.keys(idleBoundaryModule), ['idleBoundary']);
   const handlers = idleBoundary(() => production(T0).idle);

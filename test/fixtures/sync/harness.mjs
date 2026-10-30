@@ -1,0 +1,133 @@
+// TEST BUILD ONLY (MSGR-12.7-DESKTOP): the initial-sync composition as main.ts wires it, with fakes at the network, clock
+// and timer edges only. PRODUCTION parts: the real encrypted device store linked by the production link flow
+// (unlink/harness linkedDevice), the identity adapter (readLinkedDevice + the native validation), the encrypted mailbox
+// (outbox.ts), the delivery session (delivery.ts, attached as the watcher would attach its socket), PUT /v1/messages
+// (delivery-ports httpsSendMessages), GET /v1/keys (sync-ports httpsKeyBundle), the own-device Signal sessions
+// (sync-ports syncSessions -> link-native ownDeviceSessions, real libsignal) and the coordinator (sync.ts). FAKES: the
+// HTTPS sender (records every request; answers each live own device's bundle, and PUT /v1/messages/<own aci> exactly as
+// msgr-server's storeBatch does for an own-aci batch: 409 {missingDevices, extraDevices} unless it addresses every OTHER
+// live own device, then 410 {staleDevices} for an out-of-date registration id, else 200; anything else 404), the clock,
+// the re-request timer (the test fires it), and the phone plus any other own devices (fixtures/sync/phone.mjs, real
+// libsignal). Every wait is on a production settled() signal, bounded and named.
+import { createDeliverySession } from '../../../dist/main/delivery.js';
+import { httpsSendMessages } from '../../../dist/main/delivery-ports.js';
+import { readLinkedDevice } from '../../../dist/main/identity-adapter.js';
+import { linkNative, prekeyNative } from '../../../dist/main/link-native.js';
+import { createMailbox } from '../../../dist/main/outbox.js';
+import { maintainPrekeys } from '../../../dist/main/prekeys.js';
+import { createInitialSync } from '../../../dist/main/sync.js';
+import { httpsKeyBundle, syncSessions } from '../../../dist/main/sync-ports.js';
+import { linkedDevice, within } from '../unlink/harness.mjs';
+import { signalDevice, syncFrame } from './phone.mjs';
+
+const bytes = (text) => new Uint8Array(Buffer.from(text));
+
+/**
+ * `device` reuses an already linked device and `store` an already (re)opened store over its directory (a restart);
+ * `phone` keeps the same phone across a restart; `bundle()` overrides the GET /v1/keys body (a ghost's bundle);
+ * `now` is the controlled clock (default: the producer vector's own timestamp, so the request bytes are the vector's);
+ * `others` is the number of further own devices the account has besides the phone and this computer (live from the
+ * start; `devices` carries them across a restart), each a real libsignal device under the account identity.
+ */
+export async function syncHarness({ device = null, store: reopened = null, phone = null, bundle = null, now = 1800000900000, others = 0,
+  devices = null } = {}) {
+  const linked = device ?? await linkedDevice();
+  let store = reopened ?? linked.s.store;
+  const context = () => readLinkedDevice(store, linkNative);
+  const ctx = context();
+  if (ctx.state !== 'ready-for-initial-sync') throw new Error('fixture is not linked');
+  const thePhone = phone ?? signalDevice({ aci: ctx.aci, deviceId: 1, identity: linked.phone.identity });
+  const ownDevice = (deviceId, registrationId) => signalDevice({ aci: ctx.aci, deviceId, identity: linked.phone.identity, ...(registrationId ? { registrationId } : {}) });
+  /** The server's live own-device list besides this computer: the phone first, then the other own devices by id. */
+  const live = devices ?? [thePhone, ...Array.from({ length: others }, (_, i) => ownDevice(ctx.deviceId + 1 + i))];
+  const requests = [], acks = [], timers = [], opens = [], answers = [], clock = { now };
+  const json = (status, value) => ({ status, body: bytes(JSON.stringify(value)) });
+  const error = (code) => ({ code, message: code, requestId: 'req-1' });
+  const http = async (method, path, auth, body) => {
+    requests.push({ method, path, username: auth.username, body: body ?? null });
+    const keyed = live.find((d) => method === 'GET' && path === `/v1/keys/${ctx.aci}/${d.deviceId}`);
+    if (keyed) return json(200, keyed.deviceId === 1 && bundle ? bundle() : keyed.bundleBody());
+    if (method === 'PUT' && path === `/v1/messages/${ctx.aci}`) {
+      // msgr-server storeBatch for an own-aci batch: the sender's own device is not expected; missing/extra wins over stale.
+      const addressed = JSON.parse(body).messages, ids = addressed.map((m) => m.destinationDeviceId), expected = live.map((d) => d.deviceId);
+      const missingDevices = expected.filter((d) => !ids.includes(d)).sort((a, b) => a - b), extraDevices = ids.filter((d) => !expected.includes(d)).sort((a, b) => a - b);
+      const staleDevices = addressed.filter((m) => live.find((d) => d.deviceId === m.destinationDeviceId)?.registrationId !== m.destinationRegistrationId)
+        .map((m) => m.destinationDeviceId).sort((a, b) => a - b);
+      const answer = missingDevices.length || extraDevices.length ? json(409, { error: error('MISMATCHED_DEVICES'), missingDevices, extraDevices })
+        : staleDevices.length ? json(410, { error: error('STALE_DEVICES'), staleDevices }) : json(200, {});
+      answers.push(answer.status);
+      return answer;
+    }
+    return { status: 404, body: bytes('{"error":{"code":"NOT_FOUND"}}') };
+  };
+  const mailbox = createMailbox(() => store);
+  let sync = null;
+  const session = createDeliverySession({ context, mailbox, send: httpsSendMessages(http), update: () => {},
+    received: (envelope) => sync.received(envelope), answered: (entry, answer) => sync.answered(entry, answer) });
+  // The open() spy proves WHEN decryption was attempted; everything else is the production session layer.
+  const sessions = (ready) => {
+    const s = syncSessions(ready);
+    return s && Object.freeze({ ...s, open: (deviceId, content) => { opens.push({ deviceId }); return s.open(deviceId, content); } });
+  };
+  sync = createInitialSync({ context, store: () => store, sessions, fetchBundle: httpsKeyBundle(http),
+    enqueue: (input) => session.enqueue(input), received: () => mailbox.history().received, now: () => clock.now,
+    timer: (fn, ms) => { const t = { ms, cancelled: false, fired: false, fn: () => { t.fired = true; fn(); } }; timers.push(t); return () => { t.cancelled = true; }; } });
+  const sink = session.attach({ send: (text) => { acks.push(text); return true; } });
+  const settled = async (name = 'delivery + sync settled') => { await within(session.settled(), name); await within(sync.settled(), name); await within(session.settled(), name); };
+  const reads = new Map();
+  /**
+   * One device decrypts its message (its device id AND registration id) of every ACCEPTED (200) batch it has not read
+   * yet, each exactly once (the ratchet moves).
+   */
+  const readsOf = async (peer) => {
+    const docs = [], done = reads.get(peer) ?? 0, bodies = h.accepted();
+    for (const body of bodies.slice(done)) {
+      for (const m of body.messages) {
+        if (m.destinationDeviceId === peer.deviceId && m.destinationRegistrationId === peer.registrationId) docs.push(await peer.open(ctx.deviceId, m.content));
+      }
+    }
+    reads.set(peer, bodies.length);
+    return docs;
+  };
+  const h = {
+    linked, ctx, phone: thePhone, session, mailbox, sync, requests, acks, timers, opens, answers, clock, settled, store: () => store,
+    /** The server's live own devices besides this computer (mutable: a test links or relinks a device mid-run). */
+    live, ownDevice,
+    /** The PUT /v1/messages bodies this computer sent, parsed. */
+    sends: () => requests.filter((r) => r.method === 'PUT').map((r) => JSON.parse(r.body)),
+    /** The PUT bodies the server stored (answered 200). */
+    accepted: () => h.sends().filter((_b, i) => answers[i] === 200),
+    /** The phone decrypts every request message it has not read yet (each exactly once: the ratchet moves). */
+    phoneReads: () => readsOf(thePhone),
+    /** Another own device decrypts what it was sent. */
+    reads: (peer) => readsOf(peer),
+    /** The phone seals each document to this computer as one pushed `sync` frame from (sourceAci, sourceDeviceId). */
+    async frames(docs, { sender = thePhone, sourceAci = ctx.aci, sourceDeviceId = sender.deviceId } = {}) {
+      const out = [];
+      for (const doc of docs) out.push(syncFrame({ sourceAci, sourceDeviceId, content: await sender.seal(ctx.deviceId, doc) }));
+      return out;
+    },
+    /** Pushes frames over the attached socket in the given order and waits for persistence, ack and sync to settle. */
+    async deliver(frames) { for (const f of frames) sink.frame(f); await settled(`delivered ${frames.length} frame(s)`); },
+    /** The live re-request timers (armed, not fired, not cancelled). */
+    armed: () => timers.filter((t) => !t.cancelled && !t.fired),
+    /** Publishes this computer's MSGR-12.5-DESKTOP prekeys (real generator, real store) and returns the upload body. */
+    async publishPrekeys() {
+      let upload = null;
+      const pair = ctx.identityKeyPair();
+      const result = await maintainPrekeys({ store, now: clock.now, generator: prekeyNative(pair),
+        publisher: { counts: async () => ({ oneTime: 0, pqOneTime: 0 }), publish: async (body) => { upload = body; return { ok: true }; } } });
+      if (!result.ok) throw new Error(`prekeys not published: ${result.reason}`);
+      return upload;
+    },
+    /** Quit and relaunch over the same store directory: a fresh mailbox, session and coordinator; the phone keeps its state. */
+    async restart() {
+      sync.stop(); session.stop(); store.close();
+      const opened = await linked.s.reopen();
+      if (!opened.ok) throw new Error(`store did not reopen: ${opened.reason}`);
+      return syncHarness({ device: linked, store: opened.store, phone: thePhone, bundle, now: clock.now, devices: live });
+    },
+    async cleanup() { sync.stop(); session.stop(); store.close(); await linked.s.cleanup(); },
+  };
+  return h;
+}

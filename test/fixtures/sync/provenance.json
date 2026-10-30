@@ -1,0 +1,21 @@
+{
+  "ticket": "MSGR-12.7-DESKTOP",
+  "note": "Counterpart artifacts retained VERBATIM from the merged MSGR-7.4-IOS producer and the MSGR board's published contract store; test/sync-contract.test.mjs recomputes each sha256 so an edited copy goes red. The vector carries producer-made plaintext documents only (no phone-made ciphertext): sync envelopes are encrypted at test time by real libsignal on both ends.",
+  "vector": {
+    "producer": "MSGR-7.4-IOS",
+    "source": "msgr-ios Tests/Fixtures/linked-initial-state-vector.json (pinned there by LinkedStateSnapshotVectorTests)",
+    "file": "test/fixtures/sync/ios-vector.json",
+    "sha256": "16b54b78cb1f8e3351ca940076c8c42b6b44ef4de8904b75d8f5a135828fdcb6"
+  },
+  "schema": {
+    "producer": "MSGR-7.4-IOS",
+    "source": "MSGR board contract store contracts/schemas/linked-initial-state-v1.json (referenced by the published record's spec.path)",
+    "file": "test/fixtures/sync/linked-initial-state-v1.json",
+    "sha256": "66e01d1c482e279d29c968204f1592c8ad2a61da4a9c6b1945bab6d371d26025"
+  },
+  "producerRecord": {
+    "key": "MSGR-7.4-IOS",
+    "source": "MSGR board contract store contracts/msgr-7-4-ios.yaml (published, unchanged this round)",
+    "sha256": "8bfc00b5fcc94a24b7028d27c35e1a940cfdfed14d3c78d67f362522a2c733e3"
+  }
+}
