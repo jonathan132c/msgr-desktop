@@ -1,0 +1,158 @@
+// MSGR-13.1-DESKTOP: the workspace's UI state through the PRODUCTION script (src/renderer/ui.js, loaded verbatim by
+// fixtures/workspace/workspace-ui.mjs) and the production markup/theme files. The measured layout itself (column widths,
+// slide-over overlap, stacking at 1280/800/600 px) needs a real renderer: test/layout/probe.mjs measures it in Electron
+// and workspace-layout.test.mjs gates the retained report.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { loadWorkspaceUi } from './fixtures/workspace/workspace-ui.mjs';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+// The design of record's sample chats (design/msgr/Desktop.dc.html), as controlled row data.
+const tenants = { title: 'Tenants Union', initials: 'TU', tint: 'orange', kind: 'group', verified: 'true',
+  timer: '248 members · disappears after 4 weeks', call: 'Join call · 12', pinned: 'Pinned: General meeting, Thursday 7 pm, lobby', pinnedCount: '1 of 3' };
+const mara = { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct' };
+
+test('the workspace stays on the link screen until this computer is linked (the Conversations region shows)', async () => {
+  const ui = await loadWorkspaceUi();
+  assert.equal(ui.body.dataset.view, 'link');
+  ui.by('rail-chats').click(); ui.by('rail-settings').click();
+  assert.equal(ui.body.dataset.view, 'link', 'the rail cannot open the workspace while unlinked');
+  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer']);
+});
+test('once linked the workspace shows and the linked-state regions move into the chat list; Settings puts them back in place', async () => {
+  const ui = await loadWorkspaceUi();
+  ui.by('sync').hidden = false;
+  assert.equal(ui.body.dataset.view, 'workspace');
+  assert.deepEqual(ui.order(ui.list), ['ws-banner-slot', 'ws-sync-slot', 'chat-rows', 'ws-delivery-slot', 'ws-footer-slot']);
+  assert.deepEqual(['ws-banner-slot', 'ws-sync-slot', 'ws-delivery-slot', 'ws-footer-slot'].map((id) => ui.order(ui.by(id))),
+    [['idle-banner'], ['sync'], ['delivery'], ['idle-footer']]);
+  assert.equal(ui.by('rail-chats').getAttribute('aria-current'), 'page');
+  ui.by('rail-settings').click();
+  assert.equal(ui.body.dataset.view, 'settings'); assert.equal(ui.by('rail-settings').getAttribute('aria-current'), 'page');
+  assert.equal(ui.by('rail-chats').getAttribute('aria-current'), 'false');
+  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer']);
+  ui.by('rail-chats').click();
+  assert.equal(ui.body.dataset.view, 'workspace'); assert.deepEqual(ui.order(ui.by('ws-sync-slot')), ['sync']);
+});
+test('the workspace view is sticky: a hidden Conversations region (a failed poll) does not throw the user back to the link screen', async () => {
+  const ui = await loadWorkspaceUi();
+  ui.by('sync').hidden = false; ui.by('sync').hidden = true;
+  assert.equal(ui.body.dataset.view, 'workspace');
+});
+test('selecting a chat opens its conversation and renders the header from the row (name, avatar, verified, timer, call, pinned)', async () => {
+  const ui = await loadWorkspaceUi();
+  const { label } = ui.addRow(tenants); const other = ui.addRow(mara);
+  label.click();
+  assert.equal(ui.workspace.dataset.pane, 'conversation'); assert.equal(ui.workspace.dataset.selected, 'true');
+  assert.equal(label.parentNode.getAttribute('aria-selected'), 'true');
+  const by = ui.by;
+  assert.equal(by('conversation-name').textContent, 'Tenants Union');
+  assert.equal(by('conversation-avatar').textContent, 'TU'); assert.equal(by('conversation-avatar').getAttribute('aria-label'), 'Tenants Union');
+  assert.equal(by('conversation-avatar').className, 'avatar tint-orange');
+  assert.equal(by('conversation-verified').hidden, false);
+  assert.equal(by('conversation-timer').textContent, tenants.timer); assert.equal(by('conversation-timer-line').hidden, false);
+  assert.equal(by('conversation-call').textContent, 'Join call · 12'); assert.equal(by('conversation-call').hidden, false);
+  assert.equal(by('conversation-pinned-text').textContent, tenants.pinned); assert.equal(by('conversation-pinned-count').textContent, '1 of 3');
+  assert.equal(by('conversation-pinned').hidden, false);
+  assert.equal(by('composer-field').getAttribute('aria-label'), 'Message Tenants Union'); assert.equal(by('details-title').textContent, 'Group details');
+  other.row.click();
+  assert.equal(label.parentNode.getAttribute('aria-selected'), 'false'); assert.equal(other.row.getAttribute('aria-selected'), 'true');
+  assert.equal(by('conversation-name').textContent, 'Mara Okafor'); assert.equal(by('conversation-avatar').className, 'avatar tint-green');
+  assert.deepEqual([by('conversation-verified').hidden, by('conversation-timer-line').hidden, by('conversation-call').hidden, by('conversation-pinned').hidden],
+    [true, true, true, true], 'state a row does not carry is hidden, never carried over');
+  assert.equal(by('details-title').textContent, 'Details');
+});
+test('Back returns to the list without losing the selection, and re-entering shows the same conversation', async () => {
+  const ui = await loadWorkspaceUi();
+  ui.addRow(mara); const { row } = ui.addRow(tenants); ui.addRow({ title: 'Dad', initials: 'DK', tint: 'blue' });
+  row.click(); ui.by('conversation-back').click();
+  assert.equal(ui.workspace.dataset.pane, 'list');
+  assert.equal(row.getAttribute('aria-selected'), 'true'); assert.equal(ui.focused(), row, 'focus returns to the selected row');
+  assert.equal(ui.by('conversation-name').textContent, 'Tenants Union');
+  row.click();
+  assert.equal(ui.workspace.dataset.pane, 'conversation'); assert.equal(ui.by('conversation-name').textContent, 'Tenants Union');
+});
+test('a click outside a row, or on a row that is not in the chat list, selects nothing', async () => {
+  const ui = await loadWorkspaceUi();
+  ui.by('chat-rows').click();
+  assert.equal(ui.workspace.dataset.pane, 'list'); assert.equal(ui.workspace.dataset.selected, undefined);
+});
+test('details start open where they are a column (>= 900 px) and closed where they would cover the conversation', async () => {
+  const wide = await loadWorkspaceUi({ wide: true });
+  assert.equal(wide.workspace.dataset.details, 'open'); assert.equal(wide.by('details-toggle').getAttribute('aria-expanded'), 'true');
+  const narrow = await loadWorkspaceUi({ wide: false });
+  assert.equal(narrow.workspace.dataset.details, 'closed'); assert.equal(narrow.by('details-toggle').getAttribute('aria-expanded'), 'false');
+});
+test('the details toggle collapses and restores the details; the slide-over close button closes them', async () => {
+  const ui = await loadWorkspaceUi();
+  ui.by('details-toggle').click();
+  assert.equal(ui.workspace.dataset.details, 'closed'); assert.equal(ui.by('details-toggle').getAttribute('aria-expanded'), 'false');
+  ui.by('details-toggle').click();
+  assert.equal(ui.workspace.dataset.details, 'open'); assert.equal(ui.by('details-toggle').getAttribute('aria-expanded'), 'true');
+  ui.by('details-close').click();
+  assert.equal(ui.workspace.dataset.details, 'closed');
+});
+test('the theme toggle starts from the OS mode, then switches html[data-theme] and its own label', async () => {
+  const dark = await loadWorkspaceUi({ osLight: false });
+  assert.equal(dark.by('rail-theme').getAttribute('aria-label'), 'Switch to light mode'); assert.equal(dark.html.dataset.theme, undefined);
+  dark.by('rail-theme').click();
+  assert.equal(dark.html.dataset.theme, 'light'); assert.equal(dark.by('rail-theme').getAttribute('aria-label'), 'Switch to dark mode');
+  dark.by('rail-theme').click();
+  assert.equal(dark.html.dataset.theme, 'dark'); assert.equal(dark.by('rail-theme').getAttribute('aria-label'), 'Switch to light mode');
+  const light = await loadWorkspaceUi({ osLight: true });
+  assert.equal(light.by('rail-theme').getAttribute('aria-label'), 'Switch to dark mode');
+  light.by('rail-theme').click(); assert.equal(light.html.dataset.theme, 'dark');
+});
+test('ui.js has no authority: no bridge, network, storage or HTML injection, and adds no global', async () => {
+  const ui = await read('src/renderer/ui.js');
+  assert.doesNotMatch(ui, /window\.msgr|invoke\(|fetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|cookie/);
+  assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|import\(/);
+  assert.match(ui, /^'use strict';\n/); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
+});
+test('the rail carries Chats, Calls, conditional Stories, the theme toggle, Settings and the profile, each with an accessible label', async () => {
+  const html = await read('src/renderer/index.html');
+  const rail = html.slice(html.indexOf('<nav id="rail"'), html.indexOf('</nav>'));
+  assert.match(rail, /aria-label="App" data-stories="disabled"/, 'Stories starts disabled');
+  assert.deepEqual([...rail.matchAll(/<(button|span) id="(rail-[a-z]+)"[^>]*aria-label="([^"]+)"/g)].map((m) => [m[2], m[3]]),
+    [['rail-chats', 'Chats'], ['rail-calls', 'Calls'], ['rail-stories', 'Stories'], ['rail-theme', 'Switch to light mode'], ['rail-settings', 'Settings'], ['rail-profile', 'Your profile']]);
+  const css = await read('src/renderer/workspace.css');
+  assert.match(css, /\.rail\[data-stories="disabled"\] \.rail-stories \{ display: none; \}/, 'disabled Stories is not rendered');
+});
+test('the conversation header exposes avatar, name, verified state, timer, call, search and the details toggle; details controls are labelled', async () => {
+  const html = await read('src/renderer/index.html');
+  const header = html.slice(html.indexOf('<header class="conversation-head"'), html.indexOf('</header>'));
+  for (const id of ['conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified', 'conversation-timer', 'conversation-call', 'conversation-search', 'details-toggle']) {
+    assert.match(header, new RegExp(`id="${id}"`), id);
+  }
+  assert.match(header, /id="conversation-verified"[^>]*aria-label="Verified"/); assert.match(header, /id="conversation-search"[^>]*aria-label="Search in chat"/);
+  assert.match(header, /id="details-toggle"[^>]*aria-controls="details" aria-expanded="true"/);
+  assert.match(html, /id="details-close"[^>]*aria-label="Close details" aria-controls="details"/);
+  assert.match(html, /<aside id="details" class="details" data-region="details" aria-labelledby="details-title">/);
+  // Pinned banner, transcript and composer keep their order under the header (the measured order is in the layout report).
+  const order = ['data-region="conversation-header"', 'data-region="pinned"', 'data-region="transcript"', 'data-region="composer"'].map((s) => html.indexOf(s));
+  assert.deepEqual([...order].sort((a, b) => a - b), order); assert.ok(order[0] > 0);
+});
+test('search and compose are not built yet: they render as disabled placeholders, never as a typed input', async () => {
+  const html = await read('src/renderer/index.html');
+  assert.match(html, /role="searchbox" aria-disabled="true" aria-label="Search on this device">Search on this device</);
+  assert.match(html, /id="composer-field" class="composer-field" role="textbox" aria-disabled="true"/);
+  assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input type="checkbox" id="diagnostics-opt-in" disabled>']);
+});
+test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
+  const css = await read('src/renderer/workspace.css'); const tokens = await read('src/renderer/tokens.css');
+  assert.doesNotMatch(css, /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(|font-family:(?!\s*var\()/);
+  const own = new Set([...css.matchAll(/^\s+(--ws-[a-z0-9-]+):/gm)].map((m) => m[1]));
+  for (const [, name] of css.matchAll(/var\((--[a-z0-9-]+)\)/g)) assert.ok(own.has(name) || tokens.includes(`${name}: `), name);
+  for (const [, name] of css.matchAll(/(?:background|color|border(?:-[a-z]+)?): ([^;]*)/g)) assert.doesNotMatch(name, /#|rgb/);
+  assert.match(css, /--ws-rail-width: 72px;/); assert.match(css, /--ws-list-width: 320px;/); assert.match(css, /--ws-details-width: 300px;/);
+  assert.match(css, /@media \(max-width: 899\.98px\)/); assert.match(css, /@media \(max-width: 639\.98px\)/);
+  const html = await read('src/renderer/index.html');
+  assert.ok(html.indexOf('href="./link.css"') < html.indexOf('href="./workspace.css"'), 'the workspace theme loads after the shared files');
+});
+test('the generated tokens.css lets html[data-theme] override the OS mode in both directions, as the design\'s theme root does', async () => {
+  const tokens = await read('src/renderer/tokens.css');
+  assert.match(tokens, /@media \(prefers-color-scheme: light\) \{\n[^}]*:root:not\(\[data-theme="dark"\]\) \{\n\s+--color-bg: #F7F8F4;/);
+  assert.match(tokens, /\n:root\[data-theme="light"\] \{\n {2}--color-bg: #F7F8F4;/);
+  assert.match(tokens, /^\/\* Generated[^\n]*\n[^\n]*\n:root \{\n {2}--color-bg: #0F1315;/, 'dark stays the default');
+});

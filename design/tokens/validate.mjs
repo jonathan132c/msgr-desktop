@@ -149,8 +149,12 @@ export function renderCss(artifact, mode = 'dark') {
   return lines.join('\n') + '\n';
 }
 
-/** Dark default, with the same canonical light values when the OS requests light mode. */
+/** Dark default, with the same canonical light values when the OS requests light mode. Like the design of record's
+ *  theme root (system / light / dark), an explicit html[data-theme] wins over the OS: "light" applies the light values
+ *  in any OS mode and "dark" keeps the dark default even when the OS requests light (MSGR-13.1-DESKTOP rail toggle). */
 export function renderThemeCss(artifact) {
-  return renderCss(artifact, 'dark') + '\n@media (prefers-color-scheme: light) {\n' +
-    renderCss(artifact, 'light').split('\n').filter(Boolean).map((line) => `  ${line}`).join('\n') + '\n}\n';
+  const light = renderCss(artifact, 'light').split('\n').filter(Boolean);
+  const scoped = (selector, indent) => light.map((line) => indent + (line === ':root {' ? `${selector} {` : line)).join('\n');
+  return renderCss(artifact, 'dark') + '\n@media (prefers-color-scheme: light) {\n' + scoped(':root:not([data-theme="dark"])', '  ') +
+    '\n}\n\n' + scoped(':root[data-theme="light"]', '') + '\n';
 }

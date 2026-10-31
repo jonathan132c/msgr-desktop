@@ -1,0 +1,86 @@
+'use strict';
+// Desktop workspace (MSGR-13.1-DESKTOP). A classic deferred script wrapped so it adds no global. It has NO authority: no
+// bridge call, storage, network or IPC. It only manages UI state as attributes the layout in workspace.css reads:
+//   body[data-view]        "link" (the link screen, default) | "workspace" (rail + list/conversation/details) | "settings"
+//                          (rail + the existing settings sections); the workspace is entered once this computer is
+//                          linked, read from the MSGR-12.7-DESKTOP Conversations region becoming visible (sync.js shows
+//                          it for requesting/receiving/applied). The view is sticky: an unlink resets every window.
+//   #workspace[data-pane]  "list" | "conversation": below 640 px only one of them shows; Back returns to the list and
+//                          keeps the selected row (aria-selected) so re-entering shows the same conversation.
+//   #workspace[data-details] "open" | "closed": a column at >= 900 px, a slide-over below (open by default only where it
+//                          is a column, so it never starts out covering the conversation).
+//   html[data-theme]       the rail theme toggle ("light" | "dark"), defaulting to the OS mode; not persisted.
+// The linked-state regions (idle banner, Conversations, Messages, linked footer) are moved into the chat list while the
+// workspace shows and put back exactly where they were otherwise, so their scripts keep working unchanged. Selecting a
+// [role="option"] row in #chat-rows renders the conversation header from that row's data-* attributes; text is written
+// with textContent only.
+(() => {
+  const by = (id) => document.getElementById(id);
+  const workspace = by('workspace');
+  if (!workspace) return;
+  const body = document.body, root = document.documentElement;
+  const rows = by('chat-rows'), back = by('conversation-back'), toggle = by('details-toggle'), close = by('details-close');
+  const chats = by('rail-chats'), settings = by('rail-settings'), theme = by('rail-theme'), sync = by('sync');
+  const head = { avatar: by('conversation-avatar'), name: by('conversation-name'), verified: by('conversation-verified'),
+    timerLine: by('conversation-timer-line'), timer: by('conversation-timer'), call: by('conversation-call'),
+    pinned: by('conversation-pinned'), pinnedText: by('conversation-pinned-text'), pinnedCount: by('conversation-pinned-count'),
+    composer: by('composer-field'), details: by('details-title') };
+  const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+
+  // Details column / slide-over.
+  const setDetails = (open) => { workspace.dataset.details = open ? 'open' : 'closed'; toggle.setAttribute('aria-expanded', String(open)); };
+  setDetails(window.matchMedia('(min-width: 900px)').matches);
+  toggle.addEventListener('click', () => setDetails(workspace.dataset.details !== 'open'));
+  close.addEventListener('click', () => setDetails(false));
+
+  // Selection: one selected row; Back only changes the pane, so the selection survives it.
+  const tints = ['orange', 'green', 'blue', 'purple'];
+  let selected = null;
+  const open = (row) => {
+    if (selected !== null && selected !== row) selected.setAttribute('aria-selected', 'false');
+    selected = row; row.setAttribute('aria-selected', 'true');
+    const d = row.dataset, title = d.title || 'Unknown';
+    write(head.name, title); write(head.avatar, d.initials || ''); head.avatar.setAttribute('aria-label', title);
+    head.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
+    head.verified.hidden = d.verified !== 'true';
+    write(head.timer, d.timer || ''); head.timerLine.hidden = !d.timer;
+    write(head.call, d.call || ''); head.call.hidden = !d.call;
+    write(head.pinnedText, d.pinned || ''); write(head.pinnedCount, d.pinnedCount || ''); head.pinned.hidden = !d.pinned;
+    write(head.composer, `Message ${title}`); head.composer.setAttribute('aria-label', `Message ${title}`);
+    write(head.details, d.kind === 'group' ? 'Group details' : 'Details');
+    workspace.dataset.selected = 'true'; workspace.dataset.pane = 'conversation';
+  };
+  rows.addEventListener('click', (event) => {
+    const row = event.target.closest('[role="option"]');
+    if (row !== null && row.parentNode === rows) open(row);
+  });
+  back.addEventListener('click', () => { workspace.dataset.pane = 'list'; if (selected !== null) selected.focus(); });
+
+  // Theme toggle over the generated tokens.css html[data-theme] override.
+  const light = window.matchMedia('(prefers-color-scheme: light)');
+  const effective = () => root.dataset.theme || (light.matches ? 'light' : 'dark');
+  const label = () => theme.setAttribute('aria-label', effective() === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
+  theme.addEventListener('click', () => { root.dataset.theme = effective() === 'light' ? 'dark' : 'light'; label(); });
+  light.addEventListener('change', label);
+  label();
+
+  // Views. Each moved region leaves a comment marker at home, so it returns to the exact place it came from.
+  const placed = [['idle-banner', 'ws-banner-slot'], ['sync', 'ws-sync-slot'], ['delivery', 'ws-delivery-slot'], ['idle-footer', 'ws-footer-slot']]
+    .map(([id, slot]) => ({ node: by(id), slot: by(slot) })).filter((p) => p.node !== null && p.slot !== null)
+    .map((p) => { const mark = document.createComment(p.node.id); p.node.parentNode.insertBefore(mark, p.node); return { ...p, mark }; });
+  const setView = (view) => {
+    if (body.dataset.view === view) return;
+    body.dataset.view = view;
+    for (const p of placed) {
+      if (view === 'workspace') p.slot.appendChild(p.node); else p.mark.parentNode.insertBefore(p.node, p.mark.nextSibling);
+    }
+    chats.setAttribute('aria-current', view === 'workspace' ? 'page' : 'false');
+    settings.setAttribute('aria-current', view === 'settings' ? 'page' : 'false');
+  };
+  const linked = () => sync !== null && !sync.hidden;
+  const follow = () => { if (linked() && body.dataset.view === 'link') setView('workspace'); };
+  chats.addEventListener('click', () => { if (linked()) setView('workspace'); });
+  settings.addEventListener('click', () => { if (linked()) setView('settings'); });
+  if (sync !== null) new MutationObserver(follow).observe(sync, { attributes: true, attributeFilter: ['hidden'] });
+  follow();
+})();

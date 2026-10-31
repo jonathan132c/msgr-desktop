@@ -1,0 +1,213 @@
+// Workspace layout probe (MSGR-13.1-DESKTOP): `npm run layout` runs `electron test/layout/probe.mjs`. It loads the
+// PRODUCTION entrypoint (dist/renderer/index.html, with tokens.css, workspace.css and ui.js) in a window built from the
+// PRODUCTION windowPreferences() (sandboxed, context-isolated, no Node; no preload, so no bridge and no capability),
+// drives the real controls with element.click(), and MEASURES the result with getBoundingClientRect/getComputedStyle
+// at 1280, 800 and 600 px content width. Controlled state: the window size, the linked signal (the Conversations region
+// shown, which sync.js does once linked) and the design of record's sample chats/transcript (test/layout/evidence.mjs),
+// written as DOM with textContent in the production classes, because listing and messages are later tickets. It writes
+// the retained report test/layout/reports/<platform>-<arch>.json plus one screenshot per width, stamped with
+// layoutDigest(). Every wait is bounded and named on the effect's own signal (a renderer condition re-checked each
+// animation frame), never a fixed sleep. Exit 1 on any failure.
+import { app, BrowserWindow } from 'electron';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { windowPreferences } from '../../dist/main/security.js';
+import { contentHeight, fixtureDetails, fixtureRows, fixtureTranscript, layoutDigest, railLabels, reportName, reportsDir, shotName, ticket,
+  tolerance, widths } from './evidence.mjs';
+
+const report = { ticket, platform: process.platform, arch: process.arch, osVersion: process.getSystemVersion(), electron: process.versions.electron,
+  sourceDigest: null, startedAt: new Date().toISOString(), result: 'fail', checks: [], measurements: {}, screenshots: [] };
+const check = (name, pass, observed) => { report.checks.push({ name, pass: pass === true, observed }); };
+const within = (promise, ms, name) => Promise.race([promise,
+  new Promise((_resolve, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms).unref())]);
+const near = (value, want, tol) => typeof value === 'number' && Math.abs(value - want) <= tol;
+
+// Renderer-side helpers, installed once: rect/visibility of a region and the accessible name of a control.
+const helpers = `(() => {
+  const q = (s) => document.querySelector(s);
+  const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    const shown = cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+    return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom), shown }; };
+  const regions = () => Object.fromEntries(['rail', 'list', 'conversation', 'details', 'conversation-header', 'pinned', 'transcript', 'composer']
+    .map((n) => [n, box(q('[data-region="' + n + '"]'))]));
+  const name = (el) => el ? (el.getAttribute('aria-label') || el.textContent.trim()) : null;
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const until = async (fn) => { while (!fn()) await frame(); await frame(); return true; };
+  window.__layout = { q, box, regions, name, until };
+})(); true`;
+
+async function probe(win) {
+  const wc = win.webContents;
+  const run = (code, name) => within(wc.executeJavaScript(code), 10000, name);
+  const until = (expr, name) => run(`window.__layout.until(() => (${expr}))`, name);
+  const regions = (name) => run('window.__layout.regions()', name);
+  const resize = async (w) => { win.setContentSize(w, contentHeight); await until(`innerWidth === ${w} && innerHeight === ${contentHeight}`, `content size ${w}x${contentHeight}`); };
+  const click = (selector, name) => run(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.click(); return true; })()`, name);
+  const shot = async (w) => { const image = await within(wc.capturePage(), 10000, `screenshot ${w}`); const file = shotName(report.platform, report.arch, w);
+    await writeFile(new URL(file, reportsDir), image.toPNG()); report.screenshots.push(file); };
+
+  const entry = wc.getURL().split(new URL('../../', import.meta.url).href).join('file:///<repo>/');
+  await run(helpers, 'install measurement helpers');
+  const sandbox = await run("[typeof process, typeof require, typeof window.msgr].join(',')", 'sandbox scan');
+  check('canary: production entrypoint loaded in the production-sandboxed window', /\/dist\/renderer\/index\.html$/.test(entry) && sandbox === 'undefined,undefined,undefined', { entry, sandbox });
+
+  await resize(widths[0]);
+  const before = { view: await run('document.body.dataset.view', 'view'), ...(await regions('regions before linking')) };
+  check('before linking, the rail and the workspace are not rendered (link screen only)', before.view === 'link' && !before.rail.shown && !before.list.shown && !before.conversation.shown, before);
+
+  // The linked signal: sync.js shows the Conversations region once linked. Then the controlled sample content.
+  await run("document.getElementById('sync').hidden = false; true", 'linked signal');
+  await until("document.body.dataset.view === 'workspace'", 'workspace view');
+  check('the Conversations region showing (linked) opens the workspace view', true, 'workspace');
+  await run(`(() => { const rows = ${JSON.stringify(fixtureRows)}, t = ${JSON.stringify(fixtureTranscript)}, d = ${JSON.stringify(fixtureDetails)};
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+    const list = document.getElementById('chat-rows');
+    for (const r of rows) {
+      const row = el('button', 'chat-row'); row.type = 'button'; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false');
+      for (const k of ['title', 'initials', 'tint', 'kind', 'verified', 'timer', 'call', 'pinned', 'pinnedCount']) if (r[k]) row.dataset[k] = r[k];
+      const top = el('span', 'chat-row-top'); top.append(el('span', 'chat-row-name', r.title), el('span', 'chat-row-time', r.time));
+      const text = el('span', 'chat-row-text'); text.append(top, el('span', 'chat-row-preview', r.preview));
+      row.append(el('span', r.tint ? 'avatar tint-' + r.tint : 'avatar', r.initials), text); list.append(row);
+    }
+    const log = document.getElementById('transcript');
+    const inMsg = el('div', 'msg'), bubble = el('div', 'msg-bubble'), line = el('span');
+    line.append(el('span', 'mention', t.incoming.mention), document.createTextNode(t.incoming.text));
+    bubble.append(el('span', 'msg-author', t.incoming.author), line, el('span', 'msg-meta', t.incoming.time));
+    inMsg.append(el('div', 'avatar avatar-sm tint-blue', t.incoming.initials), bubble);
+    const own = el('div', 'msg-own'); own.append(el('span', '', t.own.text), el('span', 'msg-meta', t.own.meta));
+    log.append(el('div', 'msg-system', t.system), inMsg, own);
+    const about = document.getElementById('details-about'); about.textContent = d.about; about.hidden = false;
+    const box = document.getElementById('details-rows');
+    for (const [k, v] of d.rows) { const r = el('div', 'details-row'); r.append(el('span', '', k), el('span', 'details-value', v)); box.append(r); }
+    box.hidden = false; return true; })()`, 'controlled sample content');
+  await click('#chat-rows [role="option"]:nth-child(1)', 'open Tenants Union');
+  await until("document.getElementById('workspace').dataset.pane === 'conversation'", 'conversation open');
+
+  // 1280: true columns.
+  const wide = await regions('1280 regions'); report.measurements['1280'] = wide;
+  check('1280: the rail is 72 px', near(wide.rail.w, 72, tolerance.rail), wide.rail);
+  check('1280: the chat list is about 320 px', near(wide.list.w, 320, tolerance.column), wide.list);
+  check('1280: the details column is about 300 px', wide.details.shown && near(wide.details.w, 300, tolerance.column), wide.details);
+  check('1280: the conversation takes the remaining width', near(wide.rail.w + wide.list.w + wide.conversation.w + wide.details.w, 1280, tolerance.edge), wide);
+  check('1280: the four regions are disjoint columns in order', wide.rail.right <= wide.list.x && wide.list.right <= wide.conversation.x && wide.conversation.right <= wide.details.x
+    && near(wide.details.right, 1280, tolerance.edge), wide);
+  await click('#details-toggle', 'details toggle (collapse)');
+  await until("document.getElementById('workspace').dataset.details === 'closed'", 'details collapsed');
+  const collapsed = await regions('1280 collapsed'); report.measurements['1280-collapsed'] = collapsed;
+  check('1280: the details toggle collapses the details and returns their width to the conversation',
+    !collapsed.details.shown && near(collapsed.conversation.w - wide.conversation.w, wide.details.w, tolerance.edge), { open: wide.conversation, collapsed: collapsed.conversation });
+  await click('#details-toggle', 'details toggle (restore)');
+  await until("document.getElementById('workspace').dataset.details === 'open'", 'details restored');
+  const restored = await regions('1280 restored');
+  check('1280: the details toggle restores the details column', restored.details.shown && restored.conversation.w === wide.conversation.w && restored.details.w === wide.details.w, restored);
+
+  const header = await run(`(() => { const L = window.__layout, h = L.q('[data-region="conversation-header"]').getBoundingClientRect();
+    const inside = (id) => { const b = L.box(document.getElementById(id)); return b && b.shown && b.y >= h.top - 1 && b.bottom <= h.bottom + 1 ? b : null; };
+    return { avatar: [L.name(document.getElementById('conversation-avatar')), document.getElementById('conversation-avatar').textContent, !!inside('conversation-avatar')],
+      name: [document.getElementById('conversation-name').textContent, !!inside('conversation-name')],
+      verified: [L.name(document.getElementById('conversation-verified')), !!inside('conversation-verified')],
+      timer: [document.getElementById('conversation-timer').textContent, !!inside('conversation-timer-line')],
+      call: [L.name(document.getElementById('conversation-call')), !!inside('conversation-call')],
+      search: [L.name(document.getElementById('conversation-search')), !!inside('conversation-search')] }; })()`, 'header scan');
+  report.measurements.header = header;
+  check('1280: the chat header exposes avatar, name, verified state, timer, call and search', JSON.stringify(header) === JSON.stringify({
+    avatar: ['Tenants Union', 'TU', true], name: ['Tenants Union', true], verified: ['Verified', true], timer: ['248 members · disappears after 4 weeks', true],
+    call: ['Join call · 12', true], search: ['Search in chat', true] }), header);
+  const places = (r) => r['conversation-header'].shown && r.pinned.shown && r.transcript.shown && r.composer.shown && r['conversation-header'].bottom <= r.pinned.y
+    && r.pinned.bottom <= r.transcript.y && r.transcript.bottom <= r.composer.y && near(r.composer.bottom, contentHeight, tolerance.edge)
+    && near(r.composer.bottom, r.conversation.bottom, tolerance.edge);
+  check('1280: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(wide), wide);
+
+  const labels = await run(`(() => { const L = window.__layout; document.getElementById('rail').dataset.stories = 'enabled';
+    const rail = [...document.querySelectorAll('#rail .rail-item')].map(L.name); document.getElementById('rail').dataset.stories = 'disabled';
+    return { rail, details: [L.name(document.getElementById('details-toggle')), L.name(document.getElementById('details-close'))],
+      controls: [...document.querySelectorAll('#rail button, #details button, #details-toggle')].filter((b) => !L.name(b)).length }; })()`, 'label scan');
+  check('rail controls carry accessible labels', JSON.stringify(labels.rail) === JSON.stringify(railLabels) && labels.controls === 0, labels);
+  check('details controls carry accessible labels', JSON.stringify(labels.details) === JSON.stringify(['Details', 'Close details']), labels);
+  const tokens = await run(`(() => { const probe = document.createElement('span'); document.body.append(probe);
+    const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+    const cs = (id) => getComputedStyle(document.getElementById(id));
+    const out = { chatsBg: [cs('rail-chats').backgroundColor, resolve('--color-accent-soft')], chatsInk: [cs('rail-chats').color, resolve('--color-accent')],
+      settingsInk: [cs('rail-settings').color, resolve('--color-muted')], toggleBg: [cs('details-toggle').backgroundColor, resolve('--color-surface')],
+      railLine: [cs('rail').borderRightColor, resolve('--color-raised')], rowsBg: [cs('details-rows').backgroundColor, resolve('--color-surface')] };
+    probe.remove(); return out; })()`, 'token scan');
+  report.measurements.tokens = tokens;
+  check('rail and details controls resolve to the shared tokens', Object.values(tokens).every(([got, want]) => got === want && want !== ''), tokens);
+  const stories = await run(`(() => { const L = window.__layout, rail = document.getElementById('rail'), el = document.getElementById('rail-stories');
+    const off = L.box(el); rail.dataset.stories = 'enabled'; const on = L.box(el); const label = L.name(el); rail.dataset.stories = 'disabled';
+    return { off, on, label, after: L.box(el) }; })()`, 'stories scan');
+  check('Stories is not rendered while disabled and renders with its label when enabled',
+    !stories.off.shown && stories.off.w === 0 && stories.on.shown && stories.on.w === 48 && stories.label === 'Stories' && !stories.after.shown, stories);
+  // The toggle starts from the host's OS mode, so the probe flips from whichever it is and back; the page background is
+  // the generated --color-bg of each mode (#0F1315 dark, #F7F8F4 light).
+  const bg = () => run('getComputedStyle(document.documentElement).backgroundColor', 'page background');
+  const themeLabel = () => run("document.getElementById('rail-theme').getAttribute('aria-label')", 'theme label');
+  const expected = { dark: 'rgb(15, 19, 21)', light: 'rgb(247, 248, 244)' };
+  const start = { label: await themeLabel(), bg: await bg() };
+  const startMode = start.label === 'Switch to light mode' ? 'dark' : 'light', other = startMode === 'dark' ? 'light' : 'dark';
+  await click('#rail-theme', `theme toggle (${other})`); await until(`document.documentElement.dataset.theme === '${other}'`, `${other} theme`);
+  const flipped = { label: await themeLabel(), bg: await bg() };
+  await click('#rail-theme', `theme toggle (${startMode})`); await until(`document.documentElement.dataset.theme === '${startMode}'`, `${startMode} theme`);
+  const back = { label: await themeLabel(), bg: await bg() };
+  check('the theme toggle switches the shared tokens to light and back', start.bg === expected[startMode] && flipped.bg === expected[other] && back.bg === start.bg
+    && flipped.label === (other === 'light' ? 'Switch to dark mode' : 'Switch to light mode') && back.label === start.label, { startMode, start, flipped, back });
+  await shot(1280);
+
+  // 800: the details slide-over.
+  await resize(widths[1]);
+  const over = await regions('800 open'); report.measurements['800'] = over;
+  check('800: open details overlay the conversation as a slide-over', over.details.shown && near(over.details.w, 300, tolerance.column)
+    && over.details.x < over.conversation.right && over.details.right > over.conversation.x && near(over.conversation.right, 800, tolerance.edge), over);
+  await shot(800);
+  await click('#details-close', 'close slide-over'); await until("document.getElementById('workspace').dataset.details === 'closed'", 'slide-over closed');
+  const shut = await regions('800 closed'); report.measurements['800-closed'] = shut;
+  check('800: opening and closing the slide-over never reflows the conversation', !shut.details.shown && JSON.stringify(shut.conversation) === JSON.stringify(over.conversation), { open: over.conversation, closed: shut.conversation });
+  check('800: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(shut), shut);
+
+  // 600: list and conversation stack.
+  await resize(widths[2]);
+  const stacked = await regions('600 conversation'); report.measurements['600'] = stacked;
+  const full = 600 - stacked.rail.w;
+  check('600: only the conversation shows, full width beside the rail', stacked.conversation.shown && !stacked.list.shown && near(stacked.conversation.w, full, tolerance.edge), stacked);
+  check('600: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(stacked), stacked);
+  await shot(600);
+  await click('#conversation-back', 'Back'); await until("document.getElementById('workspace').dataset.pane === 'list'", 'list pane');
+  await click('#chat-rows [role="option"]:nth-child(3)', 'open row 3'); await until("document.getElementById('workspace').dataset.pane === 'conversation'", 'row 3 open');
+  const opened = await run("document.getElementById('conversation-name').textContent", 'row 3 header');
+  await click('#conversation-back', 'Back from row 3'); await until("document.getElementById('workspace').dataset.pane === 'list'", 'list pane again');
+  const listed = await regions('600 list'); report.measurements['600-list'] = listed;
+  check('600: Back shows only the list, full width beside the rail', listed.list.shown && !listed.conversation.shown && near(listed.list.w, full, tolerance.edge), listed);
+  const kept = await run(`[...document.querySelectorAll('#chat-rows [role="option"]')].map((r) => r.getAttribute('aria-selected'))`, 'selection scan');
+  check('600: Back keeps the selected chat selected', JSON.stringify(kept) === JSON.stringify(['false', 'false', 'true', 'false', 'false', 'false', 'false']), kept);
+  await click('#chat-rows [role="option"][aria-selected="true"]', 're-enter'); await until("document.getElementById('workspace').dataset.pane === 'conversation'", 're-entered');
+  const again = await run("document.getElementById('conversation-name').textContent", 're-entered header');
+  check('600: re-entering shows the same conversation', opened === 'Note to Self' && again === opened, { opened, again });
+}
+
+async function main() {
+  await app.whenReady();
+  let code = 1;
+  try {
+    await mkdir(reportsDir, { recursive: true });
+    // The production preferences unchanged; backgroundThrottling (not a security preference) only keeps animation frames
+    // running if the probe window ends up behind another one, so the frame-checked waits cannot stall.
+    const win = new BrowserWindow({ width: widths[0], height: contentHeight, useContentSize: true, minWidth: 480, minHeight: 480, show: false,
+      webPreferences: { ...windowPreferences(), backgroundThrottling: false } });
+    const loaded = new Promise((resolve) => win.webContents.once('did-finish-load', resolve));
+    await win.loadFile(fileURLToPath(new URL('../../dist/renderer/index.html', import.meta.url)));
+    await within(loaded, 20000, 'entrypoint did-finish-load');
+    win.showInactive();
+    await probe(win);
+    report.sourceDigest = await layoutDigest();
+    report.result = report.checks.length > 0 && report.checks.every((c) => c.pass) ? 'pass' : 'fail';
+    code = report.result === 'pass' ? 0 : 1;
+  } catch (error) {
+    check('harness completed', false, String(error && error.message));
+  }
+  await writeFile(new URL(reportName(report.platform, report.arch), reportsDir), JSON.stringify(report, null, 2) + '\n');
+  for (const c of report.checks) process.stdout.write(`${c.pass ? 'ok  ' : 'FAIL'} ${c.name}\n`);
+  process.stdout.write(`layout ${report.result}: ${report.checks.filter((c) => c.pass).length}/${report.checks.length}\n`);
+  app.exit(code);
+}
+// Not a top-level await: the entry module must finish evaluating so Electron can emit 'ready'.
+main().catch((error) => { process.stderr.write(`layout probe crashed: ${error && error.message}\n`); app.exit(1); });
