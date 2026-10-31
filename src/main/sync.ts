@@ -27,7 +27,8 @@ import type { DeviceAuth } from './unlink.js';
  *   2. receive: every pushed envelope the delivery session persisted (the encrypted inbox is the durable source, so a
  *      restart resumes from it) of type `sync` is authorized BEFORE decryption: from the own aci only, never from this
  *      device; then libsignal decrypts it under the own-identity trust rule (a foreign identity is `identity`, tampered
- *      ciphertext `decrypt`, two distinct refusals). Only the primary's (device 1) snapshotChunk documents count.
+ *      ciphertext `decrypt`, two distinct refusals). Only the primary's (device 1) snapshotChunk documents count. A refusal
+ *      before decryption writes nothing (only the in-memory replay cursor moves), so a relay-pushed burst costs no store write.
  *   3. reassemble (docs/linked-initial-state.md): a chunk of a response already completed or superseded is ignored;
  *      responses are ordered by (timestamp, snapshotId), a newer one drops an older partial one and an older one is
  *      ignored; a chunk whose total differs or whose index repeats is ignored; a response completes exactly when indices
@@ -295,19 +296,26 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     const r = ready();
     if (!r || envelope.type !== 'sync') { gap = true; return; }
     const { ctx, store } = r;
-    if (readProgress(store).processed.includes(envelope.guid)) { if (!gap) handled = envelope.guid; return; }
+    // Read once per envelope: every progress write is a job on this serial queue, so nothing else changes it meanwhile.
+    const progress = readProgress(store);
+    if (progress.processed.includes(envelope.guid)) { if (!gap) handled = envelope.guid; return; }
     const spent: Pending[] = [];
     const finish = async (refusal: SyncRefusal | null, update?: (p: Progress) => Promise<void>) => {
       if (refusal) counts[refusal]++;
-      const progress = readProgress(store);
       if (update) await update(progress);
       progress.processed = [...progress.processed, envelope.guid].slice(-rememberedEnvelopes);
       if (!gap) { progress.cursor = envelope.guid; handled = envelope.guid; }
       await store.put(syncNamespace, syncProgressRecordId, progress);
       await discard(store, spent);
     };
-    // Authorized BEFORE anything is decrypted: only the own aci, never this device itself.
-    if (envelope.sourceAci !== ctx.aci || envelope.sourceDeviceId === null || envelope.sourceDeviceId === ctx.deviceId) return finish('foreign-sender');
+    // Authorized BEFORE anything is decrypted: only the own aci, never this device itself. Such a refusal changed no state, so it
+    // writes nothing (a relay-pushed burst costs no profile rewrite per envelope): only the in-memory cursor moves over it, and
+    // lands with the next progress write (or start()'s one cursor put); a replay before that refuses it again, still undecrypted.
+    if (envelope.sourceAci !== ctx.aci || envelope.sourceDeviceId === null || envelope.sourceDeviceId === ctx.deviceId) {
+      counts['foreign-sender']++;
+      if (!gap) handled = envelope.guid;
+      return;
+    }
     const sessions = ports.sessions(r);
     if (!sessions) { counts['session-failed']++; gap = true; return; }
     const opened = await sessions.open(envelope.sourceDeviceId, envelope.content);

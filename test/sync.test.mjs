@@ -381,7 +381,12 @@ test('AC2 bounded startup: past rememberedEnvelopes inbox sync envelopes, a rela
     const [proto] = await h.frames([vector.chunks[0]], { sourceAci: otherAci });
     const content = JSON.parse(proto).content;
     const fillers = Array.from({ length: rememberedEnvelopes + 80 }, () => syncFrame({ sourceAci: otherAci, content }));
-    for (let i = 0; i < fillers.length; i += 100) await h.deliver(fillers.slice(i, i + 100));
+    const before = h.puts.length, opened = h.opens.length;
+    for (let i = 0; i < fillers.length; i += 25) await h.deliver(fillers.slice(i, i + 25));
+    // A refusal before decryption changed nothing: the burst rewrites no profile record (the cursor lands with the next write).
+    assert.equal(h.puts.slice(before).filter((p) => p.ns === syncNamespace).length, 0, 'a foreign-aci burst costs no profile rewrite');
+    assert.equal(h.sync.refusals()['foreign-sender'], fillers.length, 'each foreign-aci envelope refused once');
+    assert.equal(h.opens.length, opened, 'none was decrypted');
     await h.deliver(await h.frames(vector.chunks));
     assert.deepEqual(appliedRows(h), vectorRows);
     assert.ok(h.mailbox.history().received.filter((e) => e.type === 'sync').length > rememberedEnvelopes, 'the inbox outgrew the guid window');
