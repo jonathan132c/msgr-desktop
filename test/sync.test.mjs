@@ -7,7 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readLinkedDevice } from '../dist/main/identity-adapter.js';
 import { linkNative, signalSessionsRecordId } from '../dist/main/link-native.js';
-import { createInitialSync, linkedStateRecordId, readApplied, rerequestAfterMs, syncNamespace } from '../dist/main/sync.js';
+import { createInitialSync, linkedStateRecordId, maxRerequestMs, maxUnansweredRequests, readApplied, rerequestAfterMs, syncNamespace,
+  syncProgressRecordId } from '../dist/main/sync.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { otherAci } from './fixtures/provisioning/phone.mjs';
 import { syncHarness } from './fixtures/sync/harness.mjs';
@@ -323,5 +324,51 @@ test('AC2 bounded: a missing own device whose bundle is not under the account id
     h.armed()[0].fn(); await h.settled('timer retry');
     assert.deepEqual(h.answers, [200, 409], 'still nothing sent and nothing more parked');
     assert.equal(h.sync.refusals()['foreign-identity'], 2);
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 bounded I/O: each chunk persists only itself plus a small progress record, never the chunks received so far', async () => {
+  const { h } = await requested();
+  try {
+    const chunks = chunkSnapshot(undefined, { size: 64 });
+    assert.ok(chunks.length >= 20, `a many-chunk response (${chunks.length})`);
+    const payloads = chunks.map((c) => JSON.parse(c).data);
+    const frames = await h.frames(chunks);
+    const sizes = [];
+    for (const f of frames.slice(0, -1)) {
+      const from = h.puts.length;
+      await h.deliver([f]);
+      const progress = h.puts.slice(from).filter((p) => p.ns === syncNamespace && p.id === syncProgressRecordId);
+      assert.equal(progress.length, 1, 'one progress put per chunk');
+      for (const data of payloads) assert.ok(!progress[0].json.includes(data), 'the progress record carries no chunk payload');
+      for (const p of h.puts.slice(from).filter((x) => x.ns !== 'protocol')) assert.ok(p.size <= 1024 + 64 * sizes.length, `put ${p.ns}/${p.id} stays small (${p.size} bytes)`);
+      sizes.push(progress[0].size);
+    }
+    // One processed guid (and one received bit) per chunk: the progress record grows by far less than a chunk's payload.
+    assert.ok((sizes.at(-1) - sizes[0]) / (sizes.length - 1) <= 64, `progress growth per chunk ${sizes.at(-1) - sizes[0]} over ${sizes.length - 1}`);
+    assert.equal(readApplied(h.store()), null, 'incomplete: nothing applied');
+    await h.deliver([frames.at(-1)]);
+    assert.deepEqual(appliedRows(h), vectorRows, 'the per-record chunks reassemble into the vector');
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 bounded retry: unanswered re-requests back off exponentially to a cap, stop after maxUnansweredRequests, and resume on a chunk', async () => {
+  const { h } = await requested();
+  try {
+    for (let i = 0; i < maxUnansweredRequests; i++) {
+      const armed = h.armed();
+      assert.equal(armed.length, 1, `re-request ${i + 1} armed`);
+      assert.equal(armed[0].ms, Math.min(rerequestAfterMs * 2 ** i, maxRerequestMs), `re-request ${i + 1} waits longer than the last`);
+      h.clock.now += armed[0].ms;
+      armed[0].fn(); await h.settled(`unanswered re-request ${i + 1}`);
+    }
+    assert.equal(h.sends().length, 1 + maxUnansweredRequests, 'one outbox entry per timer expiry, no more');
+    assert.deepEqual(h.armed(), [], 'past the cap nothing more is armed');
+    assert.ok(maxRerequestMs <= 3_600_000 && maxUnansweredRequests <= 16, 'a bounded number of unanswered requests');
+    // A chunk of a response proves the phone answers: the backoff resets and the timer resumes at the base delay.
+    const frames = await h.frames(chunkSnapshot(undefined, { size: 600 }));
+    await h.deliver([frames[0]]);
+    assert.equal(h.armed().length, 1); assert.equal(h.armed()[0].ms, rerequestAfterMs);
+    assert.equal(h.sends().length, 1 + maxUnansweredRequests, 'a chunk sends nothing');
   } finally { await h.cleanup(); }
 });

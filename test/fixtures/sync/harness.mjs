@@ -69,7 +69,14 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     const s = syncSessions(ready);
     return s && Object.freeze({ ...s, open: (deviceId, content) => { opens.push({ deviceId }); return s.open(deviceId, content); } });
   };
-  sync = createInitialSync({ context, store: () => store, sessions, fetchBundle: httpsKeyBundle(http),
+  // The put spy records the size of every value the coordinator persists (namespace, id, JSON length); it forwards to the real store.
+  const puts = [], spied = new WeakMap();
+  const observed = (s) => {
+    if (!spied.has(s)) spied.set(s, Object.freeze({ get: (ns, id) => s.get(ns, id),
+      put: (ns, id, value) => { puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); } }));
+    return spied.get(s);
+  };
+  sync = createInitialSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
     enqueue: (input) => session.enqueue(input), received: () => mailbox.history().received, now: () => clock.now,
     timer: (fn, ms) => { const t = { ms, cancelled: false, fired: false, fn: () => { t.fired = true; fn(); } }; timers.push(t); return () => { t.cancelled = true; }; } });
   const sink = session.attach({ send: (text) => { acks.push(text); return true; } });
@@ -90,7 +97,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     return docs;
   };
   const h = {
-    linked, ctx, phone: thePhone, session, mailbox, sync, requests, acks, timers, opens, answers, clock, settled, store: () => store,
+    linked, ctx, phone: thePhone, session, mailbox, sync, requests, acks, timers, opens, answers, puts, clock, settled, store: () => store,
     /** The server's live own devices besides this computer (mutable: a test links or relinks a device mid-run). */
     live, ownDevice,
     /** The PUT /v1/messages bodies this computer sent, parsed. */
