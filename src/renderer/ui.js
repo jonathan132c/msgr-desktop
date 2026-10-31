@@ -5,10 +5,12 @@
 //                          (rail + the existing settings sections); the workspace is entered once this computer is
 //                          linked, read from the MSGR-12.7-DESKTOP Conversations region becoming visible (sync.js shows
 //                          it for requesting/receiving/applied). The view is sticky: an unlink resets every window.
-//   #workspace[data-pane]  "list" | "conversation": below 640 px only one of them shows; Back returns to the list and
-//                          keeps the selected row (aria-selected) so re-entering shows the same conversation.
+//   #workspace[data-pane]  "list" | "conversation": below 640 px only one of them shows; opening a chat moves focus to
+//                          Back (the focused row is hidden), Back returns to the list, closes an open details slide-over
+//                          and keeps the selected row (aria-selected) so re-entering shows the same conversation.
 //   #workspace[data-details] "open" | "closed": a column at >= 900 px, a slide-over below (open by default only where it
-//                          is a column, so it never starts out covering the conversation).
+//                          is a column, re-applied on every resize across 900 px, so it never starts out covering the
+//                          conversation).
 //   html[data-theme]       the rail theme toggle ("light" | "dark"), defaulting to the OS mode; not persisted.
 // The linked-state regions (idle banner, Conversations, Messages, linked footer) are moved into the chat list while the
 // workspace shows and put back exactly where they were otherwise, so their scripts keep working unchanged. Selecting a
@@ -27,13 +29,15 @@
     composer: by('composer-field'), details: by('details-title') };
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 
-  // Details column / slide-over.
+  // Details column / slide-over: the default follows the 900 px breakpoint on load and on every crossing of it.
+  const column = window.matchMedia('(min-width: 900px)'), stacked = window.matchMedia('(max-width: 639.98px)');
   const setDetails = (open) => { workspace.dataset.details = open ? 'open' : 'closed'; toggle.setAttribute('aria-expanded', String(open)); };
-  setDetails(window.matchMedia('(min-width: 900px)').matches);
+  setDetails(column.matches);
+  column.addEventListener('change', () => setDetails(column.matches));
   toggle.addEventListener('click', () => setDetails(workspace.dataset.details !== 'open'));
   close.addEventListener('click', () => setDetails(false));
 
-  // Selection: one selected row; Back only changes the pane, so the selection survives it.
+  // Selection: one selected row; Back changes the pane (and closes a slide-over) but never the selection, so it survives.
   const tints = ['orange', 'green', 'blue', 'purple'];
   let selected = null;
   const open = (row) => {
@@ -49,12 +53,16 @@
     write(head.composer, `Message ${title}`); head.composer.setAttribute('aria-label', `Message ${title}`);
     write(head.details, d.kind === 'group' ? 'Group details' : 'Details');
     workspace.dataset.selected = 'true'; workspace.dataset.pane = 'conversation';
+    if (stacked.matches) back.focus();
   };
   rows.addEventListener('click', (event) => {
     const row = event.target.closest('[role="option"]');
     if (row !== null && row.parentNode === rows) open(row);
   });
-  back.addEventListener('click', () => { workspace.dataset.pane = 'list'; if (selected !== null) selected.focus(); });
+  back.addEventListener('click', () => {
+    workspace.dataset.pane = 'list'; if (!column.matches) setDetails(false);
+    if (selected !== null) selected.focus();
+  });
 
   // Theme toggle over the generated tokens.css html[data-theme] override.
   const light = window.matchMedia('(prefers-color-scheme: light)');

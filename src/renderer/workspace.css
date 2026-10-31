@@ -10,15 +10,16 @@
   --ws-rail-width: 72px;                 /* reference rail: flex 0 0 72px */
   --ws-list-width: 320px;                /* story: about 320 px chat list */
   --ws-details-width: 300px;             /* reference details: flex 1 1 300px */
-  --ws-rail-item: 48px;                  /* reference rail buttons */
+  --ws-rail-item: var(--size-control-lg); /* reference rail buttons (48 px) */
   --ws-profile: 40px;                    /* reference profile avatar */
+  --ws-profile-text: 14px;               /* reference profile initials */
   --ws-profile-radius: 13px;
   --ws-control-radius: 15px;             /* reference 44 px buttons */
   --ws-kbd-radius: 6px;
   --ws-tail-radius: 6px;                 /* reference bubble tail corner */
-  --ws-chip-radius: 18px;                /* = --radius-4 */
+  --ws-chip-radius: var(--radius-4);     /* reference chips (18 px) */
   --ws-row-min: 64px;                    /* reference chat row */
-  --ws-avatar-sm: 36px;                  /* reference transcript avatar */
+  --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */
   --ws-gap: 10px;
   --ws-gap-xs: 2px;
   --ws-title-size: 28px;
@@ -60,8 +61,11 @@ body[data-view="settings"] .link-layout { display: none; }
 .rail-item:disabled { cursor: default; }
 .rail[data-stories="disabled"] .rail-stories { display: none; }
 .rail-theme { margin-top: auto; }
+/* The reference's centered initials square. The initials themselves are a named gap: no capability carries the user's
+   profile name yet, so the square stays empty until the profile ticket supplies them (never invented here). */
 .rail-profile { width: var(--ws-profile); height: var(--ws-profile); border-radius: var(--ws-profile-radius);
-  background: var(--color-tint-green); color: var(--color-accent); }
+  background: var(--color-tint-green); color: var(--color-accent); display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: var(--ws-profile-text); cursor: default; }
 .icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 /* As the reference: the sun (switch to light) while dark, the moon (switch to dark) while light. */
 .theme-moon { display: none; }
@@ -130,8 +134,12 @@ body[data-view="settings"] .link-layout { display: none; }
 .tint-blue { background: var(--color-tint-blue); color: var(--color-ink-blue); }
 .tint-purple { background: var(--color-tint-purple); color: var(--color-ink-purple); }
 
-/* Conversation: header, pinned banner, transcript and the bottom-anchored composer. Nothing shows until a chat is open. */
-.workspace:not([data-selected]) .conversation > * { display: none; }
+/* Conversation: header, pinned banner, transcript and the bottom-anchored composer. Until a chat is open only the
+   "Select a chat" prompt shows, and the details (which have nothing to describe and no reachable toggle) are not rendered. */
+.workspace:not([data-selected]) .conversation > :not(.conversation-empty) { display: none; }
+.workspace:not([data-selected]) .details { display: none; }
+.workspace[data-selected] .conversation-empty { display: none; }
+.conversation-empty { margin: auto; color: var(--color-muted); }
 .conversation-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6);
   border-bottom: var(--ws-line) solid var(--color-raised); }
 .conversation-title { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: var(--ws-line); }

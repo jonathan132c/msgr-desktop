@@ -45,6 +45,8 @@ for (const { name, report } of reports) {
     const conv = report.measurements['600'], list = report.measurements['600-list'];
     assert.ok(conv.conversation.shown && !conv.list.shown && near(conv.conversation.w, 600 - conv.rail.w, tolerance.edge));
     assert.ok(list.list.shown && !list.conversation.shown && near(list.list.w, 600 - list.rail.w, tolerance.edge));
+    const uncovered = report.measurements['600-back-details'];
+    assert.ok(uncovered.list.shown && !uncovered.details.shown && !uncovered.conversation.shown, 'Back with the details open leaves no slide-over over the list');
   });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));

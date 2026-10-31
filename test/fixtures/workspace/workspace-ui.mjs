@@ -2,12 +2,12 @@
 // context over a minimal DOM shaped like src/renderer/index.html: the rail, the workspace regions and slots, and the link
 // page's linked-state regions in their real order. It models only what ui.js touches (getElementById, dataset,
 // attributes, hidden, textContent, className, appendChild/insertBefore/nextSibling, closest('[role="option"]'), focus,
-// bubbling click, createComment, matchMedia and a MutationObserver over `hidden`). ui.js is synchronous, so every effect
+// bubbling click, createComment, matchMedia with `change` listeners and a MutationObserver over `hidden`). ui.js is synchronous, so every effect
 // is observable as soon as the triggering call returns; nothing waits on time.
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-export async function loadWorkspaceUi({ wide = true, osLight = false } = {}) {
+export async function loadWorkspaceUi({ wide = true, stacked = false, osLight = false } = {}) {
   const source = await readFile(new URL('../../../src/renderer/ui.js', import.meta.url), 'utf8');
   const byId = new Map(); const observers = []; let focused = null;
   const element = (tag, id = null, attrs = {}) => {
@@ -49,8 +49,13 @@ export async function loadWorkspaceUi({ wide = true, osLight = false } = {}) {
   for (const id of ['idle-banner', 'delivery', 'sync', 'idle-footer']) byId.get(id)._hidden = true;
   tree(body, tree(element('div'), rail, workspace, page));
 
-  const media = { '(min-width: 900px)': wide, '(prefers-color-scheme: light)': osLight };
-  const window = { matchMedia: (q) => ({ matches: media[q] ?? false, addEventListener() {} }) };
+  // Controlled media queries: setMedia() changes one and fires its `change` listeners synchronously, as a window resize
+  // across the breakpoint does.
+  const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': osLight };
+  const mediaListeners = {};
+  const window = { matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
+    addEventListener(type, fn) { if (type === 'change') (mediaListeners[q] ??= []).push(fn); } }) };
+  const setMedia = (q, value) => { media[q] = value; for (const fn of mediaListeners[q] ?? []) fn({ matches: value, media: q }); };
   class MutationObserver { constructor(fn) { this.fn = fn; }
     observe(target, options) { observers.push({ target, filter: options.attributeFilter ?? [], fn: this.fn }); } }
   const document = { body, documentElement: html, getElementById: (id) => byId.get(id) ?? null, createComment: (text) => element('#comment', null, { text }) };
@@ -60,5 +65,5 @@ export async function loadWorkspaceUi({ wide = true, osLight = false } = {}) {
   const addRow = (data) => { const row = element('button', null, { role: 'option', 'aria-selected': 'false' });
     Object.assign(row.dataset, data); const label = element('span'); row.appendChild(label); byId.get('chat-rows').appendChild(row); return { row, label }; };
   const order = (node) => node.children.map((c) => c.id ?? (c.attrs.text ? `<!--${c.attrs.text}-->` : c.tagName));
-  return { by: (id) => byId.get(id), body, html, workspace, page, list, addRow, order, focused: () => focused };
+  return { by: (id) => byId.get(id), body, html, workspace, page, list, addRow, order, setMedia, focused: () => focused };
 }

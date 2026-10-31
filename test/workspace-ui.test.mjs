@@ -93,6 +93,42 @@ test('the details toggle collapses and restores the details; the slide-over clos
   ui.by('details-close').click();
   assert.equal(ui.workspace.dataset.details, 'closed');
 });
+test('below 640 px, Back closes an open details slide-over, so it never covers the returned list', async () => {
+  const ui = await loadWorkspaceUi({ wide: false, stacked: true });
+  const { row } = ui.addRow(tenants);
+  row.click(); ui.by('details-toggle').click();
+  assert.equal(ui.workspace.dataset.details, 'open');
+  ui.by('conversation-back').click();
+  assert.equal(ui.workspace.dataset.pane, 'list'); assert.equal(ui.workspace.dataset.details, 'closed');
+  assert.equal(ui.by('details-toggle').getAttribute('aria-expanded'), 'false');
+  assert.equal(row.getAttribute('aria-selected'), 'true', 'the selection still survives Back');
+});
+test('the details default follows a resize across 900 px: closed when they would become a slide-over, open when they become a column', async () => {
+  const ui = await loadWorkspaceUi({ wide: true });
+  ui.setMedia('(min-width: 900px)', false);
+  assert.equal(ui.workspace.dataset.details, 'closed'); assert.equal(ui.by('details-toggle').getAttribute('aria-expanded'), 'false');
+  ui.setMedia('(min-width: 900px)', true);
+  assert.equal(ui.workspace.dataset.details, 'open'); assert.equal(ui.by('details-toggle').getAttribute('aria-expanded'), 'true');
+  const narrow = await loadWorkspaceUi({ wide: false });
+  narrow.setMedia('(min-width: 900px)', true);
+  assert.equal(narrow.workspace.dataset.details, 'open', 'a window that started narrow gets the column once widened');
+});
+test('below 640 px, opening a chat moves focus into the conversation (Back), since the focused row is hidden', async () => {
+  const ui = await loadWorkspaceUi({ wide: false, stacked: true });
+  const { row } = ui.addRow(tenants);
+  row.click();
+  assert.equal(ui.focused(), ui.by('conversation-back'));
+  const wide = await loadWorkspaceUi({ wide: true });
+  const other = wide.addRow(tenants).row; other.focus(); other.click();
+  assert.equal(wide.focused(), other, 'side by side the row stays visible, so focus stays on it');
+});
+test('before a chat is selected the details are not rendered and the conversation shows a prompt instead of a blank area', async () => {
+  const css = await read('src/renderer/workspace.css'); const html = await read('src/renderer/index.html');
+  assert.match(css, /\.workspace:not\(\[data-selected\]\) \.details \{ display: none; \}/);
+  assert.match(css, /\.workspace:not\(\[data-selected\]\) \.conversation > :not\(\.conversation-empty\) \{ display: none; \}/);
+  assert.match(css, /\.workspace\[data-selected\] \.conversation-empty \{ display: none; \}/);
+  assert.match(html, /<p class="conversation-empty"[^>]*>Select a chat<\/p>/);
+});
 test('the theme toggle starts from the OS mode, then switches html[data-theme] and its own label', async () => {
   const dark = await loadWorkspaceUi({ osLight: false });
   assert.equal(dark.by('rail-theme').getAttribute('aria-label'), 'Switch to light mode'); assert.equal(dark.html.dataset.theme, undefined);
@@ -118,6 +154,10 @@ test('the rail carries Chats, Calls, conditional Stories, the theme toggle, Sett
     [['rail-chats', 'Chats'], ['rail-calls', 'Calls'], ['rail-stories', 'Stories'], ['rail-theme', 'Switch to light mode'], ['rail-settings', 'Settings'], ['rail-profile', 'Your profile']]);
   const css = await read('src/renderer/workspace.css');
   assert.match(css, /\.rail\[data-stories="disabled"\] \.rail-stories \{ display: none; \}/, 'disabled Stories is not rendered');
+  // The profile lays out the design's centered initials (600, 14 px); until a profile source exists it is a named gap.
+  assert.match(css, /\.rail-profile \{[^}]*display: flex;[^}]*align-items: center;[^}]*justify-content: center;[^}]*font-weight: 600;[^}]*font-size: var\(--ws-profile-text\);/);
+  assert.match(css, /--ws-profile-text: 14px;/);
+  assert.match(html, /<!-- Named gap \(MSGR-13\.1-DESKTOP\): the profile initials[^>]*-->\n<span id="rail-profile"/);
 });
 test('the conversation header exposes avatar, name, verified state, timer, call, search and the details toggle; details controls are labelled', async () => {
   const html = await read('src/renderer/index.html');
@@ -147,6 +187,9 @@ test('workspace.css is the workspace theme file: every color and font is a token
   for (const [, name] of css.matchAll(/(?:background|color|border(?:-[a-z]+)?): ([^;]*)/g)) assert.doesNotMatch(name, /#|rgb/);
   assert.match(css, /--ws-rail-width: 72px;/); assert.match(css, /--ws-list-width: 320px;/); assert.match(css, /--ws-details-width: 300px;/);
   assert.match(css, /@media \(max-width: 899\.98px\)/); assert.match(css, /@media \(max-width: 639\.98px\)/);
+  // A named value equal to a shared token is that token, never a copied literal that would drift from it.
+  assert.match(css, /--ws-rail-item: var\(--size-control-lg\);/); assert.match(css, /--ws-chip-radius: var\(--radius-4\);/);
+  assert.match(css, /--ws-avatar-sm: var\(--size-control-sm\);/);
   const html = await read('src/renderer/index.html');
   assert.ok(html.indexOf('href="./link.css"') < html.indexOf('href="./workspace.css"'), 'the workspace theme loads after the shared files');
 });

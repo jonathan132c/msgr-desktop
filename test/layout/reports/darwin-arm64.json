@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "ac65aaeff45de4ef5834a35926aecc35cf591dbe78e9586370bef63a01c19349",
-  "startedAt": "2026-10-31T15:08:56.199Z",
+  "sourceDigest": "91797c2d69903f82eb05e7d055f8c95bc61f379e8157b5a46b41fd12f5e583f3",
+  "startedAt": "2026-10-31T16:19:20.817Z",
   "result": "pass",
   "checks": [
     {
@@ -628,6 +628,84 @@
       }
     },
     {
+      "name": "800: crossing below 900 px closes the details by default",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 800,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 125,
+          "right": 800,
+          "bottom": 125,
+          "shown": true
+        },
+        "pinned": {
+          "x": 416,
+          "y": 137,
+          "w": 360,
+          "h": 44,
+          "right": 776,
+          "bottom": 181,
+          "shown": true
+        },
+        "transcript": {
+          "x": 392,
+          "y": 181,
+          "w": 408,
+          "h": 539,
+          "right": 800,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 392,
+          "y": 720,
+          "w": 408,
+          "h": 80,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
       "name": "800: open details overlay the conversation as a slide-over",
       "pass": true,
       "observed": {
@@ -961,6 +1039,91 @@
           "bottom": 800,
           "shown": true
         }
+      }
+    },
+    {
+      "name": "600: Back with the details open returns to the list uncovered",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 528,
+          "h": 800,
+          "right": 600,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "pinned": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "transcript": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        }
+      }
+    },
+    {
+      "name": "600: opening a chat moves focus into the conversation (Back)",
+      "pass": true,
+      "observed": {
+        "focus": "conversation-back"
       }
     },
     {
@@ -1413,6 +1576,80 @@
         "rgb(23, 28, 31)"
       ]
     },
+    "800-crossed": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation": {
+        "x": 392,
+        "y": 0,
+        "w": 408,
+        "h": 800,
+        "right": 800,
+        "bottom": 800,
+        "shown": true
+      },
+      "details": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation-header": {
+        "x": 392,
+        "y": 0,
+        "w": 408,
+        "h": 125,
+        "right": 800,
+        "bottom": 125,
+        "shown": true
+      },
+      "pinned": {
+        "x": 416,
+        "y": 137,
+        "w": 360,
+        "h": 44,
+        "right": 776,
+        "bottom": 181,
+        "shown": true
+      },
+      "transcript": {
+        "x": 392,
+        "y": 181,
+        "w": 408,
+        "h": 539,
+        "right": 800,
+        "bottom": 720,
+        "shown": true
+      },
+      "composer": {
+        "x": 392,
+        "y": 720,
+        "w": 408,
+        "h": 80,
+        "right": 800,
+        "bottom": 800,
+        "shown": true
+      }
+    },
     "800-closed": {
       "rail": {
         "x": 0,
@@ -1485,6 +1722,80 @@
         "right": 800,
         "bottom": 800,
         "shown": true
+      }
+    },
+    "600-back-details": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 528,
+        "h": 800,
+        "right": 600,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "details": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation-header": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "pinned": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "transcript": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "composer": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
       }
     },
     "600-list": {

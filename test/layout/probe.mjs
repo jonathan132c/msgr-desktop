@@ -153,8 +153,14 @@ async function probe(win) {
     && flipped.label === (other === 'light' ? 'Switch to dark mode' : 'Switch to light mode') && back.label === start.label, { startMode, start, flipped, back });
   await shot(1280);
 
-  // 800: the details slide-over.
+  // 800: the details slide-over. Crossing below 900 px re-applies the default (closed), so it never starts out covering.
   await resize(widths[1]);
+  await until("document.getElementById('workspace').dataset.details === 'closed'", 'details default after crossing 900 px');
+  const crossed = await regions('800 after resize'); report.measurements['800-crossed'] = crossed;
+  check('800: crossing below 900 px closes the details by default', !crossed.details.shown
+    && (await run("document.getElementById('details-toggle').getAttribute('aria-expanded')", 'toggle state')) === 'false', crossed);
+  await click('#details-toggle', 'details toggle (open slide-over)');
+  await until("document.getElementById('workspace').dataset.details === 'open'", 'slide-over open');
   const over = await regions('800 open'); report.measurements['800'] = over;
   check('800: open details overlay the conversation as a slide-over', over.details.shown && near(over.details.w, 300, tolerance.column)
     && over.details.x < over.conversation.right && over.details.right > over.conversation.x && near(over.conversation.right, 800, tolerance.edge), over);
@@ -171,8 +177,15 @@ async function probe(win) {
   check('600: only the conversation shows, full width beside the rail', stacked.conversation.shown && !stacked.list.shown && near(stacked.conversation.w, full, tolerance.edge), stacked);
   check('600: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(stacked), stacked);
   await shot(600);
-  await click('#conversation-back', 'Back'); await until("document.getElementById('workspace').dataset.pane === 'list'", 'list pane');
+  // Back with the details slide-over open: the list returns uncovered.
+  await click('#details-toggle', 'details toggle (600)'); await until("document.getElementById('workspace').dataset.details === 'open'", 'slide-over open at 600');
+  await click('#conversation-back', 'Back with details open'); await until("document.getElementById('workspace').dataset.pane === 'list'", 'list pane');
+  const uncovered = await regions('600 Back with details open'); report.measurements['600-back-details'] = uncovered;
+  check('600: Back with the details open returns to the list uncovered', uncovered.list.shown && !uncovered.details.shown && !uncovered.conversation.shown
+    && near(uncovered.list.w, full, tolerance.edge), uncovered);
   await click('#chat-rows [role="option"]:nth-child(3)', 'open row 3'); await until("document.getElementById('workspace').dataset.pane === 'conversation'", 'row 3 open');
+  const focus = await run('document.activeElement && document.activeElement.id', 'focus after opening');
+  check('600: opening a chat moves focus into the conversation (Back)', focus === 'conversation-back', { focus });
   const opened = await run("document.getElementById('conversation-name').textContent", 'row 3 header');
   await click('#conversation-back', 'Back from row 3'); await until("document.getElementById('workspace').dataset.pane === 'list'", 'list pane again');
   const listed = await regions('600 list'); report.measurements['600-list'] = listed;
