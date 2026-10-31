@@ -7,12 +7,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readLinkedDevice } from '../dist/main/identity-adapter.js';
 import { linkNative, signalSessionsRecordId } from '../dist/main/link-native.js';
-import { createInitialSync, linkedStateRecordId, maxRerequestMs, maxUnansweredRequests, readApplied, rerequestAfterMs, syncNamespace,
-  syncProgressRecordId } from '../dist/main/sync.js';
+import { createInitialSync, linkedStateRecordId, maxRerequestMs, maxUnansweredRequests, readApplied, rememberedEnvelopes, rerequestAfterMs,
+  syncNamespace, syncProgressRecordId } from '../dist/main/sync.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { otherAci } from './fixtures/provisioning/phone.mjs';
 import { syncHarness } from './fixtures/sync/harness.mjs';
-import { chunkSnapshot, plaintextMarkers, signalDevice, vector } from './fixtures/sync/phone.mjs';
+import { chunkSnapshot, plaintextMarkers, signalDevice, syncFrame, vector } from './fixtures/sync/phone.mjs';
 import { freshStore } from './fixtures/provisioning/flow.mjs';
 
 const expected = JSON.parse(vector.snapshot);
@@ -371,4 +371,28 @@ test('AC2 bounded retry: unanswered re-requests back off exponentially to a cap,
     assert.equal(h.armed().length, 1); assert.equal(h.armed()[0].ms, rerequestAfterMs);
     assert.equal(h.sends().length, 1 + maxUnansweredRequests, 'a chunk sends nothing');
   } finally { await h.cleanup(); }
+});
+
+test('AC2 bounded startup: past rememberedEnvelopes inbox sync envelopes, a relaunch replays from the cursor and re-processes none', async () => {
+  const { h } = await requested();
+  const restarted = [];
+  try {
+    // More foreign-aci `sync` envelopes than the guid window holds (the relay can push them), then the phone's snapshot.
+    const [proto] = await h.frames([vector.chunks[0]], { sourceAci: otherAci });
+    const content = JSON.parse(proto).content;
+    const fillers = Array.from({ length: rememberedEnvelopes + 80 }, () => syncFrame({ sourceAci: otherAci, content }));
+    for (let i = 0; i < fillers.length; i += 100) await h.deliver(fillers.slice(i, i + 100));
+    await h.deliver(await h.frames(vector.chunks));
+    assert.deepEqual(appliedRows(h), vectorRows);
+    assert.ok(h.mailbox.history().received.filter((e) => e.type === 'sync').length > rememberedEnvelopes, 'the inbox outgrew the guid window');
+    let current = h;
+    for (const launch of [1, 2]) {
+      current = await current.restart(); restarted.push(current);
+      await current.sync.start(); await current.settled(`relaunch ${launch}: inbox replayed`);
+      assert.equal(current.puts.filter((p) => p.ns === syncNamespace).length, 0, `relaunch ${launch}: nothing re-processed, no profile rewrite`);
+      assert.deepEqual(Object.values(current.sync.refusals()).reduce((a, b) => a + b, 0), 0, `relaunch ${launch}: no refusal counted again`);
+      assert.equal(current.opens.length, 0, `relaunch ${launch}: no decryption attempted`);
+      assert.deepEqual(appliedRows(current), vectorRows);
+    }
+  } finally { if (restarted.length) await restarted.at(-1).cleanup(); else await h.cleanup(); }
 });

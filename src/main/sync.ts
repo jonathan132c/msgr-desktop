@@ -73,9 +73,10 @@ type Key = Readonly<{ timestamp: number; snapshotId: string }>;
 /** received: one '0'/'1' per index (the chunk bytes live in their own inbox records, never here). */
 type Pending = { timestamp: number; snapshotId: string; total: number; received: string };
 /** devices: the other own devices a request addresses (always holds the phone); refresh: devices whose session must be re-installed;
- * unanswered: timer expiries since the last accepted chunk (the backoff exponent). */
+ * unanswered: timer expiries since the last accepted chunk (the backoff exponent); cursor: the guid of the last inbox envelope
+ * handled with every earlier one handled too, so start() replays only what follows it (`processed` alone is a bounded window). */
 type Progress = { format: typeof syncProgressFormat; processed: string[]; pending: Pending | null; done: string[]; latest: Key | null; requests: number;
-  unanswered: number; devices: number[]; refresh: number[] };
+  unanswered: number; devices: number[]; refresh: number[]; cursor: string | null };
 export type AppliedState = Readonly<{ format: typeof linkedStateFormat; applied: Key; contacts: readonly SyncedContact[]; groups: readonly SyncedGroup[];
   conversations: readonly SyncedConversation[]; settings: SyncedSettings }>;
 type SyncNamespace = 'protocol' | 'profile' | typeof chunkNamespace;
@@ -129,7 +130,7 @@ const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a 
 function readProgress(store: SyncStore): Progress {
   const v = store.get(syncNamespace, syncProgressRecordId);
   if (v === undefined) return { format: syncProgressFormat, processed: [], pending: null, done: [], latest: null, requests: 0, unanswered: 0,
-    devices: [primaryDeviceId], refresh: [] };
+    devices: [primaryDeviceId], refresh: [], cursor: null };
   const p: unknown = isObject(v) ? v.pending : undefined;
   const pending = isObject(p) ? p : null;
   const received: unknown = pending?.received;
@@ -139,8 +140,10 @@ function readProgress(store: SyncStore): Progress {
   if (!isObject(v) || v.format !== syncProgressFormat || !Array.isArray(v.processed) || !v.processed.every((g) => typeof g === 'string') || !pendingOk
     || !Array.isArray(v.done) || !(v.latest === null || validKey(v.latest)) || !Number.isSafeInteger(v.requests)
     || !Number.isSafeInteger(v.unanswered) || (v.unanswered as number) < 0
-    || !deviceSet(v.devices) || !v.devices.includes(primaryDeviceId) || !deviceSet(v.refresh)) throw unreadable();
-  return structuredClone(v) as unknown as Progress;
+    || !deviceSet(v.devices) || !v.devices.includes(primaryDeviceId) || !deviceSet(v.refresh)
+    || !(v.cursor === undefined || v.cursor === null || typeof v.cursor === 'string')) throw unreadable();
+  // A record written before the cursor existed replays from the start once (the guid window still dedups it).
+  return { ...structuredClone(v), cursor: v.cursor ?? null } as unknown as Progress;
 }
 /** The applied record, re-validated as a closed document on every read (fail closed: unreadable, never partial). */
 export function readApplied(store: Pick<SyncStore, 'get'>): AppliedState | null {
@@ -282,24 +285,31 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     spent.push(p);
     return Boolean(state);
   }
+  /**
+   * The replay cursor may advance only while every earlier inbox envelope was handled: `gap` is set until start()'s replay begins
+   * and by any envelope left unfinished (not ready, session-failed), which a later start() must retry. `handled` is the newest
+   * guid handled with no gap before it.
+   */
+  let gap = true, handled: string | null = null;
   async function process(envelope: DeliveredEnvelope): Promise<void> {
     const r = ready();
-    if (!r || envelope.type !== 'sync') return;
+    if (!r || envelope.type !== 'sync') { gap = true; return; }
     const { ctx, store } = r;
-    if (readProgress(store).processed.includes(envelope.guid)) return;
+    if (readProgress(store).processed.includes(envelope.guid)) { if (!gap) handled = envelope.guid; return; }
     const spent: Pending[] = [];
     const finish = async (refusal: SyncRefusal | null, update?: (p: Progress) => Promise<void>) => {
       if (refusal) counts[refusal]++;
       const progress = readProgress(store);
       if (update) await update(progress);
       progress.processed = [...progress.processed, envelope.guid].slice(-rememberedEnvelopes);
+      if (!gap) { progress.cursor = envelope.guid; handled = envelope.guid; }
       await store.put(syncNamespace, syncProgressRecordId, progress);
       await discard(store, spent);
     };
     // Authorized BEFORE anything is decrypted: only the own aci, never this device itself.
     if (envelope.sourceAci !== ctx.aci || envelope.sourceDeviceId === null || envelope.sourceDeviceId === ctx.deviceId) return finish('foreign-sender');
     const sessions = ports.sessions(r);
-    if (!sessions) { counts['session-failed']++; return; }
+    if (!sessions) { counts['session-failed']++; gap = true; return; }
     const opened = await sessions.open(envelope.sourceDeviceId, envelope.content);
     if (!opened.ok) return finish(opened.reason);
     const doc = decodeSyncDocument(opened.plaintext);
@@ -333,11 +343,21 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     start: () => serial(async () => {
       const r = ready();
       if (!r) return;
-      // A complete response whose apply was interrupted is finished first; then the inbox is replayed in arrival order.
+      // A complete response whose apply was interrupted is finished first; then the inbox is replayed in arrival order from
+      // the cursor, so a launch never re-processes what an earlier one finished (however far the inbox outgrew `processed`).
       const progress = readProgress(r.store), spent: Pending[] = [];
       await complete(r.store, progress, spent);
       if (spent.length > 0) { await r.store.put(syncNamespace, syncProgressRecordId, progress); await discard(r.store, spent); }
-      for (const envelope of ports.received()) { if (envelope.type === 'sync') await process(envelope); }
+      const all = ports.received(), cursor = progress.cursor;
+      gap = false; handled = cursor;
+      for (const envelope of all.slice(cursor ? all.findIndex((e) => e.guid === cursor) + 1 : 0)) {
+        if (envelope.type === 'sync') await process(envelope);
+      }
+      // A replay that ended on already-processed envelopes moves the cursor over them once (no put when it is current).
+      if (handled !== null && handled !== cursor) {
+        const latest = readProgress(r.store);
+        if (latest.cursor !== handled) await r.store.put(syncNamespace, syncProgressRecordId, { ...latest, cursor: handled });
+      }
       if (!applied(r.store)) await request();
     }),
     received: (envelope: DeliveredEnvelope) => { if (envelope.type === 'sync') void serial(() => process(envelope)); },
