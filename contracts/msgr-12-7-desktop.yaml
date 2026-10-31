@@ -1,51 +1,38 @@
-# Blackboard contract record for MSGR-12.7-DESKTOP (proposed copy; the lane gates and publishes it to the MSGR board).
-#
-# Assignments: no exposed handoff; this ticket CONSUMES one published contract.
-#   - msgr-linked-initial-state-v1 (producer MSGR-7.4-IOS, msgr-ios docs/linked-initial-state.md, schema
-#     contracts/schemas/linked-initial-state-v1.json): the production decoder is src/main/sync-codec.ts
-#     (decodeSyncDocument for the snapshotRequest/snapshotChunk/filler transport documents, decodeLinkedState for the
-#     closed snapshot document, encodeRequest for the one document this computer sends). The field list, serialized
-#     names, optional (omitted, never null) members and exact enum spellings below are re-carried UNCHANGED from the
-#     published producer record and equal the exported decoder constants linkedStateWire / linkedStateOptional /
-#     linkedStateNullable / linkedStateEnums, which test/sync-contract.test.mjs pins against this file and against the
-#     retained producer bytes test/fixtures/sync/ios-vector.json (MSGR-7.4-IOS Tests/Fixtures/linked-initial-state-vector.json,
-#     copied verbatim; its sha256 is pinned by that test). No field is nullable.
-#   - The linked-device context (msgr-linked-device-context-v1, MSGR-12.6-DESKTOP) and the delivery outbox/inbox
-#     (MSGR-12.12-DESKTOP) are read in-process through identity-adapter.ts and delivery.ts; they are not handoffs assigned
-#     to this ticket, so they are not declared here.
-#
-# What the `mock` checker proves: field names and wire name/nullable/optional/enum facts only. The closed schema (unknown
-# property / null-for-omitted refusal), nesting, base64 byte lengths, the 160-byte padding, chunk bounds (1..32768 bytes,
-# total 1..1024), reassembly order/completion/replay, the own-aci + own-identity authorization, Signal decryption and
-# the keyed merge are proven by production-path tests instead: test/sync-contract.test.mjs (codec vs the retained
-# producer vector and the schema's closed cases), test/sync.test.mjs (real libsignal sessions on both ends, encrypted
-# store, delivery session) and test/sync-capability.test.mjs (the renderer view). A spec.path under mock does not
-# execute the schema.
 key: MSGR-12.7-DESKTOP
-
 initialSync:
   coordinator: src/main/sync.ts
   codec: src/main/sync-codec.ts
   sessions: src/main/link-native.ts (ownDeviceSessions)
   ports: src/main/sync-ports.ts
   process: main
-  transport: own-aci `sync` envelopes through the MSGR-12.12-DESKTOP outbox (PUT /v1/messages/<own aci>, one batch to every other own device; request to device 1, filler to the rest; set corrected from 409/410) and inbox
-  sessionSource: GET /v1/keys/<own aci>/<deviceId> per addressed own device, installed only under this account's identity key
+  transport: own-aci sync envelopes through the MSGR-12.12-DESKTOP outbox and inbox
+  requestBatch: PUT /v1/messages/<own aci> to every other own device
+  requestRecipients: the snapshotRequest to device 1, the filler to the rest
+  deviceSetCorrection: from the 409/410 answers to that batch
+  sessionSource: GET /v1/keys/<own aci>/<deviceId>, installed only under this account's identity key
   storage:
-    namespace: profile (linked-state msgr-linked-state/1, linked-state-sync msgr-linked-state-sync/1); protocol (signal-sessions msgr-signal-sessions/1, prekeys-used msgr-prekeys-used/1)
+    profile: linked-state msgr-linked-state/1, linked-state-sync msgr-linked-state-sync/1
+    protocol: signal-sessions msgr-signal-sessions/1, prekeys-used msgr-prekeys-used/1
     encryptedAtRest: true
   mergeKeys: contacts.aci, groups.groupId, conversations.id
   addressBookUpload: false
-
 exposedSurface:
   capabilities:
-    - sync.status
-    - sync.conversation
+  - sync.status
+  - sync.conversation
   registrationApi: false
   recoveryKeyApi: false
-
+proof:
+  decoder: src/main/sync-codec.ts
+  decoderConstants: linkedStateWire, linkedStateOptional, linkedStateNullable, linkedStateEnums
+  counterpartVector: test/fixtures/sync/ios-vector.json
+  producerSchema: contracts/schemas/linked-initial-state-v1.json
+  mockChecks: field names and wire name/nullable/optional/enum facts only
+  productionTests:
+  - test/sync-contract.test.mjs
+  - test/sync.test.mjs
+  - test/sync-capability.test.mjs
 exposes: []
-
 dependsOn:
 - name: msgr-linked-initial-state-v1
   requires:

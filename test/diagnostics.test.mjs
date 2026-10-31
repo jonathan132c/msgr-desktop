@@ -420,7 +420,7 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const delivery = await readFile(new URL('contracts/msgr-12-12-desktop.yaml', root), 'utf8');
   const deliveryList = [...(delivery.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const sync = await readFile(new URL('contracts/msgr-12-7-desktop.yaml', root), 'utf8');
-  const syncList = [...(sync.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const syncList = [...(sync.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList],
     Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);

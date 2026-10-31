@@ -173,7 +173,9 @@ test('AC4: every consumer mutation applies exactly once to the proposal bytes it
 test('AC4: the retained contract_gate.py receipts checked these exact records and schema, and every scenario held', async () => {
   const receipts = JSON.parse(await read(receiptsFile));
   assert.equal(receipts.ticket, 'MSGR-12.7-DESKTOP'); assert.equal(receipts.allPass, true);
-  assert.deepEqual(receipts.consumerProposal, { record: proposalFile, sha256: sha256(proposalText) }, 're-run `npm run contract:sync-receipts`');
+  assert.deepEqual(receipts.consumerProposal, { record: proposalFile, sha256: sha256(proposalText), publishedFormSha256: sha256(proposalText) },
+    're-run `npm run contract:sync-receipts`; publishedFormSha256 is the record contract_gate.py --publish stored, read back');
+  assert.doesNotMatch(proposalText, /^\s*#/m, 'no comment: --publish drops comments, so a commented proposal can never read back byte-identical');
   assert.deepEqual(receipts.assignedNames, { exposes: [], dependsOn: [...consumedNames] });
   assert.deepEqual(receipts.upstreamProducers[0].schemas, [{ file: 'contracts/schemas/linked-initial-state-v1.json', sha256: provenance.schema.sha256 }],
     'the schema the gate saw is the one the closed-schema tests read');
@@ -205,4 +207,21 @@ test('AC4: the retained contract_gate.py receipts checked these exact records an
   const noop = receipts.scenarios.find((s) => s.scenario.startsWith('consumed: store without this consumer'));
   assert.equal(noop.exit, 0); assert.equal(noop.countsAsEvidence, false, 'a zero exit with no consumer is never compatibility evidence');
   assert.doesNotMatch(JSON.stringify(receipts), /\/Users\/|\/home\/|\/private\/|\/var\/folders\//, 'no host path is retained');
+});
+
+test('AC4 publish: the real contract_gate.py --publish wrote this exact proposal into an isolated store copy, and its read-back matches', async () => {
+  const { publish } = JSON.parse(await read(receiptsFile));
+  assert.ok(publish, 're-run `npm run contract:sync-receipts`: no publish receipt');
+  assert.match(publish.command, /contract_gate\.py <isolated>\/<instance> MSGR-12\.7-DESKTOP --worktree <worktree> --publish$/);
+  assert.match(publish.target, /^isolated-store-copy/, 'never the live store');
+  assert.equal(publish.exit, 0);
+  assert.equal(publish.verdict.key, 'MSGR-12.7-DESKTOP');
+  assert.equal(publish.verdict.published, true, 'the gate verified its own store copy before reporting published');
+  assert.equal(publish.verdict.error, false);
+  assert.deepEqual(publish.storedRecord, { file: 'contracts/msgr-12-7-desktop.yaml', sha256: sha256(proposalText), byteIdenticalToProposal: true },
+    'the stored record read back is this proposal byte for byte');
+  assert.deepEqual(publish.referencedFiles, [{ file: 'contracts/schemas/linked-initial-state-v1.json', sha256: provenance.schema.sha256, resolves: true, matchesProducerSchema: true }],
+    'the schema the proposal references resolves in the published store, unchanged');
+  assert.ok(proposalText.includes('contracts/schemas/linked-initial-state-v1.json'), 'the proposal references that schema');
+  assert.equal(publish.published, true);
 });

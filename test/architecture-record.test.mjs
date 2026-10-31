@@ -80,9 +80,11 @@ test('the contract record exposes exactly the registry capabilities and no regis
   // Each capability is owned by exactly one ticket's contract record: MSGR-12.1-DESKTOP's here, plus those the
   // private-diagnostics record (MSGR-16.15-DESKTOP), the signed-update record (MSGR-16.17-DESKTOP) and the device-link
   // record (MSGR-12.6-DESKTOP) add. Together they must be the whole registry, with no overlap.
+  // A record in the lane's published (yaml.safe_dump) form indents a list at its key's level, so items may sit at
+  // the key's indent or two deeper (msgr-12-7-desktop.yaml is byte-identical to its published copy).
   const owned = async (file, indent = '  ') => {
     const text = await readFile(new URL(`../contracts/${file}`, import.meta.url), 'utf8');
-    return [...(text.match(new RegExp(`^${indent}capabilities:\\n((?:    - .*\\n)+)`, 'm'))?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+    return [...(text.match(new RegExp(`^${indent}capabilities:\\n((?:${indent}(?:  )?- .*\\n)+)`, 'm'))?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   };
   const diagnosticsOwned = await owned('msgr-16-15-desktop.yaml', '    ');
   assert.deepEqual(diagnosticsOwned, ['diagnostics.consent', 'diagnostics.setConsent']);

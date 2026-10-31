@@ -8,7 +8,9 @@
 //     and name it);
 //   - deliberate mutations of THIS consumer's requirements against the unchanged producer (the changed consumer
 //     participates; an assertion the producer publishes no wire for must be could-not-run, exit 2, never a pass);
-//   - a store without this consumer, retained as a rejected no-op (its zero exit is never compatibility evidence).
+//   - a store without this consumer, retained as a rejected no-op (its zero exit is never compatibility evidence);
+//   - the real publication path: contract_gate.py MSGR-12.7-DESKTOP --publish into a fresh isolated store copy, with the
+//     stored record (byte-identical to the proposal) and the referenced schema read back from that store (`publish`).
 // Each receipt binds the sha256 of the producer record, the consumer record and the referenced schema bytes, and labels
 // each checked consumer's coverage. The collector is the MSGR-12.12-DESKTOP one (scripts/delivery-contract-receipts.mjs)
 // parameterized for this ticket. Writes test/fixtures/contracts/sync-receipts.json, which test/sync-contract.test.mjs
@@ -162,17 +164,37 @@ export async function collectSyncReceipts({ kit, instance }) {
       names: [...u0.names], expectedExit: 0, countsAsEvidence: false, producer: producerOf(u0, { source: 'published-record' }),
       consumers: Object.fromEntries(u0.names.map((n) => [n, coverage(noopResolved, n, proposal)])), ...noop,
       pass: noop.exit === 0 && u0.names.every((n) => !noopResolved[n].consumers.some((c) => c.key === ticket)) });
+    // The publication path itself, not a simulation of it: the REAL contract_gate.py --publish for this ticket against a
+    // fresh isolated store copy (this ticket's stored record removed, so whatever is read back was written by this run),
+    // then the stored record and the schema the proposal references read back from that store. The live instance store
+    // is never written here; the workflow's Contracts step runs the same command against it.
+    const pubIso = join(tmp, 'instance-publish');
+    await isolate(instance, pubIso, [[storeName, null]]);
+    const pubRun = run('python3', [gate, pubIso, ticket, '--worktree', await worktreeWith('publish', storeName, proposal), '--publish']);
+    let pubVerdict = null; try { pubVerdict = JSON.parse(pubRun.stdout); } catch { pubVerdict = null; }
+    const storedText = await readFile(join(pubIso, 'contracts', storeName), 'utf8').catch(() => null);
+    const referenced = await Promise.all(upstreams.flatMap((u) => schemas[u.key]).map(async ({ file, sha256: want }) => {
+      const text = await readFile(join(pubIso, file), 'utf8').catch(() => null);
+      return { file, sha256: text === null ? null : sha256(text), resolves: text !== null, matchesProducerSchema: text !== null && sha256(text) === want };
+    }));
+    const publish = { command: `python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> ${ticket} --worktree <worktree> --publish`,
+      target: 'isolated-store-copy (the live store is published only by the workflow Contracts step)',
+      exit: pubRun.exit, verdict: pubVerdict && JSON.parse(scrub(JSON.stringify(pubVerdict))), stderr: scrub(pubRun.stderr).slice(0, 2000),
+      storedRecord: { file: `contracts/${storeName}`, sha256: storedText === null ? null : sha256(storedText), byteIdenticalToProposal: storedText === proposal },
+      referencedFiles: referenced };
+    publish.published = pubRun.exit === 0 && pubVerdict?.published === true && pubVerdict?.error === false
+      && publish.storedRecord.byteIdenticalToProposal && referenced.every((f) => f.matchesProducerSchema);
     const engineFiles = await Promise.all(['contract_gate.py', 'contract_checkers.py', 'lane_contracts.py'].map(async (file) =>
       ({ file, sha256: sha256(await readFile(join(engine, file), 'utf8')) })));
     return { ticket, generatedBy: 'scripts/sync-contract-receipts.mjs',
       command: 'python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> MSGR-7.4-IOS --worktree <upstream|mutant>',
       engine: engineFiles, assignedNames: { exposes: [...exposedNames], dependsOn: [...consumedNames] },
-      consumerProposal: { record: proposalFile, sha256: sha256(proposal) },
+      consumerProposal: { record: proposalFile, sha256: sha256(proposal), publishedFormSha256: publish.storedRecord.sha256 },
       upstreamProducers: upstreams.map((x) => ({ key: x.key, record: x.record, names: x.names, sha256: sha256(texts[x.key]), schemas: schemas[x.key] })),
       downstreamConsumers: 'none owed: this ticket exposes no handoff',
       isolatedStore: { publishedRecords: store.filter((r) => r.key !== ticket), candidates: [{ record: proposalFile, as: `contracts/${storeName}` }],
         supersededByCandidate: own },
-      resolved, scenarios, allPass: scenarios.every((s) => s.pass) };
+      resolved, scenarios, publish, allPass: scenarios.every((s) => s.pass) && publish.published };
   } finally { await rm(tmp, { recursive: true, force: true }); }
 }
 
@@ -185,5 +207,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const receipts = await collectSyncReceipts({ kit, instance });
   await writeFile(join(root, receiptsFile), JSON.stringify(receipts, null, 2) + '\n');
   for (const s of receipts.scenarios) console.log(`${s.pass ? 'ok' : 'FAIL'} - ${s.scenario}: exit ${s.exit} (want ${s.expectedExit})`);
+  console.log(`${receipts.publish.published ? 'ok' : 'FAIL'} - publish into an isolated store copy + read-back: exit ${receipts.publish.exit}`);
   process.exit(receipts.allPass ? 0 : 1);
 }

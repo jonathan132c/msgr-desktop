@@ -24,7 +24,8 @@
   },
   "consumerProposal": {
     "record": "contracts/msgr-12-7-desktop.yaml",
-    "sha256": "e892c0f6fd989ec58c4ef4bce254eda3b8f31dd605645e2109cbb4f64ed77c7b"
+    "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8",
+    "publishedFormSha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
   },
   "upstreamProducers": [
     {
@@ -109,6 +110,11 @@
         "file": "contracts/msgr-12-9-desktop.yaml",
         "key": "MSGR-12.9-DESKTOP",
         "sha256": "826cef48624d51c0d3ad7b7325179b29173eae1ecf7b9223653223c7e105fcee"
+      },
+      {
+        "file": "contracts/msgr-15-9-desktop.yaml",
+        "key": "MSGR-15.9-DESKTOP",
+        "sha256": "58de2de69188aeacdeb2ba4f4e7fc89c8e317d75d0c5404718665bc0a43dd0ab"
       },
       {
         "file": "contracts/msgr-16-13-desktop.yaml",
@@ -226,7 +232,7 @@
       {
         "file": "contracts/msgr-12-7-desktop.yaml",
         "key": "MSGR-12.7-DESKTOP",
-        "sha256": "ee9f80e29702f84e33d81236f51627e88517068385d8a0e316333f0d407bef73"
+        "sha256": "4026e020a7ad612814988b8722c6d0e3c650449cc838c27aa62792501d3cd135"
       }
     ]
   },
@@ -616,7 +622,7 @@
             "key": "MSGR-12.7-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-7-desktop.yaml",
-            "sha256": "e892c0f6fd989ec58c4ef4bce254eda3b8f31dd605645e2109cbb4f64ed77c7b"
+            "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
           }
         ]
       },
@@ -668,7 +674,7 @@
             "key": "MSGR-12.7-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-7-desktop.yaml",
-            "sha256": "e892c0f6fd989ec58c4ef4bce254eda3b8f31dd605645e2109cbb4f64ed77c7b"
+            "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
           }
         ]
       },
@@ -724,7 +730,7 @@
             "key": "MSGR-12.7-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-7-desktop.yaml",
-            "sha256": "e892c0f6fd989ec58c4ef4bce254eda3b8f31dd605645e2109cbb4f64ed77c7b"
+            "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
           }
         ]
       },
@@ -780,7 +786,7 @@
             "key": "MSGR-12.7-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-7-desktop.yaml",
-            "sha256": "e892c0f6fd989ec58c4ef4bce254eda3b8f31dd605645e2109cbb4f64ed77c7b"
+            "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
           }
         ]
       },
@@ -836,7 +842,7 @@
             "key": "MSGR-12.7-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-7-desktop.yaml",
-            "sha256": "e892c0f6fd989ec58c4ef4bce254eda3b8f31dd605645e2109cbb4f64ed77c7b"
+            "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
           }
         ]
       },
@@ -892,7 +898,7 @@
             "key": "MSGR-12.7-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-12-7-desktop.yaml",
-            "sha256": "e892c0f6fd989ec58c4ef4bce254eda3b8f31dd605645e2109cbb4f64ed77c7b"
+            "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
           }
         ]
       },
@@ -951,7 +957,7 @@
               "from": "      contacts.profileKey:\n        name: profileKey\n        nullable: false\n        optional: true\n",
               "to": "      contacts.profileKey:\n        name: profileKey\n        nullable: false\n        optional: false\n"
             },
-            "sha256": "b4f506aa73e381ff3776b1dc8584ddfc21d6c97cc631a6b590e5df4653d2e16a"
+            "sha256": "b3987b48413a3efeb49369b8f1443ae2753188e4ed894c31384d04670731686e"
           }
         ]
       },
@@ -1009,7 +1015,7 @@
               "from": "        name: findByNumber\n",
               "to": "        name: findByPhone\n"
             },
-            "sha256": "3c4994c990c7abb679e4ac75559f15893f3a41d30dda8c155f557f8ab744609c"
+            "sha256": "576f5fda19b6b7c82a1d61e459b01fc9eee9789d87b0261c054a8809bd2a5d50"
           }
         ]
       },
@@ -1067,7 +1073,7 @@
               "from": "        - member\n        - pending\n",
               "to": "        - member\n"
             },
-            "sha256": "8dcb1287c37d85c7293ebde5ab832b2a7b26ad35e71a6a935cf74d2142538399"
+            "sha256": "527063602f06e43febba8984690ed82949d5f37ac3b259a8ea60df2622516325"
           }
         ]
       },
@@ -1125,7 +1131,7 @@
               "from": "      contacts.username:\n        name: username\n        nullable: false\n        optional: true\n",
               "to": "      contacts.username:\n        name: username\n        nullable: false\n        optional: true\n      contacts.displayName:\n        name: displayName\n        nullable: false\n        optional: true\n"
             },
-            "sha256": "15a7722542f877edc20947a867030bea89f7f081e7f4573bdded5bc353a207bf"
+            "sha256": "3db6e269ee9b30d27d29b61752bfd00ba67e222cccb07e96b88e41f827d9395b"
           }
         ]
       },
@@ -1198,5 +1204,37 @@
       "pass": true
     }
   ],
+  "publish": {
+    "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> MSGR-12.7-DESKTOP --worktree <worktree> --publish",
+    "target": "isolated-store-copy (the live store is published only by the workflow Contracts step)",
+    "exit": 0,
+    "verdict": {
+      "key": "MSGR-12.7-DESKTOP",
+      "contracts": [],
+      "breaking": false,
+      "breaking_consumers": [],
+      "details": [],
+      "severity": "safe",
+      "error": false,
+      "published": true,
+      "reasons": [],
+      "copied_files": []
+    },
+    "stderr": "",
+    "storedRecord": {
+      "file": "contracts/msgr-12-7-desktop.yaml",
+      "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8",
+      "byteIdenticalToProposal": true
+    },
+    "referencedFiles": [
+      {
+        "file": "contracts/schemas/linked-initial-state-v1.json",
+        "sha256": "66e01d1c482e279d29c968204f1592c8ad2a61da4a9c6b1945bab6d371d26025",
+        "resolves": true,
+        "matchesProducerSchema": true
+      }
+    ],
+    "published": true
+  },
   "allPass": true
 }
