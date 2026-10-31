@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-13.1-DESKTOP",
+  "ticket": "MSGR-13.2-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "91797c2d69903f82eb05e7d055f8c95bc61f379e8157b5a46b41fd12f5e583f3",
-  "startedAt": "2026-10-31T16:19:20.817Z",
+  "sourceDigest": "dbffc992f9ff1b607ac76a23bd04c6957c362a99fd7406f73240b9b5848a59d9",
+  "startedAt": "2026-10-31T21:48:21.189Z",
   "result": "pass",
   "checks": [
     {
@@ -293,6 +293,14 @@
           "bottom": 800,
           "shown": true
         }
+      }
+    },
+    {
+      "name": "1280: every chat row keeps its 64 px height and its badges, time and preview inside the row and the list",
+      "pass": true,
+      "observed": {
+        "badges": 3,
+        "rows": 7
       }
     },
     {
@@ -1448,6 +1456,488 @@
         "bottom": 800,
         "shown": true
       }
+    },
+    "rows": {
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "rows": [
+        {
+          "box": {
+            "x": 84,
+            "y": 278,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 342,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 288,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 332,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 290,
+              "w": 102,
+              "h": 18,
+              "right": 250,
+              "bottom": 308,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 337,
+              "y": 292,
+              "w": 34,
+              "h": 15,
+              "right": 371,
+              "bottom": 307,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 312,
+              "w": 173,
+              "h": 17,
+              "right": 321,
+              "bottom": 328,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 325,
+              "y": 310,
+              "w": 20,
+              "h": 20,
+              "right": 345,
+              "bottom": 330,
+              "shown": true
+            },
+            ".chat-row-badge": {
+              "x": 349,
+              "y": 310,
+              "w": 22,
+              "h": 20,
+              "right": 371,
+              "bottom": 330,
+              "shown": true
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 344,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 408,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 354,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 398,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 356,
+              "w": 88,
+              "h": 18,
+              "right": 236,
+              "bottom": 374,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 337,
+              "y": 358,
+              "w": 34,
+              "h": 15,
+              "right": 371,
+              "bottom": 373,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 378,
+              "w": 199,
+              "h": 17,
+              "right": 347,
+              "bottom": 394,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 351,
+              "y": 376,
+              "w": 20,
+              "h": 20,
+              "right": 371,
+              "bottom": 396,
+              "shown": true
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 410,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 474,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 420,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 464,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 422,
+              "w": 84,
+              "h": 18,
+              "right": 232,
+              "bottom": 440,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 329,
+              "y": 424,
+              "w": 42,
+              "h": 15,
+              "right": 371,
+              "bottom": 439,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 444,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 460,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 476,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 540,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 486,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 530,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 488,
+              "w": 29,
+              "h": 18,
+              "right": 177,
+              "bottom": 506,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 341,
+              "y": 490,
+              "w": 30,
+              "h": 15,
+              "right": 371,
+              "bottom": 505,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 510,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 526,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 542,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 606,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 552,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 596,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 554,
+              "w": 46,
+              "h": 18,
+              "right": 194,
+              "bottom": 572,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 311,
+              "y": 556,
+              "w": 60,
+              "h": 15,
+              "right": 371,
+              "bottom": 571,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 576,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 592,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 608,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 672,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 618,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 662,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 620,
+              "w": 89,
+              "h": 18,
+              "right": 237,
+              "bottom": 638,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 311,
+              "y": 622,
+              "w": 60,
+              "h": 15,
+              "right": 371,
+              "bottom": 637,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 642,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 658,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 674,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 738,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 684,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 728,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 686,
+              "w": 61,
+              "h": 18,
+              "right": 209,
+              "bottom": 704,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 345,
+              "y": 688,
+              "w": 26,
+              "h": 15,
+              "right": 371,
+              "bottom": 703,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 708,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 724,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        }
+      ]
     },
     "1280-collapsed": {
       "rail": {

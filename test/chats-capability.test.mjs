@@ -1,0 +1,225 @@
+// MSGR-13.2-DESKTOP through the production UI: the registry entries, and the production renderer scripts (src/renderer/ui.js
+// + src/renderer/chats.js, verbatim, fixtures/chats/chats-ui.mjs) over the production dispatcher, chats-boundary.ts and
+// chats.ts on state written only by production writers (fixtures/chats/state.mjs). The UI assertions measure what the list
+// and the picker SHOW (row order, each row's name/time/preview/badges, the selection, the open conversation header, the
+// picker's options and active option) and drive the picker with key events only. The measured pixel layout (rows and
+// badges inside the 320 px list at 1280/800/600 px) is test/layout/probe.mjs, gated by workspace-layout.test.mjs.
+process.env.TZ = 'UTC';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { capabilities } from '../dist/main/security.js';
+import { T, hour, chatsFixture, snapshot } from './fixtures/chats/state.mjs';
+import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+/** The UI over the fixture: the bridge answers through the production dispatcher (payloads JSON-cloned as IPC does). */
+const ui = (f, options) => loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), options);
+
+test('the registry gains exactly chats.status, chats.list, chats.contact and chats.start: typed, no aci, hash, number or key field', async () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start']);
+  assert.deepEqual(capabilities['chats.status'], { request: {}, response: { schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number',
+    contacts: 'number', revision: 'number' } });
+  assert.deepEqual(capabilities['chats.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string',
+    kind: 'string', onTop: 'boolean', timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string' } });
+  assert.deepEqual(capabilities['chats.contact'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', name: 'string' } });
+  assert.deepEqual(capabilities['chats.start'], { request: { index: 'number' }, response: { schemaVersion: 'number', started: 'boolean', ref: 'string' } });
+  for (const channel of ['chats.status', 'chats.list', 'chats.contact', 'chats.start']) {
+    for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {
+      assert.doesNotMatch(field, /aci|hash|number|phone|profile|uuid|guid|query|search|key/i, `${channel}.${field}`);
+    }
+  }
+  assert.match(await read('src/preload/preload.cjs'), /'sync\.conversation', 'chats\.status', 'chats\.list', 'chats\.contact', 'chats\.start'\]\);/);
+});
+
+test('AC1 production UI: the rows show pinned first then newest, with the Pinned label, unread and @ badges, the draft preview and Note to Self', async () => {
+  const f = await chatsFixture();
+  try {
+    await f.seed();
+    const view = await ui(f);
+    const shown = await view.rendered(1);
+    assert.equal(shown.compose, 'enabled', 'New message is enabled once linked');
+    assert.equal(shown.requests, '1 message request', 'the message-request row counts requests; none is listed');
+    assert.deepEqual(shown.rows.map(({ title, time, preview, mention, unread }) => ({ title, time, preview, mention, unread })), [
+      { title: 'Mara Okafor', time: 'Tue', preview: '', mention: null, unread: '1' },
+      { title: 'Note to Self', time: 'Pinned', preview: '', mention: null, unread: null },
+      { title: 'Jonas Reyes', time: '07:15', preview: '', mention: '@', unread: '3' },
+      { title: 'Priya Lal', time: '06:15', preview: 'Draft: I can cover Thursday if', mention: null, unread: null },
+      { title: 'Unknown', time: '', preview: '', mention: null, unread: null }]);
+    assert.deepEqual(shown.rows.map((r) => r.initials), ['MO', 'NS', 'JR', 'PL', 'U']);
+    assert.equal(shown.rows[1].avatar, 'avatar', 'Note to Self keeps the neutral avatar, as the design');
+    // iOS ChatRowPresenter's label: `<name>[, <time>][, <n> unread]` (no pinned, mention or draft part).
+    assert.deepEqual(shown.rows.map((r) => r.label), ['Mara Okafor, Tue, 1 unread', 'Note to Self, Pinned', 'Jonas Reyes, 07:15, 3 unread',
+      'Priya Lal, 06:15', 'Unknown']);
+    // Each row is a [role="option"] carrying the data-* ui.js reads; opening one renders its header through ui.js.
+    view.row('Jonas Reyes').click();
+    assert.equal(view.by('conversation-name').textContent, 'Jonas Reyes'); assert.equal(view.by('conversation-avatar').textContent, 'JR');
+    assert.equal(view.workspace.dataset.pane, 'conversation');
+    // A poll with nothing new fetches no row.
+    await view.armed(1); const listed = view.calls.filter((c) => c.channel === 'chats.list').length;
+    view.tick(); await view.rendered(2);
+    assert.equal(view.calls.filter((c) => c.channel === 'chats.list').length, listed);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 newest changes reorder the list but preserve the selected conversation (same row, still selected, header untouched)', async () => {
+  const f = await chatsFixture();
+  try {
+    await f.seed();
+    const view = await ui(f);
+    await view.rendered(1);
+    const jonas = view.row('Jonas Reyes');
+    jonas.click();
+    const header = view.by('conversation-name').textContent;
+    // Newer activity for Priya, then for the untitled chat: both move above the selected row.
+    await f.chats.recordConversationActivity('conv-priya', { at: T, unreadCount: 2, mentioned: false });
+    await view.armed(1); view.tick();
+    const moved = await view.rendered(2);
+    assert.deepEqual(moved.rows.map((r) => r.title), ['Mara Okafor', 'Note to Self', 'Priya Lal', 'Jonas Reyes', 'Unknown']);
+    assert.deepEqual(moved.rows.map((r) => r.selected), ['false', 'false', 'false', 'true', 'false']);
+    assert.equal(view.row('Jonas Reyes'), jonas, 'the selected row element survives the rebuild');
+    await f.chats.recordConversationActivity('conv-quiet', { at: T + 1, unreadCount: 0, mentioned: false });
+    await view.armed(2); view.tick();
+    const again = await view.rendered(3);
+    assert.deepEqual(again.rows.map((r) => r.title), ['Mara Okafor', 'Note to Self', 'Unknown', 'Priya Lal', 'Jonas Reyes']);
+    assert.deepEqual(again.rows.map((r) => r.selected), ['false', 'false', 'false', 'false', 'true']);
+    assert.equal(view.by('conversation-name').textContent, header); assert.equal(view.workspace.dataset.pane, 'conversation');
+    // ui.js still owns the selection: clicking another row moves it, the moved row is deselected.
+    view.row('Priya Lal').click();
+    assert.equal(jonas.getAttribute('aria-selected'), 'false'); assert.equal(view.by('conversation-name').textContent, 'Priya Lal');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 row states match iOS ChatRowPresenter: "Pinned" only for the pinned Note to Self, the exact unread count, the iOS label', async () => {
+  const f = await chatsFixture();
+  try {
+    await f.seed();
+    // Large counts are shown exactly (iOS String(unreadCount), no "99+"); a pinned direct chat keeps its own time.
+    await f.chats.recordConversationActivity('conv-mara', { at: T - 10 * 60_000, unreadCount: 120, mentioned: false });
+    await f.chats.recordConversationActivity('conv-jonas', { at: T - hour, unreadCount: 1000, mentioned: true });
+    // Note to Self pinned with activity still reads "Pinned" (iOS returns it before looking at the time).
+    await f.chats.recordConversationActivity('conv-self', { at: T - 5 * 60_000, unreadCount: 0, mentioned: false });
+    const view = await ui(f);
+    const shown = await view.rendered(1);
+    const by = (t) => shown.rows.find((r) => r.title === t);
+    assert.deepEqual([by('Mara Okafor').time, by('Mara Okafor').unread, by('Mara Okafor').label], ['08:05', '120', 'Mara Okafor, 08:05, 120 unread']);
+    assert.deepEqual([by('Note to Self').time, by('Note to Self').label], ['Pinned', 'Note to Self, Pinned']);
+    assert.deepEqual([by('Jonas Reyes').unread, by('Jonas Reyes').mention, by('Jonas Reyes').label], ['1000', '@', 'Jonas Reyes, 07:15, 1000 unread']);
+    // An unpinned Note to Self (or a pinned chat of any other kind) never reads "Pinned".
+    await f.apply({ ...snapshot, conversations: snapshot.conversations.map((c) => (c.id === 'conv-self' ? { ...c, pinned: false } : c)) });
+    await view.armed(1); view.tick();
+    const unpinned = await view.rendered(2);
+    assert.deepEqual(unpinned.rows.filter((r) => r.time === 'Pinned'), []);
+    assert.equal(unpinned.rows.find((r) => r.title === 'Note to Self').label, 'Note to Self, 08:10');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a state a row no longer carries is hidden, never carried over (badge, mention, draft)', async () => {
+  const f = await chatsFixture();
+  try {
+    await f.seed();
+    const view = await ui(f);
+    await view.rendered(1);
+    await f.chats.recordConversationActivity('conv-jonas', { at: T - 3_600_000, unreadCount: 0, mentioned: false });
+    await f.h.mailbox.saveDraft('conv-priya', '', T);
+    await view.armed(1); view.tick();
+    const shown = await view.rendered(2);
+    const by = (t) => shown.rows.find((r) => r.title === t);
+    assert.deepEqual([by('Jonas Reyes').unread, by('Jonas Reyes').mention, by('Priya Lal').preview], [null, null, '']);
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 New message opens a keyboard-operable picker: arrows move, typing filters locally, Enter starts a NEW conversation and selects it', async () => {
+  const f = await chatsFixture();
+  try {
+    const view = await ui(f);
+    await view.rendered(1);
+    const requests = f.h.requests.length;
+    view.compose.click();
+    const ready = await view.pickerStep(1);
+    assert.deepEqual(ready, { state: 'ready', open: true, options: ['dad.04', 'Jonas Reyes', 'lena.06', 'Mara Okafor', 'Priya Lal'], active: 0, empty: false, expanded: 'true' });
+    assert.equal(view.focused(), view.by('picker-filter'), 'focus moves into the picker');
+    view.key(view.by('picker-filter'), 'ArrowDown'); view.key(view.by('picker-filter'), 'ArrowDown');
+    assert.equal(view.showPicker().active, 2);
+    view.key(view.by('picker-filter'), 'ArrowUp'); assert.equal(view.showPicker().active, 1);
+    view.key(view.by('picker-filter'), 'End'); assert.equal(view.showPicker().active, 4);
+    view.key(view.by('picker-filter'), 'ArrowDown'); assert.equal(view.showPicker().active, 4, 'the active option stops at the last one');
+    const before = view.calls.length;
+    view.type('LE');
+    assert.deepEqual(view.showPicker().options, ['lena.06']); assert.equal(view.showPicker().active, 0);
+    view.type('zz'); assert.deepEqual([view.showPicker().options, view.showPicker().empty], [[], true]);
+    view.key(view.by('picker-filter'), 'Enter'); assert.equal(view.showPicker().open, true, 'Enter with no match starts nothing');
+    view.type('le');
+    assert.equal(view.calls.length, before, 'filtering is local: no bridge call, so no search query can leave');
+    view.key(view.by('picker-filter'), 'Enter');
+    const started = await view.pickerStep(2);
+    assert.equal(started.state, 'started'); assert.equal(started.open, false); assert.equal(started.expanded, 'false');
+    const lena = view.row('lena.06');
+    assert.ok(lena, 'the new conversation is listed');
+    assert.equal(lena.getAttribute('aria-selected'), 'true'); assert.equal(view.by('conversation-name').textContent, 'lena.06');
+    assert.equal(view.showRows().rows.filter((r) => r.title === 'lena.06').length, 1);
+    assert.deepEqual(view.calls.filter((c) => c.channel === 'chats.start').map((c) => c.payload), ['{"index":2}']);
+    assert.equal(f.h.requests.length, requests, 'no network request at all');
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 starting a contact that already has a thread selects that thread (no duplicate); Escape closes and returns focus', async () => {
+  const f = await chatsFixture();
+  try {
+    const view = await ui(f);
+    const first = await view.rendered(1);
+    view.compose.click(); await view.pickerStep(1);
+    view.key(view.by('picker-filter'), 'Escape');
+    assert.deepEqual([view.showPicker().open, view.focused(), view.showPicker().expanded], [false, view.compose, 'false']);
+    view.compose.click(); await view.pickerStep(3);
+    view.type('mara'); view.key(view.by('picker-filter'), 'Enter');
+    assert.equal((await view.pickerStep(4)).state, 'started');
+    const rows = view.showRows().rows;
+    assert.equal(rows.length, first.rows.length, 'no duplicate thread');
+    assert.equal(view.row('Mara Okafor').getAttribute('aria-selected'), 'true'); assert.equal(view.by('conversation-name').textContent, 'Mara Okafor');
+    // A pointer click on an option starts too.
+    view.compose.click(); await view.pickerStep(5);
+    view.by('picker-list').children[0].click();
+    assert.equal((await view.pickerStep(6)).state, 'started');
+    assert.equal(view.by('conversation-name').textContent, 'dad.04');
+  } finally { await f.cleanup(); }
+});
+
+test('unlinked, New message stays disabled and the picker cannot open; a failed bridge leaves the list as it was', async () => {
+  const f = await chatsFixture();
+  try {
+    f.link.linked = false;
+    const view = await ui(f);
+    const shown = await view.rendered(1);
+    assert.deepEqual([shown.state, shown.compose, shown.rows, shown.requests], ['unlinked', 'disabled', [], null]);
+    view.compose.click(); assert.equal(view.showPicker().open, false);
+    let up = true;
+    const flaky = await loadChatsUi(async (channel, payload) => { if (!up) throw new Error('ipc down'); return f.call(channel, payload); });
+    f.link.linked = true;
+    await flaky.armed(1); flaky.tick();
+    const listed = await flaky.rendered(2);
+    assert.equal(listed.rows.length, 5);
+    up = false; await flaky.armed(2); flaky.tick();
+    const down = await flaky.rendered(3);
+    assert.equal(down.rows.length, 5, 'a failed poll keeps the rows'); assert.equal(down.compose, 'disabled');
+  } finally { await f.cleanup(); }
+});
+
+test('the markup holds the picker, the request row and chats.js; the script adds no global, network or HTML sink and calls only chats.*', async () => {
+  const html = await read('src/renderer/index.html');
+  assert.match(html, /<script src="\.\/chats\.js" defer><\/script><script src="\.\/ui\.js" defer><\/script>/);
+  assert.match(html, /<button id="new-message" class="button-accent button-icon" type="button" aria-label="New message" aria-haspopup="dialog" aria-expanded="false" aria-controls="picker" disabled>/);
+  assert.match(html, /<div id="picker" class="picker" role="dialog" aria-labelledby="picker-title" hidden>/);
+  assert.match(html, /<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">/);
+  assert.match(html, /<div id="picker-list" class="picker-list" role="listbox" aria-label="Contacts"><\/div>/);
+  assert.match(html, /<div id="chat-requests" class="chat-requests" hidden><\/div>/);
+  assert.match(html, /connect-src 'none'/);
+  const source = await read('src/renderer/chats.js');
+  assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|localStorage|style\./);
+  assert.deepEqual([...new Set([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort(), ['chats.contact', 'chats.list', 'chats.start', 'chats.status']);
+  assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
+  const css = await read('src/renderer/workspace.css');
+  assert.match(css, /body\[data-view="workspace"\] #sync-list \{ display: none; \}/, 'the 12.7 plain list is not shown twice in the workspace');
+  assert.match(css, /\.chat-row-badge \{[^}]*background: var\(--color-accent\);[^}]*color: var\(--color-on-accent\);/);
+  assert.match(css, /\.picker-option \{[^}]*min-height: var\(--size-control\);/, 'picker targets are 44 px');
+});

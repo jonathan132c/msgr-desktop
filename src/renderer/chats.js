@@ -1,0 +1,168 @@
+'use strict';
+// Chat list and New message (MSGR-13.2-DESKTOP). A classic deferred script wrapped so it adds no global. Its only authority
+// is the frozen window.msgr.invoke bridge over chats.status, chats.list, chats.contact and chats.start (no aci, number, hash
+// or key ever crosses; filtering contacts is local, so no search query can leave). It renders #chat-rows as the
+// [role="option"] rows ui.js selects (data-title/initials/tint/kind), as the design of record's list (Desktop.dc.html):
+// avatar, name, a time column ("Pinned" only for the pinned Note to Self, as iOS ChatRowPresenter.timeLabel; any other row
+// shows its time), a one-line preview ("Draft: ..." for a draft), an @ badge when the chat mentions you and the exact unread
+// count badge (iOS: no cap); the row label is iOS's `<name>[, <time>][, <n> unread]`; message requests are one summary row
+// (#chat-requests), never listed. Rows are kept by their opaque ref and only re-painted/re-ordered in place, so a newer chat
+// moving up never replaces the selected row element (ui.js keeps the selection and the open conversation as they were),
+// and a state a row no longer carries is hidden, never carried over. New message (#new-message, enabled once linked) opens
+// the recipient picker: focus moves into its filter, ArrowUp/ArrowDown/Home/End move the active option, typing filters the
+// already-synced contacts locally, Enter (or a click) starts the conversation (the existing thread or exactly one new one,
+// resolved in the main process) and selects its row, Escape closes it and returns focus to New message. Text is written
+// with textContent only. Signals: #chat-rows data-state once per poll answer, #picker data-state once per picker step.
+(() => {
+  const by = (id) => document.getElementById(id);
+  const rows = by('chat-rows'), requests = by('chat-requests'), compose = by('new-message');
+  const picker = by('picker'), filter = by('picker-filter'), options = by('picker-list'), empty = by('picker-empty');
+  const bridge = window.msgr;
+  // Without the bridge (or the markup) there is nothing to list: the list is left exactly as it is.
+  if (!bridge || !rows || !requests || !compose || !picker || !filter || !options || !empty) return;
+  const tints = ['', 'orange', 'green', 'blue', 'purple'];
+  const count = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
+  const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+  const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
+  const initials = (title) => {
+    const words = title.split(/\s+/).filter((w) => w !== ''), first = (w) => (w === undefined ? '' : Array.from(w)[0].toUpperCase());
+    return words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0]);
+  };
+  const tint = (ref) => tints[parseInt(ref.slice(-2), 16) % tints.length] || '';
+
+  // Rows, kept by ref: built once, then re-painted and moved only where the order changed.
+  const made = new Map();
+  const make = (ref) => {
+    const row = el('button', 'chat-row'); row.type = 'button'; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false');
+    const avatar = el('span', 'avatar'), text = el('span', 'chat-row-text'), top = el('span', 'chat-row-top'), bottom = el('span', 'chat-row-bottom');
+    const name = el('span', 'chat-row-name'), time = el('span', 'chat-row-time'), preview = el('span', 'chat-row-preview');
+    const mention = el('span', 'chat-row-mention'), badge = el('span', 'chat-row-badge');
+    avatar.setAttribute('aria-hidden', 'true'); mention.textContent = '@';
+    top.append(name, time); bottom.append(preview, mention, badge); text.append(top, bottom); row.append(avatar, text);
+    const parts = { row, avatar, name, time, preview, mention, badge };
+    made.set(ref, parts);
+    return parts;
+  };
+  const paint = (p, r) => {
+    const d = p.row.dataset, title = typeof r.title === 'string' && r.title !== '' ? r.title : 'Unknown';
+    const unread = count(r.unreadCount, Number.MAX_SAFE_INTEGER), draft = typeof r.draftPreview === 'string' ? r.draftPreview : '';
+    d.ref = r.ref; d.title = title; d.initials = initials(title); d.kind = typeof r.kind === 'string' ? r.kind : '';
+    d.tint = d.kind === 'noteToSelf' ? '' : tint(r.ref);
+    // As iOS ChatRowPresenter (MSGR-4.5-IOS): "Pinned" only for the pinned Note to Self; every other row (pinned or not)
+    // shows its own time label. The badge is the exact unread count (no cap); the label is `<name>[, <time>][, <n> unread]`.
+    const time = d.kind === 'noteToSelf' && r.onTop === true ? 'Pinned' : (typeof r.timeLabel === 'string' ? r.timeLabel : '');
+    p.avatar.className = d.tint ? `avatar tint-${d.tint}` : 'avatar'; write(p.avatar, d.initials);
+    write(p.name, title); write(p.time, time);
+    write(p.preview, draft !== '' ? `Draft: ${draft}` : '');
+    p.mention.hidden = r.mentioned !== true;
+    p.badge.hidden = unread === 0; write(p.badge, unread === 0 ? '' : String(unread));
+    p.row.setAttribute('aria-label', [title, time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', '));
+  };
+  const place = (list) => {
+    const keep = new Set(list.map((r) => r.ref));
+    for (const [ref, p] of made) if (!keep.has(ref)) { p.row.remove(); made.delete(ref); }
+    list.forEach((r, i) => {
+      const p = made.get(r.ref) ?? make(r.ref);
+      paint(p, r);
+      // Only an out-of-place row moves, so the selected (and focused) row is not detached when others move around it.
+      if (rows.children[i] !== p.row) rows.insertBefore(p.row, rows.children[i] ?? null);
+    });
+  };
+  const showRequests = (n) => { requests.hidden = n === 0; write(requests, n === 0 ? '' : `${n} message ${n === 1 ? 'request' : 'requests'}`); };
+
+  let linked = false, revision = null, picked = null;
+  const fetchRows = async (n) => {
+    const list = [];
+    for (let index = 0; index < n; index++) {
+      const r = await bridge.invoke('chats.list', { index }).catch(() => null);
+      // A failed or vanished row keeps the previous list; the next revision rebuilds it.
+      if (!r || r.found !== true || typeof r.ref !== 'string' || r.ref === '') return null;
+      list.push(r);
+    }
+    return list;
+  };
+  const refresh = async () => {
+    const s = await bridge.invoke('chats.status', {}).catch(() => null);
+    linked = s !== null && s.linked === true;
+    compose.disabled = !linked;
+    if (!linked) close(false, true);
+    if (s !== null && s.revision !== revision) {
+      const list = linked ? await fetchRows(count(s.rows, 500)) : [];
+      if (list !== null) { place(list); showRequests(linked ? count(s.requests, 100000) : 0); revision = s.revision; }
+    }
+    rows.dataset.state = s === null ? 'unavailable' : linked ? 'linked' : 'unlinked';
+  };
+  // The main process does not push: one timer at a time, re-armed after each answer.
+  let timer = null;
+  const schedule = () => {
+    if (timer !== null) return;
+    timer = setTimeout(() => { timer = null; void refresh().then(schedule, schedule); }, 1000);
+  };
+
+  // The recipient picker.
+  let contacts = [], shown = [], active = -1, starting = false;
+  const setOpen = (open) => { picker.hidden = !open; compose.setAttribute('aria-expanded', String(open)); };
+  const activate = (i) => {
+    active = shown.length === 0 ? -1 : Math.max(0, Math.min(shown.length - 1, i));
+    shown.forEach((c, n) => c.option.setAttribute('aria-selected', String(n === active)));
+    filter.setAttribute('aria-activedescendant', active >= 0 ? shown[active].option.id : '');
+  };
+  const show = () => {
+    const q = String(filter.value).trim().toLowerCase();
+    shown = contacts.filter((c) => q === '' || c.name.toLowerCase().includes(q));
+    options.replaceChildren(...shown.map((c) => c.option));
+    empty.hidden = shown.length > 0;
+    activate(0);
+  };
+  function close(restore, signal) {
+    if (picker.hidden) return;
+    setOpen(false); options.replaceChildren(); contacts = []; shown = []; active = -1; filter.value = ''; picked = null;
+    if (restore) compose.focus();
+    if (signal) picker.dataset.state = 'closed';
+  }
+  const open = async () => {
+    if (!linked || !picker.hidden) return;
+    const session = {};
+    picked = session; filter.value = ''; empty.hidden = true; setOpen(true); filter.focus();
+    const s = await bridge.invoke('chats.status', {}).catch(() => null), list = [];
+    for (let index = 0; index < count(s?.contacts, 1000); index++) {
+      const c = await bridge.invoke('chats.contact', { index }).catch(() => null);
+      if (!c || c.found !== true) break;
+      list.push({ index, name: typeof c.name === 'string' && c.name !== '' ? c.name : 'Unknown' });
+    }
+    if (picked !== session) return;
+    contacts = list.map((c, n) => {
+      const option = el('button', 'picker-option'); option.type = 'button'; option.id = `picker-option-${n}`; option.tabIndex = -1;
+      option.setAttribute('role', 'option'); option.setAttribute('aria-selected', 'false'); option.textContent = c.name;
+      return { ...c, option };
+    });
+    show();
+    picker.dataset.state = 'ready';
+  };
+  const start = async (contact) => {
+    if (starting || contact === undefined) return;
+    starting = true;
+    try {
+      const r = await bridge.invoke('chats.start', { index: contact.index }).catch(() => null);
+      if (!r || r.started !== true) { picker.dataset.state = 'refused'; return; }
+      close(false, false); revision = null;
+      await refresh();
+      const p = made.get(r.ref);
+      if (p) { p.row.focus(); p.row.click(); }
+      picker.dataset.state = 'started';
+    } finally { starting = false; }
+  };
+  compose.addEventListener('click', () => { void open(); });
+  filter.addEventListener('input', show);
+  filter.addEventListener('keydown', (event) => {
+    const moves = { ArrowDown: active + 1, ArrowUp: active - 1, Home: 0, End: shown.length - 1 };
+    if (Object.hasOwn(moves, event.key)) { event.preventDefault(); activate(moves[event.key]); return; }
+    if (event.key === 'Enter') { event.preventDefault(); void start(shown[active]); return; }
+    if (event.key === 'Escape') { event.preventDefault(); close(true, true); }
+  });
+  options.addEventListener('click', (event) => {
+    const option = event.target.closest('[role="option"]');
+    void start(shown.find((c) => c.option === option));
+  });
+  void refresh().then(schedule, schedule);
+})();

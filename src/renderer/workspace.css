@@ -34,6 +34,8 @@
   --ws-bubble-max: 560px;
   --ws-own-max: 480px;
   --ws-line: 1px;
+  --ws-badge: 20px;                      /* MSGR-13.2: unread/@ badge (no reference artboard; one line of the 14 px preview) */
+  --ws-picker-max: 320px;                /* MSGR-13.2: picker options scroll past this height */
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -116,6 +118,35 @@ body[data-view="settings"] .link-layout { display: none; }
 .chat-row-name { font-weight: 600; }
 .chat-row-time { font-size: var(--ws-meta-size); color: var(--color-muted); }
 .chat-row-preview { color: var(--color-muted); font-size: var(--ws-preview-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* MSGR-13.2-DESKTOP row states. The reference row (min-height 64, radius 16, 44 px avatar radius 14, 13 px muted time, 14 px
+   muted one-line preview, the selected row on the surface color) is above; the reference shows "Pinned" in the time column
+   (its Note to Self) and a "Draft: ..." preview. It has no artboard for the unread / @ badges or the message-request row
+   (named gaps for design review): they reuse the accent pair and the time size; the one new size is --ws-badge. */
+.chat-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-row-time { flex-shrink: 0; }
+.chat-row-bottom { display: flex; align-items: center; gap: var(--space-1); min-width: 0; min-height: var(--ws-badge); }
+.chat-row-bottom .chat-row-preview { flex: 1; min-width: 0; }
+.chat-row-badge { flex-shrink: 0; min-width: var(--ws-badge); height: var(--ws-badge); box-sizing: border-box; padding: 0 var(--space-1);
+  border-radius: var(--ws-badge); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--ws-time-size); font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; }
+.chat-row-mention { flex-shrink: 0; width: var(--ws-badge); height: var(--ws-badge); border-radius: var(--ws-badge); background: var(--color-accent-soft);
+  color: var(--color-accent); font-size: var(--ws-time-size); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.chat-requests { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-3);
+  background: var(--color-surface); color: var(--color-text); font-size: var(--ws-meta-size); font-weight: 600; }
+/* The 12.7 Conversations region's plain list is the rows above once the workspace shows: never listed twice. */
+body[data-view="workspace"] #sync-list { display: none; }
+/* The New message recipient picker (no reference artboard): the reference search field (44 px, radius 14, surface) and
+   44 px option rows on the same surface, under the list head. */
+.picker { display: flex; flex-direction: column; gap: var(--space-2); margin: 0 var(--space-2); padding: var(--space-3); border-radius: var(--radius-3);
+  background: var(--color-surface); }
+.picker-title { margin: 0; font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking); text-transform: uppercase; color: var(--color-muted); }
+.picker-filter { height: var(--size-control); box-sizing: border-box; padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
+  border-radius: var(--radius-2); background: var(--color-bg); color: var(--color-text); font: inherit; }
+.picker-list { display: flex; flex-direction: column; gap: var(--ws-gap-xs); max-height: var(--ws-picker-max); overflow-y: auto; }
+.picker-option { min-height: var(--size-control); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-2); background: transparent;
+  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.picker-option[aria-selected="true"] { background: var(--color-raised); }
+.picker-empty { margin: 0; color: var(--color-muted); font-size: var(--ws-meta-size); }
 .list-slot:empty { display: none; }
 .list-footer { margin-top: auto; }
 .chat-list .idle-footer, .chat-list .idle-banner, .chat-list .devices { margin: 0; }

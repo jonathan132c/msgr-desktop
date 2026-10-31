@@ -66,7 +66,11 @@ async function probe(win) {
       const row = el('button', 'chat-row'); row.type = 'button'; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false');
       for (const k of ['title', 'initials', 'tint', 'kind', 'verified', 'timer', 'call', 'pinned', 'pinnedCount']) if (r[k]) row.dataset[k] = r[k];
       const top = el('span', 'chat-row-top'); top.append(el('span', 'chat-row-name', r.title), el('span', 'chat-row-time', r.time));
-      const text = el('span', 'chat-row-text'); text.append(top, el('span', 'chat-row-preview', r.preview));
+      // The chats.js row structure (MSGR-13.2-DESKTOP): preview, @ badge, unread badge; a state the row lacks is hidden.
+      const mention = el('span', 'chat-row-mention', '@'), badge = el('span', 'chat-row-badge', r.unread || '');
+      mention.hidden = !r.mention; badge.hidden = !r.unread;
+      const bottom = el('span', 'chat-row-bottom'); bottom.append(el('span', 'chat-row-preview', r.preview), mention, badge);
+      const text = el('span', 'chat-row-text'); text.append(top, bottom);
       row.append(el('span', r.tint ? 'avatar tint-' + r.tint : 'avatar', r.initials), text); list.append(row);
     }
     const log = document.getElementById('transcript');
@@ -91,6 +95,17 @@ async function probe(win) {
   check('1280: the conversation takes the remaining width', near(wide.rail.w + wide.list.w + wide.conversation.w + wide.details.w, 1280, tolerance.edge), wide);
   check('1280: the four regions are disjoint columns in order', wide.rail.right <= wide.list.x && wide.list.right <= wide.conversation.x && wide.conversation.right <= wide.details.x
     && near(wide.details.right, 1280, tolerance.edge), wide);
+  const rowBoxes = await run(`(() => { const L = window.__layout, list = L.box(L.q('[data-region="list"]'));
+    return { list, rows: [...document.querySelectorAll('#chat-rows .chat-row')].map((row) => { const box = L.box(row);
+      const parts = ['.avatar', '.chat-row-name', '.chat-row-time', '.chat-row-preview', '.chat-row-mention', '.chat-row-badge'].map((s) => [s, L.box(row.querySelector(s))]);
+      return { box, parts: Object.fromEntries(parts) }; }) }; })()`, 'chat row scan');
+  report.measurements.rows = rowBoxes;
+  const inside = (b, o) => b.x >= o.x - 1 && b.right <= o.right + 1 && b.y >= o.y - 1 && b.bottom <= o.bottom + 1;
+  const badges = rowBoxes.rows.flatMap((r) => ['.chat-row-mention', '.chat-row-badge'].filter((s) => r.parts[s].shown)).length;
+  check('1280: every chat row keeps its 64 px height and its badges, time and preview inside the row and the list',
+    rowBoxes.rows.length === fixtureRows.length && badges === 3 && rowBoxes.rows.every((r) => r.box.h >= 64 && r.box.x >= rowBoxes.list.x
+      && r.box.right <= rowBoxes.list.right
+      && Object.values(r.parts).every((p) => !p.shown || inside(p, r.box))), { badges, rows: rowBoxes.rows.length });
   await click('#details-toggle', 'details toggle (collapse)');
   await until("document.getElementById('workspace').dataset.details === 'closed'", 'details collapsed');
   const collapsed = await regions('1280 collapsed'); report.measurements['1280-collapsed'] = collapsed;

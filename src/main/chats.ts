@@ -1,0 +1,176 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { Namespace } from './device-store.js';
+import type { Draft } from './outbox.js';
+import type { SyncedConversation } from './sync-codec.js';
+import { isLowerUuid } from './sync-codec.js';
+import { readApplied, type AppliedState } from './sync.js';
+
+/**
+ * The desktop chat list and New message (MSGR-13.2-DESKTOP), main process only, over the encrypted device store. The iOS
+ * behavior of record is MSGR-4.5-IOS: accepted conversations pinned first, then newest by last activity (iOS
+ * last_message_at), a stable id tie-break; message requests are counted, never listed; a title or "Unknown", never an aci
+ * or number. A row composes three local sources, none of which leaves the machine:
+ *   - the phone-synced conversations and contacts (sync.ts readApplied, msgr-linked-initial-state-v1, which stays CLOSED:
+ *     this module never extends that wire schema);
+ *   - the drafts outbox.ts keeps (session/drafts msgr-drafts/1), shown as a one-line preview;
+ *   - session/chat-activity msgr-chat-activity/1: per conversation the last activity time, the unread count and whether
+ *     it mentions the user, written ONLY through recordConversationActivity(). Named gap: no message is decrypted on
+ *     desktop yet (the message tickets after MSGR-12.11), so nothing feeds this writer in production today; until then
+ *     rows sort pinned-first by id and carry no badge. The later message-ingestion path calls this same writer.
+ * New message (start) resolves a picked contact IN THIS PROCESS against the synced conversations: a contact that already
+ * has an accepted direct conversation gets that thread back; otherwise exactly one local direct conversation is recorded
+ * (session/chat-started msgr-chat-started/1, idempotent per contact, writes serialized). A later phone snapshot that brings
+ * a direct conversation for the same contact supersedes the local one, so a contact never has two threads. The picker only
+ * reads already-synced contacts: no directory lookup, search query or other request exists here. Contacts with a pending
+ * (message request) or blocked direct conversation are not offered. Records are validated on every read and fail closed:
+ * an off-schema record yields no rows, refuses starts and writes, and is never overwritten. Nothing here logs.
+ */
+export const chatsNamespace = 'session';
+export const activityRecordId = 'chat-activity', activityFormat = 'msgr-chat-activity/1';
+export const startedRecordId = 'chat-started', startedFormat = 'msgr-chat-started/1';
+/** Bounds on the local records (a relay or a bug cannot grow them without limit). */
+export const maxActivityRecords = 5000, maxStartedConversations = 5000, maxUnread = 1_000_000;
+
+export type ChatKind = SyncedConversation['kind'];
+/** `ref` is an opaque, stable per-conversation handle (a digest of the conversation id), safe to give the renderer. */
+export type ChatRow = Readonly<{ ref: string; title: string; kind: ChatKind; pinned: boolean; lastActivityAt: number | null;
+  unreadCount: number; mentioned: boolean; draft: string }>;
+export type PickerContact = Readonly<{ name: string }>;
+export type Activity = Readonly<{ at: number; unreadCount: number; mentioned: boolean }>;
+export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
+export interface ChatsPorts {
+  /** The open device store, or null (closed, wiping). */
+  store(): ChatsStore | null;
+  /** This computer is linked (msgr-linked-device-context-v1 ready-for-initial-sync). */
+  linked(): boolean;
+  /** outbox.ts drafts (msgr-drafts/1). */
+  drafts(): readonly Draft[];
+  now(): number;
+}
+export interface Chats {
+  linked(): boolean;
+  /** Accepted conversations (plus local starts), pinned first then newest; [] when unlinked or unreadable. */
+  rows(): readonly ChatRow[];
+  /** Pending message requests (counted, never listed). */
+  requests(): number;
+  /** The New message picker's contacts, display name only, sorted by name. */
+  contacts(): readonly PickerContact[];
+  /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs). */
+  overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; requests: number; contacts: readonly PickerContact[] }>;
+  /** Opens the contacts()[index] conversation: the existing thread or exactly one new one; its ref, or null. */
+  start(contactIndex: number): Promise<string | null>;
+  /** The typed production writer of a conversation's local activity (a later time never moves back). */
+  recordConversationActivity(conversationId: string, activity: Activity): Promise<void>;
+  /** Resolves when every queued write has finished. */
+  settled(): Promise<void>;
+}
+
+type ActivityEntry = { conversationId: string; lastActivityAt: number; unreadCount: number; mentioned: boolean };
+type Started = { id: string; recipientAci: string; startedAt: number };
+type Contact = { aci: string; name: string };
+type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[] };
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const keysAre = (v: Record<string, unknown>, fields: readonly string[]) => { const k = Object.keys(v); return k.length === fields.length && fields.every((f, i) => k[i] === f); };
+const time = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const conversationId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 128;
+const unreadable = () => new Error('chat state unreadable');
+const validActivity = (v: unknown): v is ActivityEntry => isObject(v) && keysAre(v, ['conversationId', 'lastActivityAt', 'unreadCount', 'mentioned'])
+  && conversationId(v.conversationId) && time(v.lastActivityAt) && time(v.unreadCount) && v.unreadCount <= maxUnread && typeof v.mentioned === 'boolean';
+const validStarted = (v: unknown): v is Started => isObject(v) && keysAre(v, ['id', 'recipientAci', 'startedAt'])
+  && conversationId(v.id) && isLowerUuid(v.recipientAci) && time(v.startedAt);
+/** missing -> []; off-schema -> throws (fail closed, never overwritten). */
+function readList<T>(store: ChatsStore, id: string, format: string, field: string, valid: (v: unknown) => boolean, max: number): T[] {
+  const v = store.get(chatsNamespace, id);
+  if (v === undefined) return [];
+  if (!isObject(v) || !keysAre(v, ['format', field]) || v.format !== format || !Array.isArray(v[field]) || (v[field] as unknown[]).length > max
+    || !(v[field] as unknown[]).every(valid)) throw unreadable();
+  return v[field] as T[];
+}
+/** The renderer's opaque row handle: never the conversation id itself (an id may embed anything the phone chose). */
+export const chatRef = (id: string) => createHash('sha256').update(`msgr-chat-ref/1\0${id}`, 'utf8').digest('hex').slice(0, 32);
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+export function createChats(ports: ChatsPorts): Chats {
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
+  /** Throws on an off-schema record; null when unlinked or the store is closed. */
+  const view = (): View | null => {
+    const store = ports.linked() ? ports.store() : null;
+    if (!store) return null;
+    return { store, applied: readApplied(store), activity: readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords),
+      started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations) };
+  };
+  const safe = <T>(read: (v: View) => T, none: T): T => { try { const v = view(); return v ? read(v) : none; } catch { return none; } };
+  const drafts = (): readonly Draft[] => { try { return ports.drafts(); } catch { return []; } };
+  /** Acis that already have a phone-synced direct conversation (any state): a local start for one is superseded. */
+  const directAcis = (v: View) => new Set((v.applied?.conversations ?? []).flatMap((c) => (c.kind === 'direct' && c.recipientAci ? [c.recipientAci] : [])));
+  const contactName = (v: View, aci: string) => v.applied?.contacts.find((c) => c.aci === aci)?.username ?? '';
+  function rowsOf(v: View): ChatRow[] {
+    const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
+    const synced = (v.applied?.conversations ?? []).filter((c) => c.requestState === 'accepted')
+      .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null }));
+    const taken = directAcis(v);
+    const local = v.started.filter((s) => !taken.has(s.recipientAci))
+      .map((s) => ({ id: s.id, title: contactName(v, s.recipientAci), kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null }));
+    const rows = [...synced, ...local].map((c) => {
+      const a = activity.get(c.id);
+      return { id: c.id, row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: c.pinned,
+        lastActivityAt: a ? Math.max(a.lastActivityAt, c.since ?? 0) : c.since, unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
+        draft: draftText.get(c.id) ?? '' }) };
+    });
+    // Pinned first; then newest (never-active last); then the conversation id, so equal times never reorder by arrival.
+    rows.sort((x, y) => (x.row.pinned !== y.row.pinned ? (x.row.pinned ? -1 : 1)
+      : (y.row.lastActivityAt ?? -1) - (x.row.lastActivityAt ?? -1) || byText(x.id, y.id)));
+    return rows.map((r) => r.row);
+  }
+  function contactsOf(v: View): Contact[] {
+    const conversations = v.applied?.conversations ?? [];
+    const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (c.blocked || c.requestState === 'pending')).map((c) => c.recipientAci));
+    const titled = new Map(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && c.title).map((c) => [c.recipientAci, c.title as string]));
+    return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, name: titled.get(c.aci) ?? c.username ?? '' }))
+      .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));
+  }
+  const requestsOf = (v: View) => (v.applied?.conversations ?? []).filter((c) => c.requestState === 'pending').length;
+  const namesOf = (v: View) => contactsOf(v).map((c) => Object.freeze({ name: c.name }));
+  return Object.freeze({
+    linked: () => ports.linked(),
+    rows: () => Object.freeze(safe(rowsOf, [])),
+    requests: () => safe(requestsOf, 0),
+    contacts: () => Object.freeze(safe(namesOf, [])),
+    overview: () => {
+      const linked = ports.linked();
+      const seen = linked ? safe<{ rows: ChatRow[]; requests: number; contacts: PickerContact[] } | null>(
+        (v) => ({ rows: rowsOf(v), requests: requestsOf(v), contacts: namesOf(v) }), null) : null;
+      return Object.freeze({ linked, rows: Object.freeze(seen?.rows ?? []), requests: seen?.requests ?? 0, contacts: Object.freeze(seen?.contacts ?? []) });
+    },
+    start: (contactIndex: number) => serial(async () => {
+      let v: View | null;
+      try { v = view(); } catch { return null; }
+      if (!v || !Number.isInteger(contactIndex) || contactIndex < 0) return null;
+      const contact = contactsOf(v)[contactIndex];
+      if (!contact) return null;
+      const existing = v.applied?.conversations.find((c) => c.kind === 'direct' && c.recipientAci === contact.aci && c.requestState === 'accepted');
+      if (existing) return chatRef(existing.id);
+      const known = v.started.find((s) => s.recipientAci === contact.aci);
+      if (known) return chatRef(known.id);
+      if (v.started.length >= maxStartedConversations) return null;
+      const started: Started = { id: `desktop-${randomUUID()}`, recipientAci: contact.aci, startedAt: ports.now() };
+      await v.store.put(chatsNamespace, startedRecordId, { format: startedFormat, started: [...v.started, started] });
+      return chatRef(started.id);
+    }),
+    recordConversationActivity: (id: string, activity: Activity) => serial(async () => {
+      const at: unknown = activity?.at, unread: unknown = activity?.unreadCount, mentioned: unknown = activity?.mentioned;
+      if (!conversationId(id) || !time(at) || !time(unread) || unread > maxUnread || typeof mentioned !== 'boolean') throw new Error('activity refused');
+      const store = ports.store();
+      if (!store) throw new Error('device store closed');
+      const list = readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords);
+      const previous = list.find((a) => a.conversationId === id);
+      const next: ActivityEntry = { conversationId: id, lastActivityAt: Math.max(at, previous?.lastActivityAt ?? 0), unreadCount: unread, mentioned };
+      const rest = list.filter((a) => a.conversationId !== id);
+      if (!previous && rest.length >= maxActivityRecords) throw new Error('activity refused');
+      await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: [...rest, next] });
+    }),
+    settled: async () => { await queue.catch(() => undefined); },
+  });
+}

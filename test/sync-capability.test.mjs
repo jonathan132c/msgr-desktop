@@ -16,7 +16,9 @@ const entry = 'file:///app/dist/renderer/index.html';
 const call = (handlers, channel, payload = {}, senderUrl = entry) => dispatchCapability(handlers, { senderUrl, entrypoint: entry, channel, payload });
 
 test('the registry gains exactly sync.status and sync.conversation: read-only, typed, no aci, hash or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-2), ['sync.status', 'sync.conversation']);
+  // MSGR-13.2-DESKTOP appends the chats.* channels after this pair.
+  const channels = Object.keys(capabilities), at = channels.indexOf('sync.status');
+  assert.deepEqual(channels.slice(at, at + 2), ['sync.status', 'sync.conversation']); assert.equal(channels.filter((c) => c.startsWith('sync.')).length, 2);
   assert.deepEqual(capabilities['sync.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', contacts: 'number', groups: 'number',
     conversations: 'number', requests: 'number', readReceipts: 'boolean', linkPreviews: 'boolean' } });
   assert.deepEqual(capabilities['sync.conversation'], { request: { index: 'number' },
@@ -28,7 +30,7 @@ test('the registry gains exactly sync.status and sync.conversation: read-only, t
     assert.doesNotMatch(field, /aci|hash|number|profile|groupid|uuid|guid/i, field);
   }
   const preload = readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8');
-  return preload.then((text) => assert.match(text, /'delivery\.status', 'sync\.status', 'sync\.conversation'\]\);/));
+  return preload.then((text) => assert.match(text, /'delivery\.status', 'sync\.status', 'sync\.conversation', /));
 });
 
 test('AC1 production UI: before the snapshot the region says chats are on their way; after it, the rows are the phone\'s list in order (measured)', async () => {

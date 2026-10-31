@@ -6,7 +6,8 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-export const ticket = 'MSGR-13.1-DESKTOP';
+// MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js.
+export const ticket = 'MSGR-13.2-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -18,7 +19,8 @@ export const contentHeight = 800;
 export const tolerance = Object.freeze({ rail: 1, column: 16, edge: 2 });
 
 export const layoutSources = Object.freeze(['src/main/security.ts', 'src/renderer/index.html', 'src/renderer/tokens.css', 'src/renderer/shell.css',
-  'src/renderer/link.css', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/sync.js', 'test/layout/evidence.mjs', 'test/layout/probe.mjs']);
+  'src/renderer/link.css', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/sync.js', 'src/renderer/chats.js', 'test/layout/evidence.mjs',
+  'test/layout/probe.mjs']);
 
 export async function layoutDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -29,11 +31,13 @@ export async function layoutDigest(root = repoRoot) {
   return hash.digest('hex');
 }
 
-/** Controlled chat rows: the design of record's seven sample chats (design/msgr/Desktop.dc.html), as row data. */
+/** Controlled chat rows: the design of record's seven sample chats (design/msgr/Desktop.dc.html), as row data, plus the
+ * MSGR-13.2-DESKTOP row states the design has no artboard for (unread / @ badges), on the rows whose preview implies them. */
 export const fixtureRows = Object.freeze([
   { title: 'Tenants Union', initials: 'TU', tint: 'orange', kind: 'group', time: '13:40', preview: 'Ines: @Rowan can you bring the sign-in sheet?',
-    verified: 'true', timer: '248 members · disappears after 4 weeks', call: 'Join call · 12', pinned: 'Pinned: General meeting, Thursday 7 pm, lobby', pinnedCount: '1 of 3' },
-  { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct', time: '14:06', preview: 'Call me when you’re free' },
+    verified: 'true', timer: '248 members · disappears after 4 weeks', call: 'Join call · 12', pinned: 'Pinned: General meeting, Thursday 7 pm, lobby', pinnedCount: '1 of 3',
+    unread: '12', mention: true },
+  { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct', time: '14:06', preview: 'Call me when you’re free', unread: '1' },
   { title: 'Note to Self', initials: 'NS', tint: '', kind: 'direct', time: 'Pinned', preview: 'Boarding pass.pdf' },
   { title: 'Dad', initials: 'DK', tint: 'blue', kind: 'direct', time: '11:15', preview: 'Voice message · 0:42' },
   { title: 'Family', initials: 'FA', tint: 'purple', kind: 'group', time: 'Yesterday', preview: 'Sofia sent 6 photos' },
@@ -58,6 +62,7 @@ export const requiredChecks = Object.freeze([
   '1280: the details column is about 300 px',
   '1280: the conversation takes the remaining width',
   '1280: the four regions are disjoint columns in order',
+  '1280: every chat row keeps its 64 px height and its badges, time and preview inside the row and the list',
   '1280: the details toggle collapses the details and returns their width to the conversation',
   '1280: the details toggle restores the details column',
   '1280: the chat header exposes avatar, name, verified state, timer, call and search',

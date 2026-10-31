@@ -177,7 +177,11 @@ test('search and compose are not built yet: they render as disabled placeholders
   const html = await read('src/renderer/index.html');
   assert.match(html, /role="searchbox" aria-disabled="true" aria-label="Search on this device">Search on this device</);
   assert.match(html, /id="composer-field" class="composer-field" role="textbox" aria-disabled="true"/);
-  assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input type="checkbox" id="diagnostics-opt-in" disabled>']);
+  // MSGR-13.2-DESKTOP deliberately adds ONE text input: the New message picker's local contact filter (chats.js; it
+  // filters already-synced contacts in the renderer and is never sent). Search on this device and the composer stay
+  // disabled placeholders.
+  assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">',
+    '<input type="checkbox" id="diagnostics-opt-in" disabled>']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
   const css = await read('src/renderer/workspace.css'); const tokens = await read('src/renderer/tokens.css');

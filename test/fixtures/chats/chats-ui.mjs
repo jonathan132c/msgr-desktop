@@ -1,0 +1,110 @@
+// TEST BUILD ONLY (MSGR-13.2-DESKTOP): loads the production workspace script (src/renderer/ui.js) AND the production chat
+// list script (src/renderer/chats.js), both verbatim, into ONE vm context over a minimal DOM shaped like
+// src/renderer/index.html's chat list, conversation header and recipient picker, so selection, the header and the list
+// are the real scripts interacting. It models only what the two scripts touch (getElementById, createElement, dataset,
+// attributes, hidden/disabled/value/type/tabIndex, textContent, className, append/appendChild/insertBefore/remove/
+// replaceChildren, children, closest('[role="option"]'), focus, bubbling click/keydown/input events, createComment,
+// matchMedia and a MutationObserver over `hidden`). The bridge is `answer` (the test routes it through the production
+// dispatcher). Signals, bounded and named: #chat-rows data-state is written once per poll answer and #picker
+// data-state once per picker step; timers run only on tick().
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+import { within } from '../unlink/harness.mjs';
+
+export async function loadChatsUi(answer, { wide = true, stacked = false } = {}) {
+  const read = (file) => readFile(new URL(`../../../src/renderer/${file}`, import.meta.url), 'utf8');
+  const [uiSource, chatsSource] = await Promise.all([read('ui.js'), read('chats.js')]);
+  const byId = new Map(), observers = [], signals = { rows: [], picker: [] }, waiters = new Set();
+  let focused = null;
+  const notify = () => { for (const w of [...waiters]) w(); };
+  const element = (tag, id = null) => {
+    const node = { tagName: tag.toUpperCase(), attrs: {}, dataset: {}, textValue: '', className: '', children: [], parentNode: null, listeners: {},
+      _hidden: false, _id: null, disabled: false, value: '', type: '', tabIndex: 0,
+      get id() { return this._id; }, set id(v) { this._id = v; byId.set(v, this); },
+      get textContent() { return this.children.length ? this.children.map((c) => c.textContent).join('') : this.textValue; },
+      set textContent(v) { for (const c of this.children) c.parentNode = null; this.children = []; this.textValue = String(v); },
+      get hidden() { return this._hidden; },
+      set hidden(value) { const changed = this._hidden !== Boolean(value); this._hidden = Boolean(value);
+        if (changed) for (const o of observers) if (o.target === this && o.filter.includes('hidden')) o.fn([{ attributeName: 'hidden' }]); },
+      setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; },
+      addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
+      appendChild(child) { detach(child); child.parentNode = this; this.children.push(child); return child; },
+      append(...kids) { for (const k of kids) this.appendChild(k); },
+      insertBefore(child, ref) { if (child === ref) return child; detach(child); const at = ref === null ? this.children.length : this.children.indexOf(ref);
+        this.children.splice(at < 0 ? this.children.length : at, 0, child); child.parentNode = this; return child; },
+      replaceChildren(...kids) { for (const c of this.children) c.parentNode = null; this.children = []; this.append(...kids); },
+      remove() { detach(this); },
+      get nextSibling() { const s = this.parentNode?.children; return s ? s[s.indexOf(this) + 1] ?? null : null; },
+      closest(selector) { if (selector !== '[role="option"]') throw new Error(`unsupported selector ${selector}`);
+        for (let e = this; e; e = e.parentNode) if (e.attrs?.role === 'option') return e; return null; },
+      focus() { focused = this; },
+      dispatch(type, init = {}) { const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
+        for (let e = this; e; e = e.parentNode) for (const fn of e.listeners[type] ?? []) fn(event); return event; },
+      click() { if (!this.disabled) this.dispatch('click'); } };
+    if (id !== null) node.id = id;
+    return node;
+  };
+  const detach = (child) => { if (child.parentNode) child.parentNode.children.splice(child.parentNode.children.indexOf(child), 1); child.parentNode = null; };
+  const tree = (parent, ...kids) => { parent.append(...kids); return parent; };
+  const ids = (...list) => list.map((id) => element('div', id));
+
+  const html = element('html'), body = element('body'); body.dataset.view = 'link'; tree(html, body);
+  const rail = tree(element('nav', 'rail'), ...ids('rail-chats', 'rail-calls', 'rail-stories', 'rail-theme', 'rail-settings'));
+  const workspace = element('div', 'workspace'); workspace.dataset.pane = 'list'; workspace.dataset.details = 'open';
+  const compose = element('button', 'new-message'); compose.disabled = true; compose.setAttribute('aria-expanded', 'false');
+  const picker = tree(element('div', 'picker'), element('input', 'picker-filter'), element('div', 'picker-list'), element('p', 'picker-empty'));
+  picker._hidden = true; byId.get('picker-empty')._hidden = true;
+  const requests = element('div', 'chat-requests'); requests._hidden = true;
+  const list = tree(element('aside'), tree(element('div'), compose), picker, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, element('div', 'chat-rows'),
+    ...ids('ws-delivery-slot', 'ws-footer-slot'));
+  const conversation = tree(element('section'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
+    'conversation-timer-line', 'conversation-timer', 'conversation-call', 'details-toggle', 'conversation-pinned', 'conversation-pinned-text',
+    'conversation-pinned-count', 'composer-field'));
+  for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned']) byId.get(id)._hidden = true;
+  tree(workspace, list, conversation, tree(element('aside', 'details'), ...ids('details-title', 'details-close')));
+  const page = tree(element('main'), ...ids('link-layout', 'sync'));
+  byId.get('sync')._hidden = true;
+  tree(body, tree(element('div'), rail, workspace, page));
+  // The two signals: a Proxy on each dataset records every `state` write with what the list / picker then SHOWS.
+  const rowView = (row) => {
+    const [avatar, text] = row.children, [top, bottom] = text.children, [name, time] = top.children, [preview, mention, badge] = bottom.children;
+    return { title: name.textContent, time: time.textContent, preview: preview.textContent, mention: mention.hidden ? null : mention.textContent,
+      unread: badge.hidden ? null : badge.textContent, initials: avatar.textContent, avatar: avatar.className, selected: row.getAttribute('aria-selected'),
+      label: row.getAttribute('aria-label') };
+  };
+  const rowsNode = byId.get('chat-rows');
+  const showRows = () => ({ state: rowsNode.dataset.state, rows: rowsNode.children.map(rowView), requests: requests.hidden ? null : requests.textContent,
+    compose: compose.disabled ? 'disabled' : 'enabled' });
+  const showPicker = () => ({ state: picker.dataset.state, open: !picker.hidden, options: byId.get('picker-list').children.map((o) => o.textContent),
+    active: byId.get('picker-list').children.findIndex((o) => o.getAttribute('aria-selected') === 'true'), empty: !byId.get('picker-empty').hidden,
+    expanded: compose.getAttribute('aria-expanded') });
+  const watch = (node, log, show) => { const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = v;
+    if (k === 'state') { log.push(show()); notify(); } return true; } }); };
+  watch(rowsNode, signals.rows, showRows); watch(picker, signals.picker, showPicker);
+
+  const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false };
+  const window = { matchMedia: (q) => ({ get matches() { return media[q] ?? false; }, addEventListener() {} }) };
+  class MutationObserver { constructor(fn) { this.fn = fn; } observe(target, options) { observers.push({ target, filter: options.attributeFilter ?? [], fn: this.fn }); } }
+  const calls = [];
+  const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); return answer(channel, structuredClone(payload)); };
+  window.msgr = Object.freeze({ invoke });
+  const timers = []; let armedTotal = 0;
+  const setTimeout = (fn, ms) => { timers.push({ fn, ms }); armedTotal++; notify(); return armedTotal; };
+  const document = { body, documentElement: html, getElementById: (id) => byId.get(id) ?? null, createElement: (tag) => element(tag),
+    createComment: (text) => element('#comment') };
+  const context = vm.createContext({ window, document, MutationObserver, setTimeout });
+  vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
+
+  const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
+  /** The n-th list render (1-based) / picker step. */
+  const rendered = async (n) => { await until(() => signals.rows.length >= n, `chat list render ${n}`); return signals.rows[n - 1]; };
+  const pickerStep = async (n) => { await until(() => signals.picker.length >= n, `picker step ${n}`); return signals.picker[n - 1]; };
+  /** The n-th poll timer (counted over the whole run) has been armed. */
+  const armed = (n) => until(() => armedTotal >= n, `chat list poll ${n} armed`);
+  const tick = () => { const due = timers.splice(0); for (const t of due) t.fn(); return due.length; };
+  const key = (node, k) => node.dispatch('keydown', { key: k });
+  const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
+  const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
+  return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, rendered, pickerStep, armed, tick, key, type, row,
+    showRows, showPicker, focused: () => focused };
+}
