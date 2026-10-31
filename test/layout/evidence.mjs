@@ -1,0 +1,81 @@
+// Workspace layout evidence contract (MSGR-13.1-DESKTOP), shared by the Electron layout probe (test/layout/probe.mjs,
+// `npm run layout`) and the gate (test/workspace-layout.test.mjs), the same split as test/probe/evidence.mjs: `npm run
+// check` cannot boot Electron, so it verifies the RETAINED per-OS report the probe wrote, stamped with a digest over every
+// source that decides the measured layout. Change one without re-running `npm run layout` and the gate goes red.
+// No Electron import here: the gate runs under plain node.
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+
+export const ticket = 'MSGR-13.1-DESKTOP';
+export const repoRoot = new URL('../../', import.meta.url);
+export const reportsDir = new URL('reports/', import.meta.url);
+export const reportName = (platform, arch) => `${platform}-${arch}.json`;
+export const shotName = (platform, arch, width) => `${platform}-${arch}-${width}.png`;
+/** Window content widths measured: a true four-column workspace, the slide-over band and the stacked band. */
+export const widths = Object.freeze([1280, 800, 600]);
+export const contentHeight = 800;
+/** "About 320 / about 300 px": the design's flex basis, so the gate allows +-16 px; the rail is fixed (+-1 px). */
+export const tolerance = Object.freeze({ rail: 1, column: 16, edge: 2 });
+
+export const layoutSources = Object.freeze(['src/main/security.ts', 'src/renderer/index.html', 'src/renderer/tokens.css', 'src/renderer/shell.css',
+  'src/renderer/link.css', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/sync.js', 'test/layout/evidence.mjs', 'test/layout/probe.mjs']);
+
+export async function layoutDigest(root = repoRoot) {
+  const hash = createHash('sha256');
+  for (const file of layoutSources) {
+    const text = (await readFile(new URL(file, root), 'utf8')).replace(/\r\n/g, '\n');
+    hash.update(`${file}\0${text.length}\0${text}\0`);
+  }
+  return hash.digest('hex');
+}
+
+/** Controlled chat rows: the design of record's seven sample chats (design/msgr/Desktop.dc.html), as row data. */
+export const fixtureRows = Object.freeze([
+  { title: 'Tenants Union', initials: 'TU', tint: 'orange', kind: 'group', time: '13:40', preview: 'Ines: @Rowan can you bring the sign-in sheet?',
+    verified: 'true', timer: '248 members · disappears after 4 weeks', call: 'Join call · 12', pinned: 'Pinned: General meeting, Thursday 7 pm, lobby', pinnedCount: '1 of 3' },
+  { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct', time: '14:06', preview: 'Call me when you’re free' },
+  { title: 'Note to Self', initials: 'NS', tint: '', kind: 'direct', time: 'Pinned', preview: 'Boarding pass.pdf' },
+  { title: 'Dad', initials: 'DK', tint: 'blue', kind: 'direct', time: '11:15', preview: 'Voice message · 0:42' },
+  { title: 'Family', initials: 'FA', tint: 'purple', kind: 'group', time: 'Yesterday', preview: 'Sofia sent 6 photos' },
+  { title: 'Jonas Reyes', initials: 'JR', tint: '', kind: 'direct', time: 'Yesterday', preview: 'Missed voice call' },
+  { title: 'Priya Lal', initials: 'PL', tint: '', kind: 'direct', time: 'Mon', preview: 'Draft: I can cover Thursday if' }]);
+/** Controlled transcript and details content from the same artboard. */
+export const fixtureTranscript = Object.freeze({ system: 'Ines Vidal added Priya Lal',
+  incoming: { initials: 'IV', author: 'Ines Vidal · Treasurer', mention: '@Rowan', text: ' can you bring the sign-in sheet?', time: '13:40' },
+  own: { text: 'Yes, I\'ll print twenty copies.', meta: '13:44 · Delivered' } });
+export const fixtureDetails = Object.freeze({ about: 'Building updates and meeting notes',
+  rows: [['Notifications', 'Mentions only'], ['Who can send', 'All members'], ['Invite link', 'Approval on']] });
+
+export const railLabels = Object.freeze(['Chats', 'Calls', 'Stories', 'Switch to light mode', 'Settings', 'Your profile']);
+
+/** Every check a layout report must carry, in order; each must pass. */
+export const requiredChecks = Object.freeze([
+  'canary: production entrypoint loaded in the production-sandboxed window',
+  'before linking, the rail and the workspace are not rendered (link screen only)',
+  'the Conversations region showing (linked) opens the workspace view',
+  '1280: the rail is 72 px',
+  '1280: the chat list is about 320 px',
+  '1280: the details column is about 300 px',
+  '1280: the conversation takes the remaining width',
+  '1280: the four regions are disjoint columns in order',
+  '1280: the details toggle collapses the details and returns their width to the conversation',
+  '1280: the details toggle restores the details column',
+  '1280: the chat header exposes avatar, name, verified state, timer, call and search',
+  '1280: header, pinned banner, transcript and composer keep their order, composer at the bottom',
+  'rail controls carry accessible labels',
+  'details controls carry accessible labels',
+  'rail and details controls resolve to the shared tokens',
+  'Stories is not rendered while disabled and renders with its label when enabled',
+  'the theme toggle switches the shared tokens to light and back',
+  '800: crossing below 900 px closes the details by default',
+  '800: open details overlay the conversation as a slide-over',
+  '800: opening and closing the slide-over never reflows the conversation',
+  '800: header, pinned banner, transcript and composer keep their order, composer at the bottom',
+  '600: only the conversation shows, full width beside the rail',
+  '600: header, pinned banner, transcript and composer keep their order, composer at the bottom',
+  '600: Back with the details open returns to the list uncovered',
+  '600: opening a chat moves focus into the conversation (Back)',
+  '600: Back shows only the list, full width beside the rail',
+  '600: Back keeps the selected chat selected',
+  '600: re-entering shows the same conversation',
+]);

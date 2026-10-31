@@ -44,7 +44,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/delivery.ts', 'src/main/delivery-codec.ts', 'src/main/outbox.ts', 'src/main/delivery-ports.ts', 'src/main/delivery-boundary.ts',
   'src/renderer/delivery.js',
   // MSGR-12.7-DESKTOP: the initial sync main.ts composes at launch, its codec, ports, boundary and the Conversations region.
-  'src/main/sync.ts', 'src/main/sync-codec.ts', 'src/main/sync-ports.ts', 'src/main/sync-boundary.ts', 'src/renderer/sync.js']);
+  'src/main/sync.ts', 'src/main/sync-codec.ts', 'src/main/sync-ports.ts', 'src/main/sync-boundary.ts', 'src/renderer/sync.js',
+  // MSGR-13.1-DESKTOP: the workspace's renderer UI-state script (no authority) and its theme file, loaded by the entrypoint.
+  'src/renderer/ui.js', 'src/renderer/workspace.css']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

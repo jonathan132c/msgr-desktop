@@ -63,7 +63,8 @@ DesktopMultiChat, DesktopAddMembers and DesktopCall are exported alongside the o
 `npm run tokens:import` deterministically imports the authored source without executing its scripts. `design/tokens/validate.mjs` checks references, WCAG text contrast
 (at least 4.5:1 per theme), provenance and hit-target minima (32 px desktop, 44 px touch).
 The renderer's only theme file, `src/renderer/tokens.css`, is generated from the artifact by
-`npm run tokens`, including the OS light-theme override. Generation refuses incomplete or unsourced data. `shell.css` uses only its `var()` values, and `test/design-tokens.test.mjs`
+`npm run tokens`, including the OS light-theme override and an explicit `html[data-theme="light"|"dark"]` override
+(the design's theme root; the workspace rail's theme toggle sets it). Generation refuses incomplete or unsourced data. `shell.css` uses only its `var()` values, and `test/design-tokens.test.mjs`
 fails if the CSS drifts from the artifact.
 Gantry scaffold generation configures agent roles, hooks and proof gates for this stack.
 
@@ -72,6 +73,24 @@ The project check and applicable kit validators pass, and the local Electron win
 The native bootstrap was stopped during semantic review after repeatedly queuing syntax lint
 and log readback behind a device test. Its CI reconciliation and native readiness receipt
 remain incomplete; the generated setup is not yet certified operationally ready.
+
+## Desktop workspace (MSGR-13.1-DESKTOP)
+
+Once this computer is linked (the Conversations region shows), the window switches from the link screen to the
+four-region workspace of `design/msgr/Desktop.dc.html` (the rail is in the retained export `design/exports/Desktop.dc.html`):
+a 72 px app rail (Chats, Calls, Stories when enabled, theme toggle, Settings, profile), an about-320 px chat list, the
+flexible conversation and an about-300 px collapsible details column. Below 900 px the details become a slide-over that
+never reflows the conversation; below 640 px the list and the conversation stack and Back returns to the list with the
+selection kept. Markup is in `src/renderer/index.html`, every visual value in `src/renderer/workspace.css` (tokens.css
+`var()`s plus named reference values), and the UI state in `src/renderer/ui.js`, which has no bridge, network or storage
+authority. Settings shows the existing settings sections (diagnostics, Linked devices, updates) beside the rail.
+Listing and opening real chats, search, compose and calls are later tickets: search and the composer render as disabled
+placeholders, and the rows, transcript and details content come from those tickets.
+
+`npm run layout` (after downloading Electron) measures the workspace in the production-sandboxed window at 1280, 800 and
+600 px with the design's sample chats as controlled content, and writes `test/layout/reports/<platform>-<arch>.json`
+plus one screenshot per width. Commit them. `test/workspace-layout.test.mjs` gates the retained report against the
+digest of the layout sources (`test/layout/evidence.mjs`), the same way as the launch probe.
 
 ## Signed updates (MSGR-16.17-DESKTOP)
 

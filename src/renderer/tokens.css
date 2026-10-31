@@ -50,7 +50,7 @@
 @media (prefers-color-scheme: light) {
   /* Generated from design/tokens/msgr-tokens.json v1.0.0 by scripts/render-tokens.mjs; do not hand-edit. */
   /* Mode: light. Names and values come from the Design system canvas. */
-  :root {
+  :root:not([data-theme="dark"]) {
     --color-bg: #F7F8F4;
     --color-bg-deep: #EEF0EA;
     --color-surface: #FFFFFF;
@@ -96,4 +96,53 @@
     --hit-target-desktop: 32px;
     --hit-target-touch: 44px;
   }
+}
+
+/* Generated from design/tokens/msgr-tokens.json v1.0.0 by scripts/render-tokens.mjs; do not hand-edit. */
+/* Mode: light. Names and values come from the Design system canvas. */
+:root[data-theme="light"] {
+  --color-bg: #F7F8F4;
+  --color-bg-deep: #EEF0EA;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #F1F3EE;
+  --color-raised: #E9ECE6;
+  --color-line: #D5DAD3;
+  --color-line-strong: #A9B2AC;
+  --color-text: #141A16;
+  --color-muted: #5B6663;
+  --color-accent: #4A6A00;
+  --color-on-accent: #FFFFFF;
+  --color-accent-soft: #E8F5C8;
+  --color-on-accent-muted: #DDE8C6;
+  --color-accent-hover: #344B00;
+  --color-warn: #B93A10;
+  --color-on-warn: #FFFFFF;
+  --color-warn-soft: #FCE4DA;
+  --color-warn-tint: #FDEBE3;
+  --color-tint-green: #E3F0C7;
+  --color-tint-orange: #FBE3D6;
+  --color-tint-blue: #DCEBF5;
+  --color-tint-purple: #ECE0F5;
+  --color-ink-blue: #1F5F8B;
+  --color-ink-purple: #6B3FA0;
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --radius-1: 12px;
+  --radius-2: 14px;
+  --radius-3: 16px;
+  --radius-4: 18px;
+  --radius-5: 22px;
+  --radius-6: 28px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --size-control-sm: 36px;
+  --size-control: 44px;
+  --size-control-lg: 48px;
+  --hit-target-desktop: 32px;
+  --hit-target-touch: 44px;
 }

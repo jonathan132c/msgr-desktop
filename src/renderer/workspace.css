@@ -1,0 +1,199 @@
+/* Desktop workspace theme (MSGR-13.1-DESKTOP): the ONE place every visual value of the four-region workspace lives, laid
+   out as the board's design of record design/msgr/Desktop.dc.html (the authored export with the app rail is retained at
+   design/exports/Desktop.dc.html): a 72 px app rail, an about-320 px chat list, the flexible conversation and an
+   about-300 px collapsible details column. Colors, fonts, radii, spacing and control sizes are var()s from tokens.css
+   (MSGR-12.3-DESKTOP); the few reference values the token export does not carry are named once below so they can be
+   swapped for tokens later. Fonts fall back to system-ui: the renderer CSP forbids the reference's remote font sheet.
+   Breakpoints (900 px: details becomes a slide-over; 640 px: list and conversation stack) are media-query literals,
+   because custom properties cannot be used in a media condition. */
+:root {
+  --ws-rail-width: 72px;                 /* reference rail: flex 0 0 72px */
+  --ws-list-width: 320px;                /* story: about 320 px chat list */
+  --ws-details-width: 300px;             /* reference details: flex 1 1 300px */
+  --ws-rail-item: var(--size-control-lg); /* reference rail buttons (48 px) */
+  --ws-profile: 40px;                    /* reference profile avatar */
+  --ws-profile-text: 14px;               /* reference profile initials */
+  --ws-profile-radius: 13px;
+  --ws-control-radius: 15px;             /* reference 44 px buttons */
+  --ws-kbd-radius: 6px;
+  --ws-tail-radius: 6px;                 /* reference bubble tail corner */
+  --ws-chip-radius: var(--radius-4);     /* reference chips (18 px) */
+  --ws-row-min: 64px;                    /* reference chat row */
+  --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */
+  --ws-gap: 10px;
+  --ws-gap-xs: 2px;
+  --ws-title-size: 28px;
+  --ws-title-tracking: -0.5px;
+  --ws-name-size: 17px;
+  --ws-details-title: 20px;
+  --ws-meta-size: 13px;
+  --ws-time-size: 12px;
+  --ws-preview-size: 14px;
+  --ws-body-size: 15px;
+  --ws-label-tracking: 0.6px;
+  --ws-bubble-max: 560px;
+  --ws-own-max: 480px;
+  --ws-line: 1px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* Views. "link" (default) is the unchanged link screen; "workspace" and "settings" add the rail. */
+.app { display: contents; }
+.rail, .workspace { display: none; }
+/* shell.css centers the link screen (grid, place-items: center); the rail views span the whole window instead. */
+body[data-view="workspace"], body[data-view="settings"] { display: block; place-items: normal; font-size: var(--ws-body-size); }
+body[data-view="workspace"] .app, body[data-view="settings"] .app { display: flex; width: 100%; min-height: 100vh; }
+body[data-view="workspace"] .rail, body[data-view="settings"] .rail { display: flex; }
+body[data-view="workspace"] .app { height: 100vh; overflow: hidden; }
+body[data-view="workspace"] .workspace { display: flex; }
+body[data-view="workspace"] main.link-page { display: none; }
+body[data-view="settings"] main.link-page { flex: 1 1 auto; min-width: 0; margin: 0 auto; }
+body[data-view="settings"] .link-layout { display: none; }
+.rail [hidden], .workspace [hidden] { display: none !important; }
+
+/* App rail. */
+.rail { flex: 0 0 var(--ws-rail-width); width: var(--ws-rail-width); box-sizing: border-box; padding: var(--space-5) 0;
+  border-right: var(--ws-line) solid var(--color-raised); flex-direction: column; align-items: center; gap: var(--space-2); }
+.rail-item { width: var(--ws-rail-item); height: var(--ws-rail-item); border: 0; border-radius: var(--radius-3); padding: 0;
+  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.rail-item[aria-current="page"] { background: var(--color-accent-soft); color: var(--color-accent); }
+.rail-item:disabled { cursor: default; }
+.rail[data-stories="disabled"] .rail-stories { display: none; }
+.rail-theme { margin-top: auto; }
+/* The reference's centered initials square. The initials themselves are a named gap: no capability carries the user's
+   profile name yet, so the square stays empty until the profile ticket supplies them (never invented here). */
+.rail-profile { width: var(--ws-profile); height: var(--ws-profile); border-radius: var(--ws-profile-radius);
+  background: var(--color-tint-green); color: var(--color-accent); display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: var(--ws-profile-text); cursor: default; }
+.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+/* As the reference: the sun (switch to light) while dark, the moon (switch to dark) while light. */
+.theme-moon { display: none; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .theme-sun { display: none; }
+  :root:not([data-theme="dark"]) .theme-moon { display: block; }
+}
+:root[data-theme="light"] .theme-sun { display: none; }
+:root[data-theme="light"] .theme-moon { display: block; }
+
+/* The workspace: list | conversation | details as true columns at >= 900 px. */
+.workspace { flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; }
+.chat-list { flex: 0 0 var(--ws-list-width); width: var(--ws-list-width); min-width: 0; box-sizing: border-box;
+  border-right: var(--ws-line) solid var(--color-raised); padding: var(--space-5) var(--space-3);
+  display: flex; flex-direction: column; gap: var(--space-3); overflow-y: auto; }
+.conversation { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.details { flex: 0 0 var(--ws-details-width); width: var(--ws-details-width); box-sizing: border-box;
+  border-left: var(--ws-line) solid var(--color-raised); padding: var(--space-6) var(--space-5);
+  display: flex; flex-direction: column; gap: var(--space-4); background: var(--color-bg); overflow-y: auto; }
+.workspace[data-details="closed"] .details { display: none; }
+.workspace .details-close, .workspace .conversation-back { display: none; }
+
+/* Chat list. */
+.list-head { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-2); }
+.list-head h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-title-size);
+  letter-spacing: var(--ws-title-tracking); color: var(--color-text); }
+.button-accent { min-width: var(--size-control); height: var(--size-control); border: 0; border-radius: var(--ws-control-radius);
+  padding: 0 var(--space-4); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-weight: 600;
+  display: flex; align-items: center; justify-content: center; gap: var(--space-2); cursor: pointer; }
+.button-icon { width: var(--size-control); height: var(--size-control); border: 0; border-radius: var(--ws-control-radius); padding: 0;
+  background: var(--color-surface); color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.button-accent.button-icon { background: var(--color-accent); color: var(--color-on-accent); padding: 0; }
+.list-search { display: flex; align-items: center; gap: var(--ws-gap); height: var(--size-control); margin: 0 var(--space-2);
+  padding: 0 var(--space-3); border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-muted); }
+.list-search-field { flex: 1; min-width: 0; }
+.list-search kbd { padding: var(--ws-gap-xs) var(--ws-kbd-radius); border-radius: var(--ws-kbd-radius);
+  border: var(--ws-line) solid var(--color-line); font-family: var(--font-mono); font-size: var(--ws-time-size); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-2); }
+.chip { height: var(--size-control-sm); padding: 0 var(--space-4); border: var(--ws-line) solid var(--color-line);
+  border-radius: var(--ws-chip-radius); background: none; color: var(--color-text); font: inherit; cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
+.chat-rows { display: flex; flex-direction: column; gap: var(--ws-gap-xs); }
+.chat-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--ws-row-min); padding: var(--space-2);
+  border: 0; border-radius: var(--radius-3); background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.chat-row[aria-selected="true"] { background: var(--color-surface); }
+.chat-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ws-gap-xs); }
+.chat-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.chat-row-name { font-weight: 600; }
+.chat-row-time { font-size: var(--ws-meta-size); color: var(--color-muted); }
+.chat-row-preview { color: var(--color-muted); font-size: var(--ws-preview-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-slot:empty { display: none; }
+.list-footer { margin-top: auto; }
+.chat-list .idle-footer, .chat-list .idle-banner, .chat-list .devices { margin: 0; }
+/* The moved Conversations/Messages regions sit under the Chats title: their headings become the reference's small
+   uppercase section label instead of a second page title. */
+.chat-list .devices { padding: 0 var(--space-2); border-top: 0; }
+.chat-list .devices h2 { margin: 0; font-family: var(--font-body); font-size: var(--ws-meta-size); font-weight: 600;
+  letter-spacing: var(--ws-label-tracking); text-transform: uppercase; color: var(--color-muted); }
+
+/* Avatars: the reference initials squares with their tint/ink pairs. */
+.avatar { width: var(--size-control); height: var(--size-control); border-radius: var(--radius-2); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-weight: 600; background: var(--color-raised); color: var(--color-text); }
+.avatar-sm { width: var(--ws-avatar-sm); height: var(--ws-avatar-sm); border-radius: var(--radius-1); font-size: var(--ws-meta-size); }
+.tint-orange { background: var(--color-tint-orange); color: var(--color-warn); }
+.tint-green { background: var(--color-tint-green); color: var(--color-accent); }
+.tint-blue { background: var(--color-tint-blue); color: var(--color-ink-blue); }
+.tint-purple { background: var(--color-tint-purple); color: var(--color-ink-purple); }
+
+/* Conversation: header, pinned banner, transcript and the bottom-anchored composer. Until a chat is open only the
+   "Select a chat" prompt shows, and the details (which have nothing to describe and no reachable toggle) are not rendered. */
+.workspace:not([data-selected]) .conversation > :not(.conversation-empty) { display: none; }
+.workspace:not([data-selected]) .details { display: none; }
+.workspace[data-selected] .conversation-empty { display: none; }
+.conversation-empty { margin: auto; color: var(--color-muted); }
+.conversation-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6);
+  border-bottom: var(--ws-line) solid var(--color-raised); }
+.conversation-title { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: var(--ws-line); }
+.conversation-name { display: flex; align-items: center; gap: var(--space-1); font-weight: 600; font-size: var(--ws-name-size); }
+.verified { color: var(--color-accent); display: inline-flex; }
+.conversation-timer { display: flex; align-items: center; gap: var(--space-1); font-size: var(--ws-meta-size); color: var(--color-muted); }
+.conversation-actions { display: flex; gap: var(--space-2); }
+.pinned { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-3) var(--space-6) 0;
+  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-text);
+  font: inherit; text-align: left; }
+.pinned .icon { color: var(--color-accent); }
+.pinned-text { flex: 1; min-width: 0; }
+.pinned-count { font-size: var(--ws-meta-size); color: var(--color-muted); }
+.transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: flex-end;
+  gap: var(--space-3); padding: var(--space-6); }
+.msg-system { align-self: center; font-size: var(--ws-meta-size); color: var(--color-muted); }
+.msg { display: flex; gap: var(--ws-gap); max-width: var(--ws-bubble-max); }
+.msg-bubble { padding: var(--space-3) var(--space-4); border-radius: var(--ws-tail-radius) var(--radius-5) var(--radius-5) var(--radius-5);
+  background: var(--color-raised); display: flex; flex-direction: column; gap: var(--space-1); }
+.msg-author { font-size: var(--ws-meta-size); font-weight: 600; color: var(--color-ink-blue); }
+.msg-meta { align-self: flex-end; font-size: var(--ws-time-size); color: var(--color-muted); }
+.mention { color: var(--color-accent); font-weight: 600; }
+.msg-own { align-self: flex-end; max-width: var(--ws-own-max); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-5) var(--ws-tail-radius) var(--radius-5) var(--radius-5); background: var(--color-accent);
+  color: var(--color-on-accent); display: flex; flex-direction: column; gap: var(--space-1); }
+.msg-own .msg-meta { color: var(--color-on-accent-muted); }
+.composer { display: flex; align-items: center; gap: var(--ws-gap); padding: var(--space-2) var(--space-6) var(--space-6); }
+.composer .button-icon, .composer .button-accent { width: auto; min-width: var(--size-control-lg); height: var(--size-control-lg); border-radius: var(--radius-3); }
+.composer .button-icon { width: var(--size-control-lg); }
+.composer-field { flex: 1; min-width: 0; height: var(--size-control-lg); padding: 0 var(--space-4); box-sizing: border-box;
+  border-radius: var(--radius-3); background: var(--color-surface); color: var(--color-muted); display: flex; align-items: center; }
+button:disabled { cursor: default; }
+
+/* Details. */
+.details-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.details h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-details-title); color: var(--color-text); }
+.details-about { color: var(--color-muted); line-height: 1.4; }
+.details-rows { display: flex; flex-direction: column; border-radius: var(--radius-3); background: var(--color-surface); }
+.details-row { min-height: var(--size-control); padding: 0 var(--space-4); display: flex; align-items: center;
+  justify-content: space-between; gap: var(--space-2); border-bottom: var(--ws-line) solid var(--color-bg); }
+.details-row:last-child { border-bottom: 0; }
+.details-value { color: var(--color-muted); }
+.details h3 { margin: 0; font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking);
+  text-transform: uppercase; color: var(--color-muted); }
+
+/* Below 900 px the details column becomes a slide-over: it overlays the conversation and never reflows it. */
+@media (max-width: 899.98px) {
+  .details { position: absolute; top: 0; right: 0; bottom: 0; max-width: 100%; z-index: 2; }
+  .workspace .details-close { display: flex; }
+}
+/* Below 640 px the list and the conversation stack: one at a time, full width, with Back to the list. */
+@media (max-width: 639.98px) {
+  .chat-list { flex: 1 1 auto; width: auto; border-right: 0; }
+  .workspace[data-pane="conversation"] .chat-list { display: none; }
+  .workspace[data-pane="list"] .conversation { display: none; }
+  .workspace .conversation-back { display: flex; }
+}
