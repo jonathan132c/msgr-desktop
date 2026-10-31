@@ -20,7 +20,8 @@ const incompatibleCopy = 'This version of the app can no longer send or receive 
 const checking = { state: 'checking', reason: '', offeredVersion: '', notes: '' };
 
 test('the registry gains exactly delivery.status: no input; a state and two counts; no message, recipient, guid or key', () => {
-  assert.deepEqual(Object.keys(capabilities).at(-1), 'delivery.status');
+  // Followed only by MSGR-12.7-DESKTOP's read-only sync pair (test/sync-capability.test.mjs pins it).
+  assert.deepEqual(Object.keys(capabilities).slice(-3), ['delivery.status', 'sync.status', 'sync.conversation']);
   assert.deepEqual(capabilities['delivery.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', pending: 'number', parked: 'number' } });
   assert.deepEqual(Object.keys(deliveryBoundaryModule), ['deliveryBoundary']);
   const handlers = deliveryBoundary(() => ({ status: () => ({ state: 'offline', pending: 0, parked: 0 }) }));

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css">
-<script src="./update.js" defer></script><script src="./link.js" defer></script><script src="./settings.js" defer></script><script src="./footer.js" defer></script><script src="./delivery.js" defer></script></head>
+<script src="./update.js" defer></script><script src="./link.js" defer></script><script src="./settings.js" defer></script><script src="./footer.js" defer></script><script src="./delivery.js" defer></script><script src="./sync.js" defer></script></head>
 <body><main class="link-page">
 <div id="idle-banner" class="idle-banner" role="alert" hidden><svg class="idle-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg><span id="idle-banner-text"></span></div>
 <div class="link-layout">
@@ -41,6 +41,10 @@
 <ul id="delivery-pending" class="devices-list" aria-label="Queued messages"></ul>
 <div id="delivery-update" role="alert" hidden><p id="delivery-update-text"></p><p id="delivery-update-version"></p><p id="delivery-update-notes"></p>
 <button id="delivery-update-install" class="devices-button" type="button" hidden>Install update</button></div></section>
+<section id="sync" class="devices" aria-labelledby="sync-title" hidden><h2 id="sync-title">Conversations</h2>
+<p id="sync-status" role="status" aria-live="polite"></p>
+<ul id="sync-list" class="devices-list" aria-label="Conversations"></ul>
+<p id="sync-settings"></p></section>
 <section id="update" aria-labelledby="update-title"><h2 id="update-title">Updates</h2>
 <p id="update-status" role="status"></p><p id="update-version"></p><p id="update-notes"></p>
 <button id="update-install" type="button" hidden>Install update</button></section>

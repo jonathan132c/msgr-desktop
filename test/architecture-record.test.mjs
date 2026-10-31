@@ -80,9 +80,11 @@ test('the contract record exposes exactly the registry capabilities and no regis
   // Each capability is owned by exactly one ticket's contract record: MSGR-12.1-DESKTOP's here, plus those the
   // private-diagnostics record (MSGR-16.15-DESKTOP), the signed-update record (MSGR-16.17-DESKTOP) and the device-link
   // record (MSGR-12.6-DESKTOP) add. Together they must be the whole registry, with no overlap.
+  // A record in the lane's published (yaml.safe_dump) form indents a list at its key's level, so items may sit at
+  // the key's indent or two deeper (msgr-12-7-desktop.yaml is byte-identical to its published copy).
   const owned = async (file, indent = '  ') => {
     const text = await readFile(new URL(`../contracts/${file}`, import.meta.url), 'utf8');
-    return [...(text.match(new RegExp(`^${indent}capabilities:\\n((?:    - .*\\n)+)`, 'm'))?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+    return [...(text.match(new RegExp(`^${indent}capabilities:\\n((?:${indent}(?:  )?- .*\\n)+)`, 'm'))?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   };
   const diagnosticsOwned = await owned('msgr-16-15-desktop.yaml', '    ');
   assert.deepEqual(diagnosticsOwned, ['diagnostics.consent', 'diagnostics.setConsent']);
@@ -95,8 +97,10 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(idleOwned, ['idle.status'], 'MSGR-12.10-DESKTOP owns the idle-expiry view');
   const deliveryOwned = await owned('msgr-12-12-desktop.yaml');
   assert.deepEqual(deliveryOwned, ['delivery.status'], 'MSGR-12.12-DESKTOP owns the delivery status view');
-  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned],
-    Object.keys(capabilities));
+  const syncOwned = await owned('msgr-12-7-desktop.yaml');
+  assert.deepEqual(syncOwned, ['sync.status', 'sync.conversation'], 'MSGR-12.7-DESKTOP owns the synced conversation list view');
+  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
+    ...syncOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

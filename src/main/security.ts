@@ -43,6 +43,9 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * state and whole days left before the 45-day relay unlink) that takes no input and returns no timestamp, id or key.
  * delivery.status (MSGR-12.12-DESKTOP) is served by delivery-boundary.ts: a read-only view of the delivery connection
  * state and how many queued sends are pending or parked; it takes no input and returns no message, recipient, guid,
+ * credential or key. sync.status and sync.conversation (MSGR-12.7-DESKTOP) are served by sync-boundary.ts: a read-only
+ * view of the phone-synced initial state (a state, counts and two privacy switches; one listed conversation's title,
+ * kind and pinned-to-top flag `onTop` by index); they never return an aci, number hash, profile key, group key,
  * credential or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
@@ -66,6 +69,11 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', state: 'string', daysLeft: 'number' }) as FieldSpec }),
   'delivery.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string', pending: 'number', parked: 'number' }) as FieldSpec }),
+  'sync.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', contacts: 'number', groups: 'number', conversations: 'number',
+      requests: 'number', readReceipts: 'boolean', linkPreviews: 'boolean' }) as FieldSpec }),
+  'sync.conversation': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', title: 'string', kind: 'string', onTop: 'boolean' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -84,6 +92,9 @@ export interface CapabilityContract {
   'unlink.confirm': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
   'idle.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; daysLeft: number } };
   'delivery.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; pending: number; parked: number } };
+  'sync.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; contacts: number; groups: number;
+    conversations: number; requests: number; readReceipts: boolean; linkPreviews: boolean } };
+  'sync.conversation': { request: { index: number }; response: { schemaVersion: number; found: boolean; title: string; kind: string; onTop: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

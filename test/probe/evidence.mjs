@@ -42,7 +42,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/prekey-ports.ts',
   // MSGR-12.12-DESKTOP: the delivery session main.ts composes on the watcher's socket, its codec, mailbox, ports, boundary and status UI.
   'src/main/delivery.ts', 'src/main/delivery-codec.ts', 'src/main/outbox.ts', 'src/main/delivery-ports.ts', 'src/main/delivery-boundary.ts',
-  'src/renderer/delivery.js']);
+  'src/renderer/delivery.js',
+  // MSGR-12.7-DESKTOP: the initial sync main.ts composes at launch, its codec, ports, boundary and the Conversations region.
+  'src/main/sync.ts', 'src/main/sync-codec.ts', 'src/main/sync-ports.ts', 'src/main/sync-boundary.ts', 'src/renderer/sync.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

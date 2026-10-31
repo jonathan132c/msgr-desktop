@@ -1,0 +1,403 @@
+// MSGR-12.7-DESKTOP AC1/AC2: the initial linked-device sync through the PRODUCTION path (fixtures/sync/harness.mjs): the
+// real encrypted store linked by the production link flow, the delivery session's inbox/outbox, the own-device Signal
+// sessions (real libsignal on BOTH ends; the phone is fixtures/sync/phone.mjs) and the coordinator. The phone's payload is
+// the RETAINED MSGR-7.4-IOS producer vector (fixtures/sync/ios-vector.json). Fakes exist only at the network, clock and
+// timer edges. Every wait is on a production settled() signal, bounded and named.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readLinkedDevice } from '../dist/main/identity-adapter.js';
+import { linkNative, signalSessionsRecordId } from '../dist/main/link-native.js';
+import { createInitialSync, linkedStateRecordId, maxRerequestMs, maxUnansweredRequests, readApplied, rememberedEnvelopes, rerequestAfterMs,
+  syncNamespace, syncProgressRecordId } from '../dist/main/sync.js';
+import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
+import { otherAci } from './fixtures/provisioning/phone.mjs';
+import { syncHarness } from './fixtures/sync/harness.mjs';
+import { chunkSnapshot, plaintextMarkers, signalDevice, syncFrame, vector } from './fixtures/sync/phone.mjs';
+import { freshStore } from './fixtures/provisioning/flow.mjs';
+
+const expected = JSON.parse(vector.snapshot);
+const appliedRows = (h) => { const a = readApplied(h.store()); return a && { contacts: a.contacts, groups: a.groups, conversations: a.conversations, settings: a.settings }; };
+const vectorRows = { contacts: expected.contacts, groups: expected.groups, conversations: expected.conversations, settings: expected.settings };
+/** Start, let the request go out, and have the phone read it: the session both ends now share. */
+async function requested(options) {
+  const h = await syncHarness(options);
+  await h.sync.start(); await h.settled('request queued and flushed');
+  const docs = await h.phoneReads();
+  return { h, docs };
+}
+
+test('AC1: once linked, exactly one canonical snapshotRequest is Signal-encrypted to the phone and queued as own-aci sync ciphertext', async () => {
+  const { h, docs } = await requested();
+  try {
+    assert.deepEqual(h.requests.map((r) => `${r.method} ${r.path}`), [`GET /v1/keys/${h.ctx.aci}/1`, `PUT /v1/messages/${h.ctx.aci}`]);
+    const [body] = h.sends();
+    assert.equal(body.timestamp, vector.timestamp);
+    assert.equal(body.messages.length, 1);
+    const [m] = body.messages;
+    assert.deepEqual([m.destinationDeviceId, m.destinationRegistrationId, m.type], [1, h.phone.registrationId, 'sync']);
+    assert.deepEqual(docs, [vector.request], 'the phone reads byte-for-byte the producer vector\'s request document');
+    assert.equal(h.armed().length, 1, 're-request timer armed'); assert.equal(h.armed()[0].ms, rerequestAfterMs);
+    assert.equal(h.sync.status().state, 'requesting');
+  } finally { await h.cleanup(); }
+});
+
+test('AC1 failure boundary: an unlinked computer requests nothing and fetches no bundle', async () => {
+  const s = await freshStore();
+  const requests = [];
+  try {
+    const sync = createInitialSync({ context: () => readLinkedDevice(s.store, linkNative), store: () => s.store, sessions: () => { throw new Error('no sessions when unlinked'); },
+      fetchBundle: async () => { requests.push('GET'); return null; }, enqueue: async () => { requests.push('PUT'); }, received: () => [], now: () => 1, timer: () => () => {} });
+    await sync.start(); await sync.settled();
+    assert.deepEqual(requests, []); assert.equal(sync.status().state, 'unlinked');
+  } finally { await s.cleanup(); }
+});
+
+test('AC1: the phone\'s retained producer chunk applies contacts, groups, conversation list and settings exactly as the vector states', async () => {
+  const { h } = await requested();
+  try {
+    assert.equal(readApplied(h.store()), null, 'nothing applied before the chunk');
+    const frames = await h.frames(vector.chunks);
+    await h.deliver(frames);
+    assert.deepEqual(appliedRows(h), vectorRows);
+    assert.deepEqual(readApplied(h.store()).applied, { timestamp: vector.timestamp, snapshotId: vector.snapshotId });
+    assert.deepEqual(h.sync.status(), { state: 'applied', contacts: 3, groups: 1, conversations: 3, requests: 1,
+      readReceipts: false, typingIndicators: true, linkPreviews: false });
+    assert.deepEqual(h.sync.conversations(), [{ title: 'Alice Liddell', kind: 'direct', pinned: true }, { title: 'Note to Self', kind: 'noteToSelf', pinned: true },
+      { title: 'Book club', kind: 'group', pinned: false }], 'pinned first, then by id; the pending request is counted, not listed');
+    assert.equal(h.acks.length, 1, 'the envelope was acknowledged after it was persisted');
+    assert.equal(h.armed().length, 0, 'no re-request once applied');
+  } finally { await h.cleanup(); }
+});
+
+test('AC1 authorization: an envelope from a foreign aci is refused BEFORE any decryption and changes no session', async () => {
+  const { h } = await requested();
+  try {
+    const before = JSON.stringify(h.store().get('protocol', signalSessionsRecordId));
+    const frames = await h.frames(vector.chunks, { sourceAci: otherAci });
+    await h.deliver(frames);
+    assert.deepEqual(h.opens, [], 'decryption was never attempted');
+    assert.equal(h.sync.refusals()['foreign-sender'], 1);
+    assert.equal(JSON.stringify(h.store().get('protocol', signalSessionsRecordId)), before, 'the session record is untouched');
+    assert.equal(readApplied(h.store()), null);
+  } finally { await h.cleanup(); }
+});
+
+test('AC1 authorization: a ghost under the own aci with a foreign identity key is refused by the trust check (identity, not decrypt)', async () => {
+  const { h } = await requested();
+  try {
+    const upload = await h.publishPrekeys();
+    const ghost = signalDevice({ aci: h.ctx.aci, deviceId: 1, trustAll: true });
+    await ghost.installFromUpload({ aci: h.ctx.aci, deviceId: h.ctx.deviceId }, upload, h.ctx.registrationId);
+    await h.deliver(await h.frames(vector.chunks, { sender: ghost }));
+    assert.equal(h.opens.length, 1); assert.equal(h.sync.refusals().identity, 1); assert.equal(h.sync.refusals().decrypt, 0);
+    assert.equal(readApplied(h.store()), null, 'nothing from the ghost applies');
+    // The genuine phone's session is untouched: its answer still applies.
+    await h.deliver(await h.frames(vector.chunks));
+    assert.deepEqual(appliedRows(h), vectorRows);
+  } finally { await h.cleanup(); }
+});
+
+test('AC1 failure class: tampered ciphertext fails decryption (decrypt, not identity) and applies nothing; the next genuine chunk still applies', async () => {
+  const { h } = await requested();
+  try {
+    const [frame] = await h.frames(vector.chunks);
+    const f = JSON.parse(frame), raw = Buffer.from(f.content, 'base64');
+    raw[raw.length - 40] ^= 0x01;
+    await h.deliver([JSON.stringify({ ...f, content: raw.toString('base64') })]);
+    assert.deepEqual([h.sync.refusals().decrypt, h.sync.refusals().identity], [1, 0]);
+    assert.equal(readApplied(h.store()), null);
+    await h.deliver(await h.frames(vector.chunks));
+    assert.deepEqual(appliedRows(h), vectorRows);
+  } finally { await h.cleanup(); }
+});
+
+test('AC1 failure class: a chunk that never arrives leaves the response incomplete (receiving, nothing applied, re-request armed)', async () => {
+  const { h } = await requested();
+  try {
+    const chunks = chunkSnapshot(undefined, { size: 700 });
+    assert.equal(chunks.length, 3);
+    const frames = await h.frames(chunks);
+    await h.deliver([frames[0], frames[2]]);
+    assert.equal(h.sync.status().state, 'receiving');
+    assert.equal(h.store().get(syncNamespace, linkedStateRecordId), undefined, 'no partial state was written');
+    assert.deepEqual(Object.values(h.sync.refusals()).reduce((a, b) => a + b, 0), 0, 'a missing chunk is not a refusal');
+    assert.equal(h.armed().length, 1);
+  } finally { await h.cleanup(); }
+});
+
+test('AC1: no plaintext reaches the relay, and none is on disk in the clear', async () => {
+  const { h } = await requested();
+  try {
+    await h.deliver(await h.frames(vector.chunks));
+    assert.deepEqual(appliedRows(h), vectorRows);
+    const relayBound = JSON.stringify({ requests: h.requests, acks: h.acks });
+    const ciphertexts = h.sends().flatMap((b) => b.messages.map((m) => Buffer.from(m.content, 'base64')));
+    for (const marker of [...plaintextMarkers, vector.snapshot, vector.request]) {
+      assert.ok(!relayBound.includes(marker), `relay-bound JSON carries no ${marker}`);
+      for (const c of ciphertexts) assert.ok(!c.includes(Buffer.from(marker)), `ciphertext carries no ${marker}`);
+    }
+    assert.deepEqual(await scanForSecrets(h.linked.s.dir, plaintextMarkers), [], 'the store holds only ciphertext');
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 out of order: chunks 2, 0, 1 apply once, only when all are present, exactly as in order', async () => {
+  const { h } = await requested();
+  try {
+    const frames = await h.frames(chunkSnapshot(undefined, { size: 600 }));
+    assert.equal(frames.length, 3);
+    await h.deliver([frames[2]]); await h.deliver([frames[0]]);
+    assert.equal(readApplied(h.store()), null, 'incomplete: nothing applied');
+    await h.deliver([frames[1]]);
+    assert.deepEqual(appliedRows(h), vectorRows);
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 interrupted: a partial response survives a restart without applying; the re-request\'s fresh response applies and supersedes it', async () => {
+  const { h } = await requested();
+  let h2 = null;
+  try {
+    const firstId = '7a7a7a7a-0000-4000-8000-000000000001';
+    const first = await h.frames(chunkSnapshot(undefined, { size: 600, snapshotId: firstId }));
+    await h.deliver([first[0]]);
+    assert.equal(h.store().get(syncNamespace, linkedStateRecordId), undefined);
+    h.clock.now += 5000;
+    h2 = await h.restart();
+    await h2.sync.start(); await h2.settled('restart: inbox replayed and re-request flushed');
+    assert.equal(h2.sync.status().state, 'receiving', 'the partial response is still pending after the restart');
+    assert.deepEqual(await h2.phoneReads(), [vector.request.replace(String(vector.timestamp), String(vector.timestamp + 5000))],
+      'a second request went out over the persisted session');
+    await h2.deliver(await h2.frames(chunkSnapshot(undefined, { size: 600, timestamp: vector.timestamp + 5000 })));
+    assert.deepEqual(appliedRows(h2), vectorRows);
+    // A late chunk of the superseded first response changes nothing.
+    const appliedKey = readApplied(h2.store()).applied;
+    assert.notEqual(appliedKey.snapshotId, firstId);
+    await h2.deliver(await h2.frames([chunkSnapshot(undefined, { size: 600, snapshotId: firstId })[1]]));
+    assert.deepEqual(readApplied(h2.store()).applied, appliedKey);
+    assert.deepEqual(appliedRows(h2), vectorRows);
+    assert.equal(h2.sync.status().state, 'applied');
+  } finally { if (h2) await h2.cleanup(); else await h.cleanup(); }
+});
+
+test('AC2 replay: a redelivered envelope guid is stored and applied once', async () => {
+  const { h } = await requested();
+  try {
+    const [frame] = await h.frames(vector.chunks);
+    await h.deliver([frame, frame]);
+    assert.equal(h.mailbox.history().received.filter((e) => e.type === 'sync').length, 1, 'one inbox record');
+    assert.equal(h.acks.length, 2, 'acknowledged again, as the server expects');
+    assert.equal(h.opens.length, 1, 'decrypted once');
+    assert.deepEqual(appliedRows(h), vectorRows);
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 repeat: a second full response (new snapshotId, same content) merges by key with no duplicate contact, group or conversation', async () => {
+  const { h } = await requested();
+  try {
+    await h.deliver(await h.frames(vector.chunks));
+    await h.deliver(await h.frames(chunkSnapshot(undefined, { timestamp: vector.timestamp + 1 })));
+    const a = readApplied(h.store());
+    assert.deepEqual([a.contacts.length, a.groups.length, a.conversations.length], [3, 1, 4]);
+    assert.deepEqual(appliedRows(h), vectorRows);
+    assert.deepEqual(h.sync.status().contacts, 3);
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 ordering: an OLDER response replayed after a newer one never overwrites it', async () => {
+  const { h } = await requested();
+  try {
+    const newer = JSON.parse(vector.snapshot);
+    newer.conversations[0].title = 'Alice L.';
+    const newerBytes = Buffer.from(JSON.stringify(newer), 'utf8');
+    await h.deliver(await h.frames(chunkSnapshot(newerBytes, { timestamp: vector.timestamp + 60000 })));
+    assert.equal(readApplied(h.store()).conversations[0].title, 'Alice L.');
+    await h.deliver(await h.frames(vector.chunks));
+    assert.equal(readApplied(h.store()).conversations[0].title, 'Alice L.', 'the older vector response was ignored');
+    assert.equal(readApplied(h.store()).applied.timestamp, vector.timestamp + 60000);
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 retry: the re-request timer firing sends exactly one new request; after stop() an expired timer sends nothing', async () => {
+  const { h } = await requested();
+  try {
+    assert.equal(h.sends().length, 1);
+    const [timer] = h.armed();
+    h.clock.now += rerequestAfterMs;
+    timer.fn(); await h.settled('timer re-request flushed');
+    assert.equal(h.sends().length, 2, 'the expired timer re-requested');
+    assert.deepEqual(await h.phoneReads(), [vector.request.replace(String(vector.timestamp), String(vector.timestamp + rerequestAfterMs))]);
+    const [again] = h.armed();
+    h.sync.stop();
+    assert.equal(again.cancelled, true, 'stop() cancels the armed timer');
+    again.fn(); await h.settled('expired after stop');
+    assert.equal(h.sends().length, 2, 'an expiry racing stop() sends nothing');
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 discovery stays on the phone: only the own bundle and own-aci sends reach the network; matching reads phone-synced hashes', async () => {
+  const { h } = await requested();
+  try {
+    await h.deliver(await h.frames(vector.chunks));
+    const before = h.requests.length;
+    assert.equal(h.sync.matchContact('aGFzaC1ib2I='), '22222222-2222-4222-8222-222222222222');
+    assert.equal(h.sync.matchContact('aGFzaC1hbGljZS0y'), '11111111-1111-4111-8111-111111111111');
+    assert.equal(h.sync.matchContact('bm90LXN5bmNlZA=='), null, 'a hash the phone did not sync matches nothing');
+    assert.equal(h.requests.length, before, 'matching sends nothing');
+    const allowed = new Set([`GET /v1/keys/${h.ctx.aci}/1`, `PUT /v1/messages/${h.ctx.aci}`]);
+    for (const r of h.requests) assert.ok(allowed.has(`${r.method} ${r.path}`), `${r.method} ${r.path}`);
+    assert.ok(!h.requests.some((r) => r.path.includes('discovery') || r.path.includes('contacts')), 'no address-book or discovery upload');
+  } finally { await h.cleanup(); }
+});
+
+// Another own device (e.g. a second linked computer): msgr-server takes an own-aci batch only when it addresses EVERY other
+// own device (storeBatch 409 missing/extra, 410 stale), so a request to the phone alone would be parked on every attempt.
+const paths = (h) => h.requests.map((r) => `${r.method} ${r.path}`);
+const addressed = (body) => body.messages.map((m) => [m.destinationDeviceId, m.destinationRegistrationId, m.type]);
+
+test('AC1 another own device: the 409 corrects the batch to every other own device; the phone gets the request, the other device the filler, and the snapshot applies', async () => {
+  const { h, docs } = await requested({ others: 1 });
+  try {
+    const [, other] = h.live;
+    assert.deepEqual(h.answers, [409, 200], 'the phone-only batch was refused once, the corrected batch stored');
+    assert.deepEqual(paths(h), [`GET /v1/keys/${h.ctx.aci}/1`, `PUT /v1/messages/${h.ctx.aci}`, `GET /v1/keys/${h.ctx.aci}/${other.deviceId}`,
+      `PUT /v1/messages/${h.ctx.aci}`], 'the missing device\'s bundle was fetched once, before the corrected send');
+    assert.deepEqual(addressed(h.sends()[1]), [[1, h.phone.registrationId, 'sync'], [other.deviceId, other.registrationId, 'sync']]);
+    assert.deepEqual(docs, [vector.request], 'the phone reads the producer vector\'s request document');
+    assert.deepEqual(await h.reads(other), ['{"v":1}'], 'the other own device reads only the filler');
+    assert.deepEqual(h.mailbox.counts(), { pending: 0, parked: 1 }, 'only the first, uncorrected request is parked');
+    await h.deliver(await h.frames(vector.chunks));
+    assert.deepEqual(appliedRows(h), vectorRows);
+    assert.equal(h.sync.status().state, 'applied');
+    assert.equal(h.armed().length, 0, 'no re-request once applied');
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 another own device: the corrected set is persisted, so timer re-requests and a restart are stored at once and park nothing more', async () => {
+  const { h } = await requested({ others: 1 });
+  let h2 = null;
+  try {
+    const [timer] = h.armed();
+    h.clock.now += rerequestAfterMs;
+    timer.fn(); await h.settled('timer re-request flushed');
+    assert.deepEqual(h.answers, [409, 200, 200], 'the timer re-request addressed both devices first time');
+    assert.deepEqual(await h.phoneReads(), [vector.request.replace(String(vector.timestamp), String(vector.timestamp + rerequestAfterMs))]);
+    h2 = await h.restart();
+    await h2.sync.start(); await h2.settled('restart: re-request flushed');
+    assert.deepEqual(h2.answers, [200], 'after a restart the persisted set is addressed directly');
+    assert.equal(h2.requests.filter((r) => r.method === 'GET').length, 0, 'the persisted sessions are reused, no bundle fetched');
+    assert.deepEqual(h2.mailbox.counts(), { pending: 0, parked: 1 }, 'still only the one first request parked');
+    await h2.deliver(await h2.frames(chunkSnapshot(undefined, { timestamp: vector.timestamp + 1 })));
+    assert.deepEqual(appliedRows(h2), vectorRows);
+  } finally { if (h2) await h2.cleanup(); else await h.cleanup(); }
+});
+
+test('AC2 own-device changes: a relinked device (410 stale) gets a fresh session, an unlinked one (409 extra) is dropped; each converges in one corrected send', async () => {
+  const { h } = await requested({ others: 1 });
+  try {
+    const id = h.live[1].deviceId;
+    h.live[1] = h.ownDevice(id, 9001);
+    h.clock.now += rerequestAfterMs;
+    h.armed()[0].fn(); await h.settled('stale re-request');
+    assert.deepEqual(h.answers.slice(2), [410, 200]);
+    assert.deepEqual(paths(h).slice(4), [`PUT /v1/messages/${h.ctx.aci}`, `GET /v1/keys/${h.ctx.aci}/${id}`, `PUT /v1/messages/${h.ctx.aci}`]);
+    assert.deepEqual(addressed(h.sends().at(-1))[1], [id, 9001, 'sync'], 'the relinked device\'s new session is addressed');
+    assert.deepEqual(await h.reads(h.live[1]), ['{"v":1}']);
+    h.live.splice(1, 1);
+    h.clock.now += rerequestAfterMs;
+    h.armed()[0].fn(); await h.settled('extra re-request');
+    assert.deepEqual(h.answers.slice(4), [409, 200]);
+    assert.deepEqual(addressed(h.sends().at(-1)), [[1, h.phone.registrationId, 'sync']], 'the unlinked device is no longer addressed');
+    assert.deepEqual(h.mailbox.counts(), { pending: 0, parked: 3 }, 'one parked entry per real change, none per timer tick');
+    assert.equal(h.armed().length, 1);
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 bounded: a missing own device whose bundle is not under the account identity sends nothing more; only the timer retries', async () => {
+  const { h } = await requested();
+  try {
+    h.live.push(signalDevice({ aci: h.ctx.aci, deviceId: h.ctx.deviceId + 1 }));
+    h.clock.now += rerequestAfterMs;
+    h.armed()[0].fn(); await h.settled('re-request to a ghost-extended set');
+    assert.deepEqual(h.answers, [200, 409], 'the corrected batch is never sent: no session to the ghost');
+    assert.equal(h.sync.refusals()['foreign-identity'], 1);
+    assert.equal(h.armed().length, 1, 'the timer, not a hot loop, retries');
+    h.clock.now += rerequestAfterMs;
+    h.armed()[0].fn(); await h.settled('timer retry');
+    assert.deepEqual(h.answers, [200, 409], 'still nothing sent and nothing more parked');
+    assert.equal(h.sync.refusals()['foreign-identity'], 2);
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 bounded I/O: each chunk persists only itself plus a small progress record, never the chunks received so far', async () => {
+  const { h } = await requested();
+  try {
+    const chunks = chunkSnapshot(undefined, { size: 64 });
+    assert.ok(chunks.length >= 20, `a many-chunk response (${chunks.length})`);
+    const payloads = chunks.map((c) => JSON.parse(c).data);
+    const frames = await h.frames(chunks);
+    const sizes = [];
+    for (const f of frames.slice(0, -1)) {
+      const from = h.puts.length;
+      await h.deliver([f]);
+      const progress = h.puts.slice(from).filter((p) => p.ns === syncNamespace && p.id === syncProgressRecordId);
+      assert.equal(progress.length, 1, 'one progress put per chunk');
+      for (const data of payloads) assert.ok(!progress[0].json.includes(data), 'the progress record carries no chunk payload');
+      for (const p of h.puts.slice(from).filter((x) => x.ns !== 'protocol')) assert.ok(p.size <= 1024 + 64 * sizes.length, `put ${p.ns}/${p.id} stays small (${p.size} bytes)`);
+      sizes.push(progress[0].size);
+    }
+    // One processed guid (and one received bit) per chunk: the progress record grows by far less than a chunk's payload.
+    assert.ok((sizes.at(-1) - sizes[0]) / (sizes.length - 1) <= 64, `progress growth per chunk ${sizes.at(-1) - sizes[0]} over ${sizes.length - 1}`);
+    assert.equal(readApplied(h.store()), null, 'incomplete: nothing applied');
+    await h.deliver([frames.at(-1)]);
+    assert.deepEqual(appliedRows(h), vectorRows, 'the per-record chunks reassemble into the vector');
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 bounded retry: unanswered re-requests back off exponentially to a cap, stop after maxUnansweredRequests, and resume on a chunk', async () => {
+  const { h } = await requested();
+  try {
+    for (let i = 0; i < maxUnansweredRequests; i++) {
+      const armed = h.armed();
+      assert.equal(armed.length, 1, `re-request ${i + 1} armed`);
+      assert.equal(armed[0].ms, Math.min(rerequestAfterMs * 2 ** i, maxRerequestMs), `re-request ${i + 1} waits longer than the last`);
+      h.clock.now += armed[0].ms;
+      armed[0].fn(); await h.settled(`unanswered re-request ${i + 1}`);
+    }
+    assert.equal(h.sends().length, 1 + maxUnansweredRequests, 'one outbox entry per timer expiry, no more');
+    assert.deepEqual(h.armed(), [], 'past the cap nothing more is armed');
+    assert.ok(maxRerequestMs <= 3_600_000 && maxUnansweredRequests <= 16, 'a bounded number of unanswered requests');
+    // A chunk of a response proves the phone answers: the backoff resets and the timer resumes at the base delay.
+    const frames = await h.frames(chunkSnapshot(undefined, { size: 600 }));
+    await h.deliver([frames[0]]);
+    assert.equal(h.armed().length, 1); assert.equal(h.armed()[0].ms, rerequestAfterMs);
+    assert.equal(h.sends().length, 1 + maxUnansweredRequests, 'a chunk sends nothing');
+  } finally { await h.cleanup(); }
+});
+
+test('AC2 bounded startup: past rememberedEnvelopes inbox sync envelopes, a relaunch replays from the cursor and re-processes none', async () => {
+  const { h } = await requested();
+  const restarted = [];
+  try {
+    // More foreign-aci `sync` envelopes than the guid window holds (the relay can push them), then the phone's snapshot.
+    const [proto] = await h.frames([vector.chunks[0]], { sourceAci: otherAci });
+    const content = JSON.parse(proto).content;
+    const fillers = Array.from({ length: rememberedEnvelopes + 80 }, () => syncFrame({ sourceAci: otherAci, content }));
+    const before = h.puts.length, opened = h.opens.length;
+    for (let i = 0; i < fillers.length; i += 25) await h.deliver(fillers.slice(i, i + 25));
+    // A refusal before decryption changed nothing: the burst rewrites no profile record (the cursor lands with the next write).
+    assert.equal(h.puts.slice(before).filter((p) => p.ns === syncNamespace).length, 0, 'a foreign-aci burst costs no profile rewrite');
+    assert.equal(h.sync.refusals()['foreign-sender'], fillers.length, 'each foreign-aci envelope refused once');
+    assert.equal(h.opens.length, opened, 'none was decrypted');
+    await h.deliver(await h.frames(vector.chunks));
+    assert.deepEqual(appliedRows(h), vectorRows);
+    assert.ok(h.mailbox.history().received.filter((e) => e.type === 'sync').length > rememberedEnvelopes, 'the inbox outgrew the guid window');
+    let current = h;
+    for (const launch of [1, 2]) {
+      current = await current.restart(); restarted.push(current);
+      await current.sync.start(); await current.settled(`relaunch ${launch}: inbox replayed`);
+      assert.equal(current.puts.filter((p) => p.ns === syncNamespace).length, 0, `relaunch ${launch}: nothing re-processed, no profile rewrite`);
+      assert.deepEqual(Object.values(current.sync.refusals()).reduce((a, b) => a + b, 0), 0, `relaunch ${launch}: no refusal counted again`);
+      assert.equal(current.opens.length, 0, `relaunch ${launch}: no decryption attempted`);
+      assert.deepEqual(appliedRows(current), vectorRows);
+    }
+  } finally { if (restarted.length) await restarted.at(-1).cleanup(); else await h.cleanup(); }
+});
