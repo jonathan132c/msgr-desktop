@@ -107,11 +107,13 @@ test('AC1: an unconfigured build shows no code and makes no request', async () =
 test('AC1: the link screen has no input of any kind; secrets are never typed on the computer', async () => {
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   // The link screen itself has no input at all; the page's only input is the MSGR-16.15-DESKTOP diagnostics consent
-  // checkbox, which cannot carry typed text.
+  // checkbox, which cannot carry typed text, plus (MSGR-13.2-DESKTOP) the workspace's New message picker filter, which is
+  // outside the link screen, shown only once linked, and filters already-synced contact names locally.
   const linkScreen = html.slice(html.indexOf('<div class="link-layout">'), html.indexOf('<section class="diagnostics"'));
   assert.match(linkScreen, /id="link-new-code"/, 'the sliced region is the link screen');
   assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
-  assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input type="checkbox" id="diagnostics-opt-in" disabled>']);
+  assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]), ['picker-filter', 'diagnostics-opt-in']);
+  assert.ok(html.indexOf('id="picker-filter"') < html.indexOf('<main class="link-page">'), 'the picker filter is in the workspace, not the link page');
   assert.doesNotMatch(html, /<textarea\b|<select\b|contenteditable|<form\b/i);
   const ui = await readFile(new URL('../src/renderer/link.js', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|keydown|keypress|'input'|prompt\(/);

@@ -46,7 +46,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-12.7-DESKTOP: the initial sync main.ts composes at launch, its codec, ports, boundary and the Conversations region.
   'src/main/sync.ts', 'src/main/sync-codec.ts', 'src/main/sync-ports.ts', 'src/main/sync-boundary.ts', 'src/renderer/sync.js',
   // MSGR-13.1-DESKTOP: the workspace's renderer UI-state script (no authority) and its theme file, loaded by the entrypoint.
-  'src/renderer/ui.js', 'src/renderer/workspace.css']);
+  'src/renderer/ui.js', 'src/renderer/workspace.css',
+  // MSGR-13.2-DESKTOP: the chat list module and boundary main.ts composes at launch, and the chat list / New message script.
+  'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/renderer/chats.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

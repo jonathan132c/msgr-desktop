@@ -84,13 +84,29 @@ never reflows the conversation; below 640 px the list and the conversation stack
 selection kept. Markup is in `src/renderer/index.html`, every visual value in `src/renderer/workspace.css` (tokens.css
 `var()`s plus named reference values), and the UI state in `src/renderer/ui.js`, which has no bridge, network or storage
 authority. Settings shows the existing settings sections (diagnostics, Linked devices, updates) beside the rail.
-Listing and opening real chats, search, compose and calls are later tickets: search and the composer render as disabled
-placeholders, and the rows, transcript and details content come from those tickets.
+Search, compose and calls are later tickets: search and the composer render as disabled placeholders, and the transcript
+and details content come from those tickets (the chat rows are MSGR-13.2-DESKTOP, below).
 
 `npm run layout` (after downloading Electron) measures the workspace in the production-sandboxed window at 1280, 800 and
 600 px with the design's sample chats as controlled content, and writes `test/layout/reports/<platform>-<arch>.json`
 plus one screenshot per width. Commit them. `test/workspace-layout.test.mjs` gates the retained report against the
 digest of the layout sources (`test/layout/evidence.mjs`), the same way as the launch probe.
+
+## Chat list and New message (MSGR-13.2-DESKTOP)
+
+The chat list (`src/renderer/chats.js` over `chats.status` / `chats.list`, served by `src/main/chats-boundary.ts`) lists the
+phone-synced accepted conversations as MSGR-4.5-IOS does: pinned first, then newest by last activity, with the "Pinned"
+label, unread and @ badges, a "Draft: ..." preview from the local drafts and the Note to Self row; message requests are one
+summary row, never listed. Rows are kept and moved in place, so a newer chat moving up never changes the open conversation.
+`src/main/chats.ts` composes the synced state, the drafts and a local encrypted activity record
+(`session/chat-activity`); the closed initial-state schema is not extended. Until desktop decrypts messages, nothing in
+production feeds that activity record (its only writer is `recordConversationActivity()`), so rows carry no badges yet.
+New message opens a recipient picker over the already-synced contacts (display names and an opaque per-launch contact ref
+only): arrow keys, type-to-filter (local), Enter or a click to start; Escape, the Close button or New message again to
+close. It says when contacts are loading, unavailable or a start was refused. Starting resolves the picked contact's ref
+(never a list position) in the main process to its existing conversation or exactly one new local one, and sends nothing.
+Each status poll derives the list once; the rows and contacts are then read from that snapshot. The design of record has no artboard for the picker, the badges or the
+request row; they reuse the list's tokens and are named gaps in `workspace.css` for design review.
 
 ## Signed updates (MSGR-16.17-DESKTOP)
 

@@ -2,6 +2,8 @@ import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electr
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chatsBoundary } from './chats-boundary.js';
+import { createChats } from './chats.js';
 import { createDeliverySession } from './delivery.js';
 import { deliveryBoundary } from './delivery-boundary.js';
 import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';
@@ -135,6 +137,11 @@ function composeSync(): InitialSync {
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 }
 let initialSync = composeSync();
+// The chat list and New message (MSGR-13.2-DESKTOP): main-process only, over the same store (the applied snapshot, the
+// mailbox's drafts and the local activity/started records). Starting a conversation resolves the picked contact here and
+// sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
+const chats = createChats({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
+  drafts: () => mailbox.drafts(), now: Date.now });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
@@ -217,7 +224,7 @@ void app.whenReady().then(async () => {
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
-    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync) }));
+    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
