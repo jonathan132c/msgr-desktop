@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-13.8-DESKTOP",
+  "ticket": "MSGR-13.10-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "03f2c45c06afbb7664e8d15924bbef22e0864b01457efd2392f7a834a53e359a",
-  "startedAt": "2026-11-01T07:29:20.591Z",
+  "sourceDigest": "9be381c6695ea2c5bf978011f4e44c055787266174800b31cccb331536afcf8b",
+  "startedAt": "2026-11-01T14:22:21.645Z",
   "result": "pass",
   "checks": [
     {
@@ -1778,6 +1778,421 @@
         ],
         "hint": "All 3 windows are open. Close one to add another, or click a chat to replace the active window."
       }
+    },
+    {
+      "name": "anchor: at the bottom the newest message shows, the bubbles are 12 px apart and the browser's own anchoring is off",
+      "pass": true,
+      "observed": {
+        "top": 2822.5,
+        "max": 2823,
+        "client": 651,
+        "width": 888,
+        "count": 40,
+        "anchor": {
+          "ref": "a-32",
+          "at": -55.5
+        },
+        "heights": 2957.5,
+        "gaps": [
+          12
+        ],
+        "overflowAnchor": "none",
+        "pill": false
+      }
+    },
+    {
+      "name": "anchor: at the bottom, composer growth keeps the newest message in view",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 2822.5,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-32",
+            "at": -55.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2918.5,
+          "max": 2919,
+          "client": 555,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-33",
+            "at": -45
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        }
+      }
+    },
+    {
+      "name": "anchor: scrolled up, composer growth keeps the same message at the same offset and the 12 px spacing",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 1412,
+          "max": 2919,
+          "client": 555,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "offset": -16.5
+      }
+    },
+    {
+      "name": "anchor: a 1280 -> 800 px resize re-wraps the messages and keeps the same message at the same offset with the 12 px spacing",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 1534.5,
+          "max": 3211,
+          "client": 595,
+          "width": 408,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3290,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "offset": -16.5
+      }
+    },
+    {
+      "name": "anchor: an image loading above the viewport grows its message and keeps the same message at the same offset",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2056,
+          "max": 3467,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "grownBy": 644,
+        "offset": -16.5
+      }
+    },
+    {
+      "name": "anchor: opening a multi-chat column keeps the moved chat's message at the same offset and the 12 px spacing in its column",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 2056,
+          "max": 3467,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 1935.5,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.3359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "offset": -16.3359375
+      }
+    },
+    {
+      "name": "anchor: two columns scroll independently: scrolling one leaves the other's position and anchor unchanged",
+      "pass": true,
+      "observed": {
+        "a0": {
+          "top": 1935.5,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.3359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "a1": {
+          "top": 1935.5,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.3359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "a2": {
+          "top": 968,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -27.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "b0": {
+          "top": 3039.5,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-34",
+            "at": -7
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "b1": {
+          "top": 1013,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-11",
+            "at": -27.5
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "b2": {
+          "top": 1013,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-11",
+            "at": -27.5
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        }
+      }
+    },
+    {
+      "name": "anchor: a column handed back keeps its own position and anchor",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 968,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -27.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 968,
+          "max": 3472,
+          "client": 595,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -27.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": true
+        }
+      }
+    },
+    {
+      "name": "anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 968,
+          "max": 3472,
+          "client": 595,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -27.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": true
+        },
+        "after": {
+          "top": 1106,
+          "max": 3467,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -28
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": true
+        },
+        "offset": -28
+      }
     }
   ],
   "measurements": {
@@ -3511,6 +3926,404 @@
       "raised": "rgb(31, 38, 42)",
       "header": "Dad",
       "pressed": "true"
+    },
+    "anchor": {
+      "start": {
+        "top": 2822.5,
+        "max": 2823,
+        "client": 651,
+        "width": 888,
+        "count": 40,
+        "anchor": {
+          "ref": "a-32",
+          "at": -55.5
+        },
+        "heights": 2957.5,
+        "gaps": [
+          12
+        ],
+        "overflowAnchor": "none",
+        "pill": false
+      },
+      "composerBottom": {
+        "before": {
+          "top": 2822.5,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-32",
+            "at": -55.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2918.5,
+          "max": 2919,
+          "client": 555,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-33",
+            "at": -45
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        }
+      },
+      "scrolledUp": {
+        "top": 1412,
+        "max": 2823,
+        "client": 651,
+        "width": 888,
+        "count": 40,
+        "anchor": {
+          "ref": "a-16",
+          "at": -16.5
+        },
+        "heights": 2957.5,
+        "gaps": [
+          12
+        ],
+        "overflowAnchor": "none",
+        "pill": false
+      },
+      "composerAnchored": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 1412,
+          "max": 2919,
+          "client": 555,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "offset": -16.5
+      },
+      "resize": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 1534.5,
+          "max": 3211,
+          "client": 595,
+          "width": 408,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3290,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "offset": -16.5
+      },
+      "image": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2056,
+          "max": 3467,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "grownBy": 644,
+        "offset": -16.5
+      },
+      "columnOpen": {
+        "before": {
+          "top": 2056,
+          "max": 3467,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 1935.5,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.3359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "offset": -16.3359375
+      },
+      "independent": {
+        "a0": {
+          "top": 1935.5,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.3359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "a1": {
+          "top": 1935.5,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.3359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "a2": {
+          "top": 968,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -27.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "b0": {
+          "top": 3039.5,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-34",
+            "at": -7
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "b1": {
+          "top": 1013,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-11",
+            "at": -27.5
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "b2": {
+          "top": 1013,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-11",
+            "at": -27.5
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        }
+      },
+      "handBack": {
+        "before": {
+          "top": 968,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -27.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 968,
+          "max": 3472,
+          "client": 595,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -27.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": true
+        }
+      },
+      "columnClose": {
+        "before": {
+          "top": 968,
+          "max": 3472,
+          "client": 595,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -27.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": true
+        },
+        "after": {
+          "top": 1106,
+          "max": 3467,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -28
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": true
+        },
+        "offset": -28
+      }
     }
   },
   "screenshots": [

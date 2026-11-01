@@ -44,8 +44,9 @@ export const indexRecordId = (shard: number) => `search-index-${shard}`;
 export type MessageInput = Readonly<{ conversationId: string; id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null }>;
 export type SearchHit = Readonly<{ chatRef: string; messageRef: string; at: number; text: string }>;
 export type TranscriptMessage = Readonly<{ messageRef: string; at: number; text: string; outgoing: boolean }>;
-/** `focus` is the index of the asked-for message in `messages`, -1 when none was asked for or it is gone. */
-export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number }>;
+/** `focus` is the index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
+ * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed). */
+export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string }>;
 export interface SearchStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
 export interface SearchPorts {
   /** The open device store, or null (closed, wiping). */
@@ -146,9 +147,30 @@ function readShard(store: SearchStore, shard: number): Map<string, string> {
 const validInput = (m: unknown): m is MessageInput => isObject(m) && ident(m.conversationId) && ident(m.id) && time(m.at) && typeof m.outgoing === 'boolean'
   && typeof m.text === 'string' && m.text.length <= maxTextLength && (m.expiresAt === null || time(m.expiresAt));
 
+/** Transcript revisions are numbered across every search instance of the process (a relink composes a new one), so a
+ * revision a renderer or boundary saw is never reused for other messages. */
+let revisions = 0;
+
 export function createMessageSearch(ports: SearchPorts): MessageSearch {
   let queue: Promise<unknown> = Promise.resolve();
-  const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
+  // `generation` moves once each write (successful or not) has finished, so a derive cached before or during it is dropped.
+  let generation = 0;
+  const serial = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(async () => { try { return await work(); } finally { generation++; } });
+    queue = next.catch(() => undefined); return next;
+  };
+  // MSGR-13.10-DESKTOP: the last chat derived (its live messages sorted, with their refs). The renderer re-derives the open
+  // chat's newest window every second; while nothing was written, the store is the same and no timer has passed, that is
+  // served from here instead of re-reading, re-sorting and re-digesting the whole history. `until` is the earliest expiresAt
+  // among the cached messages: from then on one of them is excluded, so the chat is derived again. `revision` moves only
+  // when a re-derive yields different messages (a write to another chat re-derives this one unchanged, keeping it), and
+  // `located` keeps the manifest lookup (a chat's number and segment count) under the same store + generation, so an
+  // unchanged re-derive reads no record at all; `framed` keeps the last window built from the cache.
+  let cached: { store: SearchStore; generation: number; id: string; segments: number; live: Stored[]; refs: string[]; until: number; revision: number } | null = null;
+  let located: { store: SearchStore; generation: number; ref: string; n: number; c: Conversation } | null = null;
+  let framed: { revision: number; focusRef: string | null; result: Transcript } | null = null;
+  const same = (a: readonly Stored[], b: readonly Stored[]) => a.length === b.length
+    && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing; });
   const readable = () => (ports.linked() ? ports.store() : null);
   const writable = () => { const store = ports.store(); if (!store) throw new Error('device store closed'); return store; };
   /** Reads every shard a postings change touches, applies it, and returns the records to write (nothing written yet). */
@@ -251,16 +273,28 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       try {
         const store = readable();
         if (!store || !isRef(ref)) return null;
-        const manifest = readManifest(store), n = manifest.findIndex((c) => chatRef(c.id) === ref), c = manifest[n];
-        if (!c) return null;
-        const now = ports.now(), live: Stored[] = [];
-        for (let s = 0; s < c.segments; s++) for (const m of readSegment(store, n, s, c.id).messages) if (isLive(m) && !expired(m, now)) live.push(m);
-        live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
-        const refs = live.map((m) => messageRef(c.id, m.id)), at = focusRef === null ? -1 : refs.indexOf(focusRef);
+        if (located === null || located.store !== store || located.generation !== generation || located.ref !== ref) {
+          const manifest = readManifest(store), n = manifest.findIndex((c) => chatRef(c.id) === ref), c = manifest[n];
+          if (!c) return null;
+          located = { store, generation, ref, n, c };
+        }
+        const { n, c } = located, now = ports.now();
+        if (cached === null || cached.store !== store || cached.generation !== generation || cached.id !== c.id || cached.segments !== c.segments || now >= cached.until) {
+          const live: Stored[] = [];
+          for (let s = 0; s < c.segments; s++) for (const m of readSegment(store, n, s, c.id).messages) if (isLive(m) && !expired(m, now)) live.push(m);
+          live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
+          const until = live.reduce((min, m) => (m.expiresAt !== null && m.expiresAt < min ? m.expiresAt : min), Infinity);
+          const revision = cached !== null && cached.id === c.id && same(cached.live, live) ? cached.revision : ++revisions;
+          cached = { store, generation, id: c.id, segments: c.segments, live, refs: live.map((m) => messageRef(c.id, m.id)), until, revision };
+        }
+        if (framed !== null && framed.revision === cached.revision && framed.focusRef === focusRef) return framed.result;
+        const { live, refs } = cached, at = focusRef === null ? -1 : refs.indexOf(focusRef);
         const start = at < 0 ? Math.max(0, live.length - maxTranscript)
           : Math.max(0, Math.min(at - Math.floor(maxTranscript / 2), live.length - maxTranscript));
         const messages = live.slice(start, start + maxTranscript).map((m, i) => Object.freeze({ messageRef: refs[start + i] as string, at: m.at, text: m.text, outgoing: m.outgoing }));
-        return Object.freeze({ messages: Object.freeze(messages), focus: at < 0 ? -1 : at - start });
+        const result: Transcript = Object.freeze({ messages: Object.freeze(messages), focus: at < 0 ? -1 : at - start, revision: String(cached.revision) });
+        framed = { revision: cached.revision, focusRef, result };
+        return result;
       } catch { return null; }
     },
     recordMessageHistory: (batch: readonly MessageInput[]) => serial(async () => {

@@ -1,0 +1,128 @@
+'use strict';
+// Transcript position (MSGR-13.10-DESKTOP). A classic deferred script wrapped so it adds no global. It has NO authority (no
+// bridge, network or storage): it only reads each transcript's own scroll geometry and writes its scrollTop, so the position
+// is owned here explicitly (workspace.css turns the browser's overflow anchoring off for .transcript). The active
+// transcript's content comes from search.js (a load, or an in-place re-derive of the newest window) and multichat.js (a
+// column's kept nodes handed back); a preview column's transcript holds the nodes multichat.js moved there.
+//   - At the bottom (within `slack` px of the end), anything that changes the content or the viewport (a send or receive
+//     appended, an image that finished loading, a wrap after a resize, the composer growing, a column opening or closing)
+//     keeps the newest message in view.
+//   - Scrolled up, the first message showing at the top is the anchor: after any such change it stays at the same offset
+//     from the transcript's top edge. In the active transcript a message that arrived below shows the "New messages" pill
+//     (#transcript-jump), which moves to the newest and hides, focus moving to the transcript; the pill never shows while at
+//     the bottom.
+//   - A fresh load (data-load changed) starts at the newest, except a navigated load (search.js scrolled the found message
+//     into view) and a kept column (multichat.js restored that column's own position), which are measured as they are.
+//   - Every column is its own scroll container with its own keeper: scrolling or relayout in one never moves another.
+// Signals (active transcript): #transcript data-position (newest | anchored) and data-settled ("<load>:<refreshed>" once
+// that state is settled).
+(() => {
+  const transcript = document.getElementById('transcript'), jump = document.getElementById('transcript-jump');
+  if (!transcript || !jump) return;
+  const slack = 4, keepers = new WeakMap(), watched = new WeakSet();
+  // The last measured position of every keeper, marked on the message node it names (the anchor, or the newest when at the
+  // bottom), numbered in order. Nodes moved between columns carry their marks, so the column that receives them (a preview,
+  // or the active one on a hand-back) re-applies the newest mark among them AFTER its own width re-wrapped them.
+  const marks = new WeakMap();
+  let seq = 0;
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => {
+    const due = new Set();
+    for (const e of entries) { const k = keepers.get(e.target) ?? keepers.get(e.target.parentNode); if (k) due.add(k); }
+    for (const k of due) k.resized();
+  }) : null;
+  /** Observes the size of every message in `log` (an image loading or a re-wrap changes one). */
+  const watch = (log) => { if (sizes) for (const n of Array.from(log.children)) if (!watched.has(n)) { watched.add(n); sizes.observe(n); } };
+
+  const keeper = (log, active) => {
+    let bottom = true, anchor = null, seen = log.dataset.load ?? '', known = new Set();
+    const rel = (n) => n.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    const find = (ref) => Array.from(log.children).find((n) => n.dataset.messageRef === ref) ?? null;
+    const pill = (show) => { if (active && jump.hidden === show) jump.hidden = !show; };
+    const mark = () => {
+      if (!active) return;
+      log.dataset.position = bottom ? 'newest' : 'anchored';
+      log.dataset.settled = `${log.dataset.load ?? ''}:${log.dataset.refreshed ?? ''}`;
+    };
+    /** Bottom-ness and the anchor (the first message whose bottom edge is below the top edge) from the geometry as it is. */
+    const measure = () => {
+      bottom = log.scrollHeight - log.clientHeight - log.scrollTop <= slack;
+      anchor = null;
+      const kids = Array.from(log.children);
+      let node = bottom ? kids[kids.length - 1] ?? null : null;
+      if (!bottom) {
+        for (const n of kids) {
+          const at = rel(n);
+          if (at + n.getBoundingClientRect().height > 0) { anchor = { ref: n.dataset.messageRef ?? '', at }; node = n; break; }
+        }
+      }
+      if (node !== null) marks.set(node, { seq: ++seq, owner: log, bottom, at: anchor === null ? 0 : anchor.at });
+      if (bottom) pill(false);
+      mark();
+    };
+    const pin = () => { log.scrollTop = log.scrollHeight; };
+    /** Moves the anchored message back to its offset; a gone anchor takes the newest mark the content carries (nodes
+     * handed in from another column), else re-anchors on what shows now. */
+    const restore = () => {
+      const n = anchor === null ? null : find(anchor.ref);
+      if (n === null) { if (!adopt(true)) measure(); return; }
+      const drift = rel(n) - anchor.at;
+      if (drift !== 0) log.scrollTop += drift;
+    };
+    /** Re-applies the newest position mark the shown messages carry (they came from another column); false when none. */
+    const adopt = (foreign = false) => {
+      let best = null, node = null;
+      for (const n of Array.from(log.children)) { const m = marks.get(n); if (m !== undefined && !(foreign && m.owner === log) && (best === null || m.seq > best.seq)) { best = m; node = n; } }
+      if (best === null) return false;
+      if (best.bottom) { bottom = true; anchor = null; pin(); return true; }
+      bottom = false; anchor = { ref: node.dataset.messageRef ?? '', at: best.at };
+      const drift = rel(node) - best.at;
+      if (drift !== 0) log.scrollTop += drift;
+      return true;
+    };
+    /** A layout change kept the content: hold the newest or the anchor. */
+    const hold = () => { if (bottom) pin(); else restore(); };
+    const settle = () => {
+      watch(log);
+      // A preview's content only arrives with a hand-over: the position it had in the column it came from is re-applied.
+      if (!active) { adopt(); measure(); return; }
+      const load = log.dataset.load ?? '', fresh = load !== seen, now = Array.from(log.children).map((n) => n.dataset.messageRef ?? '');
+      const arrived = !fresh && now.some((r) => r !== '' && !known.has(r));
+      seen = load; known = new Set(now);
+      if (fresh) {
+        pill(false);
+        const state = log.dataset.state;
+        if (state === 'kept') adopt();
+        if (state === 'navigated' || state === 'kept') { measure(); return; }
+        bottom = true; anchor = null; pin(); mark(); return;
+      }
+      hold();
+      if (arrived && !bottom) pill(true);
+      mark();
+    };
+    log.addEventListener('scroll', measure);
+    new MutationObserver(settle).observe(log, active ? { childList: true, attributes: true, attributeFilter: ['data-load', 'data-refreshed'] } : { childList: true });
+    if (sizes) sizes.observe(log);
+    // A load event (capture: it does not bubble) is a size change too.
+    log.addEventListener('load', () => { hold(); mark(); }, true);
+    watch(log);
+    // A preview is found after multichat.js filled and placed it: the moved messages' position is re-applied now.
+    if (!active) { adopt(); measure(); }
+    const k = { resized: () => { watch(log); hold(); mark(); }, jump: () => { bottom = true; anchor = null; pin(); pill(false); mark(); } };
+    keepers.set(log, k);
+    return k;
+  };
+
+  const main = keeper(transcript, true);
+  // Activating the pill hides it; focus moves to the (programmatically focusable) transcript first, so a keyboard or
+  // screen-reader user is not dropped on <body> when the focused button leaves the layout.
+  transcript.tabIndex = -1;
+  jump.addEventListener('click', () => { transcript.focus({ preventScroll: true }); main.jump(); });
+  // Preview columns (multichat.js adds them to #columns): each transcript in a column gets its own keeper.
+  const columns = document.getElementById('columns');
+  const scan = () => {
+    if (!columns) return;
+    for (const c of Array.from(columns.children)) for (const n of Array.from(c.children)) if (n.className === 'transcript' && !keepers.has(n)) keeper(n, false);
+  };
+  scan();
+  if (columns) new MutationObserver(scan).observe(columns, { childList: true });
+})();

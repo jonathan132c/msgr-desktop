@@ -54,7 +54,7 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * messages.list (MSGR-13.3-DESKTOP) are served by search-boundary.ts: the on-device search over the encrypted history
  * (the query text and an optional opaque chat ref in; a count, then per result the chat title, a snippet, a time label
  * and opaque chat/message refs out) and the chat transcript a result navigates to (one row by index: opaque message
- * ref, text, time label, outgoing). All four are read-only and answered in the main process: none sends anything, and
+ * ref, text, time label, outgoing; messages.open also returns an opaque `revision`, MSGR-13.10-DESKTOP). All four are read-only and answered in the main process: none sends anything, and
  * none returns an aci, number, hash, conversation id, message id or key. chats.layout and chats.setLayout
  * (MSGR-13.8-DESKTOP) are served by chat-layout-boundary.ts: the multi-chat columns restored at launch (multi, the open
  * chats as the same opaque row refs chats.list gives, space-joined in column order, and the active index) and their one
@@ -102,7 +102,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', chatRef: 'string', messageRef: 'string', title: 'string', snippet: 'string',
       timeLabel: 'string' }) as FieldSpec }),
   'messages.open': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number' }) as FieldSpec }),
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' }) as FieldSpec }),
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
@@ -139,7 +139,8 @@ export interface CapabilityContract {
   'search.run': { request: { text: string; chatRef: string }; response: { schemaVersion: number; count: number } };
   'search.result': { request: { index: number }; response: { schemaVersion: number; found: boolean; chatRef: string; messageRef: string; title: string;
     snippet: string; timeLabel: string } };
-  'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number } };
+  'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number;
+    revision: string } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
     outgoing: boolean } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };

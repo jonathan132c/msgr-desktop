@@ -1,0 +1,4336 @@
+{
+  "ticket": "MSGR-13.10-DESKTOP",
+  "platform": "darwin",
+  "arch": "arm64",
+  "osVersion": "26.6.2",
+  "electron": "45.0.0",
+  "sourceDigest": "e7bad40b5eef17c53997c592d08f7f2cff32248a3b4c4da15cf21fbe711ef778",
+  "startedAt": "2026-11-01T12:15:17.914Z",
+  "result": "fail",
+  "checks": [
+    {
+      "name": "canary: production entrypoint loaded in the production-sandboxed window",
+      "pass": true,
+      "observed": {
+        "entry": "file:///<repo>/dist/renderer/index.html",
+        "sandbox": "undefined,undefined,undefined"
+      }
+    },
+    {
+      "name": "before linking, the rail and the workspace are not rendered (link screen only)",
+      "pass": true,
+      "observed": {
+        "view": "link",
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "list": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "pinned": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "transcript": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        }
+      }
+    },
+    {
+      "name": "the Conversations region showing (linked) opens the workspace view",
+      "pass": true,
+      "observed": "workspace"
+    },
+    {
+      "name": "1280: the rail is 72 px",
+      "pass": true,
+      "observed": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      }
+    },
+    {
+      "name": "1280: the chat list is about 320 px",
+      "pass": true,
+      "observed": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      }
+    },
+    {
+      "name": "1280: the details column is about 300 px",
+      "pass": true,
+      "observed": {
+        "x": 980,
+        "y": 0,
+        "w": 300,
+        "h": 800,
+        "right": 1280,
+        "bottom": 800,
+        "shown": true
+      }
+    },
+    {
+      "name": "1280: the conversation takes the remaining width",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 392,
+          "y": 0,
+          "w": 588,
+          "h": 800,
+          "right": 980,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 980,
+          "y": 0,
+          "w": 300,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation-header": {
+          "x": 392,
+          "y": 0,
+          "w": 588,
+          "h": 76,
+          "right": 980,
+          "bottom": 76,
+          "shown": true
+        },
+        "pinned": {
+          "x": 416,
+          "y": 88,
+          "w": 540,
+          "h": 44,
+          "right": 956,
+          "bottom": 132,
+          "shown": true
+        },
+        "transcript": {
+          "x": 392,
+          "y": 132,
+          "w": 588,
+          "h": 588,
+          "right": 980,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 392,
+          "y": 720,
+          "w": 588,
+          "h": 80,
+          "right": 980,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "1280: the four regions are disjoint columns in order",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 392,
+          "y": 0,
+          "w": 588,
+          "h": 800,
+          "right": 980,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 980,
+          "y": 0,
+          "w": 300,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation-header": {
+          "x": 392,
+          "y": 0,
+          "w": 588,
+          "h": 76,
+          "right": 980,
+          "bottom": 76,
+          "shown": true
+        },
+        "pinned": {
+          "x": 416,
+          "y": 88,
+          "w": 540,
+          "h": 44,
+          "right": 956,
+          "bottom": 132,
+          "shown": true
+        },
+        "transcript": {
+          "x": 392,
+          "y": 132,
+          "w": 588,
+          "h": 588,
+          "right": 980,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 392,
+          "y": 720,
+          "w": 588,
+          "h": 80,
+          "right": 980,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "1280: every chat row keeps its 64 px height and its badges, time and preview inside the row and the list",
+      "pass": true,
+      "observed": {
+        "badges": 3,
+        "rows": 7
+      }
+    },
+    {
+      "name": "1280: the chat-list search field is the 44 px, 14 px-radius field inside the list, above the rows",
+      "pass": true,
+      "observed": {
+        "row": {
+          "x": 92,
+          "y": 76,
+          "w": 279,
+          "h": 44,
+          "right": 371,
+          "bottom": 120,
+          "shown": true
+        },
+        "input": {
+          "x": 132,
+          "y": 89,
+          "w": 160,
+          "h": 18,
+          "right": 292,
+          "bottom": 107,
+          "shown": true
+        },
+        "rows": {
+          "x": 84,
+          "y": 278,
+          "w": 295,
+          "h": 460,
+          "right": 379,
+          "bottom": 738,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "radius": "14px",
+        "type": "search",
+        "placeholder": "Search on this device"
+      }
+    },
+    {
+      "name": "1280: the details toggle collapses the details and returns their width to the conversation",
+      "pass": true,
+      "observed": {
+        "open": {
+          "x": 392,
+          "y": 0,
+          "w": 588,
+          "h": 800,
+          "right": 980,
+          "bottom": 800,
+          "shown": true
+        },
+        "collapsed": {
+          "x": 392,
+          "y": 0,
+          "w": 888,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "1280: the details toggle restores the details column",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 392,
+          "y": 0,
+          "w": 588,
+          "h": 800,
+          "right": 980,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 980,
+          "y": 0,
+          "w": 300,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation-header": {
+          "x": 392,
+          "y": 0,
+          "w": 588,
+          "h": 76,
+          "right": 980,
+          "bottom": 76,
+          "shown": true
+        },
+        "pinned": {
+          "x": 416,
+          "y": 88,
+          "w": 540,
+          "h": 44,
+          "right": 956,
+          "bottom": 132,
+          "shown": true
+        },
+        "transcript": {
+          "x": 392,
+          "y": 132,
+          "w": 588,
+          "h": 588,
+          "right": 980,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 392,
+          "y": 720,
+          "w": 588,
+          "h": 80,
+          "right": 980,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "1280: the chat header exposes avatar, name, verified state, timer, call and search",
+      "pass": true,
+      "observed": {
+        "avatar": [
+          "Tenants Union",
+          "TU",
+          true
+        ],
+        "name": [
+          "Tenants Union",
+          true
+        ],
+        "verified": [
+          "Verified",
+          true
+        ],
+        "timer": [
+          "248 members · disappears after 4 weeks",
+          true
+        ],
+        "call": [
+          "Join call · 12",
+          true
+        ],
+        "search": [
+          "Search in chat",
+          true
+        ]
+      }
+    },
+    {
+      "name": "1280: header, pinned banner, transcript and composer keep their order, composer at the bottom",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 392,
+          "y": 0,
+          "w": 588,
+          "h": 800,
+          "right": 980,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 980,
+          "y": 0,
+          "w": 300,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation-header": {
+          "x": 392,
+          "y": 0,
+          "w": 588,
+          "h": 76,
+          "right": 980,
+          "bottom": 76,
+          "shown": true
+        },
+        "pinned": {
+          "x": 416,
+          "y": 88,
+          "w": 540,
+          "h": 44,
+          "right": 956,
+          "bottom": 132,
+          "shown": true
+        },
+        "transcript": {
+          "x": 392,
+          "y": 132,
+          "w": 588,
+          "h": 588,
+          "right": 980,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 392,
+          "y": 720,
+          "w": 588,
+          "h": 80,
+          "right": 980,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "rail controls carry accessible labels",
+      "pass": true,
+      "observed": {
+        "rail": [
+          "Chats",
+          "Calls",
+          "Stories",
+          "Switch to light mode",
+          "Settings",
+          "Your profile"
+        ],
+        "details": [
+          "Details",
+          "Close details"
+        ],
+        "controls": 0
+      }
+    },
+    {
+      "name": "details controls carry accessible labels",
+      "pass": true,
+      "observed": {
+        "rail": [
+          "Chats",
+          "Calls",
+          "Stories",
+          "Switch to light mode",
+          "Settings",
+          "Your profile"
+        ],
+        "details": [
+          "Details",
+          "Close details"
+        ],
+        "controls": 0
+      }
+    },
+    {
+      "name": "rail and details controls resolve to the shared tokens",
+      "pass": true,
+      "observed": {
+        "chatsBg": [
+          "rgb(31, 42, 20)",
+          "rgb(31, 42, 20)"
+        ],
+        "chatsInk": [
+          "rgb(200, 241, 105)",
+          "rgb(200, 241, 105)"
+        ],
+        "settingsInk": [
+          "rgb(155, 167, 166)",
+          "rgb(155, 167, 166)"
+        ],
+        "toggleBg": [
+          "rgb(23, 28, 31)",
+          "rgb(23, 28, 31)"
+        ],
+        "railLine": [
+          "rgb(31, 38, 42)",
+          "rgb(31, 38, 42)"
+        ],
+        "rowsBg": [
+          "rgb(23, 28, 31)",
+          "rgb(23, 28, 31)"
+        ]
+      }
+    },
+    {
+      "name": "Stories is not rendered while disabled and renders with its label when enabled",
+      "pass": true,
+      "observed": {
+        "off": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "on": {
+          "x": 12,
+          "y": 132,
+          "w": 48,
+          "h": 48,
+          "right": 60,
+          "bottom": 180,
+          "shown": true
+        },
+        "label": "Stories",
+        "after": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        }
+      }
+    },
+    {
+      "name": "the theme toggle switches the shared tokens to light and back",
+      "pass": true,
+      "observed": {
+        "startMode": "dark",
+        "start": {
+          "label": "Switch to light mode",
+          "bg": "rgb(15, 19, 21)"
+        },
+        "flipped": {
+          "label": "Switch to dark mode",
+          "bg": "rgb(247, 248, 244)"
+        },
+        "back": {
+          "label": "Switch to light mode",
+          "bg": "rgb(15, 19, 21)"
+        }
+      }
+    },
+    {
+      "name": "800: crossing below 900 px closes the details by default",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 800,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 125,
+          "right": 800,
+          "bottom": 125,
+          "shown": true
+        },
+        "pinned": {
+          "x": 416,
+          "y": 137,
+          "w": 360,
+          "h": 44,
+          "right": 776,
+          "bottom": 181,
+          "shown": true
+        },
+        "transcript": {
+          "x": 392,
+          "y": 181,
+          "w": 408,
+          "h": 539,
+          "right": 800,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 392,
+          "y": 720,
+          "w": 408,
+          "h": 80,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "800: open details overlay the conversation as a slide-over",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 800,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 500,
+          "y": 0,
+          "w": 300,
+          "h": 800,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation-header": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 125,
+          "right": 800,
+          "bottom": 125,
+          "shown": true
+        },
+        "pinned": {
+          "x": 416,
+          "y": 137,
+          "w": 360,
+          "h": 44,
+          "right": 776,
+          "bottom": 181,
+          "shown": true
+        },
+        "transcript": {
+          "x": 392,
+          "y": 181,
+          "w": 408,
+          "h": 539,
+          "right": 800,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 392,
+          "y": 720,
+          "w": 408,
+          "h": 80,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "800: opening and closing the slide-over never reflows the conversation",
+      "pass": true,
+      "observed": {
+        "open": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 800,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        },
+        "closed": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 800,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "800: header, pinned banner, transcript and composer keep their order, composer at the bottom",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 800,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 392,
+          "y": 0,
+          "w": 408,
+          "h": 125,
+          "right": 800,
+          "bottom": 125,
+          "shown": true
+        },
+        "pinned": {
+          "x": 416,
+          "y": 137,
+          "w": 360,
+          "h": 44,
+          "right": 776,
+          "bottom": 181,
+          "shown": true
+        },
+        "transcript": {
+          "x": 392,
+          "y": 181,
+          "w": 408,
+          "h": 539,
+          "right": 800,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 392,
+          "y": 720,
+          "w": 408,
+          "h": 80,
+          "right": 800,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "600: only the conversation shows, full width beside the rail",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation": {
+          "x": 72,
+          "y": 0,
+          "w": 528,
+          "h": 800,
+          "right": 600,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 72,
+          "y": 0,
+          "w": 528,
+          "h": 125,
+          "right": 600,
+          "bottom": 125,
+          "shown": true
+        },
+        "pinned": {
+          "x": 96,
+          "y": 137,
+          "w": 480,
+          "h": 44,
+          "right": 576,
+          "bottom": 181,
+          "shown": true
+        },
+        "transcript": {
+          "x": 72,
+          "y": 181,
+          "w": 528,
+          "h": 539,
+          "right": 600,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 72,
+          "y": 720,
+          "w": 528,
+          "h": 80,
+          "right": 600,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "600: header, pinned banner, transcript and composer keep their order, composer at the bottom",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation": {
+          "x": 72,
+          "y": 0,
+          "w": 528,
+          "h": 800,
+          "right": 600,
+          "bottom": 800,
+          "shown": true
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 72,
+          "y": 0,
+          "w": 528,
+          "h": 125,
+          "right": 600,
+          "bottom": 125,
+          "shown": true
+        },
+        "pinned": {
+          "x": 96,
+          "y": 137,
+          "w": 480,
+          "h": 44,
+          "right": 576,
+          "bottom": 181,
+          "shown": true
+        },
+        "transcript": {
+          "x": 72,
+          "y": 181,
+          "w": 528,
+          "h": 539,
+          "right": 600,
+          "bottom": 720,
+          "shown": true
+        },
+        "composer": {
+          "x": 72,
+          "y": 720,
+          "w": 528,
+          "h": 80,
+          "right": 600,
+          "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "600: Back with the details open returns to the list uncovered",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 528,
+          "h": 800,
+          "right": 600,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "pinned": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "transcript": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        }
+      }
+    },
+    {
+      "name": "600: opening a chat moves focus into the conversation (Back)",
+      "pass": true,
+      "observed": {
+        "focus": "conversation-back"
+      }
+    },
+    {
+      "name": "600: Back shows only the list, full width beside the rail",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 528,
+          "h": 800,
+          "right": 600,
+          "bottom": 800,
+          "shown": true
+        },
+        "conversation": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "pinned": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "transcript": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        }
+      }
+    },
+    {
+      "name": "600: Back keeps the selected chat selected",
+      "pass": true,
+      "observed": [
+        "false",
+        "false",
+        "true",
+        "false",
+        "false",
+        "false",
+        "false"
+      ]
+    },
+    {
+      "name": "600: re-entering shows the same conversation",
+      "pass": true,
+      "observed": {
+        "opened": "Note to Self",
+        "again": "Note to Self"
+      }
+    },
+    {
+      "name": "1600: every +N is its own labelled button on its row's corner, outside the row button, and the pointer reaches both",
+      "pass": true,
+      "observed": [
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 302,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 366,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 308,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 338,
+            "shown": true
+          },
+          "label": "Open Tenants Union in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 368,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 432,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 374,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 404,
+            "shown": true
+          },
+          "label": "Open Mara Okafor in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": true,
+          "row": {
+            "x": 84,
+            "y": 434,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 498,
+            "shown": true
+          },
+          "add": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0,
+            "shown": false
+          },
+          "label": null,
+          "nested": false,
+          "hitAdd": null,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 500,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 564,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 506,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 536,
+            "shown": true
+          },
+          "label": "Open Dad in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 566,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 630,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 572,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 602,
+            "shown": true
+          },
+          "label": "Open Family in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 632,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 696,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 638,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 668,
+            "shown": true
+          },
+          "label": "Open Jonas Reyes in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 698,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 762,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 704,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 734,
+            "shown": true
+          },
+          "label": "Open Priya Lal in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        }
+      ]
+    },
+    {
+      "name": "1600: Multi opens 4 chat columns side by side, each at least 320 px wide",
+      "pass": true,
+      "observed": [
+        {
+          "x": 392,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 712,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 713,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 1033,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 1034,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 1354,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 1355,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 1675,
+          "bottom": 800,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "1600: only the active column carries the 3 px accent line and the filled number",
+      "pass": true,
+      "observed": [
+        {
+          "active": false,
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 416,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 442,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "1",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "active": false,
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 737,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 763,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "2",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "active": false,
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 1058,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 1084,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "3",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "active": true,
+          "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
+          "slot": {
+            "box": {
+              "x": 1379,
+              "y": 77,
+              "w": 26,
+              "h": 26,
+              "right": 1405,
+              "bottom": 103,
+              "shown": true
+            },
+            "text": "4",
+            "bg": "rgb(200, 241, 105)",
+            "ink": "rgb(17, 26, 0)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1600: at the limit of 4 every +N badge hides and the hint explains",
+      "pass": true,
+      "observed": {
+        "badges": [
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "2"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "3"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "1"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "4"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          }
+        ],
+        "hint": "All 4 windows are open. Close one to add another, or click a chat to replace the active window."
+      }
+    },
+    {
+      "name": "1599: below 1600 px the limit is 3: the rightmost non-active column closes and the active chat stays",
+      "pass": true,
+      "observed": [
+        "Window 1: Note to Self",
+        "Window 2: Tenants Union",
+        "Window 3: Dad"
+      ]
+    },
+    {
+      "name": "1599: each of the 3 columns is at least 320 px wide and the active one keeps its accent line",
+      "pass": true,
+      "observed": [
+        {
+          "x": 392,
+          "y": 0,
+          "w": 402,
+          "h": 800,
+          "right": 794,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 795,
+          "y": 0,
+          "w": 402,
+          "h": 800,
+          "right": 1196,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 1197,
+          "y": 0,
+          "w": 402,
+          "h": 800,
+          "right": 1599,
+          "bottom": 800,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "1599: at the limit of 3 every +N badge stays hidden and the hint explains",
+      "pass": true,
+      "observed": {
+        "badges": [
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "2"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "1"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "3"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          }
+        ],
+        "hint": "All 3 windows are open. Close one to add another, or click a chat to replace the active window."
+      }
+    },
+    {
+      "name": "anchor: at the bottom the newest message shows, the bubbles are 12 px apart and the browser's own anchoring is off",
+      "pass": false,
+      "observed": {
+        "top": 0,
+        "max": 2823,
+        "client": 651,
+        "width": 888,
+        "count": 40,
+        "anchor": {
+          "ref": "a-0",
+          "at": 24
+        },
+        "heights": 2957.5,
+        "gaps": [
+          12
+        ],
+        "overflowAnchor": "auto",
+        "pill": null
+      }
+    },
+    {
+      "name": "anchor: at the bottom, composer growth keeps the newest message in view",
+      "pass": false,
+      "observed": {
+        "before": {
+          "top": 0,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 0,
+          "max": 2919,
+          "client": 555,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        }
+      }
+    },
+    {
+      "name": "anchor: scrolled up, composer growth keeps the same message at the same offset and the 12 px spacing",
+      "pass": false,
+      "observed": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 1412,
+          "max": 2919,
+          "client": 555,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "offset": -16.5
+      }
+    },
+    {
+      "name": "anchor: a 1280 -> 800 px resize re-wraps the messages and keeps the same message at the same offset with the 12 px spacing",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 1534.5,
+          "max": 3211,
+          "client": 595,
+          "width": 408,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3290,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "offset": -16.5
+      }
+    },
+    {
+      "name": "anchor: an image loading above the viewport grows its message and keeps the same message at the same offset",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 2056,
+          "max": 3467,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "grownBy": 644,
+        "offset": -16.5
+      }
+    },
+    {
+      "name": "anchor: opening a multi-chat column keeps the moved chat's message at the same offset and the 12 px spacing in its column",
+      "pass": false,
+      "observed": {
+        "before": {
+          "top": 2056,
+          "max": 3467,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 0,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "offset": 1919.1640625
+      }
+    },
+    {
+      "name": "anchor: two columns scroll independently: scrolling one leaves the other's position and anchor unchanged",
+      "pass": false,
+      "observed": {
+        "a0": {
+          "top": 0,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "a1": {
+          "top": 0,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "a2": {
+          "top": 1708,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-13",
+            "at": -55.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "b0": {
+          "top": 0,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-0",
+            "at": 24
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "b1": {
+          "top": 1013,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-11",
+            "at": -27.5
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "b2": {
+          "top": 1013,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-11",
+            "at": -27.5
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        }
+      }
+    },
+    {
+      "name": "anchor: a column handed back keeps its own position and anchor",
+      "pass": false,
+      "observed": {
+        "before": {
+          "top": 1708,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-13",
+            "at": -55.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 1013,
+          "max": 3472,
+          "client": 595,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -72.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        }
+      }
+    },
+    {
+      "name": "anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 1013,
+          "max": 3472,
+          "client": 595,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -72.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 1151,
+          "max": 3467,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -73
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "offset": -73
+      }
+    }
+  ],
+  "measurements": {
+    "600": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation": {
+        "x": 72,
+        "y": 0,
+        "w": 528,
+        "h": 800,
+        "right": 600,
+        "bottom": 800,
+        "shown": true
+      },
+      "details": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation-header": {
+        "x": 72,
+        "y": 0,
+        "w": 528,
+        "h": 125,
+        "right": 600,
+        "bottom": 125,
+        "shown": true
+      },
+      "pinned": {
+        "x": 96,
+        "y": 137,
+        "w": 480,
+        "h": 44,
+        "right": 576,
+        "bottom": 181,
+        "shown": true
+      },
+      "transcript": {
+        "x": 72,
+        "y": 181,
+        "w": 528,
+        "h": 539,
+        "right": 600,
+        "bottom": 720,
+        "shown": true
+      },
+      "composer": {
+        "x": 72,
+        "y": 720,
+        "w": 528,
+        "h": 80,
+        "right": 600,
+        "bottom": 800,
+        "shown": true
+      }
+    },
+    "800": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation": {
+        "x": 392,
+        "y": 0,
+        "w": 408,
+        "h": 800,
+        "right": 800,
+        "bottom": 800,
+        "shown": true
+      },
+      "details": {
+        "x": 500,
+        "y": 0,
+        "w": 300,
+        "h": 800,
+        "right": 800,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation-header": {
+        "x": 392,
+        "y": 0,
+        "w": 408,
+        "h": 125,
+        "right": 800,
+        "bottom": 125,
+        "shown": true
+      },
+      "pinned": {
+        "x": 416,
+        "y": 137,
+        "w": 360,
+        "h": 44,
+        "right": 776,
+        "bottom": 181,
+        "shown": true
+      },
+      "transcript": {
+        "x": 392,
+        "y": 181,
+        "w": 408,
+        "h": 539,
+        "right": 800,
+        "bottom": 720,
+        "shown": true
+      },
+      "composer": {
+        "x": 392,
+        "y": 720,
+        "w": 408,
+        "h": 80,
+        "right": 800,
+        "bottom": 800,
+        "shown": true
+      }
+    },
+    "1280": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation": {
+        "x": 392,
+        "y": 0,
+        "w": 588,
+        "h": 800,
+        "right": 980,
+        "bottom": 800,
+        "shown": true
+      },
+      "details": {
+        "x": 980,
+        "y": 0,
+        "w": 300,
+        "h": 800,
+        "right": 1280,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation-header": {
+        "x": 392,
+        "y": 0,
+        "w": 588,
+        "h": 76,
+        "right": 980,
+        "bottom": 76,
+        "shown": true
+      },
+      "pinned": {
+        "x": 416,
+        "y": 88,
+        "w": 540,
+        "h": 44,
+        "right": 956,
+        "bottom": 132,
+        "shown": true
+      },
+      "transcript": {
+        "x": 392,
+        "y": 132,
+        "w": 588,
+        "h": 588,
+        "right": 980,
+        "bottom": 720,
+        "shown": true
+      },
+      "composer": {
+        "x": 392,
+        "y": 720,
+        "w": 588,
+        "h": 80,
+        "right": 980,
+        "bottom": 800,
+        "shown": true
+      }
+    },
+    "rows": {
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "rows": [
+        {
+          "box": {
+            "x": 84,
+            "y": 278,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 342,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 288,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 332,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 290,
+              "w": 102,
+              "h": 18,
+              "right": 250,
+              "bottom": 308,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 337,
+              "y": 292,
+              "w": 34,
+              "h": 15,
+              "right": 371,
+              "bottom": 307,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 312,
+              "w": 173,
+              "h": 17,
+              "right": 321,
+              "bottom": 328,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 325,
+              "y": 310,
+              "w": 20,
+              "h": 20,
+              "right": 345,
+              "bottom": 330,
+              "shown": true
+            },
+            ".chat-row-badge": {
+              "x": 349,
+              "y": 310,
+              "w": 22,
+              "h": 20,
+              "right": 371,
+              "bottom": 330,
+              "shown": true
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 344,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 408,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 354,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 398,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 356,
+              "w": 88,
+              "h": 18,
+              "right": 236,
+              "bottom": 374,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 337,
+              "y": 358,
+              "w": 34,
+              "h": 15,
+              "right": 371,
+              "bottom": 373,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 378,
+              "w": 199,
+              "h": 17,
+              "right": 347,
+              "bottom": 394,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 351,
+              "y": 376,
+              "w": 20,
+              "h": 20,
+              "right": 371,
+              "bottom": 396,
+              "shown": true
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 410,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 474,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 420,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 464,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 422,
+              "w": 84,
+              "h": 18,
+              "right": 232,
+              "bottom": 440,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 329,
+              "y": 424,
+              "w": 42,
+              "h": 15,
+              "right": 371,
+              "bottom": 439,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 444,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 460,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 476,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 540,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 486,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 530,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 488,
+              "w": 29,
+              "h": 18,
+              "right": 177,
+              "bottom": 506,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 341,
+              "y": 490,
+              "w": 30,
+              "h": 15,
+              "right": 371,
+              "bottom": 505,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 510,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 526,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 542,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 606,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 552,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 596,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 554,
+              "w": 46,
+              "h": 18,
+              "right": 194,
+              "bottom": 572,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 311,
+              "y": 556,
+              "w": 60,
+              "h": 15,
+              "right": 371,
+              "bottom": 571,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 576,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 592,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 608,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 672,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 618,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 662,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 620,
+              "w": 89,
+              "h": 18,
+              "right": 237,
+              "bottom": 638,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 311,
+              "y": 622,
+              "w": 60,
+              "h": 15,
+              "right": 371,
+              "bottom": 637,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 642,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 658,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        },
+        {
+          "box": {
+            "x": 84,
+            "y": 674,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 738,
+            "shown": true
+          },
+          "parts": {
+            ".avatar": {
+              "x": 92,
+              "y": 684,
+              "w": 44,
+              "h": 44,
+              "right": 136,
+              "bottom": 728,
+              "shown": true
+            },
+            ".chat-row-name": {
+              "x": 148,
+              "y": 686,
+              "w": 61,
+              "h": 18,
+              "right": 209,
+              "bottom": 704,
+              "shown": true
+            },
+            ".chat-row-time": {
+              "x": 345,
+              "y": 688,
+              "w": 26,
+              "h": 15,
+              "right": 371,
+              "bottom": 703,
+              "shown": true
+            },
+            ".chat-row-preview": {
+              "x": 148,
+              "y": 708,
+              "w": 223,
+              "h": 17,
+              "right": 371,
+              "bottom": 724,
+              "shown": true
+            },
+            ".chat-row-mention": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            },
+            ".chat-row-badge": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0,
+              "bottom": 0,
+              "shown": false
+            }
+          }
+        }
+      ]
+    },
+    "searchField": {
+      "row": {
+        "x": 92,
+        "y": 76,
+        "w": 279,
+        "h": 44,
+        "right": 371,
+        "bottom": 120,
+        "shown": true
+      },
+      "input": {
+        "x": 132,
+        "y": 89,
+        "w": 160,
+        "h": 18,
+        "right": 292,
+        "bottom": 107,
+        "shown": true
+      },
+      "rows": {
+        "x": 84,
+        "y": 278,
+        "w": 295,
+        "h": 460,
+        "right": 379,
+        "bottom": 738,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "radius": "14px",
+      "type": "search",
+      "placeholder": "Search on this device"
+    },
+    "1280-collapsed": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation": {
+        "x": 392,
+        "y": 0,
+        "w": 888,
+        "h": 800,
+        "right": 1280,
+        "bottom": 800,
+        "shown": true
+      },
+      "details": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation-header": {
+        "x": 392,
+        "y": 0,
+        "w": 888,
+        "h": 69,
+        "right": 1280,
+        "bottom": 69,
+        "shown": true
+      },
+      "pinned": {
+        "x": 416,
+        "y": 81,
+        "w": 840,
+        "h": 44,
+        "right": 1256,
+        "bottom": 125,
+        "shown": true
+      },
+      "transcript": {
+        "x": 392,
+        "y": 125,
+        "w": 888,
+        "h": 595,
+        "right": 1280,
+        "bottom": 720,
+        "shown": true
+      },
+      "composer": {
+        "x": 392,
+        "y": 720,
+        "w": 888,
+        "h": 80,
+        "right": 1280,
+        "bottom": 800,
+        "shown": true
+      }
+    },
+    "header": {
+      "avatar": [
+        "Tenants Union",
+        "TU",
+        true
+      ],
+      "name": [
+        "Tenants Union",
+        true
+      ],
+      "verified": [
+        "Verified",
+        true
+      ],
+      "timer": [
+        "248 members · disappears after 4 weeks",
+        true
+      ],
+      "call": [
+        "Join call · 12",
+        true
+      ],
+      "search": [
+        "Search in chat",
+        true
+      ]
+    },
+    "tokens": {
+      "chatsBg": [
+        "rgb(31, 42, 20)",
+        "rgb(31, 42, 20)"
+      ],
+      "chatsInk": [
+        "rgb(200, 241, 105)",
+        "rgb(200, 241, 105)"
+      ],
+      "settingsInk": [
+        "rgb(155, 167, 166)",
+        "rgb(155, 167, 166)"
+      ],
+      "toggleBg": [
+        "rgb(23, 28, 31)",
+        "rgb(23, 28, 31)"
+      ],
+      "railLine": [
+        "rgb(31, 38, 42)",
+        "rgb(31, 38, 42)"
+      ],
+      "rowsBg": [
+        "rgb(23, 28, 31)",
+        "rgb(23, 28, 31)"
+      ]
+    },
+    "800-crossed": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation": {
+        "x": 392,
+        "y": 0,
+        "w": 408,
+        "h": 800,
+        "right": 800,
+        "bottom": 800,
+        "shown": true
+      },
+      "details": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation-header": {
+        "x": 392,
+        "y": 0,
+        "w": 408,
+        "h": 125,
+        "right": 800,
+        "bottom": 125,
+        "shown": true
+      },
+      "pinned": {
+        "x": 416,
+        "y": 137,
+        "w": 360,
+        "h": 44,
+        "right": 776,
+        "bottom": 181,
+        "shown": true
+      },
+      "transcript": {
+        "x": 392,
+        "y": 181,
+        "w": 408,
+        "h": 539,
+        "right": 800,
+        "bottom": 720,
+        "shown": true
+      },
+      "composer": {
+        "x": 392,
+        "y": 720,
+        "w": 408,
+        "h": 80,
+        "right": 800,
+        "bottom": 800,
+        "shown": true
+      }
+    },
+    "800-closed": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation": {
+        "x": 392,
+        "y": 0,
+        "w": 408,
+        "h": 800,
+        "right": 800,
+        "bottom": 800,
+        "shown": true
+      },
+      "details": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation-header": {
+        "x": 392,
+        "y": 0,
+        "w": 408,
+        "h": 125,
+        "right": 800,
+        "bottom": 125,
+        "shown": true
+      },
+      "pinned": {
+        "x": 416,
+        "y": 137,
+        "w": 360,
+        "h": 44,
+        "right": 776,
+        "bottom": 181,
+        "shown": true
+      },
+      "transcript": {
+        "x": 392,
+        "y": 181,
+        "w": 408,
+        "h": 539,
+        "right": 800,
+        "bottom": 720,
+        "shown": true
+      },
+      "composer": {
+        "x": 392,
+        "y": 720,
+        "w": 408,
+        "h": 80,
+        "right": 800,
+        "bottom": 800,
+        "shown": true
+      }
+    },
+    "600-back-details": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 528,
+        "h": 800,
+        "right": 600,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "details": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation-header": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "pinned": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "transcript": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "composer": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      }
+    },
+    "600-list": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 528,
+        "h": 800,
+        "right": 600,
+        "bottom": 800,
+        "shown": true
+      },
+      "conversation": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "details": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation-header": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "pinned": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "transcript": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "composer": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      }
+    },
+    "1600-plus": [
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 302,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 366,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 308,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 338,
+          "shown": true
+        },
+        "label": "Open Tenants Union in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 368,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 432,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 374,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 404,
+          "shown": true
+        },
+        "label": "Open Mara Okafor in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": true,
+        "row": {
+          "x": 84,
+          "y": 434,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 498,
+          "shown": true
+        },
+        "add": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "label": null,
+        "nested": false,
+        "hitAdd": null,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 500,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 564,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 506,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 536,
+          "shown": true
+        },
+        "label": "Open Dad in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 566,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 630,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 572,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 602,
+          "shown": true
+        },
+        "label": "Open Family in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 632,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 696,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 638,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 668,
+          "shown": true
+        },
+        "label": "Open Jonas Reyes in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 698,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 762,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 704,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 734,
+          "shown": true
+        },
+        "label": "Open Priya Lal in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      }
+    ],
+    "1600-multi": {
+      "cols": [
+        {
+          "box": {
+            "x": 392,
+            "y": 0,
+            "w": 320,
+            "h": 800,
+            "right": 712,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 1: Note to Self",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 416,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 442,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "1",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 713,
+            "y": 0,
+            "w": 320,
+            "h": 800,
+            "right": 1033,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 2: Tenants Union",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 737,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 763,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "2",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 1034,
+            "y": 0,
+            "w": 320,
+            "h": 800,
+            "right": 1354,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 3: Mara Okafor",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 1058,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 1084,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "3",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 1355,
+            "y": 0,
+            "w": 320,
+            "h": 800,
+            "right": 1675,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": true,
+          "name": "Window 4: Dad",
+          "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
+          "slot": {
+            "box": {
+              "x": 1379,
+              "y": 77,
+              "w": 26,
+              "h": 26,
+              "right": 1405,
+              "bottom": 103,
+              "shown": true
+            },
+            "text": "4",
+            "bg": "rgb(200, 241, 105)",
+            "ink": "rgb(17, 26, 0)"
+          }
+        }
+      ],
+      "badges": [
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "2"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "3"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "1"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "4"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        }
+      ],
+      "hint": "All 4 windows are open. Close one to add another, or click a chat to replace the active window.",
+      "strip": {
+        "x": 392,
+        "y": 0,
+        "w": 1208,
+        "h": 800,
+        "right": 1600,
+        "bottom": 800,
+        "shown": true
+      },
+      "scroll": {
+        "width": 1283,
+        "client": 1208
+      },
+      "accent": "rgb(200, 241, 105)",
+      "onAccent": "rgb(17, 26, 0)",
+      "raised": "rgb(31, 38, 42)",
+      "header": "Dad",
+      "pressed": "true"
+    },
+    "1599-multi": {
+      "cols": [
+        {
+          "box": {
+            "x": 392,
+            "y": 0,
+            "w": 402,
+            "h": 800,
+            "right": 794,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 1: Note to Self",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 692,
+              "y": 21,
+              "w": 26,
+              "h": 26,
+              "right": 718,
+              "bottom": 47,
+              "shown": true
+            },
+            "text": "1",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 795,
+            "y": 0,
+            "w": 402,
+            "h": 800,
+            "right": 1196,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 2: Tenants Union",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 1094,
+              "y": 21,
+              "w": 26,
+              "h": 26,
+              "right": 1120,
+              "bottom": 47,
+              "shown": true
+            },
+            "text": "2",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 1197,
+            "y": 0,
+            "w": 402,
+            "h": 800,
+            "right": 1599,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": true,
+          "name": "Window 3: Dad",
+          "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
+          "slot": {
+            "box": {
+              "x": 1549,
+              "y": 21,
+              "w": 26,
+              "h": 26,
+              "right": 1575,
+              "bottom": 47,
+              "shown": true
+            },
+            "text": "3",
+            "bg": "rgb(200, 241, 105)",
+            "ink": "rgb(17, 26, 0)"
+          }
+        }
+      ],
+      "badges": [
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "2"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "1"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "3"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        }
+      ],
+      "hint": "All 3 windows are open. Close one to add another, or click a chat to replace the active window.",
+      "strip": {
+        "x": 392,
+        "y": 0,
+        "w": 1207,
+        "h": 800,
+        "right": 1599,
+        "bottom": 800,
+        "shown": true
+      },
+      "scroll": {
+        "width": 1207,
+        "client": 1207
+      },
+      "accent": "rgb(200, 241, 105)",
+      "onAccent": "rgb(17, 26, 0)",
+      "raised": "rgb(31, 38, 42)",
+      "header": "Dad",
+      "pressed": "true"
+    },
+    "anchor": {
+      "start": {
+        "top": 0,
+        "max": 2823,
+        "client": 651,
+        "width": 888,
+        "count": 40,
+        "anchor": {
+          "ref": "a-0",
+          "at": 24
+        },
+        "heights": 2957.5,
+        "gaps": [
+          12
+        ],
+        "overflowAnchor": "auto",
+        "pill": null
+      },
+      "composerBottom": {
+        "before": {
+          "top": 0,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 0,
+          "max": 2919,
+          "client": 555,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        }
+      },
+      "scrolledUp": {
+        "top": 1412,
+        "max": 2823,
+        "client": 651,
+        "width": 888,
+        "count": 40,
+        "anchor": {
+          "ref": "a-16",
+          "at": -16.5
+        },
+        "heights": 2957.5,
+        "gaps": [
+          12
+        ],
+        "overflowAnchor": "auto",
+        "pill": null
+      },
+      "composerAnchored": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 1412,
+          "max": 2919,
+          "client": 555,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "offset": -16.5
+      },
+      "resize": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 1534.5,
+          "max": 3211,
+          "client": 595,
+          "width": 408,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3290,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "offset": -16.5
+      },
+      "image": {
+        "before": {
+          "top": 1412,
+          "max": 2823,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 2056,
+          "max": 3467,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "grownBy": 644,
+        "offset": -16.5
+      },
+      "columnOpen": {
+        "before": {
+          "top": 2056,
+          "max": 3467,
+          "client": 651,
+          "width": 588,
+          "count": 40,
+          "anchor": {
+            "ref": "a-16",
+            "at": -16.5
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 0,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "offset": 1919.1640625
+      },
+      "independent": {
+        "a0": {
+          "top": 0,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "a1": {
+          "top": 0,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-0",
+            "at": 24
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "a2": {
+          "top": 1708,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-13",
+            "at": -55.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "b0": {
+          "top": 0,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-0",
+            "at": 24
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "b1": {
+          "top": 1013,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-11",
+            "at": -27.5
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "b2": {
+          "top": 1013,
+          "max": 3040,
+          "client": 539,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "b-11",
+            "at": -27.5
+          },
+          "heights": 3062.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        }
+      },
+      "handBack": {
+        "before": {
+          "top": 1708,
+          "max": 3416,
+          "client": 651,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-13",
+            "at": -55.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 1013,
+          "max": 3472,
+          "client": 595,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -72.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        }
+      },
+      "columnClose": {
+        "before": {
+          "top": 1013,
+          "max": 3472,
+          "client": 595,
+          "width": 443.5,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -72.8359375
+          },
+          "heights": 3551.1640625,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "after": {
+          "top": 1151,
+          "max": 3467,
+          "client": 651,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-5",
+            "at": -73
+          },
+          "heights": 3601.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "auto",
+          "pill": null
+        },
+        "offset": -73
+      }
+    }
+  },
+  "screenshots": [
+    "darwin-arm64-1280.png",
+    "darwin-arm64-800.png",
+    "darwin-arm64-600.png",
+    "darwin-arm64-1600.png",
+    "darwin-arm64-1599.png"
+  ]
+}

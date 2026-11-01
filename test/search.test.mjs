@@ -71,14 +71,21 @@ test('AC1 a result opens its chat transcript around the found message (focus = t
     await f.seed();
     const [hit] = await results(f, 'cabin');
     const open = await f.call('messages.open', { chatRef: hit.chatRef, messageRef: hit.messageRef });
-    assert.deepEqual(open, { schemaVersion: 1, found: true, count: 3, focus: 0 });
+    assert.deepEqual(Object.keys(open), ['schemaVersion', 'found', 'count', 'focus', 'revision']);
+    assert.match(open.revision, /^\d+\.\d+$/, 'an opaque revision: the derive and the time-label day');
+    assert.deepEqual({ ...open, revision: undefined }, { schemaVersion: 1, found: true, count: 3, focus: 0, revision: undefined });
     const rows = await Promise.all([0, 1, 2, 3].map((index) => f.call('messages.list', { index })));
     assert.deepEqual(rows.map((r) => [r.found, r.text, r.outgoing]), [[true, 'Can you bring the lantern to the cabin?', false],
       [true, 'Yes, the brass lantern is packed.', true], [true, 'Zephyr says hello from Montréal', false], [false, '', false]]);
     assert.equal(rows[0].messageRef, hit.messageRef);
     // No message asked for: the newest window, no focus; an unlisted chat: nothing.
-    assert.deepEqual(await f.call('messages.open', { chatRef: hit.chatRef, messageRef: '' }), { schemaVersion: 1, found: true, count: 3, focus: -1 });
-    assert.deepEqual(await f.call('messages.open', { chatRef: chatRef('conv-request'), messageRef: '' }), { schemaVersion: 1, found: false, count: 0, focus: -1 });
+    const newest = await f.call('messages.open', { chatRef: hit.chatRef, messageRef: '' });
+    assert.deepEqual({ ...newest, revision: undefined }, { schemaVersion: 1, found: true, count: 3, focus: -1, revision: undefined });
+    assert.equal(newest.revision, open.revision, 'the same derive on the same day: the same revision');
+    // The time labels are relative to the local day: the next day is another revision (the derive itself is unchanged).
+    f.clock.now = T + 86_400_000;
+    assert.notEqual((await f.call('messages.open', { chatRef: hit.chatRef, messageRef: '' })).revision, open.revision, 'a new day is a new revision');
+    assert.deepEqual(await f.call('messages.open', { chatRef: chatRef('conv-request'), messageRef: '' }), { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '' });
   } finally { await f.cleanup(); }
 });
 
@@ -100,6 +107,44 @@ test('AC2 disappearing messages: excluded once the timer passes (no write needed
     assert.equal(f.h.store().get(searchNamespace, shard).postings.some(([token]) => token === 'quokka'), false, 'and its postings');
     assert.equal(await f.search.pruneExpired(), 0, 'idempotent');
     assert.deepEqual(found(f.search.query('zephyr', { chatRef: chatRef('conv-jonas') })), [refOf('conv-jonas', 'j1')], 'the chat\'s other message stays');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-13.10 an unchanged chat re-derives its transcript without re-reading its history; every write, timer and store change is seen', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    // The renderer re-derives the open chat's newest window every second: with nothing changed, that must not cost a read
+    // (decrypt + clone), sort or ref digest of the whole history again. Counted on the real store, through a spy.
+    const reads = [], spy = (s) => ({ get: (ns, id) => { reads.push(id); return s.get(ns, id); }, put: (...a) => s.put(...a) });
+    let store = spy(f.h.store());
+    const s = createMessageSearch({ store: () => store, linked: () => true, now: () => f.clock.now });
+    const texts = (ref) => s.transcript(chatRef(ref), null).messages.map((m) => m.text);
+    const revision = (ref) => s.transcript(chatRef(ref), null).revision;
+    const first = texts('conv-jonas'), r1 = revision('conv-jonas');
+    assert.ok(reads.includes(historyRecordId(2, 0)), 'the first derive reads the history');
+    assert.ok(reads.includes(manifestRecordId), 'and the manifest');
+    reads.length = 0;
+    assert.deepEqual(texts('conv-jonas'), first);
+    assert.deepEqual(reads, [], 'an unchanged re-derive reads nothing: not the manifest, not the history');
+    assert.equal(revision('conv-jonas'), r1, 'and keeps its revision');
+    await s.recordMessageHistory([{ conversationId: 'conv-jonas', id: 'j3', at: T - minute, outgoing: true, text: 'On my way', expiresAt: null }]);
+    assert.deepEqual(texts('conv-jonas'), [...first, 'On my way'], 'a write is seen at once');
+    assert.notEqual(revision('conv-jonas'), r1, 'under a new revision');
+    // A write to ANOTHER chat re-reads (the generation moved) but changes nothing shown: the revision is kept.
+    const r2 = revision('conv-jonas');
+    await s.recordMessageHistory([{ conversationId: 'conv-priya', id: 'p3', at: T - minute, outgoing: false, text: 'Elsewhere', expiresAt: null }]);
+    assert.equal(revision('conv-jonas'), r2, 'an unrelated write keeps the revision');
+    f.clock.now = T + 10 * minute;
+    assert.deepEqual(texts('conv-jonas'), ['Missed the zephyr meeting, sorry', 'On my way'], 'a passed timer is seen with no write');
+    await s.deleteMessage('conv-jonas', 'j1');
+    assert.deepEqual(texts('conv-jonas'), ['On my way'], 'a delete is seen at once');
+    const h2 = await f.h.restart();
+    try {
+      store = spy(h2.store()); reads.length = 0;
+      assert.deepEqual(texts('conv-jonas'), ['On my way']);
+      assert.ok(reads.includes(historyRecordId(2, 0)), 'another store (a restart) is read afresh');
+    } finally { await h2.cleanup(); }
   } finally { await f.cleanup(); }
 });
 

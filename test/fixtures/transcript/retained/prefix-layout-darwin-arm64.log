@@ -1,0 +1,48 @@
+ok   canary: production entrypoint loaded in the production-sandboxed window
+ok   before linking, the rail and the workspace are not rendered (link screen only)
+ok   the Conversations region showing (linked) opens the workspace view
+ok   1280: the rail is 72 px
+ok   1280: the chat list is about 320 px
+ok   1280: the details column is about 300 px
+ok   1280: the conversation takes the remaining width
+ok   1280: the four regions are disjoint columns in order
+ok   1280: every chat row keeps its 64 px height and its badges, time and preview inside the row and the list
+ok   1280: the chat-list search field is the 44 px, 14 px-radius field inside the list, above the rows
+ok   1280: the details toggle collapses the details and returns their width to the conversation
+ok   1280: the details toggle restores the details column
+ok   1280: the chat header exposes avatar, name, verified state, timer, call and search
+ok   1280: header, pinned banner, transcript and composer keep their order, composer at the bottom
+ok   rail controls carry accessible labels
+ok   details controls carry accessible labels
+ok   rail and details controls resolve to the shared tokens
+ok   Stories is not rendered while disabled and renders with its label when enabled
+ok   the theme toggle switches the shared tokens to light and back
+ok   800: crossing below 900 px closes the details by default
+ok   800: open details overlay the conversation as a slide-over
+ok   800: opening and closing the slide-over never reflows the conversation
+ok   800: header, pinned banner, transcript and composer keep their order, composer at the bottom
+ok   600: only the conversation shows, full width beside the rail
+ok   600: header, pinned banner, transcript and composer keep their order, composer at the bottom
+ok   600: Back with the details open returns to the list uncovered
+ok   600: opening a chat moves focus into the conversation (Back)
+ok   600: Back shows only the list, full width beside the rail
+ok   600: Back keeps the selected chat selected
+ok   600: re-entering shows the same conversation
+ok   1600: every +N is its own labelled button on its row's corner, outside the row button, and the pointer reaches both
+ok   1600: Multi opens 4 chat columns side by side, each at least 320 px wide
+ok   1600: only the active column carries the 3 px accent line and the filled number
+ok   1600: at the limit of 4 every +N badge hides and the hint explains
+ok   1599: below 1600 px the limit is 3: the rightmost non-active column closes and the active chat stays
+ok   1599: each of the 3 columns is at least 320 px wide and the active one keeps its accent line
+ok   1599: at the limit of 3 every +N badge stays hidden and the hint explains
+FAIL anchor: at the bottom the newest message shows, the bubbles are 12 px apart and the browser's own anchoring is off
+FAIL anchor: at the bottom, composer growth keeps the newest message in view
+FAIL anchor: scrolled up, composer growth keeps the same message at the same offset and the 12 px spacing
+ok   anchor: a 1280 -> 800 px resize re-wraps the messages and keeps the same message at the same offset with the 12 px spacing
+ok   anchor: an image loading above the viewport grows its message and keeps the same message at the same offset
+FAIL anchor: opening a multi-chat column keeps the moved chat's message at the same offset and the 12 px spacing in its column
+FAIL anchor: two columns scroll independently: scrolling one leaves the other's position and anchor unchanged
+FAIL anchor: a column handed back keeps its own position and anchor
+ok   anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing
+layout fail: 40/46
+probe exit 1

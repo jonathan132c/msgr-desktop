@@ -78,6 +78,27 @@ for (const { name, report } of reports) {
       assert.equal(m.hint, `All ${n} windows are open. Close one to add another, or click a chat to replace the active window.`);
     }
   });
+  // MSGR-13.10-DESKTOP AC2, re-derived from the MEASURED before/after offsets: each relayout really changed the layout
+  // (viewport, width or heights) AND the same message stayed at the same offset with the 12 px gap between messages.
+  test(`${name}: transcript position: composer growth, resize, image load and multi-chat relayout keep the visible anchor and the 12 px spacing`, () => {
+    const a = report.measurements.anchor, held = (x, y) => typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) <= tolerance.anchor;
+    const spaced = (s) => JSON.stringify(s.gaps) === '[12]';
+    assert.ok(a.start.max - a.start.top <= tolerance.anchor && spaced(a.start) && a.start.overflowAnchor === 'none', 'starts at the newest');
+    assert.ok(a.composerBottom.after.client < a.composerBottom.before.client && a.composerBottom.after.max - a.composerBottom.after.top <= tolerance.anchor);
+    assert.ok(a.composerAnchored.after.client < a.composerAnchored.before.client && held(a.composerAnchored.before.anchor.at, a.composerAnchored.offset));
+    assert.ok(a.resize.after.width < a.resize.before.width && Math.abs(a.resize.after.heights - a.resize.before.heights) > 1 && held(a.resize.before.anchor.at, a.resize.offset));
+    assert.ok(a.image.grownBy > 0 && held(a.image.before.anchor.at, a.image.offset));
+    assert.ok(a.columnOpen.after.width < a.columnOpen.before.width && held(a.columnOpen.before.anchor.at, a.columnOpen.offset));
+    assert.ok(a.columnClose.after.width > a.columnClose.before.width && held(a.columnClose.before.anchor.at, a.columnClose.offset));
+    for (const s of [a.composerAnchored.after, a.resize.after, a.image.after, a.columnOpen.after, a.columnClose.after]) assert.ok(spaced(s), JSON.stringify(s.gaps));
+  });
+  test(`${name}: transcript position: two columns scroll independently and a handed-back column keeps its own position`, () => {
+    const { a0, a1, a2, b0, b1, b2 } = report.measurements.anchor.independent;
+    assert.notEqual(b1.top, b0.top); assert.equal(a1.top, a0.top); assert.deepEqual(a1.anchor, a0.anchor, 'scrolling the active column moved nothing in the other');
+    assert.notEqual(a2.top, a0.top); assert.equal(b2.top, b1.top); assert.deepEqual(b2.anchor, b1.anchor, 'scrolling the other column moved nothing in the active one');
+    const back = report.measurements.anchor.handBack;
+    assert.equal(back.after.anchor.ref, back.before.anchor.ref); assert.ok(Math.abs(back.after.top - back.before.top) <= tolerance.anchor);
+  });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));
     for (const file of report.screenshots) {

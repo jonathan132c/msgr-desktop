@@ -1,0 +1,38 @@
+== HEAD multichat.js, every other renderer script from this change ==
+✔ AC1 at the bottom: a receive reveals the newest, in place (no bubble re-created), and no pill shows (1452.442667ms)
+✔ AC1 at the bottom: a send reveals the newest (1422.199875ms)
+✔ AC1 scrolled up: a receive keeps the anchored message at the same offset and shows the "New messages" pill (1451.3335ms)
+✔ AC1 the pill moves to the newest and hides; reaching the bottom by scrolling hides it too (1193.785292ms)
+✔ AC1/AC2 scrolled up: a relayout above the anchor (an image loading, a re-wrap) or a shorter viewport keeps the anchor (1064.012917ms)
+✔ AC1/AC2 at the bottom: a viewport or content change keeps the newest in view (1185.453541ms)
+✔ failure boundary: a receive in ANOTHER chat changes nothing in the open transcript (1397.164208ms)
+✔ failure boundary: messages.open failing shows the transcript unavailable with no pill; a failed re-derive keeps what shows (1372.950084ms)
+✖ AC2 independently scrolled columns: each keeps its own position; a kept column returns where it was (2204.161333ms)
+✔ the markup holds the pill and transcript.js; the script has no authority, no HTML sink and adds no global (2.133291ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 9
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12908.773375
+
+✖ failing tests:
+
+test at test/transcript-ui.test.mjs:165:1
+✖ AC2 independently scrolled columns: each keeps its own position; a kept column returns where it was (2204.161333ms)
+  AssertionError [ERR_ASSERTION]: the Mara preview column kept its scroll position
+  
+  0 !== 300
+  
+      at TestContext.<anonymous> (file://<repo>/test/transcript-ui.test.mjs:177:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 300,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

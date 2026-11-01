@@ -1,0 +1,83 @@
+✖ AC1 at the bottom: a receive reveals the newest, in place (no bubble re-created), and no pill shows (6896.15675ms)
+✖ AC1 at the bottom: a send reveals the newest (6466.169542ms)
+✖ AC1 scrolled up: a receive keeps the anchored message at the same offset and shows the "New messages" pill (5976.858375ms)
+✖ AC1 the pill moves to the newest and hides; reaching the bottom by scrolling hides it too (6764.228583ms)
+✖ AC1/AC2 scrolled up: a relayout above the anchor (an image loading, a re-wrap) or a shorter viewport keeps the anchor (8856.637042ms)
+✖ AC1/AC2 at the bottom: a viewport or content change keeps the newest in view (6568.222833ms)
+✖ failure boundary: a receive in ANOTHER chat changes nothing in the open transcript (6322.855083ms)
+✖ failure boundary: messages.open failing shows the transcript unavailable with no pill; a failed re-derive keeps what shows (6791.3765ms)
+✖ AC2 independently scrolled columns: each keeps its own position; a kept column returns where it was (7638.133708ms)
+✔ the markup holds the pill and transcript.js; the script has no authority, no HTML sink and adds no global (1.858458ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 1
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 63026.428042
+
+✖ failing tests:
+
+test at test/transcript-ui.test.mjs:20:1
+✖ AC1 at the bottom: a receive reveals the newest, in place (no bubble re-created), and no pill shows (6896.15675ms)
+  Error: timed out waiting for: transcript position settled (load of Mara Okafor)
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:37:1
+✖ AC1 at the bottom: a send reveals the newest (6466.169542ms)
+  Error: timed out waiting for: transcript position settled (load of Mara Okafor)
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:50:1
+✖ AC1 scrolled up: a receive keeps the anchored message at the same offset and shows the "New messages" pill (5976.858375ms)
+  Error: timed out waiting for: transcript position settled (load of Mara Okafor)
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:71:1
+✖ AC1 the pill moves to the newest and hides; reaching the bottom by scrolling hides it too (6764.228583ms)
+  Error: timed out waiting for: transcript position settled (load of Mara Okafor)
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:93:1
+✖ AC1/AC2 scrolled up: a relayout above the anchor (an image loading, a re-wrap) or a shorter viewport keeps the anchor (8856.637042ms)
+  Error: timed out waiting for: transcript position settled (load of Mara Okafor)
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:110:1
+✖ AC1/AC2 at the bottom: a viewport or content change keeps the newest in view (6568.222833ms)
+  Error: timed out waiting for: transcript position settled (load of Mara Okafor)
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:122:1
+✖ failure boundary: a receive in ANOTHER chat changes nothing in the open transcript (6322.855083ms)
+  Error: timed out waiting for: transcript position settled (load of Mara Okafor)
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:137:1
+✖ failure boundary: messages.open failing shows the transcript unavailable with no pill; a failed re-derive keeps what shows (6791.3765ms)
+  Error: timed out waiting for: unavailable load settled
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:165:1
+✖ AC2 independently scrolled columns: each keeps its own position; a kept column returns where it was (7638.133708ms)
+  Error: timed out waiting for: transcript position settled (load of Mara Okafor)
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)

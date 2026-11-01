@@ -15,9 +15,20 @@
 //     then loads that chat's transcript around the message (messages.open + messages.list) into #transcript, scrolls the
 //     found message into view and marks it data-highlighted (#transcript data-target = its ref). Selecting a chat any other
 //     way loads its newest messages. Text is written with textContent only.
+//   - MSGR-13.10-DESKTOP: while the open chat shows its newest messages and the page is visible, the same messages.open
+//     re-derives that window every second (no new channel; skipped while any load is in flight, superseded by one; paused
+//     while document.hidden, with one re-derive at once when the page shows again). Only when its count or revision differs
+//     from what was last applied are the rows fetched again (messages.list) and reconciled IN PLACE by message ref: a kept
+//     bubble is never re-created, a new one is inserted where it belongs, a gone one removed. The scroll position is not
+//     decided here: transcript.js keeps the newest or the anchored message in view.
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
-// or kept when a multi-chat column handed back the transcript it kept).
+// or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
+// which transcript.js reads as "a fresh load") and data-live ("true" while the newest window shows); data-refreshed once per
+// re-derive that changed what shows (an unchanged one writes nothing). The steady cost of an idle open chat is therefore ONE
+// messages.open a second while the page is visible (none while hidden), answered from the main process's cached derive
+// (search.ts transcript(), search-boundary.ts) without reading the store; the messages.list fan-out (up to 200 calls) runs
+// only for a load and for a re-derive whose revision changed (a write, a passed timer, a new day for the time labels).
 (() => {
   const by = (id) => document.getElementById(id);
   const list = by('chat-list'), field = by('search-field'), results = by('search-results'), note = by('search-note'), rows = by('chat-rows');
@@ -43,7 +54,9 @@
   };
 
   // The transcript a chat or a result opens.
-  let loads = 0, picking = false;
+  // `applied`: the "<count> <revision>" of what shows for shownRef, set only once a load or re-derive applied; '' = unknown.
+  let loads = 0, picking = false, busy = 0, refreshes = 0, shownRef = '', live = false, applied = '';
+  const refreshMs = 1000;
   const bubble = (m) => {
     const text = el('span', '', str(m.text)), meta = el('span', 'msg-meta', str(m.timeLabel));
     let node;
@@ -53,23 +66,71 @@
     node.dataset.messageRef = str(m.messageRef);
     return node;
   };
-  const show = async (chatRef, messageRef) => {
+  /** The re-derived window over the bubbles shown: kept nodes stay (text/time rewritten only when changed), order follows the
+   * answers. True when anything shown changed. */
+  const reconcile = (answers) => {
+    let changed = false;
+    const put = (node, value) => { if (node.textContent !== value) { node.textContent = value; changed = true; } };
+    const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n]));
+    const nodes = answers.map((m) => {
+      const n = known.get(str(m.messageRef));
+      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true)) return bubble(m);
+      const box = n.className === 'msg-own' ? n : n.children[0];
+      put(box.children[0], str(m.text)); put(box.children[1], str(m.timeLabel));
+      return n;
+    });
+    const wanted = new Set(nodes);
+    for (const n of Array.from(transcript.children)) if (!wanted.has(n)) { n.remove(); changed = true; }
+    nodes.forEach((n, i) => { if (transcript.children[i] !== n) { transcript.insertBefore(n, transcript.children[i] ?? null); changed = true; } });
+    return changed;
+  };
+  /** One load (or, with `refresh`, one re-derive of the newest window applied in place); a later load supersedes it. */
+  const show = async (chatRef, messageRef, refresh = false) => {
     const mine = ++loads;
-    const o = await bridge.invoke('messages.open', { chatRef, messageRef }).catch(() => null);
-    const answers = o && o.found === true ? await Promise.all(Array.from({ length: clamp(o.count, 200) },
-      (_, index) => bridge.invoke('messages.list', { index }).catch(() => null))) : [];
+    if (!refresh) { busy++; applied = ''; }
+    let o = null, answers = [], seen = '';
+    try {
+      o = await bridge.invoke('messages.open', { chatRef, messageRef }).catch(() => null);
+      seen = o && o.found === true && typeof o.revision === 'string' && o.revision !== '' ? `${clamp(o.count, 200)} ${o.revision}` : '';
+      // An unchanged revision of the window that shows: nothing to fetch or reconcile.
+      if (refresh && seen !== '' && seen === applied) return;
+      answers = o && o.found === true ? await Promise.all(Array.from({ length: clamp(o.count, 200) },
+        (_, index) => bridge.invoke('messages.list', { index }).catch(() => null))) : [];
+    } finally { if (!refresh) busy--; }
     if (mine !== loads) return;
+    const failed = o === null || answers.some((m) => !m || m.found !== true);
+    // A failed re-derive keeps what shows (and the revision it showed); the next one tries again. An unchanged one signals
+    // nothing, so transcript.js (which observes data-refreshed) does no layout read or scroll write for it.
+    if (refresh) {
+      if (failed || o.found !== true) return;
+      if (reconcile(answers)) transcript.dataset.refreshed = String(++refreshes);
+      applied = seen; return;
+    }
     delete transcript.dataset.target;
-    if (o === null || answers.some((m) => !m || m.found !== true)) { transcript.replaceChildren(); transcript.dataset.state = 'unavailable'; return; }
+    shownRef = chatRef; live = false;
+    if (failed) { transcript.replaceChildren(); transcript.dataset.state = 'unavailable'; transcript.dataset.live = 'false'; transcript.dataset.load = String(mine); return; }
     transcript.replaceChildren(...answers.map(bubble));
+    applied = seen;
     const target = messageRef !== '' && Number.isInteger(o.focus) && o.focus >= 0 ? transcript.children[o.focus] ?? null : null;
     if (target !== null) {
       target.dataset.highlighted = 'true';
       target.scrollIntoView({ block: 'center' });
       transcript.dataset.target = target.dataset.messageRef;
     }
+    live = target === null && o.found === true;
     transcript.dataset.state = target !== null ? 'navigated' : answers.length ? 'loaded' : 'empty';
+    transcript.dataset.live = String(live);
+    transcript.dataset.load = String(mine);
   };
+  // The newest window of the chat shown is re-derived on this cadence (never while a load is in flight, never for a
+  // navigated window around an older message, never for a chat no longer selected, never while the page is hidden).
+  const due = () => busy === 0 && live && !document.hidden && shownRef !== '' && shownRef === selectedRef();
+  const poll = () => {
+    setTimeout(() => { void (due() ? show(shownRef, '', true) : Promise.resolve()).then(poll, poll); }, refreshMs);
+  };
+  poll();
+  // Shown again (restored, unminimized, back from another space): catch up at once instead of on the next tick.
+  document.addEventListener('visibilitychange', () => { if (due()) void show(shownRef, '', true); });
   /** Selects the result's chat through ui.js (its row's click), then opens the transcript at the message. */
   const open = async (r) => {
     const row = rowFor(r.chatRef);
@@ -86,7 +147,10 @@
     const row = event.target.closest('[role="option"]');
     if (row === null || row.parentNode !== rows || picking) return;
     if (!bar.hidden && bar.dataset.chatRef !== row.dataset.ref) closeBar(false);
-    if (transcript.dataset.kept !== undefined && transcript.dataset.kept === row.dataset.ref) { ++loads; transcript.dataset.state = 'kept'; return; }
+    if (transcript.dataset.kept !== undefined && transcript.dataset.kept === row.dataset.ref) {
+      const mine = ++loads; shownRef = row.dataset.ref; live = transcript.dataset.live === 'true'; applied = '';
+      transcript.dataset.state = 'kept'; transcript.dataset.load = String(mine); return;
+    }
     void show(str(row.dataset.ref), '');
   });
 
