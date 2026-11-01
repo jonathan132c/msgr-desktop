@@ -41,6 +41,11 @@ export interface DeliveryPorts {
    * records it exactly as before (sent / parked); a consumer only learns, e.g. a 409's device lists, to correct its next send.
    */
   answered?(entry: OutboxEntry, answer: SendAnswer): void;
+  /**
+   * MSGR-12.11-DESKTOP: told once per opened (authenticated) socket, after its flush started, so a consumer can re-send
+   * what it could not queue while offline. Its failure never changes the session.
+   */
+  connected?(): void;
 }
 export type DeliveryStatus = Readonly<{ state: DeliveryState; pending: number; parked: number }>;
 export interface DeliverySession {
@@ -122,6 +127,7 @@ export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
         if (!ended && !stopped && !compat) connection.send(encodeAck(envelope.guid));
       };
       void flush();
+      try { ports.connected?.(); } catch { /* a consumer's failure never changes the session */ }
       return Object.freeze({
         frame: (data: unknown) => { chain = track(chain.then(() => handle(data)).catch(() => undefined)); },
         ended: () => { if (!ended) { ended = true; open--; } },

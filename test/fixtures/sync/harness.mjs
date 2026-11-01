@@ -15,6 +15,9 @@ import { readLinkedDevice } from '../../../dist/main/identity-adapter.js';
 import { linkNative, prekeyNative } from '../../../dist/main/link-native.js';
 import { createMailbox } from '../../../dist/main/outbox.js';
 import { maintainPrekeys } from '../../../dist/main/prekeys.js';
+import { createAccountSync } from '../../../dist/main/account-sync.js';
+import { createChats } from '../../../dist/main/chats.js';
+import { createMessageSearch } from '../../../dist/main/search.js';
 import { createInitialSync } from '../../../dist/main/sync.js';
 import { httpsKeyBundle, syncSessions } from '../../../dist/main/sync-ports.js';
 import { linkedDevice, within } from '../unlink/harness.mjs';
@@ -30,7 +33,7 @@ const bytes = (text) => new Uint8Array(Buffer.from(text));
  * start; `devices` carries them across a restart), each a real libsignal device under the account identity.
  */
 export async function syncHarness({ device = null, store: reopened = null, phone = null, bundle = null, now = 1800000900000, others = 0,
-  devices = null } = {}) {
+  devices = null, account = false } = {}) {
   const linked = device ?? await linkedDevice();
   let store = reopened ?? linked.s.store;
   const context = () => readLinkedDevice(store, linkNative);
@@ -41,9 +44,13 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   /** The server's live own-device list besides this computer: the phone first, then the other own devices by id. */
   const live = devices ?? [thePhone, ...Array.from({ length: others }, (_, i) => ownDevice(ctx.deviceId + 1 + i))];
   const requests = [], acks = [], timers = [], opens = [], answers = [], clock = { now };
+  // MSGR-12.11-DESKTOP controlled failures: `network.down` makes every HTTPS request fail as an unreachable relay would
+  // (nothing is recorded: the request never reached the server); `faults.put(ns, id)` true makes that store write reject.
+  const network = { down: false }, faults = { put: null };
   const json = (status, value) => ({ status, body: bytes(JSON.stringify(value)) });
   const error = (code) => ({ code, message: code, requestId: 'req-1' });
   const http = async (method, path, auth, body) => {
+    if (network.down) throw new Error('network unreachable');
     requests.push({ method, path, username: auth.username, body: body ?? null });
     const keyed = live.find((d) => method === 'GET' && path === `/v1/keys/${ctx.aci}/${d.deviceId}`);
     if (keyed) return json(200, keyed.deviceId === 1 && bundle ? bundle() : keyed.bundleBody());
@@ -61,9 +68,11 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     return { status: 404, body: bytes('{"error":{"code":"NOT_FOUND"}}') };
   };
   const mailbox = createMailbox(() => store);
-  let sync = null;
+  let sync = null, accountSync = null;
+  // MSGR-12.11-DESKTOP (`account`): main.ts's fan-out, verbatim: every answer reaches both coordinators.
   const session = createDeliverySession({ context, mailbox, send: httpsSendMessages(http), update: () => {},
-    received: (envelope) => sync.received(envelope), answered: (entry, answer) => sync.answered(entry, answer) });
+    received: (envelope) => sync.received(envelope), answered: (entry, answer) => { sync.answered(entry, answer); accountSync?.answered(entry, answer); },
+    connected: () => { void accountSync?.resume(); } });
   // The open() spy proves WHEN decryption was attempted; everything else is the production session layer.
   const sessions = (ready) => {
     const s = syncSessions(ready);
@@ -73,14 +82,29 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   const puts = [], spied = new WeakMap();
   const observed = (s) => {
     if (!spied.has(s)) spied.set(s, Object.freeze({ get: (ns, id) => s.get(ns, id),
-      put: (ns, id, value) => { puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); } }));
+      put: (ns, id, value) => { if (faults.put?.(ns, id)) return Promise.reject(new Error('injected store write failure')); puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); } }));
     return spied.get(s);
   };
   sync = createInitialSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
     enqueue: (input) => session.enqueue(input), received: () => mailbox.history().received, now: () => clock.now,
-    timer: (fn, ms) => { const t = { ms, cancelled: false, fired: false, fn: () => { t.fired = true; fn(); } }; timers.push(t); return () => { t.cancelled = true; }; } });
-  const sink = session.attach({ send: (text) => { acks.push(text); return true; } });
-  const settled = async (name = 'delivery + sync settled') => { await within(session.settled(), name); await within(sync.settled(), name); await within(session.settled(), name); };
+    timer: (fn, ms) => { const t = { ms, cancelled: false, fired: false, fn: () => { t.fired = true; fn(); } }; timers.push(t); return () => { t.cancelled = true; }; },
+    ...(account ? { account: (envelope, plaintext) => accountSync.apply(envelope, plaintext) } : {}) });
+  // MSGR-12.11-DESKTOP: the account-state sync composed exactly as main.ts composeAccountSync() does, over the REAL on-device
+  // history (search.ts) and chat activity (chats.ts) writers of the same store.
+  const search = account ? createMessageSearch({ store: () => observed(store), linked: () => true, now: () => clock.now }) : null;
+  const chats = account ? createChats({ store: () => observed(store), linked: () => true, drafts: () => mailbox.drafts(), now: () => clock.now }) : null;
+  if (account) {
+    accountSync = createAccountSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
+      enqueue: (input) => session.enqueue(input), now: () => clock.now, history: () => search, activity: () => chats,
+      exclusive: (work) => sync.exclusive(work) });
+  }
+  const connect = () => session.attach({ send: (text) => { acks.push(text); return true; } });
+  let sink = connect();
+  const settled = async (name = 'delivery + sync settled') => {
+    await within(session.settled(), name); await within(sync.settled(), name);
+    if (accountSync) { await within(accountSync.settled(), name); await within(search.settled(), name); await within(chats.settled(), name); }
+    await within(session.settled(), name);
+  };
   const reads = new Map();
   /**
    * One device decrypts its message (its device id AND registration id) of every ACCEPTED (200) batch it has not read
@@ -97,7 +121,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     return docs;
   };
   const h = {
-    linked, ctx, phone: thePhone, session, mailbox, sync, requests, acks, timers, opens, answers, puts, clock, settled, store: () => store,
+    linked, ctx, phone: thePhone, session, mailbox, sync, account: accountSync, search, chats, requests, acks, timers, opens, answers, puts, clock, settled, store: () => store,
     /** The server's live own devices besides this computer (mutable: a test links or relinks a device mid-run). */
     live, ownDevice,
     /** The PUT /v1/messages bodies this computer sent, parsed. */
@@ -114,6 +138,11 @@ export async function syncHarness({ device = null, store: reopened = null, phone
       for (const doc of docs) out.push(syncFrame({ sourceAci, sourceDeviceId, content: await sender.seal(ctx.deviceId, doc) }));
       return out;
     },
+    network, faults,
+    /** The socket ends (as on a network loss): the session is offline, nothing flushes. */
+    disconnect() { sink.ended(); },
+    /** A new authenticated socket opens (the watcher's reconnect); resolves once its flush and every consumer settled. */
+    async reconnect() { sink = connect(); await settled('reconnected'); },
     /** Pushes frames over the attached socket in the given order and waits for persistence, ack and sync to settle. */
     async deliver(frames) { for (const f of frames) sink.frame(f); await settled(`delivered ${frames.length} frame(s)`); },
     /** The live re-request timers (armed, not fired, not cancelled). */
@@ -129,12 +158,12 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     },
     /** Quit and relaunch over the same store directory: a fresh mailbox, session and coordinator; the phone keeps its state. */
     async restart() {
-      sync.stop(); session.stop(); store.close();
+      sync.stop(); accountSync?.stop(); session.stop(); store.close();
       const opened = await linked.s.reopen();
       if (!opened.ok) throw new Error(`store did not reopen: ${opened.reason}`);
-      return syncHarness({ device: linked, store: opened.store, phone: thePhone, bundle, now: clock.now, devices: live });
+      return syncHarness({ device: linked, store: opened.store, phone: thePhone, bundle, now: clock.now, devices: live, account });
     },
-    async cleanup() { sync.stop(); session.stop(); store.close(); await linked.s.cleanup(); },
+    async cleanup() { sync.stop(); accountSync?.stop(); session.stop(); store.close(); await linked.s.cleanup(); },
   };
   return h;
 }

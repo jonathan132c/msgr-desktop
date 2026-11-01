@@ -1,0 +1,160 @@
+import { canonicalJson, isLowerUuid, pad, strictBase64, syncDocumentVersion, unpad } from './sync-codec.js';
+
+/**
+ * The linked-device account-state codec (MSGR-12.11-DESKTOP): pure and strict, main process only. Every name below is
+ * transcribed from the implemented producer, never guessed: msgr-linked-account-state-v1 (MSGR-7.5-IOS,
+ * docs/linked-account-state.md and contracts/schemas/linked-account-state-v1.json in msgr-ios; producer bytes in
+ * Tests/Fixtures/linked-account-state-vectors.json, retained here as test/fixtures/account-sync/ios-vectors.json). Each
+ * document is a v1 content document (canonical JSON, 160-byte zero padding, sync-codec.ts) that travels only as own-device
+ * Signal ciphertext inside an own-aci `sync` envelope. The inventory is CLOSED, at every level:
+ *   - sentSync {v, kind, destinationAci, timestamp, content}: content is the exact nested document sent to the peer, one of
+ *     text (MSGR-7.3-IOS, unchanged: body + optional expireTimerSeconds / profileKey / quote / linkPreview), reaction, edit,
+ *     pin, timerUpdate;
+ *   - readSync (type delivery | read), deleteSync (account-scoped message deletion), blockSync, folderSync (the whole folder
+ *     list: ids, names, array order, members), privacySync (read receipts, typing indicators, link previews, default timer).
+ * There is no kind for per-device appearance, a local-only conversation deletion, drafts, unread counters or any key: such a
+ * document (or any unknown/null/mistyped field, wrong enum spelling or v != 1) decodes to null and is refused WHOLE.
+ * Nothing here decrypts, logs or echoes a value.
+ */
+export const accountEventKinds = Object.freeze(['sentSync', 'readSync', 'deleteSync', 'blockSync', 'folderSync', 'privacySync'] as const);
+export const sentContentKinds = Object.freeze(['text', 'reaction', 'edit', 'pin', 'timerUpdate'] as const);
+export const readTypes = Object.freeze(['delivery', 'read'] as const);
+/** Bounds a relay or a bug cannot exceed (the schema has none; these only refuse, never truncate). */
+export const maxReadTimestamps = 1000, maxFolders = 100, maxFolderMembers = 10_000, maxBodyLength = 65_536;
+
+/**
+ * msgr-linked-account-state-v1 as this consumer decodes it: contract field -> serialized name. Mirrors the published
+ * MSGR-7.5-IOS record field for field; test/account-sync-contract.test.mjs pins these constants against the proposal
+ * (contracts/msgr-12-11-desktop.yaml) and against the retained producer vectors.
+ */
+export const accountStateWire = Object.freeze({
+  v: 'v', 'sentSync.kind': 'kind', 'sentSync.destinationAci': 'destinationAci', 'sentSync.timestamp': 'timestamp', 'sentSync.content': 'content',
+  'sentSync.content.kind': 'kind', 'text.body': 'body', 'text.timestamp': 'timestamp',
+  'reaction.timestamp': 'timestamp', 'reaction.targetTimestamp': 'targetTimestamp', 'reaction.targetAuthorAci': 'targetAuthorAci',
+  'reaction.emoji': 'emoji', 'reaction.remove': 'remove',
+  'edit.timestamp': 'timestamp', 'edit.targetTimestamp': 'targetTimestamp', 'edit.body': 'body',
+  'pin.timestamp': 'timestamp', 'pin.targetTimestamp': 'targetTimestamp', 'pin.targetAuthorAci': 'targetAuthorAci', 'pin.unpin': 'unpin',
+  'timerUpdate.timestamp': 'timestamp', 'timerUpdate.expireTimerSeconds': 'expireTimerSeconds',
+  'readSync.kind': 'kind', 'readSync.timestamp': 'timestamp', 'readSync.type': 'type', 'readSync.targetAuthorAci': 'targetAuthorAci',
+  'readSync.timestamps': 'timestamps',
+  'deleteSync.kind': 'kind', 'deleteSync.timestamp': 'timestamp', 'deleteSync.targetAuthorAci': 'targetAuthorAci', 'deleteSync.targetTimestamp': 'targetTimestamp',
+  'blockSync.kind': 'kind', 'blockSync.timestamp': 'timestamp', 'blockSync.peerAci': 'peerAci', 'blockSync.blocked': 'blocked',
+  'folderSync.kind': 'kind', 'folderSync.timestamp': 'timestamp', 'folderSync.folders': 'folders', 'folderSync.folders.id': 'id',
+  'folderSync.folders.name': 'name', 'folderSync.folders.memberAcis': 'memberAcis', 'folderSync.folders.memberGroupIds': 'memberGroupIds',
+  'privacySync.kind': 'kind', 'privacySync.timestamp': 'timestamp', 'privacySync.readReceipts': 'readReceipts',
+  'privacySync.typingIndicators': 'typingIndicators', 'privacySync.linkPreviews': 'linkPreviews', 'privacySync.defaultTimerSeconds': 'defaultTimerSeconds',
+} as const);
+/** Every published field is required (the text document's own optional fields are not published facts of this contract). */
+export const accountStateOptional = Object.freeze([] as const);
+/** No field of this contract may be JSON null. */
+export const accountStateNullable = Object.freeze([] as const);
+/** The exact, case-sensitive enum spellings this decoder accepts. */
+export const accountStateEnums = Object.freeze({
+  'sentSync.kind': Object.freeze(['sentSync'] as const),
+  'sentSync.content.kind': sentContentKinds,
+  'readSync.kind': Object.freeze(['readSync'] as const),
+  'readSync.type': readTypes,
+  'deleteSync.kind': Object.freeze(['deleteSync'] as const),
+  'blockSync.kind': Object.freeze(['blockSync'] as const),
+  'folderSync.kind': Object.freeze(['folderSync'] as const),
+  'privacySync.kind': Object.freeze(['privacySync'] as const),
+} as const);
+
+export type Quote = Readonly<{ timestamp: number; authorAci: string; text: string }>;
+export type TextContent = Readonly<{ v: 1; kind: 'text'; timestamp: number; body: string; expireTimerSeconds?: number; profileKey?: string;
+  quote?: Quote; linkPreview?: Readonly<Record<string, unknown>> }>;
+export type ReactionContent = Readonly<{ v: 1; kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
+export type EditContent = Readonly<{ v: 1; kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
+export type PinContent = Readonly<{ v: 1; kind: 'pin'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; unpin: boolean }>;
+export type TimerContent = Readonly<{ v: 1; kind: 'timerUpdate'; timestamp: number; expireTimerSeconds: number }>;
+export type SentContent = TextContent | ReactionContent | EditContent | PinContent | TimerContent;
+export type Folder = Readonly<{ id: string; name: string; memberAcis: readonly string[]; memberGroupIds: readonly string[] }>;
+export type SentSync = Readonly<{ v: 1; kind: 'sentSync'; destinationAci: string; timestamp: number; content: SentContent }>;
+export type ReadSync = Readonly<{ v: 1; kind: 'readSync'; timestamp: number; type: (typeof readTypes)[number]; targetAuthorAci: string; timestamps: readonly number[] }>;
+export type DeleteSync = Readonly<{ v: 1; kind: 'deleteSync'; timestamp: number; targetAuthorAci: string; targetTimestamp: number }>;
+export type BlockSync = Readonly<{ v: 1; kind: 'blockSync'; timestamp: number; peerAci: string; blocked: boolean }>;
+export type FolderSync = Readonly<{ v: 1; kind: 'folderSync'; timestamp: number; folders: readonly Folder[] }>;
+export type PrivacySync = Readonly<{ v: 1; kind: 'privacySync'; timestamp: number; readReceipts: boolean; typingIndicators: boolean;
+  linkPreviews: boolean; defaultTimerSeconds: number }>;
+export type AccountEvent = SentSync | ReadSync | DeleteSync | BlockSync | FolderSync | PrivacySync;
+/** The ten event families of the inventory (the five sentSync contents plus the five top-level kinds). */
+export type AccountFamily = SentContent['kind'] | Exclude<AccountEvent['kind'], 'sentSync'>;
+export const accountFamilies = Object.freeze([...sentContentKinds, ...accountEventKinds.filter((k) => k !== 'sentSync')] as AccountFamily[]);
+export const familyOf = (e: AccountEvent): AccountFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const bool = (v: unknown): v is boolean => typeof v === 'boolean';
+const str = (v: unknown, max = maxBodyLength): v is string => typeof v === 'string' && v.length <= max;
+/** Exactly the required keys plus any of the optional ones; nothing else. */
+const closed = (v: Record<string, unknown>, required: readonly string[], optional: readonly string[] = []) =>
+  required.every((k) => Object.hasOwn(v, k)) && Object.keys(v).every((k) => required.includes(k) || optional.includes(k));
+const has = (v: Record<string, unknown>, k: string, valid: (x: unknown) => boolean) => !Object.hasOwn(v, k) || valid(v[k]);
+const head = (v: Record<string, unknown>, kind: string, fields: readonly string[], optional: readonly string[] = []) =>
+  closed(v, ['v', 'kind', 'timestamp', ...fields], optional) && v.v === syncDocumentVersion && v.kind === kind && count(v.timestamp);
+
+function text(v: Record<string, unknown>): boolean {
+  const q = v.quote;
+  return head(v, 'text', ['body'], ['expireTimerSeconds', 'profileKey', 'quote', 'linkPreview']) && str(v.body)
+    && has(v, 'expireTimerSeconds', count) && has(v, 'profileKey', (k) => strictBase64(k, 32) !== null)
+    // linkPreview is the MSGR-5.13-IOS card, an open object in the schema: carried opaque, never interpreted here.
+    && has(v, 'linkPreview', isObject)
+    && (!Object.hasOwn(v, 'quote') || (isObject(q) && closed(q, ['timestamp', 'authorAci', 'text']) && count(q.timestamp) && isLowerUuid(q.authorAci) && str(q.text)));
+}
+const content: Record<SentContent['kind'], (v: Record<string, unknown>) => boolean> = {
+  text,
+  reaction: (v) => head(v, 'reaction', ['targetTimestamp', 'targetAuthorAci', 'emoji', 'remove']) && count(v.targetTimestamp)
+    && isLowerUuid(v.targetAuthorAci) && str(v.emoji, 64) && bool(v.remove),
+  edit: (v) => head(v, 'edit', ['targetTimestamp', 'body']) && count(v.targetTimestamp) && str(v.body),
+  pin: (v) => head(v, 'pin', ['targetTimestamp', 'targetAuthorAci', 'unpin']) && count(v.targetTimestamp) && isLowerUuid(v.targetAuthorAci) && bool(v.unpin),
+  timerUpdate: (v) => head(v, 'timerUpdate', ['expireTimerSeconds']) && count(v.expireTimerSeconds),
+};
+/** A folder name: non-blank, already trimmed (docs/linked-account-state.md). */
+const folderName = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 256 && v.trim() === v;
+function folders(v: unknown): boolean {
+  if (!Array.isArray(v) || v.length > maxFolders) return false;
+  const ok = v.every((f) => isObject(f) && closed(f, ['id', 'name', 'memberAcis', 'memberGroupIds']) && isLowerUuid(f.id) && folderName(f.name)
+    && Array.isArray(f.memberAcis) && f.memberAcis.length <= maxFolderMembers && f.memberAcis.every(isLowerUuid)
+    && Array.isArray(f.memberGroupIds) && f.memberGroupIds.length <= maxFolderMembers && f.memberGroupIds.every((g) => typeof g === 'string' && g.length > 0 && g.length <= 128));
+  // Refused whole when an id repeats or a name repeats case-insensitively.
+  return ok && new Set(v.map((f) => f.id)).size === v.length && new Set(v.map((f) => (f.name as string).toLowerCase())).size === v.length;
+}
+const top: Record<Exclude<AccountEvent['kind'], 'sentSync'>, (v: Record<string, unknown>) => boolean> = {
+  readSync: (v) => head(v, 'readSync', ['type', 'targetAuthorAci', 'timestamps']) && (readTypes as readonly unknown[]).includes(v.type)
+    && isLowerUuid(v.targetAuthorAci) && Array.isArray(v.timestamps) && v.timestamps.length <= maxReadTimestamps && v.timestamps.every(count),
+  deleteSync: (v) => head(v, 'deleteSync', ['targetAuthorAci', 'targetTimestamp']) && isLowerUuid(v.targetAuthorAci) && count(v.targetTimestamp),
+  blockSync: (v) => head(v, 'blockSync', ['peerAci', 'blocked']) && isLowerUuid(v.peerAci) && bool(v.blocked),
+  folderSync: (v) => head(v, 'folderSync', ['folders']) && folders(v.folders),
+  privacySync: (v) => head(v, 'privacySync', ['readReceipts', 'typingIndicators', 'linkPreviews', 'defaultTimerSeconds']) && bool(v.readReceipts)
+    && bool(v.typingIndicators) && bool(v.linkPreviews) && count(v.defaultTimerSeconds),
+};
+function valid(v: unknown): v is AccountEvent {
+  if (!isObject(v)) return false;
+  if (v.kind === 'sentSync') {
+    const c = v.content;
+    return head(v, 'sentSync', ['destinationAci', 'content']) && isLowerUuid(v.destinationAci) && isObject(c)
+      && (sentContentKinds as readonly unknown[]).includes(c.kind) && content[c.kind as SentContent['kind']](c);
+  }
+  return typeof v.kind === 'string' && Object.hasOwn(top, v.kind) && top[v.kind as keyof typeof top](v);
+}
+const parse = (bytes: Uint8Array): unknown => {
+  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(unpad(bytes))); } catch { return undefined; }
+};
+
+/** One decrypted (padded or unpadded) document as a closed account-state event, or null (refused whole). */
+export function decodeAccountDocument(bytes: Uint8Array): AccountEvent | null {
+  const value = parse(bytes);
+  return valid(value) ? (value as AccountEvent) : null;
+}
+/** Why a document was refused: `unsupported` (a v1 document of no account kind, e.g. appearance) or `malformed`. */
+export function refusalOf(bytes: Uint8Array): 'unsupported' | 'malformed' {
+  const value = parse(bytes);
+  return isObject(value) && value.v === syncDocumentVersion && typeof value.kind === 'string'
+    && !(accountEventKinds as readonly string[]).includes(value.kind) ? 'unsupported' : 'malformed';
+}
+/** The padded canonical bytes of one event; throws unless the event is itself a valid closed document. */
+export function encodeAccountDocument(event: AccountEvent): Buffer {
+  const json = canonicalJson(event);
+  if (!valid(JSON.parse(json))) throw new Error('account event refused');
+  return pad(Buffer.from(json, 'utf8'));
+}
