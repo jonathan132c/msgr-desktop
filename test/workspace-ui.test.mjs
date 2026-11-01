@@ -178,11 +178,14 @@ test('compose is not built yet: it renders as a disabled placeholder; the only t
   assert.match(html, /id="composer-field" class="composer-field" role="textbox" aria-disabled="true"/);
   // MSGR-13.2-DESKTOP adds the New message picker's local contact filter (chats.js; never sent); MSGR-13.3-DESKTOP the
   // on-device search fields (search.js; answered in the main process over the encrypted store, never sent). The composer
-  // stays a disabled placeholder.
+  // stays a disabled placeholder. MSGR-13.4-DESKTOP adds Settings > Chat folders' rename and new-folder name fields
+  // (folders.js; the name leaves only inside the sealed own-device folderSync).
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">',
     '<input id="search-field" class="list-search-field" type="search" placeholder="Search on this device" aria-label="Search on this device" autocomplete="off" spellcheck="false" aria-controls="search-results">',
     '<input id="chat-search-field" class="chat-search-field" type="search" placeholder="Search in this chat" aria-label="Search in this chat" autocomplete="off" spellcheck="false">',
-    '<input type="checkbox" id="diagnostics-opt-in" disabled>']);
+    '<input type="checkbox" id="diagnostics-opt-in" disabled>',
+    '<input id="folders-rename-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" aria-label="Folder name">',
+    '<input id="folders-new-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Folder name" aria-label="New folder name">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
   const css = await read('src/renderer/workspace.css'); const tokens = await read('src/renderer/tokens.css');

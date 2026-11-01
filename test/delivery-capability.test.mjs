@@ -25,7 +25,8 @@ test('the registry gains exactly delivery.status: no input; a state and two coun
   const channels = Object.keys(capabilities), at = channels.indexOf('delivery.status');
   assert.deepEqual(channels.slice(at, at + 3), ['delivery.status', 'sync.status', 'sync.conversation']);
   assert.deepEqual(channels.slice(at + 3), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
-    'chats.layout', 'chats.setLayout']);
+    'chats.layout', 'chats.setLayout',
+    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove']);
   assert.deepEqual(capabilities['delivery.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', pending: 'number', parked: 'number' } });
   assert.deepEqual(Object.keys(deliveryBoundaryModule), ['deliveryBoundary']);
   const handlers = deliveryBoundary(() => ({ status: () => ({ state: 'offline', pending: 0, parked: 0 }) }));

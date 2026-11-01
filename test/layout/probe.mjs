@@ -14,7 +14,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
 import { probeAnchors } from './anchor.mjs';
-import { anchorImage, contentHeight, fixtureDetails, fixtureRows, fixtureTranscript, layoutDigest, railLabels, reportName, reportsDir, shotName, ticket,
+import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, railLabels, reportName, reportsDir, shotName, ticket,
   tolerance, widths } from './evidence.mjs';
 
 const anchorImageUrl = new URL(`../../dist/renderer/${anchorImage.file}`, import.meta.url);
@@ -118,6 +118,24 @@ async function probe(win) {
   check('1280: the chat-list search field is the 44 px, 14 px-radius field inside the list, above the rows', field.row.shown && field.row.h === 44
     && field.radius === '14px' && field.input.shown && field.row.x >= field.list.x && field.row.right <= field.list.right && field.row.bottom <= field.rows.y
     && field.type === 'search' && field.placeholder === 'Search on this device', field);
+  // MSGR-13.4-DESKTOP: the design's folder pills (Desktop.dc.html: 36 px high, radius 18, 8 px gap, the selected one on the
+  // accent, the others with a 1 px outline). No bridge runs in this window, so the design's sample folders are placed
+  // between the bundled fixed All and Unread tabs as tabs shaped like folders.js renders them.
+  const strip = await run(`(() => { const L = window.__layout, tabs = document.getElementById('folder-tabs'), unread = tabs.querySelector('[data-ref="unread"]');
+    for (const name of ${JSON.stringify(fixtureFolders)}) { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', 'false'); b.dataset.kind = 'user'; b.textContent = name; tabs.insertBefore(b, unread); }
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim();
+    const probeColor = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
+    return { strip: L.box(tabs), rows: L.box(document.getElementById('chat-rows')), accent: probeColor(accent),
+      tabs: [...tabs.children].map((b) => { const cs = getComputedStyle(b); return { text: b.textContent, box: L.box(b), radius: cs.borderTopLeftRadius,
+        bg: cs.backgroundColor, border: cs.borderTopWidth + ' ' + cs.borderTopStyle, selected: b.getAttribute('aria-selected') === 'true', role: b.getAttribute('role') }; }) }; })()`, 'folder tab scan');
+  report.measurements.folderTabs = strip;
+  // The strip wraps (flex-wrap, as the design): pills on one line are 8 px apart, and a wrapped line starts 8 px below.
+  const pills = strip.tabs, gaps = pills.slice(1).map((p, i) => (p.box.y === pills[i].box.y ? p.box.x - pills[i].box.right : p.box.y - pills[i].box.bottom));
+  check('1280: the folder tabs are 36 px, 18 px-radius pills 8 px apart above the rows: All first and selected on the accent, Unread last, the others outlined',
+    pills.map((p) => p.text).join() === ['All', ...fixtureFolders, 'Unread'].join() && pills.every((p) => p.box.shown && p.box.h === 36 && p.radius === '18px' && p.role === 'tab')
+    && gaps.every((g) => g === 8) && pills[0].selected && pills[0].bg === strip.accent && pills.slice(1).every((p) => !p.selected && p.border === '1px solid')
+    && strip.strip.bottom <= strip.rows.y, { pills, gaps });
   await click('#details-toggle', 'details toggle (collapse)');
   await until("document.getElementById('workspace').dataset.details === 'closed'", 'details collapsed');
   const collapsed = await regions('1280 collapsed'); report.measurements['1280-collapsed'] = collapsed;

@@ -41,6 +41,12 @@ export type ChatRow = Readonly<{ ref: string; title: string; kind: ChatKind; pin
 /** `ref` is an opaque per-launch contact handle (see above), safe to give the renderer. */
 export type PickerContact = Readonly<{ ref: string; name: string }>;
 export type Activity = Readonly<{ at: number; unreadCount: number; mentioned: boolean }>;
+/**
+ * MSGR-13.4-DESKTOP: one listed row with the identity a chat folder names it by (a direct chat's peer aci, a group chat's
+ * groupId; both null for Note to Self, which chat-folders.ts names by this account's own aci). MAIN PROCESS ONLY: the folder
+ * service resolves the renderer's opaque row ref to these here, and no boundary ever returns them.
+ */
+export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: string | null }>;
 export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
 export interface ChatsPorts {
   /** The open device store, or null (closed, wiping). */
@@ -55,6 +61,8 @@ export interface Chats {
   linked(): boolean;
   /** Accepted conversations (plus local starts), pinned first then newest; [] when unlinked or unreadable. */
   rows(): readonly ChatRow[];
+  /** The rows (same order) with their folder identity (MSGR-13.4-DESKTOP; main process only); [] when unlinked or unreadable. */
+  members(): readonly ChatMember[];
   /** Pending message requests (counted, never listed). */
   requests(): number;
   /** The New message picker's contacts, display name and opaque ref only, sorted by name. */
@@ -114,26 +122,30 @@ export function createChats(ports: ChatsPorts): Chats {
   const drafts = (): readonly Draft[] => { try { return ports.drafts(); } catch { return []; } };
   /** Acis that already have a phone-synced direct conversation (any state): a local start for one is superseded. */
   const directAcis = (v: View) => new Set((v.applied?.conversations ?? []).flatMap((c) => (c.kind === 'direct' && c.recipientAci ? [c.recipientAci] : [])));
-  function rowsOf(v: View): ChatRow[] {
+  function membersOf(v: View): ChatMember[] {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
     // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
     const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
     const synced = (v.applied?.conversations ?? []).filter((c) => c.requestState === 'accepted')
-      .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null }));
+      .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null,
+        aci: c.recipientAci ?? null, groupId: c.groupId ?? null }));
     const taken = directAcis(v);
     const local = v.started.filter((s) => !taken.has(s.recipientAci))
-      .map((s) => ({ id: s.id, title: username.get(s.recipientAci) ?? '', kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null }));
+      .map((s) => ({ id: s.id, title: username.get(s.recipientAci) ?? '', kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null,
+        aci: s.recipientAci as string | null, groupId: null as string | null }));
     const rows = [...synced, ...local].map((c) => {
       const a = activity.get(c.id);
-      return { id: c.id, row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: c.pinned,
-        lastActivityAt: a ? Math.max(a.lastActivityAt, c.since ?? 0) : c.since, unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
-        draft: draftText.get(c.id) ?? '' }) };
+      return { id: c.id, aci: c.kind === 'direct' ? c.aci : null, groupId: c.kind === 'group' ? c.groupId : null,
+        row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: c.pinned,
+          lastActivityAt: a ? Math.max(a.lastActivityAt, c.since ?? 0) : c.since, unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
+          draft: draftText.get(c.id) ?? '' }) };
     });
     // Pinned first; then newest (never-active last); then the conversation id, so equal times never reorder by arrival.
     rows.sort((x, y) => (x.row.pinned !== y.row.pinned ? (x.row.pinned ? -1 : 1)
       : (y.row.lastActivityAt ?? -1) - (x.row.lastActivityAt ?? -1) || byText(x.id, y.id)));
-    return rows.map((r) => r.row);
+    return rows.map((r) => Object.freeze({ row: r.row, aci: r.aci, groupId: r.groupId }));
   }
+  const rowsOf = (v: View): ChatRow[] => membersOf(v).map((m) => m.row);
   function contactsOf(v: View): Contact[] {
     const conversations = v.applied?.conversations ?? [];
     const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (c.blocked || c.requestState === 'pending')).map((c) => c.recipientAci));
@@ -146,6 +158,7 @@ export function createChats(ports: ChatsPorts): Chats {
   return Object.freeze({
     linked: () => ports.linked(),
     rows: () => Object.freeze(safe(rowsOf, [])),
+    members: () => Object.freeze(safe(membersOf, [])),
     requests: () => safe(requestsOf, 0),
     contacts: () => Object.freeze(safe(namesOf, [])),
     overview: () => {

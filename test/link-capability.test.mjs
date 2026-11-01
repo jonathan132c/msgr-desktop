@@ -109,11 +109,14 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   // The link screen itself has no input at all; the page's only input is the MSGR-16.15-DESKTOP diagnostics consent
   // checkbox, which cannot carry typed text, plus (MSGR-13.2-DESKTOP) the workspace's New message picker filter, which is
   // outside the link screen, shown only once linked, and filters already-synced contact names locally, and (MSGR-13.3-DESKTOP)
-  // the two on-device search fields, also workspace-only, answered in the main process over the encrypted store.
+  // the two on-device search fields, also workspace-only, answered in the main process over the encrypted store, and
+  // (MSGR-13.4-DESKTOP) the two Settings > Chat folders name fields, in a section hidden until linked (folders.js).
   const linkScreen = html.slice(html.indexOf('<div class="link-layout">'), html.indexOf('<section class="diagnostics"'));
   assert.match(linkScreen, /id="link-new-code"/, 'the sliced region is the link screen');
   assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
-  assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]), ['picker-filter', 'search-field', 'chat-search-field', 'diagnostics-opt-in']);
+  assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]),
+    ['picker-filter', 'search-field', 'chat-search-field', 'diagnostics-opt-in', 'folders-rename-name', 'folders-new-name']);
+  assert.match(html, /<section id="folders" class="devices" aria-labelledby="folders-title" hidden>/, 'the folder fields start hidden (shown once linked)');
   for (const id of ['picker-filter', 'search-field', 'chat-search-field']) {
     assert.ok(html.indexOf(`id="${id}"`) < html.indexOf('<main class="link-page">'), `${id} is in the workspace, not the link page`);
   }

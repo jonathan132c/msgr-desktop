@@ -1,0 +1,39 @@
+# Blackboard contract record for MSGR-13.4-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/chat-folders-capability.test.mjs pins
+# the schema. The folder list itself travels as the existing msgr-linked-account-state-v1 folderSync (MSGR-7.5-IOS producer,
+# consumed by MSGR-12.11-DESKTOP); this ticket adds no wire field or kind, so there is no new dependsOn entry.
+key: MSGR-13.4-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). A folder crosses as an
+# opaque per-launch 32-hex ref (an HMAC of the synced folder id under an in-memory key that changes every launch); the fixed
+# tabs are the refs `all` and `unread`, which no write accepts. Rows are the chat list's opaque 32-hex row refs.
+#   chats.folders {} -> {linked, tabs, revision}: All first, the user folders in order, Unread last.
+#   chats.folder {index} -> {found, ref, kind (all | user | unread), name ('' for the fixed tabs), chats, rows (space-joined
+#     row refs in chat list order; '' for All, which is every row)}.
+#   chats.folderCreate {name} -> {done, ref}; chats.folderRename {ref, name}, chats.folderReorder {refs: every folder ref,
+#     space-joined, new order}, chats.folderDelete {ref}, chats.folderMove {rowRef, folderRef ('' = out of every folder)}
+#     -> {done}. Every relayed ref is re-derived in the main process; an unknown, fixed or duplicated ref, a blank, untrimmable,
+#     over-256-character or case-insensitively repeated name, or a 101st folder refuses the whole write; done is false when
+#     unlinked or the store is closed.
+# No aci, groupId, conversation id, synced folder id, number, hash or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - chats.folders
+    - chats.folder
+    - chats.folderCreate
+    - chats.folderRename
+    - chats.folderReorder
+    - chats.folderDelete
+    - chats.folderMove
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  folders: 'account state, not a record of this ticket: the converged folderSync value in profile/account-state msgr-account-state/1 (last-writer-wins on the one folders key, MSGR-12.11-DESKTOP reducers); chat-folders.ts only reads it (accountView) and writes it through account-sync.ts emit()'
+  write: 'each change is the whole new ordered list inside the folderSync codec limits (<= 100 folders, trimmed non-blank name <= 256, unique case-insensitively, <= 10000 members of each kind, lowercase-uuid ids), emitted once at max(now, stored timestamp + 1): applied locally first, then one sealed own-aci sync outbox entry to every other own device; offline it is retained and re-sent on the next authenticated connect'
+  membership: 'a direct chat by its peer aci, a group chat by its groupId, Note to Self by this account''s own aci; move puts a chat in exactly one folder (or none); resolved from the renderer''s row ref in the main process (chats.ts members(), listed rows only)'
+  fixedTabs: 'All (every listed row) and Unread (rows with an unread count or a mention) are not folders: never renamed, reordered, deleted or filled; deleting a folder never removes a chat from All'
+  unreadGap: 'Unread reads session/chat-activity, whose only writer (chats.ts recordConversationActivity) has no production caller until desktop decrypts messages (the MSGR-13.2-DESKTOP named gap); proven in tests through that writer, not claimed live'
+  offSchemaState: 'fails closed: no user folder is listed and every write is refused'
+  noLog: 'folder names are content: nothing in chat-folders.ts, chat-folders-boundary.ts or folders.js logs'

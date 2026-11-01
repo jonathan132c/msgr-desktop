@@ -24,12 +24,14 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
   // update.install (MSGR-16.17-DESKTOP); link.status and link.newCode (MSGR-12.6-DESKTOP); settings.devices and
   // unlink.confirm (MSGR-12.9-DESKTOP); idle.status (MSGR-12.10-DESKTOP); delivery.status (MSGR-12.12-DESKTOP);
   // sync.status and sync.conversation (MSGR-12.7-DESKTOP); chats.status, chats.list, chats.contact and chats.start (MSGR-13.2-DESKTOP);
-  // search.run, search.result, messages.open and messages.list (MSGR-13.3-DESKTOP); chats.layout and chats.setLayout (MSGR-13.8-DESKTOP).
+  // search.run, search.result, messages.open and messages.list (MSGR-13.3-DESKTOP); chats.layout and chats.setLayout (MSGR-13.8-DESKTOP);
+  // the seven chats.folder* channels (MSGR-13.4-DESKTOP).
   assert.deepEqual(Object.keys(capabilities),
     ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install', 'link.status', 'link.newCode',
       'settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation',
       'chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
-      'chats.layout', 'chats.setLayout']);
+      'chats.layout', 'chats.setLayout',
+      'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

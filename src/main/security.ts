@@ -59,10 +59,19 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * (MSGR-13.8-DESKTOP) are served by chat-layout-boundary.ts: the multi-chat columns restored at launch (multi, the open
  * chats as the same opaque row refs chats.list gives, space-joined in column order, and the active index) and their one
  * write, which the main process re-derives against the live rows and refuses whole on any unknown or duplicate ref; neither
- * sends anything or carries an aci, number, hash, conversation id or key.
+ * sends anything or carries an aci, number, hash, conversation id or key. chats.folders, chats.folder, chats.folderCreate,
+ * chats.folderRename, chats.folderReorder, chats.folderDelete and chats.folderMove (MSGR-13.4-DESKTOP) are served by
+ * chat-folders-boundary.ts: the folder tabs (fixed All first, the user folders in order, fixed Unread last) by index as an
+ * opaque per-launch folder ref (never the synced folder id), a kind, a name, a chat count and the space-joined row refs each
+ * shows; and the five writes (create, rename, reorder, delete, move a row into a folder or out of all), which the main
+ * process re-derives against the live folders and rows and refuses whole on any unknown, fixed or duplicated ref or a name
+ * or count outside the folderSync codec's limits. Each write applies locally, then leaves only as one sealed account-state
+ * folderSync to this account's other devices (MSGR-12.11-DESKTOP); none carries an aci, groupId, number, hash,
+ * conversation id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
+const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -109,10 +118,21 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
   'chats.setLayout': Object.freeze({ request: Object.freeze({ multi: 'boolean', activeIndex: 'number', refs: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
+  'chats.folders': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', linked: 'boolean', tabs: 'number', revision: 'number' }) as FieldSpec }),
+  'chats.folder': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', kind: 'string', name: 'string', chats: 'number', rows: 'string' }) as FieldSpec }),
+  'chats.folderCreate': Object.freeze({ request: Object.freeze({ name: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', done: 'boolean', ref: 'string' }) as FieldSpec }),
+  'chats.folderRename': Object.freeze({ request: Object.freeze({ ref: 'string', name: 'string' }) as FieldSpec, response: folderDone }),
+  'chats.folderReorder': Object.freeze({ request: Object.freeze({ refs: 'string' }) as FieldSpec, response: folderDone }),
+  'chats.folderDelete': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
+  'chats.folderMove': Object.freeze({ request: Object.freeze({ rowRef: 'string', folderRef: 'string' }) as FieldSpec, response: folderDone }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
 type LinkView = { schemaVersion: number; state: string; reason: string; qr: string };
+type FolderDone = { schemaVersion: number; done: boolean };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
@@ -145,6 +165,14 @@ export interface CapabilityContract {
     outgoing: boolean } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
   'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
+  'chats.folders': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; tabs: number; revision: number } };
+  'chats.folder': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; kind: string; name: string; chats: number;
+    rows: string } };
+  'chats.folderCreate': { request: { name: string }; response: { schemaVersion: number; done: boolean; ref: string } };
+  'chats.folderRename': { request: { ref: string; name: string }; response: FolderDone };
+  'chats.folderReorder': { request: { refs: string }; response: FolderDone };
+  'chats.folderDelete': { request: { ref: string }; response: FolderDone };
+  'chats.folderMove': { request: { rowRef: string; folderRef: string }; response: FolderDone };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

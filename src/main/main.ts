@@ -2,6 +2,8 @@ import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electr
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createChatFolders } from './chat-folders.js';
+import { chatFoldersBoundary } from './chat-folders-boundary.js';
 import { createChatLayout } from './chat-layout.js';
 import { chatLayoutBoundary } from './chat-layout-boundary.js';
 import { chatsBoundary } from './chats-boundary.js';
@@ -166,6 +168,12 @@ const chats = createChats({ store: () => openStore, linked: () => link.context()
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
 const chatLayout = createChatLayout({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   rows: () => chats.rows().map((r) => r.ref) });
+// Chat folders (MSGR-13.4-DESKTOP): the account-wide folder list is the converged account-state folderSync value; every
+// change made here is the whole new list, applied locally and then sealed to the account's other devices by the account
+// sync (emit). The renderer names folders and chats only by opaque refs, resolved against the live list here.
+const chatFolders = createChatFolders({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
+  ownAci: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }, members: () => chats.members(),
+  emit: (event) => accountSync.emit(event), now: Date.now });
 // On-device search (MSGR-13.3-DESKTOP): main-process only, over the same store's sealed history and index records. It is
 // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
 // messages are excluded the moment their timer passes and pruned (text + postings) by an unref'd per-minute sweep.
@@ -253,7 +261,8 @@ void app.whenReady().then(async () => {
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
-    ...searchBoundary(() => search, () => chats, Date.now), ...chatLayoutBoundary(() => chatLayout) }));
+    ...searchBoundary(() => search, () => chats, Date.now), ...chatLayoutBoundary(() => chatLayout),
+    ...chatFoldersBoundary(() => chatFolders) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());

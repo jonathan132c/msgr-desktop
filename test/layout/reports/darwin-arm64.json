@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-13.10-DESKTOP",
+  "ticket": "MSGR-13.4-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "9be381c6695ea2c5bf978011f4e44c055787266174800b31cccb331536afcf8b",
-  "startedAt": "2026-11-01T14:22:21.645Z",
+  "sourceDigest": "95e8449765f5db946d04b4368e2f2771979d39dbca35042b5a388fa1f57cc742",
+  "startedAt": "2026-11-01T15:41:48.344Z",
   "result": "pass",
   "checks": [
     {
@@ -327,11 +327,11 @@
         },
         "rows": {
           "x": 84,
-          "y": 278,
+          "y": 234,
           "w": 295,
           "h": 460,
           "right": 379,
-          "bottom": 738,
+          "bottom": 694,
           "shown": true
         },
         "list": {
@@ -346,6 +346,87 @@
         "radius": "14px",
         "type": "search",
         "placeholder": "Search on this device"
+      }
+    },
+    {
+      "name": "1280: the folder tabs are 36 px, 18 px-radius pills 8 px apart above the rows: All first and selected on the accent, Unread last, the others outlined",
+      "pass": true,
+      "observed": {
+        "pills": [
+          {
+            "text": "All",
+            "box": {
+              "x": 92,
+              "y": 132,
+              "w": 48,
+              "h": 36,
+              "right": 140,
+              "bottom": 168,
+              "shown": true
+            },
+            "radius": "18px",
+            "bg": "rgb(200, 241, 105)",
+            "border": "1px solid",
+            "selected": true,
+            "role": "tab"
+          },
+          {
+            "text": "Work",
+            "box": {
+              "x": 148,
+              "y": 132,
+              "w": 66,
+              "h": 36,
+              "right": 214,
+              "bottom": 168,
+              "shown": true
+            },
+            "radius": "18px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "border": "1px solid",
+            "selected": false,
+            "role": "tab"
+          },
+          {
+            "text": "Family",
+            "box": {
+              "x": 222,
+              "y": 132,
+              "w": 74,
+              "h": 36,
+              "right": 296,
+              "bottom": 168,
+              "shown": true
+            },
+            "radius": "18px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "border": "1px solid",
+            "selected": false,
+            "role": "tab"
+          },
+          {
+            "text": "Unread",
+            "box": {
+              "x": 92,
+              "y": 176,
+              "w": 80,
+              "h": 36,
+              "right": 172,
+              "bottom": 212,
+              "shown": true
+            },
+            "radius": "18px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "border": "1px solid",
+            "selected": false,
+            "role": "tab"
+          }
+        ],
+        "gaps": [
+          8,
+          8,
+          8
+        ]
       }
     },
     {
@@ -2432,66 +2513,66 @@
         {
           "box": {
             "x": 84,
-            "y": 278,
+            "y": 234,
             "w": 295,
             "h": 64,
             "right": 379,
-            "bottom": 342,
+            "bottom": 298,
             "shown": true
           },
           "parts": {
             ".avatar": {
               "x": 92,
-              "y": 288,
+              "y": 244,
               "w": 44,
               "h": 44,
               "right": 136,
-              "bottom": 332,
+              "bottom": 288,
               "shown": true
             },
             ".chat-row-name": {
               "x": 148,
-              "y": 290,
+              "y": 246,
               "w": 102,
               "h": 18,
               "right": 250,
-              "bottom": 308,
+              "bottom": 264,
               "shown": true
             },
             ".chat-row-time": {
               "x": 337,
-              "y": 292,
+              "y": 248,
               "w": 34,
               "h": 15,
               "right": 371,
-              "bottom": 307,
+              "bottom": 263,
               "shown": true
             },
             ".chat-row-preview": {
               "x": 148,
-              "y": 312,
+              "y": 268,
               "w": 173,
               "h": 17,
               "right": 321,
-              "bottom": 328,
+              "bottom": 284,
               "shown": true
             },
             ".chat-row-mention": {
               "x": 325,
-              "y": 310,
+              "y": 266,
               "w": 20,
               "h": 20,
               "right": 345,
-              "bottom": 330,
+              "bottom": 286,
               "shown": true
             },
             ".chat-row-badge": {
               "x": 349,
-              "y": 310,
+              "y": 266,
               "w": 22,
               "h": 20,
               "right": 371,
-              "bottom": 330,
+              "bottom": 286,
               "shown": true
             }
           }
@@ -2499,48 +2580,48 @@
         {
           "box": {
             "x": 84,
-            "y": 344,
+            "y": 300,
             "w": 295,
             "h": 64,
             "right": 379,
-            "bottom": 408,
+            "bottom": 364,
             "shown": true
           },
           "parts": {
             ".avatar": {
               "x": 92,
-              "y": 354,
+              "y": 310,
               "w": 44,
               "h": 44,
               "right": 136,
-              "bottom": 398,
+              "bottom": 354,
               "shown": true
             },
             ".chat-row-name": {
               "x": 148,
-              "y": 356,
+              "y": 312,
               "w": 88,
               "h": 18,
               "right": 236,
-              "bottom": 374,
+              "bottom": 330,
               "shown": true
             },
             ".chat-row-time": {
               "x": 337,
-              "y": 358,
+              "y": 314,
               "w": 34,
               "h": 15,
               "right": 371,
-              "bottom": 373,
+              "bottom": 329,
               "shown": true
             },
             ".chat-row-preview": {
               "x": 148,
-              "y": 378,
+              "y": 334,
               "w": 199,
               "h": 17,
               "right": 347,
-              "bottom": 394,
+              "bottom": 350,
               "shown": true
             },
             ".chat-row-mention": {
@@ -2554,11 +2635,11 @@
             },
             ".chat-row-badge": {
               "x": 351,
-              "y": 376,
+              "y": 332,
               "w": 20,
               "h": 20,
               "right": 371,
-              "bottom": 396,
+              "bottom": 352,
               "shown": true
             }
           }
@@ -2566,48 +2647,48 @@
         {
           "box": {
             "x": 84,
-            "y": 410,
+            "y": 366,
             "w": 295,
             "h": 64,
             "right": 379,
-            "bottom": 474,
+            "bottom": 430,
             "shown": true
           },
           "parts": {
             ".avatar": {
               "x": 92,
-              "y": 420,
+              "y": 376,
               "w": 44,
               "h": 44,
               "right": 136,
-              "bottom": 464,
+              "bottom": 420,
               "shown": true
             },
             ".chat-row-name": {
               "x": 148,
-              "y": 422,
+              "y": 378,
               "w": 84,
               "h": 18,
               "right": 232,
-              "bottom": 440,
+              "bottom": 396,
               "shown": true
             },
             ".chat-row-time": {
               "x": 329,
-              "y": 424,
+              "y": 380,
               "w": 42,
               "h": 15,
               "right": 371,
-              "bottom": 439,
+              "bottom": 395,
               "shown": true
             },
             ".chat-row-preview": {
               "x": 148,
-              "y": 444,
+              "y": 400,
               "w": 223,
               "h": 17,
               "right": 371,
-              "bottom": 460,
+              "bottom": 416,
               "shown": true
             },
             ".chat-row-mention": {
@@ -2633,48 +2714,48 @@
         {
           "box": {
             "x": 84,
-            "y": 476,
+            "y": 432,
             "w": 295,
             "h": 64,
             "right": 379,
-            "bottom": 540,
+            "bottom": 496,
             "shown": true
           },
           "parts": {
             ".avatar": {
               "x": 92,
-              "y": 486,
+              "y": 442,
               "w": 44,
               "h": 44,
               "right": 136,
-              "bottom": 530,
+              "bottom": 486,
               "shown": true
             },
             ".chat-row-name": {
               "x": 148,
-              "y": 488,
+              "y": 444,
               "w": 29,
               "h": 18,
               "right": 177,
-              "bottom": 506,
+              "bottom": 462,
               "shown": true
             },
             ".chat-row-time": {
               "x": 341,
-              "y": 490,
+              "y": 446,
               "w": 30,
               "h": 15,
               "right": 371,
-              "bottom": 505,
+              "bottom": 461,
               "shown": true
             },
             ".chat-row-preview": {
               "x": 148,
-              "y": 510,
+              "y": 466,
               "w": 223,
               "h": 17,
               "right": 371,
-              "bottom": 526,
+              "bottom": 482,
               "shown": true
             },
             ".chat-row-mention": {
@@ -2700,48 +2781,48 @@
         {
           "box": {
             "x": 84,
-            "y": 542,
+            "y": 498,
             "w": 295,
             "h": 64,
             "right": 379,
-            "bottom": 606,
+            "bottom": 562,
             "shown": true
           },
           "parts": {
             ".avatar": {
               "x": 92,
-              "y": 552,
+              "y": 508,
               "w": 44,
               "h": 44,
               "right": 136,
-              "bottom": 596,
+              "bottom": 552,
               "shown": true
             },
             ".chat-row-name": {
               "x": 148,
-              "y": 554,
+              "y": 510,
               "w": 46,
               "h": 18,
               "right": 194,
-              "bottom": 572,
+              "bottom": 528,
               "shown": true
             },
             ".chat-row-time": {
               "x": 311,
-              "y": 556,
+              "y": 512,
               "w": 60,
               "h": 15,
               "right": 371,
-              "bottom": 571,
+              "bottom": 527,
               "shown": true
             },
             ".chat-row-preview": {
               "x": 148,
-              "y": 576,
+              "y": 532,
               "w": 223,
               "h": 17,
               "right": 371,
-              "bottom": 592,
+              "bottom": 548,
               "shown": true
             },
             ".chat-row-mention": {
@@ -2767,48 +2848,48 @@
         {
           "box": {
             "x": 84,
-            "y": 608,
+            "y": 564,
             "w": 295,
             "h": 64,
             "right": 379,
-            "bottom": 672,
+            "bottom": 628,
             "shown": true
           },
           "parts": {
             ".avatar": {
               "x": 92,
-              "y": 618,
+              "y": 574,
               "w": 44,
               "h": 44,
               "right": 136,
-              "bottom": 662,
+              "bottom": 618,
               "shown": true
             },
             ".chat-row-name": {
               "x": 148,
-              "y": 620,
+              "y": 576,
               "w": 89,
               "h": 18,
               "right": 237,
-              "bottom": 638,
+              "bottom": 594,
               "shown": true
             },
             ".chat-row-time": {
               "x": 311,
-              "y": 622,
+              "y": 578,
               "w": 60,
               "h": 15,
               "right": 371,
-              "bottom": 637,
+              "bottom": 593,
               "shown": true
             },
             ".chat-row-preview": {
               "x": 148,
-              "y": 642,
+              "y": 598,
               "w": 223,
               "h": 17,
               "right": 371,
-              "bottom": 658,
+              "bottom": 614,
               "shown": true
             },
             ".chat-row-mention": {
@@ -2834,48 +2915,48 @@
         {
           "box": {
             "x": 84,
-            "y": 674,
+            "y": 630,
             "w": 295,
             "h": 64,
             "right": 379,
-            "bottom": 738,
+            "bottom": 694,
             "shown": true
           },
           "parts": {
             ".avatar": {
               "x": 92,
-              "y": 684,
+              "y": 640,
               "w": 44,
               "h": 44,
               "right": 136,
-              "bottom": 728,
+              "bottom": 684,
               "shown": true
             },
             ".chat-row-name": {
               "x": 148,
-              "y": 686,
+              "y": 642,
               "w": 61,
               "h": 18,
               "right": 209,
-              "bottom": 704,
+              "bottom": 660,
               "shown": true
             },
             ".chat-row-time": {
               "x": 345,
-              "y": 688,
+              "y": 644,
               "w": 26,
               "h": 15,
               "right": 371,
-              "bottom": 703,
+              "bottom": 659,
               "shown": true
             },
             ".chat-row-preview": {
               "x": 148,
-              "y": 708,
+              "y": 664,
               "w": 223,
               "h": 17,
               "right": 371,
-              "bottom": 724,
+              "bottom": 680,
               "shown": true
             },
             ".chat-row-mention": {
@@ -2921,11 +3002,11 @@
       },
       "rows": {
         "x": 84,
-        "y": 278,
+        "y": 234,
         "w": 295,
         "h": 460,
         "right": 379,
-        "bottom": 738,
+        "bottom": 694,
         "shown": true
       },
       "list": {
@@ -2940,6 +3021,97 @@
       "radius": "14px",
       "type": "search",
       "placeholder": "Search on this device"
+    },
+    "folderTabs": {
+      "strip": {
+        "x": 84,
+        "y": 132,
+        "w": 295,
+        "h": 80,
+        "right": 379,
+        "bottom": 212,
+        "shown": true
+      },
+      "rows": {
+        "x": 84,
+        "y": 278,
+        "w": 295,
+        "h": 460,
+        "right": 379,
+        "bottom": 738,
+        "shown": true
+      },
+      "accent": "rgb(200, 241, 105)",
+      "tabs": [
+        {
+          "text": "All",
+          "box": {
+            "x": 92,
+            "y": 132,
+            "w": 48,
+            "h": 36,
+            "right": 140,
+            "bottom": 168,
+            "shown": true
+          },
+          "radius": "18px",
+          "bg": "rgb(200, 241, 105)",
+          "border": "1px solid",
+          "selected": true,
+          "role": "tab"
+        },
+        {
+          "text": "Work",
+          "box": {
+            "x": 148,
+            "y": 132,
+            "w": 66,
+            "h": 36,
+            "right": 214,
+            "bottom": 168,
+            "shown": true
+          },
+          "radius": "18px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "1px solid",
+          "selected": false,
+          "role": "tab"
+        },
+        {
+          "text": "Family",
+          "box": {
+            "x": 222,
+            "y": 132,
+            "w": 74,
+            "h": 36,
+            "right": 296,
+            "bottom": 168,
+            "shown": true
+          },
+          "radius": "18px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "1px solid",
+          "selected": false,
+          "role": "tab"
+        },
+        {
+          "text": "Unread",
+          "box": {
+            "x": 92,
+            "y": 176,
+            "w": 80,
+            "h": 36,
+            "right": 172,
+            "bottom": 212,
+            "shown": true
+          },
+          "radius": "18px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "1px solid",
+          "selected": false,
+          "role": "tab"
+        }
+      ]
     },
     "1280-collapsed": {
       "rail": {

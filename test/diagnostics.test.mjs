@@ -381,9 +381,10 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   // screen, the MSGR-12.9-DESKTOP Linked devices settings, the MSGR-12.10-DESKTOP linked-state footer and the
   // MSGR-12.12-DESKTOP delivery status, the MSGR-12.7-DESKTOP Conversations region and the authority-free
   // MSGR-13.1-DESKTOP workspace UI state, the MSGR-13.2-DESKTOP chat list and the MSGR-13.3-DESKTOP search, the
-  // MSGR-13.8-DESKTOP columns and the authority-free MSGR-13.10-DESKTOP transcript position, all external.
+  // MSGR-13.8-DESKTOP columns, the MSGR-13.4-DESKTOP chat folders and the authority-free MSGR-13.10-DESKTOP transcript
+  // position, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
-    ['<script src="./chats.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./footer.js" defer>',
+    ['<script src="./chats.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>', '<script src="./sync.js" defer>',
       '<script src="./transcript.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>'],
     'exactly the nine bundled scripts, all external');
@@ -430,8 +431,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const searchList = [...(search.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const layout = await readFile(new URL('contracts/msgr-13-8-desktop.yaml', root), 'utf8');
   const layoutList = [...(layout.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const folders = await readFile(new URL('contracts/msgr-13-4-desktop.yaml', root), 'utf8');
+  const foldersList = [...(folders.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
-    ...chatsList, ...searchList, ...layoutList], Object.keys(capabilities));
+    ...chatsList, ...searchList, ...layoutList, ...foldersList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {
