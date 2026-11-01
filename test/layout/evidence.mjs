@@ -87,6 +87,7 @@ export const requiredChecks = Object.freeze([
   '600: Back shows only the list, full width beside the rail',
   '600: Back keeps the selected chat selected',
   '600: re-entering shows the same conversation',
+  '1600: every +N is its own labelled button on its row\'s corner, outside the row button, and the pointer reaches both',
   '1600: Multi opens 4 chat columns side by side, each at least 320 px wide',
   '1600: only the active column carries the 3 px accent line and the filled number',
   '1600: at the limit of 4 every +N badge hides and the hint explains',

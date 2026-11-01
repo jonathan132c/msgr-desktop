@@ -5,12 +5,12 @@
 // all-gone layout fail closed to the single-column default; nothing is persisted as plaintext.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createChatLayout, defaultLayout, layoutFormat, layoutNamespace, layoutRecordId, maxColumns, reconcile } from '../dist/main/chat-layout.js';
 import { chatRef } from '../dist/main/chats.js';
-import { openDeviceStore } from '../dist/main/device-store.js';
+import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
 import { fakeSecretStore, scanForSecrets } from './fixtures/fake-secret-store.mjs';
 
 const ids = ['conv-mara', 'conv-self', 'conv-jonas', 'conv-priya', 'conv-quiet'];
@@ -128,6 +128,20 @@ test('unlinked or a closed store: restore gives the default and save persists no
   const closed = createChatLayout({ store: () => null, linked: () => true, rows: () => [mara] });
   assert.deepEqual(closed.restore(), defaultLayout);
   assert.equal(await closed.save({ multi: false, activeIndex: 0, refs: mara }), false);
+});
+
+test('a save re-seals only the layout record: the session namespace (outbox history, drafts, chat activity) is never rewritten', async (t) => {
+  const dataDir = await scratch(t), { store: secretStore } = fakeSecretStore();
+  const first = await launch(dataDir, secretStore);
+  try {
+    await first.store.put('session', 'history-canary', { sent: ['a', 'b', 'c'] });
+    const session = join(dataDir, storeDirName, 'session.rec'), before = await readFile(session);
+    for (const [activeIndex, refs] of [[0, [mara]], [1, [mara, jonas]], [0, [mara, jonas]], [2, [mara, jonas, priya]]]) {
+      assert.equal(await first.layout.save({ multi: true, activeIndex, refs: refs.join(' ') }), true);
+    }
+    assert.deepEqual(await readFile(session), before, 'the session namespace file is byte-identical after four column changes');
+    assert.deepEqual(first.store.get(layoutNamespace, layoutRecordId), { format: layoutFormat, multi: true, refs: [mara, jonas, priya], activeIndex: 2 });
+  } finally { await first.close(); }
 });
 
 test('reconcile is pure: order kept, duplicates impossible, active re-pointed', () => {

@@ -146,7 +146,7 @@ let initialSync = composeSync();
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
 const chats = createChats({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   drafts: () => mailbox.drafts(), now: Date.now });
-// The multi-chat columns (MSGR-13.8-DESKTOP): one sealed session/chat-layout record of the same store, holding the open
+// The multi-chat columns (MSGR-13.8-DESKTOP): one sealed inbox/chat-layout record of the same store, holding the open
 // chats as the chat list's opaque row refs. It is restored against the rows listed now (inaccessible ones dropped) and
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
 const chatLayout = createChatLayout({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',

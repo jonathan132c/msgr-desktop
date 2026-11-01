@@ -226,7 +226,8 @@ async function probe(win) {
     const cols = [...strip.children].filter((c) => c.dataset.ref).map((c) => { const cs = getComputedStyle(c), slot = c.id === 'conversation' ? document.getElementById('column-slot') : c.querySelector('.column-slot');
       const s = getComputedStyle(slot); return { box: L.box(c), active: c.dataset.active === 'true', name: c.getAttribute('aria-label'), shadow: cs.boxShadow,
         slot: { box: L.box(slot), text: slot.textContent, bg: s.backgroundColor, ink: s.color } }; });
-    const badges = [...document.querySelectorAll('#chat-rows .chat-row-slot')].map((b) => ({ state: b.dataset.slotState, shown: L.box(b).shown, text: b.textContent }));
+    const badges = [...document.querySelectorAll('#chat-row-adds .chat-row-add, #chat-row-adds .chat-row-slot')]
+      .map((b) => ({ state: b.classList.contains('chat-row-add') ? 'add' : 'open', shown: L.box(b).shown, text: b.textContent }));
     const hint = document.getElementById('multi-hint'), out = { cols, badges, hint: L.box(hint).shown ? hint.textContent : null, strip: L.box(strip),
       scroll: { width: strip.scrollWidth, client: strip.clientWidth }, accent: resolve('--color-accent'), onAccent: resolve('--color-on-accent'), raised: resolve('--color-raised'),
       header: document.getElementById('conversation-name').textContent, pressed: document.getElementById('multi-toggle').getAttribute('aria-pressed') };
@@ -235,8 +236,22 @@ async function probe(win) {
   await run(`(() => { [...document.querySelectorAll('#chat-rows [role="option"]')].forEach((r, i) => { r.dataset.ref = (i + 1).toString(16).padStart(32, '0'); }); return true; })()`, 'row refs');
   await click('#chat-rows [role="option"][aria-selected="true"]', 'select Note to Self'); await until("document.getElementById('workspace').dataset.pane === 'conversation'", 'Note to Self open');
   await click('#multi-toggle', 'Multi on'); await until("document.getElementById('multi-toggle').getAttribute('aria-pressed') === 'true'", 'Multi pressed');
+  // Every "+N" is its own button beside its row (never inside the row button): it sits on the row's top-right corner, the
+  // pointer reaches it there, and the rest of the row still takes the pointer (the lane over the rows lets it through).
+  const plus = await run(`(() => { const L = window.__layout, rows = [...document.querySelectorAll('#chat-rows [role="option"]')];
+    return rows.map((row) => { const slot = [...document.getElementById('chat-row-adds').children].find((s) => s.dataset.row === row.dataset.ref);
+      const add = slot && slot.querySelector('.chat-row-add'), r = L.box(row), a = add ? L.box(add) : null;
+      const at = (x, y) => document.elementFromPoint(x, y);
+      return { selected: row.getAttribute('aria-selected') === 'true', row: r, add: a, label: add ? add.getAttribute('aria-label') : null, nested: add ? row.contains(add) : null,
+        hitAdd: a && a.shown ? at(a.x + a.w / 2, a.y + 10) === add : null, hitRow: row.contains(at(r.x + 24, r.y + r.h / 2)) }; }); })()`, '+N scan');
+  report.measurements['1600-plus'] = plus;
+  check('1600: every +N is its own labelled button on its row\'s corner, outside the row button, and the pointer reaches both', plus.length === 7
+    && plus.filter((p) => p.selected).length === 1 && plus.filter((p) => p.selected).every((p) => p.add && !p.add.shown)
+    && plus.filter((p) => !p.selected).every((p) => p.add && p.add.shown && p.nested === false && p.hitAdd === true && p.hitRow === true
+      && p.add.x >= p.row.x && p.add.right <= p.row.right + tolerance.edge && p.add.y >= p.row.y && p.add.bottom <= p.row.bottom + tolerance.edge
+      && /^Open .+ in window 2$/.test(p.label)), plus);
   for (const n of [1, 2, 4]) {
-    await click(`#chat-rows [role="option"]:nth-child(${n}) .chat-row-slot`, `+N badge on row ${n}`);
+    await click(`#chat-row-adds .chat-row-add-slot:nth-child(${n}) .chat-row-add`, `+N button beside row ${n}`);
     await until(`document.getElementById('columns').dataset.count === '${[1, 2, 4].indexOf(n) + 2}'`, `column ${[1, 2, 4].indexOf(n) + 2} open`);
   }
   const at1600 = await columnScan('1600 multi scan'); report.measurements['1600-multi'] = at1600;

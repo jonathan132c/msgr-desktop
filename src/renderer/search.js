@@ -16,7 +16,8 @@
 //     found message into view and marks it data-highlighted (#transcript data-target = its ref). Selecting a chat any other
 //     way loads its newest messages. Text is written with textContent only.
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
-// data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable).
+// data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
+// or kept when a multi-chat column handed back the transcript it kept).
 (() => {
   const by = (id) => document.getElementById(id);
   const list = by('chat-list'), field = by('search-field'), results = by('search-results'), note = by('search-note'), rows = by('chat-rows');
@@ -79,10 +80,13 @@
     return true;
   };
   // Any other selection (a click on a row) loads that chat's newest messages and closes an in-chat search of another chat.
+  // MSGR-13.8-DESKTOP: when multichat.js has just moved this chat's kept transcript back into #transcript (data-kept = its
+  // ref), those nodes ARE the load: nothing is refetched, and a load still in flight for another chat is superseded.
   rows.addEventListener('click', (event) => {
     const row = event.target.closest('[role="option"]');
     if (row === null || row.parentNode !== rows || picking) return;
     if (!bar.hidden && bar.dataset.chatRef !== row.dataset.ref) closeBar(false);
+    if (transcript.dataset.kept !== undefined && transcript.dataset.kept === row.dataset.ref) { ++loads; transcript.dataset.state = 'kept'; return; }
     void show(str(row.dataset.ref), '');
   });
 

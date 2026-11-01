@@ -238,23 +238,30 @@ body[data-view="workspace"] #sync-list { display: none; }
 button:disabled { cursor: default; }
 
 /* MSGR-13.8-DESKTOP multi-chat, as design/exports/DesktopMultiChat.dc.html: the Multi toggle beside New message (accent
-   border/ink on the accent-soft surface while pressed), the hint under the search field, the dashed +N badge and the filled
-   column number on rows, and the open chats as side-by-side columns with one-line separators. The active column carries
-   the accent line and the filled number; the others a muted number. Columns never shrink below --ws-column-min: when the
-   window cannot fit them, the column strip scrolls sideways instead. In Multi the details become an overlay (as below
-   900 px), so they never take a column's width. */
+   border/ink on the accent-soft surface while pressed), the hint under the search field, the dashed +N button and the filled
+   column number beside rows, open rows on surface-2, and the open chats as side-by-side columns with one-line separators.
+   The +N buttons are not inside the row buttons: #chat-row-adds is a lane stacked over #chat-rows in one grid cell, one
+   row-high slot per row in the same order and gap, so each control lands on its row's top-right corner while the lane
+   itself lets pointer events through to the rows. The active column carries the accent line and the filled number; the
+   others a muted number. Columns never shrink below --ws-column-min: when the window cannot fit them, the column strip
+   scrolls sideways instead. In Multi the details become an overlay (as below 900 px), so they never take a column's width. */
 .multi-toggle { height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line); border-radius: var(--ws-control-radius);
   background: transparent; color: var(--color-text); font: inherit; font-weight: 600; font-size: var(--ws-preview-size);
   display: flex; align-items: center; gap: var(--space-1); cursor: pointer; }
 .multi-toggle[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
 .multi-hint { margin: 0 var(--space-2); font-size: var(--ws-meta-size); color: var(--color-muted); line-height: 1.4; }
-.chat-row { position: relative; }
-.chat-row-slot { position: absolute; top: var(--ws-row-slot-inset); right: var(--ws-row-slot-inset); min-width: var(--ws-row-slot); height: var(--ws-row-slot);
+.chat-rows-wrap { display: grid; }
+.chat-rows-wrap > .chat-rows, .chat-rows-wrap > .chat-row-adds { grid-area: 1 / 1; min-width: 0; }
+.chat-row-adds { display: flex; flex-direction: column; gap: var(--ws-gap-xs); pointer-events: none; }
+.chat-list[data-searching] .chat-row-adds { display: none; }
+.chat-row-add-slot { position: relative; flex-shrink: 0; height: var(--ws-row-min); }
+.chat-row-add, .chat-row-slot { position: absolute; top: var(--ws-row-slot-inset); right: var(--ws-row-slot-inset); min-width: var(--ws-row-slot); height: var(--ws-row-slot);
   box-sizing: border-box; padding: 0 var(--space-2); border-radius: var(--ws-row-slot-radius); font-family: var(--font-mono); font-size: var(--ws-meta-size);
   font-weight: 500; display: flex; align-items: center; justify-content: center; }
-.chat-row-slot[data-slot-state="add"] { border: var(--ws-line) dashed var(--color-accent); background: var(--color-surface); color: var(--color-accent); cursor: pointer; }
-.chat-row-slot[data-slot-state="open"] { background: var(--color-accent); color: var(--color-on-accent); }
+.chat-row-add { border: var(--ws-line) dashed var(--color-accent); background: var(--color-surface); color: var(--color-accent); cursor: pointer; pointer-events: auto; }
+.chat-row-slot { background: var(--color-accent); color: var(--color-on-accent); }
 .workspace[data-multi] .chat-row { padding-right: calc(var(--ws-row-slot) + 2 * var(--ws-row-slot-inset)); }
+.workspace[data-multi] .chat-row[data-open-slot]:not([aria-selected="true"]) { background: var(--color-surface-2); }
 .workspace[data-multi] .columns { gap: var(--ws-line); background: var(--color-line); overflow-x: auto; }
 .workspace[data-multi] .column { flex: 1 1 0; min-width: var(--ws-column-min); background: var(--color-bg); }
 .workspace[data-multi] .column[data-active] { box-shadow: inset 0 var(--ws-active-line) 0 var(--color-accent); }

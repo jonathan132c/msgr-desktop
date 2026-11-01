@@ -2,9 +2,11 @@ import type { ChatsStore } from './chats.js';
 
 /**
  * The multi-chat column layout (MSGR-13.8-DESKTOP), main process only, as ONE sealed record of the encrypted device store:
- * session/chat-layout, exactly {format: msgr-chat-layout/1, multi, refs, activeIndex}. `refs` are the chat list's opaque row
- * refs (chats.ts chatRef(): a digest of the conversation id, stable across launches, never the id itself) in column order,
- * at most maxColumns, no duplicates; `activeIndex` is the active column. The record goes with the store on unlink or idle
+ * inbox/chat-layout, exactly {format: msgr-chat-layout/1, multi, refs, activeIndex}. It lives in the per-record `inbox`
+ * namespace (as the search records do), so a column change re-seals this one small record and never the `session` namespace
+ * file (outbox history, drafts, chat activity), whose whole-namespace rewrite grows with send history. `refs` are the chat
+ * list's opaque row refs (chats.ts chatRef(): a digest of the conversation id, stable across launches, never the id
+ * itself) in column order, at most maxColumns, no duplicates; `activeIndex` is the active column. The record goes with the store on unlink or idle
  * expiry (wipe.ts deletes the whole store), so no column of an old account survives into a new link.
  *   - restore() reconciles the record against the rows the chat list shows NOW: a ref with no row (a conversation that left
  *     the list, became inaccessible or belonged to an unlinked account) is dropped, the others keep their order, and the
@@ -15,7 +17,7 @@ import type { ChatsStore } from './chats.js';
  *     outside the list: a renderer can never persist a column the chat list does not show. An off-schema stored record is
  *     never overwritten (saved: false), as the other session records. Writes are serialized. Nothing here logs.
  */
-export const layoutNamespace = 'session', layoutRecordId = 'chat-layout', layoutFormat = 'msgr-chat-layout/1';
+export const layoutNamespace = 'inbox', layoutRecordId = 'chat-layout', layoutFormat = 'msgr-chat-layout/1';
 /** The most columns any window width allows (4 at >= 1600 px, 3 below; the renderer enforces the width limit). */
 export const maxColumns = 4;
 

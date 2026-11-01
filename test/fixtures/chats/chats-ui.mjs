@@ -11,8 +11,8 @@
 // over the index.html search field, results list, in-chat bar and transcript; scrollIntoView() is recorded (`scrolls`), and
 // #search-results / #chat-search / #transcript data-state writes are signals too (fixtures/search/search-ui.mjs reads them).
 // MSGR-13.8-DESKTOP: with `multichat: true` the production multi-chat script (src/renderer/multichat.js) runs last over
-// index.html's Multi toggle, hint, #columns wrapper (holding the conversation section) and the header's column number and
-// close; the DOM then also models createElementNS, a childList MutationObserver (delivered in a microtask, as the
+// index.html's Multi toggle, hint, the rows' "+N" buttons (#chat-row-adds), #columns wrapper (holding the conversation
+// section) and the header's column number and close; the DOM then also models createElementNS, a childList MutationObserver (delivered in a microtask, as the
 // platform does) and matchMedia `change` listeners (setMedia() fires them synchronously, as a resize across the
 // breakpoint does). `max4` is the initial (min-width: 1600px) answer. fixtures/multichat/multichat-ui.mjs reads them.
 import { readFile } from 'node:fs/promises';
@@ -39,7 +39,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       get hidden() { return this._hidden; },
       set hidden(value) { const changed = this._hidden !== Boolean(value); this._hidden = Boolean(value);
         if (changed) for (const o of observers) if (o.target === this && o.filter.includes('hidden')) o.fn([{ attributeName: 'hidden' }]); },
-      setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; },
+      setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; }, removeAttribute(k) { delete this.attrs[k]; },
       addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
       appendChild(child) { detach(child); child.parentNode = this; this.children.push(child); mutated(this); return child; },
       append(...kids) { for (const k of kids) this.appendChild(k); },
@@ -75,16 +75,21 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // index.html's Multi toggle (before New message) and the hint under the search field (MSGR-13.8-DESKTOP).
   const multiToggle = element('button', 'multi-toggle'), multiHint = element('p', 'multi-hint');
   multiToggle.setAttribute('aria-pressed', 'false'); multiHint._hidden = true;
+  // With multichat, index.html's rows wrapper also holds #chat-row-adds (the "+N" buttons beside the rows, outside the listbox).
+  const rowsWrap = multichat ? [tree(element('div'), element('div', 'chat-rows'), element('div', 'chat-row-adds'))] : [element('div', 'chat-rows')];
+  if (multichat) byId.get('chat-row-adds')._hidden = true;
   const list = tree(element('aside', 'chat-list'), tree(element('div'), ...(multichat ? [multiToggle] : []), compose), picker, tree(element('label'), searchField),
-    ...(multichat ? [multiHint] : []), results, searchNote, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, element('div', 'chat-rows'), ...ids('ws-delivery-slot', 'ws-footer-slot'));
+    ...(multichat ? [multiHint] : []), results, searchNote, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, ...rowsWrap, ...ids('ws-delivery-slot', 'ws-footer-slot'));
   const toggleSearch = element('button', 'conversation-search'); toggleSearch.disabled = true; toggleSearch.setAttribute('aria-expanded', 'false');
   const chatSearch = tree(element('div', 'chat-search'), element('input', 'chat-search-field'), element('span', 'chat-search-count'),
     element('button', 'chat-search-prev'), element('button', 'chat-search-next'), element('button', 'chat-search-close'));
   chatSearch._hidden = true;
   const columnSlot = element('span', 'column-slot'), columnClose = element('button', 'column-close');
   columnSlot._hidden = true; columnClose._hidden = true; columnClose.dataset.column = 'close';
+  // index.html's header order: back, avatar, title, the column number, the actions (call, search, details), the column close.
   const conversation = tree(element('section', 'conversation'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
-    'conversation-timer-line', 'conversation-timer', 'conversation-call'), toggleSearch, ...ids('details-toggle'), ...(multichat ? [columnSlot, columnClose] : []),
+    'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'), toggleSearch, ...ids('details-toggle'),
+  ...(multichat ? [columnClose] : []),
   chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript', 'composer-field'));
   for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned']) byId.get(id)._hidden = true;
   const columns = multichat ? tree(element('div', 'columns'), conversation) : conversation;

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "2d07118ffa5448160199d3e8e75d7b24346db969e2691fec726448cf1b151eb1",
-  "startedAt": "2026-11-01T05:35:15.557Z",
+  "sourceDigest": "03f2c45c06afbb7664e8d15924bbef22e0864b01457efd2392f7a834a53e359a",
+  "startedAt": "2026-11-01T07:29:20.591Z",
   "result": "pass",
   "checks": [
     {
@@ -1279,6 +1279,187 @@
       }
     },
     {
+      "name": "1600: every +N is its own labelled button on its row's corner, outside the row button, and the pointer reaches both",
+      "pass": true,
+      "observed": [
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 302,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 366,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 308,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 338,
+            "shown": true
+          },
+          "label": "Open Tenants Union in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 368,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 432,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 374,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 404,
+            "shown": true
+          },
+          "label": "Open Mara Okafor in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": true,
+          "row": {
+            "x": 84,
+            "y": 434,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 498,
+            "shown": true
+          },
+          "add": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0,
+            "shown": false
+          },
+          "label": null,
+          "nested": false,
+          "hitAdd": null,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 500,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 564,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 506,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 536,
+            "shown": true
+          },
+          "label": "Open Dad in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 566,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 630,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 572,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 602,
+            "shown": true
+          },
+          "label": "Open Family in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 632,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 696,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 638,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 668,
+            "shown": true
+          },
+          "label": "Open Jonas Reyes in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 698,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 762,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 704,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 734,
+            "shown": true
+          },
+          "label": "Open Priya Lal in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        }
+      ]
+    },
+    {
       "name": "1600: Multi opens 4 chat columns side by side, each at least 320 px wide",
       "pass": true,
       "observed": [
@@ -1383,11 +1564,11 @@
           "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1487,
+              "x": 1379,
               "y": 77,
               "w": 26,
               "h": 26,
-              "right": 1513,
+              "right": 1405,
               "bottom": 103,
               "shown": true
             },
@@ -1404,9 +1585,19 @@
       "observed": {
         "badges": [
           {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
             "state": "open",
             "shown": true,
             "text": "2"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
           },
           {
             "state": "open",
@@ -1414,9 +1605,19 @@
             "text": "3"
           },
           {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
             "state": "open",
             "shown": true,
             "text": "1"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
           },
           {
             "state": "open",
@@ -1424,17 +1625,32 @@
             "text": "4"
           },
           {
-            "state": "none",
+            "state": "add",
             "shown": false,
             "text": ""
           },
           {
-            "state": "none",
+            "state": "open",
             "shown": false,
             "text": ""
           },
           {
-            "state": "none",
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
             "shown": false,
             "text": ""
           }
@@ -1490,12 +1706,27 @@
       "observed": {
         "badges": [
           {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
             "state": "open",
             "shown": true,
             "text": "2"
           },
           {
-            "state": "none",
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
             "shown": false,
             "text": ""
           },
@@ -1505,22 +1736,42 @@
             "text": "1"
           },
           {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
             "state": "open",
             "shown": true,
             "text": "3"
           },
           {
-            "state": "none",
+            "state": "add",
             "shown": false,
             "text": ""
           },
           {
-            "state": "none",
+            "state": "open",
             "shown": false,
             "text": ""
           },
           {
-            "state": "none",
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
             "shown": false,
             "text": ""
           }
@@ -2698,6 +2949,183 @@
         "shown": false
       }
     },
+    "1600-plus": [
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 302,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 366,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 308,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 338,
+          "shown": true
+        },
+        "label": "Open Tenants Union in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 368,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 432,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 374,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 404,
+          "shown": true
+        },
+        "label": "Open Mara Okafor in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": true,
+        "row": {
+          "x": 84,
+          "y": 434,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 498,
+          "shown": true
+        },
+        "add": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "label": null,
+        "nested": false,
+        "hitAdd": null,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 500,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 564,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 506,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 536,
+          "shown": true
+        },
+        "label": "Open Dad in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 566,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 630,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 572,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 602,
+          "shown": true
+        },
+        "label": "Open Family in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 632,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 696,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 638,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 668,
+          "shown": true
+        },
+        "label": "Open Jonas Reyes in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 698,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 762,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 704,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 734,
+          "shown": true
+        },
+        "label": "Open Priya Lal in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      }
+    ],
     "1600-multi": {
       "cols": [
         {
@@ -2799,11 +3227,11 @@
           "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1487,
+              "x": 1379,
               "y": 77,
               "w": 26,
               "h": 26,
-              "right": 1513,
+              "right": 1405,
               "bottom": 103,
               "shown": true
             },
@@ -2815,9 +3243,19 @@
       ],
       "badges": [
         {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
           "state": "open",
           "shown": true,
           "text": "2"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
         },
         {
           "state": "open",
@@ -2825,9 +3263,19 @@
           "text": "3"
         },
         {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
           "state": "open",
           "shown": true,
           "text": "1"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
         },
         {
           "state": "open",
@@ -2835,17 +3283,32 @@
           "text": "4"
         },
         {
-          "state": "none",
+          "state": "add",
           "shown": false,
           "text": ""
         },
         {
-          "state": "none",
+          "state": "open",
           "shown": false,
           "text": ""
         },
         {
-          "state": "none",
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
           "shown": false,
           "text": ""
         }
@@ -2943,12 +3406,12 @@
           "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1329,
-              "y": 77,
+              "x": 1549,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1355,
-              "bottom": 103,
+              "right": 1575,
+              "bottom": 47,
               "shown": true
             },
             "text": "3",
@@ -2959,12 +3422,27 @@
       ],
       "badges": [
         {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
           "state": "open",
           "shown": true,
           "text": "2"
         },
         {
-          "state": "none",
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
           "shown": false,
           "text": ""
         },
@@ -2974,22 +3452,42 @@
           "text": "1"
         },
         {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
           "state": "open",
           "shown": true,
           "text": "3"
         },
         {
-          "state": "none",
+          "state": "add",
           "shown": false,
           "text": ""
         },
         {
-          "state": "none",
+          "state": "open",
           "shown": false,
           "text": ""
         },
         {
-          "state": "none",
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
           "shown": false,
           "text": ""
         }

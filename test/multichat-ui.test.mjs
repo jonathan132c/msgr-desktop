@@ -64,10 +64,43 @@ test('AC1: Multi on makes the active chat column 1; a badge opens the next colum
     s = view.show(); unique(s);
     assert.deepEqual(titles(s), [MARA, PRIYA]); assert.deepEqual(activeOf(s), [MARA]); assert.equal(s.header, MARA);
     assert.deepEqual(s.columns.map((c) => [c.active, c.filled]), [[true, true], [false, false]], 'the marker moved to column 1');
-    // Its badge (the open number) does the same.
-    await loading(view, () => view.badgeOf(view.rowOf(PRIYA)).click());
+    // An open chat offers no "+N" button (its number is not a control: a click on the row there is the row's).
+    assert.equal(view.addOf(PRIYA).hidden, true);
+    await loading(view, () => view.rowOf(PRIYA).click());
     s = view.show(); unique(s);
     assert.deepEqual(titles(s), [MARA, PRIYA]); assert.deepEqual(activeOf(s), [PRIYA]); assert.deepEqual(s.selected, [PRIYA]);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1: "+N" is its own labelled button beside the row (never inside it), so the keyboard can open the next column', async () => {
+  const f = await multichatFixture();
+  try {
+    await f.seed();
+    const view = await ready(f);
+    await loading(view, () => view.rowOf(MARA).click());
+    view.toggle();
+    const add = view.addOf(JONAS);
+    assert.equal(add.tagName, 'BUTTON'); assert.equal(add.type, 'button'); assert.equal(add.hidden, false); assert.equal(view.adds.hidden, false);
+    assert.equal(add.getAttribute('aria-label'), `Open ${JONAS} in window 2`); assert.equal(add.title, 'Open as window 2'); assert.equal(add.textContent, '+2');
+    assert.equal(add.closest('[role="option"]'), null, 'not nested in the row button');
+    for (let e = add; e; e = e.parentNode) assert.notEqual(e, view.rows, 'outside the Chats listbox');
+    // A row carries no control of multichat's: chats.js's own children only.
+    assert.ok(view.rows.children.every((r) => r.children.length === 2), 'nothing appended into a row');
+    // Enter or Space on the focused button is its click: Jonas opens as column 2 (the row itself would replace column 1).
+    await loading(view, () => add.click());
+    let s = view.show();
+    assert.deepEqual(titles(s), [MARA, JONAS]); assert.deepEqual(activeOf(s), [JONAS]); assert.equal(s.header, JONAS); assert.deepEqual(s.selected, [JONAS]);
+    // Open rows say their window to assistive technology and are tinted (design: surface-2) while not the active one.
+    assert.equal(view.rowOf(MARA).getAttribute('aria-description'), 'Open in window 1');
+    assert.equal(view.rowOf(JONAS).getAttribute('aria-description'), 'Open in window 2');
+    assert.equal(view.rowOf(MARA).dataset.openSlot, '1'); assert.equal(view.rowOf(JONAS).dataset.openSlot, '2');
+    assert.equal(view.rowOf(PRIYA).dataset.openSlot, undefined); assert.equal(view.rowOf(PRIYA).getAttribute('aria-description'), null);
+    assert.equal(view.addOf(PRIYA).getAttribute('aria-label'), `Open ${PRIYA} in window 3`);
+    // Multi off: no button, no number, no tint, no description.
+    view.toggle();
+    s = view.show();
+    assert.equal(view.adds.hidden, true); assert.ok(Object.values(s.badges).every((b) => b === null));
+    assert.ok(view.rows.children.every((r) => r.dataset.openSlot === undefined && r.getAttribute('aria-description') === null));
   } finally { await f.cleanup(); }
 });
 
@@ -84,12 +117,25 @@ test('AC1: a click inside a column activates it, and the columns keep the transc
     // Mara's column (now a preview) still shows Mara's messages; nothing was refetched for it.
     const preview = view.column(MARA);
     assert.notEqual(preview, view.conversation);
+    // Its composer has the active column's shape (the design's identical panes): Add attachment, the field, Send.
+    const [attach, field, send] = preview.children[2].children;
+    assert.deepEqual([attach.tagName, attach.type, attach.getAttribute('aria-label'), attach.disabled], ['BUTTON', 'button', 'Add attachment', true]);
+    assert.deepEqual([field.className, field.textContent, field.getAttribute('role'), field.getAttribute('aria-label')], ['composer-field', `Message ${MARA}`, 'textbox', `Message ${MARA}`]);
+    assert.deepEqual([send.tagName, send.type, send.className, send.textContent, send.disabled], ['BUTTON', 'button', 'button-accent', 'Send', true]);
+    assert.equal(preview.children[2].children.length, 3);
     assert.deepEqual(preview.children[1].children.map((m) => m.dataset.messageRef), mara.messages.map((m) => m.ref));
-    // A click anywhere inside it makes it active: the previous one loses the marker and keeps ITS transcript.
-    const again = await loading(view, () => preview.children[1].children[0].click());
+    // A click anywhere inside it makes it active: the previous one loses the marker and keeps ITS transcript, and the
+    // activated column shows the transcript it kept (the same nodes, moved back), with no messages.open / messages.list.
+    const keptNodes = [...preview.children[1].children], fetches = () => view.calls.filter((c) => c.channel.startsWith('messages.')).length;
+    const fetched = fetches(), loads = view.signals.transcript.length;
+    preview.children[1].children[0].click();
+    const again = await view.loaded(loads + 1);
     const s = view.show();
     assert.deepEqual(activeOf(s), [MARA]); assert.deepEqual(s.columns.map((c) => c.active), [true, false]);
-    assert.equal(s.header, MARA); assert.deepEqual(s.selected, [MARA]); assert.equal(again.messages.length, 3);
+    assert.equal(s.header, MARA); assert.deepEqual(s.selected, [MARA]);
+    assert.equal(again.state, 'kept'); assert.deepEqual(again.messages.map((m) => m.ref), mara.messages.map((m) => m.ref));
+    assert.ok(view.by('transcript').children.every((m, i) => m === keptNodes[i]), 'the kept nodes themselves');
+    assert.equal(fetches(), fetched, 'nothing was refetched');
     assert.deepEqual(view.column(PRIYA).children[1].children.map((m) => m.dataset.messageRef), priya.messages.map((m) => m.ref));
     // A click inside the active column changes nothing.
     const before = JSON.stringify(view.show());
@@ -144,6 +190,25 @@ test('AC1: turning Multi off keeps only the active chat, its selection and its h
     assert.equal(s.header, JONAS); assert.deepEqual(s.selected, [JONAS]); assert.equal(s.hint, null);
     assert.ok(Object.values(s.badges).every((b) => b === null));
     assert.equal(view.columns.children.length, 1, 'no preview column is left behind');
+  } finally { await f.cleanup(); }
+});
+
+test('layout saves coalesce: changes made while one is in flight are sent once, as the latest layout', async () => {
+  const f = await multichatFixture();
+  try {
+    await f.seed();
+    const view = await ready(f);
+    const sends = () => view.calls.filter((c) => c.channel === 'chats.setLayout').map((c) => JSON.parse(c.payload));
+    await loading(view, () => view.rowOf(MARA).click());
+    await view.saved(1);
+    assert.equal(sends().length, 1);
+    // Four changes in one burst: the first is sent at once, the other three collapse into the latest (Multi off).
+    view.toggle(); view.toggle(); view.toggle(); view.toggle();
+    assert.equal(sends().length, 2, 'nothing more is sent while a save is in flight');
+    await view.saved(3);
+    assert.deepEqual(sends().slice(1).map((l) => l.multi), [true, false], 'the in-flight save, then only the latest');
+    await view.until(() => f.h.store().get(layoutNamespace, layoutRecordId)?.multi === false, 'latest layout persisted');
+    assert.equal(sends().length, 3);
   } finally { await f.cleanup(); }
 });
 
@@ -286,7 +351,11 @@ test('the markup holds the design\'s Multi toggle, hint and column strip; multic
   assert.match(html, /<button id="multi-toggle" class="multi-toggle" type="button" aria-pressed="false" aria-label="Multi-chat"[^>]*>[\s\S]*?Multi<\/button><button id="new-message"/);
   assert.match(html, /<\/label>\n<p id="multi-hint" class="multi-hint" role="status" aria-live="polite" hidden><\/p>/);
   assert.match(html, /<div id="columns" class="columns" data-region="columns" role="group" aria-label="Open chats">\n<section id="conversation" class="conversation column" data-region="conversation"/);
-  assert.match(html, /<span id="column-slot" class="column-slot" hidden><\/span><button id="column-close" class="column-close" type="button" data-column="close" aria-label="Close window" hidden>/);
+  // As the design's pane header: avatar, name, the window number right after the name, the actions, then the close.
+  assert.match(html, /<span id="conversation-timer"><\/span><\/span><\/div>\n<span id="column-slot" class="column-slot" hidden><\/span><div class="conversation-actions">/);
+  assert.match(html, /aria-label="Details" aria-controls="details" aria-expanded="true">[^\n]*?<\/button><\/div>\n<button id="column-close" class="column-close" type="button" data-column="close" aria-label="Close window" hidden>/);
+  // The "+N" buttons sit beside the rows, outside the Chats listbox (no control nested in a row button).
+  assert.match(html, /<div class="chat-rows-wrap"><div id="chat-rows" class="chat-rows" role="listbox" aria-label="Chats"><\/div><div id="chat-row-adds" class="chat-row-adds" role="group" aria-label="Open in a new window" hidden><\/div><\/div>/);
   assert.match(html, /<script src="\.\/search\.js" defer><\/script><script src="\.\/multichat\.js" defer><\/script>/);
   const source = await read('src/renderer/multichat.js');
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
@@ -298,5 +367,6 @@ test('the markup holds the design\'s Multi toggle, hint and column strip; multic
   assert.match(css, /\.workspace\[data-multi\] \.column \{ flex: 1 1 0; min-width: var\(--ws-column-min\);/);
   assert.match(css, /\.workspace\[data-multi\] \.column\[data-active\] \{ box-shadow: inset 0 var\(--ws-active-line\) 0 var\(--color-accent\); \}/);
   assert.match(css, /\.column-slot\[data-filled\] \{ background: var\(--color-accent\); color: var\(--color-on-accent\); \}/);
-  assert.match(css, /\.chat-row-slot\[data-slot-state="add"\] \{ border: var\(--ws-line\) dashed var\(--color-accent\);/);
+  assert.match(css, /\.chat-row-add \{[^}]*border: var\(--ws-line\) dashed var\(--color-accent\);/);
+  assert.match(css, /\.workspace\[data-multi\] \.chat-row\[data-open-slot\]:not\(\[aria-selected="true"\]\) \{ background: var\(--color-surface-2\); \}/);
 });
