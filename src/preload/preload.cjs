@@ -12,7 +12,8 @@
 // chats.setLayout restore and persist the multi-chat columns as opaque row refs (MSGR-13.8-DESKTOP); chats.folders,
 // chats.folder, chats.folderCreate, chats.folderRename, chats.folderReorder, chats.folderDelete and chats.folderMove are the
 // chat folder tabs and their writes over opaque folder/row refs (MSGR-13.4-DESKTOP); chats.requests, chats.request and
-// chats.accept are the separate message-requests list and its Accept by opaque row ref (MSGR-13.6-DESKTOP).
+// chats.accept are the separate message-requests list and its Accept by opaque row ref (MSGR-13.6-DESKTOP); messages.send,
+// drafts.get and drafts.set are the composer's send and the per-chat draft by opaque row ref (MSGR-14.1-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -20,6 +21,6 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'search.run', 'search.result', 'messages.open', 'messages.list',
   'chats.layout', 'chats.setLayout',
   'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
-  'chats.requests', 'chats.request', 'chats.accept']);
+  'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

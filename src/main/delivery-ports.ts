@@ -1,4 +1,5 @@
-import { decodeCompatRefusal, decodeSendAnswer, encodeSendBody, isGuid, messagesPath, type CompatAdvice, type SendAnswer } from './delivery-codec.js';
+import { decodeCompatRefusal, decodeGroupSendAnswer, decodeSendAnswer, encodeGroupSendBody, encodeSendBody, groupsPath, isGuid, messagesPath,
+  type CompatAdvice, type SendAnswer } from './delivery-codec.js';
 import type { OutboxEntry } from './outbox.js';
 import type { httpsAuthed } from './unlink-ports.js';
 import type { DeviceAuth } from './unlink.js';
@@ -26,10 +27,18 @@ export function observingCompat(send: Authed, onIncompatible: (advice: CompatAdv
     return answer;
   };
 }
-/** PUT /v1/messages/<destinationAci> with one queued entry's ciphertext batch; resolves with the decoded answer. */
+/**
+ * PUT /v1/messages/<destinationAci> with one queued entry's ciphertext batch; resolves with the decoded answer. A group
+ * entry (MSGR-14.1-DESKTOP) goes to PUT /v1/groups/<group id>/messages instead, its answer decoded by the group rules.
+ */
 export function httpsSendMessages(send: Authed): (auth: DeviceAuth, entry: OutboxEntry) => Promise<SendAnswer> {
   return async (auth, entry) => {
     if (!isGuid(entry.destinationAci)) throw new Error('request refused');
+    if (entry.group === true) {
+      const body = encodeGroupSendBody(entry.timestamp, entry.messages);
+      const answer = await send('PUT', `${groupsPath}/${entry.destinationAci.toLowerCase()}/messages`, auth, body);
+      return decodeGroupSendAnswer(answer.status, answer.body);
+    }
     const body = encodeSendBody(entry.timestamp, entry.messages);
     const answer = await send('PUT', `${messagesPath}/${entry.destinationAci.toLowerCase()}`, auth, body);
     return decodeSendAnswer(answer.status, answer.body);

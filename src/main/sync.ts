@@ -93,8 +93,8 @@ export interface SyncPorts {
   sessions(ready: Ready): OwnDeviceSessions | null;
   /** GET /v1/keys/<aci>/<deviceId> decoded (sync-codec decodeKeyBundle), or null. */
   fetchBundle(auth: DeviceAuth, aci: string, deviceId: number): Promise<WireBundle | null>;
-  /** The delivery session's enqueue (MSGR-12.12-DESKTOP outbox). */
-  enqueue(input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }): Promise<unknown>;
+  /** The delivery session's enqueue (MSGR-12.12-DESKTOP outbox; `group` = a PUT /v1/groups/<destinationAci>/messages batch, MSGR-14.1-DESKTOP). */
+  enqueue(input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }): Promise<unknown>;
   /** Every envelope the encrypted inbox holds, in arrival order. */
   received(): readonly DeliveredEnvelope[];
   now(): number;

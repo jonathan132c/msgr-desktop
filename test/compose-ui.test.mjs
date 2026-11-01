@@ -1,0 +1,111 @@
+// MSGR-14.1-DESKTOP AC2 (and AC1 "render once") through the production UI: the verbatim ui.js + chats.js + search.js +
+// transcript.js + compose.js in one vm context (fixtures/chats/chats-ui.mjs `composer: true`, via fixtures/search/search-ui.mjs),
+// answered through the production dispatcher by the REAL message path (fixtures/messages/harness.mjs: messages.ts over the
+// encrypted store, real libsignal on Alice's devices). Each wait is on the effect's own signal: #composer data-sends per
+// answered send, data-saves per answered draft save, data-draft per restored draft, #transcript data-refreshed per re-derive.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { canonical } from './fixtures/account-sync/phone.mjs';
+import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
+import { textDoc } from './fixtures/messages/peers.mjs';
+import { loadSearchUi } from './fixtures/search/search-ui.mjs';
+
+const ALICE = 'Alice Liddell', SELF = 'Note to Self';
+async function composer(f) {
+  const view = await loadSearchUi(f, { composer: true });
+  assert.ok(view.composeLoaded, 'compose.js ran');
+  await view.rendered(1);
+  const field = view.by('composer-field'), node = view.by('composer'), send = view.by('composer-send');
+  const sends = () => view.calls.filter((c) => c.channel === 'messages.send');
+  const type = (text) => { field.value = text; field.dispatch('input'); };
+  const key = (init) => field.dispatch('keydown', { key: 'Enter', shiftKey: false, isComposing: false, keyCode: 13, ...init });
+  const open = async (title) => { const loads = view.signals.transcript.length; view.row(title).click(); await view.until(() => view.signals.transcript.length > loads, `${title} opened`); };
+  const answered = (n) => view.until(() => node.dataset.sends === String(n), `send ${n} answered`);
+  return { view, field, node, send, sends, type, key, open, answered };
+}
+
+test('AC2 Enter sends exactly once and clears; Shift+Enter adds a line and sends nothing; Enter inside an IME composition commits only, keeping the text', async () => {
+  const f = await messagesFixture();
+  try {
+    const c = await composer(f);
+    await c.open(ALICE);
+    assert.equal(c.field.getAttribute('placeholder'), `Message ${ALICE}`);
+    assert.equal(c.send.disabled, true, 'nothing to send yet');
+    // IME: composition open, the platform marks the Enter keydown as composing (keyCode 229): nothing is sent.
+    c.field.dispatch('compositionstart'); c.type('こんにち');
+    const committing = c.key({ isComposing: true, keyCode: 229 });
+    c.field.dispatch('compositionend'); c.type('こんにちは');
+    assert.equal(committing.defaultPrevented, false, 'the IME keeps its Enter');
+    assert.deepEqual([c.sends().length, c.field.value], [0, 'こんにちは'], 'the composed text is intact and unsent');
+    // Shift+Enter is the field's own new line: not prevented, nothing sent.
+    const newline = c.key({ shiftKey: true });
+    c.type('こんにちは\nsecond line');
+    assert.deepEqual([newline.defaultPrevented, c.sends().length], [false, 0]);
+    assert.equal(c.send.disabled, false);
+    // Enter sends once, then the field clears once the main process took the text.
+    const sending = c.key({});
+    assert.equal(sending.defaultPrevented, true);
+    c.key({});
+    await c.answered(1);
+    assert.deepEqual(c.sends().map((s) => JSON.parse(s.payload).text), ['こんにちは\nsecond line'], 'exactly one send');
+    assert.deepEqual([c.field.value, c.node.dataset.state, c.send.disabled], ['', 'sent', true]);
+    await f.settled('sent');
+    const T = f.h.clock.now;
+    assert.deepEqual((await f.reads(f.device(alice, 2))).map((d) => d.text), [canonical(textDoc(T, 'こんにちは\nsecond line', { expireTimerSeconds: 3600 }))]);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 render once: the sent message and a received one each show as exactly ONE transcript node across re-derives', async () => {
+  const f = await messagesFixture();
+  try {
+    const c = await composer(f), t = c.view.by('transcript');
+    await c.open(ALICE);
+    c.type('one bubble please'); c.key({}); await c.answered(1); await f.settled('sent');
+    const a1 = f.device(alice, 1); await f.pairWith(a1);
+    const frame = await f.frame(a1, textDoc(f.h.clock.now - 1000, 'a reply'));
+    await f.deliver([frame, frame]);
+    for (let i = 1; i <= 3; i++) {
+      const before = Number(t.dataset.refreshed ?? 0);
+      await c.view.until(() => c.view.timers.length > 0, `poll ${i} armed`); c.view.tick();
+      if (i === 1) await c.view.until(() => Number(t.dataset.refreshed ?? 0) > before, 're-derive showed the new messages');
+    }
+    const texts = t.children.map((n) => (n.className === 'msg-own' ? n : n.children[0]).children[0].textContent);
+    assert.deepEqual(texts.sort(), ['a reply', 'one bubble please']);
+    const refs = t.children.map((n) => n.dataset.messageRef);
+    assert.equal(new Set(refs).size, refs.length, 'one DOM node per message ref');
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 each chat keeps its own draft: saved after the pause or on a switch, restored on reopen and after a relaunch', async () => {
+  const f = await messagesFixture();
+  let g = f;
+  try {
+    const c = await composer(f);
+    await c.open(ALICE);
+    c.type('half a thought');
+    await c.view.until(() => c.view.timers.length > 0, 'draft save armed'); c.view.tick();
+    await c.view.until(() => c.node.dataset.saves === '1', 'draft saved after the pause');
+    await c.open(SELF);
+    await c.view.until(() => c.node.dataset.draft !== undefined && c.node.dataset.draft !== '' && c.field.value === '', 'Note to Self has no draft');
+    c.type('note draft');
+    await c.open(ALICE);
+    await c.view.until(() => c.node.dataset.saves === '2', 'switching saved Note to Self at once');
+    await c.view.until(() => c.field.value === 'half a thought', 'Alice\'s draft restored');
+    g = await f.relaunch();
+    const d = await composer(g);
+    await d.open(SELF);
+    await d.view.until(() => d.field.value === 'note draft', 'restored after a relaunch');
+  } finally { await g.cleanup(); }
+});
+
+test('index.html: the composer is the design\'s field and Send; compose.js is the only script that reaches messages.send', async () => {
+  const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<div id="composer" class="composer" data-region="composer">/);
+  assert.match(html, /<textarea id="composer-field" class="composer-field" rows="1" maxlength="4096" placeholder="Message" aria-label="Message" autocomplete="off"><\/textarea><button id="composer-send" class="button-accent" type="button" disabled>Send<\/button>/);
+  const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+  assert.match(css, /textarea\.composer-field \{[^}]*min-height: var\(--size-control-lg\);[^}]*max-height: var\(--ws-composer-max\);/);
+  for (const script of ['ui.js', 'chats.js', 'search.js', 'multichat.js', 'folders.js', 'transcript.js', 'requests.js']) {
+    assert.doesNotMatch(await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8'), /messages\.send|drafts\.(get|set)/, script);
+  }
+});

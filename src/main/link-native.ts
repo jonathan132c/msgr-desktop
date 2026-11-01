@@ -1,6 +1,7 @@
 import { createDecipheriv, randomBytes, randomInt } from 'node:crypto';
-import { Direction, hkdf, IdentityChange, IdentityKeyPair, IdentityKeyStore, KEMKeyPair, KEMPublicKey, KyberPreKeyRecord, KyberPreKeyStore,
-  PreKeyBundle, PreKeyRecord, PreKeySignalMessage, PreKeyStore, PrivateKey, processPreKeyBundle, ProtocolAddress, PublicKey, SessionRecord,
+import { CiphertextMessageType, Direction, groupDecrypt, groupEncrypt, hkdf, IdentityChange, IdentityKeyPair, IdentityKeyStore, KEMKeyPair, KEMPublicKey,
+  KyberPreKeyRecord, KyberPreKeyStore, PreKeyBundle, PreKeyRecord, PreKeySignalMessage, PreKeyStore, PrivateKey, processPreKeyBundle,
+  processSenderKeyDistributionMessage, ProtocolAddress, PublicKey, SenderKeyDistributionMessage, SenderKeyRecord, SenderKeyStore, SessionRecord,
   SessionStore, signalDecrypt, signalDecryptPreKey, signalEncrypt, SignalMessage, SignedPreKeyRecord, SignedPreKeyStore }
   from '@signalapp/libsignal-client';
 import { nonceLength, publicKeyLength, registrationIdRange, tagLength, type ProvisioningEnvelope } from './link-codec.js';
@@ -19,7 +20,8 @@ import { strictBase64, type WireBundle } from './sync-codec.js';
  * No key material is ever returned to the renderer, logged, or carried in an error; failures are null.
  * MSGR-12.5-DESKTOP adds prekey generation and verification here too (prekeyNative / verifyPrekey), so this file stays
  * the only module that loads libsignal. MSGR-12.7-DESKTOP adds the own-device Signal session layer (ownDeviceSessions)
- * the initial sync rides: libsignal's own X3DH/PQXDH + Double Ratchet, never a hand-rolled primitive.
+ * the initial sync rides: libsignal's own X3DH/PQXDH + Double Ratchet, never a hand-rolled primitive. MSGR-14.1-DESKTOP adds the
+ * peer layer (peerSessions: 1:1 sessions with other accounts and their group sender keys) on the same terms.
  */
 export const provisioningInfo = 'msgr-provisioning';
 const bytes = (value: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(value);
@@ -197,6 +199,37 @@ const recordBytes = (keys: readonly StoredKey[], id: number) => {
   if (!raw) throw new Error('prekey unavailable');
   return bytes(raw);
 };
+/** This device's own prekey stores over protocol/prekey-state (read only; a consumed one-time key goes to protocol/prekeys-used). */
+function devicePrekeyStores(store: ProtocolBacking) {
+  const markUsed = async (pool: 'oneTime' | 'pq', id: number) => {
+    const { used } = prekeyRecords(store);
+    used[pool].add(id);
+    await store.put('protocol', usedPrekeysRecordId, { format: usedPrekeysFormat, oneTime: [...used.oneTime], pq: [...used.pq] });
+  };
+  const prekeyStore = new (class extends PreKeyStore {
+    async savePreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
+    async getPreKey(id: number): Promise<PreKeyRecord> { return PreKeyRecord.deserialize(recordBytes(prekeyRecords(store).oneTime, id)); }
+    async removePreKey(id: number): Promise<void> { await markUsed('oneTime', id); }
+  })();
+  const signedStore = new (class extends SignedPreKeyStore {
+    async saveSignedPreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
+    async getSignedPreKey(id: number): Promise<SignedPreKeyRecord> { return SignedPreKeyRecord.deserialize(recordBytes(prekeyRecords(store).signed, id)); }
+  })();
+  const kyberStore = new (class extends KyberPreKeyStore {
+    async saveKyberPreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
+    async getKyberPreKey(id: number): Promise<KyberPreKeyRecord> {
+      const r = prekeyRecords(store);
+      return KyberPreKeyRecord.deserialize(recordBytes([...r.pq, ...r.lastResort], id));
+    }
+    async markKyberPreKeyUsed(id: number): Promise<void> { if (prekeyRecords(store).pq.some((k) => k.id === id)) await markUsed('pq', id); }
+  })();
+  return { prekeyStore, signedStore, kyberStore };
+}
+/** A server bundle as a libsignal PreKeyBundle under `identityKey` (the Kyber key re-prefixed with its 0x08 type byte). */
+const prekeyBundle = (bundle: WireBundle, identityKey: PublicKey) => PreKeyBundle.new(bundle.registrationId, bundle.deviceId,
+  bundle.preKey?.keyId ?? null, bundle.preKey ? PublicKey.deserialize(bytes(bundle.preKey.publicKey)) : null, bundle.signedPreKey.keyId,
+  PublicKey.deserialize(bytes(bundle.signedPreKey.publicKey)), bytes(bundle.signedPreKey.signature), identityKey, bundle.pqPreKey.keyId,
+  KEMPublicKey.deserialize(bytes(Buffer.concat([Buffer.of(0x08), bundle.pqPreKey.publicKey]))), bytes(bundle.pqPreKey.signature));
 
 export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPair, store }: { aci: string; deviceId: number; registrationId: number;
   identityKeyPair: Uint8Array; store: ProtocolBacking }): OwnDeviceSessions | null {
@@ -241,28 +274,7 @@ export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPa
     }
     async getIdentity(name: ProtocolAddress): Promise<PublicKey | null> { return own(name) ? pair.publicKey : null; }
   })();
-  const markUsed = async (pool: 'oneTime' | 'pq', id: number) => {
-    const { used } = prekeyRecords(store);
-    used[pool].add(id);
-    await store.put('protocol', usedPrekeysRecordId, { format: usedPrekeysFormat, oneTime: [...used.oneTime], pq: [...used.pq] });
-  };
-  const prekeyStore = new (class extends PreKeyStore {
-    async savePreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
-    async getPreKey(id: number): Promise<PreKeyRecord> { return PreKeyRecord.deserialize(recordBytes(prekeyRecords(store).oneTime, id)); }
-    async removePreKey(id: number): Promise<void> { await markUsed('oneTime', id); }
-  })();
-  const signedStore = new (class extends SignedPreKeyStore {
-    async saveSignedPreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
-    async getSignedPreKey(id: number): Promise<SignedPreKeyRecord> { return SignedPreKeyRecord.deserialize(recordBytes(prekeyRecords(store).signed, id)); }
-  })();
-  const kyberStore = new (class extends KyberPreKeyStore {
-    async saveKyberPreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
-    async getKyberPreKey(id: number): Promise<KyberPreKeyRecord> {
-      const r = prekeyRecords(store);
-      return KyberPreKeyRecord.deserialize(recordBytes([...r.pq, ...r.lastResort], id));
-    }
-    async markKyberPreKeyUsed(id: number): Promise<void> { if (prekeyRecords(store).pq.some((k) => k.id === id)) await markUsed('pq', id); }
-  })();
+  const { prekeyStore, signedStore, kyberStore } = devicePrekeyStores(store);
   const address = (peer: number) => ProtocolAddress.new(aci, peer);
   return Object.freeze({
     hasSession: async (peer: number) => {
@@ -271,12 +283,7 @@ export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPa
     async install(bundle: WireBundle): Promise<InstallResult> {
       if (!bundle.identityKey.equals(ownKey) || bundle.deviceId === deviceId) return 'foreign-identity';
       try {
-        const kem = KEMPublicKey.deserialize(bytes(Buffer.concat([Buffer.of(0x08), bundle.pqPreKey.publicKey])));
-        const prekeyBundle = PreKeyBundle.new(bundle.registrationId, bundle.deviceId, bundle.preKey?.keyId ?? null,
-          bundle.preKey ? PublicKey.deserialize(bytes(bundle.preKey.publicKey)) : null, bundle.signedPreKey.keyId,
-          PublicKey.deserialize(bytes(bundle.signedPreKey.publicKey)), bytes(bundle.signedPreKey.signature), pair.publicKey,
-          bundle.pqPreKey.keyId, kem, bytes(bundle.pqPreKey.signature));
-        await processPreKeyBundle(prekeyBundle, address(bundle.deviceId), local, sessions, identity);
+        await processPreKeyBundle(prekeyBundle(bundle, pair.publicKey), address(bundle.deviceId), local, sessions, identity);
         return 'installed';
       } catch { return 'invalid'; }
     },
@@ -299,6 +306,189 @@ export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPa
           : await signalDecrypt(SignalMessage.deserialize(bytes(raw)), address(peer), local, sessions, identity);
         return Object.freeze({ ok: true, plaintext: Buffer.from(plaintext) });
       } catch { return Object.freeze({ ok: false, reason: untrusted ? 'identity' : 'decrypt' }); }
+    },
+  });
+}
+
+/**
+ * Peer Signal sessions (MSGR-14.1-DESKTOP): this computer's libsignal sessions with OTHER accounts' devices, for 1:1 text
+ * (docs/content-schema.md, MSGR-4.6-IOS) and the sender keys of their group messages (MSGR-6.3-IOS). Authorization, natively:
+ *   - an address under this account's OWN aci is never a peer (own devices are ownDeviceSessions' alone): refused untouched;
+ *   - a peer's identity key is pinned the first time it is seen (a GET /v1/keys/<aci>/<deviceId> bundle, or the first
+ *     PreKeySignalMessage it sends) in protocol/peer-identities; a later bundle under another key is `foreign-identity` and
+ *     never installed, and a message under another key is refused by libsignal's own trust check (`identity`, distinct from
+ *     a `decrypt` failure of tampered ciphertext). Verifying safety numbers is a separate ticket; nothing here re-trusts;
+ *   - sessions live only as SessionRecord bytes in protocol/peer-sessions, sender keys only as SenderKeyRecord bytes in
+ *     protocol/sender-keys (distribution id = the group id), all in the encrypted store; this device's prekeys are read from
+ *     protocol/prekey-state like the own-device layer (a consumed one-time key is recorded in protocol/prekeys-used).
+ * Callers serialize every use (messages.ts runs it on the initial sync's queue). Nothing logs; failures are typed results.
+ */
+export const peerSessionsRecordId = 'peer-sessions', peerSessionsFormat = 'msgr-peer-sessions/1';
+export const peerIdentitiesRecordId = 'peer-identities', peerIdentitiesFormat = 'msgr-peer-identities/1';
+export const senderKeysRecordId = 'sender-keys', senderKeysFormat = 'msgr-sender-keys/1';
+export type PeerSealed = Readonly<{ content: string; registrationId: number; type: 'prekey' | 'ciphertext' }>;
+export interface PeerSessions {
+  hasSession(peerAci: string, deviceId: number): Promise<boolean>;
+  /** Installs a session from the server's bundle for one peer device; a bundle under another pinned key is refused untouched. */
+  install(peerAci: string, bundle: WireBundle): Promise<InstallResult>;
+  /** Encrypts padded plaintext for one peer device: base64 CiphertextMessage bytes, its envelope type and the registration id. */
+  seal(peerAci: string, deviceId: number, padded: Uint8Array): Promise<PeerSealed | null>;
+  /** Decrypts one 1:1 envelope's content (a PreKeySignalMessage when it parses as one, else a SignalMessage). */
+  open(peerAci: string, deviceId: number, content: string): Promise<OpenResult>;
+  /** Stores a peer device's SenderKeyDistributionMessage (base64) for `groupId`; false when it is not one for that group. */
+  distribution(peerAci: string, deviceId: number, groupId: string, message: string): Promise<boolean>;
+  /** Decrypts one group envelope's SenderKeyMessage content with the sender's stored sender key. */
+  groupOpen(peerAci: string, deviceId: number, content: string): Promise<OpenResult>;
+  /**
+   * Group send (MSGR-14.1-DESKTOP, MSGR-6.3-IOS): THIS device's SenderKeyDistributionMessage (base64) for distribution id
+   * `groupId`, creating its sender key on first use (kept only as SenderKeyRecord bytes under this device's own address in
+   * protocol/sender-keys); null on any doubt.
+   */
+  ownDistribution(groupId: string): Promise<string | null>;
+  /** One group message: `padded` groupEncrypt-ed ONCE with this device's sender key for `groupId` (base64 SenderKeyMessage), or null. */
+  groupSeal(groupId: string, padded: Uint8Array): Promise<string | null>;
+  /**
+   * The registration id of the session this device holds with (aci, deviceId): a peer session, or for this account's own
+   * aci the own-device session (protocol/signal-sessions, read only); null when there is none.
+   */
+  registration(aci: string, deviceId: number): Promise<number | null>;
+}
+type Keyed = Record<string, string>;
+function keyed(backing: ProtocolBacking, id: string, format: string, field: string): Keyed {
+  const value = backing.get('protocol', id);
+  if (value === undefined) return {};
+  if (!isRecord(value) || value.format !== format || !isRecord(value[field]) || !Object.values(value[field]).every((v) => typeof v === 'string')) {
+    throw new Error('peer state unreadable');
+  }
+  return { ...(value[field] as Keyed) };
+}
+
+export function peerSessions({ aci, deviceId, registrationId, identityKeyPair, store }: { aci: string; deviceId: number; registrationId: number;
+  identityKeyPair: Uint8Array; store: ProtocolBacking }): PeerSessions | null {
+  let pair: IdentityKeyPair;
+  try { pair = IdentityKeyPair.deserialize(bytes(identityKeyPair)); } catch { return null; }
+  let local: ProtocolAddress;
+  try { local = ProtocolAddress.new(aci, deviceId); } catch { return null; }
+  const peer = (name: ProtocolAddress) => name.name() !== aci && /^[0-9a-f-]{36}$/.test(name.name());
+  const at = (name: ProtocolAddress) => `${name.name()}.${name.deviceId()}`;
+  const read = (id: string, format: string, field: string) => keyed(store, id, format, field);
+  const write = (id: string, format: string, field: string, key: string, value: string) =>
+    store.put('protocol', id, { format, [field]: { ...read(id, format, field), [key]: value } });
+  const pinned = (name: string) => { const raw = strictBase64(read(peerIdentitiesRecordId, peerIdentitiesFormat, 'identities')[name]); return raw ? Buffer.from(raw) : null; };
+  const sessions = new (class extends SessionStore {
+    async saveSession(name: ProtocolAddress, record: SessionRecord): Promise<void> {
+      if (!peer(name)) throw new Error('session refused');
+      await write(peerSessionsRecordId, peerSessionsFormat, 'sessions', at(name), Buffer.from(record.serialize()).toString('base64'));
+    }
+    async getSession(name: ProtocolAddress): Promise<SessionRecord | null> {
+      const raw = peer(name) ? strictBase64(read(peerSessionsRecordId, peerSessionsFormat, 'sessions')[at(name)]) : null;
+      return raw ? SessionRecord.deserialize(bytes(raw)) : null;
+    }
+    async getExistingSessions(addresses: ProtocolAddress[]): Promise<SessionRecord[]> {
+      const found = await Promise.all(addresses.map((a) => this.getSession(a)));
+      if (found.some((r) => r === null)) throw new Error('session missing');
+      return found as SessionRecord[];
+    }
+  })();
+  let untrusted = false;
+  const identity = new (class extends IdentityKeyStore {
+    async getIdentityKey(): Promise<PrivateKey> { return pair.privateKey; }
+    async getLocalRegistrationId(): Promise<number> { return registrationId; }
+    async saveIdentity(name: ProtocolAddress, key: PublicKey): Promise<IdentityChange> {
+      if (!peer(name)) throw new Error('identity refused');
+      if (pinned(name.name()) === null) await write(peerIdentitiesRecordId, peerIdentitiesFormat, 'identities', name.name(), Buffer.from(key.serialize()).toString('base64'));
+      return IdentityChange.NewOrUnchanged;
+    }
+    async isTrustedIdentity(name: ProtocolAddress, key: PublicKey, _direction: Direction): Promise<boolean> {
+      const known = peer(name) ? pinned(name.name()) : null;
+      const trusted = peer(name) && (known === null || known.equals(Buffer.from(key.serialize())));
+      if (!trusted) untrusted = true;
+      return trusted;
+    }
+    async getIdentity(name: ProtocolAddress): Promise<PublicKey | null> { const k = peer(name) ? pinned(name.name()) : null; return k ? PublicKey.deserialize(bytes(k)) : null; }
+  })();
+  // A sender key is a peer device's, or this device's OWN (group send); never another own device's.
+  const keyHolder = (sender: ProtocolAddress) => peer(sender) || (sender.name() === aci && sender.deviceId() === deviceId);
+  const senderKeys = new (class extends SenderKeyStore {
+    async saveSenderKey(sender: ProtocolAddress, distributionId: string, record: SenderKeyRecord): Promise<void> {
+      if (!keyHolder(sender)) throw new Error('sender key refused');
+      await write(senderKeysRecordId, senderKeysFormat, 'keys', `${at(sender)}.${distributionId}`, Buffer.from(record.serialize()).toString('base64'));
+    }
+    async getSenderKey(sender: ProtocolAddress, distributionId: string): Promise<SenderKeyRecord | null> {
+      const raw = keyHolder(sender) ? strictBase64(read(senderKeysRecordId, senderKeysFormat, 'keys')[`${at(sender)}.${distributionId}`]) : null;
+      return raw ? SenderKeyRecord.deserialize(bytes(raw)) : null;
+    }
+  })();
+  const { prekeyStore, signedStore, kyberStore } = devicePrekeyStores(store);
+  const address = (name: string, device: number) => ProtocolAddress.new(name, device);
+  const refused = (reason: 'identity' | 'decrypt'): OpenResult => Object.freeze({ ok: false, reason });
+  return Object.freeze({
+    hasSession: async (name: string, device: number) => {
+      try { return (await sessions.getSession(address(name, device)))?.hasCurrentState() === true; } catch { return false; }
+    },
+    async install(name: string, bundle: WireBundle): Promise<InstallResult> {
+      try {
+        if (name === aci) return 'foreign-identity';
+        const known = pinned(name);
+        if (known !== null && !known.equals(bundle.identityKey)) return 'foreign-identity';
+        await processPreKeyBundle(prekeyBundle(bundle, PublicKey.deserialize(bytes(bundle.identityKey))), address(name, bundle.deviceId), local, sessions, identity);
+        return 'installed';
+      } catch { return 'invalid'; }
+    },
+    async seal(name: string, device: number, padded: Uint8Array): Promise<PeerSealed | null> {
+      try {
+        const message = await signalEncrypt(bytes(padded), address(name, device), local, sessions, identity);
+        const record = await sessions.getSession(address(name, device));
+        if (!record) return null;
+        return Object.freeze({ content: Buffer.from(message.serialize()).toString('base64'), registrationId: record.remoteRegistrationId(),
+          type: message.type() === CiphertextMessageType.PreKey ? 'prekey' : 'ciphertext' });
+      } catch { return null; }
+    },
+    async open(name: string, device: number, content: string): Promise<OpenResult> {
+      untrusted = false;
+      const raw = strictBase64(content);
+      if (!raw || name === aci) return refused('decrypt');
+      try {
+        let prekeyMessage: PreKeySignalMessage | null = null;
+        try { prekeyMessage = PreKeySignalMessage.deserialize(bytes(raw)); } catch { prekeyMessage = null; }
+        const from = address(name, device);
+        const plaintext = prekeyMessage
+          ? await signalDecryptPreKey(prekeyMessage, from, local, sessions, identity, prekeyStore, signedStore, kyberStore)
+          : await signalDecrypt(SignalMessage.deserialize(bytes(raw)), from, local, sessions, identity);
+        return Object.freeze({ ok: true, plaintext: Buffer.from(plaintext) });
+      } catch { return refused(untrusted ? 'identity' : 'decrypt'); }
+    },
+    async distribution(name: string, device: number, groupId: string, message: string): Promise<boolean> {
+      const raw = strictBase64(message);
+      if (!raw || name === aci) return false;
+      try {
+        const skdm = SenderKeyDistributionMessage.deserialize(bytes(raw));
+        if (skdm.distributionId().toLowerCase() !== groupId) return false;
+        await processSenderKeyDistributionMessage(address(name, device), skdm, senderKeys);
+        return true;
+      } catch { return false; }
+    },
+    async groupOpen(name: string, device: number, content: string): Promise<OpenResult> {
+      const raw = strictBase64(content);
+      if (!raw || name === aci) return refused('decrypt');
+      try { return Object.freeze({ ok: true, plaintext: Buffer.from(await groupDecrypt(address(name, device), senderKeys, bytes(raw))) }); } catch { return refused('decrypt'); }
+    },
+    async ownDistribution(groupId: string): Promise<string | null> {
+      try { return Buffer.from((await SenderKeyDistributionMessage.create(local, groupId, senderKeys)).serialize()).toString('base64'); } catch { return null; }
+    },
+    async groupSeal(groupId: string, padded: Uint8Array): Promise<string | null> {
+      try { return Buffer.from((await groupEncrypt(local, groupId, senderKeys, bytes(padded))).serialize()).toString('base64'); } catch { return null; }
+    },
+    async registration(name: string, device: number): Promise<number | null> {
+      try {
+        if (name === aci) {
+          if (device === deviceId) return null;
+          const own = store.get('protocol', signalSessionsRecordId), raw = isRecord(own) && own.format === signalSessionsFormat && isRecord(own.sessions)
+            ? strictBase64(own.sessions[String(device)]) : null;
+          return raw ? SessionRecord.deserialize(bytes(raw)).remoteRegistrationId() : null;
+        }
+        return (await sessions.getSession(address(name, device)))?.remoteRegistrationId() ?? null;
+      } catch { return null; }
     },
   });
 }

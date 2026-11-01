@@ -378,13 +378,14 @@ async function linkProbe() {
   // checkbox, which cannot carry typed text, and the MSGR-13.2-DESKTOP New message picker's local contact filter, which
   // lives in the workspace (not rendered before linking) and is never sent anywhere, and the MSGR-13.3-DESKTOP on-device
   // search fields, also workspace-only, answered in the main process over the encrypted store, and the MSGR-13.4-DESKTOP
-  // Settings > Chat folders name fields, in a section that stays hidden while this computer is not linked.
+  // Settings > Chat folders name fields, in a section that stays hidden while this computer is not linked, and the
+  // MSGR-14.1-DESKTOP composer, workspace-only (a chat must be open).
   const inputs = JSON.parse(await run(`JSON.stringify({ link: document.querySelector('.link-layout')?.querySelectorAll('input, textarea, select, [contenteditable], form').length ?? -1,
     page: [...document.querySelectorAll('input, textarea, select, [contenteditable], form')].map((e) => e.id + ':' + (e.type ?? e.tagName)),
     foldersHidden: document.getElementById('folders')?.hidden === true })`, 'input scan'));
   check('link screen has no text input of any kind',
     inputs.link === 0 && inputs.foldersHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text', 'search-field:search', 'chat-search-field:search',
-      'diagnostics-opt-in:checkbox', 'folders-rename-name:text', 'folders-new-name:text']), inputs);
+      'composer-field:textarea', 'diagnostics-opt-in:checkbox', 'folders-rename-name:text', 'folders-new-name:text']), inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();

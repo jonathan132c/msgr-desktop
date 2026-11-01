@@ -19,9 +19,9 @@ import type { Namespace } from './device-store.js';
  * Tokens are NFKD-folded, mark-stripped, lowercased letter/digit runs. A query term matches a token exactly, or as its
  * prefix when the term has two or more code points; every term must match (AND). Results are newest first, at most
  * maxResults, each re-verified against the sealed message it names (a stale or crashed-write posting never surfaces).
- * Writers (all serialized): recordMessageHistory() is the typed production writer of history + index (named gap, as
- * chats.ts recordConversationActivity: no message is decrypted on desktop until MSGR-12.11, so nothing feeds it in
- * production yet; the later ingestion path calls this same writer), deleteMessage() (explicit delete: tombstone + postings
+ * Writers (all serialized): recordMessageHistory() is the typed production writer of history + index (fed by the
+ * account-state reducers, MSGR-12.11-DESKTOP, and by messages.ts, MSGR-14.1-DESKTOP: every text sent or received
+ * here, under <author aci>:<timestamp>), deleteMessage() (explicit delete: tombstone + postings
  * removed) and pruneExpired() (disappearing-message timer: tombstones every message whose expiresAt has passed). Timer
  * expiry needs no write to take effect: a message whose expiresAt is not after now() is excluded from every query and
  * transcript at once; pruneExpired() then removes its text and postings. Write order is segments, then index, then the
@@ -115,6 +115,8 @@ const parse = (text: string): Locator => { const [at, n, s, slot] = text.split('
 /** A term matches a token exactly, or as its prefix once the term has two or more code points (its shard holds them all). */
 const matches = (term: string, token: string) => token === term || (Array.from(term).length >= 2 && token.startsWith(term));
 const expired = (m: Stored, now: number) => m.expiresAt !== null && m.expiresAt <= now;
+/** A listed chat no message was recorded for yet: live and empty; revision 0 is below every derived one (they start at 1). */
+const emptyTranscript: Transcript = Object.freeze({ messages: Object.freeze([]), focus: -1, revision: '0' });
 
 /** missing -> []; off-schema -> throws (fail closed, never overwritten). */
 function readManifest(store: SearchStore): Conversation[] {
@@ -275,7 +277,9 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         if (!store || !isRef(ref)) return null;
         if (located === null || located.store !== store || located.generation !== generation || located.ref !== ref) {
           const manifest = readManifest(store), n = manifest.findIndex((c) => chatRef(c.id) === ref), c = manifest[n];
-          if (!c) return null;
+          // MSGR-14.1-DESKTOP: a chat with no history yet is an empty transcript (its first sent or received message then
+          // moves the revision), not an unknown one; whether the chat is listed at all is the boundary's decision.
+          if (!c) return emptyTranscript;
           located = { store, generation, ref, n, c };
         }
         const { n, c } = located, now = ports.now();

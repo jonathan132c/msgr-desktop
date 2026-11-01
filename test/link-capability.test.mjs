@@ -120,7 +120,10 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   for (const id of ['picker-filter', 'search-field', 'chat-search-field']) {
     assert.ok(html.indexOf(`id="${id}"`) < html.indexOf('<main class="link-page">'), `${id} is in the workspace, not the link page`);
   }
-  assert.doesNotMatch(html, /<textarea\b|<select\b|contenteditable|<form\b/i);
+  // MSGR-14.1-DESKTOP: the one textarea is the conversation composer, also workspace-only (a chat must be open).
+  assert.deepEqual([...html.matchAll(/<textarea\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]), ['composer-field']);
+  assert.ok(html.indexOf('id="composer-field"') < html.indexOf('<main class="link-page">'), 'the composer is in the workspace, not the link page');
+  assert.doesNotMatch(html, /<select\b|contenteditable|<form\b/i);
   const ui = await readFile(new URL('../src/renderer/link.js', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|keydown|keypress|'input'|prompt\(/);
   assert.deepEqual([...ui.matchAll(/invoke\('([^']+)', (\{\})\)/g)].map((m) => [m[1], m[2]]), [['link.status', '{}'], ['link.newCode', '{}']]);

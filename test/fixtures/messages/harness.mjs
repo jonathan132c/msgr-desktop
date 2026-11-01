@@ -1,0 +1,171 @@
+// TEST BUILD ONLY (MSGR-14.1-DESKTOP): the message path composed exactly as main.ts composeMessages() composes it, over the
+// account-state sync harness (fixtures/account-sync/harness.mjs: real encrypted store linked by the production link flow,
+// the retained MSGR-7.4-IOS snapshot applied over the production initial-sync path, real libsignal phone, the real outbox /
+// delivery session, initial sync, account sync, chat list and search writers). PRODUCTION parts added here: messages.ts,
+// messages-boundary.ts, sync-ports messagePeers (link-native peerSessions, real libsignal) and httpsKeyBundle, all through
+// the production dispatcher. FAKES: only the network edge (fixtures/sync/harness.mjs `route`: GET /v1/keys/<peer>/<device>
+// answers each registered peer device's bundle, PUT /v1/messages/<peer> answers as msgr-server's storeBatch does: 409
+// {missingDevices, extraDevices} unless it addresses every live device of that account, then 410 {staleDevices}, else 200;
+// PUT /v1/groups/<id>/messages as msgr-server storeGroupBatch does over the `rosters` it holds: every device of every
+// active member, this account's own included, the sending device optional, 409/410 as lists of {aci, deviceId}),
+// the clock, and the other accounts' devices (fixtures/messages/peers.mjs, real libsignal). Every wait is on a production
+// settled() signal, bounded and named.
+import { chatsBoundary } from '../../../dist/main/chats-boundary.js';
+import { createMessages } from '../../../dist/main/messages.js';
+import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
+import { searchBoundary } from '../../../dist/main/search-boundary.js';
+import { dispatchCapability } from '../../../dist/main/security.js';
+import { httpsKeyBundle, messagePeers } from '../../../dist/main/sync-ports.js';
+import { readApplied } from '../../../dist/main/sync.js';
+import { chunkSnapshot, vector } from '../sync/phone.mjs';
+import { pairedHarness, unpairedHarness } from '../account-sync/harness.mjs';
+import { alice, bob } from '../account-sync/phone.mjs';
+import { entrypoint } from '../unlink/harness.mjs';
+import { messageFrame, peerDevice } from './peers.mjs';
+
+export { alice, bob, entrypoint };
+export const groupId = '44444444-4444-4444-8444-444444444444', cara = '33333333-3333-4333-8333-333333333333';
+/** Plaintext markers the scenarios send and receive: none may reach the relay, a frame, an ack or the disk in the clear. */
+export const markers = Object.freeze(['quartz-lantern-outbound', 'quartz-lantern-inbound', 'quartz-lantern-group', 'quartz-lantern-draft', 'quartz-lantern-to-group']);
+const json = (status, value) => ({ status, body: new Uint8Array(Buffer.from(JSON.stringify(value))) });
+const error = (code) => ({ code, message: code, requestId: 'req-1' });
+
+/** Linked, snapshot applied, a session both ways with the phone; Alice (2 devices) and Bob (1) are other accounts. */
+export async function messagesHarness({ paired = true, aliceDevices = 2 } = {}) {
+  const h = paired ? await pairedHarness() : await unpairedHarness();
+  // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone
+  // re-sends the same state, newer, naming THIS account as the admin member (as a real phone of this account does), through
+  // the production initial-sync path (keyed merge: the group record is replaced), so a group send has a roster to address.
+  if (readApplied(h.store())) {
+    const state = JSON.parse(vector.snapshot);
+    for (const g of state.groups) for (const m of g.members) if (m.aci === vector.ownAci) m.aci = h.ctx.aci;
+    await h.deliver(await h.frames(chunkSnapshot(Buffer.from(JSON.stringify(state), 'utf8'), { timestamp: vector.timestamp + 1 })));
+    if (!readApplied(h.store()).groups.some((g) => g.members.some((m) => m.aci === h.ctx.aci))) throw new Error('fixture: own membership not applied');
+  }
+  const aliceIdentity = peerDevice({ aci: alice }).identity, bobIdentity = peerDevice({ aci: bob }).identity;
+  const accounts = new Map([[alice, Array.from({ length: aliceDevices }, (_, i) => peerDevice({ aci: alice, deviceId: i + 1, identity: aliceIdentity }))],
+    [bob, [peerDevice({ aci: bob, deviceId: 1, identity: bobIdentity })]]]);
+  // The server's roster of the synced group (its snapshot: this account + Bob); a scenario edits it to differ from the snapshot.
+  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob]]]) });
+}
+
+function compose(h, state) {
+  const { accounts, rosters } = state;
+  /** msgr-server storeGroupBatch: every device of every active member (this account's own included), the sending device optional. */
+  const groupAnswer = (members, body) => {
+    const addressed = JSON.parse(body).messages, key = (aci, d) => `${aci}.${d}`, live = new Map();
+    for (const aci of members) for (const d of aci === h.ctx.aci ? h.live : accounts.get(aci) ?? []) live.set(key(aci, d.deviceId), d);
+    const sending = key(h.ctx.aci, h.ctx.deviceId), sent = new Set(addressed.map((m) => key(m.destinationAci, m.destinationDeviceId)));
+    const address = (k) => { const [aci, d] = k.split('.'); return { aci, deviceId: Number(d) }; };
+    const missingDevices = [...live.keys()].filter((k) => !sent.has(k)).map(address);
+    const extraDevices = [...sent].filter((k) => !live.has(k) && k !== sending).map(address);
+    const staleDevices = addressed.filter((m) => live.get(key(m.destinationAci, m.destinationDeviceId))?.registrationId !== m.destinationRegistrationId)
+      .map((m) => ({ aci: m.destinationAci, deviceId: m.destinationDeviceId }));
+    return missingDevices.length || extraDevices.length ? json(409, { error: error('MISMATCHED_DEVICES'), missingDevices, extraDevices })
+      : staleDevices.length ? json(410, { error: error('STALE_DEVICES'), staleDevices }) : json(200, {});
+  };
+  h.hooks.route = (method, path, body) => {
+    for (const [gid, members] of rosters) if (method === 'PUT' && path === `/v1/groups/${gid}/messages`) return groupAnswer(members, body);
+    for (const [aci, devices] of accounts) {
+      const keyed = devices.find((d) => method === 'GET' && path === `/v1/keys/${aci}/${d.deviceId}`);
+      if (keyed) return json(200, keyed.bundleBody());
+      if (method !== 'PUT' || path !== `/v1/messages/${aci}`) continue;
+      const addressed = JSON.parse(body).messages, ids = addressed.map((m) => m.destinationDeviceId), expected = devices.map((d) => d.deviceId);
+      const missingDevices = expected.filter((d) => !ids.includes(d)), extraDevices = ids.filter((d) => !expected.includes(d));
+      const staleDevices = addressed.filter((m) => devices.find((d) => d.deviceId === m.destinationDeviceId)?.registrationId !== m.destinationRegistrationId).map((m) => m.destinationDeviceId);
+      return missingDevices.length || extraDevices.length ? json(409, { error: error('MISMATCHED_DEVICES'), missingDevices, extraDevices })
+        : staleDevices.length ? json(410, { error: error('STALE_DEVICES'), staleDevices }) : json(200, {});
+    }
+    return null;
+  };
+  // The decrypt spy proves WHEN decryption was attempted; everything else is the production peer session layer.
+  const decrypts = [];
+  const peers = (ready) => {
+    const p = messagePeers(ready);
+    return p && Object.freeze({ ...p, open: (aci, d, c) => { decrypts.push({ aci, d }); return p.open(aci, d, c); },
+      groupOpen: (aci, d, c) => { decrypts.push({ aci, d, group: true }); return p.groupOpen(aci, d, c); } });
+  };
+  const messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle: httpsKeyBundle(h.http),
+    enqueue: (input) => h.session.enqueue(input), received: () => h.mailbox.history().received, now: () => h.clock.now,
+    history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work) });
+  h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
+  h.hooks.connected.push(() => { void messages.resume(); }); h.hooks.drafts = () => messages.draftPort(); h.hooks.settled.push(() => messages.settled());
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now),
+    ...messagesBoundary(() => messages) });
+  const responses = [];
+  const call = async (channel, payload = {}, senderUrl = entrypoint) => {
+    const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
+    responses.push(JSON.stringify(answer));
+    return answer;
+  };
+  const me = () => ({ aci: h.ctx.aci, deviceId: h.ctx.deviceId });
+  /** Every PUT /v1/messages/<aci> this computer sent, with the server's answer status. */
+  const putsTo = (path) => {
+    const all = h.requests.filter((r) => r.method === 'PUT');
+    return all.map((r, i) => ({ r, status: h.answers[i] })).filter((x) => x.r.path === path).map((x) => ({ status: x.status, body: JSON.parse(x.r.body) }));
+  };
+  const puts = (aci) => putsTo(`/v1/messages/${aci}`);
+  /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
+  const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
+  const f = {
+    h, messages, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts,
+    device: (aci, n = 1) => accounts.get(aci)[n - 1],
+    /** Every settled() signal, repeated until nothing more was started (answers can start a corrected re-send). */
+    async settled(name = 'messages settled') { for (let i = 0; i < 4; i++) await h.settled(`${name} (${i + 1})`); },
+    /** The row ref the chat list gives the renderer for `title`. */
+    async ref(title) {
+      const s = await call('chats.status');
+      for (let index = 0; index < s.rows; index++) { const row = await call('chats.list', { index }); if (row.title === title) return row.ref; }
+      throw new Error(`no listed chat ${title}`);
+    },
+    /** `device` reads every 200-answered item addressed to it it has not read yet, each once (the ratchet moves). */
+    async reads(device) {
+      const docs = [], key = `${device.aci}.${device.deviceId}`, done = state.reads.get(key) ?? 0, accepted = puts(device.aci).filter((p) => p.status === 200);
+      for (const p of accepted.slice(done)) for (const m of p.body.messages) {
+        if (m.destinationDeviceId === device.deviceId && m.destinationRegistrationId === device.registrationId) docs.push({ type: m.type, text: await device.open(me(), m.content) });
+      }
+      state.reads.set(key, accepted.length);
+      return docs;
+    },
+    /**
+     * `device` (a member) first processes every sender-key hand-off this computer sent it 1:1, then groupDecrypt-s each
+     * 200-answered group copy addressed to it (aci, device id AND registration id) it has not read yet: the unpadded texts.
+     */
+    async groupReads(device, gid = groupId) {
+      const handoffs = [];
+      for (const d of await f.reads(device)) {
+        const doc = JSON.parse(d.text);
+        if (doc.kind === 'senderKeyDistribution' && doc.groupId === gid) { handoffs.push(d.type); await device.processDistribution(me(), doc.distributionMessage); }
+      }
+      const texts = [], key = `group:${gid}:${device.aci}.${device.deviceId}`, done = state.reads.get(key) ?? 0, accepted = groupPuts(gid).filter((p) => p.status === 200);
+      for (const p of accepted.slice(done)) for (const m of p.body.messages) {
+        if (m.destinationAci === device.aci && m.destinationDeviceId === device.deviceId && m.destinationRegistrationId === device.registrationId) texts.push(await device.groupOpen(me(), m.content));
+      }
+      state.reads.set(key, accepted.length);
+      return { handoffs, texts };
+    },
+    /** `device` installs a session to this computer from its published prekeys (a first message is then a PreKeySignalMessage). */
+    async pairWith(device) { const upload = state.upload ??= await h.publishPrekeys(); await device.installFromUpload(me(), upload, h.ctx.registrationId); },
+    /** One 1:1 envelope frame from `device` carrying `doc`. */
+    async frame(device, doc, { sourceAci = device.aci, sourceDeviceId = device.deviceId, timestamp = h.clock.now } = {}) {
+      const sealed = await device.seal(me(), doc);
+      return messageFrame({ type: sealed.type, sourceAci, sourceDeviceId, timestamp, content: sealed.content });
+    },
+    /** Pushes frames, then waits for persistence, ack and every consumer. */
+    async deliver(frames) { await h.deliver(frames); await f.settled(`delivered ${frames.length} frame(s)`); },
+    /** The on-device transcript of the chat titled `title` (production search.ts over the real store). */
+    async transcript(title) { const o = await call('messages.open', { chatRef: await f.ref(title), messageRef: '' });
+      const rows = []; for (let index = 0; index < o.count; index++) rows.push(await call('messages.list', { index })); return rows; },
+    /** Quit and relaunch over the same store: a fresh mailbox, session, coordinators and message path; the peers keep their state. */
+    async relaunch() { messages.stop(); const next = await h.relaunch(); const g = compose(next, { ...state, reads: state.reads }); await g.messages.start(); await g.settled('relaunched'); return g; },
+    cleanup: () => { messages.stop(); return h.cleanup(); },
+  };
+  return f;
+}
+
+/** A started message path over the harness (the inbox replayed), ready for the scenarios. */
+export async function messagesFixture(options) {
+  const f = await messagesHarness(options);
+  await f.messages.start(); await f.settled('started');
+  return f;
+}

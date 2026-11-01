@@ -1,0 +1,103 @@
+# Blackboard contract record for MSGR-14.1-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/messages-capability.test.mjs pins the
+# schema and test/message-contract.test.mjs pins the exposes entry to the production codec
+# (src/main/account-sync-codec.ts draftStateWire / draftStateEnums / draftStateOptional / draftStateNullable) and the
+# consumed text facts to src/main/messages-codec.ts.
+key: MSGR-14.1-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). A chat crosses only as
+# the chat list's opaque 32-hex row ref, re-derived in the main process against the chats listed now.
+#   messages.send {ref, text} -> {sent, state (queued | waiting | unsupported | unavailable), messageRef}: an unknown ref or
+#     an empty / over-4096-character text refuses the whole call; a group chat this account is not an active member of
+#     (or whose conversation is blocked) is `unsupported`; a member group's text leaves as one sender-key group batch.
+#   drafts.get {ref} -> {found, text}; drafts.set {ref, text} -> {saved}: the chat's draft; an unknown ref or an over-65536-
+#     character text refuses the whole call.
+# No aci, number, hash, conversation id, message id or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - messages.send
+    - drafts.get
+    - drafts.set
+  registrationApi: false
+  recoveryKeyApi: false
+
+# PROPOSED producer fact (desktop is the first producer and consumer). The published msgr-linked-account-state-v1
+# inventory (MSGR-7.5-IOS, consumed unchanged by MSGR-12.11-DESKTOP) never syncs drafts, so a draft travels as its own
+# closed v1 content document on the same own-device channel, kept apart exactly like msgr-linked-request-accept-v1
+# (MSGR-13.6-DESKTOP): canonical JSON, 160-byte zero padding, own-device Signal ciphertext inside an own-aci sync envelope,
+# applied only after the sync.ts authorize-before-decrypt checks. Ordering: last-writer-wins per chat identity
+# (profile/account-state key draft:<scope>:<target>, timestamp then UTF-8 value), text '' = cleared. Until an iOS ticket
+# transcribes this kind a phone refuses it as an unknown kind (ignored), so it converges this account's other linked
+# computers only; a live phone showing a desktop draft is a deferred cross-device observation, not established here.
+exposes:
+- name: msgr-linked-draft-v1
+  type: mock
+  spec:
+    owner: src/main/account-sync-codec.ts
+    channel: own-device sync envelope (msgr-linked-account-state-v1 transport, MSGR-12.11-DESKTOP account-sync.ts)
+    producerPaths: compose.js drafts.set -> messages.ts saveDraft() -> account-sync.ts emit()
+    consumerPaths: sync.ts -> account-sync.ts apply() -> account-sync-reducers.ts draftSync -> outbox.ts saveDraft
+    rendererCapability: drafts.set
+    fields:
+    - v
+    - draftSync.kind
+    - draftSync.timestamp
+    - draftSync.scope
+    - draftSync.target
+    - draftSync.text
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      draftSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - draftSync
+      draftSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      draftSync.scope:
+        name: scope
+        nullable: false
+        optional: false
+        enum:
+        - direct
+        - group
+        - noteToSelf
+      draftSync.target:
+        name: target
+        nullable: false
+        optional: false
+      draftSync.text:
+        name: text
+        nullable: false
+        optional: false
+
+# Transcribed, not proposed: the peer wire this ticket produces and consumes is msgr-ios docs/content-schema.md (MSGR-4.6-IOS
+# text, MSGR-5.3-IOS expireTimerSeconds, MSGR-6.3-IOS group sender keys, MSGR-7.3-IOS sentSync), carried by the
+# MSGR-12.12-DESKTOP delivery wire (PUT /v1/messages/:aci, pushed envelopes), msgr-server's MSGR-6.1-SERVER group route
+# (PUT /v1/groups/:id/messages, src/groups/routes.ts) and GET /v1/keys/:aci/:deviceId bundles.
+consumes:
+  text: 'v1 text {v, kind, timestamp, body[, expireTimerSeconds]} written canonical and padded to 160; read with the producer reading rules (unknown fields ignored); envelope type prekey / ciphertext from the CiphertextMessage type; timestamp = the PUT batch timestamp = the message identity'
+  senderKeyDistribution: 'v1 {v, kind, groupId, distributionMessage}, always 1:1, both ways: a member''s is stored; this device''s own is sent 1:1 to every member device that does not hold it yet, before its first group message and again to a device a 410 named; group envelopes (ciphertext tagged groupId) are groupDecrypt-ed with the stored sender key'
+  groupSend: 'MSGR-6.1-SERVER PUT /v1/groups/:id/messages {timestamp, messages: [{destinationAci, destinationDeviceId, destinationRegistrationId, type, content}]}: the padded text groupEncrypt-ed ONCE (MSGR-6.3-IOS, distribution id = the group id), one item of type ciphertext per device of every active member (this account''s other devices included, this device omitted); 200 sent, 409 {missingDevices, extraDevices} / 410 {staleDevices} as {aci, deviceId} lists correct the persisted roster and device sets, 403 / 400 park as refused, 404 as unknown-recipient'
+  sentSync: 'the published MSGR-7.3-IOS own copy of every text sent here, emitted through account-sync.ts (sentSync text), so a phone shows what this computer sent'
+
+localState:
+  peerSessions: 'protocol/peer-sessions msgr-peer-sessions/1, protocol/peer-identities msgr-peer-identities/1 (identity pinned on first sight, a later different key refused as identity), protocol/sender-keys msgr-sender-keys/1; libsignal record bytes only, inside the encrypted store'
+  messages: 'profile/messages msgr-messages/1: the per-account device sets (corrected only from 409/410 answers to message- entries, 1:1 or group), texts not yet sealed (1:1 or group, re-sent on reconnect), the bounded processed-guid window, the inbox replay cursor, the server-corrected group rosters and which member devices hold this device''s sender key'
+  history: 'sent and received texts land in search.ts msgr-message-history/1 under <author aci>:<timestamp>, so redelivery, replay and a resent entry render once; chat activity (unread + 1 per received text) in chats.ts msgr-chat-activity/1'
+  drafts: 'outbox.ts msgr-drafts/1 per chat (session namespace), surviving restart; cleared by a send'
+  authorization: 'received envelopes are refused BEFORE decryption from this account own aci, a blocked peer, or a sender with no direct conversation, pending request or synced-group membership; a group envelope only from a member of that synced, unblocked group'
+  noLog: 'message text is content: nothing in messages.ts, messages-codec.ts, messages-boundary.ts or compose.js logs'
+
+prerequisites:
+  groupSend: 'built over MSGR-6.1-SERVER PUT /v1/groups/:id/messages (group outbox entries, outbox.ts `group`); remaining named gaps: no group sentSync exists in the published MSGR-7.3-IOS inventory, and no own-device kind hands this device''s sender key to the account''s other devices, so the phone receives the copy the server requires but cannot open it; sender-key rotation when a member leaves belongs to the group-management ticket'
+  phoneTranscription: 'an iOS ticket must transcribe msgr-linked-draft-v1 so a phone and this computer converge drafts; until then the phone ignores the kind'
+  latency: 'online delivery is measured against the PROPOSED 1 s target over a controlled loopback network only (test/fixtures/messages/retained); real-network latency stays an incomplete observation'
+  safetyNumbers: 'verifying or re-trusting a changed peer identity is the safety-number ticket; this one only refuses it'

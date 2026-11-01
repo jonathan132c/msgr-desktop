@@ -47,6 +47,9 @@
   --ws-row-slot-inset: 6px;
   --ws-column-control: 40px;             /* reference window close (40 px, radius 13) */
   --ws-column-control-radius: 13px;
+  --ws-composer-line: 22px;              /* MSGR-14.1: one composer line; 22 + 2 x 13 = the reference 48 px field */
+  --ws-composer-pad: 13px;
+  --ws-composer-max: 144px;              /* MSGR-14.1: the field grows to three control heights, then scrolls (no reference artboard) */
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -276,6 +279,15 @@ body[data-view="workspace"] #sync-list { display: none; }
 .composer .button-icon { width: var(--size-control-lg); }
 .composer-field { flex: 1; min-width: 0; height: var(--size-control-lg); padding: 0 var(--space-4); box-sizing: border-box;
   border-radius: var(--radius-3); background: var(--color-surface); color: var(--color-muted); display: flex; align-items: center; }
+/* MSGR-14.1-DESKTOP: the real composer field (Desktop.dc.html: 48 px, 16 px radius, 0 16px, surface; the placeholder in the
+   muted ink). It is multi-line: one line fills the 48 px exactly, compose.js grows it with its content up to
+   --ws-composer-max, then it scrolls; the buttons stay on its bottom line. */
+.composer:has(textarea.composer-field) { align-items: flex-end; }
+textarea.composer-field { display: block; min-height: var(--size-control-lg); max-height: var(--ws-composer-max); margin: 0;
+  padding: var(--ws-composer-pad) var(--space-4); border: 0; outline: 0; resize: none; overflow-y: auto; color: var(--color-text);
+  font: inherit; line-height: var(--ws-composer-line); }
+textarea.composer-field::placeholder { color: var(--color-muted); opacity: 1; }
+textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }
 button:disabled { cursor: default; }
 
 /* MSGR-13.8-DESKTOP multi-chat, as design/exports/DesktopMultiChat.dc.html: the Multi toggle beside New message (accent

@@ -47,6 +47,9 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   // MSGR-12.11-DESKTOP controlled failures: `network.down` makes every HTTPS request fail as an unreachable relay would
   // (nothing is recorded: the request never reached the server); `faults.put(ns, id)` true makes that store write reject.
   const network = { down: false }, faults = { put: null };
+  // MSGR-14.1-DESKTOP: further composition on the same edges (fixtures/messages/harness.mjs): `route` answers requests for
+  // other accounts (peer bundles, PUT /v1/messages/<peer aci>) before the 404; the delivery hooks fan out like main.ts's.
+  const hooks = { route: null, received: [], answered: [], connected: [], drafts: null, settled: [] };
   const json = (status, value) => ({ status, body: bytes(JSON.stringify(value)) });
   const error = (code) => ({ code, message: code, requestId: 'req-1' });
   const http = async (method, path, auth, body) => {
@@ -65,14 +68,17 @@ export async function syncHarness({ device = null, store: reopened = null, phone
       answers.push(answer.status);
       return answer;
     }
+    const routed = hooks.route?.(method, path, body) ?? null;
+    if (routed) { if (method === 'PUT') answers.push(routed.status); return routed; }
     return { status: 404, body: bytes('{"error":{"code":"NOT_FOUND"}}') };
   };
   const mailbox = createMailbox(() => store);
   let sync = null, accountSync = null;
   // MSGR-12.11-DESKTOP (`account`): main.ts's fan-out, verbatim: every answer reaches both coordinators.
   const session = createDeliverySession({ context, mailbox, send: httpsSendMessages(http), update: () => {},
-    received: (envelope) => sync.received(envelope), answered: (entry, answer) => { sync.answered(entry, answer); accountSync?.answered(entry, answer); },
-    connected: () => { void accountSync?.resume(); } });
+    received: (envelope) => { sync.received(envelope); for (const f of hooks.received) f(envelope); },
+    answered: (entry, answer) => { sync.answered(entry, answer); accountSync?.answered(entry, answer); for (const f of hooks.answered) f(entry, answer); },
+    connected: () => { void accountSync?.resume(); for (const f of hooks.connected) f(); } });
   // The open() spy proves WHEN decryption was attempted; everything else is the production session layer.
   const sessions = (ready) => {
     const s = syncSessions(ready);
@@ -96,13 +102,15 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   if (account) {
     accountSync = createAccountSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
       enqueue: (input) => session.enqueue(input), now: () => clock.now, history: () => search, activity: () => chats,
-      exclusive: (work) => sync.exclusive(work) });
+      drafts: () => hooks.drafts?.() ?? null, exclusive: (work) => sync.exclusive(work) });
   }
   const connect = () => session.attach({ send: (text) => { acks.push(text); return true; } });
   let sink = connect();
   const settled = async (name = 'delivery + sync settled') => {
     await within(session.settled(), name); await within(sync.settled(), name);
+    for (const s of hooks.settled) await within(s(), name);
     if (accountSync) { await within(accountSync.settled(), name); await within(search.settled(), name); await within(chats.settled(), name); }
+    for (const s of hooks.settled) await within(s(), name);
     await within(session.settled(), name);
   };
   const reads = new Map();
@@ -114,6 +122,8 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     const docs = [], done = reads.get(peer) ?? 0, bodies = h.accepted();
     for (const body of bodies.slice(done)) {
       for (const m of body.messages) {
+        // MSGR-14.1-DESKTOP: a group batch item (it names its own destinationAci) is a sender-key copy, not an own-device session message.
+        if (m.destinationAci !== undefined) continue;
         if (m.destinationDeviceId === peer.deviceId && m.destinationRegistrationId === peer.registrationId) docs.push(await peer.open(ctx.deviceId, m.content));
       }
     }
@@ -121,7 +131,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     return docs;
   };
   const h = {
-    linked, ctx, phone: thePhone, session, mailbox, sync, account: accountSync, search, chats, requests, acks, timers, opens, answers, puts, clock, settled, store: () => store,
+    linked, ctx, phone: thePhone, session, mailbox, sync, account: accountSync, search, chats, requests, acks, timers, opens, answers, puts, clock, settled, store: () => store, hooks, http, context,
     /** The server's live own devices besides this computer (mutable: a test links or relinks a device mid-run). */
     live, ownDevice,
     /** The PUT /v1/messages bodies this computer sent, parsed. */

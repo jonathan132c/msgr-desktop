@@ -12,6 +12,7 @@
  *   - PUT /v1/messages/:aci (MSGR-1.6-SERVER, src/messages/routes.ts): body {timestamp, messages: [{destinationDeviceId,
  *     destinationRegistrationId, type, content}]}, answered 200 {} / 409 {error, missingDevices, extraDevices} / 410
  *     {error, staleDevices}.
+ *   - PUT /v1/groups/:id/messages (MSGR-6.1-SERVER, src/groups/routes.ts; MSGR-14.1-DESKTOP group send): below.
  * Content stays opaque ciphertext (base64); nothing here decrypts, logs or echoes a value.
  */
 export const protocolVersion = 1;
@@ -139,9 +140,38 @@ export function encodeSendBody(timestamp: number, messages: readonly OutgoingMes
     destinationRegistrationId: m.destinationRegistrationId, type: m.type, content: m.content })) });
 }
 
-/** What one PUT /v1/messages/:aci answered, as the outbox acts on it. */
-export type SendAnswer = Readonly<{ kind: 'sent' } | { kind: 'mismatched-devices'; missingDevices: number[]; extraDevices: number[] }
-  | { kind: 'stale-devices'; staleDevices: number[] } | { kind: 'unknown-recipient' } | { kind: 'refused' }
+/**
+ * MSGR-14.1-DESKTOP group send, transcribed from msgr-server src/groups/routes.ts (MSGR-6.1-SERVER): PUT
+ * /v1/groups/:id/messages {timestamp, messages: [{destinationAci, destinationDeviceId, destinationRegistrationId, type,
+ * content}]} answered 200 {} / 409 {error, missingDevices, extraDevices} / 410 {error, staleDevices}, each list of {aci,
+ * deviceId}; 403 (may not send) / 404 (no such group). One (destinationAci, destinationDeviceId) at most once.
+ */
+export const groupsPath = '/v1/groups';
+export const groupOutgoingFields = Object.freeze(['destinationAci', ...outgoingFields] as const);
+/** This client's own bound on one group batch (the server's is MAX_GROUP_MEMBERS * MAX_DEVICES under a 17 MiB body). */
+export const maxGroupMessages = 1000;
+export type GroupOutgoingMessage = OutgoingMessage & Readonly<{ destinationAci: string }>;
+export type DeviceAddress = Readonly<{ aci: string; deviceId: number }>;
+export function validGroupOutgoing(m: unknown): m is GroupOutgoingMessage {
+  if (!isObject(m) || !exactKeys(m, groupOutgoingFields) || !isGuid(m.destinationAci) || m.destinationAci !== m.destinationAci.toLowerCase()) return false;
+  return validOutgoing(Object.fromEntries(outgoingFields.map((k) => [k, m[k]])));
+}
+const addressKey = (m: { destinationAci: string; destinationDeviceId: number }) => `${m.destinationAci}.${m.destinationDeviceId}`;
+/** True when `messages` is a well-formed group batch: 1..maxGroupMessages items, each address once. */
+export const validGroupBatch = (messages: readonly unknown[]): messages is readonly GroupOutgoingMessage[] => messages.length > 0
+  && messages.length <= maxGroupMessages && messages.every(validGroupOutgoing)
+  && new Set((messages as readonly GroupOutgoingMessage[]).map(addressKey)).size === messages.length;
+/** The exact PUT /v1/groups/:id/messages body; refuses an empty, oversized or malformed batch or a repeated address. */
+export function encodeGroupSendBody(timestamp: number, messages: readonly unknown[]): string {
+  if (!safeTime(timestamp) || !validGroupBatch(messages)) throw new Error('send refused');
+  return JSON.stringify({ timestamp, messages: messages.map((m) => ({ destinationAci: m.destinationAci, destinationDeviceId: m.destinationDeviceId,
+    destinationRegistrationId: m.destinationRegistrationId, type: m.type, content: m.content })) });
+}
+
+/** What one PUT /v1/messages/:aci (or PUT /v1/groups/:id/messages: the `*Addresses` lists, device lists empty) answered. */
+export type SendAnswer = Readonly<{ kind: 'sent' } | { kind: 'mismatched-devices'; missingDevices: number[]; extraDevices: number[];
+    missingAddresses?: readonly DeviceAddress[]; extraAddresses?: readonly DeviceAddress[] }
+  | { kind: 'stale-devices'; staleDevices: number[]; staleAddresses?: readonly DeviceAddress[] } | { kind: 'unknown-recipient' } | { kind: 'refused' }
   | { kind: 'incompatible'; advice: CompatAdvice } | { kind: 'retry' }>;
 const deviceList = (v: unknown): v is number[] => Array.isArray(v) && v.length <= 256 && v.every((d) => typeof d === 'number' && Number.isInteger(d));
 /**
@@ -162,6 +192,30 @@ export function decodeSendAnswer(status: number, body: Uint8Array | string): Sen
   }
   if (status === 410 && isObject(value) && exactKeys(value, ['error', 'staleDevices']) && deviceList(value.staleDevices)) {
     return Object.freeze({ kind: 'stale-devices', staleDevices: [...value.staleDevices] });
+  }
+  return Object.freeze({ kind: 'retry' });
+}
+const addressList = (v: unknown): v is DeviceAddress[] => Array.isArray(v) && v.length <= maxGroupMessages * 4 && v.every((a) => isObject(a)
+  && exactKeys(a, ['aci', 'deviceId']) && isGuid(a.aci) && typeof a.deviceId === 'number' && Number.isInteger(a.deviceId));
+const addresses = (list: DeviceAddress[]) => Object.freeze(list.map((a) => Object.freeze({ aci: a.aci.toLowerCase(), deviceId: a.deviceId })));
+/**
+ * Maps the group route's answer like decodeSendAnswer: 200 sent; 409/410 with their exact {aci, deviceId} lists; 404 (no
+ * such group) unknown recipient; 400 and 403 (may not send to this group) refused; the exact 426 incompatible; else retry.
+ */
+export function decodeGroupSendAnswer(status: number, body: Uint8Array | string): SendAnswer {
+  if (status === 200) return Object.freeze({ kind: 'sent' });
+  const advice = decodeCompatRefusal(status, body);
+  if (advice) return Object.freeze({ kind: 'incompatible', advice });
+  if (status === 404) return Object.freeze({ kind: 'unknown-recipient' });
+  if (status === 400 || status === 403) return Object.freeze({ kind: 'refused' });
+  const value = parseJson(body);
+  if (status === 409 && isObject(value) && exactKeys(value, ['error', 'missingDevices', 'extraDevices'])
+    && addressList(value.missingDevices) && addressList(value.extraDevices)) {
+    return Object.freeze({ kind: 'mismatched-devices', missingDevices: [], extraDevices: [], missingAddresses: addresses(value.missingDevices),
+      extraAddresses: addresses(value.extraDevices) });
+  }
+  if (status === 410 && isObject(value) && exactKeys(value, ['error', 'staleDevices']) && addressList(value.staleDevices)) {
+    return Object.freeze({ kind: 'stale-devices', staleDevices: [], staleAddresses: addresses(value.staleDevices) });
   }
   return Object.freeze({ kind: 'retry' });
 }

@@ -1,5 +1,5 @@
 import { canonicalJson } from './sync-codec.js';
-import { familyOf, type Folder, type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
+import { familyOf, type DraftScope, type Folder, type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
 import type { MessageSearch } from './search.js';
 import type { Chats } from './chats.js';
 import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
@@ -33,12 +33,18 @@ export type Version = readonly [timestamp: number, value: string];
 export type AccountState = Readonly<{ format: typeof accountStateFormat; versions: Readonly<Record<string, Version>> }>;
 export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage'>;
 export type ActivityPort = Pick<Chats, 'recordConversationActivity'>;
+/** MSGR-14.1-DESKTOP: where a draftSync lands: the listed chat it names (chats.ts members(), local starts included) and outbox.ts drafts. */
+export interface DraftPort {
+  conversationFor(scope: DraftScope, target: string): string | null;
+  saveDraft(conversationId: string, text: string, updatedAt: number): Promise<void>;
+}
 export interface ReducerPorts {
   store: SyncStore;
   /** This account's aci: the author of every sent copy and edit. */
   ownAci: string;
   history: HistoryPort | null;
   activity: ActivityPort | null;
+  drafts?: DraftPort | null;
 }
 /** What one reducer decides: keys to set or drop, plus the idempotent store write it implies (run before the record lands). */
 export type Change = Readonly<{ set: Readonly<Record<string, Version>>; drop: readonly string[]; effect: ((ports: ReducerPorts) => Promise<void>) | null }>;
@@ -154,7 +160,15 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
   // effect. The chat list reads the key itself too (chats.ts), so a later snapshot still saying pending cannot revive it.
   acceptSync: (state, e) => (e.kind !== 'acceptSync' || state.versions[acceptKey(e.peerAci)] ? null
     : { set: { [acceptKey(e.peerAci)]: [e.timestamp, '1'] }, drop: [], effect: conversationField(e.peerAci, 'requestState', 'accepted') }),
+  // MSGR-14.1-DESKTOP: a chat's draft is last-writer-wins per chat identity (draft:<scope>:<target>); the winning text lands in
+  // the msgr-drafts/1 record of the chat it names, when this computer lists one (else it is only recorded, inventing nothing).
+  draftSync: (state, e) => (e.kind !== 'draftSync' ? null : lww(state, draftKey(e.scope, e.target), [e.timestamp, e.text], async (ports) => {
+    const id = ports.drafts?.conversationFor(e.scope, e.target) ?? null;
+    if (id !== null) await ports.drafts?.saveDraft(id, e.text, e.timestamp);
+  })),
 });
+/** MSGR-14.1-DESKTOP: the account-state key of one chat's draft. */
+export const draftKey = (scope: DraftScope, target: string) => `draft:${scope}:${target}`;
 
 const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:');
 /** Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op. */

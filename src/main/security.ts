@@ -72,7 +72,10 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * row ref, title, kind and whether Accept applies) and the one write, Accept by that ref, which the main process re-derives
  * against the requests listed now and refuses whole on a malformed ref or a group request. Accept applies locally and leaves
  * only as one sealed acceptSync to this account's other devices; nothing is sent to the requester, and none of the three
- * carries an aci, number, hash, conversation id or key.
+ * carries an aci, number, hash, conversation id or key. messages.send, drafts.get and drafts.set (MSGR-14.1-DESKTOP) are
+ * served by messages-boundary.ts: the composer's send (an opaque row ref and the text in; a state and the opaque message ref
+ * out) and the chat's draft read/write by the same row ref, each re-derived against the chats listed now and refused whole
+ * on any doubt; the text leaves the main process only as libsignal ciphertext, and none carries an aci, conversation id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -138,6 +141,12 @@ export const capabilities = Object.freeze({
   'chats.request': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', acceptable: 'boolean' }) as FieldSpec }),
   'chats.accept': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
+  'messages.send': Object.freeze({ request: Object.freeze({ ref: 'string', text: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec }),
+  'drafts.get': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', text: 'string' }) as FieldSpec }),
+  'drafts.set': Object.freeze({ request: Object.freeze({ ref: 'string', text: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -187,6 +196,9 @@ export interface CapabilityContract {
   'chats.request': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; title: string; kind: string;
     acceptable: boolean } };
   'chats.accept': { request: { ref: string }; response: FolderDone };
+  'messages.send': { request: { ref: string; text: string }; response: { schemaVersion: number; sent: boolean; state: string; messageRef: string } };
+  'drafts.get': { request: { ref: string }; response: { schemaVersion: number; found: boolean; text: string } };
+  'drafts.set': { request: { ref: string; text: string }; response: { schemaVersion: number; saved: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

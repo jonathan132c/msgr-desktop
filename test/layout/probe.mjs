@@ -162,6 +162,18 @@ async function probe(win) {
     && r.pinned.bottom <= r.transcript.y && r.transcript.bottom <= r.composer.y && near(r.composer.bottom, contentHeight, tolerance.edge)
     && near(r.composer.bottom, r.conversation.bottom, tolerance.edge);
   check('1280: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(wide), wide);
+  // MSGR-14.1-DESKTOP: the composer as Desktop.dc.html draws it (48 px field and Send, 16 px radius), multi-line through compose.js.
+  const composer = await run(`(() => { const L = window.__layout, f = document.getElementById('composer-field'), s = document.getElementById('composer-send');
+    const one = { field: L.box(f), send: L.box(s), radius: getComputedStyle(f).borderTopLeftRadius, sendRadius: getComputedStyle(s).borderTopLeftRadius, tag: f.tagName };
+    f.value = 'Line one\\nLine two\\nLine three'; f.dispatchEvent(new Event('input'));
+    const grown = { field: L.box(f), send: L.box(s) };
+    f.value = ''; f.dispatchEvent(new Event('input'));
+    return { one, grown, back: L.box(f) }; })()`, 'composer scan');
+  report.measurements.composer = composer;
+  check('1280: the composer is the design\'s 48 px, 16 px-radius field and Send, and grows with its lines (at most 144 px) with Send on its bottom line',
+    composer.one.tag === 'TEXTAREA' && composer.one.field.h === 48 && composer.one.send.h === 48 && composer.one.radius === '16px' && composer.one.sendRadius === '16px'
+    && composer.grown.field.h > 48 && composer.grown.field.h <= 144 && near(composer.grown.send.bottom, composer.grown.field.bottom, tolerance.edge)
+    && composer.back.h === 48, composer);
 
   const labels = await run(`(() => { const L = window.__layout; document.getElementById('rail').dataset.stories = 'enabled';
     const rail = [...document.querySelectorAll('#rail .rail-item')].map(L.name); document.getElementById('rail').dataset.stories = 'disabled';

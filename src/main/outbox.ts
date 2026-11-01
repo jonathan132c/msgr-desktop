@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { decodeEnvelope, isGuid, maxBatchMessages, validOutgoing, type CompatAdvice, type DeliveredEnvelope, type OutgoingMessage,
-  type SendAnswer } from './delivery-codec.js';
+import { decodeEnvelope, isGuid, maxBatchMessages, validGroupBatch, validOutgoing, type CompatAdvice, type DeliveredEnvelope,
+  type GroupOutgoingMessage, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
 
 /**
  * The local mailbox (MSGR-12.12-DESKTOP): records in the encrypted device store (AES-256-GCM, MSGR-12.4-DESKTOP), main
@@ -36,15 +36,21 @@ export const maxDraftLength = 65536;
 
 export type OutboxState = (typeof outboxStates)[number];
 export type ParkReason = (typeof parkReasons)[number];
+/**
+ * MSGR-14.1-DESKTOP: a GROUP entry carries the trailing `group: true` (outboxEntryFields + groupEntryField): its
+ * destinationAci is the group id and each item names its own destinationAci (delivery-codec validGroupOutgoing); it is
+ * flushed as PUT /v1/groups/<id>/messages. A 1:1 entry has no `group` key at all (the record shape is unchanged).
+ */
+export const groupEntryField = 'group';
 export type OutboxEntry = Readonly<{ id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[];
-  state: OutboxState; reason: ParkReason | null }>;
+  state: OutboxState; reason: ParkReason | null; group?: true }>;
 export type Draft = Readonly<{ conversationId: string; text: string; updatedAt: number }>;
 export type FlushResult = Readonly<{ sent: number; parked: number; stopped: null | 'retry' | 'incompatible'; advice: CompatAdvice | null }>;
 type MailboxNamespace = typeof mailboxNamespace | typeof inboxNamespace;
 export interface MailboxStore { get(namespace: MailboxNamespace, id: string): unknown; put(namespace: MailboxNamespace, id: string, value: unknown): Promise<void> }
 export interface Mailbox {
   /** Queues one send (idempotent on `id`) as pending; resolves once it is persisted. */
-  enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }): Promise<OutboxEntry>;
+  enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }): Promise<OutboxEntry>;
   outbox(): readonly OutboxEntry[];
   counts(): Readonly<{ pending: number; parked: number }>;
   /** Persists one pushed envelope; resolves only after the encrypted write landed. A known guid is a duplicate. */
@@ -66,12 +72,15 @@ const safeTime = (v: unknown): v is number => typeof v === 'number' && Number.is
 const unreadable = () => new Error('mailbox unreadable');
 
 export function validEntry(v: unknown): v is OutboxEntry {
-  if (!isObject(v) || !keysAre(v, outboxEntryFields)) return false;
+  if (!isObject(v)) return false;
+  const group = keysAre(v, [...outboxEntryFields, groupEntryField]);
+  if (!group && !keysAre(v, outboxEntryFields)) return false;
   const { id, destinationAci, timestamp, messages, state, reason } = v;
   const devices = Array.isArray(messages) ? new Set(messages.map((m: { destinationDeviceId?: unknown }) => m?.destinationDeviceId)) : null;
+  const batch = group ? v.group === true && Array.isArray(messages) && validGroupBatch(messages)
+    : Array.isArray(messages) && messages.length > 0 && messages.length <= maxBatchMessages && devices?.size === messages.length && messages.every(validOutgoing);
   return typeof id === 'string' && id.length > 0 && id.length <= 64 && isGuid(destinationAci) && safeTime(timestamp)
-    && Array.isArray(messages) && messages.length > 0 && messages.length <= maxBatchMessages && devices?.size === messages.length
-    && messages.every(validOutgoing) && (outboxStates as readonly unknown[]).includes(state)
+    && batch && (outboxStates as readonly unknown[]).includes(state)
     && (state === 'parked' ? (parkReasons as readonly unknown[]).includes(reason) : reason === null);
 }
 const validDraft = (v: unknown): v is Draft => isObject(v) && keysAre(v, ['conversationId', 'text', 'updatedAt'])
@@ -156,10 +165,13 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
     return { sent, parked, stopped: null, advice: null };
   }
   return Object.freeze({
-    enqueue: (input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }) => serial(async () => {
+    enqueue: (input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }) => serial(async () => {
+      const group = input.group === true;
       const entry: OutboxEntry = { id: input.id ?? randomUUID(), destinationAci: String(input.destinationAci).toLowerCase(),
-        timestamp: input.timestamp, messages: (input.messages ?? []).map((m) => ({ destinationDeviceId: m.destinationDeviceId,
-          destinationRegistrationId: m.destinationRegistrationId, type: m.type, content: m.content })), state: 'pending', reason: null };
+        timestamp: input.timestamp, messages: (input.messages ?? []).map((m) => ({
+          ...(group ? { destinationAci: (m as Partial<GroupOutgoingMessage>).destinationAci as string } : {}), destinationDeviceId: m.destinationDeviceId,
+          destinationRegistrationId: m.destinationRegistrationId, type: m.type, content: m.content })), state: 'pending', reason: null,
+        ...(group ? { group: true as const } : {}) };
       if (!validEntry(entry)) throw new Error('outbox entry refused');
       const entries = outbox(), known = entries.find((e) => e.id === entry.id);
       if (known) return known;
