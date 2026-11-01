@@ -380,11 +380,12 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   // The bundled scripts are exactly this toggle, the MSGR-16.17-DESKTOP update UI, the MSGR-12.6-DESKTOP link
   // screen, the MSGR-12.9-DESKTOP Linked devices settings, the MSGR-12.10-DESKTOP linked-state footer and the
   // MSGR-12.12-DESKTOP delivery status, the MSGR-12.7-DESKTOP Conversations region and the authority-free
-  // MSGR-13.1-DESKTOP workspace UI state, the MSGR-13.2-DESKTOP chat list and the MSGR-13.3-DESKTOP search, all external.
+  // MSGR-13.1-DESKTOP workspace UI state, the MSGR-13.2-DESKTOP chat list and the MSGR-13.3-DESKTOP search, the
+  // MSGR-13.8-DESKTOP columns and the authority-free MSGR-13.10-DESKTOP transcript position, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
     ['<script src="./chats.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./footer.js" defer>',
-      '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>', '<script src="./sync.js" defer>', '<script src="./ui.js" defer>',
-      '<script src="./update.js" defer>'],
+      '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>', '<script src="./sync.js" defer>',
+      '<script src="./transcript.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>'],
     'exactly the nine bundled scripts, all external');
   assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];

@@ -209,6 +209,13 @@ body[data-view="workspace"] #sync-list { display: none; }
 .transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
   gap: var(--space-3); padding: var(--space-6); }
 .transcript > :first-child { margin-top: auto; }
+/* MSGR-13.10-DESKTOP: transcript.js owns the position (newest at the bottom, else the anchored message), so the browser's
+   own scroll anchoring is off. The "New messages" pill (no reference artboard, named gap) is the 44 px accent button,
+   centered over the transcript's bottom edge one gap above the composer; its negative top margin and bottom gap sum to
+   zero, so showing or hiding it never changes the transcript's height. */
+.transcript { overflow-anchor: none; }
+.transcript-jump { position: relative; z-index: 1; align-self: center; flex-shrink: 0;
+  margin: calc(-1 * (var(--size-control) + var(--space-3))) auto var(--space-3); }
 /* MSGR-13.3-DESKTOP: the in-chat search bar (no reference artboard, named gap) is the pinned banner's 44 px surface row with
    its muted "n of m" count; the message a search opened carries the accent ring, offset so it shows on own bubbles too. */
 .chat-search { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-3) var(--space-6) 0;

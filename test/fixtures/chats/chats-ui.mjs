@@ -15,24 +15,61 @@
 // section) and the header's column number and close; the DOM then also models createElementNS, a childList MutationObserver (delivered in a microtask, as the
 // platform does) and matchMedia `change` listeners (setMedia() fires them synchronously, as a resize across the
 // breakpoint does). `max4` is the initial (min-width: 1600px) answer. fixtures/multichat/multichat-ui.mjs reads them.
+// MSGR-13.10-DESKTOP: with `search: true` the production transcript-position script (src/renderer/transcript.js) runs too,
+// last, as in index.html, over #transcript and the "New messages" pill (#transcript-jump). The DOM then models a minimal
+// SCROLL GEOMETRY: every element has a box `height` (default 40, a one-line bubble; a test sets it to model an image
+// loading or a re-wrap); a `.transcript` (the active one and every preview log) is a scroll container laid out as
+// workspace.css does (24 px padding, 12 px gap, the first child pushed down by its auto margin when the content is short,
+// `clientHeight` 300 unless set), with scrollHeight, a clamped scrollTop (every write recorded in `scrollWrites`, a change
+// firing a non-bubbling `scroll` event in a microtask, as the platform fires it after the write), getBoundingClientRect()
+// tops, and the platform's reset of a moved scroll container. MutationObserver attributeFilter also covers data-*
+// attributes written through a watched dataset (delivered in a microtask), and ResizeObserver callbacks run on relayout()
+// (a test calls it after changing a height or a clientHeight, as the platform does after layout). MSGR_RENDERER_SRC (a
+// directory) replaces src/renderer as the script source, so the pre-fix renderer can be run against a new suite.
 import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { within } from '../unlink/harness.mjs';
 
+/** The modeled transcript layout (workspace.css .transcript: padding var(--space-6), gap var(--space-3)). */
+export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
+
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false } = {}) {
-  const read = (file) => readFile(new URL(`../../../src/renderer/${file}`, import.meta.url), 'utf8');
-  const [uiSource, chatsSource, searchSource, multiSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
-    multichat ? read('multichat.js') : '']);
+  const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
+  const read = (file) => readFile(new URL(file, dir), 'utf8');
+  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
+    multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '']);
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [] }, waiters = new Set(), scrolls = [];
+  const scrollWrites = [], resizers = [];
   let focused = null;
   const notify = () => { for (const w of [...waiters]) w(); };
   /** A child-list change on `parent`: each observer of it gets one callback per microtask. */
   const mutated = (parent) => {
     for (const o of childObservers) if (o.target === parent && !o.queued) { o.queued = true; queueMicrotask(() => { o.queued = false; o.fn([{ type: 'childList' }]); notify(); }); }
   };
+  /** A data-* attribute write on `node` through a watched dataset: each observer filtering it gets one callback per microtask. */
+  const attributed = (node, key) => {
+    const name = `data-${String(key).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+    for (const o of observers) if (o.target === node && o.filter.includes(name) && !o.queued) { o.queued = true; queueMicrotask(() => { o.queued = false; o.fn([{ type: 'attributes', attributeName: name }]); notify(); }); }
+  };
+  const L = transcriptLayout;
   const element = (tag, id = null) => {
     const node = { tagName: tag.toUpperCase(), attrs: {}, dataset: {}, textValue: '', className: '', children: [], parentNode: null, listeners: {},
-      _hidden: false, _id: null, disabled: false, value: '', type: '', tabIndex: 0, title: '',
+      _hidden: false, _id: null, disabled: false, value: '', type: '', tabIndex: 0, title: '', height: 40, _client: null, _top: 0,
+      get scroller() { return this._id === 'transcript' || this.className === 'transcript'; },
+      get clientHeight() { return this._client ?? (this.scroller ? L.client : this.height); }, set clientHeight(v) { this._client = v; },
+      get contentHeight() { const k = this.children; return 2 * L.pad + k.reduce((s, c) => s + c.height, 0) + L.gap * Math.max(0, k.length - 1); },
+      get scrollHeight() { return this.scroller ? Math.max(this.clientHeight, this.contentHeight) : this.height; },
+      get scrollTop() { const max = Math.max(0, this.scrollHeight - this.clientHeight); if (this._top > max) this._top = max; return this._top; },
+      set scrollTop(v) { const before = this.scrollTop, max = Math.max(0, this.scrollHeight - this.clientHeight);
+        this._top = Math.max(0, Math.min(max, Number(v) || 0)); scrollWrites.push({ node: this, value: this._top });
+        if (this._top !== before) queueMicrotask(() => { for (const fn of this.listeners.scroll ?? []) fn({ type: 'scroll', target: this }); notify(); }); },
+      /** A child's top within this scroll container's content (padding, the short-content auto margin, heights and gaps). */
+      offsetOf(child) { const k = this.children, i = k.indexOf(child); let y = L.pad + Math.max(0, this.clientHeight - this.contentHeight);
+        for (let j = 0; j < i; j++) y += k[j].height + L.gap; return y; },
+      getBoundingClientRect() { const p = this.parentNode, h = this.scroller ? this.clientHeight : this.height;
+        const top = !p ? 0 : p.scroller ? p.getBoundingClientRect().top + p.offsetOf(this) - p.scrollTop : p.getBoundingClientRect().top;
+        return { top, bottom: top + h, height: h, left: 0, right: 0, width: 0 }; },
       get id() { return this._id; }, set id(v) { this._id = v; byId.set(v, this); },
       get textContent() { return this.children.length ? this.children.map((c) => c.textContent).join('') : this.textValue; },
       set textContent(v) { for (const c of this.children) c.parentNode = null; this.children = []; this.textValue = String(v); },
@@ -57,7 +94,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     if (id !== null) node.id = id;
     return node;
   };
-  const detach = (child) => { const parent = child.parentNode; if (parent) { parent.children.splice(parent.children.indexOf(child), 1); mutated(parent); } child.parentNode = null; };
+  // A node leaving its parent loses its layout box, so every scroll container in it is back at the top (the platform's reset).
+  const reset = (n) => { n._top = 0; for (const c of n.children) reset(c); };
+  const detach = (child) => { const parent = child.parentNode; if (parent) { parent.children.splice(parent.children.indexOf(child), 1); mutated(parent); reset(child); } child.parentNode = null; };
   const tree = (parent, ...kids) => { parent.append(...kids); return parent; };
   const ids = (...list) => list.map((id) => element('div', id));
 
@@ -90,8 +129,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const conversation = tree(element('section', 'conversation'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
     'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'), toggleSearch, ...ids('details-toggle'),
   ...(multichat ? [columnClose] : []),
-  chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript', 'composer-field'));
-  for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned']) byId.get(id)._hidden = true;
+  chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript'), element('button', 'transcript-jump'), ...ids('composer-field'));
+  for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned', 'transcript-jump']) byId.get(id)._hidden = true;
+  byId.get('transcript-jump').textContent = 'New messages'; // index.html's pill label (transcript-ui.test.mjs pins the markup)
   const columns = multichat ? tree(element('div', 'columns'), conversation) : conversation;
   // #columns data-state (restore) and data-saved (each answered save) are signals: every write wakes until().
   if (multichat) columns.dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; notify(); return true; } });
@@ -112,8 +152,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const showPicker = () => ({ state: picker.dataset.state, open: !picker.hidden, options: byId.get('picker-list').children.map((o) => o.textContent),
     active: byId.get('picker-list').children.findIndex((o) => o.getAttribute('aria-selected') === 'true'), empty: !byId.get('picker-empty').hidden,
     note: byId.get('picker-note').hidden ? null : byId.get('picker-note').textContent, expanded: compose.getAttribute('aria-expanded') });
-  const watch = (node, log, show) => { const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = v;
-    if (k === 'state') { log.push(show()); notify(); } return true; } }); };
+  const watch = (node, log, show) => { const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v);
+    if (k === 'state') log.push(show()); attributed(node, k); notify(); return true; } }); };
   watch(rowsNode, signals.rows, showRows); watch(picker, signals.picker, showPicker);
   const transcriptNode = byId.get('transcript');
   const showResults = () => ({ state: results.dataset.state, open: !results.hidden, searching: list.dataset.searching === 'true',
@@ -135,8 +175,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   class MutationObserver { constructor(fn) { this.fn = fn; }
     observe(target, options) {
       if (options.childList) childObservers.push({ target, fn: this.fn, queued: false });
-      if (options.attributeFilter) observers.push({ target, filter: options.attributeFilter, fn: this.fn });
+      if (options.attributeFilter) observers.push({ target, filter: options.attributeFilter, fn: this.fn, queued: false });
     } }
+  class ResizeObserver { constructor(fn) { this.fn = fn; this.targets = new Set(); resizers.push(this); }
+    observe(target) { this.targets.add(target); } unobserve(target) { this.targets.delete(target); } disconnect() { this.targets.clear(); } }
+  /** The platform's resize step after a layout change: every ResizeObserver with targets gets one callback. */
+  const relayout = () => { for (const r of resizers) if (r.targets.size > 0) r.fn([...r.targets].map((target) => ({ target }))); notify(); };
   const calls = [];
   const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); notify(); return answer(channel, structuredClone(payload)); };
   window.msgr = Object.freeze({ invoke });
@@ -145,11 +189,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const clearTimeout = (id) => { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); };
   const document = { body, documentElement: html, getElementById: (id) => byId.get(id) ?? null, createElement: (tag) => element(tag),
     createElementNS: (_ns, tag) => element(tag), createComment: (text) => element('#comment'), addEventListener: (type, fn) => root.addEventListener(type, fn) };
-  const context = vm.createContext({ window, document, MutationObserver, setTimeout, clearTimeout });
-  // multichat.js runs last, as in index.html, so its row-click listener follows ui.js's and search.js's.
+  const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout });
+  // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search) vm.runInContext(searchSource, context);
   if (multichat) vm.runInContext(multiSource, context);
+  if (search && transcriptSource !== '') vm.runInContext(transcriptSource, context);
 
   const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
   /** The n-th list render (1-based) / picker step. */
@@ -162,5 +207,6 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
-    showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation };
+    showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
+    scrollWrites, relayout, transcriptLoaded: transcriptSource !== '' };
 }

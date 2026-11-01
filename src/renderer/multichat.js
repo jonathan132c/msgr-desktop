@@ -26,6 +26,9 @@
 //     inaccessible, or this computer was unlinked, which reloads the window over a wiped store) closes its column.
 // Activating a column selects its row through ui.js (a click on the row chats.js keeps by ref), so the header, selection,
 // Back and the transcript load (search.js) stay the single-chat code paths. Text is written with textContent only.
+// MSGR-13.10-DESKTOP: every column keeps its own scroll position. A preview column scrolls independently; the transcript it
+// kept returns at that column's last position (and newest-window flag), and moving a column within #columns re-applies its
+// position (a moved scroll container is reset by the platform). transcript.js then measures the handed-back position.
 // Signals: #columns data-state once restore settled (restored | default | unavailable), data-saved once per answered save.
 (() => {
   const by = (id) => document.getElementById(id);
@@ -65,19 +68,38 @@
     close.dataset.column = 'close'; close.append(icon('16', 'M6 6l12 12M18 6L6 18'));
     avatar.setAttribute('aria-hidden', 'true'); log.setAttribute('role', 'log'); field.setAttribute('role', 'textbox'); field.setAttribute('aria-disabled', 'true');
     title.append(name); head.append(avatar, title, num, close); composer.append(attach, field, send); node.append(head, log, composer);
-    const p = { node, avatar, name, num, close, log, field };
+    const p = { node, avatar, name, num, close, log, field, top: undefined, live: 'false' };
+    // A preview scrolls on its own; its position is remembered for the hand-back and for any later move of the column.
+    log.addEventListener('scroll', () => { if (log.children.length > 0) p.top = log.scrollTop; });
     previews.set(ref, p);
     return p;
   };
-  /** The active column's transcript stays with its chat when another column becomes active. */
-  const keep = (ref) => { if (ref !== undefined) preview(ref).log.replaceChildren(...Array.from(transcript.children)); };
+  /** The active column's transcript stays with its chat when another column becomes active, at the position it showed
+   * (MSGR-13.10-DESKTOP: its scrollTop, re-applied once the preview is placed, and whether it showed the newest window). */
+  const keep = (ref) => {
+    if (ref === undefined) return;
+    const p = preview(ref);
+    p.top = transcript.scrollTop; p.live = transcript.dataset.live ?? 'false';
+    p.log.replaceChildren(...Array.from(transcript.children));
+  };
   /** Selects `row` through ui.js (and search.js loads its transcript) without counting as a row click here. A preview
-   * that kept a transcript hands those nodes back first, and search.js takes them as this selection's load (data-kept). */
+   * that kept a transcript hands those nodes back first, at the position that column last showed, and search.js takes them
+   * as this selection's load (data-kept). */
   const route = (row) => {
     const ref = row.dataset.ref ?? '', kept = previews.get(ref);
-    if (kept && kept.log.children.length > 0) { transcript.replaceChildren(...Array.from(kept.log.children)); transcript.dataset.kept = ref; }
+    if (kept && kept.log.children.length > 0) {
+      transcript.replaceChildren(...Array.from(kept.log.children)); transcript.scrollTop = kept.top ?? 0;
+      transcript.dataset.live = kept.live ?? 'false'; transcript.dataset.kept = ref;
+    }
     routing = true;
     try { row.click(); } finally { routing = false; delete transcript.dataset.kept; }
+  };
+  /** Puts a column at slot i; moving a scroll container resets its position, so its transcript's scrollTop is carried over. */
+  const place = (node, i, log, top) => {
+    if (columns.children[i] === node) return;
+    const at = top ?? log.scrollTop;
+    columns.insertBefore(node, columns.children[i] ?? null);
+    if (log.scrollTop !== at) log.scrollTop = at;
   };
   const closeDetails = () => { if (multi && workspace.dataset.details === 'open' && details) details.click(); };
 
@@ -113,14 +135,13 @@
     const n = open.length, many = multi && n > 1;
     for (const [ref, p] of previews) if (!open.includes(ref) || ref === open[current]) { p.node.remove(); previews.delete(ref); }
     open.forEach((ref, i) => {
-      const node = i === current ? active : preview(ref).node;
-      if (columns.children[i] !== node) columns.insertBefore(node, columns.children[i] ?? null);
+      const p = i === current ? null : preview(ref), node = p === null ? active : p.node;
+      if (p === null) place(node, i, transcript); else place(node, i, p.log, p.top);
       const d = rowFor(ref)?.dataset ?? {}, title = d.title || 'Unknown';
       node.dataset.ref = ref; node.dataset.slot = String(i + 1);
       if (many && i === current) node.dataset.active = 'true'; else delete node.dataset.active;
       node.setAttribute('aria-label', many ? `Window ${i + 1}: ${title}` : 'Conversation');
-      if (i === current) return;
-      const p = previews.get(ref);
+      if (p === null) return;
       write(p.name, title); write(p.avatar, d.initials || ''); p.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
       write(p.num, String(i + 1)); p.num.title = `Window ${i + 1}`; p.num.hidden = !many; p.close.hidden = !many;
       p.close.setAttribute('aria-label', `Close window ${i + 1}`); write(p.field, `Message ${title}`); p.field.setAttribute('aria-label', `Message ${title}`);

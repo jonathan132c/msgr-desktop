@@ -1,0 +1,63 @@
+== HEAD search.js, every other renderer script from this change ==
+✖ AC1 at the bottom: a receive reveals the newest, in place (no bubble re-created), and no pill shows (6233.0215ms)
+✖ AC1 at the bottom: a send reveals the newest (6064.726666ms)
+✖ AC1 scrolled up: a receive keeps the anchored message at the same offset and shows the "New messages" pill (9547.180792ms)
+✖ AC1 the pill moves to the newest and hides; reaching the bottom by scrolling hides it too (6307.997292ms)
+✔ AC1/AC2 scrolled up: a relayout above the anchor (an image loading, a re-wrap) or a shorter viewport keeps the anchor (1238.153791ms)
+✔ AC1/AC2 at the bottom: a viewport or content change keeps the newest in view (1126.481958ms)
+✖ failure boundary: a receive in ANOTHER chat changes nothing in the open transcript (6888.419083ms)
+✖ failure boundary: messages.open failing shows the transcript unavailable with no pill; a failed re-derive keeps what shows (7033.238667ms)
+✔ AC2 independently scrolled columns: each keeps its own position; a kept column returns where it was (2187.560875ms)
+✔ the markup holds the pill and transcript.js; the script has no authority, no HTML sink and adds no global (3.627625ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 4
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 46740.450458
+
+✖ failing tests:
+
+test at test/transcript-ui.test.mjs:20:1
+✖ AC1 at the bottom: a receive reveals the newest, in place (no bubble re-created), and no pill shows (6233.0215ms)
+  Error: timed out waiting for: chat list + transcript polls armed
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:37:1
+✖ AC1 at the bottom: a send reveals the newest (6064.726666ms)
+  Error: timed out waiting for: chat list + transcript polls armed
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:50:1
+✖ AC1 scrolled up: a receive keeps the anchored message at the same offset and shows the "New messages" pill (9547.180792ms)
+  Error: timed out waiting for: chat list + transcript polls armed
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:71:1
+✖ AC1 the pill moves to the newest and hides; reaching the bottom by scrolling hides it too (6307.997292ms)
+  Error: timed out waiting for: chat list + transcript polls armed
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:122:1
+✖ failure boundary: a receive in ANOTHER chat changes nothing in the open transcript (6888.419083ms)
+  Error: timed out waiting for: chat list + transcript polls armed
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/transcript-ui.test.mjs:137:1
+✖ failure boundary: messages.open failing shows the transcript unavailable with no pill; a failed re-derive keeps what shows (7033.238667ms)
+  Error: timed out waiting for: unavailable load settled
+      at Timeout._onTimeout (file://<repo>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)

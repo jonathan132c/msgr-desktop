@@ -8,12 +8,16 @@
 // the retained report test/layout/reports/<platform>-<arch>.json plus one screenshot per width, stamped with
 // layoutDigest(). Every wait is bounded and named on the effect's own signal (a renderer condition re-checked each
 // animation frame), never a fixed sleep. Exit 1 on any failure.
-import { app, BrowserWindow } from 'electron';
-import { mkdir, writeFile } from 'node:fs/promises';
+// MSGR-13.10-DESKTOP: then the transcript position before/after each relayout (test/layout/anchor.mjs).
+import { app, BrowserWindow, nativeImage } from 'electron';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
-import { contentHeight, fixtureDetails, fixtureRows, fixtureTranscript, layoutDigest, railLabels, reportName, reportsDir, shotName, ticket,
+import { probeAnchors } from './anchor.mjs';
+import { anchorImage, contentHeight, fixtureDetails, fixtureRows, fixtureTranscript, layoutDigest, railLabels, reportName, reportsDir, shotName, ticket,
   tolerance, widths } from './evidence.mjs';
+
+const anchorImageUrl = new URL(`../../dist/renderer/${anchorImage.file}`, import.meta.url);
 
 const report = { ticket, platform: process.platform, arch: process.arch, osVersion: process.getSystemVersion(), electron: process.versions.electron,
   sourceDigest: null, startedAt: new Date().toISOString(), result: 'fail', checks: [], measurements: {}, screenshots: [] };
@@ -278,6 +282,8 @@ async function probe(win) {
   check('1599: at the limit of 3 every +N badge stays hidden and the hint explains', at1599.badges.filter((b) => b.shown && b.state === 'add').length === 0
     && at1599.hint === 'All 3 windows are open. Close one to add another, or click a chat to replace the active window.', { badges: at1599.badges, hint: at1599.hint });
   await shot(1599);
+
+  await probeAnchors({ run, until, resize, click, check, report, widths });
 }
 
 async function main() {
@@ -285,6 +291,9 @@ async function main() {
   let code = 1;
   try {
     await mkdir(reportsDir, { recursive: true });
+    // The image the anchor section loads (build output under dist/renderer, so CSP img-src 'self' admits it); removed below.
+    const pixels = Buffer.alloc(anchorImage.width * anchorImage.height * 4, 0x80);
+    await writeFile(anchorImageUrl, nativeImage.createFromBitmap(pixels, { width: anchorImage.width, height: anchorImage.height }).toPNG());
     // The production preferences unchanged; backgroundThrottling (not a security preference) only keeps animation frames
     // running if the probe window ends up behind another one, so the frame-checked waits cannot stall.
     // enableLargerThanScreen (macOS) lets the 1600 px measurement run on a smaller display; it is a window-size option only.
@@ -301,6 +310,7 @@ async function main() {
   } catch (error) {
     check('harness completed', false, String(error && error.message));
   }
+  await rm(anchorImageUrl, { force: true });
   await writeFile(new URL(reportName(report.platform, report.arch), reportsDir), JSON.stringify(report, null, 2) + '\n');
   for (const c of report.checks) process.stdout.write(`${c.pass ? 'ok  ' : 'FAIL'} ${c.name}\n`);
   process.stdout.write(`layout ${report.result}: ${report.checks.filter((c) => c.pass).length}/${report.checks.length}\n`);

@@ -1,0 +1,89 @@
+// TEST BUILD ONLY (MSGR-13.10-DESKTOP): the transcript-position suites' composition. State is the MSGR-13.3-DESKTOP search
+// fixture (fixtures/search/state.mjs: a real linked encrypted store, the phone's snapshot applied over the production
+// initial-sync path) with its seeded history, plus `long` more lines in Mara's chat, all written ONLY through the production
+// writer search.ts recordMessageHistory(); a receive or a send is one more message through that same writer, which the
+// renderer's own re-derive (search.js, over messages.open/messages.list through the production dispatcher) then surfaces.
+// The UI is the verbatim ui.js + chats.js + search.js (+ multichat.js) + transcript.js in ONE vm context over the
+// chat-list harness's scroll-modeled DOM (fixtures/chats/chats-ui.mjs). Signals, bounded and named: #transcript data-state
+// per load, data-refreshed per applied re-derive, data-settled once transcript.js settled that state, data-position after
+// every scroll. Time is controlled: the polls run only on tick().
+import { messageRef } from '../../../dist/main/search.js';
+import { loadMultichatUi, multichatFixture } from '../multichat/multichat-ui.mjs';
+import { loadSearchUi } from '../search/search-ui.mjs';
+import { searchFixture, T, day } from '../search/state.mjs';
+
+const minute = 60_000;
+export const ids = Object.freeze({ mara: 'conv-mara', priya: 'conv-priya' });
+
+/** Adds the writer helpers to a search (or multichat) fixture and seeds the history plus `long` lines per chat in `chats`. */
+async function seeded(f, { long, chats }) {
+  await f.seed();
+  let n = 0;
+  // After the seeded history of each chat (Mara's newest is T - 2 days, Priya's T - 1 h) and before T.
+  const base = { [ids.mara]: T - 2 * day, [ids.priya]: T - 50 * minute };
+  /** One message through the production writer; resolves to its opaque message ref. */
+  f.write = async (conversationId, text, outgoing = false) => {
+    const id = `x${++n}`;
+    await f.search.recordMessageHistory([{ conversationId, id, at: base[conversationId] + n * 1000, outgoing, text, expiresAt: null }]);
+    return messageRef(conversationId, id);
+  };
+  f.receive = (text, conversationId = ids.mara) => f.write(conversationId, text, false);
+  f.send = (text, conversationId = ids.mara) => f.write(conversationId, text, true);
+  for (const c of chats) for (let i = 0; i < long; i++) await f.write(c, `Earlier line ${i + 1}`, i % 3 === 0);
+  return f;
+}
+
+export const transcriptFixture = async ({ long = 20, chats = [ids.mara] } = {}) => seeded(await searchFixture(), { long, chats });
+export const multiTranscriptFixture = async ({ long = 20, chats = [ids.mara, ids.priya] } = {}) => seeded(await multichatFixture(), { long, chats });
+
+/** The helpers over a loaded view (single-chat or multi-chat). */
+function helpers(view) {
+  const t = view.by('transcript'), jump = view.by('transcript-jump');
+  const settledNow = () => t.dataset.settled === `${t.dataset.load ?? ''}:${t.dataset.refreshed ?? ''}`;
+  /** Waits until transcript.js settled the transcript's current load/re-derive. */
+  const settled = (name) => view.until(settledNow, `transcript position settled (${name})`);
+  /** A message element's top relative to the transcript's top edge (what the reader sees move). */
+  const offset = (ref, log = t) => { const n = log.children.find((m) => m.dataset.messageRef === ref); return n.getBoundingClientRect().top - log.getBoundingClientRect().top; };
+  const max = (log = t) => log.scrollHeight - log.clientHeight;
+  /** What the transcript SHOWS: its position, the bottom gap, the pill, the newest ref. */
+  const geometry = (log = t) => ({ top: log.scrollTop, max: max(log), atNewest: max(log) - log.scrollTop === 0, pill: jump.hidden ? null : jump.textContent,
+    newest: log.children.at(-1)?.dataset.messageRef ?? null, count: log.children.length });
+  /** The first message whose bottom edge is below the top edge, and its offset. */
+  const anchorOf = (log = t) => { const n = log.children.find((m) => offset(m.dataset.messageRef, log) + m.height > 0); return { ref: n.dataset.messageRef, at: offset(n.dataset.messageRef, log) }; };
+  /** A user scroll (wheel/drag) to `top`; resolves once transcript.js measured it (its scroll event ran). */
+  const scrollTo = async (top, log = t) => {
+    const writes = view.scrollWrites.length; log.scrollTop = top;
+    if (log !== t) return;
+    const want = max() - t.scrollTop <= 4 ? 'newest' : 'anchored';
+    await view.until(() => view.scrollWrites.length > writes && t.dataset.position === want, `user scroll to ${top} measured`);
+  };
+  /** One poll turn: both polls armed, fired, the re-derive applied and its position settled. */
+  const poll = async () => {
+    const before = Number(t.dataset.refreshed ?? 0);
+    await view.until(() => view.timers.length >= 2, 'chat list + transcript polls armed');
+    view.tick();
+    await view.until(() => Number(t.dataset.refreshed ?? 0) > before, `transcript re-derive ${before + 1}`);
+    await settled(`re-derive ${before + 1}`);
+  };
+  /** Opens a chat by its row and waits for its load to be settled. */
+  const open = async (title) => {
+    const n = view.signals.transcript.length;
+    view.row(title).click();
+    const shown = await view.until(() => view.signals.transcript.length > n, `transcript load ${n + 1}`).then(() => view.signals.transcript[n]);
+    await settled(`load of ${title}`);
+    return shown;
+  };
+  return { t, jump, settled, offset, max, geometry, anchorOf, scrollTo, poll, open };
+}
+
+export async function loadTranscriptUi(f, options = {}) {
+  const view = await loadSearchUi(f, options);
+  await view.rendered(1);
+  return Object.assign(view, helpers(view));
+}
+
+export async function loadMultiTranscriptUi(f, options = {}) {
+  const view = await loadMultichatUi(f, options);
+  await view.rendered(1); await view.restored();
+  return Object.assign(view, helpers(view));
+}

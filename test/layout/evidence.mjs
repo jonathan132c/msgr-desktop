@@ -8,8 +8,9 @@ import { readFile } from 'node:fs/promises';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
-// with the multi-chat columns measured at 1600 px (limit 4) and 1599 px (limit 3).
-export const ticket = 'MSGR-13.8-DESKTOP';
+// with the multi-chat columns measured at 1600 px (limit 4) and 1599 px (limit 3); MSGR-13.10-DESKTOP with the transcript
+// position measured before/after composer growth, a resize, an image load and multi-chat relayout (test/layout/anchor.mjs).
+export const ticket = 'MSGR-13.10-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -19,11 +20,12 @@ export const shotName = (platform, arch, width) => `${platform}-${arch}-${width}
 export const widths = Object.freeze([1280, 800, 600, 1600, 1599]);
 export const contentHeight = 800;
 /** "About 320 / about 300 px": the design's flex basis, so the gate allows +-16 px; the rail is fixed (+-1 px). */
-export const tolerance = Object.freeze({ rail: 1, column: 16, edge: 2 });
+/** MSGR-13.10-DESKTOP: a kept anchor may move at most 1 px (sub-pixel layout rounding). */
+export const tolerance = Object.freeze({ rail: 1, column: 16, edge: 2, anchor: 1 });
 
 export const layoutSources = Object.freeze(['src/main/security.ts', 'src/renderer/index.html', 'src/renderer/tokens.css', 'src/renderer/shell.css',
   'src/renderer/link.css', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/sync.js', 'src/renderer/chats.js', 'src/renderer/search.js',
-  'src/renderer/multichat.js', 'test/layout/evidence.mjs', 'test/layout/probe.mjs']);
+  'src/renderer/multichat.js', 'src/renderer/transcript.js', 'test/layout/evidence.mjs', 'test/layout/probe.mjs', 'test/layout/anchor.mjs']);
 
 export async function layoutDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -53,7 +55,16 @@ export const fixtureTranscript = Object.freeze({ system: 'Ines Vidal added Priya
 export const fixtureDetails = Object.freeze({ about: 'Building updates and meeting notes',
   rows: [['Notifications', 'Mentions only'], ['Who can send', 'All members'], ['Invite link', 'Approval on']] });
 
-export const railLabels = Object.freeze(['Chats', 'Calls', 'Stories', 'Switch to light mode', 'Settings', 'Your profile']);
+/** MSGR-13.10-DESKTOP: the controlled transcript the anchor checks scroll: 40 messages, alternating incoming/own, in three
+ * lengths (one line, two lines, several lines at 800 px) so a narrower column really re-wraps them. Sample content only. */
+const anchorLines = ['Okay', 'Can you bring the sign-in sheet to the lobby before the meeting starts?',
+  'Yes, I will print twenty copies tonight and leave them at the front desk with the agenda, the treasurer\'s report and the list of repairs we still owe the building.'];
+export const anchorTranscript = Object.freeze(Array.from({ length: 40 }, (_, i) => Object.freeze({ own: i % 2 === 1, text: anchorLines[i % 3],
+  time: `13:${String(i).padStart(2, '0')}` })));
+/** The image the probe writes into dist/renderer (build output) and loads above the viewport. */
+export const anchorImage = Object.freeze({ file: 'msgr-13-10-anchor.png', width: 120, height: 160 });
+
+export const railLabels =Object.freeze(['Chats', 'Calls', 'Stories', 'Switch to light mode', 'Settings', 'Your profile']);
 
 /** Every check a layout report must carry, in order; each must pass. */
 export const requiredChecks = Object.freeze([
@@ -94,4 +105,13 @@ export const requiredChecks = Object.freeze([
   '1599: below 1600 px the limit is 3: the rightmost non-active column closes and the active chat stays',
   '1599: each of the 3 columns is at least 320 px wide and the active one keeps its accent line',
   '1599: at the limit of 3 every +N badge stays hidden and the hint explains',
+  'anchor: at the bottom the newest message shows, the bubbles are 12 px apart and the browser\'s own anchoring is off',
+  'anchor: at the bottom, composer growth keeps the newest message in view',
+  'anchor: scrolled up, composer growth keeps the same message at the same offset and the 12 px spacing',
+  'anchor: a 1280 -> 800 px resize re-wraps the messages and keeps the same message at the same offset with the 12 px spacing',
+  'anchor: an image loading above the viewport grows its message and keeps the same message at the same offset',
+  'anchor: opening a multi-chat column keeps the moved chat\'s message at the same offset and the 12 px spacing in its column',
+  'anchor: two columns scroll independently: scrolling one leaves the other\'s position and anchor unchanged',
+  'anchor: a column handed back keeps its own position and anchor',
+  'anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing',
 ]);
