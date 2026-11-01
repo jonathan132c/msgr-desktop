@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-13.4-DESKTOP",
+  "ticket": "MSGR-13.6-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "95e8449765f5db946d04b4368e2f2771979d39dbca35042b5a388fa1f57cc742",
-  "startedAt": "2026-11-01T15:41:48.344Z",
+  "sourceDigest": "fe844a6173af5c26ffd106366679da2587f7ca76679fc2c9a4851081ae37a3aa",
+  "startedAt": "2026-11-01T17:06:33.802Z",
   "result": "pass",
   "checks": [
     {

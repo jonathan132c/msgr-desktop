@@ -80,7 +80,25 @@ export type AccountEvent = SentSync | ReadSync | DeleteSync | BlockSync | Folder
 /** The ten event families of the inventory (the five sentSync contents plus the five top-level kinds). */
 export type AccountFamily = SentContent['kind'] | Exclude<AccountEvent['kind'], 'sentSync'>;
 export const accountFamilies = Object.freeze([...sentContentKinds, ...accountEventKinds.filter((k) => k !== 'sentSync')] as AccountFamily[]);
-export const familyOf = (e: AccountEvent): AccountFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
+
+/**
+ * MSGR-13.6-DESKTOP: msgr-linked-request-accept-v1, a desktop-PROPOSED extension carried on the same own-device channel as a
+ * v1 content document of its own kind (contracts/msgr-13-6-desktop.yaml). It is NOT part of the published MSGR-7.5-IOS
+ * inventory above, which stays byte-for-byte as transcribed: until MSGR-5.7-IOS transcribes this kind, a phone refuses it as
+ * an unknown kind (`unsupported`, ignored), so it converges this account's OTHER linked computers only. One document:
+ *   acceptSync {v, kind, timestamp, peerAci}: this account accepted the message request of the direct conversation with
+ *   peerAci. Accepting is once: there is no un-accept, so the document has no boolean.
+ */
+export const requestStateKinds = Object.freeze(['acceptSync'] as const);
+export const requestStateWire = Object.freeze({ v: 'v', 'acceptSync.kind': 'kind', 'acceptSync.timestamp': 'timestamp', 'acceptSync.peerAci': 'peerAci' } as const);
+export const requestStateOptional = Object.freeze([] as const);
+export const requestStateNullable = Object.freeze([] as const);
+export const requestStateEnums = Object.freeze({ 'acceptSync.kind': requestStateKinds } as const);
+export type AcceptSync = Readonly<{ v: 1; kind: 'acceptSync'; timestamp: number; peerAci: string }>;
+/** Everything the own-device channel applies: the published inventory plus the proposed extension. */
+export type LinkedEvent = AccountEvent | AcceptSync;
+export type LinkedFamily = AccountFamily | AcceptSync['kind'];
+export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -119,7 +137,7 @@ function folders(v: unknown): boolean {
   // Refused whole when an id repeats or a name repeats case-insensitively.
   return ok && new Set(v.map((f) => f.id)).size === v.length && new Set(v.map((f) => (f.name as string).toLowerCase())).size === v.length;
 }
-const top: Record<Exclude<AccountEvent['kind'], 'sentSync'>, (v: Record<string, unknown>) => boolean> = {
+const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, unknown>) => boolean> = {
   readSync: (v) => head(v, 'readSync', ['type', 'targetAuthorAci', 'timestamps']) && (readTypes as readonly unknown[]).includes(v.type)
     && isLowerUuid(v.targetAuthorAci) && Array.isArray(v.timestamps) && v.timestamps.length <= maxReadTimestamps && v.timestamps.every(count),
   deleteSync: (v) => head(v, 'deleteSync', ['targetAuthorAci', 'targetTimestamp']) && isLowerUuid(v.targetAuthorAci) && count(v.targetTimestamp),
@@ -127,8 +145,10 @@ const top: Record<Exclude<AccountEvent['kind'], 'sentSync'>, (v: Record<string, 
   folderSync: (v) => head(v, 'folderSync', ['folders']) && folders(v.folders),
   privacySync: (v) => head(v, 'privacySync', ['readReceipts', 'typingIndicators', 'linkPreviews', 'defaultTimerSeconds']) && bool(v.readReceipts)
     && bool(v.typingIndicators) && bool(v.linkPreviews) && count(v.defaultTimerSeconds),
+  acceptSync: (v) => head(v, 'acceptSync', ['peerAci']) && isLowerUuid(v.peerAci),
 };
-function valid(v: unknown): v is AccountEvent {
+const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds];
+function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {
     const c = v.content;
@@ -141,19 +161,19 @@ const parse = (bytes: Uint8Array): unknown => {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(unpad(bytes))); } catch { return undefined; }
 };
 
-/** One decrypted (padded or unpadded) document as a closed account-state event, or null (refused whole). */
-export function decodeAccountDocument(bytes: Uint8Array): AccountEvent | null {
+/** One decrypted (padded or unpadded) document as a closed account-state (or MSGR-13.6 acceptSync) event, or null (refused whole). */
+export function decodeAccountDocument(bytes: Uint8Array): LinkedEvent | null {
   const value = parse(bytes);
-  return valid(value) ? (value as AccountEvent) : null;
+  return valid(value) ? (value as LinkedEvent) : null;
 }
-/** Why a document was refused: `unsupported` (a v1 document of no account kind, e.g. appearance) or `malformed`. */
+/** Why a document was refused: `unsupported` (a v1 document of no known kind, e.g. appearance) or `malformed`. */
 export function refusalOf(bytes: Uint8Array): 'unsupported' | 'malformed' {
   const value = parse(bytes);
   return isObject(value) && value.v === syncDocumentVersion && typeof value.kind === 'string'
-    && !(accountEventKinds as readonly string[]).includes(value.kind) ? 'unsupported' : 'malformed';
+    && !knownKinds.includes(value.kind) ? 'unsupported' : 'malformed';
 }
 /** The padded canonical bytes of one event; throws unless the event is itself a valid closed document. */
-export function encodeAccountDocument(event: AccountEvent): Buffer {
+export function encodeAccountDocument(event: LinkedEvent): Buffer {
   const json = canonicalJson(event);
   if (!valid(JSON.parse(json))) throw new Error('account event refused');
   return pad(Buffer.from(json, 'utf8'));

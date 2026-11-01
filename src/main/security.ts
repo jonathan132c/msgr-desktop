@@ -67,7 +67,12 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * process re-derives against the live folders and rows and refuses whole on any unknown, fixed or duplicated ref or a name
  * or count outside the folderSync codec's limits. Each write applies locally, then leaves only as one sealed account-state
  * folderSync to this account's other devices (MSGR-12.11-DESKTOP); none carries an aci, groupId, number, hash,
- * conversation id or key.
+ * conversation id or key. chats.requests, chats.request and chats.accept (MSGR-13.6-DESKTOP) are served by
+ * chat-requests-boundary.ts: the separate message-requests list (count + revision, then one request by index as its opaque
+ * row ref, title, kind and whether Accept applies) and the one write, Accept by that ref, which the main process re-derives
+ * against the requests listed now and refuses whole on a malformed ref or a group request. Accept applies locally and leaves
+ * only as one sealed acceptSync to this account's other devices; nothing is sent to the requester, and none of the three
+ * carries an aci, number, hash, conversation id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -128,6 +133,11 @@ export const capabilities = Object.freeze({
   'chats.folderReorder': Object.freeze({ request: Object.freeze({ refs: 'string' }) as FieldSpec, response: folderDone }),
   'chats.folderDelete': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
   'chats.folderMove': Object.freeze({ request: Object.freeze({ rowRef: 'string', folderRef: 'string' }) as FieldSpec, response: folderDone }),
+  'chats.requests': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', linked: 'boolean', count: 'number', revision: 'number' }) as FieldSpec }),
+  'chats.request': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', acceptable: 'boolean' }) as FieldSpec }),
+  'chats.accept': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -173,6 +183,10 @@ export interface CapabilityContract {
   'chats.folderReorder': { request: { refs: string }; response: FolderDone };
   'chats.folderDelete': { request: { ref: string }; response: FolderDone };
   'chats.folderMove': { request: { rowRef: string; folderRef: string }; response: FolderDone };
+  'chats.requests': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; count: number; revision: number } };
+  'chats.request': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; title: string; kind: string;
+    acceptable: boolean } };
+  'chats.accept': { request: { ref: string }; response: FolderDone };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

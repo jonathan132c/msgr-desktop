@@ -1,5 +1,5 @@
 import { canonicalJson } from './sync-codec.js';
-import { familyOf, type AccountEvent, type AccountFamily, type Folder } from './account-sync-codec.js';
+import { familyOf, type Folder, type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
 import type { MessageSearch } from './search.js';
 import type { Chats } from './chats.js';
 import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
@@ -42,7 +42,7 @@ export interface ReducerPorts {
 }
 /** What one reducer decides: keys to set or drop, plus the idempotent store write it implies (run before the record lands). */
 export type Change = Readonly<{ set: Readonly<Record<string, Version>>; drop: readonly string[]; effect: ((ports: ReducerPorts) => Promise<void>) | null }>;
-export type Reducer = (state: AccountState, event: AccountEvent, ownAci: string) => Change | null;
+export type Reducer = (state: AccountState, event: LinkedEvent, ownAci: string) => Change | null;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -80,11 +80,13 @@ async function updateApplied(store: SyncStore, edit: (a: AppliedState) => Applie
   const next = edit(applied);
   if (JSON.stringify(next) !== JSON.stringify(applied)) await store.put(syncNamespace, linkedStateRecordId, next);
 }
-const conversationField = (aci: string, field: 'blocked' | 'timerSeconds', value: boolean | number) => (ports: ReducerPorts) =>
+const conversationField = (aci: string, field: 'blocked' | 'timerSeconds' | 'requestState', value: boolean | number | 'accepted') => (ports: ReducerPorts) =>
   updateApplied(ports.store, (a) => ({ ...a, conversations: a.conversations.map((c) => (c.kind === 'direct' && c.recipientAci === aci ? { ...c, [field]: value } : c)) }));
+/** MSGR-13.6-DESKTOP: the account-state key of an accepted message request (one per peer, account-wide, never evicted). */
+export const acceptKey = (peerAci: string) => `accept:${peerAci}`;
 
-/** The registry: exactly one reducer per event family of the closed inventory. */
-export const accountReducers: Readonly<Record<AccountFamily, Reducer>> = Object.freeze({
+/** The registry: exactly one reducer per event family of the closed inventory (plus the MSGR-13.6-DESKTOP acceptSync extension). */
+export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.freeze({
   text: (state, e, own) => {
     if (e.kind !== 'sentSync' || e.content.kind !== 'text') return null;
     const content = e.content, { destinationAci, timestamp } = e, msg = messageKey(own, timestamp), key = `sent:${msg}`;
@@ -146,11 +148,17 @@ export const accountReducers: Readonly<Record<AccountFamily, Reducer>> = Object.
     return lww(state, 'privacy', [e.timestamp, canonicalJson({ readReceipts, typingIndicators, linkPreviews, defaultTimerSeconds })], (ports) =>
       updateApplied(ports.store, (a) => ({ ...a, settings: { ...a.settings, readReceipts, typingIndicators, linkPreviews, defaultTimerSeconds } })));
   },
+  // MSGR-13.6-DESKTOP: accepting is ONCE per peer. The first acceptSync (local or synced) records the key and flips the synced
+  // direct conversation's requestState to 'accepted' (an existing enum value; the row shape never changes); every later one,
+  // however stamped, is a no-op, so a replay, a restart or a concurrent accept on another device converges with no repeated
+  // effect. The chat list reads the key itself too (chats.ts), so a later snapshot still saying pending cannot revive it.
+  acceptSync: (state, e) => (e.kind !== 'acceptSync' || state.versions[acceptKey(e.peerAci)] ? null
+    : { set: { [acceptKey(e.peerAci)]: [e.timestamp, '1'] }, drop: [], effect: conversationField(e.peerAci, 'requestState', 'accepted') }),
 });
 
-const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:');
+const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:');
 /** Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op. */
-export async function applyAccountEvent(ports: ReducerPorts, event: AccountEvent): Promise<'applied' | 'unchanged'> {
+export async function applyAccountEvent(ports: ReducerPorts, event: LinkedEvent): Promise<'applied' | 'unchanged'> {
   const state = readAccountState(ports.store);
   const change = accountReducers[familyOf(event)](state, event, ports.ownAci);
   if (!change) return 'unchanged';
@@ -169,7 +177,9 @@ export async function applyAccountEvent(ports: ReducerPorts, event: AccountEvent
 /** The converged account state as plain data (what later feature tickets read; the tests assert convergence on it). */
 export type AccountView = Readonly<{ sent: Record<string, string>; reactions: Record<string, string>; edits: Record<string, string>;
   pins: readonly string[]; receipts: Record<string, string>; deleted: readonly string[]; timers: Record<string, number>;
-  blocks: Record<string, boolean>; folders: readonly Folder[] | null; privacy: Readonly<Record<string, unknown>> | null }>;
+  blocks: Record<string, boolean>; folders: readonly Folder[] | null; privacy: Readonly<Record<string, unknown>> | null;
+  /** MSGR-13.6-DESKTOP: the peers whose message request this account accepted, sorted. */
+  accepts: readonly string[] }>;
 export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
   const v = readAccountState(store).versions;
   const of = (prefix: string) => Object.entries(v).filter(([k]) => k.startsWith(`${prefix}:`)).map(([k, x]) => [k.slice(prefix.length + 1), x] as const).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -184,5 +194,10 @@ export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
     blocks: Object.fromEntries(of('block').map(([k, x]) => [k, x[1] === '1'])),
     folders: v.folders ? (JSON.parse(v.folders[1]) as Folder[]) : null,
     privacy: v.privacy ? (JSON.parse(v.privacy[1]) as Record<string, unknown>) : null,
+    accepts: of('accept').map(([k]) => k),
   });
+}
+/** MSGR-13.6-DESKTOP: the accepted peers; an unreadable account state accepts nobody (fail closed: a request stays a request). */
+export function acceptedPeers(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
+  try { return new Set(Object.keys(readAccountState(store).versions).filter((k) => k.startsWith('accept:')).map((k) => k.slice(7))); } catch { return new Set(); }
 }

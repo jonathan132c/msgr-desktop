@@ -10,8 +10,9 @@ import { readFile } from 'node:fs/promises';
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
 // with the multi-chat columns measured at 1600 px (limit 4) and 1599 px (limit 3); MSGR-13.10-DESKTOP with the transcript
 // position measured before/after composer growth, a resize, an image load and multi-chat relayout (test/layout/anchor.mjs);
-// MSGR-13.4-DESKTOP with the chat-folder tab strip (the design's All | Work | Family | Unread pills) and folders.js.
-export const ticket = 'MSGR-13.4-DESKTOP';
+// MSGR-13.4-DESKTOP with the chat-folder tab strip (the design's All | Work | Family | Unread pills) and folders.js;
+// MSGR-13.6-DESKTOP with the message-request summary row as a button, the (closed) requests panel markup and requests.js.
+export const ticket = 'MSGR-13.6-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -26,7 +27,8 @@ export const tolerance = Object.freeze({ rail: 1, column: 16, edge: 2, anchor: 1
 
 export const layoutSources = Object.freeze(['src/main/security.ts', 'src/renderer/index.html', 'src/renderer/tokens.css', 'src/renderer/shell.css',
   'src/renderer/link.css', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/sync.js', 'src/renderer/chats.js', 'src/renderer/search.js',
-  'src/renderer/multichat.js', 'src/renderer/transcript.js', 'src/renderer/folders.js', 'test/layout/evidence.mjs', 'test/layout/probe.mjs', 'test/layout/anchor.mjs']);
+  'src/renderer/multichat.js', 'src/renderer/transcript.js', 'src/renderer/folders.js', 'src/renderer/requests.js', 'test/layout/evidence.mjs', 'test/layout/probe.mjs',
+  'test/layout/anchor.mjs']);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
 

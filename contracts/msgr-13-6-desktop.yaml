@@ -1,0 +1,76 @@
+# Blackboard contract record for MSGR-13.6-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/chat-requests-capability.test.mjs pins
+# the schema and test/request-accept-contract.test.mjs pins the exposes entry to the production codec
+# (src/main/account-sync-codec.ts requestStateWire / requestStateEnums / requestStateOptional / requestStateNullable).
+key: MSGR-13.6-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). A request crosses as
+# the chat list's opaque 32-hex row ref (the same ref its chat row gets once accepted).
+#   chats.requests {} -> {linked, count, revision}: the message requests (pending, not blocked, not accepted), newest first.
+#   chats.request {index} -> {found, ref, title ('' -> "Unknown"), kind (direct | group), acceptable (direct only)}.
+#   chats.accept {ref} -> {done}: re-derived against the requests listed now; a malformed ref or a group request refuses the
+#     whole call; done is false when it is no longer a request, unlinked or the store is closed.
+# No aci, number, hash, conversation id or key is accepted or returned. Reading the list sends and writes nothing.
+exposedSurface:
+  capabilities:
+    - chats.requests
+    - chats.request
+    - chats.accept
+  registrationApi: false
+  recoveryKeyApi: false
+
+# PROPOSED producer fact (desktop is the first producer and consumer). The published msgr-linked-account-state-v1
+# inventory (MSGR-7.5-IOS, consumed unchanged by MSGR-12.11-DESKTOP) has no kind for a message-request decision, so Accept
+# travels as its own closed v1 content document on the same own-device channel: canonical JSON, 160-byte zero padding,
+# own-device Signal ciphertext inside an own-aci `sync` envelope, applied only after the sync.ts authorize-before-decrypt
+# checks. Ordering: accept-once per peer (the first acceptSync records profile/account-state key accept:<peerAci>; every
+# later one is a no-op, so replays, restarts and concurrent accepts converge). Until MSGR-5.7-IOS transcribes this kind a
+# phone refuses it as an unknown kind (ignored), so it converges this account's other linked computers only; a live phone
+# producing or consuming it is a deferred cross-device observation, not established here.
+exposes:
+- name: msgr-linked-request-accept-v1
+  type: mock
+  spec:
+    owner: src/main/account-sync-codec.ts
+    channel: own-device sync envelope (msgr-linked-account-state-v1 transport, MSGR-12.11-DESKTOP account-sync.ts)
+    producerPaths: chat-requests.ts accept() -> account-sync.ts emit()
+    consumerPaths: sync.ts -> account-sync.ts apply() -> account-sync-reducers.ts acceptSync
+    rendererCapability: chats.accept
+    fields:
+    - v
+    - acceptSync.kind
+    - acceptSync.timestamp
+    - acceptSync.peerAci
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      acceptSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - acceptSync
+      acceptSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      acceptSync.peerAci:
+        name: peerAci
+        nullable: false
+        optional: false
+
+localState:
+  requests: 'read-only: the synced conversations (profile/linked-state, msgr-linked-initial-state-v1, never extended) whose requestState is pending, not blocked, and whose peer has no accept: key in profile/account-state; listed apart from the chat rows, counted by chats.status requests'
+  accept: 'one acceptSync at now, through account-sync.ts emit: applied locally first (accept:<peerAci> in msgr-account-state/1, the synced row requestState -> accepted, shape unchanged), then one sealed own-aci sync outbox entry to every other own device; offline it waits in the encrypted outbox and is sent once on the next authenticated connect'
+  noSendBeforeAccept: 'listing, reading and polling requests perform no network request and no store write; the desktop has no read-receipt, typing or delivery-receipt sender (named gap: the message tickets add them and must gate them on the accepted state); Accept addresses only this account''s own devices, never the requester'
+  eviction: 'accept: keys are account-wide and never evicted by the maxVersions bound'
+  offSchemaState: 'fails closed: an unreadable account state accepts nobody (the request stays a request) and Accept is refused before anything is applied or sent'
+  noLog: 'titles are content: nothing in chat-requests.ts, chat-requests-boundary.ts or requests.js logs'
+
+prerequisites:
+  phoneTranscription: 'MSGR-5.7-IOS (relates-to): transcribe msgr-linked-request-accept-v1 (produce on Accept, apply to request_state) so a phone and this computer converge; until then the phone ignores the kind and a phone-side Accept reaches this computer only through a later snapshot'
+  designArtboard: 'Desktop.dc.html has no message-requests artboard; the list reuses the picker surface and chat-row vocabulary (workspace.css .requests) and the copy of the phone Main.dc.html request row; named gap for design review'
+  blockAndReport: 'Block and Report on a request are separate capability slices (not in this ticket)'
