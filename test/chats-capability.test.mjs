@@ -19,8 +19,9 @@ const ui = (f, options) => loadChatsUi((channel, payload) => f.call(channel, JSO
 test('the registry gains exactly chats.status, chats.list, chats.contact and chats.start: typed, no aci, hash, number or key field', async () => {
   const keys = Object.keys(capabilities), at = keys.indexOf('chats.status');
   assert.deepEqual(keys.slice(at, at + 4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start']);
-  assert.deepEqual(keys.slice(at + 4), ['search.run', 'search.result', 'messages.open', 'messages.list', 'chats.layout', 'chats.setLayout'],
-    'only MSGR-13.3-DESKTOP search and the MSGR-13.8-DESKTOP layout pair follow them');
+  assert.deepEqual(keys.slice(at + 4), ['search.run', 'search.result', 'messages.open', 'messages.list', 'chats.layout', 'chats.setLayout',
+    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove'],
+  'only MSGR-13.3-DESKTOP search, the MSGR-13.8-DESKTOP layout pair and the MSGR-13.4-DESKTOP folder channels follow them');
   assert.deepEqual(capabilities['chats.status'], { request: {}, response: { schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number',
     contacts: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['chats.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string',

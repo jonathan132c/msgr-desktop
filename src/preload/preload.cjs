@@ -9,12 +9,15 @@
 // read-only phone-synced conversation list (MSGR-12.7-DESKTOP); chats.status, chats.list, chats.contact and chats.start are
 // the chat list rows and the New message picker (MSGR-13.2-DESKTOP); search.run, search.result, messages.open and
 // messages.list are the read-only on-device search and the transcript a result opens (MSGR-13.3-DESKTOP); chats.layout and
-// chats.setLayout restore and persist the multi-chat columns as opaque row refs (MSGR-13.8-DESKTOP).
+// chats.setLayout restore and persist the multi-chat columns as opaque row refs (MSGR-13.8-DESKTOP); chats.folders,
+// chats.folder, chats.folderCreate, chats.folderRename, chats.folderReorder, chats.folderDelete and chats.folderMove are the
+// chat folder tabs and their writes over opaque folder/row refs (MSGR-13.4-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
   'delivery.status', 'sync.status', 'sync.conversation', 'chats.status', 'chats.list', 'chats.contact', 'chats.start',
   'search.run', 'search.result', 'messages.open', 'messages.list',
-  'chats.layout', 'chats.setLayout']);
+  'chats.layout', 'chats.setLayout',
+  'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

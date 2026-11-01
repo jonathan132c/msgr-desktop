@@ -17,7 +17,8 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [mara, self, jonas, priya, quiet] = ['conv-mara', 'conv-self', 'conv-jonas', 'conv-priya', 'conv-quiet'].map(chatRef);
 
 test('the registry gains exactly chats.layout and chats.setLayout: typed, flat, no id, aci, hash or key field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-2), ['chats.layout', 'chats.setLayout']);
+  // MSGR-13.4-DESKTOP's seven chats.folder* channels follow them.
+  assert.deepEqual(Object.keys(capabilities).slice(-9, -7), ['chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['chats.layout'], { request: {}, response: { schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' } });
   assert.deepEqual(capabilities['chats.setLayout'], { request: { multi: 'boolean', activeIndex: 'number', refs: 'string' },
     response: { schemaVersion: 'number', saved: 'boolean' } });
@@ -26,9 +27,9 @@ test('the registry gains exactly chats.layout and chats.setLayout: typed, flat, 
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'messages\.list',\n {2}'chats\.layout', 'chats\.setLayout'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'messages\.list',\n {2}'chats\.layout', 'chats\.setLayout',/);
   const main = await read('src/main/main.ts');
-  assert.match(main, /\.\.\.chatLayoutBoundary\(\(\) => chatLayout\) \}\)\);/, 'main.ts serves the layout table');
+  assert.match(main, /\.\.\.chatLayoutBoundary\(\(\) => chatLayout\),/, 'main.ts serves the layout table');
 });
 
 test('AC3: chats.setLayout persists the open chats as row refs and chats.layout restores them (production dispatcher)', async () => {

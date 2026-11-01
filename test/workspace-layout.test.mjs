@@ -48,6 +48,16 @@ for (const { name, report } of reports) {
     const uncovered = report.measurements['600-back-details'];
     assert.ok(uncovered.list.shown && !uncovered.details.shown && !uncovered.conversation.shown, 'Back with the details open leaves no slide-over over the list');
   });
+  // MSGR-13.4-DESKTOP, re-derived from the MEASURED pills: the design's 36 px / 18 px-radius pills, 8 px apart (on a line and
+  // between wrapped lines), All first on the accent, Unread last, above the rows.
+  test(`${name}: folder tabs: All | Work | Family | Unread as 36 px pills, 8 px apart, above the rows`, () => {
+    const m = report.measurements.folderTabs, t = m.tabs;
+    assert.deepEqual(t.map((p) => p.text), ['All', 'Work', 'Family', 'Unread']);
+    for (const p of t) { assert.equal(p.box.h, 36); assert.equal(p.radius, '18px'); }
+    for (let i = 1; i < t.length; i++) assert.equal(t[i].box.y === t[i - 1].box.y ? t[i].box.x - t[i - 1].box.right : t[i].box.y - t[i - 1].box.bottom, 8);
+    assert.equal(t[0].bg, m.accent); assert.ok(t.slice(1).every((p) => !p.selected && p.border === '1px solid'));
+    assert.ok(m.strip.bottom <= m.rows.y);
+  });
   // MSGR-13.8-DESKTOP AC1/AC2, re-derived from the MEASURED boxes and computed styles, not from element presence.
   test(`${name}: multi-chat: 4 columns at 1600 px and 3 below it, every column at least 320 px, side by side`, () => {
     const wide = report.measurements['1600-multi'], narrow = report.measurements['1599-multi'];

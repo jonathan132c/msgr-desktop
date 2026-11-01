@@ -26,6 +26,10 @@
 // attributes written through a watched dataset (delivered in a microtask), and ResizeObserver callbacks run on relayout()
 // (a test calls it after changing a height or a clientHeight, as the platform does after layout). MSGR_RENDERER_SRC (a
 // directory) replaces src/renderer as the script source, so the pre-fix renderer can be run against a new suite.
+// MSGR-13.4-DESKTOP: with `folders: true` the production chat-folder script (src/renderer/folders.js) runs after multichat.js
+// (as in index.html) over index.html's folder tab strip (the two bundled fixed tabs), the folder menu, the row's Move to folder
+// menu and Settings > Chat folders; data-* writes on those nodes are signals too (fixtures/folders/folders-ui.mjs reads them).
+// MSGR_RENDERER_SRC without a folders.js runs nothing for it (the pre-fix renderer).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -34,11 +38,11 @@ import { within } from '../unlink/harness.mjs';
 /** The modeled transcript layout (workspace.css .transcript: padding var(--space-6), gap var(--space-3)). */
 export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
 
-export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false } = {}) {
+export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
-  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
-    multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '']);
+  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
+    multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '', folders ? read('folders.js').catch(() => '') : '']);
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -117,8 +121,17 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // With multichat, index.html's rows wrapper also holds #chat-row-adds (the "+N" buttons beside the rows, outside the listbox).
   const rowsWrap = multichat ? [tree(element('div'), element('div', 'chat-rows'), element('div', 'chat-row-adds'))] : [element('div', 'chat-rows')];
   if (multichat) byId.get('chat-row-adds')._hidden = true;
+  // index.html's folder strip (the two bundled fixed tabs), folder menu and Move to folder menu (MSGR-13.4-DESKTOP).
+  const fixedTab = (ref, text, selected) => { const b = element('button'); b.className = 'chip'; b.type = 'button'; b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(selected)); b.setAttribute('aria-controls', 'chat-rows'); b.dataset.ref = ref; b.dataset.kind = ref; b.tabIndex = selected ? 0 : -1;
+    b.textContent = text; return b; };
+  const menuItem = (id, text) => { const b = element('button', id); b.className = 'folder-menu-item'; b.type = 'button'; b.setAttribute('role', 'menuitem'); b.tabIndex = -1; b.textContent = text; return b; };
+  const folderNodes = folders ? [tree(element('div', 'folder-tabs'), fixedTab('all', 'All', true), fixedTab('unread', 'Unread', false)),
+    tree(element('div', 'folder-menu'), menuItem('folder-menu-edit', 'Edit'), menuItem('folder-menu-reorder', 'Reorder'), menuItem('folder-menu-delete', 'Delete')),
+    tree(element('div', 'row-menu'), element('p', 'row-menu-label'), element('div', 'row-menu-items'))] : [];
+  if (folders) { byId.get('folder-menu')._hidden = true; byId.get('row-menu')._hidden = true; }
   const list = tree(element('aside', 'chat-list'), tree(element('div'), ...(multichat ? [multiToggle] : []), compose), picker, tree(element('label'), searchField),
-    ...(multichat ? [multiHint] : []), results, searchNote, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, ...rowsWrap, ...ids('ws-delivery-slot', 'ws-footer-slot'));
+    ...(multichat ? [multiHint] : []), results, searchNote, ...folderNodes, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, ...rowsWrap, ...ids('ws-delivery-slot', 'ws-footer-slot'));
   const toggleSearch = element('button', 'conversation-search'); toggleSearch.disabled = true; toggleSearch.setAttribute('aria-expanded', 'false');
   const chatSearch = tree(element('div', 'chat-search'), element('input', 'chat-search-field'), element('span', 'chat-search-count'),
     element('button', 'chat-search-prev'), element('button', 'chat-search-next'), element('button', 'chat-search-close'));
@@ -136,7 +149,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // #columns data-state (restore) and data-saved (each answered save) are signals: every write wakes until().
   if (multichat) columns.dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; notify(); return true; } });
   tree(workspace, list, columns, tree(element('aside', 'details'), ...ids('details-title', 'details-close')));
-  const page = tree(element('main'), ...ids('link-layout', 'sync'));
+  // index.html's Settings > Chat folders section (MSGR-13.4-DESKTOP), hidden until linked.
+  const settingsNodes = folders ? [tree(element('section', 'folders'), element('ul', 'folders-list'),
+    tree(element('div', 'folders-rename'), element('input', 'folders-rename-name'), element('button', 'folders-rename-save'), element('button', 'folders-rename-cancel')),
+    tree(element('div'), element('input', 'folders-new-name'), element('button', 'folders-create')), element('p', 'folders-status'))] : [];
+  if (folders) { byId.get('folders')._hidden = true; byId.get('folders-rename')._hidden = true; }
+  const page = tree(element('main'), ...ids('link-layout', 'sync'), ...settingsNodes);
   byId.get('sync')._hidden = true;
   tree(body, tree(element('div'), rail, workspace, page));
   // The two signals: a Proxy on each dataset records every `state` write with what the list / picker then SHOWS.
@@ -166,6 +184,11 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const showChatSearch = () => ({ state: chatSearch.dataset.state, open: !chatSearch.hidden, count: byId.get('chat-search-count').textContent,
     expanded: toggleSearch.getAttribute('aria-expanded') });
   watch(results, signals.search, showResults); watch(transcriptNode, signals.transcript, showTranscript); watch(chatSearch, signals.chatSearch, showChatSearch);
+  // MSGR-13.4-DESKTOP: every data-* write (or delete) on the folder strip, the two menus and the settings section wakes until().
+  if (folders) for (const id of ['folder-tabs', 'folder-menu', 'row-menu', 'folders']) {
+    const node = byId.get(id), plain = node.dataset;
+    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; }, deleteProperty: (t, k) => { delete t[k]; notify(); return true; } });
+  }
 
   const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false, '(min-width: 1600px)': max4 };
   const mediaListeners = {};
@@ -198,6 +221,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search) vm.runInContext(searchSource, context);
   if (multichat) vm.runInContext(multiSource, context);
+  if (folders && foldersSource !== '') vm.runInContext(foldersSource, context);
   if (search && transcriptSource !== '') vm.runInContext(transcriptSource, context);
 
   const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
@@ -212,5 +236,5 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
-    scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '' };
+    scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '' };
 }

@@ -275,7 +275,7 @@ test('AC2 independently scrolled columns: each keeps its own position; a kept co
 test('the markup holds the pill and transcript.js; the script has no authority, no HTML sink and adds no global', async () => {
   const html = await read('src/renderer/index.html');
   assert.match(html, /<div id="transcript" class="transcript"[^>]*><\/div>\n<!-- Named gap \(MSGR-13\.10-DESKTOP\)[^\n]*-->\n<button id="transcript-jump" class="button-accent transcript-jump" type="button" aria-controls="transcript" hidden>New messages<\/button>/);
-  assert.match(html, /<script src="\.\/multichat\.js" defer><\/script><script src="\.\/transcript\.js" defer><\/script>/);
+  assert.match(html, /<script src="\.\/multichat\.js" defer><\/script><script src="\.\/folders\.js" defer><\/script><script src="\.\/transcript\.js" defer><\/script>/);
   const source = await read('src/renderer/transcript.js');
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   assert.doesNotMatch(source, /invoke|msgr|fetch\(|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function|style\./);

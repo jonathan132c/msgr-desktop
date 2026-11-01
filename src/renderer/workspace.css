@@ -18,6 +18,7 @@
   --ws-kbd-radius: 6px;
   --ws-tail-radius: 6px;                 /* reference bubble tail corner */
   --ws-chip-radius: var(--radius-4);     /* reference chips (18 px) */
+  --ws-chip-pad: 14px;                   /* reference chips: padding 0 14px (MSGR-13.4: the folder tabs) */
   --ws-row-min: 64px;                    /* reference chat row */
   --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */
   --ws-gap: 10px;
@@ -120,9 +121,32 @@ body[data-view="settings"] .link-layout { display: none; }
 .list-search kbd { padding: var(--ws-gap-xs) var(--ws-kbd-radius); border-radius: var(--ws-kbd-radius);
   border: var(--ws-line) solid var(--color-line); font-family: var(--font-mono); font-size: var(--ws-time-size); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-2); }
-.chip { height: var(--size-control-sm); padding: 0 var(--space-4); border: var(--ws-line) solid var(--color-line);
+.chip { height: var(--size-control-sm); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line);
   border-radius: var(--ws-chip-radius); background: none; color: var(--color-text); font: inherit; cursor: pointer; }
-.chip[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
+/* MSGR-13.4-DESKTOP: the folder tabs are the reference pills above (All | user folders | Unread). The design of record has no
+   artboard for the folder menu, the chat row's Move to folder menu or Settings > Chat folders (named gaps for design review):
+   the menus reuse the New message picker's surface panel and its 44 px option rows; the settings section reuses the
+   Linked devices section (link.css .devices) with a 44 px text field. The keyboard focus ring is --ws-focus-ring. */
+.chip:focus-visible, .folder-menu-item:focus-visible, .folders-item:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.folder-menu { display: flex; flex-direction: column; gap: var(--ws-gap-xs); margin: 0 var(--space-2); padding: var(--space-2); border-radius: var(--radius-3);
+  background: var(--color-surface); }
+.folder-menu-label { margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking);
+  text-transform: uppercase; color: var(--color-muted); }
+.folder-menu-items { display: flex; flex-direction: column; gap: var(--ws-gap-xs); }
+.folder-menu-item { min-height: var(--size-control); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-2); background: transparent;
+  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.folder-menu-item:hover, .folder-menu-item:focus { background: var(--color-raised); }
+.folder-menu-item[aria-checked="true"] { font-weight: 600; color: var(--color-accent); }
+.folder-menu-item:disabled { color: var(--color-muted); cursor: default; }
+.folders-item { flex-wrap: wrap; }
+.folders-item[draggable="true"] { cursor: grab; }
+.folders-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.folders-count { color: var(--color-muted); font-size: var(--ws-meta-size); }
+.folders-form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-3); }
+.folders-form[hidden] { display: none; }
+.folders-field { flex: 1 1 200px; min-width: 0; height: var(--size-control); box-sizing: border-box; padding: 0 var(--space-3);
+  border: var(--ws-line) solid var(--color-line); border-radius: var(--radius-2); background: var(--color-bg); color: var(--color-text); font: inherit; }
 .chat-rows { display: flex; flex-direction: column; gap: var(--ws-gap-xs); }
 .chat-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--ws-row-min); padding: var(--space-2);
   border: 0; border-radius: var(--radius-3); background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
