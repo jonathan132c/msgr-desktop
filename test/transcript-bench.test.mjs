@@ -39,9 +39,9 @@ for (const { name, text } of reports) {
   });
   test(`${name}: every chat open was timed and the proposed ${targets.openPaintMs} ms paint target is re-derived from them`, () => {
     assert.equal(report.open.runs, openRuns); assert.equal(report.open.perOpen.length, openRuns);
-    // A frame's requestAnimationFrame timestamp is the frame's START, so the first frame may begin just before the load
-    // landed; the paint (the second frame) is after both.
-    for (const o of report.open.perOpen) assert.ok(ms(o.loadedMs) && ms(o.firstFrameMs) && ms(o.paintMs) && o.loadedMs < o.paintMs && o.firstFrameMs < o.paintMs, JSON.stringify(o));
+    // A frame's requestAnimationFrame timestamp is the frame's START: the bench counts only a frame that started after the
+    // load landed (firstFrameMs), and the paint is the frame after it, so load < first frame < paint, every open.
+    for (const o of report.open.perOpen) assert.ok(ms(o.loadedMs) && ms(o.firstFrameMs) && ms(o.paintMs) && o.loadedMs < o.firstFrameMs && o.firstFrameMs < o.paintMs, JSON.stringify(o));
     const warm = report.open.perOpen.slice(1).map((o) => o.paintMs), p95 = round(percentile(warm, 95));
     assert.equal(report.open.firstPaintMs, report.open.perOpen[0].paintMs); assert.equal(report.open.warmP95Ms, p95);
     assert.deepEqual(report.targets.openPaint, { proposedMs: targets.openPaintMs, metric: openMetric, measuredMs: p95, met: p95 <= targets.openPaintMs });

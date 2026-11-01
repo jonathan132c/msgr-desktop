@@ -18,7 +18,7 @@ export const dataset = Object.freeze({ seed: 0x1310, messages: 10_000, batch: 10
 export const openRuns = 12, scrollFrames = 240;
 /** Proposed targets. The fps floor: a perfect 60 Hz vsync measures 59.9x over a finite trace, so "60 fps" is met at >= 59. */
 export const targets = Object.freeze({ openPaintMs: 300, fps: 60, fpsFloor: 59 });
-export const openMetric = 'p95 over the warm opens of: row click -> the second animation frame after the transcript load landed (that load\'s frame has been presented)';
+export const openMetric = 'p95 over the warm opens of: row click -> the animation frame after the first frame that started after the transcript load landed (that load\'s frame has been presented)';
 export const scrollMetric = 'mean frames per second over the programmatic scroll, from the recorded requestAnimationFrame timestamps';
 export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/search-boundary.ts', 'src/main/device-store.ts', 'src/main/security.ts',
   'src/preload/preload.cjs', 'src/renderer/index.html', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/chats.js', 'src/renderer/search.js',

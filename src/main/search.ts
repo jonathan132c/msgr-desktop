@@ -148,7 +148,17 @@ const validInput = (m: unknown): m is MessageInput => isObject(m) && ident(m.con
 
 export function createMessageSearch(ports: SearchPorts): MessageSearch {
   let queue: Promise<unknown> = Promise.resolve();
-  const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
+  // `generation` moves once each write (successful or not) has finished, so a derive cached before or during it is dropped.
+  let generation = 0;
+  const serial = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(async () => { try { return await work(); } finally { generation++; } });
+    queue = next.catch(() => undefined); return next;
+  };
+  // MSGR-13.10-DESKTOP: the last chat derived (its live messages sorted, with their refs). The renderer re-derives the open
+  // chat's newest window every second; while nothing was written, the store is the same and no timer has passed, that is
+  // served from here instead of re-reading, re-sorting and re-digesting the whole history. `until` is the earliest expiresAt
+  // among the cached messages: from then on one of them is excluded, so the chat is derived again.
+  let cached: { store: SearchStore; generation: number; id: string; segments: number; live: Stored[]; refs: string[]; until: number } | null = null;
   const readable = () => (ports.linked() ? ports.store() : null);
   const writable = () => { const store = ports.store(); if (!store) throw new Error('device store closed'); return store; };
   /** Reads every shard a postings change touches, applies it, and returns the records to write (nothing written yet). */
@@ -253,10 +263,15 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         if (!store || !isRef(ref)) return null;
         const manifest = readManifest(store), n = manifest.findIndex((c) => chatRef(c.id) === ref), c = manifest[n];
         if (!c) return null;
-        const now = ports.now(), live: Stored[] = [];
-        for (let s = 0; s < c.segments; s++) for (const m of readSegment(store, n, s, c.id).messages) if (isLive(m) && !expired(m, now)) live.push(m);
-        live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
-        const refs = live.map((m) => messageRef(c.id, m.id)), at = focusRef === null ? -1 : refs.indexOf(focusRef);
+        const now = ports.now();
+        if (cached === null || cached.store !== store || cached.generation !== generation || cached.id !== c.id || cached.segments !== c.segments || now >= cached.until) {
+          const live: Stored[] = [];
+          for (let s = 0; s < c.segments; s++) for (const m of readSegment(store, n, s, c.id).messages) if (isLive(m) && !expired(m, now)) live.push(m);
+          live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
+          const until = live.reduce((min, m) => (m.expiresAt !== null && m.expiresAt < min ? m.expiresAt : min), Infinity);
+          cached = { store, generation, id: c.id, segments: c.segments, live, refs: live.map((m) => messageRef(c.id, m.id)), until };
+        }
+        const { live, refs } = cached, at = focusRef === null ? -1 : refs.indexOf(focusRef);
         const start = at < 0 ? Math.max(0, live.length - maxTranscript)
           : Math.max(0, Math.min(at - Math.floor(maxTranscript / 2), live.length - maxTranscript));
         const messages = live.slice(start, start + maxTranscript).map((m, i) => Object.freeze({ messageRef: refs[start + i] as string, at: m.at, text: m.text, outgoing: m.outgoing }));

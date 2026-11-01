@@ -9,7 +9,8 @@
 //     keeps the newest message in view.
 //   - Scrolled up, the first message showing at the top is the anchor: after any such change it stays at the same offset
 //     from the transcript's top edge. In the active transcript a message that arrived below shows the "New messages" pill
-//     (#transcript-jump), which moves to the newest and hides; the pill never shows while at the bottom.
+//     (#transcript-jump), which moves to the newest and hides, focus moving to the transcript; the pill never shows while at
+//     the bottom.
 //   - A fresh load (data-load changed) starts at the newest, except a navigated load (search.js scrolled the found message
 //     into view) and a kept column (multichat.js restored that column's own position), which are measured as they are.
 //   - Every column is its own scroll container with its own keeper: scrolling or relayout in one never moves another.
@@ -112,7 +113,10 @@
   };
 
   const main = keeper(transcript, true);
-  jump.addEventListener('click', main.jump);
+  // Activating the pill hides it; focus moves to the (programmatically focusable) transcript first, so a keyboard or
+  // screen-reader user is not dropped on <body> when the focused button leaves the layout.
+  transcript.tabIndex = -1;
+  jump.addEventListener('click', () => { transcript.focus({ preventScroll: true }); main.jump(); });
   // Preview columns (multichat.js adds them to #columns): each transcript in a column gets its own keeper.
   const columns = document.getElementById('columns');
   const scan = () => {

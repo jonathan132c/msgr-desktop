@@ -77,8 +77,11 @@ test('AC1 the pill moves to the newest and hides; reaching the bottom by scrolli
     const ref = await f.receive('Jump to me');
     await view.poll();
     assert.equal(view.geometry().pill, 'New messages');
-    view.jump.click();
+    view.jump.focus(); view.jump.click();
     await view.until(() => view.t.dataset.position === 'newest', 'pill jump measured');
+    // The activated pill hides; focus moves to the transcript first (focusable, tabindex -1), so a keyboard or screen-reader
+    // user is not dropped on <body>.
+    assert.deepEqual([view.focused() === view.t, view.t.tabIndex], [true, -1], 'focus moved to the transcript as the pill hid');
     assert.deepEqual(view.geometry(), { top: maraMax + 52, max: maraMax + 52, atNewest: true, pill: null, newest: ref, count: 24 });
     // Again scrolled up with the pill showing, then the reader scrolls to the end: the pill hides.
     await view.scrollTo(100);
@@ -119,15 +122,19 @@ test('AC1/AC2 at the bottom: a viewport or content change keeps the newest in vi
   } finally { await f.cleanup(); }
 });
 
-test('failure boundary: a receive in ANOTHER chat changes nothing in the open transcript', async () => {
+test('failure boundary: a receive in ANOTHER chat changes nothing in the open transcript (no refreshed signal, no scroll write)', async () => {
   const f = await transcriptFixture();
   try {
     const view = await loadTranscriptUi(f);
     await view.open(MARA);
     await view.scrollTo(300);
     const before = view.geometry(), anchor = view.anchorOf(), nodes = [...view.t.children];
+    const refreshed = view.t.dataset.refreshed, writes = view.scrollWrites.length;
     await f.receive('Priya here', ids.priya);
-    await view.poll();
+    await view.pollUnchanged();
+    // An unchanged re-derive must not wake transcript.js (data-refreshed is in its observer filter): no layout read, no scrollTop write.
+    assert.equal(view.t.dataset.refreshed, refreshed, 'nothing changed, so nothing is signalled');
+    assert.equal(view.scrollWrites.length, writes, 'and no scrollTop was written');
     assert.deepEqual(view.geometry(), before, 'same position, same newest, no pill');
     assert.equal(view.offset(anchor.ref), anchor.at);
     assert.ok(nodes.length === view.t.children.length && nodes.every((n, i) => view.t.children[i] === n));

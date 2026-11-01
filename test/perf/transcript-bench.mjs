@@ -8,8 +8,8 @@
 // production entrypoint (dist/renderer/index.html) with the production windowPreferences() and preload. In the renderer
 // the controlled chat row (DOM, as the layout probe writes it) is clicked: ui.js selects it, search.js opens it over
 // messages.open/messages.list through the real IPC bridge, transcript.js pins the newest. Measured there with
-// performance.now() and requestAnimationFrame timestamps (one timebase): each chat-open paint (click -> the second frame
-// after the load landed) and a programmatic scroll over the whole rendered window, every frame timestamp recorded. It
+// performance.now() and requestAnimationFrame timestamps (one timebase): each chat-open paint (click -> the frame after the
+// first frame that started after the load landed) and a programmatic scroll over the whole rendered window, every frame timestamp recorded. It
 // writes the retained artifact test/fixtures/transcript/retained/bench-<platform>-<arch>.json: device, build, dataset,
 // the per-open timings, the raw frame trace and its summary, and both proposed targets with `met`. A miss is recorded,
 // not hidden; exit 0 either way, exit 1 only if the harness failed (the transcript did not load the newest window). Every
@@ -52,10 +52,16 @@ const setup = (ref) => `(() => { document.getElementById('sync').hidden = false;
   row.dataset.ref = ${JSON.stringify(ref)}; row.dataset.title = ${JSON.stringify(title)}; row.dataset.initials = 'BC';
   const a = document.createElement('span'); a.className = 'avatar'; a.textContent = 'BC'; const name = document.createElement('span'); name.className = 'chat-row-name'; name.textContent = ${JSON.stringify(title)};
   row.append(a, name); row.id = 'bench-row'; document.getElementById('chat-rows').append(row); return true; })()`;
+// A requestAnimationFrame timestamp is when that frame STARTED, which can be before the load landed (a frame already
+// under way, or delayed by the load's own work, runs its callbacks late). So frames are skipped until one STARTED after
+// the load landed (f1: the frame that lays out and paints the loaded transcript); the paint is the frame after it (f2:
+// f1's frame has been presented). Hence landed < f1 < f2 always; the frame count is bounded by the run's timeout.
 const openOnce = `new Promise((resolve) => { const t = document.getElementById('transcript'), before = t.dataset.load ?? '';
   const done = new MutationObserver(() => { if ((t.dataset.load ?? '') === before) return; done.disconnect(); const landed = performance.now();
-    requestAnimationFrame((f1) => requestAnimationFrame((f2) => resolve({ t0, landed, f1, f2, state: t.dataset.state, count: t.children.length,
-      atNewest: t.scrollHeight - t.clientHeight - t.scrollTop <= 4 }))); });
+    const after = (f1) => { if (Math.round((f1 - t0) * 100) <= Math.round((landed - t0) * 100)) { requestAnimationFrame(after); return; }
+      requestAnimationFrame((f2) => resolve({ t0, landed, f1, f2, state: t.dataset.state, count: t.children.length,
+        atNewest: t.scrollHeight - t.clientHeight - t.scrollTop <= 4 })); };
+    requestAnimationFrame(after); });
   done.observe(t, { attributes: true, attributeFilter: ['data-load'] });
   const t0 = performance.now(); document.getElementById('bench-row').click(); })`;
 const scrollRun = (frames) => `new Promise((resolve) => { const t = document.getElementById('transcript'), max = t.scrollHeight - t.clientHeight, trace = []; let i = 0;

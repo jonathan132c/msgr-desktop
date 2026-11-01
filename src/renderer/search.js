@@ -23,7 +23,8 @@
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
 // which transcript.js reads as "a fresh load") and data-live ("true" while the newest window shows); data-refreshed once per
-// applied re-derive.
+// re-derive that changed what shows (an unchanged one writes nothing). The main process serves an unchanged chat's re-derive
+// from its cached derive (search.ts transcript()), so the steady cost of an idle open chat is the IPC round, not the history.
 (() => {
   const by = (id) => document.getElementById(id);
   const list = by('chat-list'), field = by('search-field'), results = by('search-results'), note = by('search-note'), rows = by('chat-rows');
@@ -60,19 +61,23 @@
     node.dataset.messageRef = str(m.messageRef);
     return node;
   };
-  /** The re-derived window over the bubbles shown: kept nodes stay (text/time rewritten only when changed), order follows the answers. */
+  /** The re-derived window over the bubbles shown: kept nodes stay (text/time rewritten only when changed), order follows the
+   * answers. True when anything shown changed. */
   const reconcile = (answers) => {
+    let changed = false;
+    const put = (node, value) => { if (node.textContent !== value) { node.textContent = value; changed = true; } };
     const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n]));
     const nodes = answers.map((m) => {
       const n = known.get(str(m.messageRef));
       if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true)) return bubble(m);
       const box = n.className === 'msg-own' ? n : n.children[0];
-      write(box.children[0], str(m.text)); write(box.children[1], str(m.timeLabel));
+      put(box.children[0], str(m.text)); put(box.children[1], str(m.timeLabel));
       return n;
     });
     const wanted = new Set(nodes);
-    for (const n of Array.from(transcript.children)) if (!wanted.has(n)) n.remove();
-    nodes.forEach((n, i) => { if (transcript.children[i] !== n) transcript.insertBefore(n, transcript.children[i] ?? null); });
+    for (const n of Array.from(transcript.children)) if (!wanted.has(n)) { n.remove(); changed = true; }
+    nodes.forEach((n, i) => { if (transcript.children[i] !== n) { transcript.insertBefore(n, transcript.children[i] ?? null); changed = true; } });
+    return changed;
   };
   /** One load (or, with `refresh`, one re-derive of the newest window applied in place); a later load supersedes it. */
   const show = async (chatRef, messageRef, refresh = false) => {
@@ -86,8 +91,9 @@
     } finally { if (!refresh) busy--; }
     if (mine !== loads) return;
     const failed = o === null || answers.some((m) => !m || m.found !== true);
-    // A failed re-derive keeps what shows; the next one tries again.
-    if (refresh) { if (!failed && o.found === true) { reconcile(answers); transcript.dataset.refreshed = String(++refreshes); } return; }
+    // A failed re-derive keeps what shows; the next one tries again. An unchanged one signals nothing, so transcript.js (which
+    // observes data-refreshed) does no layout read or scroll write for it.
+    if (refresh) { if (!failed && o.found === true && reconcile(answers)) transcript.dataset.refreshed = String(++refreshes); return; }
     delete transcript.dataset.target;
     shownRef = chatRef; live = false;
     if (failed) { transcript.replaceChildren(); transcript.dataset.state = 'unavailable'; transcript.dataset.live = 'false'; transcript.dataset.load = String(mine); return; }

@@ -103,6 +103,36 @@ test('AC2 disappearing messages: excluded once the timer passes (no write needed
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-13.10 an unchanged chat re-derives its transcript without re-reading its history; every write, timer and store change is seen', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    // The renderer re-derives the open chat's newest window every second: with nothing changed, that must not cost a read
+    // (decrypt + clone), sort or ref digest of the whole history again. Counted on the real store, through a spy.
+    const reads = [], spy = (s) => ({ get: (ns, id) => { reads.push(id); return s.get(ns, id); }, put: (...a) => s.put(...a) });
+    let store = spy(f.h.store());
+    const s = createMessageSearch({ store: () => store, linked: () => true, now: () => f.clock.now });
+    const texts = (ref) => s.transcript(chatRef(ref), null).messages.map((m) => m.text);
+    const first = texts('conv-jonas');
+    assert.ok(reads.includes(historyRecordId(2, 0)), 'the first derive reads the history');
+    reads.length = 0;
+    assert.deepEqual(texts('conv-jonas'), first);
+    assert.deepEqual(reads, [manifestRecordId], 'an unchanged re-derive reads only the manifest');
+    await s.recordMessageHistory([{ conversationId: 'conv-jonas', id: 'j3', at: T - minute, outgoing: true, text: 'On my way', expiresAt: null }]);
+    assert.deepEqual(texts('conv-jonas'), [...first, 'On my way'], 'a write is seen at once');
+    f.clock.now = T + 10 * minute;
+    assert.deepEqual(texts('conv-jonas'), ['Missed the zephyr meeting, sorry', 'On my way'], 'a passed timer is seen with no write');
+    await s.deleteMessage('conv-jonas', 'j1');
+    assert.deepEqual(texts('conv-jonas'), ['On my way'], 'a delete is seen at once');
+    const h2 = await f.h.restart();
+    try {
+      store = spy(h2.store()); reads.length = 0;
+      assert.deepEqual(texts('conv-jonas'), ['On my way']);
+      assert.ok(reads.includes(historyRecordId(2, 0)), 'another store (a restart) is read afresh');
+    } finally { await h2.cleanup(); }
+  } finally { await f.cleanup(); }
+});
+
 test('AC2 deleted messages: an explicit delete removes the message and its postings; a re-delivery stays deleted', async () => {
   const f = await searchFixture();
   try {

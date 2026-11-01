@@ -65,6 +65,13 @@ function helpers(view) {
     await view.until(() => Number(t.dataset.refreshed ?? 0) > before, `transcript re-derive ${before + 1}`);
     await settled(`re-derive ${before + 1}`);
   };
+  /** One poll turn whose re-derive changes nothing: it ran (messages.open asked) and the poll re-armed after it. */
+  const pollUnchanged = async () => {
+    const opens = () => view.calls.filter((c) => c.channel === 'messages.open').length, before = opens();
+    await view.until(() => view.timers.length >= 2, 'chat list + transcript polls armed');
+    view.tick();
+    await view.until(() => opens() > before && view.timers.length >= 2, 'the unchanged re-derive ran and the poll re-armed');
+  };
   /** Opens a chat by its row and waits for its load to be settled. */
   const open = async (title) => {
     const n = view.signals.transcript.length;
@@ -73,7 +80,7 @@ function helpers(view) {
     await settled(`load of ${title}`);
     return shown;
   };
-  return { t, jump, settled, offset, max, geometry, anchorOf, scrollTo, poll, open };
+  return { t, jump, settled, offset, max, geometry, anchorOf, scrollTo, poll, pollUnchanged, open };
 }
 
 export async function loadTranscriptUi(f, options = {}) {
