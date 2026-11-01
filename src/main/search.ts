@@ -1,0 +1,315 @@
+import { createHash } from 'node:crypto';
+import { chatRef } from './chats.js';
+import type { Namespace } from './device-store.js';
+
+/**
+ * On-device search of the encrypted message history (MSGR-13.3-DESKTOP), main process only. Nothing here can reach the
+ * network: the module takes only {store, linked, now} ports (no sender, connection or lookup exists to call), so no query,
+ * term or result ever leaves the machine. Every record lives in the device store's per-record `inbox` namespace, i.e. one
+ * AES-256-GCM sealed file per record (MSGR-12.4-DESKTOP), so the history AND its index are encrypted at rest and a write
+ * re-seals only the records it changes:
+ *   - search-manifest            msgr-search-manifest/1: the indexed conversations in index order {id, segments}; a
+ *                                conversation's number is its position (append-only);
+ *   - search-history-<n>-<s>     msgr-message-history/1: segment s of conversation n, at most segmentSize slots, each a
+ *                                message {id, at, outgoing, text, expiresAt} or a tombstone {id} (deleted or pruned, so a
+ *                                re-delivered id is never stored again);
+ *   - search-index-<shard>       msgr-search-index/1: the inverted index, [token, locators] pairs; a token's shard is a
+ *                                hash of its first two code points, so every token sharing a prefix sits in ONE shard and a
+ *                                prefix query reads one shard per term. A locator is `<at, 11-digit base36>.<n>.<s>.<slot>`.
+ * Tokens are NFKD-folded, mark-stripped, lowercased letter/digit runs. A query term matches a token exactly, or as its
+ * prefix when the term has two or more code points; every term must match (AND). Results are newest first, at most
+ * maxResults, each re-verified against the sealed message it names (a stale or crashed-write posting never surfaces).
+ * Writers (all serialized): recordMessageHistory() is the typed production writer of history + index (named gap, as
+ * chats.ts recordConversationActivity: no message is decrypted on desktop until MSGR-12.11, so nothing feeds it in
+ * production yet; the later ingestion path calls this same writer), deleteMessage() (explicit delete: tombstone + postings
+ * removed) and pruneExpired() (disappearing-message timer: tombstones every message whose expiresAt has passed). Timer
+ * expiry needs no write to take effect: a message whose expiresAt is not after now() is excluded from every query and
+ * transcript at once; pruneExpired() then removes its text and postings. Write order is segments, then index, then the
+ * manifest, and every read happens before the first write. Records are validated on every read and fail closed: an
+ * off-schema record yields no results, refuses writes and is never overwritten. Results carry opaque refs only: chats.ts
+ * chatRef() for the chat and a digest messageRef() for the message, never a conversation or message id. Nothing logs.
+ */
+export const searchNamespace: Namespace = 'inbox';
+export const manifestRecordId = 'search-manifest', manifestFormat = 'msgr-search-manifest/1';
+export const historyFormat = 'msgr-message-history/1', indexFormat = 'msgr-search-index/1';
+export const segmentSize = 256, indexShards = 256;
+/** Bounds (a relay or a bug cannot grow the records or a call without limit). */
+export const maxConversations = 10_000, maxSegments = 4096, maxBatch = 10_000, maxTextLength = 4096, maxTokenLength = 64,
+  maxTokensPerMessage = 256, maxQueryLength = 256, maxQueryTokens = 8, maxResults = 100, maxTranscript = 200;
+/** How often main.ts sweeps disappeared messages out of the store (they are excluded from results at once regardless). */
+export const pruneIntervalMs = 60_000;
+export const historyRecordId =(conversation: number, segment: number) => `search-history-${conversation}-${segment}`;
+export const indexRecordId = (shard: number) => `search-index-${shard}`;
+
+export type MessageInput = Readonly<{ conversationId: string; id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null }>;
+export type SearchHit = Readonly<{ chatRef: string; messageRef: string; at: number; text: string }>;
+export type TranscriptMessage = Readonly<{ messageRef: string; at: number; text: string; outgoing: boolean }>;
+/** `focus` is the index of the asked-for message in `messages`, -1 when none was asked for or it is gone. */
+export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number }>;
+export interface SearchStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
+export interface SearchPorts {
+  /** The open device store, or null (closed, wiping). */
+  store(): SearchStore | null;
+  /** This computer is linked. */
+  linked(): boolean;
+  now(): number;
+}
+export interface MessageSearch {
+  /** Matching messages, newest first (at most maxResults), in every chat or only `scope.chatRef`'s; [] when unreadable. */
+  query(text: string, scope?: Readonly<{ chatRef?: string }>): readonly SearchHit[];
+  /** One chat's live messages, oldest first (at most maxTranscript, around `messageRef` when given); null if unknown. */
+  transcript(chatRef: string, messageRef: string | null): Transcript | null;
+  /** The typed production writer of message history and its index; resolves to how many messages were new. */
+  recordMessageHistory(messages: readonly MessageInput[]): Promise<number>;
+  /** Explicit delete: true when a live message was removed (its text and postings). */
+  deleteMessage(conversationId: string, messageId: string): Promise<boolean>;
+  /** Removes every message whose disappearing timer has passed; resolves to how many. */
+  pruneExpired(): Promise<number>;
+  /** Resolves when every queued write has finished. */
+  settled(): Promise<void>;
+}
+
+type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null };
+type Tombstone = { id: string };
+type Slot = Stored | Tombstone;
+type Segment = { format: string; conversationId: string; messages: Slot[] };
+type Conversation = { id: string; segments: number };
+type Locator = { at: number; n: number; s: number; slot: number; text: string };
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const keysAre = (v: Record<string, unknown>, fields: readonly string[]) => { const k = Object.keys(v); return k.length === fields.length && fields.every((f, i) => k[i] === f); };
+const time = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const ident = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 128;
+const refused = () => new Error('search state refused');
+const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
+const isLive = (m: Slot): m is Stored => 'text' in m;
+const validStored = (v: unknown): v is Stored => isObject(v) && keysAre(v, ['id', 'at', 'outgoing', 'text', 'expiresAt']) && ident(v.id) && time(v.at)
+  && typeof v.outgoing === 'boolean' && typeof v.text === 'string' && v.text.length <= maxTextLength && (v.expiresAt === null || time(v.expiresAt));
+const validSlot = (v: unknown): v is Slot => validStored(v) || (isObject(v) && keysAre(v, ['id']) && ident(v.id));
+const locatorList = /^[0-9a-z]{11}\.\d{1,5}\.\d{1,4}\.\d{1,3}(?: [0-9a-z]{11}\.\d{1,5}\.\d{1,4}\.\d{1,3})*$/;
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** NFKD-folded, mark-stripped, lowercased letter/digit runs, unique, in order; tokens over maxTokenLength are dropped. */
+export function tokenize(text: string, max = maxTokensPerMessage): string[] {
+  const out = new Set<string>();
+  for (const t of text.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (out.size >= max) break;
+    if (t !== '' && t.length <= maxTokenLength) out.add(t);
+  }
+  return [...out];
+}
+/** 32-bit FNV-1a of the token's first two code points: tokens sharing a 2-code-point prefix share a shard. */
+export function shardOf(token: string): number {
+  const head = Array.from(token).slice(0, 2).join('');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < head.length; i++) h = Math.imul(h ^ head.charCodeAt(i), 0x01000193) >>> 0;
+  return h % indexShards;
+}
+/** The renderer's opaque message handle: a digest, never the message or conversation id. */
+export const messageRef = (conversationId: string, id: string) =>
+  createHash('sha256').update(`msgr-message-ref/1\0${conversationId}\0${id}`, 'utf8').digest('hex').slice(0, 32);
+/** `at` is fixed-width base36 (11 digits hold any safe integer), so sorting locator strings sorts them by time. */
+const locator = (at: number, n: number, s: number, slot: number) => `${at.toString(36).padStart(11, '0')}.${n}.${s}.${slot}`;
+const parse = (text: string): Locator => { const [at, n, s, slot] = text.split('.'); return { at: parseInt(at ?? '', 36), n: Number(n), s: Number(s), slot: Number(slot), text }; };
+/** A term matches a token exactly, or as its prefix once the term has two or more code points (its shard holds them all). */
+const matches = (term: string, token: string) => token === term || (Array.from(term).length >= 2 && token.startsWith(term));
+const expired = (m: Stored, now: number) => m.expiresAt !== null && m.expiresAt <= now;
+
+/** missing -> []; off-schema -> throws (fail closed, never overwritten). */
+function readManifest(store: SearchStore): Conversation[] {
+  const v = store.get(searchNamespace, manifestRecordId);
+  if (v === undefined) return [];
+  if (!isObject(v) || !keysAre(v, ['format', 'conversations']) || v.format !== manifestFormat || !Array.isArray(v.conversations)
+    || v.conversations.length > maxConversations) throw refused();
+  const list = v.conversations as unknown[];
+  if (!list.every((c) => isObject(c) && keysAre(c, ['id', 'segments']) && ident(c.id) && time(c.segments) && c.segments <= maxSegments)
+    || new Set(list.map((c) => (c as Conversation).id)).size !== list.length) throw refused();
+  return list as Conversation[];
+}
+function readSegment(store: SearchStore, n: number, s: number, conversationId: string): Segment {
+  const v = store.get(searchNamespace, historyRecordId(n, s));
+  if (v === undefined) return { format: historyFormat, conversationId, messages: [] };
+  if (!isObject(v) || !keysAre(v, ['format', 'conversationId', 'messages']) || v.format !== historyFormat || v.conversationId !== conversationId
+    || !Array.isArray(v.messages) || v.messages.length > segmentSize || !(v.messages as unknown[]).every(validSlot)) throw refused();
+  return v as Segment;
+}
+function readShard(store: SearchStore, shard: number): Map<string, string> {
+  const v = store.get(searchNamespace, indexRecordId(shard));
+  if (v === undefined) return new Map();
+  if (!isObject(v) || !keysAre(v, ['format', 'postings']) || v.format !== indexFormat || !Array.isArray(v.postings)
+    || !(v.postings as unknown[]).every((p) => Array.isArray(p) && p.length === 2 && typeof p[0] === 'string' && p[0] !== '' && p[0].length <= maxTokenLength
+      && typeof p[1] === 'string' && locatorList.test(p[1]))) throw refused();
+  const map = new Map(v.postings as [string, string][]);
+  if (map.size !== (v.postings as unknown[]).length) throw refused();
+  return map;
+}
+const validInput = (m: unknown): m is MessageInput => isObject(m) && ident(m.conversationId) && ident(m.id) && time(m.at) && typeof m.outgoing === 'boolean'
+  && typeof m.text === 'string' && m.text.length <= maxTextLength && (m.expiresAt === null || time(m.expiresAt));
+
+export function createMessageSearch(ports: SearchPorts): MessageSearch {
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
+  const readable = () => (ports.linked() ? ports.store() : null);
+  const writable = () => { const store = ports.store(); if (!store) throw new Error('device store closed'); return store; };
+  /** Reads every shard a postings change touches, applies it, and returns the records to write (nothing written yet). */
+  const reindex = (store: SearchStore, changes: Map<number, Map<string, { add: string[]; drop: Set<string> }>>) => {
+    const out: [number, Map<string, string>][] = [];
+    for (const [shard, tokens] of changes) {
+      const postings = readShard(store, shard);
+      for (const [token, { add, drop }] of tokens) {
+        const kept = (postings.get(token)?.split(' ') ?? []).filter((l) => !drop.has(l)).concat(add);
+        if (kept.length) postings.set(token, kept.join(' ')); else postings.delete(token);
+      }
+      out.push([shard, postings]);
+    }
+    return out;
+  };
+  const change = (changes: Map<number, Map<string, { add: string[]; drop: Set<string> }>>, token: string) => {
+    const shard = shardOf(token), tokens = changes.get(shard) ?? new Map<string, { add: string[]; drop: Set<string> }>();
+    changes.set(shard, tokens);
+    const entry = tokens.get(token) ?? { add: [], drop: new Set<string>() };
+    tokens.set(token, entry);
+    return entry;
+  };
+  const writeAll = async (store: SearchStore, segments: Map<string, Segment>, shards: [number, Map<string, string>][], manifest: Conversation[] | null) => {
+    for (const [id, segment] of segments) await store.put(searchNamespace, id, segment);
+    for (const [shard, postings] of shards) await store.put(searchNamespace, indexRecordId(shard), { format: indexFormat, postings: [...postings] });
+    if (manifest) await store.put(searchNamespace, manifestRecordId, { format: manifestFormat, conversations: manifest });
+  };
+  /** Tombstones the slots `pick` selects (all reads first), removing each message's postings; resolves to how many. */
+  const tombstone = async (store: SearchStore, targets: readonly { n: number; c: Conversation }[], pick: (m: Stored) => boolean, one: boolean) => {
+    const segments = new Map<string, Segment>(), changes = new Map<number, Map<string, { add: string[]; drop: Set<string> }>>();
+    let removed = 0;
+    scan: for (const { n, c } of targets) {
+      for (let s = 0; s < c.segments; s++) {
+        const segment = readSegment(store, n, s, c.id);
+        segment.messages.forEach((m, slot) => {
+          if (one && removed > 0) return;
+          if (!isLive(m) || !pick(m)) return;
+          segment.messages[slot] = { id: m.id };
+          const loc = locator(m.at, n, s, slot);
+          for (const token of tokenize(m.text)) change(changes, token).drop.add(loc);
+          segments.set(historyRecordId(n, s), segment); removed++;
+        });
+        if (one && removed > 0) break scan;
+      }
+    }
+    if (removed === 0) return 0;
+    // The tombstone lands before the index changes: a query re-verifies the slot, so a failed index write still hides it.
+    await writeAll(store, segments, reindex(store, changes), null);
+    return removed;
+  };
+
+  return Object.freeze({
+    query: (text: string, scope: Readonly<{ chatRef?: string }> = {}) => {
+      const none: readonly SearchHit[] = Object.freeze([]);
+      if (typeof text !== 'string' || text.length > maxQueryLength) return none;
+      const terms = tokenize(text, maxQueryTokens);
+      if (terms.length === 0) return none;
+      try {
+        const store = readable();
+        if (!store) return none;
+        const manifest = readManifest(store);
+        let only: number | null = null;
+        if (scope.chatRef !== undefined) {
+          only = isRef(scope.chatRef) ? manifest.findIndex((c) => chatRef(c.id) === scope.chatRef) : -1;
+          if (only < 0) return none;
+        }
+        const shards = new Map<number, Map<string, string>>();
+        const sets = terms.map((term) => {
+          const shard = shardOf(term), postings = shards.get(shard) ?? readShard(store, shard);
+          shards.set(shard, postings);
+          const found = new Set<string>();
+          for (const [token, list] of postings) {
+            if (!matches(term, token)) continue;
+            for (const l of list.split(' ')) if (only === null || l.split('.')[1] === String(only)) found.add(l);
+          }
+          return found;
+        }).sort((a, b) => a.size - b.size);
+        let found = sets[0] ?? new Set<string>();
+        for (const other of sets.slice(1)) found = new Set([...found].filter((l) => other.has(l)));
+        // Newest first by a plain string sort (fixed-width time prefix); only the locators actually visited are parsed.
+        const ordered = [...found].sort().reverse();
+        const segments = new Map<string, Segment>(), hits: SearchHit[] = [], now = ports.now();
+        for (const text of ordered) {
+          if (hits.length >= maxResults) break;
+          const l = parse(text);
+          const c = manifest[l.n];
+          if (!c || l.s >= c.segments) continue;
+          const id = historyRecordId(l.n, l.s), segment = segments.get(id) ?? readSegment(store, l.n, l.s, c.id);
+          segments.set(id, segment);
+          const m = segment.messages[l.slot];
+          if (!m || !isLive(m) || m.at !== l.at || expired(m, now)) continue;
+          const own = tokenize(m.text);
+          if (!terms.every((term) => own.some((token) => matches(term, token)))) continue;
+          hits.push(Object.freeze({ chatRef: chatRef(c.id), messageRef: messageRef(c.id, m.id), at: m.at, text: m.text }));
+        }
+        return Object.freeze(hits);
+      } catch { return none; }
+    },
+    transcript: (ref: string, focusRef: string | null) => {
+      try {
+        const store = readable();
+        if (!store || !isRef(ref)) return null;
+        const manifest = readManifest(store), n = manifest.findIndex((c) => chatRef(c.id) === ref), c = manifest[n];
+        if (!c) return null;
+        const now = ports.now(), live: Stored[] = [];
+        for (let s = 0; s < c.segments; s++) for (const m of readSegment(store, n, s, c.id).messages) if (isLive(m) && !expired(m, now)) live.push(m);
+        live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
+        const refs = live.map((m) => messageRef(c.id, m.id)), at = focusRef === null ? -1 : refs.indexOf(focusRef);
+        const start = at < 0 ? Math.max(0, live.length - maxTranscript)
+          : Math.max(0, Math.min(at - Math.floor(maxTranscript / 2), live.length - maxTranscript));
+        const messages = live.slice(start, start + maxTranscript).map((m, i) => Object.freeze({ messageRef: refs[start + i] as string, at: m.at, text: m.text, outgoing: m.outgoing }));
+        return Object.freeze({ messages: Object.freeze(messages), focus: at < 0 ? -1 : at - start });
+      } catch { return null; }
+    },
+    recordMessageHistory: (batch: readonly MessageInput[]) => serial(async () => {
+      if (!Array.isArray(batch) || batch.length === 0 || batch.length > maxBatch || !batch.every(validInput)) throw new Error('history refused');
+      const store = writable();
+      const manifest = readManifest(store).map((c) => ({ ...c })), numbers = new Map(manifest.map((c, n) => [c.id, n]));
+      const grouped = new Map<string, MessageInput[]>();
+      for (const m of batch) { const list = grouped.get(m.conversationId); if (list) list.push(m); else grouped.set(m.conversationId, [m]); }
+      const segments = new Map<string, Segment>(), changes = new Map<number, Map<string, { add: string[]; drop: Set<string> }>>();
+      let added = 0;
+      for (const [conversationId, messages] of grouped) {
+        let n = numbers.get(conversationId);
+        if (n === undefined) {
+          if (manifest.length >= maxConversations) throw new Error('history refused');
+          n = manifest.push({ id: conversationId, segments: 0 }) - 1; numbers.set(conversationId, n);
+        }
+        const c = manifest[n] as Conversation, known = new Set<string>();
+        let last: Segment | null = null;
+        for (let s = 0; s < c.segments; s++) { last = readSegment(store, n, s, conversationId); for (const m of last.messages) known.add(m.id); }
+        for (const m of messages) {
+          // A known id (live, deleted or pruned) is never stored again: a re-delivered deleted message stays deleted.
+          if (known.has(m.id)) continue;
+          known.add(m.id);
+          if (!last || last.messages.length >= segmentSize) {
+            if (c.segments >= maxSegments) throw new Error('history refused');
+            last = { format: historyFormat, conversationId, messages: [] }; c.segments++;
+          }
+          const s = c.segments - 1, slot = last.messages.length;
+          last.messages.push({ id: m.id, at: m.at, outgoing: m.outgoing, text: m.text, expiresAt: m.expiresAt });
+          segments.set(historyRecordId(n, s), last);
+          const loc = locator(m.at, n, s, slot);
+          for (const token of tokenize(m.text)) change(changes, token).add.push(loc);
+          added++;
+        }
+      }
+      if (added === 0) return 0;
+      await writeAll(store, segments, reindex(store, changes), manifest);
+      return added;
+    }),
+    deleteMessage: (conversationId: string, id: string) => serial(async () => {
+      if (!ident(conversationId) || !ident(id)) throw new Error('delete refused');
+      const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n];
+      if (!c) return false;
+      return (await tombstone(store, [{ n, c }], (m) => m.id === id, true)) > 0;
+    }),
+    pruneExpired: () => serial(async () => {
+      const store = writable(), now = ports.now();
+      return tombstone(store, readManifest(store).map((c, n) => ({ n, c })), (m) => expired(m, now), false);
+    }),
+    settled: async () => { await queue.catch(() => undefined); },
+  });
+}

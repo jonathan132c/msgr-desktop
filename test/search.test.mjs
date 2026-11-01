@@ -1,0 +1,199 @@
+// MSGR-13.3-DESKTOP on-device search through the production paths: search.ts over a REAL encrypted device store whose history
+// and index are written only by the production writer (fixtures/search/state.mjs), read through search-boundary.ts and the
+// production dispatcher. Controlled: the clock (timer expiry vs explicit delete are separate cases) and the network edge
+// (every outbound primitive is instrumented). The UI (field -> results -> navigation) is search-ui.test.mjs.
+process.env.TZ = 'UTC';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import { readFile } from 'node:fs/promises';
+import { chatRef } from '../dist/main/chats.js';
+import { createMessageSearch, historyRecordId, indexRecordId, manifestRecordId, messageRef, searchNamespace, shardOf, tokenize } from '../dist/main/search.js';
+import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
+import { T, searchFixture, history, plaintextNeedles } from './fixtures/search/state.mjs';
+
+const minute = 60_000;
+const refOf = (conversationId, id) => ({ chatRef: chatRef(conversationId), messageRef: messageRef(conversationId, id) });
+const found = (hits) => hits.map((h) => ({ chatRef: h.chatRef, messageRef: h.messageRef }));
+const results = async (f, text, scope = '') => {
+  const run = await f.call('search.run', { text, chatRef: scope });
+  return Promise.all(Array.from({ length: run.count }, (_, index) => f.call('search.result', { index })));
+};
+
+test('AC1 chat-list search finds the seeded matches newest first, across chats, only in chats the list shows', async () => {
+  const f = await searchFixture();
+  try {
+    assert.equal(await f.seed(), history.length, 'every seeded message was new');
+    // The service sees the request's history too; newest first.
+    assert.deepEqual(found(f.search.query('lantern')), [refOf('conv-request', 'r1'), refOf('conv-priya', 'p2'), refOf('conv-mara', 'm2'), refOf('conv-mara', 'm1')]);
+    // Through the capability, only listed chats (the message request is never listed) and every ref resolves to a listed row.
+    const shown = await results(f, 'lantern');
+    assert.deepEqual(shown.map((r) => [r.title, r.snippet, r.timeLabel]), [['Priya Lal', 'Thursday works, bring the lantern', '07:15'],
+      ['Mara Okafor', 'Yes, the brass lantern is packed.', 'Tue'], ['Mara Okafor', 'Can you bring the lantern to the cabin?', 'Tue']]);
+    const rows = new Set(f.chats.rows().map((r) => r.ref));
+    assert.ok(shown.every((r) => rows.has(r.chatRef)), 'every result navigates to a live chat row');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 matching: folded and prefix terms match, every term must match, a miss returns nothing', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    assert.deepEqual(found(f.search.query('MONTRE')), [refOf('conv-mara', 'm3')], 'case and diacritics fold; a 2+ code-point term is a prefix');
+    assert.deepEqual(found(f.search.query('lant')), found(f.search.query('lantern')));
+    assert.deepEqual(found(f.search.query('brass lantern')), [refOf('conv-mara', 'm2')], 'AND over terms');
+    assert.deepEqual(f.search.query('l'), [], 'a one-letter term matches only a one-letter word');
+    assert.deepEqual(f.search.query('nonexistentword'), []);
+    assert.deepEqual(f.search.query('  ,.!  '), [], 'no term, no result');
+    assert.deepEqual((await f.call('search.run', { text: 'nonexistentword', chatRef: '' })).count, 0);
+    assert.deepEqual(tokenize('Zéphyr, ZEPHYR zephyr!'), ['zephyr']);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 in-chat search returns only that chat\'s matches; an unknown or foreign chat ref returns none', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    assert.deepEqual(found(f.search.query('lantern', { chatRef: chatRef('conv-mara') })), [refOf('conv-mara', 'm2'), refOf('conv-mara', 'm1')]);
+    assert.deepEqual(found(f.search.query('zephyr', { chatRef: chatRef('conv-jonas') })), [refOf('conv-jonas', 'j1')]);
+    assert.deepEqual(f.search.query('lantern', { chatRef: chatRef('conv-jonas') }), []);
+    assert.deepEqual(f.search.query('lantern', { chatRef: 'f'.repeat(32) }), []);
+    assert.deepEqual(f.search.query('lantern', { chatRef: 'conv-mara' }), [], 'a conversation id is not a ref');
+    const shown = await results(f, 'lantern', chatRef('conv-mara'));
+    assert.deepEqual(shown.map((r) => r.messageRef), [messageRef('conv-mara', 'm2'), messageRef('conv-mara', 'm1')]);
+    assert.equal((await f.call('search.run', { text: 'lantern', chatRef: chatRef('conv-request') })).count, 0, 'an unlisted chat is not searchable');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a result opens its chat transcript around the found message (focus = that message)', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    const [hit] = await results(f, 'cabin');
+    const open = await f.call('messages.open', { chatRef: hit.chatRef, messageRef: hit.messageRef });
+    assert.deepEqual(open, { schemaVersion: 1, found: true, count: 3, focus: 0 });
+    const rows = await Promise.all([0, 1, 2, 3].map((index) => f.call('messages.list', { index })));
+    assert.deepEqual(rows.map((r) => [r.found, r.text, r.outgoing]), [[true, 'Can you bring the lantern to the cabin?', false],
+      [true, 'Yes, the brass lantern is packed.', true], [true, 'Zephyr says hello from Montréal', false], [false, '', false]]);
+    assert.equal(rows[0].messageRef, hit.messageRef);
+    // No message asked for: the newest window, no focus; an unlisted chat: nothing.
+    assert.deepEqual(await f.call('messages.open', { chatRef: hit.chatRef, messageRef: '' }), { schemaVersion: 1, found: true, count: 3, focus: -1 });
+    assert.deepEqual(await f.call('messages.open', { chatRef: chatRef('conv-request'), messageRef: '' }), { schemaVersion: 1, found: false, count: 0, focus: -1 });
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 disappearing messages: excluded once the timer passes (no write needed), then pruned from history and index', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    const shard = indexRecordId(shardOf('quokka')), segment = historyRecordId(2, 0);
+    assert.deepEqual(found(f.search.query('quokka')), [refOf('conv-jonas', 'j2')], 'found before its timer passes');
+    const before = { shard: f.h.store().get(searchNamespace, shard), segment: f.h.store().get(searchNamespace, segment) };
+    f.clock.now = T + 10 * minute;
+    assert.deepEqual(f.search.query('quokka'), [], 'gone the moment expiresAt is reached');
+    assert.equal((await f.search.transcript(chatRef('conv-jonas'), null)).messages.length, 1, 'and from the transcript');
+    assert.deepEqual({ shard: f.h.store().get(searchNamespace, shard), segment: f.h.store().get(searchNamespace, segment) }, before,
+      'exclusion is by time alone: no delete or other write happened');
+    assert.equal(await f.search.pruneExpired(), 1);
+    const pruned = f.h.store().get(searchNamespace, segment).messages;
+    assert.deepEqual(pruned[1], { id: 'j2' }, 'the text is removed (tombstone)');
+    assert.equal(f.h.store().get(searchNamespace, shard).postings.some(([token]) => token === 'quokka'), false, 'and its postings');
+    assert.equal(await f.search.pruneExpired(), 0, 'idempotent');
+    assert.deepEqual(found(f.search.query('zephyr', { chatRef: chatRef('conv-jonas') })), [refOf('conv-jonas', 'j1')], 'the chat\'s other message stays');
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 deleted messages: an explicit delete removes the message and its postings; a re-delivery stays deleted', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    assert.deepEqual(found(f.search.query('zephyr')), [refOf('conv-jonas', 'j1'), refOf('conv-mara', 'm3')]);
+    assert.equal(await f.search.deleteMessage('conv-mara', 'm3'), true);
+    assert.deepEqual(found(f.search.query('zephyr')), [refOf('conv-jonas', 'j1')], 'no longer appears');
+    assert.deepEqual(f.search.query('montreal'), []);
+    assert.deepEqual(f.h.store().get(searchNamespace, historyRecordId(0, 0)).messages[2], { id: 'm3' });
+    const postings = new Map(f.h.store().get(searchNamespace, indexRecordId(shardOf('zephyr'))).postings);
+    assert.equal(postings.get('zephyr').split(' ').length, 1, 'only the other chat\'s posting is left');
+    assert.equal(await f.search.recordMessageHistory([history[2]]), 0, 'a re-delivered deleted id is not stored again');
+    assert.deepEqual(f.search.query('zephyr', { chatRef: chatRef('conv-mara') }), []);
+    assert.equal(await f.search.deleteMessage('conv-mara', 'm3'), false, 'already deleted');
+    assert.equal(await f.search.deleteMessage('conv-none', 'x'), false);
+    assert.equal((await f.search.transcript(chatRef('conv-mara'), messageRef('conv-mara', 'm3'))).focus, -1, 'navigating to it finds nothing');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 off-schema history, index or manifest records fail closed: no results, writes refused, never overwritten', async () => {
+  for (const [name, id, bad] of [['index', indexRecordId(shardOf('lantern')), { format: 'msgr-search-index/1', postings: [['lantern', 'not a locator']] }],
+    ['history', historyRecordId(0, 0), { format: 'msgr-message-history/1', conversationId: 'conv-other', messages: [] }],
+    ['manifest', manifestRecordId, { format: 'msgr-search-manifest/2', conversations: [] }]]) {
+    const f = await searchFixture();
+    try {
+      await f.seed();
+      await f.h.store().put(searchNamespace, id, bad);
+      assert.deepEqual(f.search.query('lantern'), [], name);
+      assert.equal((await f.call('search.run', { text: 'lantern', chatRef: '' })).count, 0, name);
+      await assert.rejects(f.search.recordMessageHistory([{ conversationId: 'conv-mara', id: 'm9', at: T, outgoing: false, text: 'lantern again', expiresAt: null }]), name);
+      if (name !== 'index') assert.equal(f.search.transcript(chatRef('conv-mara'), null), null, name);
+      assert.deepEqual(f.h.store().get(searchNamespace, id), bad, `${name}: never overwritten`);
+    } finally { await f.cleanup(); }
+  }
+});
+
+test('AC1 a closed store or an unlinked computer searches nothing; malformed writes are refused', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    f.link.linked = false;
+    assert.deepEqual(f.search.query('lantern'), []);
+    assert.equal(f.search.transcript(chatRef('conv-mara'), null), null);
+    f.link.linked = true;
+    const closed = createMessageSearch({ store: () => null, linked: () => true, now: () => T });
+    assert.deepEqual(closed.query('lantern'), []);
+    await assert.rejects(closed.recordMessageHistory([history[0]]), /device store closed/);
+    for (const bad of [[], [{ ...history[0], text: 'x'.repeat(4097) }], [{ ...history[0], at: -1 }], [{ ...history[0], expiresAt: 'soon' }], [{ ...history[0], id: '' }]]) {
+      await assert.rejects(f.search.recordMessageHistory(bad), /history refused/);
+    }
+    assert.deepEqual(f.search.query('x'.repeat(257)), [], 'an over-long query answers nothing');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 indexes and history are encrypted at rest: no seeded word in any byte under the store, and they survive a restart', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    // Canary: the index record holds the word in memory (the scan would see it if it were written in plaintext).
+    assert.ok(new Map(f.h.store().get(searchNamespace, indexRecordId(shardOf('lantern'))).postings).has('lantern'));
+    assert.deepEqual(await scanForSecrets(f.dir, plaintextNeedles), []);
+    const h2 = await f.h.restart();
+    try {
+      const reopened = createMessageSearch({ store: () => h2.store(), linked: () => true, now: () => T });
+      assert.deepEqual(found(reopened.query('cabin')), [refOf('conv-mara', 'm1')], 'restored only by decrypting the sealed records');
+    } finally { await h2.cleanup(); }
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 no query leaves the device: no socket, fetch or relay request while seeding, indexing, searching and navigating', async () => {
+  const f = await searchFixture();
+  const egress = [], connect = net.Socket.prototype.connect, fetch = globalThis.fetch;
+  const touched = new Set();
+  try {
+    net.Socket.prototype.connect = function (...args) { egress.push('socket'); return connect.apply(this, args); };
+    globalThis.fetch = (...args) => { egress.push('fetch'); return fetch(...args); };
+    const requests = f.h.requests.length, outbox = f.h.mailbox.outbox().length;
+    // The ports a search is composed from: only store, linked and now exist, and only they are read.
+    const ports = new Proxy({ store: () => f.h.store(), linked: () => true, now: () => T }, { get: (t, k) => { touched.add(String(k)); return t[k]; } });
+    const s = createMessageSearch(ports);
+    await s.recordMessageHistory(history);
+    s.query('lantern'); s.query('zephyr', { chatRef: chatRef('conv-jonas') }); s.transcript(chatRef('conv-mara'), messageRef('conv-mara', 'm1'));
+    await s.deleteMessage('conv-mara', 'm1'); await s.pruneExpired();
+    await f.seed(); await results(f, 'lantern'); await f.call('messages.open', { chatRef: chatRef('conv-mara'), messageRef: '' });
+    assert.deepEqual(egress, []);
+    assert.equal(f.h.requests.length, requests, 'no relay request');
+    assert.equal(f.h.mailbox.outbox().length, outbox, 'nothing queued to send');
+    assert.deepEqual([...touched].sort(), ['linked', 'now', 'store']);
+    for (const file of ['src/main/search.ts', 'src/main/search-boundary.ts']) {
+      const source = await readFile(new URL(`../${file}`, import.meta.url), 'utf8');
+      assert.doesNotMatch(source, /https|fetch\(|socket|enqueue|node:(net|http|dns|tls)|from '\.\/(unlink-ports|delivery|delivery-ports|sync-ports|link-ports|outbox)\.js'/, file);
+    }
+  } finally { net.Socket.prototype.connect = connect; globalThis.fetch = fetch; await f.cleanup(); }
+});

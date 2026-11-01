@@ -1,0 +1,102 @@
+// MSGR-13.3-DESKTOP capabilities through the production dispatcher (security.ts dispatchCapability) over search-boundary.ts,
+// search.ts and chats.ts on state written only by production writers (fixtures/search/state.mjs): the registry entries,
+// refusals of malformed / over-long / foreign-sender requests, the exact response schemas, snapshot semantics and that only
+// opaque refs, titles, snippets, labels and the outgoing flag cross IPC (no conversation id, message id, aci or hash).
+process.env.TZ = 'UTC';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chatRef } from '../dist/main/chats.js';
+import { capabilities } from '../dist/main/security.js';
+import { acis, hashes } from './fixtures/chats/state.mjs';
+import { searchFixture, history } from './fixtures/search/state.mjs';
+
+const channels = ['search.run', 'search.result', 'messages.open', 'messages.list'];
+
+test('the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field', async () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-4), channels);
+  assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
+  assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
+    messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
+  assert.deepEqual(capabilities['messages.open'], { request: { chatRef: 'string', messageRef: 'string' },
+    response: { schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number' } });
+  assert.deepEqual(capabilities['messages.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', messageRef: 'string',
+    text: 'string', timeLabel: 'string', outgoing: 'boolean' } });
+  for (const channel of channels) {
+    for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {
+      assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
+    }
+  }
+  assert.match(await read('src/preload/preload.cjs'), /'chats\.start',\n {2}'search\.run', 'search\.result', 'messages\.open', 'messages\.list'\]\);/);
+});
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('search.* / messages.* refuse malformed and over-long payloads and foreign senders without calling the search', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    let calls = 0;
+    const query = f.search.query;
+    f.search = Object.freeze({ ...f.search, query: (...args) => { calls++; return query(...args); } });
+    const refused = [['search.run', {}], ['search.run', { text: 'lantern' }], ['search.run', { text: 1, chatRef: '' }], ['search.run', { text: 'lantern', chatRef: '', extra: 1 }],
+      ['search.run', { text: 'x'.repeat(257), chatRef: '' }], ['search.run', { text: 'lantern', chatRef: 'conv-mara' }], ['search.run', { text: 'lantern', chatRef: 'A'.repeat(32) }],
+      ['search.result', { index: '0' }], ['search.result', {}], ['messages.open', { chatRef: chatRef('conv-mara') }],
+      ['messages.open', { chatRef: 'conv-mara', messageRef: '' }], ['messages.open', { chatRef: chatRef('conv-mara'), messageRef: 'm1' }], ['messages.list', { index: null }]];
+    for (const [channel, payload] of refused) await assert.rejects(f.call(channel, payload), /capability refused/, `${channel} ${JSON.stringify(payload).slice(0, 60)}`);
+    await assert.rejects(f.call('search.run', { text: 'lantern', chatRef: '' }, 'https://example.com/'), /capability refused/);
+    await assert.rejects(f.call('search.run', { text: 'lantern', chatRef: '' }, 'file:///etc/passwd'), /capability refused/);
+    assert.equal(calls, 0, 'no refused request reached the search');
+  } finally { await f.cleanup(); }
+});
+
+test('search.run derives ONE snapshot that search.result indexes; outside it (or before any run) found: false', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    assert.deepEqual(await f.call('search.result', { index: 0 }), { schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
+    assert.deepEqual(await f.call('search.run', { text: 'lantern', chatRef: '' }), { schemaVersion: 1, count: 3 });
+    const first = await f.call('search.result', { index: 0 });
+    assert.deepEqual(Object.keys(first), Object.keys(capabilities['search.result'].response));
+    // A write after the run does not change the snapshot being read; the next run sees it.
+    await f.search.recordMessageHistory([{ conversationId: 'conv-jonas', id: 'j9', at: f.clock.now, outgoing: true, text: 'my lantern broke', expiresAt: null }]);
+    assert.deepEqual(await f.call('search.result', { index: 0 }), first);
+    assert.equal((await f.call('search.result', { index: 3 })).found, false);
+    for (const index of [-1, 1.5, 100, 1e9]) assert.equal((await f.call('search.result', { index })).found, false, String(index));
+    assert.equal((await f.call('search.run', { text: 'lantern', chatRef: '' })).count, 4);
+    assert.equal((await f.call('search.result', { index: 0 })).snippet, 'my lantern broke');
+    assert.deepEqual(await f.call('messages.list', { index: 0 }), { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false });
+  } finally { await f.cleanup(); }
+});
+
+test('a long message is a one-line snippet around the first matching term, at most 120 characters', async () => {
+  const f = await searchFixture();
+  try {
+    const text = `${'filler words here. '.repeat(12)}\nthe walrus\tarrives ${'and more trailing text. '.repeat(8)}`;
+    await f.search.recordMessageHistory([{ conversationId: 'conv-priya', id: 'long', at: f.clock.now, outgoing: false, text, expiresAt: null }]);
+    const [hit] = await (async () => { await f.call('search.run', { text: 'walrus', chatRef: '' }); return [await f.call('search.result', { index: 0 })]; })();
+    assert.ok(hit.snippet.length <= 120, String(hit.snippet.length));
+    assert.match(hit.snippet, /^….*the walrus arrives .*…$/);
+    assert.doesNotMatch(hit.snippet, /[\n\t]/);
+  } finally { await f.cleanup(); }
+});
+
+test('nothing identifying crosses IPC: every response string is a 32-hex ref, a title, a snippet, a label or empty', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    const answers = [];
+    for (const text of ['lantern', 'zephyr', 'thursday']) {
+      const run = await f.call('search.run', { text, chatRef: '' }); answers.push(run);
+      for (let index = 0; index < run.count; index++) answers.push(await f.call('search.result', { index }));
+    }
+    for (const r of answers.filter((a) => a.chatRef)) {
+      const open = await f.call('messages.open', { chatRef: r.chatRef, messageRef: r.messageRef }); answers.push(open);
+      for (let index = 0; index < open.count; index++) answers.push(await f.call('messages.list', { index }));
+    }
+    const texts = new Set(history.map((m) => m.text)), titles = new Set(f.chats.rows().map((r) => r.title));
+    const strings = answers.flatMap((a) => Object.values(a).filter((v) => typeof v === 'string'));
+    for (const s of strings) assert.ok(s === '' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s) || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s), s);
+    const joined = JSON.stringify(answers);
+    for (const id of [...history.flatMap((m) => [m.conversationId, `"${m.id}"`]), ...Object.values(acis), ...hashes]) assert.ok(!joined.includes(id), id);
+  } finally { await f.cleanup(); }
+});
