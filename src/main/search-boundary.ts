@@ -16,7 +16,10 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *   - search.result {index}: one result of the latest search.run snapshot, found: false outside it;
  *   - messages.open {chatRef, messageRef}: derives a listed chat's transcript (oldest first, the window around messageRef
  *     when given, else the newest) as the snapshot messages.list indexes into; `focus` is the asked-for message's index
- *     there (-1 when none was asked for or it no longer exists, e.g. deleted or disappeared);
+ *     there (-1 when none was asked for or it no longer exists, e.g. deleted or disappeared). MSGR-13.10-DESKTOP: `revision`
+ *     ('' when not found) is the derive's revision plus the local day the time labels are relative to (timeLabel's only
+ *     dependence on now: HH:MM today, Yesterday, a weekday, a date), so an equal revision means equal rows and the renderer's
+ *     once-a-second re-derive skips messages.list; an unchanged revision re-points the rows built for it, building nothing;
  *   - messages.list {index}: one transcript row of that snapshot, found: false outside it.
  * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
  */
@@ -28,6 +31,8 @@ const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: fal
 const isRef = (v: string) => /^[0-9a-f]{32}$/.test(v);
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
 const refused = () => new Error('search refused');
+/** The local calendar day of `at` (yyyymmdd): every timeLabel() over a fixed message changes only when this does. */
+const localDay = (at: number) => { const d = new Date(at); return d.getFullYear() * 10_000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 
 /** The message on one line, whitespace collapsed; a long one is cut to maxSnippet around the first query term it contains. */
 export function snippet(text: string, query: string): string {
@@ -44,6 +49,7 @@ export function snippet(text: string, query: string): string {
 export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
+  let built: { key: string; rows: readonly MessageView[] } | null = null;
   const view = (hit: SearchHit, title: string, query: string, at: number): ResultView => ({ schemaVersion: 1, found: true, chatRef: hit.chatRef,
     messageRef: hit.messageRef, title, snippet: snippet(hit.text, query), timeLabel: timeLabel(hit.at, at) });
   return Object.freeze({
@@ -62,10 +68,14 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       transcript = [];
       const listed = chats().rows().some((r) => r.ref === chatRef);
       const t = listed ? search().transcript(chatRef, messageRef === '' ? null : messageRef) : null;
-      if (!t) return { schemaVersion: 1, found: false, count: 0, focus: -1 };
-      const at = now();
-      transcript = t.messages.map((m) => ({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing }));
-      return { schemaVersion: 1, found: true, count: transcript.length, focus: t.focus };
+      if (!t) return { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '' };
+      const at = now(), revision = `${t.revision}.${localDay(at)}`, key = `${chatRef} ${messageRef} ${revision}`;
+      if (built === null || built.key !== key) {
+        built = { key, rows: Object.freeze(t.messages.map((m): MessageView => Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text,
+          timeLabel: timeLabel(m.at, at), outgoing: m.outgoing }))) };
+      }
+      transcript = built.rows;
+      return { schemaVersion: 1, found: true, count: transcript.length, focus: t.focus, revision };
     },
     'messages.list': ({ index }: { index: number }) => (inRange(index, maxTranscript) ? transcript[index] : undefined) ?? missingMessage,
   });

@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
+import { T, day } from './fixtures/search/state.mjs';
 import { ids, loadMultiTranscriptUi, loadTranscriptUi, multiTranscriptFixture, transcriptFixture } from './fixtures/transcript/transcript-ui.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -138,6 +139,69 @@ test('failure boundary: a receive in ANOTHER chat changes nothing in the open tr
     assert.deepEqual(view.geometry(), before, 'same position, same newest, no pill');
     assert.equal(view.offset(anchor.ref), anchor.at);
     assert.ok(nodes.length === view.t.children.length && nodes.every((n, i) => view.t.children[i] === n));
+  } finally { await f.cleanup(); }
+});
+
+test('steady cost: an unchanged open chat of 200+ messages re-derives with ONE messages.open per tick and no messages.list', async () => {
+  const f = await transcriptFixture();
+  try {
+    // 190 older lines in ONE production write (before the 23 the fixture seeds): 213 messages, a full 200-message window.
+    await f.search.recordMessageHistory(Array.from({ length: 190 }, (_, i) => ({ conversationId: ids.mara, id: `older${i}`, at: T - 2 * day - (i + 1) * 1000,
+      outgoing: i % 2 === 0, text: `Older line ${i + 1}`, expiresAt: null })));
+    const view = await loadTranscriptUi(f);
+    const lists = () => view.calls.filter((c) => c.channel === 'messages.list').length;
+    const loaded = await view.open(MARA);
+    assert.equal(loaded.messages.length, 200, 'the newest window is full');
+    const afterLoad = lists();
+    assert.equal(afterLoad, 200, 'the load itself reads the window once');
+    for (let i = 0; i < 3; i++) await view.pollUnchanged();
+    assert.equal(lists() - afterLoad, 0, 'an unchanged revision skips the messages.list fan-out on every tick');
+    // A message newly recorded through the production writer is a new revision: the next tick shows it.
+    const ref = await f.receive('After the quiet ticks');
+    await view.poll();
+    assert.equal(view.geometry().newest, ref, 'the newest is the new message');
+    assert.equal(lists() - afterLoad, 200, 'fetched once, for the changed revision');
+  } finally { await f.cleanup(); }
+});
+
+test('steady cost: a hidden page polls nothing; becoming visible re-derives once at once', async () => {
+  const f = await transcriptFixture();
+  try {
+    const view = await loadTranscriptUi(f);
+    await view.open(MARA);
+    const opens = () => view.calls.filter((c) => c.channel === 'messages.open').length;
+    view.setHidden(true);
+    const before = opens();
+    const ref = await f.receive('Arrived while minimized');
+    for (let i = 0; i < 3; i++) {
+      await view.until(() => view.timers.length >= 2, 'polls armed while hidden'); view.tick();
+      await view.until(() => view.timers.length >= 2, 'the hidden tick re-armed the polls');
+    }
+    assert.equal(opens(), before, 'no messages.open while the page is hidden');
+    assert.notEqual(view.geometry().newest, ref, 'and nothing changed in the transcript');
+    const refreshed = Number(view.t.dataset.refreshed ?? 0);
+    view.setHidden(false);
+    await view.until(() => Number(view.t.dataset.refreshed ?? 0) > refreshed, 'the re-derive on becoming visible applied');
+    await view.settled('visible again');
+    assert.equal(opens(), before + 1, 'exactly one re-derive, with no timer tick');
+    assert.equal(view.geometry().newest, ref, 'the message that arrived while hidden shows');
+  } finally { await f.cleanup(); }
+});
+
+test('steady cost: a relative time label that changes (a new local day) shows on the next tick with no new message', async () => {
+  const f = await transcriptFixture();
+  try {
+    const view = await loadTranscriptUi(f);
+    await view.open(MARA);
+    const label = () => { const n = view.t.children.at(-1); return (n.className === 'msg-own' ? n : n.children[0]).children[1].textContent; };
+    const was = label();
+    await view.pollUnchanged();
+    assert.equal(label(), was);
+    // Mara's newest is two days old (a weekday label); five days later it is a date.
+    f.clock.now += 5 * 86_400_000;
+    await view.poll();
+    assert.notEqual(label(), was, 'the label moved with the day');
+    assert.match(label(), /^\d+ [A-Z][a-z]{2}$/);
   } finally { await f.cleanup(); }
 });
 

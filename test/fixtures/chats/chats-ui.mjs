@@ -4,7 +4,7 @@
 // are the real scripts interacting. It models only what the two scripts touch (getElementById, createElement, dataset,
 // attributes, hidden/disabled/value/type/tabIndex, textContent, className, append/appendChild/insertBefore/remove/
 // replaceChildren, children, closest('[role="option"]'), focus, bubbling click/keydown/input events, createComment,
-// matchMedia and a MutationObserver over `hidden`). The bridge is `answer` (the test routes it through the production
+// matchMedia, a MutationObserver over `hidden`, and document.hidden + visibilitychange through setHidden()). The bridge is `answer` (the test routes it through the production
 // dispatcher). Signals, bounded and named: #chat-rows data-state is written once per poll answer and #picker
 // data-state once per picker step (plus until(), woken by every signal, timer and bridge call); timers run only on tick().
 // MSGR-13.3-DESKTOP: with `search: true` the production search script (src/renderer/search.js) runs in the same context
@@ -187,8 +187,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const timers = []; let armedTotal = 0;
   const setTimeout = (fn, ms) => { armedTotal++; timers.push({ fn, ms, id: armedTotal }); notify(); return armedTotal; };
   const clearTimeout = (id) => { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); };
+  let pageHidden = false;
   const document = { body, documentElement: html, getElementById: (id) => byId.get(id) ?? null, createElement: (tag) => element(tag),
-    createElementNS: (_ns, tag) => element(tag), createComment: (text) => element('#comment'), addEventListener: (type, fn) => root.addEventListener(type, fn) };
+    createElementNS: (_ns, tag) => element(tag), createComment: (text) => element('#comment'), addEventListener: (type, fn) => root.addEventListener(type, fn),
+    get hidden() { return pageHidden; }, get visibilityState() { return pageHidden ? 'hidden' : 'visible'; } };
+  /** The page is hidden (minimized, another tab/space) or shown again: document.hidden, then one visibilitychange. */
+  const setHidden = (value) => { pageHidden = Boolean(value); root.dispatch('visibilitychange'); notify(); };
   const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
@@ -208,5 +212,5 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
-    scrollWrites, relayout, transcriptLoaded: transcriptSource !== '' };
+    scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '' };
 }

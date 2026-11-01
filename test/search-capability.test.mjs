@@ -20,7 +20,7 @@ test('the registry gains exactly search.run, search.result, messages.open and me
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
   assert.deepEqual(capabilities['messages.open'], { request: { chatRef: 'string', messageRef: 'string' },
-    response: { schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number' } });
+    response: { schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' } });
   assert.deepEqual(capabilities['messages.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', messageRef: 'string',
     text: 'string', timeLabel: 'string', outgoing: 'boolean' } });
   for (const channel of channels) {
@@ -96,7 +96,9 @@ test('nothing identifying crosses IPC: every response string is a 32-hex ref, a 
     }
     const texts = new Set(history.map((m) => m.text)), titles = new Set(f.chats.rows().map((r) => r.title));
     const strings = answers.flatMap((a) => Object.values(a).filter((v) => typeof v === 'string'));
-    for (const s of strings) assert.ok(s === '' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s) || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s), s);
+    // A messages.open revision is two counters ("<derive>.<local day>"), never an id.
+    for (const s of strings) assert.ok(s === '' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s) || /^\d+\.\d+$/.test(s)
+      || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s), s);
     const joined = JSON.stringify(answers);
     for (const id of [...history.flatMap((m) => [m.conversationId, `"${m.id}"`]), ...Object.values(acis), ...hashes]) assert.ok(!joined.includes(id), id);
   } finally { await f.cleanup(); }
