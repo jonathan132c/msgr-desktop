@@ -2,6 +2,8 @@ import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electr
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createChatLayout } from './chat-layout.js';
+import { chatLayoutBoundary } from './chat-layout-boundary.js';
 import { chatsBoundary } from './chats-boundary.js';
 import { createChats } from './chats.js';
 import { createDeliverySession } from './delivery.js';
@@ -144,6 +146,11 @@ let initialSync = composeSync();
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
 const chats = createChats({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   drafts: () => mailbox.drafts(), now: Date.now });
+// The multi-chat columns (MSGR-13.8-DESKTOP): one sealed inbox/chat-layout record of the same store, holding the open
+// chats as the chat list's opaque row refs. It is restored against the rows listed now (inaccessible ones dropped) and
+// written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
+const chatLayout = createChatLayout({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
+  rows: () => chats.rows().map((r) => r.ref) });
 // On-device search (MSGR-13.3-DESKTOP): main-process only, over the same store's sealed history and index records. It is
 // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
 // messages are excluded the moment their timer passes and pruned (text + postings) by an unref'd per-minute sweep.
@@ -231,7 +238,7 @@ void app.whenReady().then(async () => {
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
-    ...searchBoundary(() => search, () => chats, Date.now) }));
+    ...searchBoundary(() => search, () => chats, Date.now), ...chatLayoutBoundary(() => chatLayout) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());

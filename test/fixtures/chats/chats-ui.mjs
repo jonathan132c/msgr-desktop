@@ -10,32 +10,42 @@
 // MSGR-13.3-DESKTOP: with `search: true` the production search script (src/renderer/search.js) runs in the same context
 // over the index.html search field, results list, in-chat bar and transcript; scrollIntoView() is recorded (`scrolls`), and
 // #search-results / #chat-search / #transcript data-state writes are signals too (fixtures/search/search-ui.mjs reads them).
+// MSGR-13.8-DESKTOP: with `multichat: true` the production multi-chat script (src/renderer/multichat.js) runs last over
+// index.html's Multi toggle, hint, the rows' "+N" buttons (#chat-row-adds), #columns wrapper (holding the conversation
+// section) and the header's column number and close; the DOM then also models createElementNS, a childList MutationObserver (delivered in a microtask, as the
+// platform does) and matchMedia `change` listeners (setMedia() fires them synchronously, as a resize across the
+// breakpoint does). `max4` is the initial (min-width: 1600px) answer. fixtures/multichat/multichat-ui.mjs reads them.
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { within } from '../unlink/harness.mjs';
 
-export async function loadChatsUi(answer, { wide = true, stacked = false, search = false } = {}) {
+export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false } = {}) {
   const read = (file) => readFile(new URL(`../../../src/renderer/${file}`, import.meta.url), 'utf8');
-  const [uiSource, chatsSource, searchSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '']);
-  const byId = new Map(), observers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [] }, waiters = new Set(), scrolls = [];
+  const [uiSource, chatsSource, searchSource, multiSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
+    multichat ? read('multichat.js') : '']);
+  const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [] }, waiters = new Set(), scrolls = [];
   let focused = null;
   const notify = () => { for (const w of [...waiters]) w(); };
+  /** A child-list change on `parent`: each observer of it gets one callback per microtask. */
+  const mutated = (parent) => {
+    for (const o of childObservers) if (o.target === parent && !o.queued) { o.queued = true; queueMicrotask(() => { o.queued = false; o.fn([{ type: 'childList' }]); notify(); }); }
+  };
   const element = (tag, id = null) => {
     const node = { tagName: tag.toUpperCase(), attrs: {}, dataset: {}, textValue: '', className: '', children: [], parentNode: null, listeners: {},
-      _hidden: false, _id: null, disabled: false, value: '', type: '', tabIndex: 0,
+      _hidden: false, _id: null, disabled: false, value: '', type: '', tabIndex: 0, title: '',
       get id() { return this._id; }, set id(v) { this._id = v; byId.set(v, this); },
       get textContent() { return this.children.length ? this.children.map((c) => c.textContent).join('') : this.textValue; },
       set textContent(v) { for (const c of this.children) c.parentNode = null; this.children = []; this.textValue = String(v); },
       get hidden() { return this._hidden; },
       set hidden(value) { const changed = this._hidden !== Boolean(value); this._hidden = Boolean(value);
         if (changed) for (const o of observers) if (o.target === this && o.filter.includes('hidden')) o.fn([{ attributeName: 'hidden' }]); },
-      setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; },
+      setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; }, removeAttribute(k) { delete this.attrs[k]; },
       addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
-      appendChild(child) { detach(child); child.parentNode = this; this.children.push(child); return child; },
+      appendChild(child) { detach(child); child.parentNode = this; this.children.push(child); mutated(this); return child; },
       append(...kids) { for (const k of kids) this.appendChild(k); },
       insertBefore(child, ref) { if (child === ref) return child; detach(child); const at = ref === null ? this.children.length : this.children.indexOf(ref);
-        this.children.splice(at < 0 ? this.children.length : at, 0, child); child.parentNode = this; return child; },
-      replaceChildren(...kids) { for (const c of this.children) c.parentNode = null; this.children = []; this.append(...kids); },
+        this.children.splice(at < 0 ? this.children.length : at, 0, child); child.parentNode = this; mutated(this); return child; },
+      replaceChildren(...kids) { for (const c of this.children) c.parentNode = null; this.children = []; mutated(this); this.append(...kids); },
       remove() { detach(this); },
       get nextSibling() { const s = this.parentNode?.children; return s ? s[s.indexOf(this) + 1] ?? null : null; },
       closest(selector) { if (selector !== '[role="option"]') throw new Error(`unsupported selector ${selector}`);
@@ -47,7 +57,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     if (id !== null) node.id = id;
     return node;
   };
-  const detach = (child) => { if (child.parentNode) child.parentNode.children.splice(child.parentNode.children.indexOf(child), 1); child.parentNode = null; };
+  const detach = (child) => { const parent = child.parentNode; if (parent) { parent.children.splice(parent.children.indexOf(child), 1); mutated(parent); } child.parentNode = null; };
   const tree = (parent, ...kids) => { parent.append(...kids); return parent; };
   const ids = (...list) => list.map((id) => element('div', id));
 
@@ -62,17 +72,30 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // index.html's search field + results (MSGR-13.3-DESKTOP), between the picker and the rows.
   const searchField = element('input', 'search-field'), results = element('div', 'search-results'), searchNote = element('p', 'search-note');
   results._hidden = true; searchNote._hidden = true;
-  const list = tree(element('aside', 'chat-list'), tree(element('div'), compose), picker, tree(element('label'), searchField), results, searchNote,
-    ...ids('ws-banner-slot', 'ws-sync-slot'), requests, element('div', 'chat-rows'), ...ids('ws-delivery-slot', 'ws-footer-slot'));
+  // index.html's Multi toggle (before New message) and the hint under the search field (MSGR-13.8-DESKTOP).
+  const multiToggle = element('button', 'multi-toggle'), multiHint = element('p', 'multi-hint');
+  multiToggle.setAttribute('aria-pressed', 'false'); multiHint._hidden = true;
+  // With multichat, index.html's rows wrapper also holds #chat-row-adds (the "+N" buttons beside the rows, outside the listbox).
+  const rowsWrap = multichat ? [tree(element('div'), element('div', 'chat-rows'), element('div', 'chat-row-adds'))] : [element('div', 'chat-rows')];
+  if (multichat) byId.get('chat-row-adds')._hidden = true;
+  const list = tree(element('aside', 'chat-list'), tree(element('div'), ...(multichat ? [multiToggle] : []), compose), picker, tree(element('label'), searchField),
+    ...(multichat ? [multiHint] : []), results, searchNote, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, ...rowsWrap, ...ids('ws-delivery-slot', 'ws-footer-slot'));
   const toggleSearch = element('button', 'conversation-search'); toggleSearch.disabled = true; toggleSearch.setAttribute('aria-expanded', 'false');
   const chatSearch = tree(element('div', 'chat-search'), element('input', 'chat-search-field'), element('span', 'chat-search-count'),
     element('button', 'chat-search-prev'), element('button', 'chat-search-next'), element('button', 'chat-search-close'));
   chatSearch._hidden = true;
-  const conversation = tree(element('section'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
-    'conversation-timer-line', 'conversation-timer', 'conversation-call'), toggleSearch, ...ids('details-toggle'), chatSearch, ...ids('conversation-pinned',
-    'conversation-pinned-text', 'conversation-pinned-count', 'transcript', 'composer-field'));
+  const columnSlot = element('span', 'column-slot'), columnClose = element('button', 'column-close');
+  columnSlot._hidden = true; columnClose._hidden = true; columnClose.dataset.column = 'close';
+  // index.html's header order: back, avatar, title, the column number, the actions (call, search, details), the column close.
+  const conversation = tree(element('section', 'conversation'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
+    'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'), toggleSearch, ...ids('details-toggle'),
+  ...(multichat ? [columnClose] : []),
+  chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript', 'composer-field'));
   for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned']) byId.get(id)._hidden = true;
-  tree(workspace, list, conversation, tree(element('aside', 'details'), ...ids('details-title', 'details-close')));
+  const columns = multichat ? tree(element('div', 'columns'), conversation) : conversation;
+  // #columns data-state (restore) and data-saved (each answered save) are signals: every write wakes until().
+  if (multichat) columns.dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; notify(); return true; } });
+  tree(workspace, list, columns, tree(element('aside', 'details'), ...ids('details-title', 'details-close')));
   const page = tree(element('main'), ...ids('link-layout', 'sync'));
   byId.get('sync')._hidden = true;
   tree(body, tree(element('div'), rail, workspace, page));
@@ -104,9 +127,16 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     expanded: toggleSearch.getAttribute('aria-expanded') });
   watch(results, signals.search, showResults); watch(transcriptNode, signals.transcript, showTranscript); watch(chatSearch, signals.chatSearch, showChatSearch);
 
-  const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false };
-  const window = { matchMedia: (q) => ({ get matches() { return media[q] ?? false; }, addEventListener() {} }) };
-  class MutationObserver { constructor(fn) { this.fn = fn; } observe(target, options) { observers.push({ target, filter: options.attributeFilter ?? [], fn: this.fn }); } }
+  const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false, '(min-width: 1600px)': max4 };
+  const mediaListeners = {};
+  const window = { matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
+    addEventListener(type, fn) { if (type === 'change') (mediaListeners[q] ??= []).push(fn); } }) };
+  const setMedia = (q, value) => { media[q] = value; for (const fn of mediaListeners[q] ?? []) fn({ matches: value, media: q }); };
+  class MutationObserver { constructor(fn) { this.fn = fn; }
+    observe(target, options) {
+      if (options.childList) childObservers.push({ target, fn: this.fn, queued: false });
+      if (options.attributeFilter) observers.push({ target, filter: options.attributeFilter, fn: this.fn });
+    } }
   const calls = [];
   const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); notify(); return answer(channel, structuredClone(payload)); };
   window.msgr = Object.freeze({ invoke });
@@ -114,10 +144,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const setTimeout = (fn, ms) => { armedTotal++; timers.push({ fn, ms, id: armedTotal }); notify(); return armedTotal; };
   const clearTimeout = (id) => { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); };
   const document = { body, documentElement: html, getElementById: (id) => byId.get(id) ?? null, createElement: (tag) => element(tag),
-    createComment: (text) => element('#comment'), addEventListener: (type, fn) => root.addEventListener(type, fn) };
+    createElementNS: (_ns, tag) => element(tag), createComment: (text) => element('#comment'), addEventListener: (type, fn) => root.addEventListener(type, fn) };
   const context = vm.createContext({ window, document, MutationObserver, setTimeout, clearTimeout });
+  // multichat.js runs last, as in index.html, so its row-click listener follows ui.js's and search.js's.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search) vm.runInContext(searchSource, context);
+  if (multichat) vm.runInContext(multiSource, context);
 
   const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
   /** The n-th list render (1-based) / picker step. */
@@ -130,5 +162,5 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
-    showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch };
+    showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation };
 }

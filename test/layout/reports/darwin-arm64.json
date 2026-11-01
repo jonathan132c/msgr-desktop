@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-13.3-DESKTOP",
+  "ticket": "MSGR-13.8-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "cb0e529999b86ef31568686ac822077634b1bb5e778bffad3b89cf855ad8056d",
-  "startedAt": "2026-11-01T03:44:32.839Z",
+  "sourceDigest": "03f2c45c06afbb7664e8d15924bbef22e0864b01457efd2392f7a834a53e359a",
+  "startedAt": "2026-11-01T07:29:20.591Z",
   "result": "pass",
   "checks": [
     {
@@ -1277,6 +1277,507 @@
         "opened": "Note to Self",
         "again": "Note to Self"
       }
+    },
+    {
+      "name": "1600: every +N is its own labelled button on its row's corner, outside the row button, and the pointer reaches both",
+      "pass": true,
+      "observed": [
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 302,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 366,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 308,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 338,
+            "shown": true
+          },
+          "label": "Open Tenants Union in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 368,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 432,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 374,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 404,
+            "shown": true
+          },
+          "label": "Open Mara Okafor in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": true,
+          "row": {
+            "x": 84,
+            "y": 434,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 498,
+            "shown": true
+          },
+          "add": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0,
+            "shown": false
+          },
+          "label": null,
+          "nested": false,
+          "hitAdd": null,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 500,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 564,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 506,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 536,
+            "shown": true
+          },
+          "label": "Open Dad in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 566,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 630,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 572,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 602,
+            "shown": true
+          },
+          "label": "Open Family in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 632,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 696,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 638,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 668,
+            "shown": true
+          },
+          "label": "Open Jonas Reyes in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        },
+        {
+          "selected": false,
+          "row": {
+            "x": 84,
+            "y": 698,
+            "w": 295,
+            "h": 64,
+            "right": 379,
+            "bottom": 762,
+            "shown": true
+          },
+          "add": {
+            "x": 339,
+            "y": 704,
+            "w": 34,
+            "h": 30,
+            "right": 373,
+            "bottom": 734,
+            "shown": true
+          },
+          "label": "Open Priya Lal in window 2",
+          "nested": false,
+          "hitAdd": true,
+          "hitRow": true
+        }
+      ]
+    },
+    {
+      "name": "1600: Multi opens 4 chat columns side by side, each at least 320 px wide",
+      "pass": true,
+      "observed": [
+        {
+          "x": 392,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 712,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 713,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 1033,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 1034,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 1354,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 1355,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 1675,
+          "bottom": 800,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "1600: only the active column carries the 3 px accent line and the filled number",
+      "pass": true,
+      "observed": [
+        {
+          "active": false,
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 416,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 442,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "1",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "active": false,
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 737,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 763,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "2",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "active": false,
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 1058,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 1084,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "3",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "active": true,
+          "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
+          "slot": {
+            "box": {
+              "x": 1379,
+              "y": 77,
+              "w": 26,
+              "h": 26,
+              "right": 1405,
+              "bottom": 103,
+              "shown": true
+            },
+            "text": "4",
+            "bg": "rgb(200, 241, 105)",
+            "ink": "rgb(17, 26, 0)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1600: at the limit of 4 every +N badge hides and the hint explains",
+      "pass": true,
+      "observed": {
+        "badges": [
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "2"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "3"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "1"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "4"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          }
+        ],
+        "hint": "All 4 windows are open. Close one to add another, or click a chat to replace the active window."
+      }
+    },
+    {
+      "name": "1599: below 1600 px the limit is 3: the rightmost non-active column closes and the active chat stays",
+      "pass": true,
+      "observed": [
+        "Window 1: Note to Self",
+        "Window 2: Tenants Union",
+        "Window 3: Dad"
+      ]
+    },
+    {
+      "name": "1599: each of the 3 columns is at least 320 px wide and the active one keeps its accent line",
+      "pass": true,
+      "observed": [
+        {
+          "x": 392,
+          "y": 0,
+          "w": 402,
+          "h": 800,
+          "right": 794,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 795,
+          "y": 0,
+          "w": 402,
+          "h": 800,
+          "right": 1196,
+          "bottom": 800,
+          "shown": true
+        },
+        {
+          "x": 1197,
+          "y": 0,
+          "w": 402,
+          "h": 800,
+          "right": 1599,
+          "bottom": 800,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "1599: at the limit of 3 every +N badge stays hidden and the hint explains",
+      "pass": true,
+      "observed": {
+        "badges": [
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "2"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "1"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": true,
+            "text": "3"
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "add",
+            "shown": false,
+            "text": ""
+          },
+          {
+            "state": "open",
+            "shown": false,
+            "text": ""
+          }
+        ],
+        "hint": "All 3 windows are open. Close one to add another, or click a chat to replace the active window."
+      }
     }
   ],
   "measurements": {
@@ -2447,11 +2948,576 @@
         "bottom": 0,
         "shown": false
       }
+    },
+    "1600-plus": [
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 302,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 366,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 308,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 338,
+          "shown": true
+        },
+        "label": "Open Tenants Union in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 368,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 432,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 374,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 404,
+          "shown": true
+        },
+        "label": "Open Mara Okafor in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": true,
+        "row": {
+          "x": 84,
+          "y": 434,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 498,
+          "shown": true
+        },
+        "add": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "label": null,
+        "nested": false,
+        "hitAdd": null,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 500,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 564,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 506,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 536,
+          "shown": true
+        },
+        "label": "Open Dad in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 566,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 630,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 572,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 602,
+          "shown": true
+        },
+        "label": "Open Family in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 632,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 696,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 638,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 668,
+          "shown": true
+        },
+        "label": "Open Jonas Reyes in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      },
+      {
+        "selected": false,
+        "row": {
+          "x": 84,
+          "y": 698,
+          "w": 295,
+          "h": 64,
+          "right": 379,
+          "bottom": 762,
+          "shown": true
+        },
+        "add": {
+          "x": 339,
+          "y": 704,
+          "w": 34,
+          "h": 30,
+          "right": 373,
+          "bottom": 734,
+          "shown": true
+        },
+        "label": "Open Priya Lal in window 2",
+        "nested": false,
+        "hitAdd": true,
+        "hitRow": true
+      }
+    ],
+    "1600-multi": {
+      "cols": [
+        {
+          "box": {
+            "x": 392,
+            "y": 0,
+            "w": 320,
+            "h": 800,
+            "right": 712,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 1: Note to Self",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 416,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 442,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "1",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 713,
+            "y": 0,
+            "w": 320,
+            "h": 800,
+            "right": 1033,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 2: Tenants Union",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 737,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 763,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "2",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 1034,
+            "y": 0,
+            "w": 320,
+            "h": 800,
+            "right": 1354,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 3: Mara Okafor",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 1058,
+              "y": 75,
+              "w": 26,
+              "h": 26,
+              "right": 1084,
+              "bottom": 101,
+              "shown": true
+            },
+            "text": "3",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 1355,
+            "y": 0,
+            "w": 320,
+            "h": 800,
+            "right": 1675,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": true,
+          "name": "Window 4: Dad",
+          "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
+          "slot": {
+            "box": {
+              "x": 1379,
+              "y": 77,
+              "w": 26,
+              "h": 26,
+              "right": 1405,
+              "bottom": 103,
+              "shown": true
+            },
+            "text": "4",
+            "bg": "rgb(200, 241, 105)",
+            "ink": "rgb(17, 26, 0)"
+          }
+        }
+      ],
+      "badges": [
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "2"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "3"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "1"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "4"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        }
+      ],
+      "hint": "All 4 windows are open. Close one to add another, or click a chat to replace the active window.",
+      "strip": {
+        "x": 392,
+        "y": 0,
+        "w": 1208,
+        "h": 800,
+        "right": 1600,
+        "bottom": 800,
+        "shown": true
+      },
+      "scroll": {
+        "width": 1283,
+        "client": 1208
+      },
+      "accent": "rgb(200, 241, 105)",
+      "onAccent": "rgb(17, 26, 0)",
+      "raised": "rgb(31, 38, 42)",
+      "header": "Dad",
+      "pressed": "true"
+    },
+    "1599-multi": {
+      "cols": [
+        {
+          "box": {
+            "x": 392,
+            "y": 0,
+            "w": 402,
+            "h": 800,
+            "right": 794,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 1: Note to Self",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 692,
+              "y": 21,
+              "w": 26,
+              "h": 26,
+              "right": 718,
+              "bottom": 47,
+              "shown": true
+            },
+            "text": "1",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 795,
+            "y": 0,
+            "w": 402,
+            "h": 800,
+            "right": 1196,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": false,
+          "name": "Window 2: Tenants Union",
+          "shadow": "none",
+          "slot": {
+            "box": {
+              "x": 1094,
+              "y": 21,
+              "w": 26,
+              "h": 26,
+              "right": 1120,
+              "bottom": 47,
+              "shown": true
+            },
+            "text": "2",
+            "bg": "rgb(31, 38, 42)",
+            "ink": "rgb(155, 167, 166)"
+          }
+        },
+        {
+          "box": {
+            "x": 1197,
+            "y": 0,
+            "w": 402,
+            "h": 800,
+            "right": 1599,
+            "bottom": 800,
+            "shown": true
+          },
+          "active": true,
+          "name": "Window 3: Dad",
+          "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
+          "slot": {
+            "box": {
+              "x": 1549,
+              "y": 21,
+              "w": 26,
+              "h": 26,
+              "right": 1575,
+              "bottom": 47,
+              "shown": true
+            },
+            "text": "3",
+            "bg": "rgb(200, 241, 105)",
+            "ink": "rgb(17, 26, 0)"
+          }
+        }
+      ],
+      "badges": [
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "2"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "1"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": true,
+          "text": "3"
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "add",
+          "shown": false,
+          "text": ""
+        },
+        {
+          "state": "open",
+          "shown": false,
+          "text": ""
+        }
+      ],
+      "hint": "All 3 windows are open. Close one to add another, or click a chat to replace the active window.",
+      "strip": {
+        "x": 392,
+        "y": 0,
+        "w": 1207,
+        "h": 800,
+        "right": 1599,
+        "bottom": 800,
+        "shown": true
+      },
+      "scroll": {
+        "width": 1207,
+        "client": 1207
+      },
+      "accent": "rgb(200, 241, 105)",
+      "onAccent": "rgb(17, 26, 0)",
+      "raised": "rgb(31, 38, 42)",
+      "header": "Dad",
+      "pressed": "true"
     }
   },
   "screenshots": [
     "darwin-arm64-1280.png",
     "darwin-arm64-800.png",
-    "darwin-arm64-600.png"
+    "darwin-arm64-600.png",
+    "darwin-arm64-1600.png",
+    "darwin-arm64-1599.png"
   ]
 }

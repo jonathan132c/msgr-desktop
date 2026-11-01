@@ -6,6 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createChatLayout, defaultLayout, layoutFormat, layoutNamespace, layoutRecordId } from '../dist/main/chat-layout.js';
+import { chatRef } from '../dist/main/chats.js';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
 import { dayMs, expireAfterDays, idleUseFormat, idleUseNamespace, idleUseRecordId } from '../dist/main/idle-expiry.js';
 import { linkNative } from '../dist/main/link-native.js';
@@ -130,6 +132,24 @@ test('AC2: Confirm revokes this device with its own auth, then runs the SAME wip
     assert.equal(await readPendingRevocation(h.s.dir), null);
     assert.equal(await h.service.confirmUnlink(), 'unlinked', 'a second confirm joins the first');
     assert.equal(h.deletes.length, 1); assert.equal(h.wipes.items.length, 1);
+  } finally { await h.cleanup(); }
+});
+test('MSGR-13.8 AC3: the multi-chat layout record goes with the one wipe: no column of the unlinked account survives into a relink', async () => {
+  const h = await unlinkHarness({ deleteStatus: 204 });
+  try {
+    const refs = ['conv-mara', 'conv-jonas', 'conv-priya'].map(chatRef);
+    const before = createChatLayout({ store: () => h.store(), linked: () => h.link().context().state === 'ready-for-initial-sync', rows: () => refs });
+    assert.equal(await before.save({ multi: true, activeIndex: 1, refs: refs.join(' ') }), true);
+    assert.deepEqual(before.restore(), { multi: true, refs, activeIndex: 1 }, 'planted through the production writer');
+    h.service.start();
+    await h.sockets.next(0, 'watcher socket opened');
+    assert.equal(await h.service.confirmUnlink(), 'unlinked');
+    await assertWipedAndRelinked(h);
+    assert.deepEqual(await scanForSecrets(h.s.dir, [...refs, layoutFormat]), [], 'no layout byte of the old account remains on disk');
+    // The next launch over the relinked store (even one that lists the same chats again) restores the single-column default.
+    assert.equal(h.store().get(layoutNamespace, layoutRecordId), undefined, 'the record went with the store');
+    const after = createChatLayout({ store: () => h.store(), linked: () => true, rows: () => refs });
+    assert.deepEqual(after.restore(), defaultLayout);
   } finally { await h.cleanup(); }
 });
 test('AC2: an app stopped DURING the confirmed DELETE finishes the wipe at the next start, before history can be revealed', async () => {

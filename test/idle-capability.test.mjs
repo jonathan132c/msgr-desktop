@@ -33,7 +33,8 @@ test('the registry gains exactly idle.status: no input, a state and whole days l
   // (test/chats-capability.test.mjs).
   const channels = Object.keys(capabilities), at = channels.indexOf('idle.status');
   assert.deepEqual(channels.slice(at, at + 4), ['idle.status', 'delivery.status', 'sync.status', 'sync.conversation']);
-  assert.deepEqual(channels.slice(at + 4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list']);
+  assert.deepEqual(channels.slice(at + 4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
+    'chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['idle.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', daysLeft: 'number' } });
   assert.deepEqual(Object.keys(idleBoundaryModule), ['idleBoundary']);
   const handlers = idleBoundary(() => production(T0).idle);

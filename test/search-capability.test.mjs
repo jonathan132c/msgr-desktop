@@ -14,7 +14,8 @@ import { searchFixture, history } from './fixtures/search/state.mjs';
 const channels = ['search.run', 'search.result', 'messages.open', 'messages.list'];
 
 test('the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-4), channels);
+  // Followed only by MSGR-13.8-DESKTOP's layout pair (test/chat-layout-capability.test.mjs pins it).
+  assert.deepEqual(Object.keys(capabilities).slice(-6), [...channels, 'chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
@@ -27,7 +28,7 @@ test('the registry gains exactly search.run, search.result, messages.open and me
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.start',\n {2}'search\.run', 'search\.result', 'messages\.open', 'messages\.list'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'chats\.start',\n {2}'search\.run', 'search\.result', 'messages\.open', 'messages\.list',\n/);
 });
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
