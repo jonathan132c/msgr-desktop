@@ -58,7 +58,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-13.10-DESKTOP: the transcript-position script (no authority) the entrypoint loads.
   'src/renderer/transcript.js',
   // MSGR-13.4-DESKTOP: the chat-folder service and boundary main.ts composes at launch, and the folder tabs / settings script.
-  'src/main/chat-folders.ts', 'src/main/chat-folders-boundary.ts', 'src/renderer/folders.js']);
+  'src/main/chat-folders.ts', 'src/main/chat-folders-boundary.ts', 'src/renderer/folders.js',
+  // MSGR-13.6-DESKTOP: the message-request service and boundary main.ts composes at launch, and the requests list script.
+  'src/main/chat-requests.ts', 'src/main/chat-requests-boundary.ts', 'src/renderer/requests.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

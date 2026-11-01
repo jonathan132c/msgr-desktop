@@ -15,8 +15,9 @@ const channels = ['search.run', 'search.result', 'messages.open', 'messages.list
 
 test('the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field', async () => {
   // Followed only by MSGR-13.8-DESKTOP's layout pair (test/chat-layout-capability.test.mjs pins it) and MSGR-13.4-DESKTOP's
-  // seven folder channels (test/chat-folders-capability.test.mjs).
-  assert.deepEqual(Object.keys(capabilities).slice(-13, -7), [...channels, 'chats.layout', 'chats.setLayout']);
+  // seven folder channels (test/chat-folders-capability.test.mjs), then MSGR-13.6-DESKTOP's three request channels
+  // (test/chat-requests-capability.test.mjs).
+  assert.deepEqual(Object.keys(capabilities).slice(-16, -10), [...channels, 'chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });

@@ -20,8 +20,9 @@ test('the registry gains exactly chats.status, chats.list, chats.contact and cha
   const keys = Object.keys(capabilities), at = keys.indexOf('chats.status');
   assert.deepEqual(keys.slice(at, at + 4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start']);
   assert.deepEqual(keys.slice(at + 4), ['search.run', 'search.result', 'messages.open', 'messages.list', 'chats.layout', 'chats.setLayout',
-    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove'],
-  'only MSGR-13.3-DESKTOP search, the MSGR-13.8-DESKTOP layout pair and the MSGR-13.4-DESKTOP folder channels follow them');
+    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
+    'chats.requests', 'chats.request', 'chats.accept'],
+  'only MSGR-13.3-DESKTOP search, the MSGR-13.8-DESKTOP layout pair, the MSGR-13.4-DESKTOP folder channels and the MSGR-13.6-DESKTOP request channels follow them');
   assert.deepEqual(capabilities['chats.status'], { request: {}, response: { schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number',
     contacts: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['chats.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string',
@@ -280,7 +281,8 @@ test('the markup holds the picker, the request row and chats.js; the script adds
   assert.match(html, /<div id="picker-list" class="picker-list" role="listbox" aria-label="Contacts"><\/div>/);
   assert.match(html, /<button id="picker-close" class="button-icon picker-close" type="button" aria-label="Close New message">/, 'a pointer close control');
   assert.match(html, /<p id="picker-note" class="picker-empty" role="status" aria-live="polite" hidden><\/p>/);
-  assert.match(html, /<div id="chat-requests" class="chat-requests" hidden><\/div>/);
+  // MSGR-13.6-DESKTOP: the summary row became the button that opens the requests list (requests.js; requests-ui.test.mjs).
+  assert.match(html, /<button id="chat-requests" class="chat-requests" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="requests" hidden><\/button>/);
   assert.match(html, /connect-src 'none'/);
   const source = await read('src/renderer/chats.js');
   assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|localStorage|style\./);

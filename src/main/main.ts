@@ -6,6 +6,8 @@ import { createChatFolders } from './chat-folders.js';
 import { chatFoldersBoundary } from './chat-folders-boundary.js';
 import { createChatLayout } from './chat-layout.js';
 import { chatLayoutBoundary } from './chat-layout-boundary.js';
+import { createChatRequests } from './chat-requests.js';
+import { chatRequestsBoundary } from './chat-requests-boundary.js';
 import { chatsBoundary } from './chats-boundary.js';
 import { createChats } from './chats.js';
 import { createDeliverySession } from './delivery.js';
@@ -174,6 +176,11 @@ const chatLayout = createChatLayout({ store: () => openStore, linked: () => link
 const chatFolders = createChatFolders({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   ownAci: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }, members: () => chats.members(),
   emit: (event) => accountSync.emit(event), now: Date.now });
+// Message requests (MSGR-13.6-DESKTOP): listed apart from the chats (chats.ts pending(), a read of the same store); nothing
+// is sent to a requester. Accept re-derives the renderer's row ref against the requests listed now, applies one acceptSync
+// locally and seals it to this account's other devices only (the account sync's emit).
+const chatRequests = createChatRequests({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', pending: () => chats.pending(),
+  emit: (event) => accountSync.emit(event), now: Date.now });
 // On-device search (MSGR-13.3-DESKTOP): main-process only, over the same store's sealed history and index records. It is
 // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
 // messages are excluded the moment their timer passes and pruned (text + postings) by an unref'd per-minute sweep.
@@ -261,7 +268,7 @@ void app.whenReady().then(async () => {
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
-    ...searchBoundary(() => search, () => chats, Date.now), ...chatLayoutBoundary(() => chatLayout),
+    ...searchBoundary(() => search, () => chats, Date.now), ...chatLayoutBoundary(() => chatLayout), ...chatRequestsBoundary(() => chatRequests),
     ...chatFoldersBoundary(() => chatFolders) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));

@@ -14,7 +14,8 @@ const folderChannels = Object.freeze(['chats.folders', 'chats.folder', 'chats.fo
   'chats.folderDelete', 'chats.folderMove']);
 
 test('the registry gains exactly the seven chats.folder* channels: typed, flat, no id, aci, group, hash or key field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-7), folderChannels);
+  // Followed only by the three MSGR-13.6-DESKTOP request channels (test/chat-requests-capability.test.mjs pins them).
+  assert.deepEqual(Object.keys(capabilities).slice(-10, -3), folderChannels);
   const done = { schemaVersion: 'number', done: 'boolean' };
   assert.deepEqual(Object.fromEntries(folderChannels.map((c) => [c, capabilities[c]])), {
     'chats.folders': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', tabs: 'number', revision: 'number' } },
@@ -29,7 +30,7 @@ test('the registry gains exactly the seven chats.folder* channels: typed, flat, 
       assert.doesNotMatch(field, /aci|group|hash|number|phone|uuid|guid|key|^id$|conversation|member/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.layout', 'chats\.setLayout',\n {2}'chats\.folders', 'chats\.folder', 'chats\.folderCreate', 'chats\.folderRename', 'chats\.folderReorder', 'chats\.folderDelete', 'chats\.folderMove'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'chats\.layout', 'chats\.setLayout',\n {2}'chats\.folders', 'chats\.folder', 'chats\.folderCreate', 'chats\.folderRename', 'chats\.folderReorder', 'chats\.folderDelete', 'chats\.folderMove',\n/);
   assert.match(await read('src/main/main.ts'), /\.\.\.chatFoldersBoundary\(\(\) => chatFolders\) \}\)\);/, 'main.ts serves the folder table');
 });
 

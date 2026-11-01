@@ -30,6 +30,9 @@
 // (as in index.html) over index.html's folder tab strip (the two bundled fixed tabs), the folder menu, the row's Move to folder
 // menu and Settings > Chat folders; data-* writes on those nodes are signals too (fixtures/folders/folders-ui.mjs reads them).
 // MSGR_RENDERER_SRC without a folders.js runs nothing for it (the pre-fix renderer).
+// MSGR-13.6-DESKTOP: with `requests: true` the production message-requests script (src/renderer/requests.js) runs last (as in
+// index.html) over the summary row (#chat-requests, a button) and index.html's requests panel; its data-state writes are the
+// `requests` signals (fixtures/requests/requests-ui.mjs reads them). MSGR_RENDERER_SRC without a requests.js runs nothing for it.
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -38,12 +41,13 @@ import { within } from '../unlink/harness.mjs';
 /** The modeled transcript layout (workspace.css .transcript: padding var(--space-6), gap var(--space-3)). */
 export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
 
-export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false } = {}) {
+export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
-  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
-    multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '', folders ? read('folders.js').catch(() => '') : '']);
-  const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [] }, waiters = new Set(), scrolls = [];
+  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
+    multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '', folders ? read('folders.js').catch(() => '') : '',
+    withRequests ? read('requests.js').catch(() => '') : '']);
+  const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
   const notify = () => { for (const w of [...waiters]) w(); };
@@ -111,7 +115,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const picker = tree(element('div', 'picker'), element('button', 'picker-close'), element('input', 'picker-filter'), element('div', 'picker-list'),
     element('p', 'picker-empty'), element('p', 'picker-note'));
   picker._hidden = true; byId.get('picker-empty')._hidden = true; byId.get('picker-note')._hidden = true;
-  const requests = element('div', 'chat-requests'); requests._hidden = true;
+  const requests = element('button', 'chat-requests'); requests._hidden = true; requests.setAttribute('aria-expanded', 'false');
+  // index.html's message requests panel (MSGR-13.6-DESKTOP), right after the summary row.
+  const requestNodes = withRequests ? [tree(element('div', 'requests'), element('button', 'requests-close'), element('div', 'request-rows'), element('p', 'requests-note'))] : [];
+  if (withRequests) { byId.get('requests')._hidden = true; byId.get('requests-note')._hidden = true; }
   // index.html's search field + results (MSGR-13.3-DESKTOP), between the picker and the rows.
   const searchField = element('input', 'search-field'), results = element('div', 'search-results'), searchNote = element('p', 'search-note');
   results._hidden = true; searchNote._hidden = true;
@@ -131,7 +138,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     tree(element('div', 'row-menu'), element('p', 'row-menu-label'), element('div', 'row-menu-items'))] : [];
   if (folders) { byId.get('folder-menu')._hidden = true; byId.get('row-menu')._hidden = true; }
   const list = tree(element('aside', 'chat-list'), tree(element('div'), ...(multichat ? [multiToggle] : []), compose), picker, tree(element('label'), searchField),
-    ...(multichat ? [multiHint] : []), results, searchNote, ...folderNodes, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, ...rowsWrap, ...ids('ws-delivery-slot', 'ws-footer-slot'));
+    ...(multichat ? [multiHint] : []), results, searchNote, ...folderNodes, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, ...requestNodes, ...rowsWrap, ...ids('ws-delivery-slot', 'ws-footer-slot'));
   const toggleSearch = element('button', 'conversation-search'); toggleSearch.disabled = true; toggleSearch.setAttribute('aria-expanded', 'false');
   const chatSearch = tree(element('div', 'chat-search'), element('input', 'chat-search-field'), element('span', 'chat-search-count'),
     element('button', 'chat-search-prev'), element('button', 'chat-search-next'), element('button', 'chat-search-close'));
@@ -184,6 +191,13 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const showChatSearch = () => ({ state: chatSearch.dataset.state, open: !chatSearch.hidden, count: byId.get('chat-search-count').textContent,
     expanded: toggleSearch.getAttribute('aria-expanded') });
   watch(results, signals.search, showResults); watch(transcriptNode, signals.transcript, showTranscript); watch(chatSearch, signals.chatSearch, showChatSearch);
+  /** MSGR-13.6-DESKTOP: what the requests panel SHOWS (each request's name, avatar initials, Accept label) and the entry row. */
+  const showRequestsPanel = () => (withRequests ? { state: byId.get('requests').dataset.state, open: !byId.get('requests').hidden,
+    entry: requests.hidden ? null : requests.textContent, expanded: requests.getAttribute('aria-expanded'),
+    requests: byId.get('request-rows').children.map((r) => ({ ref: r.dataset.ref, name: r.children[1].textContent, initials: r.children[0].textContent,
+      accept: r.children[2] ? r.children[2].getAttribute('aria-label') : null })),
+    note: byId.get('requests-note').hidden ? null : byId.get('requests-note').textContent } : null);
+  if (withRequests) watch(byId.get('requests'), signals.requests, showRequestsPanel);
   // MSGR-13.4-DESKTOP: every data-* write (or delete) on the folder strip, the two menus and the settings section wakes until().
   if (folders) for (const id of ['folder-tabs', 'folder-menu', 'row-menu', 'folders']) {
     const node = byId.get(id), plain = node.dataset;
@@ -223,6 +237,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (multichat) vm.runInContext(multiSource, context);
   if (folders && foldersSource !== '') vm.runInContext(foldersSource, context);
   if (search && transcriptSource !== '') vm.runInContext(transcriptSource, context);
+  if (withRequests && requestsSource !== '') vm.runInContext(requestsSource, context);
 
   const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
   /** The n-th list render (1-based) / picker step. */
@@ -236,5 +251,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
-    scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '' };
+    scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
+    showRequestsPanel, requestsLoaded: requestsSource !== '',
+    /** The n-th requests panel step (1-based). */
+    requestStep: async (n) => { await until(() => signals.requests.length >= n, `requests step ${n}`); return signals.requests[n - 1]; } };
 }

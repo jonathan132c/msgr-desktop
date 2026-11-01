@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { acceptedPeers } from './account-sync-reducers.js';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
 import type { SyncedConversation } from './sync-codec.js';
@@ -27,6 +28,12 @@ import { readApplied, type AppliedState } from './sync.js';
  * hash of one), and start() resolves that ref, never a list position: a contact list that changed while the picker was
  * open cannot turn a pick into someone else (a ref no longer offered starts nothing). Records are validated on every read and fail closed:
  * an off-schema record yields no rows, refuses starts and writes, and is never overwritten. Nothing here logs.
+ * MSGR-13.6-DESKTOP: message requests (as iOS MSGR-5.7-IOS: pending and not blocked; a blocked request is in neither list)
+ * are listed by pending() for the separate requests list, never among the rows, and counted by requests(). A direct
+ * conversation counts as ACCEPTED once its synced requestState is 'accepted' OR this account's converged account state holds
+ * its peer's accept: key (account-sync-reducers.ts acceptedPeers(): the local or synced acceptSync), so a later phone
+ * snapshot still saying pending can never move an accepted chat back to the requests. An unreadable account state accepts
+ * nobody: the request stays a request (nothing is sent for one).
  */
 export const chatsNamespace = 'session';
 export const activityRecordId = 'chat-activity', activityFormat = 'msgr-chat-activity/1';
@@ -47,6 +54,12 @@ export type Activity = Readonly<{ at: number; unreadCount: number; mentioned: bo
  * service resolves the renderer's opaque row ref to these here, and no boundary ever returns them.
  */
 export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: string | null }>;
+/**
+ * MSGR-13.6-DESKTOP: one listed message request, newest first. `ref` is the same opaque row ref the chat row gets once
+ * accepted; `aci` is the peer a DIRECT request is accepted for (null for a group request, which this ticket lists but cannot
+ * accept). MAIN PROCESS ONLY: chat-requests.ts resolves the renderer's ref to the peer here; no boundary returns the aci.
+ */
+export type RequestMember = Readonly<{ ref: string; title: string; kind: ChatKind; aci: string | null }>;
 export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
 export interface ChatsPorts {
   /** The open device store, or null (closed, wiping). */
@@ -63,8 +76,10 @@ export interface Chats {
   rows(): readonly ChatRow[];
   /** The rows (same order) with their folder identity (MSGR-13.4-DESKTOP; main process only); [] when unlinked or unreadable. */
   members(): readonly ChatMember[];
-  /** Pending message requests (counted, never listed). */
+  /** How many message requests pending() lists (never among the rows). */
   requests(): number;
+  /** MSGR-13.6-DESKTOP: the message requests (pending, not blocked, not accepted), newest first; [] when unlinked or unreadable. */
+  pending(): readonly RequestMember[];
   /** The New message picker's contacts, display name and opaque ref only, sorted by name. */
   contacts(): readonly PickerContact[];
   /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs). */
@@ -81,7 +96,8 @@ export interface Chats {
 type ActivityEntry = { conversationId: string; lastActivityAt: number; unreadCount: number; mentioned: boolean };
 type Started = { id: string; recipientAci: string; startedAt: number };
 type Contact = { aci: string; ref: string; name: string };
-type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[] };
+type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[]; accepted: ReadonlySet<string> };
+type Conversation = AppliedState['conversations'][number];
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const keysAre = (v: Record<string, unknown>, fields: readonly string[]) => { const k = Object.keys(v); return k.length === fields.length && fields.every((f, i) => k[i] === f); };
@@ -116,8 +132,12 @@ export function createChats(ports: ChatsPorts): Chats {
     const store = ports.linked() ? ports.store() : null;
     if (!store) return null;
     return { store, applied: readApplied(store), activity: readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords),
-      started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations) };
+      started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations), accepted: acceptedPeers(store) };
   };
+  /** Accepted on the phone (synced) or by this account's acceptSync (MSGR-13.6-DESKTOP). */
+  const accepted = (v: View, c: Conversation) => c.requestState === 'accepted'
+    || (c.kind === 'direct' && c.recipientAci !== undefined && v.accepted.has(c.recipientAci));
+  const isRequest = (v: View, c: Conversation) => c.requestState === 'pending' && !c.blocked && !accepted(v, c);
   const safe = <T>(read: (v: View) => T, none: T): T => { try { const v = view(); return v ? read(v) : none; } catch { return none; } };
   const drafts = (): readonly Draft[] => { try { return ports.drafts(); } catch { return []; } };
   /** Acis that already have a phone-synced direct conversation (any state): a local start for one is superseded. */
@@ -126,7 +146,7 @@ export function createChats(ports: ChatsPorts): Chats {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
     // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
     const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
-    const synced = (v.applied?.conversations ?? []).filter((c) => c.requestState === 'accepted')
+    const synced = (v.applied?.conversations ?? []).filter((c) => accepted(v, c))
       .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null,
         aci: c.recipientAci ?? null, groupId: c.groupId ?? null }));
     const taken = directAcis(v);
@@ -148,18 +168,25 @@ export function createChats(ports: ChatsPorts): Chats {
   const rowsOf = (v: View): ChatRow[] => membersOf(v).map((m) => m.row);
   function contactsOf(v: View): Contact[] {
     const conversations = v.applied?.conversations ?? [];
-    const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (c.blocked || c.requestState === 'pending')).map((c) => c.recipientAci));
+    const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (c.blocked || !accepted(v, c))).map((c) => c.recipientAci));
     const titled = new Map(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && c.title).map((c) => [c.recipientAci, c.title as string]));
     return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci), name: titled.get(c.aci) ?? c.username ?? '' }))
       .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));
   }
-  const requestsOf = (v: View) => (v.applied?.conversations ?? []).filter((c) => c.requestState === 'pending').length;
+  function pendingOf(v: View): RequestMember[] {
+    const activity = new Map(v.activity.map((a) => [a.conversationId, a.lastActivityAt]));
+    return (v.applied?.conversations ?? []).filter((c) => isRequest(v, c))
+      .sort((x, y) => (activity.get(y.id) ?? -1) - (activity.get(x.id) ?? -1) || byText(x.id, y.id))
+      .map((c) => Object.freeze({ ref: chatRef(c.id), title: c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null }));
+  }
+  const requestsOf = (v: View) => (v.applied?.conversations ?? []).filter((c) => isRequest(v, c)).length;
   const namesOf = (v: View) => contactsOf(v).map((c) => Object.freeze({ ref: c.ref, name: c.name }));
   return Object.freeze({
     linked: () => ports.linked(),
     rows: () => Object.freeze(safe(rowsOf, [])),
     members: () => Object.freeze(safe(membersOf, [])),
     requests: () => safe(requestsOf, 0),
+    pending: () => Object.freeze(safe(pendingOf, [])),
     contacts: () => Object.freeze(safe(namesOf, [])),
     overview: () => {
       const linked = ports.linked();
@@ -175,7 +202,7 @@ export function createChats(ports: ChatsPorts): Chats {
       // Resolved against the contacts offered NOW: a contact that is gone, pending or blocked starts nothing.
       const contact = contactsOf(v).find((c) => c.ref === pick);
       if (!contact) return null;
-      const existing = v.applied?.conversations.find((c) => c.kind === 'direct' && c.recipientAci === contact.aci && c.requestState === 'accepted');
+      const existing = v.applied?.conversations.find((c) => c.kind === 'direct' && c.recipientAci === contact.aci && accepted(v, c));
       if (existing) return chatRef(existing.id);
       const known = v.started.find((s) => s.recipientAci === contact.aci);
       if (known) return chatRef(known.id);
