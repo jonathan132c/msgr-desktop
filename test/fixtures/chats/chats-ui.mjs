@@ -151,9 +151,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'), toggleSearch, ...ids('details-toggle'),
   ...(multichat ? [columnClose] : []),
   chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript'), element('button', 'transcript-jump'),
-  // index.html's composer (MSGR-14.1-DESKTOP): Add attachment (disabled), the field, Send (disabled until compose.js enables it).
+  // index.html's composer (MSGR-14.1-DESKTOP): the send note (a hidden polite live region), then Add attachment (disabled),
+  // the field, Send (disabled until compose.js enables it).
+  element('p', 'composer-note'),
   tree(element('div', 'composer'), element('button', 'composer-attach'), element('textarea', 'composer-field'), element('button', 'composer-send')));
   byId.get('composer-attach').disabled = true; byId.get('composer-send').disabled = true;
+  byId.get('composer-note')._hidden = true; byId.get('composer-note').setAttribute('role', 'status'); byId.get('composer-note').setAttribute('aria-live', 'polite');
   for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned', 'transcript-jump']) byId.get(id)._hidden = true;
   byId.get('transcript-jump').textContent = 'New messages'; // index.html's pill label (transcript-ui.test.mjs pins the markup)
   const columns = multichat ? tree(element('div', 'columns'), conversation) : conversation;

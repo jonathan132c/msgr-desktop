@@ -12,8 +12,8 @@ import { textDoc } from './fixtures/messages/peers.mjs';
 import { loadSearchUi } from './fixtures/search/search-ui.mjs';
 
 const ALICE = 'Alice Liddell', SELF = 'Note to Self';
-async function composer(f) {
-  const view = await loadSearchUi(f, { composer: true });
+async function composer(f, bridge = f) {
+  const view = await loadSearchUi(bridge, { composer: true });
   assert.ok(view.composeLoaded, 'compose.js ran');
   await view.rendered(1);
   const field = view.by('composer-field'), node = view.by('composer'), send = view.by('composer-send');
@@ -99,8 +99,46 @@ test('AC2 each chat keeps its own draft: saved after the pause or on a switch, r
   } finally { await g.cleanup(); }
 });
 
+test('a send that did not go is SAID in the composer\'s polite live region (refused chat, rejected or unavailable send), the text kept to try again; the next good send clears it', async () => {
+  const f = await messagesFixture();
+  try {
+    // The bridge answers messages.send through the production path, except where the scenario names the answer it plays.
+    let play = null;
+    const c = await composer(f, { call: (channel, payload) => (channel === 'messages.send' && play ? play() : f.call(channel, payload)) });
+    const note = c.view.by('composer-note');
+    assert.deepEqual([note.getAttribute('role'), note.getAttribute('aria-live'), note.hidden], ['status', 'polite', true]);
+    await c.open(ALICE);
+    // A refused chat (the production answer for a blocked chat or a group this account is no longer an active member of).
+    play = async () => ({ schemaVersion: 1, sent: false, state: 'unsupported', messageRef: '' });
+    c.type('to a closed chat'); c.key({}); await c.answered(1);
+    assert.deepEqual([c.node.dataset.state, note.hidden, note.textContent, c.field.value, c.send.disabled],
+      ['unsupported', false, "Can't send to this chat.", 'to a closed chat', false], 'said, the text kept and Send enabled again');
+    // The bridge call rejects (the main process refused it).
+    play = () => Promise.reject(new Error('refused'));
+    c.key({}); await c.answered(2);
+    assert.deepEqual([c.node.dataset.state, note.hidden, note.textContent, c.field.value],
+      ['failed', false, "Couldn't send. Your message is still here. Try again.", 'to a closed chat']);
+    // Try again through the real path: it goes, and the note clears.
+    play = null;
+    c.key({}); await c.answered(3);
+    assert.deepEqual([c.node.dataset.state, note.hidden, note.textContent, c.field.value], ['sent', true, '', ''], 'a good send clears the note');
+    await f.settled('sent');
+    play = async () => ({ schemaVersion: 1, sent: false, state: 'unsupported', messageRef: '' });
+    c.type('again'); c.key({}); await c.answered(4);
+    assert.equal(note.hidden, false);
+    await c.open(SELF);
+    assert.deepEqual([note.hidden, note.textContent], [true, ''], 'opening another chat clears it');
+    // The real path once the message path stopped (quit in progress): `unavailable`, said as a failed send.
+    play = null; f.messages.stop();
+    c.type('after stop'); c.key({}); await c.answered(5);
+    assert.deepEqual([c.node.dataset.state, note.hidden, note.textContent, c.field.value],
+      ['failed', false, "Couldn't send. Your message is still here. Try again.", 'after stop']);
+  } finally { await f.cleanup(); }
+});
+
 test('index.html: the composer is the design\'s field and Send; compose.js is the only script that reaches messages.send', async () => {
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<p id="composer-note" class="composer-note" role="status" aria-live="polite" hidden><\/p><div id="composer" class="composer" data-region="composer">/);
   assert.match(html, /<div id="composer" class="composer" data-region="composer">/);
   assert.match(html, /<textarea id="composer-field" class="composer-field" rows="1" maxlength="4096" placeholder="Message" aria-label="Message" autocomplete="off"><\/textarea><button id="composer-send" class="button-accent" type="button" disabled>Send<\/button>/);
   const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');

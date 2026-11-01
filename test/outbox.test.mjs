@@ -200,6 +200,30 @@ test('per-frame write cost is bounded: a received envelope re-seals only its inb
     assert.deepEqual(restarted.drafts().map((d) => d.text), ['draft']);
   } finally { await f.cleanup(); }
 });
+test('sent history is bounded: a long run of sends keeps only the newest sent entries, so each session-namespace write stays flat; pending and parked are never dropped (RED against an outbox that keeps every sent entry)', async () => {
+  const f = await fixture();
+  try {
+    const store = f.store(), sizes = [];
+    const recorded = { get: (ns, id) => store.get(ns, id),
+      put: (ns, id, v) => { if (ns === mailboxNamespace && id === outboxRecordId) sizes.push(v.entries.length); return store.put(ns, id, v); } };
+    const m = createMailbox(() => recorded), cap = 64, total = 3 * cap;
+    await m.enqueue({ id: 'parked', destinationAci: recipient, timestamp: 1, messages: batch(1) });
+    await m.flush(async () => ({ kind: 'refused' }));
+    for (let n = 1; n <= total; n++) {
+      await m.enqueue({ id: `s${n}`, destinationAci: recipient, timestamp: n, messages: batch(n) });
+      await m.flush(f.recording());
+    }
+    await m.enqueue({ id: 'waiting', destinationAci: recipient, timestamp: total + 1, messages: batch(1) });
+    assert.ok(Math.max(...sizes) <= cap + 2, `every outbox write holds at most ${cap} sent entries plus the unsent ones (largest: ${Math.max(...sizes)})`);
+    assert.equal((await import('../dist/main/outbox.js')).maxSentHistory, cap);
+    const restarted = await f.restart();
+    assert.deepEqual(restarted.history().sent.map((e) => e.id), Array.from({ length: cap }, (_, i) => `s${total - cap + i + 1}`), 'the newest sent entries are kept, in order');
+    assert.deepEqual(restarted.outbox().filter((e) => e.state !== 'sent').map((e) => [e.id, e.state, e.reason]), [['parked', 'parked', 'refused'], ['waiting', 'pending', null]],
+      'a parked and a pending entry are never dropped');
+    assert.equal(new Set(f.sends).size, f.sends.length, 'no entry was ever PUT twice');
+    assert.deepEqual(await restarted.flush(f.recording()), { sent: 1, parked: 0, stopped: null, advice: null }, 'only the pending entry goes');
+  } finally { await f.cleanup(); }
+});
 test('an inbound envelope larger than the server\'s MAX_CONTENT_BYTES is refused before it is stored', async () => {
   const f = await fixture();
   try {

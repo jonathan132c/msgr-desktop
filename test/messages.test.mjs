@@ -7,7 +7,12 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { IdentityKeyPair } from '@signalapp/libsignal-client';
+import { peerSessions, peerStateFormat, peerStateNamespace, peerStateRecordId } from '../dist/main/link-native.js';
 import { messagesRecordId } from '../dist/main/messages.js';
+import { decodeKeyBundle } from '../dist/main/sync-codec.js';
+import { freshStore } from './fixtures/provisioning/flow.mjs';
 import { canonical } from './fixtures/account-sync/phone.mjs';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { alice, bob, cara, groupId, markers, messagesFixture } from './fixtures/messages/harness.mjs';
@@ -246,11 +251,11 @@ test('AC1 a sender-key hand-off is stored only for a synced, unblocked group the
     const b = f.device(bob), other = '55555555-5555-4555-8555-555555555555';
     await f.pairWith(b);
     await f.deliver([await f.frame(b, await b.distribution(other))]);
-    const keys = Object.keys(f.h.store().get('protocol', 'sender-keys')?.keys ?? {});
-    assert.deepEqual(keys.filter((k) => k.endsWith(`.${other}`)), [], 'no sender key stored for a group this computer does not have');
+    const senderKey = (gid) => f.h.store().get(peerStateNamespace, peerStateRecordId('sender-key', `${bob}.1.${gid}`));
+    assert.equal(senderKey(other), undefined, 'no sender key stored for a group this computer does not have');
     assert.equal(f.messages.refusals()['unknown-sender'], 1);
     await f.deliver([await f.frame(b, await b.distribution(groupId))]);
-    assert.ok(Object.keys(f.h.store().get('protocol', 'sender-keys')?.keys ?? {}).some((k) => k.endsWith(`.${groupId}`)), 'the member\'s hand-off for the synced group is stored');
+    assert.equal(senderKey(groupId)?.format, peerStateFormat, 'the member\'s hand-off for the synced group is stored');
   } finally { await f.cleanup(); }
 });
 
@@ -295,4 +300,60 @@ test('AC1 offline: a text waits sealed-to-nobody in the encrypted record and lea
     await f.h.reconnect(); await f.settled('again');
     assert.equal(f.puts(alice).filter((p) => p.status === 200).length, 1, 'sent once');
   } finally { await f.cleanup(); }
+});
+
+/** The production peer layer (link-native peerSessions) over a real encrypted store, every put recorded with its size. */
+async function peerLayerOver(s) {
+  const puts = [], me = randomUUID();
+  const store = { get: (ns, id) => s.store.get(ns, id), put: (ns, id, v) => { puts.push({ ns, id, bytes: JSON.stringify(v).length }); return s.store.put(ns, id, v); } };
+  const layer = peerSessions({ aci: me, deviceId: 2, registrationId: 4242, identityKeyPair: Buffer.from(IdentityKeyPair.generate().serialize()), store });
+  return { layer, puts, me };
+}
+const bundleOf = (p) => decodeKeyBundle(new Uint8Array(Buffer.from(JSON.stringify(p.bundleBody()))), p.deviceId);
+
+test('peer state write cost is flat: each session, identity and sender-key save seals ONE small inbox record, never the protocol namespace, however many peers (RED against one rewritten protocol map)', async () => {
+  const s = await freshStore();
+  try {
+    const { layer, puts, me } = await peerLayerOver(s), per = [], acis = [];
+    for (let n = 0; n < 24; n++) {
+      const p = peerDevice({ aci: randomUUID() }), before = puts.length;
+      acis.push(p.aci);
+      assert.equal(await layer.install(p.aci, bundleOf(p)), 'installed');
+      const sealed = await layer.seal(p.aci, 1, Buffer.alloc(160));
+      assert.ok(sealed, `sealed to peer ${n}`);
+      assert.equal(await p.open({ aci: me, deviceId: 2 }, sealed.content), '', 'the peer decrypts it');
+      assert.ok(await layer.ownDistribution(randomUUID()), 'a sender key for one more group');
+      per.push(puts.slice(before));
+    }
+    assert.deepEqual(puts.filter((p) => p.ns !== 'inbox').map((p) => `${p.ns}/${p.id}`), [], 'no peer save re-seals the protocol namespace (linked identity, prekeys, own sessions)');
+    const largest = (list) => Math.max(...list.map((p) => p.bytes));
+    assert.ok(largest(per.at(-1)) <= 2 * largest(per[0]), `the 24th peer's largest write (${largest(per.at(-1))} B) is no bigger than the first's (${largest(per[0])} B)`);
+    const reopened = await s.reopen();
+    assert.equal(reopened.ok, true);
+    const again = peerSessions({ aci: me, deviceId: 2, registrationId: 4242, identityKeyPair: Buffer.from(IdentityKeyPair.generate().serialize()), store: reopened.store });
+    for (const aci of [acis[0], acis.at(-1)]) assert.equal(await again.hasSession(aci, 1), true, 'the sessions survive a restart');
+    reopened.store.close();
+  } finally { await s.cleanup(); }
+});
+
+test('peer state from the single-record layout (protocol/peer-sessions, peer-identities) is still read, and a new save never rewrites it', async () => {
+  const native = await import('../dist/main/link-native.js');
+  const s = await freshStore();
+  try {
+    const { layer, me } = await peerLayerOver(s), p = peerDevice({ aci: randomUUID() });
+    assert.equal(await layer.install(p.aci, bundleOf(p)), 'installed');
+    const session = s.store.get(native.peerStateNamespace, native.peerStateRecordId('session', `${p.aci}.1`));
+    const identity = s.store.get(native.peerStateNamespace, native.peerStateRecordId('identity', p.aci));
+    assert.equal(session?.format, native.peerStateFormat);
+    const legacy = await freshStore();
+    try {
+      await legacy.store.put('protocol', native.peerSessionsRecordId, { format: native.peerSessionsFormat, sessions: { [`${p.aci}.1`]: session.value } });
+      await legacy.store.put('protocol', native.peerIdentitiesRecordId, { format: native.peerIdentitiesFormat, identities: { [p.aci]: identity.value } });
+      const pinned = peerSessions({ aci: me, deviceId: 2, registrationId: 4242, identityKeyPair: Buffer.from(IdentityKeyPair.generate().serialize()), store: legacy.store });
+      assert.equal(await pinned.hasSession(p.aci, 1), true, 'a legacy session is found');
+      assert.equal(await pinned.install(p.aci, bundleOf(peerDevice({ aci: p.aci }))), 'foreign-identity', 'a legacy pinned identity still refuses another key');
+      assert.ok(await pinned.seal(p.aci, 1, Buffer.alloc(160)), 'sealing over a legacy session works');
+      assert.deepEqual(Object.keys(legacy.store.get('protocol', native.peerSessionsRecordId).sessions), [`${p.aci}.1`], 'the legacy map is left as found');
+    } finally { await legacy.cleanup(); }
+  } finally { await s.cleanup(); }
 });

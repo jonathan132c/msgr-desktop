@@ -166,7 +166,8 @@ export const linkNative: LinkNative = Object.freeze({
  *     one-time prekey is recorded in protocol/prekeys-used instead (a last-resort Kyber prekey is reusable by design).
  * Nothing is logged or thrown with content; every failure is a typed result.
  */
-export interface ProtocolBacking { get(namespace: 'protocol', id: string): unknown; put(namespace: 'protocol', id: string, value: unknown): Promise<void> }
+/** The encrypted store as the protocol layer sees it: `protocol` (one sealed namespace) and the per-record `inbox` (peer state). */
+export interface ProtocolBacking { get(namespace: 'protocol' | 'inbox', id: string): unknown; put(namespace: 'protocol' | 'inbox', id: string, value: unknown): Promise<void> }
 export const signalSessionsRecordId = 'signal-sessions', signalSessionsFormat = 'msgr-signal-sessions/1';
 export const usedPrekeysRecordId = 'prekeys-used', usedPrekeysFormat = 'msgr-prekeys-used/1';
 export type InstallResult = 'installed' | 'foreign-identity' | 'invalid';
@@ -315,17 +316,29 @@ export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPa
  * (docs/content-schema.md, MSGR-4.6-IOS) and the sender keys of their group messages (MSGR-6.3-IOS). Authorization, natively:
  *   - an address under this account's OWN aci is never a peer (own devices are ownDeviceSessions' alone): refused untouched;
  *   - a peer's identity key is pinned the first time it is seen (a GET /v1/keys/<aci>/<deviceId> bundle, or the first
- *     PreKeySignalMessage it sends) in protocol/peer-identities; a later bundle under another key is `foreign-identity` and
+ *     PreKeySignalMessage it sends) as its peer-identity record; a later bundle under another key is `foreign-identity` and
  *     never installed, and a message under another key is refused by libsignal's own trust check (`identity`, distinct from
  *     a `decrypt` failure of tampered ciphertext). Verifying safety numbers is a separate ticket; nothing here re-trusts;
- *   - sessions live only as SessionRecord bytes in protocol/peer-sessions, sender keys only as SenderKeyRecord bytes in
- *     protocol/sender-keys (distribution id = the group id), all in the encrypted store; this device's prekeys are read from
- *     protocol/prekey-state like the own-device layer (a consumed one-time key is recorded in protocol/prekeys-used).
+ *   - sessions live only as SessionRecord bytes, sender keys only as SenderKeyRecord bytes (distribution id = the group id)
+ *     and pinned identities only as public-key bytes, each ONE sealed record {format: msgr-peer-state/1, value} in the
+ *     encrypted store's per-record `inbox` namespace (inbox/peer-session/<aci>.<device>, inbox/peer-identity/<aci>,
+ *     inbox/peer-sender-key/<aci>.<device>.<distribution id>): a save re-seals only its own small record, never the protocol
+ *     namespace (linked identity, prekeys, own sessions) nor any other peer's, so its cost does not grow with the peers
+ *     this computer has talked to. State an earlier build kept in the single protocol/peer-sessions, peer-identities and
+ *     sender-keys maps is still READ (a missing record falls back to it) and never rewritten; this device's prekeys are
+ *     read from protocol/prekey-state like the own-device layer (a consumed one-time key is recorded in protocol/prekeys-used).
  * Callers serialize every use (messages.ts runs it on the initial sync's queue). Nothing logs; failures are typed results.
  */
+export const peerStateNamespace = 'inbox', peerStateFormat = 'msgr-peer-state/1';
+export type PeerStateKind = 'session' | 'identity' | 'sender-key';
+export const peerStateRecordId = (kind: PeerStateKind, key: string) => `peer-${kind}/${key}`;
+/** The earlier single-record layout (read only, never written). */
 export const peerSessionsRecordId = 'peer-sessions', peerSessionsFormat = 'msgr-peer-sessions/1';
 export const peerIdentitiesRecordId = 'peer-identities', peerIdentitiesFormat = 'msgr-peer-identities/1';
 export const senderKeysRecordId = 'sender-keys', senderKeysFormat = 'msgr-sender-keys/1';
+const legacyPeerState: Readonly<Record<PeerStateKind, readonly [string, string, string]>> = Object.freeze({
+  session: [peerSessionsRecordId, peerSessionsFormat, 'sessions'], identity: [peerIdentitiesRecordId, peerIdentitiesFormat, 'identities'],
+  'sender-key': [senderKeysRecordId, senderKeysFormat, 'keys'] });
 export type PeerSealed = Readonly<{ content: string; registrationId: number; type: 'prekey' | 'ciphertext' }>;
 export interface PeerSessions {
   hasSession(peerAci: string, deviceId: number): Promise<boolean>;
@@ -342,7 +355,7 @@ export interface PeerSessions {
   /**
    * Group send (MSGR-14.1-DESKTOP, MSGR-6.3-IOS): THIS device's SenderKeyDistributionMessage (base64) for distribution id
    * `groupId`, creating its sender key on first use (kept only as SenderKeyRecord bytes under this device's own address in
-   * protocol/sender-keys); null on any doubt.
+   * inbox/peer-sender-key/...); null on any doubt.
    */
   ownDistribution(groupId: string): Promise<string | null>;
   /** One group message: `padded` groupEncrypt-ed ONCE with this device's sender key for `groupId` (base64 SenderKeyMessage), or null. */
@@ -353,14 +366,33 @@ export interface PeerSessions {
    */
   registration(aci: string, deviceId: number): Promise<number | null>;
 }
-type Keyed = Record<string, string>;
+type Keyed = Readonly<Record<string, string>>;
+/** One map of the earlier single-record layout (read only); off-schema fails closed. */
 function keyed(backing: ProtocolBacking, id: string, format: string, field: string): Keyed {
   const value = backing.get('protocol', id);
   if (value === undefined) return {};
   if (!isRecord(value) || value.format !== format || !isRecord(value[field]) || !Object.values(value[field]).every((v) => typeof v === 'string')) {
     throw new Error('peer state unreadable');
   }
-  return { ...(value[field] as Keyed) };
+  return value[field] as Keyed;
+}
+/** Per-record peer state over `store`: one sealed record per value, a miss falling back to the earlier maps (read once). */
+function peerState(store: ProtocolBacking) {
+  const legacy = new Map<PeerStateKind, Keyed>();
+  const read = (kind: PeerStateKind, key: string): string | undefined => {
+    const value = store.get(peerStateNamespace, peerStateRecordId(kind, key));
+    if (value !== undefined) {
+      if (!isRecord(value) || Object.keys(value).join() !== 'format,value' || value.format !== peerStateFormat || typeof value.value !== 'string') {
+        throw new Error('peer state unreadable');
+      }
+      return value.value;
+    }
+    let old = legacy.get(kind);
+    if (!old) { const [id, format, field] = legacyPeerState[kind]; old = keyed(store, id, format, field); legacy.set(kind, old); }
+    return Object.hasOwn(old, key) ? old[key] : undefined;
+  };
+  const write = (kind: PeerStateKind, key: string, value: string) => store.put(peerStateNamespace, peerStateRecordId(kind, key), { format: peerStateFormat, value });
+  return { read, write };
 }
 
 export function peerSessions({ aci, deviceId, registrationId, identityKeyPair, store }: { aci: string; deviceId: number; registrationId: number;
@@ -371,17 +403,15 @@ export function peerSessions({ aci, deviceId, registrationId, identityKeyPair, s
   try { local = ProtocolAddress.new(aci, deviceId); } catch { return null; }
   const peer = (name: ProtocolAddress) => name.name() !== aci && /^[0-9a-f-]{36}$/.test(name.name());
   const at = (name: ProtocolAddress) => `${name.name()}.${name.deviceId()}`;
-  const read = (id: string, format: string, field: string) => keyed(store, id, format, field);
-  const write = (id: string, format: string, field: string, key: string, value: string) =>
-    store.put('protocol', id, { format, [field]: { ...read(id, format, field), [key]: value } });
-  const pinned = (name: string) => { const raw = strictBase64(read(peerIdentitiesRecordId, peerIdentitiesFormat, 'identities')[name]); return raw ? Buffer.from(raw) : null; };
+  const { read, write } = peerState(store);
+  const pinned = (name: string) => { const raw = strictBase64(read('identity', name)); return raw ? Buffer.from(raw) : null; };
   const sessions = new (class extends SessionStore {
     async saveSession(name: ProtocolAddress, record: SessionRecord): Promise<void> {
       if (!peer(name)) throw new Error('session refused');
-      await write(peerSessionsRecordId, peerSessionsFormat, 'sessions', at(name), Buffer.from(record.serialize()).toString('base64'));
+      await write('session', at(name), Buffer.from(record.serialize()).toString('base64'));
     }
     async getSession(name: ProtocolAddress): Promise<SessionRecord | null> {
-      const raw = peer(name) ? strictBase64(read(peerSessionsRecordId, peerSessionsFormat, 'sessions')[at(name)]) : null;
+      const raw = peer(name) ? strictBase64(read('session', at(name))) : null;
       return raw ? SessionRecord.deserialize(bytes(raw)) : null;
     }
     async getExistingSessions(addresses: ProtocolAddress[]): Promise<SessionRecord[]> {
@@ -396,7 +426,7 @@ export function peerSessions({ aci, deviceId, registrationId, identityKeyPair, s
     async getLocalRegistrationId(): Promise<number> { return registrationId; }
     async saveIdentity(name: ProtocolAddress, key: PublicKey): Promise<IdentityChange> {
       if (!peer(name)) throw new Error('identity refused');
-      if (pinned(name.name()) === null) await write(peerIdentitiesRecordId, peerIdentitiesFormat, 'identities', name.name(), Buffer.from(key.serialize()).toString('base64'));
+      if (pinned(name.name()) === null) await write('identity', name.name(), Buffer.from(key.serialize()).toString('base64'));
       return IdentityChange.NewOrUnchanged;
     }
     async isTrustedIdentity(name: ProtocolAddress, key: PublicKey, _direction: Direction): Promise<boolean> {
@@ -412,10 +442,10 @@ export function peerSessions({ aci, deviceId, registrationId, identityKeyPair, s
   const senderKeys = new (class extends SenderKeyStore {
     async saveSenderKey(sender: ProtocolAddress, distributionId: string, record: SenderKeyRecord): Promise<void> {
       if (!keyHolder(sender)) throw new Error('sender key refused');
-      await write(senderKeysRecordId, senderKeysFormat, 'keys', `${at(sender)}.${distributionId}`, Buffer.from(record.serialize()).toString('base64'));
+      await write('sender-key', `${at(sender)}.${distributionId}`, Buffer.from(record.serialize()).toString('base64'));
     }
     async getSenderKey(sender: ProtocolAddress, distributionId: string): Promise<SenderKeyRecord | null> {
-      const raw = keyHolder(sender) ? strictBase64(read(senderKeysRecordId, senderKeysFormat, 'keys')[`${at(sender)}.${distributionId}`]) : null;
+      const raw = keyHolder(sender) ? strictBase64(read('sender-key', `${at(sender)}.${distributionId}`)) : null;
       return raw ? SenderKeyRecord.deserialize(bytes(raw)) : null;
     }
   })();

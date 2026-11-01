@@ -288,6 +288,9 @@ textarea.composer-field { display: block; min-height: var(--size-control-lg); ma
   font: inherit; line-height: var(--ws-composer-line); }
 textarea.composer-field::placeholder { color: var(--color-muted); opacity: 1; }
 textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }
+/* MSGR-14.1-DESKTOP: the composer's send note (no reference artboard, named gap): the muted meta line above the field, in
+   the composer's own side inset; hidden (no box) unless a send did not go. */
+.composer-note { margin: var(--space-2) var(--space-6) 0; color: var(--color-muted); font-size: var(--ws-meta-size); }
 button:disabled { cursor: default; }
 
 /* MSGR-13.8-DESKTOP multi-chat, as design/exports/DesktopMultiChat.dc.html: the Multi toggle beside New message (accent

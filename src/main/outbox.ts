@@ -9,6 +9,10 @@ import { decodeEnvelope, isGuid, maxBatchMessages, validGroupBatch, validOutgoin
  *     recipient device (the session layer that produces it is MSGR-12.7/12.8's); oldest first. `pending` until PUT
  *     /v1/messages/:aci answered 200, then `sent` (persisted, kept as local history and never sent again); a
  *     409/410/404/400 answer `parked` with its typed reason (kept, shown, never dropped and never retried in a hot loop).
+ *     Only the newest maxSentHistory `sent` entries are kept (MSGR-14.1-DESKTOP: every text, sentSync and draftSync is an
+ *     entry, and the record shares the whole-namespace `session` seal with drafts, chat activity and the idle record), so
+ *     each session write stays bounded; the oldest sent entry goes first, a pending or parked one never. Entry ids are
+ *     never reused (each is minted per send), so dropping a sent one cannot make anything send twice.
  *   - inbox   inbox/segment-NNNNNNNN {format: msgr-inbox/1, envelopes}: every envelope the server pushed, stored as
  *     received ciphertext, keyed by its server guid (a redelivered guid is a duplicate and creates no second record).
  *     Envelopes are appended to numbered segments of at most inboxSegmentEnvelopes envelopes / inboxSegmentChars
@@ -32,7 +36,7 @@ export const outboxFormat = 'msgr-outbox/1', inboxFormat = 'msgr-inbox/1', draft
 export const outboxEntryFields = Object.freeze(['id', 'destinationAci', 'timestamp', 'messages', 'state', 'reason'] as const);
 export const outboxStates = Object.freeze(['pending', 'sent', 'parked'] as const);
 export const parkReasons = Object.freeze(['mismatched-devices', 'stale-devices', 'unknown-recipient', 'refused'] as const);
-export const maxDraftLength = 65536;
+export const maxDraftLength = 65536, maxSentHistory = 64;
 
 export type OutboxState = (typeof outboxStates)[number];
 export type ParkReason = (typeof parkReasons)[number];
@@ -147,7 +151,11 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
   const inbox = () => { const c = cached(); c.inbox ??= readInbox(c.store); return c.inbox; };
   const received = () => { const c = cached(), state = inbox(); c.received ??= Object.freeze([...state.all]); return c.received; };
   const drafts = () => read<Draft>(draftsRecordId, draftsFormat, 'drafts', validDraft, (d) => Object.freeze({ ...d }));
-  const saveOutbox = (entries: readonly OutboxEntry[]) => write(outboxRecordId, outboxFormat, 'entries', entries);
+  /** Every outbox write keeps all pending and parked entries but only the newest maxSentHistory sent ones (see the header). */
+  const saveOutbox = (entries: readonly OutboxEntry[]) => {
+    let extra = entries.reduce((n, e) => n + (e.state === 'sent' ? 1 : 0), 0) - maxSentHistory;
+    return write(outboxRecordId, outboxFormat, 'entries', extra <= 0 ? entries : entries.filter((e) => e.state !== 'sent' || extra-- <= 0));
+  };
   /** Rewrites one entry in place (read inside the queue, so a concurrent enqueue is never lost). */
   const update = (id: string, next: Pick<OutboxEntry, 'state' | 'reason'>) => serial(async () => {
     const entries = outbox();

@@ -11,12 +11,18 @@
 //   - Each chat keeps its draft: opening a chat restores drafts.get (unless typing already started), and every change is
 //     saved by drafts.set after a short pause, at once when another chat opens.
 //   - The field grows with its content up to workspace.css's max-height, then scrolls.
+//   - A send that did not go is SAID in #composer-note (role=status, aria-live=polite, textContent only): a refused chat
+//     (unsupported: blocked, or a group this account is no longer an active member of) and a failed or unavailable send
+//     each name what happened and that the text is still in the field to try again. The note clears on the next send and
+//     when another chat opens.
 // Signals (attributes only): #composer data-state idle | sending | sent | failed | unsupported, data-sends (answered
 // sends), data-draft (the ref whose draft was restored) and data-saves (answered draft saves).
 (() => {
   const by = (id) => document.getElementById(id);
-  const composer = by('composer'), field = by('composer-field'), sendButton = by('composer-send'), rows = by('chat-rows');
+  const composer = by('composer'), field = by('composer-field'), sendButton = by('composer-send'), rows = by('chat-rows'), note = by('composer-note');
   if (!composer || !field || !sendButton || !rows) return;
+  const say = (text) => { if (note) { note.hidden = text === ''; note.textContent = text; } };
+  const told = Object.freeze({ unsupported: "Can't send to this chat.", failed: "Couldn't send. Your message is still here. Try again.", sent: '' });
   const grow = () => { if (field.style) { field.style.height = ''; if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight}px`; } };
   // Without the bridge nothing can be sent or saved: the field only grows with its lines and Send stays disabled.
   const bridge = window.msgr;
@@ -42,7 +48,7 @@
   const open = (next) => {
     if (next === ref) return;
     void save();
-    ref = next; field.value = ''; grow(); update(); composer.dataset.state = 'idle';
+    ref = next; field.value = ''; grow(); update(); say(''); composer.dataset.state = 'idle';
     if (next === '') return;
     const mine = ++loads, typed = edits;
     void bridge.invoke('drafts.get', { ref: next }).catch(() => null).then((d) => {
@@ -54,7 +60,7 @@
   const send = async () => {
     const text = field.value, to = ref;
     if (sending || to === '' || text.trim() === '') return;
-    sending = true; update(); composer.dataset.state = 'sending';
+    sending = true; update(); say(''); composer.dataset.state = 'sending';
     // The draft is cleared by the send in the main process: a pending save must not write it back.
     if (timer !== null) { clearTimeout(timer); timer = null; } pending = null;
     const answer = await bridge.invoke('messages.send', { ref: to, text }).catch(() => null);
@@ -62,7 +68,10 @@
     const taken = answer !== null && answer.sent === true;
     if (taken && ref === to && field.value === text) { field.value = ''; grow(); }
     else if (!taken && ref === to) schedule();
-    composer.dataset.state = taken ? 'sent' : answer && answer.state === 'unsupported' ? 'unsupported' : 'failed';
+    const state = taken ? 'sent' : answer && answer.state === 'unsupported' ? 'unsupported' : 'failed';
+    // Said only while this chat is still the open one: a late answer never speaks over another chat.
+    if (ref === to) say(told[state]);
+    composer.dataset.state = state;
     composer.dataset.sends = String(++sends);
     update();
   };
