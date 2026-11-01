@@ -2,7 +2,7 @@
 // PRODUCTION entrypoint (dist/renderer/index.html, with tokens.css, workspace.css and ui.js) in a window built from the
 // PRODUCTION windowPreferences() (sandboxed, context-isolated, no Node; no preload, so no bridge and no capability),
 // drives the real controls with element.click(), and MEASURES the result with getBoundingClientRect/getComputedStyle
-// at 1280, 800 and 600 px content width. Controlled state: the window size, the linked signal (the Conversations region
+// at 1280, 800 and 600 px content width, then (MSGR-13.8-DESKTOP) the multi-chat columns at 1600 and 1599 px. Controlled state: the window size, the linked signal (the Conversations region
 // shown, which sync.js does once linked) and the design of record's sample chats/transcript (test/layout/evidence.mjs),
 // written as DOM with textContent in the production classes, because listing and messages are later tickets. It writes
 // the retained report test/layout/reports/<platform>-<arch>.json plus one screenshot per width, stamped with
@@ -218,6 +218,51 @@ async function probe(win) {
   await click('#chat-rows [role="option"][aria-selected="true"]', 're-enter'); await until("document.getElementById('workspace').dataset.pane === 'conversation'", 're-entered');
   const again = await run("document.getElementById('conversation-name').textContent", 're-entered header');
   check('600: re-entering shows the same conversation', opened === 'Note to Self' && again === opened, { opened, again });
+
+  // MSGR-13.8-DESKTOP multi-chat at 1600 px (limit 4) and 1599 px (limit 3), driven through the production Multi toggle and
+  // the rows' +N badges; with no bridge in this window nothing is persisted. Note to Self (selected above) becomes column 1.
+  const columnScan = (name) => run(`(() => { const L = window.__layout, strip = document.getElementById('columns'), probe = document.createElement('span');
+    document.body.append(probe); const resolve = (v) => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
+    const cols = [...strip.children].filter((c) => c.dataset.ref).map((c) => { const cs = getComputedStyle(c), slot = c.id === 'conversation' ? document.getElementById('column-slot') : c.querySelector('.column-slot');
+      const s = getComputedStyle(slot); return { box: L.box(c), active: c.dataset.active === 'true', name: c.getAttribute('aria-label'), shadow: cs.boxShadow,
+        slot: { box: L.box(slot), text: slot.textContent, bg: s.backgroundColor, ink: s.color } }; });
+    const badges = [...document.querySelectorAll('#chat-rows .chat-row-slot')].map((b) => ({ state: b.dataset.slotState, shown: L.box(b).shown, text: b.textContent }));
+    const hint = document.getElementById('multi-hint'), out = { cols, badges, hint: L.box(hint).shown ? hint.textContent : null, strip: L.box(strip),
+      scroll: { width: strip.scrollWidth, client: strip.clientWidth }, accent: resolve('--color-accent'), onAccent: resolve('--color-on-accent'), raised: resolve('--color-raised'),
+      header: document.getElementById('conversation-name').textContent, pressed: document.getElementById('multi-toggle').getAttribute('aria-pressed') };
+    probe.remove(); return out; })()`, name);
+  await resize(widths[3]);
+  await run(`(() => { [...document.querySelectorAll('#chat-rows [role="option"]')].forEach((r, i) => { r.dataset.ref = (i + 1).toString(16).padStart(32, '0'); }); return true; })()`, 'row refs');
+  await click('#chat-rows [role="option"][aria-selected="true"]', 'select Note to Self'); await until("document.getElementById('workspace').dataset.pane === 'conversation'", 'Note to Self open');
+  await click('#multi-toggle', 'Multi on'); await until("document.getElementById('multi-toggle').getAttribute('aria-pressed') === 'true'", 'Multi pressed');
+  for (const n of [1, 2, 4]) {
+    await click(`#chat-rows [role="option"]:nth-child(${n}) .chat-row-slot`, `+N badge on row ${n}`);
+    await until(`document.getElementById('columns').dataset.count === '${[1, 2, 4].indexOf(n) + 2}'`, `column ${[1, 2, 4].indexOf(n) + 2} open`);
+  }
+  const at1600 = await columnScan('1600 multi scan'); report.measurements['1600-multi'] = at1600;
+  const accentLine = (c) => /inset/.test(c.shadow) && c.shadow.includes('0px 3px 0px') && c.shadow.includes(at1600.accent);
+  check('1600: Multi opens 4 chat columns side by side, each at least 320 px wide', at1600.pressed === 'true' && at1600.cols.length === 4
+    && at1600.cols.every((c) => c.box.shown && c.box.w >= 320) && at1600.cols.every((c, i) => i === 0 || at1600.cols[i - 1].box.right <= c.box.x), at1600.cols.map((c) => c.box));
+  check('1600: only the active column carries the 3 px accent line and the filled number', at1600.cols.filter((c) => c.active).length === 1
+    && at1600.cols.every((c) => c.active === accentLine(c)) && at1600.cols.every((c) => c.slot.box.shown && c.slot.text !== '')
+    && at1600.cols.every((c) => (c.active ? c.slot.bg === at1600.accent && c.slot.ink === at1600.onAccent : c.slot.bg === at1600.raised))
+    && at1600.cols[3].active && at1600.header === 'Dad', at1600.cols.map((c) => ({ active: c.active, shadow: c.shadow, slot: c.slot })));
+  check('1600: at the limit of 4 every +N badge hides and the hint explains', at1600.badges.filter((b) => b.shown && b.state === 'add').length === 0
+    && at1600.badges.filter((b) => b.shown && b.state === 'open').length === 4
+    && at1600.hint === 'All 4 windows are open. Close one to add another, or click a chat to replace the active window.', { badges: at1600.badges, hint: at1600.hint });
+  await shot(1600);
+  // 1599: the limit drops to 3; the rightmost non-active column closes, the active one (Dad, the rightmost) stays.
+  await resize(widths[4]);
+  await until("document.getElementById('columns').dataset.count === '3'", 'limit 3 below 1600 px');
+  const at1599 = await columnScan('1599 multi scan'); report.measurements['1599-multi'] = at1599;
+  check('1599: below 1600 px the limit is 3: the rightmost non-active column closes and the active chat stays', at1599.cols.length === 3
+    && at1599.cols[2].active && at1599.header === 'Dad' && JSON.stringify(at1599.cols.map((c) => c.name)) === JSON.stringify(['Window 1: Note to Self',
+      'Window 2: Tenants Union', 'Window 3: Dad']), at1599.cols.map((c) => c.name));
+  check('1599: each of the 3 columns is at least 320 px wide and the active one keeps its accent line', at1599.cols.every((c) => c.box.shown && c.box.w >= 320)
+    && at1599.cols.every((c) => c.active === accentLine(c)), at1599.cols.map((c) => c.box));
+  check('1599: at the limit of 3 every +N badge stays hidden and the hint explains', at1599.badges.filter((b) => b.shown && b.state === 'add').length === 0
+    && at1599.hint === 'All 3 windows are open. Close one to add another, or click a chat to replace the active window.', { badges: at1599.badges, hint: at1599.hint });
+  await shot(1599);
 }
 
 async function main() {
@@ -227,7 +272,8 @@ async function main() {
     await mkdir(reportsDir, { recursive: true });
     // The production preferences unchanged; backgroundThrottling (not a security preference) only keeps animation frames
     // running if the probe window ends up behind another one, so the frame-checked waits cannot stall.
-    const win = new BrowserWindow({ width: widths[0], height: contentHeight, useContentSize: true, minWidth: 480, minHeight: 480, show: false,
+    // enableLargerThanScreen (macOS) lets the 1600 px measurement run on a smaller display; it is a window-size option only.
+    const win = new BrowserWindow({ width: widths[0], height: contentHeight, useContentSize: true, minWidth: 480, minHeight: 480, show: false, enableLargerThanScreen: true,
       webPreferences: { ...windowPreferences(), backgroundThrottling: false } });
     const loaded = new Promise((resolve) => win.webContents.once('did-finish-load', resolve));
     await win.loadFile(fileURLToPath(new URL('../../dist/renderer/index.html', import.meta.url)));

@@ -37,7 +37,7 @@ test('the request filter fails closed on a malformed renderer root', () => {
     assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
   }
 });
-test('the renderer CSP admits only bundled scripts and the page loads exactly the ten reviewed ones, no inline script', async () => {
+test('the renderer CSP admits only bundled scripts and the page loads exactly the eleven reviewed ones, no inline script', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
@@ -45,11 +45,12 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
   // update.js (MSGR-16.17-DESKTOP), link.js (MSGR-12.6-DESKTOP), settings.js (MSGR-12.9-DESKTOP), footer.js
   // (MSGR-12.10-DESKTOP), delivery.js (MSGR-12.12-DESKTOP), sync.js (MSGR-12.7-DESKTOP), the authority-free workspace
   // UI state ui.js (MSGR-13.1-DESKTOP), the chat list chats.js (MSGR-13.2-DESKTOP), on-device search search.js
-  // (MSGR-13.3-DESKTOP) and diagnostics.js (MSGR-16.15-DESKTOP), all external and empty-bodied, nothing else.
+  // (MSGR-13.3-DESKTOP), the multi-chat columns multichat.js (MSGR-13.8-DESKTOP) and diagnostics.js (MSGR-16.15-DESKTOP),
+  // all external and empty-bodied, nothing else.
   assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]),
     [['src="./update.js" defer', ''], ['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       ['src="./delivery.js" defer', ''], ['src="./sync.js" defer', ''], ['src="./chats.js" defer', ''], ['src="./ui.js" defer', ''],
-      ['src="./search.js" defer', ''], ['src="./diagnostics.js"', '']]);
+      ['src="./search.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./diagnostics.js"', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');

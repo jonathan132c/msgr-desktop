@@ -1,0 +1,26 @@
+# Blackboard contract record for MSGR-13.8-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/chat-layout-capability.test.mjs pins
+# the schema. Nothing here extends the closed msgr-linked-initial-state-v1 schema (MSGR-7.4-IOS), so there is no dependsOn entry.
+key: MSGR-13.8-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). chats.layout {}
+# returns {multi, refs, activeIndex}: the multi-chat columns restored at launch, reconciled against the rows the chat list
+# shows now; refs are the chat list's opaque 32-hex row refs (the same ones chats.list gives), space-joined in column order.
+# chats.setLayout {multi, activeIndex, refs} returns {saved}; the main process re-derives every ref against the live rows and
+# refuses the whole write on a malformed list, a duplicate or unknown ref, too many columns or an index outside the list.
+# Neither sends anything; no aci, number, hash, conversation id or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - chats.layout
+    - chats.setLayout
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  layout: 'encrypted device store (namespace session, id chat-layout): exactly {format: msgr-chat-layout/1, multi, refs, activeIndex}; refs are distinct opaque row refs (chats.ts chatRef, a digest of the conversation id), at most 4 (1 when multi is false); written only through chat-layout.ts save()'
+  restore: 'refs with no listed row now are dropped, the rest keep their order and the active column moves to the nearest survivor on its left (else the first); none left, unlinked, a closed store or an off-schema record -> {multi: false, refs: [], activeIndex: 0}'
+  offSchemaRecord: 'fails closed: the default layout is restored and the record is never overwritten'
+  unlink: 'the record is deleted with the store by the one unlink / idle-expiry wipe (wipe.ts); a relinked computer restores the default layout'
+  widthLimit: 'renderer (src/renderer/multichat.js): 3 columns below 1600 px, 4 at or above; each column is at least 320 px; crossing to the smaller limit closes the rightmost non-active column (its conversation is untouched)'
+  noNetwork: 'chat-layout.ts is composed from {store, linked, rows} ports only'

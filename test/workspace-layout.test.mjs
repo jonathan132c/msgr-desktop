@@ -48,6 +48,36 @@ for (const { name, report } of reports) {
     const uncovered = report.measurements['600-back-details'];
     assert.ok(uncovered.list.shown && !uncovered.details.shown && !uncovered.conversation.shown, 'Back with the details open leaves no slide-over over the list');
   });
+  // MSGR-13.8-DESKTOP AC1/AC2, re-derived from the MEASURED boxes and computed styles, not from element presence.
+  test(`${name}: multi-chat: 4 columns at 1600 px and 3 below it, every column at least 320 px, side by side`, () => {
+    const wide = report.measurements['1600-multi'], narrow = report.measurements['1599-multi'];
+    assert.equal(wide.cols.length, 4); assert.equal(narrow.cols.length, 3);
+    for (const m of [wide, narrow]) {
+      for (const [i, c] of m.cols.entries()) {
+        assert.ok(c.box.shown && c.box.w >= 320, JSON.stringify(c.box));
+        if (i > 0) assert.ok(m.cols[i - 1].box.right <= c.box.x, 'columns are disjoint, in order');
+      }
+    }
+    assert.deepEqual(narrow.cols.map((c) => c.name), ['Window 1: Note to Self', 'Window 2: Tenants Union', 'Window 3: Dad'], 'the rightmost non-active column closed');
+  });
+  test(`${name}: multi-chat: exactly the active column carries the 3 px accent inset and the accent-filled number`, () => {
+    for (const m of [report.measurements['1600-multi'], report.measurements['1599-multi']]) {
+      assert.equal(m.cols.filter((c) => c.active).length, 1);
+      for (const c of m.cols) {
+        const line = /inset/.test(c.shadow) && c.shadow.includes('0px 3px 0px') && c.shadow.includes(m.accent);
+        assert.equal(line, c.active, c.shadow);
+        assert.ok(c.slot.box.shown && c.slot.box.w >= 26 && c.slot.box.h === 26, JSON.stringify(c.slot.box));
+        assert.equal(c.slot.bg, c.active ? m.accent : m.raised); if (c.active) assert.equal(c.slot.ink, m.onAccent);
+      }
+    }
+  });
+  test(`${name}: multi-chat: at the limit no +N badge shows and the hint names the limit`, () => {
+    const wide = report.measurements['1600-multi'], narrow = report.measurements['1599-multi'];
+    for (const [m, n] of [[wide, 4], [narrow, 3]]) {
+      assert.equal(m.badges.filter((b) => b.shown && b.state === 'add').length, 0);
+      assert.equal(m.hint, `All ${n} windows are open. Close one to add another, or click a chat to replace the active window.`);
+    }
+  });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));
     for (const file of report.screenshots) {

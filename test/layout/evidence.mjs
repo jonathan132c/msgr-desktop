@@ -7,21 +7,23 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
-// MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight.
-export const ticket = 'MSGR-13.3-DESKTOP';
+// MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
+// with the multi-chat columns measured at 1600 px (limit 4) and 1599 px (limit 3).
+export const ticket = 'MSGR-13.8-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
 export const shotName = (platform, arch, width) => `${platform}-${arch}-${width}.png`;
-/** Window content widths measured: a true four-column workspace, the slide-over band and the stacked band. */
-export const widths = Object.freeze([1280, 800, 600]);
+/** Window content widths measured: a true four-column workspace, the slide-over band and the stacked band; then the
+ * multi-chat limit on both sides of its 1600 px breakpoint. */
+export const widths = Object.freeze([1280, 800, 600, 1600, 1599]);
 export const contentHeight = 800;
 /** "About 320 / about 300 px": the design's flex basis, so the gate allows +-16 px; the rail is fixed (+-1 px). */
 export const tolerance = Object.freeze({ rail: 1, column: 16, edge: 2 });
 
 export const layoutSources = Object.freeze(['src/main/security.ts', 'src/renderer/index.html', 'src/renderer/tokens.css', 'src/renderer/shell.css',
   'src/renderer/link.css', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/sync.js', 'src/renderer/chats.js', 'src/renderer/search.js',
-  'test/layout/evidence.mjs', 'test/layout/probe.mjs']);
+  'src/renderer/multichat.js', 'test/layout/evidence.mjs', 'test/layout/probe.mjs']);
 
 export async function layoutDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -85,4 +87,10 @@ export const requiredChecks = Object.freeze([
   '600: Back shows only the list, full width beside the rail',
   '600: Back keeps the selected chat selected',
   '600: re-entering shows the same conversation',
+  '1600: Multi opens 4 chat columns side by side, each at least 320 px wide',
+  '1600: only the active column carries the 3 px accent line and the filled number',
+  '1600: at the limit of 4 every +N badge hides and the hint explains',
+  '1599: below 1600 px the limit is 3: the rightmost non-active column closes and the active chat stays',
+  '1599: each of the 3 columns is at least 320 px wide and the active one keeps its accent line',
+  '1599: at the limit of 3 every +N badge stays hidden and the hint explains',
 ]);

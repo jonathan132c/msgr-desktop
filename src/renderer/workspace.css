@@ -37,6 +37,15 @@
   --ws-badge: 20px;                      /* MSGR-13.2: unread/@ badge (no reference artboard; one line of the 14 px preview) */
   --ws-picker-max: 320px;                /* MSGR-13.2: picker options scroll past this height */
   --ws-focus-ring: 2px;                  /* MSGR-13.3: search field focus ring and the found-message highlight (no reference artboard) */
+  --ws-column-min: 320px;                /* MSGR-13.8: every open chat column keeps at least 320 px */
+  --ws-active-line: 3px;                 /* reference active window: inset 0 3px 0 accent */
+  --ws-slot: 26px;                       /* reference window number (26 px, radius 9) */
+  --ws-slot-radius: 9px;
+  --ws-row-slot: 30px;                   /* reference row +N / number badge (30 px, radius 10, 6 px inset) */
+  --ws-row-slot-radius: 10px;
+  --ws-row-slot-inset: 6px;
+  --ws-column-control: 40px;             /* reference window close (40 px, radius 13) */
+  --ws-column-control-radius: 13px;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -84,6 +93,7 @@ body[data-view="settings"] .link-layout { display: none; }
 .chat-list { flex: 0 0 var(--ws-list-width); width: var(--ws-list-width); min-width: 0; box-sizing: border-box;
   border-right: var(--ws-line) solid var(--color-raised); padding: var(--space-5) var(--space-3);
   display: flex; flex-direction: column; gap: var(--space-3); overflow-y: auto; }
+.columns { flex: 1 1 0; min-width: 0; display: flex; }
 .conversation { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
 .details { flex: 0 0 var(--ws-details-width); width: var(--ws-details-width); box-sizing: border-box;
   border-left: var(--ws-line) solid var(--color-raised); padding: var(--space-6) var(--space-5);
@@ -92,8 +102,8 @@ body[data-view="settings"] .link-layout { display: none; }
 .workspace .details-close, .workspace .conversation-back { display: none; }
 
 /* Chat list. */
-.list-head { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-2); }
-.list-head h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-title-size);
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-2); }
+.list-head h1 { flex: 1; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-title-size);
   letter-spacing: var(--ws-title-tracking); color: var(--color-text); }
 .button-accent { min-width: var(--size-control); height: var(--size-control); border: 0; border-radius: var(--ws-control-radius);
   padding: 0 var(--space-4); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-weight: 600;
@@ -227,6 +237,39 @@ body[data-view="workspace"] #sync-list { display: none; }
   border-radius: var(--radius-3); background: var(--color-surface); color: var(--color-muted); display: flex; align-items: center; }
 button:disabled { cursor: default; }
 
+/* MSGR-13.8-DESKTOP multi-chat, as design/exports/DesktopMultiChat.dc.html: the Multi toggle beside New message (accent
+   border/ink on the accent-soft surface while pressed), the hint under the search field, the dashed +N badge and the filled
+   column number on rows, and the open chats as side-by-side columns with one-line separators. The active column carries
+   the accent line and the filled number; the others a muted number. Columns never shrink below --ws-column-min: when the
+   window cannot fit them, the column strip scrolls sideways instead. In Multi the details become an overlay (as below
+   900 px), so they never take a column's width. */
+.multi-toggle { height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line); border-radius: var(--ws-control-radius);
+  background: transparent; color: var(--color-text); font: inherit; font-weight: 600; font-size: var(--ws-preview-size);
+  display: flex; align-items: center; gap: var(--space-1); cursor: pointer; }
+.multi-toggle[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
+.multi-hint { margin: 0 var(--space-2); font-size: var(--ws-meta-size); color: var(--color-muted); line-height: 1.4; }
+.chat-row { position: relative; }
+.chat-row-slot { position: absolute; top: var(--ws-row-slot-inset); right: var(--ws-row-slot-inset); min-width: var(--ws-row-slot); height: var(--ws-row-slot);
+  box-sizing: border-box; padding: 0 var(--space-2); border-radius: var(--ws-row-slot-radius); font-family: var(--font-mono); font-size: var(--ws-meta-size);
+  font-weight: 500; display: flex; align-items: center; justify-content: center; }
+.chat-row-slot[data-slot-state="add"] { border: var(--ws-line) dashed var(--color-accent); background: var(--color-surface); color: var(--color-accent); cursor: pointer; }
+.chat-row-slot[data-slot-state="open"] { background: var(--color-accent); color: var(--color-on-accent); }
+.workspace[data-multi] .chat-row { padding-right: calc(var(--ws-row-slot) + 2 * var(--ws-row-slot-inset)); }
+.workspace[data-multi] .columns { gap: var(--ws-line); background: var(--color-line); overflow-x: auto; }
+.workspace[data-multi] .column { flex: 1 1 0; min-width: var(--ws-column-min); background: var(--color-bg); }
+.workspace[data-multi] .column[data-active] { box-shadow: inset 0 var(--ws-active-line) 0 var(--color-accent); }
+.column-slot { min-width: var(--ws-slot); height: var(--ws-slot); padding: 0 var(--space-1); box-sizing: border-box; border-radius: var(--ws-slot-radius);
+  background: var(--color-raised); color: var(--color-muted); font-family: var(--font-mono); font-size: var(--ws-time-size);
+  display: flex; align-items: center; justify-content: center; }
+.column-slot[data-filled] { background: var(--color-accent); color: var(--color-on-accent); }
+.column-close { width: var(--ws-column-control); height: var(--ws-column-control); flex-shrink: 0; border: 0; border-radius: var(--ws-column-control-radius);
+  padding: 0; background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.column-preview { cursor: pointer; }
+.column-preview .conversation-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.column-preview .composer-field { color: var(--color-muted); }
+.workspace[data-multi] .details { position: absolute; top: 0; right: 0; bottom: 0; max-width: 100%; z-index: 2; }
+.workspace[data-multi] .details-close { display: flex; }
+
 /* Details. */
 .details-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .details h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-details-title); color: var(--color-text); }
@@ -248,6 +291,6 @@ button:disabled { cursor: default; }
 @media (max-width: 639.98px) {
   .chat-list { flex: 1 1 auto; width: auto; border-right: 0; }
   .workspace[data-pane="conversation"] .chat-list { display: none; }
-  .workspace[data-pane="list"] .conversation { display: none; }
+  .workspace[data-pane="list"] .columns { display: none; }
   .workspace .conversation-back { display: flex; }
 }

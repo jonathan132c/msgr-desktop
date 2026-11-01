@@ -55,7 +55,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * (the query text and an optional opaque chat ref in; a count, then per result the chat title, a snippet, a time label
  * and opaque chat/message refs out) and the chat transcript a result navigates to (one row by index: opaque message
  * ref, text, time label, outgoing). All four are read-only and answered in the main process: none sends anything, and
- * none returns an aci, number, hash, conversation id, message id or key.
+ * none returns an aci, number, hash, conversation id, message id or key. chats.layout and chats.setLayout
+ * (MSGR-13.8-DESKTOP) are served by chat-layout-boundary.ts: the multi-chat columns restored at launch (multi, the open
+ * chats as the same opaque row refs chats.list gives, space-joined in column order, and the active index) and their one
+ * write, which the main process re-derives against the live rows and refuses whole on any unknown or duplicate ref; neither
+ * sends anything or carries an aci, number, hash, conversation id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -101,6 +105,10 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number' }) as FieldSpec }),
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean' }) as FieldSpec }),
+  'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
+  'chats.setLayout': Object.freeze({ request: Object.freeze({ multi: 'boolean', activeIndex: 'number', refs: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -134,6 +142,8 @@ export interface CapabilityContract {
   'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
     outgoing: boolean } };
+  'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
+  'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

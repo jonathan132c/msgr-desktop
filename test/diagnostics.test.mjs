@@ -383,7 +383,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   // MSGR-13.1-DESKTOP workspace UI state, the MSGR-13.2-DESKTOP chat list and the MSGR-13.3-DESKTOP search, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
     ['<script src="./chats.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./footer.js" defer>',
-      '<script src="./link.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>', '<script src="./sync.js" defer>', '<script src="./ui.js" defer>',
+      '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>', '<script src="./sync.js" defer>', '<script src="./ui.js" defer>',
       '<script src="./update.js" defer>'],
     'exactly the nine bundled scripts, all external');
   assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
@@ -427,8 +427,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const chatsList = [...(chats.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const search = await readFile(new URL('contracts/msgr-13-3-desktop.yaml', root), 'utf8');
   const searchList = [...(search.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const layout = await readFile(new URL('contracts/msgr-13-8-desktop.yaml', root), 'utf8');
+  const layoutList = [...(layout.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
-    ...chatsList, ...searchList], Object.keys(capabilities));
+    ...chatsList, ...searchList, ...layoutList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {
