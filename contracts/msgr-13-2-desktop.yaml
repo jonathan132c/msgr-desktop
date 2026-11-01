@@ -7,7 +7,9 @@ key: MSGR-13.2-DESKTOP
 # The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). chats.status /
 # chats.list / chats.contact are read-only; chats.start is the one local write (it sends nothing). None returns an aci,
 # number, number hash, conversation id or key: a row is title, kind, onTop, timeLabel, unreadCount, mentioned, draftPreview
-# and an opaque ref (a digest of the conversation id); a picker contact is its display name only.
+# and an opaque ref (a digest of the conversation id); a picker contact is its display name and an opaque per-launch ref
+# (an HMAC of the aci under an in-memory key that changes every launch), and chats.start {ref} starts that contact, never a
+# list position. chats.list / chats.contact index the snapshot the latest chats.status derived.
 exposedSurface:
   capabilities:
     - chats.status

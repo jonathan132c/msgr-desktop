@@ -10,16 +10,20 @@
 // moving up never replaces the selected row element (ui.js keeps the selection and the open conversation as they were),
 // and a state a row no longer carries is hidden, never carried over. New message (#new-message, enabled once linked) opens
 // the recipient picker: focus moves into its filter, ArrowUp/ArrowDown/Home/End move the active option, typing filters the
-// already-synced contacts locally, Enter (or a click) starts the conversation (the existing thread or exactly one new one,
-// resolved in the main process) and selects its row, Escape closes it and returns focus to New message. Text is written
-// with textContent only. Signals: #chat-rows data-state once per poll answer, #picker data-state once per picker step.
+// already-synced contacts locally, Enter (or a click) starts the conversation by the contact's opaque ref (the existing
+// thread or exactly one new one, resolved in the main process) and selects its row; Escape, the Close button or New
+// message again closes it and returns focus to New message. #picker-note says why the list is empty or a start failed
+// (loading, unavailable, not started). Rows and contacts are each fetched in one parallel batch per revision / opening.
+// A failed poll changes nothing (only an unlinked answer disables New message). Text is written with textContent only.
+// Signals: #chat-rows data-state once per poll answer, #picker data-state once per picker step.
 (() => {
   const by = (id) => document.getElementById(id);
   const rows = by('chat-rows'), requests = by('chat-requests'), compose = by('new-message');
   const picker = by('picker'), filter = by('picker-filter'), options = by('picker-list'), empty = by('picker-empty');
+  const note = by('picker-note'), dismiss = by('picker-close');
   const bridge = window.msgr;
   // Without the bridge (or the markup) there is nothing to list: the list is left exactly as it is.
-  if (!bridge || !rows || !requests || !compose || !picker || !filter || !options || !empty) return;
+  if (!bridge || !rows || !requests || !compose || !picker || !filter || !options || !empty || !note || !dismiss) return;
   const tints = ['', 'orange', 'green', 'blue', 'purple'];
   const count = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
@@ -71,19 +75,17 @@
   const showRequests = (n) => { requests.hidden = n === 0; write(requests, n === 0 ? '' : `${n} message ${n === 1 ? 'request' : 'requests'}`); };
 
   let linked = false, revision = null, picked = null;
+  /** Indices 0..n-1 of `channel`, requested together (the main process serves them from one snapshot). */
+  const batch = (channel, n) => Promise.all(Array.from({ length: n }, (_, index) => bridge.invoke(channel, { index }).catch(() => null)));
   const fetchRows = async (n) => {
-    const list = [];
-    for (let index = 0; index < n; index++) {
-      const r = await bridge.invoke('chats.list', { index }).catch(() => null);
-      // A failed or vanished row keeps the previous list; the next revision rebuilds it.
-      if (!r || r.found !== true || typeof r.ref !== 'string' || r.ref === '') return null;
-      list.push(r);
-    }
-    return list;
+    const list = await batch('chats.list', n);
+    // A failed or vanished row keeps the previous list; the next revision rebuilds it.
+    return list.every((r) => r && r.found === true && typeof r.ref === 'string' && r.ref !== '') ? list : null;
   };
   const refresh = async () => {
     const s = await bridge.invoke('chats.status', {}).catch(() => null);
-    linked = s !== null && s.linked === true;
+    // A failed poll is not an unlink: the linked state, New message and an open picker stay as they were.
+    if (s !== null) linked = s.linked === true;
     compose.disabled = !linked;
     if (!linked) close(false, true);
     if (s !== null && s.revision !== revision) {
@@ -100,8 +102,9 @@
   };
 
   // The recipient picker.
-  let contacts = [], shown = [], active = -1, starting = false;
+  let contacts = [], shown = [], active = -1, starting = false, loading = false, unavailable = false;
   const setOpen = (open) => { picker.hidden = !open; compose.setAttribute('aria-expanded', String(open)); };
+  const say = (text) => { note.hidden = text === ''; write(note, text); };
   const activate = (i) => {
     active = shown.length === 0 ? -1 : Math.max(0, Math.min(shown.length - 1, i));
     shown.forEach((c, n) => c.option.setAttribute('aria-selected', String(n === active)));
@@ -111,40 +114,49 @@
     const q = String(filter.value).trim().toLowerCase();
     shown = contacts.filter((c) => q === '' || c.name.toLowerCase().includes(q));
     options.replaceChildren(...shown.map((c) => c.option));
-    empty.hidden = shown.length > 0;
+    // While the contacts load (or after they failed to) the note speaks; "No matching contact" means a real empty match.
+    empty.hidden = loading || unavailable || shown.length > 0;
     activate(0);
   };
   function close(restore, signal) {
     if (picker.hidden) return;
-    setOpen(false); options.replaceChildren(); contacts = []; shown = []; active = -1; filter.value = ''; picked = null;
+    setOpen(false); options.replaceChildren(); contacts = []; shown = []; active = -1; filter.value = ''; picked = null; loading = false;
+    unavailable = false; say('');
     if (restore) compose.focus();
     if (signal) picker.dataset.state = 'closed';
   }
   const open = async () => {
     if (!linked || !picker.hidden) return;
     const session = {};
-    picked = session; filter.value = ''; empty.hidden = true; setOpen(true); filter.focus();
-    const s = await bridge.invoke('chats.status', {}).catch(() => null), list = [];
-    for (let index = 0; index < count(s?.contacts, 1000); index++) {
-      const c = await bridge.invoke('chats.contact', { index }).catch(() => null);
-      if (!c || c.found !== true) break;
-      list.push({ index, name: typeof c.name === 'string' && c.name !== '' ? c.name : 'Unknown' });
-    }
+    picked = session; filter.value = ''; empty.hidden = true; loading = true; unavailable = false; say('Loading contacts…');
+    setOpen(true); filter.focus();
+    const s = await bridge.invoke('chats.status', {}).catch(() => null);
+    const answers = s === null ? [] : await batch('chats.contact', count(s.contacts, 1000));
     if (picked !== session) return;
+    loading = false;
+    const failed = s === null || answers.some((c) => c === null);
+    const list = answers.filter((c) => c && c.found === true && typeof c.ref === 'string' && c.ref !== '')
+      .map((c) => ({ ref: c.ref, name: typeof c.name === 'string' && c.name !== '' ? c.name : 'Unknown' }));
     contacts = list.map((c, n) => {
       const option = el('button', 'picker-option'); option.type = 'button'; option.id = `picker-option-${n}`; option.tabIndex = -1;
       option.setAttribute('role', 'option'); option.setAttribute('aria-selected', 'false'); option.textContent = c.name;
       return { ...c, option };
     });
+    unavailable = failed && list.length === 0;
+    say(failed ? (list.length === 0 ? 'Contacts are unavailable right now. Close and try again.' : 'Some contacts could not be loaded.') : '');
     show();
-    picker.dataset.state = 'ready';
+    picker.dataset.state = failed ? 'unavailable' : 'ready';
   };
   const start = async (contact) => {
     if (starting || contact === undefined) return;
     starting = true;
     try {
-      const r = await bridge.invoke('chats.start', { index: contact.index }).catch(() => null);
-      if (!r || r.started !== true) { picker.dataset.state = 'refused'; return; }
+      const r = await bridge.invoke('chats.start', { ref: contact.ref }).catch(() => null);
+      if (!r || r.started !== true) {
+        // The pick is kept on screen with the reason; nothing was started.
+        say(`Couldn't start a chat with ${contact.name}. Close and try again.`);
+        picker.dataset.state = 'refused'; return;
+      }
       close(false, false); revision = null;
       await refresh();
       const p = made.get(r.ref);
@@ -152,14 +164,17 @@
       picker.dataset.state = 'started';
     } finally { starting = false; }
   };
-  compose.addEventListener('click', () => { void open(); });
+  // New message toggles: a second press (pointer or keyboard) closes the open picker, as the Close button does.
+  compose.addEventListener('click', () => { if (picker.hidden) void open(); else close(true, true); });
+  dismiss.addEventListener('click', () => close(true, true));
   filter.addEventListener('input', show);
   filter.addEventListener('keydown', (event) => {
     const moves = { ArrowDown: active + 1, ArrowUp: active - 1, Home: 0, End: shown.length - 1 };
     if (Object.hasOwn(moves, event.key)) { event.preventDefault(); activate(moves[event.key]); return; }
     if (event.key === 'Enter') { event.preventDefault(); void start(shown[active]); return; }
-    if (event.key === 'Escape') { event.preventDefault(); close(true, true); }
   });
+  // Escape closes from anywhere in the picker (the filter, an option or the Close button).
+  picker.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); close(true, true); } });
   options.addEventListener('click', (event) => {
     const option = event.target.closest('[role="option"]');
     void start(shown.find((c) => c.option === option));

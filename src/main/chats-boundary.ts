@@ -1,4 +1,4 @@
-import type { Chats, ChatRow } from './chats.js';
+import type { Chats, ChatRow, PickerContact } from './chats.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
 
 /**
@@ -7,11 +7,16 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  * (empty when the phone has none; the renderer shows "Unknown"), kind, `onTop` (pinned), a time label, the unread count,
  * the mention flag, a one-line draft preview and an opaque `ref`.
  *   - chats.status: linked, how many rows / message requests / picker contacts, and a `revision` that changes whenever
- *     anything a row shows changes (the renderer refetches rows only then);
- *   - chats.list {index}: one row (pinned first, then newest), found: false outside the list;
- *   - chats.contact {index}: one New message picker contact as its display name only, found: false outside the list;
- *   - chats.start {index}: opens that picker contact's conversation (the existing thread, else exactly one new one) and
- *     returns its row's ref. The only write; it sends nothing (no search query or lookup leaves the machine).
+ *     anything a row or the picker shows changes (the renderer refetches rows only then);
+ *   - chats.list {index}: one row (pinned first, then newest) of the latest status snapshot, found: false outside it;
+ *   - chats.contact {index}: one New message picker contact of that snapshot as its display name and opaque contact ref
+ *     only, found: false outside it;
+ *   - chats.start {ref}: opens the conversation of the contact offered under that ref NOW (the existing thread, else
+ *     exactly one new one) and returns its row's ref; a ref no longer offered starts nothing. The only write; it sends
+ *     nothing (no search query or lookup leaves the machine).
+ * Each chats.status derives the list ONCE (one store read, one sort) and keeps it as the snapshot that the following
+ * chats.list / chats.contact calls index into, so reading N rows costs one derivation, not N, and the indices are those
+ * of the revision the renderer just saw. A start drops the snapshot (the next read derives a fresh one).
  */
 export const maxListedChats = 500, maxPickerContacts = 1000;
 const maxPreview = 80;
@@ -42,25 +47,31 @@ const missing: ListView = Object.freeze({ schemaVersion: 1, found: false, ref: '
 const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0; return h; };
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
 
+type Snapshot = { linked: boolean; rows: readonly ListView[]; requests: number; contacts: readonly PickerContact[]; revision: number };
+
 export function chatsBoundary(chats: () => Chats, now: () => number): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
+  let snapshot: Snapshot | null = null;
+  const derive = (): Snapshot => {
+    const o = chats().overview(), at = now(), rows = o.rows.slice(0, maxListedChats).map((r) => view(r, at)), requests = o.requests;
+    const contacts = o.contacts.slice(0, maxPickerContacts);
+    snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts])) };
+    return snapshot;
+  };
+  const current = () => snapshot ?? derive();
   return Object.freeze({
     'chats.status': () => {
-      const o = chats().overview(), at = now(), rows = o.rows.slice(0, maxListedChats).map((r) => view(r, at)), requests = o.requests;
-      const contacts = o.contacts.slice(0, maxPickerContacts);
-      return { schemaVersion: 1, linked: o.linked, rows: rows.length, requests, contacts: contacts.length,
-        revision: fnv(JSON.stringify([rows, requests, contacts])) };
+      const s = derive();
+      return { schemaVersion: 1, linked: s.linked, rows: s.rows.length, requests: s.requests, contacts: s.contacts.length, revision: s.revision };
     },
-    'chats.list': ({ index }: { index: number }) => {
-      const row = inRange(index, maxListedChats) ? chats().rows()[index] : undefined;
-      return row ? view(row, now()) : missing;
-    },
+    'chats.list': ({ index }: { index: number }) => (inRange(index, maxListedChats) ? current().rows[index] : undefined) ?? missing,
     'chats.contact': ({ index }: { index: number }) => {
-      const contact = inRange(index, maxPickerContacts) ? chats().contacts()[index] : undefined;
-      return contact ? { schemaVersion: 1, found: true, name: contact.name } : { schemaVersion: 1, found: false, name: '' };
+      const contact = inRange(index, maxPickerContacts) ? current().contacts[index] : undefined;
+      return contact ? { schemaVersion: 1, found: true, ref: contact.ref, name: contact.name } : { schemaVersion: 1, found: false, ref: '', name: '' };
     },
-    'chats.start': async ({ index }: { index: number }) => {
-      const ref = inRange(index, maxPickerContacts) ? await chats().start(index) : null;
-      return { schemaVersion: 1, started: ref !== null, ref: ref ?? '' };
+    'chats.start': async ({ ref }: { ref: string }) => {
+      const row = await chats().start(ref);
+      if (row !== null) snapshot = null;
+      return { schemaVersion: 1, started: row !== null, ref: row ?? '' };
     },
   });
 }

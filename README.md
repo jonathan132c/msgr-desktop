@@ -101,9 +101,11 @@ summary row, never listed. Rows are kept and moved in place, so a newer chat mov
 `src/main/chats.ts` composes the synced state, the drafts and a local encrypted activity record
 (`session/chat-activity`); the closed initial-state schema is not extended. Until desktop decrypts messages, nothing in
 production feeds that activity record (its only writer is `recordConversationActivity()`), so rows carry no badges yet.
-New message opens a recipient picker over the already-synced contacts (display names only): arrow keys, type-to-filter
-(local), Enter to start, Escape to close. Starting resolves the contact in the main process to its existing conversation or
-exactly one new local one, and sends nothing. The design of record has no artboard for the picker, the badges or the
+New message opens a recipient picker over the already-synced contacts (display names and an opaque per-launch contact ref
+only): arrow keys, type-to-filter (local), Enter or a click to start; Escape, the Close button or New message again to
+close. It says when contacts are loading, unavailable or a start was refused. Starting resolves the picked contact's ref
+(never a list position) in the main process to its existing conversation or exactly one new local one, and sends nothing.
+Each status poll derives the list once; the rows and contacts are then read from that snapshot. The design of record has no artboard for the picker, the badges or the
 request row; they reuse the list's tokens and are named gaps in `workspace.css` for design review.
 
 ## Signed updates (MSGR-16.17-DESKTOP)

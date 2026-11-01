@@ -22,8 +22,8 @@ test('the registry gains exactly chats.status, chats.list, chats.contact and cha
     contacts: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['chats.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string',
     kind: 'string', onTop: 'boolean', timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string' } });
-  assert.deepEqual(capabilities['chats.contact'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', name: 'string' } });
-  assert.deepEqual(capabilities['chats.start'], { request: { index: 'number' }, response: { schemaVersion: 'number', started: 'boolean', ref: 'string' } });
+  assert.deepEqual(capabilities['chats.contact'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string' } });
+  assert.deepEqual(capabilities['chats.start'], { request: { ref: 'string' }, response: { schemaVersion: 'number', started: 'boolean', ref: 'string' } });
   for (const channel of ['chats.status', 'chats.list', 'chats.contact', 'chats.start']) {
     for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {
       assert.doesNotMatch(field, /aci|hash|number|phone|profile|uuid|guid|query|search|key/i, `${channel}.${field}`);
@@ -137,7 +137,8 @@ test('AC2 New message opens a keyboard-operable picker: arrows move, typing filt
     const requests = f.h.requests.length;
     view.compose.click();
     const ready = await view.pickerStep(1);
-    assert.deepEqual(ready, { state: 'ready', open: true, options: ['dad.04', 'Jonas Reyes', 'lena.06', 'Mara Okafor', 'Priya Lal'], active: 0, empty: false, expanded: 'true' });
+    assert.deepEqual(ready, { state: 'ready', open: true, options: ['dad.04', 'Jonas Reyes', 'lena.06', 'Mara Okafor', 'Priya Lal'], active: 0, empty: false,
+      note: null, expanded: 'true' });
     assert.equal(view.focused(), view.by('picker-filter'), 'focus moves into the picker');
     view.key(view.by('picker-filter'), 'ArrowDown'); view.key(view.by('picker-filter'), 'ArrowDown');
     assert.equal(view.showPicker().active, 2);
@@ -158,7 +159,9 @@ test('AC2 New message opens a keyboard-operable picker: arrows move, typing filt
     assert.ok(lena, 'the new conversation is listed');
     assert.equal(lena.getAttribute('aria-selected'), 'true'); assert.equal(view.by('conversation-name').textContent, 'lena.06');
     assert.equal(view.showRows().rows.filter((r) => r.title === 'lena.06').length, 1);
-    assert.deepEqual(view.calls.filter((c) => c.channel === 'chats.start').map((c) => c.payload), ['{"index":2}']);
+    const starts = view.calls.filter((c) => c.channel === 'chats.start').map((c) => JSON.parse(c.payload));
+    assert.deepEqual(starts.map((p) => Object.keys(p)), [['ref']], 'one start, by the contact\'s opaque ref (never a list position)');
+    assert.match(starts[0].ref, /^[0-9a-f]{32}$/);
     assert.equal(f.h.requests.length, requests, 'no network request at all');
   } finally { await f.cleanup(); }
 });
@@ -185,6 +188,56 @@ test('AC2 starting a contact that already has a thread selects that thread (no d
   } finally { await f.cleanup(); }
 });
 
+test('AC2 a pointer user can close the picker: the Close button, or New message again; both return focus to New message', async () => {
+  const f = await chatsFixture();
+  try {
+    const view = await ui(f);
+    await view.rendered(1);
+    view.compose.click(); await view.pickerStep(1);
+    view.type('le');
+    view.by('picker-close').click();
+    assert.deepEqual([view.showPicker().state, view.showPicker().open, view.showPicker().expanded, view.focused()], ['closed', false, 'false', view.compose]);
+    view.compose.click(); const reopened = await view.pickerStep(3);
+    assert.deepEqual([reopened.open, reopened.options.length], [true, 5], 'reopens with the filter cleared');
+    view.compose.click();
+    assert.deepEqual([view.showPicker().state, view.showPicker().open, view.showPicker().expanded, view.focused()], ['closed', false, 'false', view.compose]);
+    assert.equal(view.calls.filter((c) => c.channel === 'chats.start').length, 0, 'closing starts nothing');
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 the picker says why it is empty or did not start: loading, unavailable (not "no contact"), refused', async () => {
+  const f = await chatsFixture();
+  try {
+    let hold = null, failContacts = false, refuse = false;
+    const view = await loadChatsUi(async (channel, payload) => {
+      if (channel === 'chats.contact' && hold) await hold.promise;
+      if (channel === 'chats.contact' && failContacts) throw new Error('ipc down');
+      if (channel === 'chats.start' && refuse) return { schemaVersion: 1, started: false, ref: '' };
+      return f.call(channel, JSON.parse(JSON.stringify(payload)));
+    });
+    await view.rendered(1);
+    // Loading: the note says so, and typing meanwhile never claims "No matching contact".
+    let release; hold = { promise: new Promise((resolve) => { release = resolve; }) };
+    view.compose.click();
+    await view.until(() => view.calls.some((c) => c.channel === 'chats.contact'), 'contacts requested');
+    view.type('le');
+    assert.deepEqual([view.showPicker().note, view.showPicker().empty, view.showPicker().options], ['Loading contacts…', false, []]);
+    hold = null; release();
+    const ready = await view.pickerStep(1);
+    assert.deepEqual([ready.state, ready.note, ready.options], ['ready', null, ['lena.06']], 'the typed filter applies once loaded');
+    // A refused start keeps the picker open and says so.
+    refuse = true; view.key(view.by('picker-filter'), 'Enter');
+    const refused = await view.pickerStep(2);
+    assert.deepEqual([refused.state, refused.open, refused.note], ['refused', true, "Couldn't start a chat with lena.06. Close and try again."]);
+    view.key(view.by('picker-filter'), 'Escape'); await view.pickerStep(3);
+    // An IPC failure is not "no contacts".
+    refuse = false; failContacts = true;
+    view.compose.click();
+    const down = await view.pickerStep(4);
+    assert.deepEqual([down.state, down.options, down.empty, down.note], ['unavailable', [], false, 'Contacts are unavailable right now. Close and try again.']);
+  } finally { await f.cleanup(); }
+});
+
 test('unlinked, New message stays disabled and the picker cannot open; a failed bridge leaves the list as it was', async () => {
   const f = await chatsFixture();
   try {
@@ -199,9 +252,18 @@ test('unlinked, New message stays disabled and the picker cannot open; a failed 
     await flaky.armed(1); flaky.tick();
     const listed = await flaky.rendered(2);
     assert.equal(listed.rows.length, 5);
+    flaky.compose.click(); await flaky.pickerStep(1);
+    flaky.type('ma');
     up = false; await flaky.armed(2); flaky.tick();
     const down = await flaky.rendered(3);
-    assert.equal(down.rows.length, 5, 'a failed poll keeps the rows'); assert.equal(down.compose, 'disabled');
+    assert.equal(down.rows.length, 5, 'a failed poll keeps the rows');
+    assert.equal(down.compose, 'enabled', 'one failed poll is not an unlink: New message stays enabled');
+    assert.deepEqual([flaky.showPicker().open, flaky.showPicker().options, flaky.by('picker-filter').value], [true, ['Mara Okafor'], 'ma'],
+      'the open picker and its typed filter survive a failed poll');
+    // An answered unlink still closes it.
+    up = true; f.link.linked = false; await flaky.armed(3); flaky.tick();
+    const unlinked = await flaky.rendered(4);
+    assert.deepEqual([unlinked.compose, flaky.showPicker().open], ['disabled', false]);
   } finally { await f.cleanup(); }
 });
 
@@ -212,11 +274,15 @@ test('the markup holds the picker, the request row and chats.js; the script adds
   assert.match(html, /<div id="picker" class="picker" role="dialog" aria-labelledby="picker-title" hidden>/);
   assert.match(html, /<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">/);
   assert.match(html, /<div id="picker-list" class="picker-list" role="listbox" aria-label="Contacts"><\/div>/);
+  assert.match(html, /<button id="picker-close" class="button-icon picker-close" type="button" aria-label="Close New message">/, 'a pointer close control');
+  assert.match(html, /<p id="picker-note" class="picker-empty" role="status" aria-live="polite" hidden><\/p>/);
   assert.match(html, /<div id="chat-requests" class="chat-requests" hidden><\/div>/);
   assert.match(html, /connect-src 'none'/);
   const source = await read('src/renderer/chats.js');
   assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|localStorage|style\./);
-  assert.deepEqual([...new Set([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort(), ['chats.contact', 'chats.list', 'chats.start', 'chats.status']);
+  // Every bridge call names its channel literally: invoke('...') directly or through the one batch('...', n) helper.
+  assert.deepEqual([...new Set([...source.matchAll(/(?:invoke|batch)\('([^']+)'/g)].map((m) => m[1]))].sort(), ['chats.contact', 'chats.list', 'chats.start', 'chats.status']);
+  assert.equal([...source.matchAll(/invoke\(/g)].length, 4, 'no other invoke call site (batch forwards only its literal channel)');
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   const css = await read('src/renderer/workspace.css');
   assert.match(css, /body\[data-view="workspace"\] #sync-list \{ display: none; \}/, 'the 12.7 plain list is not shown twice in the workspace');

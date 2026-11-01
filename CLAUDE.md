@@ -46,7 +46,7 @@ msgr-desktop/
     sync-ports.ts      production ports: GET /v1/keys over unlink-ports httpsAuthed, the own-device sessions from the linked context
     sync-boundary.ts   sync.status / sync.conversation handlers (read-only: state, counts, two privacy switches; one listed conversation's title/kind/onTop; no aci, hash or key)
     chats.ts           chat list + New message (MSGR-13.2-DESKTOP): rows = accepted synced conversations (+ local starts) pinned first then newest by session/chat-activity msgr-chat-activity/1 (unread, mention; written only by recordConversationActivity()), stable id tie-break, outbox.ts drafts as previews, requests counted; start() resolves a synced contact locally to its existing thread or exactly one session/chat-started msgr-chat-started/1 record (superseded by a later phone conversation); no network
-    chats-boundary.ts  chats.status / chats.list / chats.contact / chats.start handlers (row title/kind/onTop/time label/unread/mention/draft preview and an opaque ref; picker names only; no aci, number, hash, conversation id or key)
+    chats-boundary.ts  chats.status / chats.list / chats.contact / chats.start handlers (row title/kind/onTop/time label/unread/mention/draft preview and an opaque ref; picker names + an opaque per-launch contact ref, which chats.start takes (never an index); list/contact read the latest status snapshot; no aci, number, hash, conversation id or key)
   src/preload/preload.cjs  sandboxed CommonJS preload: frozen window.msgr.invoke over the registry channel list only
   src/renderer/        static renderer copied as-is to dist/renderer
     index.html         the DesktopLink.dc.html link screen (+ the diagnostics consent toggle and the update region) with a strict CSP meta tag

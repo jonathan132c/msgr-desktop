@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
 import type { SyncedConversation } from './sync-codec.js';
@@ -22,7 +22,10 @@ import { readApplied, type AppliedState } from './sync.js';
  * (session/chat-started msgr-chat-started/1, idempotent per contact, writes serialized). A later phone snapshot that brings
  * a direct conversation for the same contact supersedes the local one, so a contact never has two threads. The picker only
  * reads already-synced contacts: no directory lookup, search query or other request exists here. Contacts with a pending
- * (message request) or blocked direct conversation are not offered. Records are validated on every read and fail closed:
+ * (message request) or blocked direct conversation are not offered. A picker contact is named by an opaque `ref` (an HMAC
+ * of its aci under a key that never leaves this process and changes every launch, so it is neither the aci nor a stable
+ * hash of one), and start() resolves that ref, never a list position: a contact list that changed while the picker was
+ * open cannot turn a pick into someone else (a ref no longer offered starts nothing). Records are validated on every read and fail closed:
  * an off-schema record yields no rows, refuses starts and writes, and is never overwritten. Nothing here logs.
  */
 export const chatsNamespace = 'session';
@@ -35,7 +38,8 @@ export type ChatKind = SyncedConversation['kind'];
 /** `ref` is an opaque, stable per-conversation handle (a digest of the conversation id), safe to give the renderer. */
 export type ChatRow = Readonly<{ ref: string; title: string; kind: ChatKind; pinned: boolean; lastActivityAt: number | null;
   unreadCount: number; mentioned: boolean; draft: string }>;
-export type PickerContact = Readonly<{ name: string }>;
+/** `ref` is an opaque per-launch contact handle (see above), safe to give the renderer. */
+export type PickerContact = Readonly<{ ref: string; name: string }>;
 export type Activity = Readonly<{ at: number; unreadCount: number; mentioned: boolean }>;
 export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
 export interface ChatsPorts {
@@ -53,12 +57,13 @@ export interface Chats {
   rows(): readonly ChatRow[];
   /** Pending message requests (counted, never listed). */
   requests(): number;
-  /** The New message picker's contacts, display name only, sorted by name. */
+  /** The New message picker's contacts, display name and opaque ref only, sorted by name. */
   contacts(): readonly PickerContact[];
   /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs). */
   overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; requests: number; contacts: readonly PickerContact[] }>;
-  /** Opens the contacts()[index] conversation: the existing thread or exactly one new one; its ref, or null. */
-  start(contactIndex: number): Promise<string | null>;
+  /** Opens the conversation of the contact currently offered under `contactRef`: the existing thread or exactly one new
+   * one; its row ref, or null (unknown ref, contact no longer offered, unreadable state). */
+  start(contactRef: string): Promise<string | null>;
   /** The typed production writer of a conversation's local activity (a later time never moves back). */
   recordConversationActivity(conversationId: string, activity: Activity): Promise<void>;
   /** Resolves when every queued write has finished. */
@@ -67,7 +72,7 @@ export interface Chats {
 
 type ActivityEntry = { conversationId: string; lastActivityAt: number; unreadCount: number; mentioned: boolean };
 type Started = { id: string; recipientAci: string; startedAt: number };
-type Contact = { aci: string; name: string };
+type Contact = { aci: string; ref: string; name: string };
 type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[] };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -90,9 +95,13 @@ function readList<T>(store: ChatsStore, id: string, format: string, field: strin
 /** The renderer's opaque row handle: never the conversation id itself (an id may embed anything the phone chose). */
 export const chatRef = (id: string) => createHash('sha256').update(`msgr-chat-ref/1\0${id}`, 'utf8').digest('hex').slice(0, 32);
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 
 export function createChats(ports: ChatsPorts): Chats {
   let queue: Promise<unknown> = Promise.resolve();
+  /** The per-launch contact-ref key: in memory only, never stored, logged or sent. */
+  const refKey = randomBytes(32);
+  const contactRef = (aci: string) => createHmac('sha256', refKey).update(`msgr-contact-ref/1\0${aci}`, 'utf8').digest('hex').slice(0, 32);
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   /** Throws on an off-schema record; null when unlinked or the store is closed. */
   const view = (): View | null => {
@@ -105,14 +114,15 @@ export function createChats(ports: ChatsPorts): Chats {
   const drafts = (): readonly Draft[] => { try { return ports.drafts(); } catch { return []; } };
   /** Acis that already have a phone-synced direct conversation (any state): a local start for one is superseded. */
   const directAcis = (v: View) => new Set((v.applied?.conversations ?? []).flatMap((c) => (c.kind === 'direct' && c.recipientAci ? [c.recipientAci] : [])));
-  const contactName = (v: View, aci: string) => v.applied?.contacts.find((c) => c.aci === aci)?.username ?? '';
   function rowsOf(v: View): ChatRow[] {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
+    // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
+    const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
     const synced = (v.applied?.conversations ?? []).filter((c) => c.requestState === 'accepted')
       .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null }));
     const taken = directAcis(v);
     const local = v.started.filter((s) => !taken.has(s.recipientAci))
-      .map((s) => ({ id: s.id, title: contactName(v, s.recipientAci), kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null }));
+      .map((s) => ({ id: s.id, title: username.get(s.recipientAci) ?? '', kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null }));
     const rows = [...synced, ...local].map((c) => {
       const a = activity.get(c.id);
       return { id: c.id, row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: c.pinned,
@@ -128,11 +138,11 @@ export function createChats(ports: ChatsPorts): Chats {
     const conversations = v.applied?.conversations ?? [];
     const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (c.blocked || c.requestState === 'pending')).map((c) => c.recipientAci));
     const titled = new Map(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && c.title).map((c) => [c.recipientAci, c.title as string]));
-    return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, name: titled.get(c.aci) ?? c.username ?? '' }))
+    return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci), name: titled.get(c.aci) ?? c.username ?? '' }))
       .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));
   }
   const requestsOf = (v: View) => (v.applied?.conversations ?? []).filter((c) => c.requestState === 'pending').length;
-  const namesOf = (v: View) => contactsOf(v).map((c) => Object.freeze({ name: c.name }));
+  const namesOf = (v: View) => contactsOf(v).map((c) => Object.freeze({ ref: c.ref, name: c.name }));
   return Object.freeze({
     linked: () => ports.linked(),
     rows: () => Object.freeze(safe(rowsOf, [])),
@@ -144,11 +154,13 @@ export function createChats(ports: ChatsPorts): Chats {
         (v) => ({ rows: rowsOf(v), requests: requestsOf(v), contacts: namesOf(v) }), null) : null;
       return Object.freeze({ linked, rows: Object.freeze(seen?.rows ?? []), requests: seen?.requests ?? 0, contacts: Object.freeze(seen?.contacts ?? []) });
     },
-    start: (contactIndex: number) => serial(async () => {
+    start: (pick: string) => serial(async () => {
+      if (!isRef(pick)) return null;
       let v: View | null;
       try { v = view(); } catch { return null; }
-      if (!v || !Number.isInteger(contactIndex) || contactIndex < 0) return null;
-      const contact = contactsOf(v)[contactIndex];
+      if (!v) return null;
+      // Resolved against the contacts offered NOW: a contact that is gone, pending or blocked starts nothing.
+      const contact = contactsOf(v).find((c) => c.ref === pick);
       if (!contact) return null;
       const existing = v.applied?.conversations.find((c) => c.kind === 'direct' && c.recipientAci === contact.aci && c.requestState === 'accepted');
       if (existing) return chatRef(existing.id);

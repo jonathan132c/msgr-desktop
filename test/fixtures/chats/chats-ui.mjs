@@ -6,7 +6,7 @@
 // replaceChildren, children, closest('[role="option"]'), focus, bubbling click/keydown/input events, createComment,
 // matchMedia and a MutationObserver over `hidden`). The bridge is `answer` (the test routes it through the production
 // dispatcher). Signals, bounded and named: #chat-rows data-state is written once per poll answer and #picker
-// data-state once per picker step; timers run only on tick().
+// data-state once per picker step (plus until(), woken by every signal, timer and bridge call); timers run only on tick().
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { within } from '../unlink/harness.mjs';
@@ -52,8 +52,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
   const rail = tree(element('nav', 'rail'), ...ids('rail-chats', 'rail-calls', 'rail-stories', 'rail-theme', 'rail-settings'));
   const workspace = element('div', 'workspace'); workspace.dataset.pane = 'list'; workspace.dataset.details = 'open';
   const compose = element('button', 'new-message'); compose.disabled = true; compose.setAttribute('aria-expanded', 'false');
-  const picker = tree(element('div', 'picker'), element('input', 'picker-filter'), element('div', 'picker-list'), element('p', 'picker-empty'));
-  picker._hidden = true; byId.get('picker-empty')._hidden = true;
+  const picker = tree(element('div', 'picker'), element('button', 'picker-close'), element('input', 'picker-filter'), element('div', 'picker-list'),
+    element('p', 'picker-empty'), element('p', 'picker-note'));
+  picker._hidden = true; byId.get('picker-empty')._hidden = true; byId.get('picker-note')._hidden = true;
   const requests = element('div', 'chat-requests'); requests._hidden = true;
   const list = tree(element('aside'), tree(element('div'), compose), picker, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, element('div', 'chat-rows'),
     ...ids('ws-delivery-slot', 'ws-footer-slot'));
@@ -77,7 +78,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
     compose: compose.disabled ? 'disabled' : 'enabled' });
   const showPicker = () => ({ state: picker.dataset.state, open: !picker.hidden, options: byId.get('picker-list').children.map((o) => o.textContent),
     active: byId.get('picker-list').children.findIndex((o) => o.getAttribute('aria-selected') === 'true'), empty: !byId.get('picker-empty').hidden,
-    expanded: compose.getAttribute('aria-expanded') });
+    note: byId.get('picker-note').hidden ? null : byId.get('picker-note').textContent, expanded: compose.getAttribute('aria-expanded') });
   const watch = (node, log, show) => { const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = v;
     if (k === 'state') { log.push(show()); notify(); } return true; } }); };
   watch(rowsNode, signals.rows, showRows); watch(picker, signals.picker, showPicker);
@@ -86,7 +87,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
   const window = { matchMedia: (q) => ({ get matches() { return media[q] ?? false; }, addEventListener() {} }) };
   class MutationObserver { constructor(fn) { this.fn = fn; } observe(target, options) { observers.push({ target, filter: options.attributeFilter ?? [], fn: this.fn }); } }
   const calls = [];
-  const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); return answer(channel, structuredClone(payload)); };
+  const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); notify(); return answer(channel, structuredClone(payload)); };
   window.msgr = Object.freeze({ invoke });
   const timers = []; let armedTotal = 0;
   const setTimeout = (fn, ms) => { timers.push({ fn, ms }); armedTotal++; notify(); return armedTotal; };
@@ -105,6 +106,6 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
   const key = (node, k) => node.dispatch('keydown', { key: k });
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
-  return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, rendered, pickerStep, armed, tick, key, type, row,
+  return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
     showRows, showPicker, focused: () => focused };
 }

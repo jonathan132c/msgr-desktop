@@ -20,6 +20,16 @@ const listAll = async (f) => {
   return { status: s, rows };
 };
 const titles = (rows) => rows.map((r) => r.title || 'Unknown');
+/** The picker contacts as the renderer reads them (status, then every index). */
+const pickerAll = async (f) => {
+  const s = await f.call('chats.status'), list = [];
+  for (let index = 0; index < s.contacts; index++) list.push(await f.call('chats.contact', { index }));
+  return list;
+};
+/** The opaque ref the picker offers for `name`. */
+const refOf = async (f, name) => (await pickerAll(f)).find((c) => c.name === name).ref;
+/** A well-formed contact ref that no contact carries. */
+const strangerRef = 'a'.repeat(32);
 const conversationCount = (f) => f.h.store().get('profile', 'linked-state').conversations.length;
 
 test('AC1 ordering: pinned first, then newest by last activity (never-active last, stable id tie-break); requests counted, never listed', async () => {
@@ -96,13 +106,13 @@ test('AC1 an off-schema local record fails closed (no rows, no start) and is nev
   try {
     await f.h.store().put(chatsNamespace, activityRecordId, { format: activityFormat, activity: [{ conversationId: 'conv-mara', lastActivityAt: 'soon' }] });
     assert.deepEqual(f.chats.rows(), []);
-    assert.equal(await f.chats.start(0), null);
+    assert.equal(await f.chats.start(strangerRef), null);
     await assert.rejects(f.chats.recordConversationActivity('conv-mara', { at: T, unreadCount: 0, mentioned: false }), /unreadable/);
     assert.equal(f.h.store().get(chatsNamespace, activityRecordId).activity[0].lastActivityAt, 'soon');
   } finally { await f.cleanup(); }
 });
 
-test('AC2 the picker lists already-synced contacts by display name only: no aci, number or hash; pending/blocked excluded', async () => {
+test('AC2 the picker lists already-synced contacts by display name and an opaque per-launch ref only: no aci, number or hash; pending/blocked excluded', async () => {
   const f = await chatsFixture();
   try {
     const s = await f.call('chats.status');
@@ -112,6 +122,61 @@ test('AC2 the picker lists already-synced contacts by display name only: no aci,
     assert.deepEqual(names.map((c) => [c.found, c.name]), [[true, 'dad.04'], [true, 'Jonas Reyes'], [true, 'lena.06'], [true, 'Mara Okafor'],
       [true, 'Priya Lal'], [false, '']], 'sorted by name; the conversation title wins over the username; the pending Stranger is not offered');
     assert.deepEqual(Object.keys(names[0]), Object.keys(capabilities['chats.contact'].response));
+    const refs = names.slice(0, 5).map((c) => c.ref);
+    assert.ok(refs.every((r) => /^[0-9a-f]{32}$/.test(r)), 'each contact ref is 32 hex characters');
+    assert.equal(new Set(refs).size, 5, 'one ref per contact');
+    assert.equal(names[5].ref, '');
+    assert.deepEqual((await pickerAll(f)).map((c) => c.ref), refs, 'stable within a launch');
+    // Another launch (another chats instance) keys its refs afresh: a ref is not a stable digest of the aci.
+    const other = createChats({ store: () => f.h.store(), linked: () => true, drafts: () => [], now: () => T });
+    assert.ok(other.contacts().every((c) => !refs.includes(c.ref)));
+    assert.equal(await other.start(refs[3]), null, 'an earlier launch\'s ref starts nothing');
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 a pick names the contact, not a list position: the contact list changing under an open picker never starts someone else', async () => {
+  const f = await chatsFixture();
+  try {
+    const before = await pickerAll(f), lena = await refOf(f, 'lena.06'), dad = await refOf(f, 'dad.04');
+    assert.equal(before[2].name, 'lena.06');
+    // A newer phone snapshot (while the picker is open) adds a contact that sorts first: every later index shifts by one.
+    const contacts = [...snapshot.contacts, { aci: acis.quiet, numberHashes: [], username: 'aaron.00' }];
+    await f.apply({ ...snapshot, contacts });
+    const now = await pickerAll(f);
+    assert.deepEqual(now.map((c) => c.name).slice(0, 3), ['aaron.00', 'dad.04', 'Jonas Reyes'], 'position 2 is now someone else');
+    const started = await f.call('chats.start', { ref: lena });
+    assert.equal(started.started, true);
+    assert.equal(f.chats.rows().find((r) => r.ref === started.ref).title, 'lena.06', 'the picked contact, wherever it now sorts');
+    assert.deepEqual(f.h.store().get(chatsNamespace, startedRecordId).started.map((s) => s.recipientAci), [acis.lena]);
+    // A contact no longer offered (dad.04 became a message request) starts nothing and records nothing.
+    await f.apply({ ...snapshot, contacts, conversations: [...snapshot.conversations, { id: 'conv-dad', kind: 'direct', recipientAci: acis.dad,
+      timerSeconds: 0, pinned: false, blocked: false, requestState: 'pending' }] });
+    assert.ok(!(await pickerAll(f)).some((c) => c.name === 'dad.04'));
+    assert.deepEqual(await f.call('chats.start', { ref: dad }), { schemaVersion: 1, started: false, ref: '' });
+    assert.equal(f.h.store().get(chatsNamespace, startedRecordId).started.length, 1);
+  } finally { await f.cleanup(); }
+});
+
+test('one status poll derives the list once; the rows and contacts it counts are read from that snapshot, not re-derived per index', async () => {
+  const f = await chatsFixture();
+  try {
+    await f.seed();
+    let derived = 0;
+    const counted = Object.freeze({ ...f.chats, overview: () => { derived++; return f.chats.overview(); },
+      rows: () => { throw new Error('re-derived the rows'); }, contacts: () => { throw new Error('re-derived the contacts'); } });
+    const handlers = boundaryModule.chatsBoundary(() => counted, () => T);
+    const s = await handlers['chats.status']({});
+    const rows = [], contacts = [];
+    for (let index = 0; index < s.rows; index++) rows.push(handlers['chats.list']({ index }));
+    for (let index = 0; index < s.contacts; index++) contacts.push(handlers['chats.contact']({ index }));
+    assert.equal(derived, 1, 'status + every row + every contact = one derivation');
+    assert.deepEqual(rows.map((r) => r.title || 'Unknown'), ['Mara Okafor', 'Note to Self', 'Jonas Reyes', 'Priya Lal', 'Unknown']);
+    assert.equal(contacts.length, 5);
+    // A start drops the snapshot, so the next read shows the new row; the next status derives again.
+    await handlers['chats.start']({ ref: contacts.find((c) => c.name === 'lena.06').ref });
+    assert.ok([0, 1, 2, 3, 4, 5].map((index) => handlers['chats.list']({ index }).title).includes('lena.06'));
+    await handlers['chats.status']({});
+    assert.equal(derived, 3);
   } finally { await f.cleanup(); }
 });
 
@@ -119,7 +184,7 @@ test('AC2 starting a contact that already has a conversation returns that row an
   const f = await chatsFixture();
   try {
     const rowsBefore = f.chats.rows(), conversations = conversationCount(f);
-    const started = await f.call('chats.start', { index: 3 }); // Mara Okafor
+    const started = await f.call('chats.start', { ref: await refOf(f, 'Mara Okafor') });
     assert.deepEqual([started.schemaVersion, started.started], [1, true]);
     assert.equal(started.ref, rowsBefore.find((r) => r.title === 'Mara Okafor').ref);
     assert.equal(f.chats.rows().length, rowsBefore.length, 'no duplicate thread');
@@ -132,8 +197,9 @@ test('AC2 starting a new contact creates exactly one accepted direct conversatio
   const f = await chatsFixture();
   try {
     const before = f.chats.rows().length;
-    const [a, b] = await Promise.all([f.call('chats.start', { index: 2 }), f.call('chats.start', { index: 2 })]); // lena.06
-    const c = await f.call('chats.start', { index: 2 });
+    const ref = await refOf(f, 'lena.06');
+    const [a, b] = await Promise.all([f.call('chats.start', { ref }), f.call('chats.start', { ref })]);
+    const c = await f.call('chats.start', { ref });
     assert.equal(a.started, true); assert.equal(a.ref, b.ref); assert.equal(a.ref, c.ref);
     const rows = f.chats.rows();
     assert.equal(rows.length, before + 1, 'exactly one new thread');
@@ -149,10 +215,12 @@ test('AC2 starting a new contact creates exactly one accepted direct conversatio
     const merged = f.chats.rows();
     assert.equal(merged.length, before + 1);
     assert.deepEqual([merged.filter((r) => r.title === 'Lena Park').length, merged.filter((r) => r.title === 'lena.06').length], [1, 0]);
-    const restart = await f.call('chats.start', { index: 2 });
+    const restart = await f.call('chats.start', { ref: await refOf(f, 'Lena Park') });
     assert.equal(restart.ref, merged.find((r) => r.title === 'Lena Park').ref, 'starting again opens the phone\'s conversation');
-    // Out-of-range or fractional indices start nothing.
-    for (const index of [-1, 5, 1.5, Number.NaN]) assert.deepEqual(await f.call('chats.start', { index }), { schemaVersion: 1, started: false, ref: '' }, String(index));
+    // A malformed or unknown ref starts nothing.
+    for (const bad of ['', 'x', ref.toUpperCase(), `${ref}0`, strangerRef]) {
+      assert.deepEqual(await f.call('chats.start', { ref: bad }), { schemaVersion: 1, started: false, ref: '' }, bad);
+    }
     assert.equal(f.chats.rows().length, before + 1);
   } finally { await f.cleanup(); }
 });
@@ -161,9 +229,8 @@ test('AC2 no network: listing contacts, filtering and starting send no request a
   const f = await chatsFixture();
   try {
     const requests = f.h.requests.length, outbox = f.h.mailbox.outbox().length;
-    const s = await f.call('chats.status');
-    for (let index = 0; index < s.contacts; index++) await f.call('chats.contact', { index });
-    await f.call('chats.start', { index: 0 }); await f.call('chats.start', { index: 3 });
+    const picker = await pickerAll(f);
+    await f.call('chats.start', { ref: picker[0].ref }); await f.call('chats.start', { ref: picker[3].ref });
     await f.call('chats.list', { index: 0 });
     assert.equal(f.h.requests.length, requests, 'no relay request (no search query, no directory lookup)');
     assert.equal(f.h.mailbox.outbox().length, outbox, 'nothing queued to send');
@@ -179,8 +246,9 @@ test('chats.* refuse malformed payloads and foreign senders, and nothing secret 
     const crossed = [];
     crossed.push(await f.call('chats.status'));
     for (let index = 0; index < 6; index++) crossed.push(await f.call('chats.list', { index }), await f.call('chats.contact', { index }));
-    crossed.push(await f.call('chats.start', { index: 0 }));
-    for (const [channel, payload] of [['chats.list', {}], ['chats.list', { index: '0' }], ['chats.contact', null], ['chats.start', { index: 0, aci: acis.dad }],
+    crossed.push(await f.call('chats.start', { ref: crossed[2].ref }));
+    for (const [channel, payload] of [['chats.list', {}], ['chats.list', { index: '0' }], ['chats.contact', null], ['chats.start', { index: 0 }],
+      ['chats.start', { ref: crossed[2].ref, aci: acis.dad }], ['chats.start', { ref: 0 }],
       ['chats.start', { query: 'dad' }], ['chats.status', { refresh: true }]]) {
       await assert.rejects(f.call(channel, payload), /^Error: capability refused$/, `${channel} ${JSON.stringify(payload)}`);
     }
@@ -198,9 +266,9 @@ test('unlinked (or before the store opens) the list is empty and nothing can be 
     f.link.linked = false;
     const { revision, ...status } = await f.call('chats.status');
     assert.deepEqual(status, { schemaVersion: 1, linked: false, rows: 0, requests: 0, contacts: 0 }); assert.equal(typeof revision, 'number');
-    assert.deepEqual(await f.call('chats.start', { index: 0 }), { schemaVersion: 1, started: false, ref: '' });
+    assert.deepEqual(await f.call('chats.start', { ref: strangerRef }), { schemaVersion: 1, started: false, ref: '' });
     const storeless = createChats({ store: () => null, linked: () => true, drafts: () => [], now: () => T });
-    assert.deepEqual([storeless.rows(), storeless.requests(), storeless.contacts(), await storeless.start(0)], [[], 0, [], null]);
+    assert.deepEqual([storeless.rows(), storeless.requests(), storeless.contacts(), await storeless.start(strangerRef)], [[], 0, [], null]);
   } finally { await f.cleanup(); }
 });
 

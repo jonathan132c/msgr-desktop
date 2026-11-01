@@ -48,9 +48,9 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * kind and pinned-to-top flag `onTop` by index); they never return an aci, number hash, profile key, group key,
  * credential or key. chats.status, chats.list, chats.contact and chats.start (MSGR-13.2-DESKTOP) are served by
  * chats-boundary.ts: the chat list rows (title, kind, onTop, time label, unread count, mention flag, draft preview and an
- * opaque ref), the New message picker's contacts by display name only, and the one write, starting the picked contact's
- * conversation (existing thread or exactly one new one) locally; none sends anything or returns an aci, number, hash,
- * conversation id or key.
+ * opaque ref), the New message picker's contacts by display name and an opaque per-launch ref only, and the one write,
+ * starting the picked contact's conversation (existing thread or exactly one new one) by that ref, locally; none sends
+ * anything or returns an aci, number, hash, conversation id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -84,8 +84,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', onTop: 'boolean',
       timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string' }) as FieldSpec }),
   'chats.contact': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', name: 'string' }) as FieldSpec }),
-  'chats.start': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string' }) as FieldSpec }),
+  'chats.start': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', started: 'boolean', ref: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
@@ -112,8 +112,8 @@ export interface CapabilityContract {
     revision: number } };
   'chats.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; title: string; kind: string; onTop: boolean;
     timeLabel: string; unreadCount: number; mentioned: boolean; draftPreview: string } };
-  'chats.contact': { request: { index: number }; response: { schemaVersion: number; found: boolean; name: string } };
-  'chats.start': { request: { index: number }; response: { schemaVersion: number; started: boolean; ref: string } };
+  'chats.contact': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string } };
+  'chats.start': { request: { ref: string }; response: { schemaVersion: number; started: boolean; ref: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
