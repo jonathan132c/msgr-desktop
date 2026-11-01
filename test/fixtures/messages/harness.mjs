@@ -30,27 +30,42 @@ export const markers = Object.freeze(['quartz-lantern-outbound', 'quartz-lantern
 const json = (status, value) => ({ status, body: new Uint8Array(Buffer.from(JSON.stringify(value))) });
 const error = (code) => ({ code, message: code, requestId: 'req-1' });
 
-/** Linked, snapshot applied, a session both ways with the phone; Alice (2 devices) and Bob (1) are other accounts. */
-export async function messagesHarness({ paired = true, aliceDevices = 2 } = {}) {
+/** `n` more synced members of the group (lowercase v4-shaped acis), each another account with one device. */
+export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+
+/**
+ * Linked, snapshot applied, a session both ways with the phone; Alice (2 devices) and Bob (1) are other accounts.
+ * `extraMembers` adds that many active members (one device each) to the synced group and the server's roster.
+ */
+export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0 } = {}) {
   const h = paired ? await pairedHarness() : await unpairedHarness();
+  const extra = extraMemberAcis(extraMembers);
   // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone
   // re-sends the same state, newer, naming THIS account as the admin member (as a real phone of this account does), through
   // the production initial-sync path (keyed merge: the group record is replaced), so a group send has a roster to address.
   if (readApplied(h.store())) {
     const state = JSON.parse(vector.snapshot);
     for (const g of state.groups) for (const m of g.members) if (m.aci === vector.ownAci) m.aci = h.ctx.aci;
+    for (const g of state.groups) if (g.groupId === groupId) g.members.push(...extra.map((aci) => ({ aci, role: 'member' })));
     await h.deliver(await h.frames(chunkSnapshot(Buffer.from(JSON.stringify(state), 'utf8'), { timestamp: vector.timestamp + 1 })));
     if (!readApplied(h.store()).groups.some((g) => g.members.some((m) => m.aci === h.ctx.aci))) throw new Error('fixture: own membership not applied');
   }
   const aliceIdentity = peerDevice({ aci: alice }).identity, bobIdentity = peerDevice({ aci: bob }).identity;
   const accounts = new Map([[alice, Array.from({ length: aliceDevices }, (_, i) => peerDevice({ aci: alice, deviceId: i + 1, identity: aliceIdentity }))],
-    [bob, [peerDevice({ aci: bob, deviceId: 1, identity: bobIdentity })]]]);
+    [bob, [peerDevice({ aci: bob, deviceId: 1, identity: bobIdentity })]], ...extra.map((aci) => [aci, [peerDevice({ aci })]])]);
   // The server's roster of the synced group (its snapshot: this account + Bob); a scenario edits it to differ from the snapshot.
-  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob]]]) });
+  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]) });
 }
 
 function compose(h, state) {
   const { accounts, rosters } = state;
+  // GET /v1/keys over the production httpsKeyBundle, counted: every call, and how many were in flight at once (each answer
+  // is held for one event-loop turn, as a real round trip is, so fetches started together are seen together).
+  const fetches = { calls: 0, inFlight: 0, peak: 0 }, keyBundle = httpsKeyBundle(h.http);
+  const fetchBundle = async (...args) => {
+    fetches.calls++; fetches.inFlight++; fetches.peak = Math.max(fetches.peak, fetches.inFlight);
+    try { await new Promise((resolve) => setImmediate(resolve)); return await keyBundle(...args); } finally { fetches.inFlight--; }
+  };
   /** msgr-server storeGroupBatch: every device of every active member (this account's own included), the sending device optional. */
   const groupAnswer = (members, body) => {
     const addressed = JSON.parse(body).messages, key = (aci, d) => `${aci}.${d}`, live = new Map();
@@ -88,7 +103,7 @@ function compose(h, state) {
   // The draftSync idle timer (messages.ts `timer` port): armed here, fired only by the scenario (fireDraftTimers).
   const draftTimers = [];
   const timer = (fn, ms) => { const t = { ms, fn, cancelled: false }; draftTimers.push(t); return () => { t.cancelled = true; }; };
-  const messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle: httpsKeyBundle(h.http),
+  const messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
     enqueue: (input) => h.session.enqueue(input), received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
@@ -111,7 +126,7 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts,
+    h, messages, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches,
     device: (aci, n = 1) => accounts.get(aci)[n - 1],
     /** The production peer session layer over this computer's store (link-native peerSessions), as messages.ts gets it. */
     peerLayer: () => messagePeers({ ctx: h.context(), store: h.store() }),

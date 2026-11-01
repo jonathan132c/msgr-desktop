@@ -71,6 +71,16 @@ type Outbound = Retained | RetainedGroup;
 type Progress = { format: typeof messagesFormat; devices: Record<string, number[]>; refresh: Record<string, number[]>; sends: number;
   outbound: Outbound[]; processed: string[]; cursor: string | null; absent: Record<string, string[]>; distributed: Record<string, string[]> };
 export const maxGroups = 1000, maxRoster = 1000;
+/** At most this many GET /v1/keys bundle fetches of one group send are in flight (a failure wastes at most one window). */
+export const bundleConcurrency = 8;
+/** A retained text that last failed offline is not re-tried by a 200-triggered drain for this long (doubling to the cap); a reconnect retries it once. */
+export const offlineRetryMs = 30_000, maxOfflineRetryMs = 600_000;
+/** `fn` over `items`, at most `limit` at a time (one slice after another), results in order; stops after a slice with a `failed` result. */
+async function windowed<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>, failed: (r: R) => boolean): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length && !out.some(failed); i += limit) out.push(...await Promise.all(items.slice(i, i + limit).map(fn)));
+  return out;
+}
 /** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
 export const draftSyncIdleMs = 3000;
 export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
@@ -222,14 +232,20 @@ export function createMessages(ports: MessagePorts): Messages {
     const own = r.ctx.aci, groupId = item.groupId, before = readMessagesProgress(r.store), roster = rosterOf(r, before, groupId);
     const drop = async () => { counts.unsupported++; const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); return true; };
     if (!roster || roster.length > maxRoster) return drop();
-    // One progress read for the whole roster; the members still lacking this device's sender key get it 1:1, their
-    // bundles fetched concurrently up front (installs and seals stay serial: they rewrite the shared session records).
+    // One progress read for the whole roster; the members still lacking this device's sender key get it 1:1. Their bundles
+    // are prefetched in a sliding window of bundleConcurrency ahead of the member being handed off (installs and seals stay
+    // serial: they rewrite the shared session records), so a member that fails wastes at most one window of fetched bundles.
     const held = new Set(before.distributed[groupId] ?? []), bundles: Bundles = new Map();
     const lacking = roster.filter((aci) => aci !== own && !devicesOf(before, aci).every((d) => held.has(`${aci}.${d}`)));
-    for (const aci of lacking) for (const d of await needInstall(peers, before, aci)) void fetchOnce(r, bundles, aci, d);
+    const installs: [string, number][] = [], owned = new Map<string, number>();
+    for (const aci of lacking) { const ds = await needInstall(peers, before, aci); owned.set(aci, ds.length); for (const d of ds) installs.push([aci, d]); }
+    let ahead = 0, handed = 0;
     const skdm = lacking.length > 0 ? await peers.ownDistribution(groupId) : null;
     if (lacking.length > 0 && !skdm) return fail('session-failed');
     for (const aci of lacking) {
+      const mine = owned.get(aci) ?? 0;
+      for (const end = Math.min(installs.length, handed + Math.max(mine, bundleConcurrency)); ahead < end; ahead++) void fetchOnce(r, bundles, ...(installs[ahead] as [string, number]));
+      handed += mine;
       const doc = encodeDistribution(groupId, skdm as string), handoff: Retained = { peerAci: aci, timestamp: item.timestamp, doc: doc.toString('base64') };
       doc.fill(0);
       if (!(await deliver(r, handoff, bundles))) return false;
@@ -247,9 +263,10 @@ export function createMessages(ports: MessagePorts): Messages {
         if (aci !== own || d !== r.ctx.deviceId) targets.push({ aci, d, registrationId: stale.includes(d) ? null : await peers.registration(aci, d) });
       }
     }
-    // Devices without a held session: their registration ids from bundles fetched concurrently, not one round trip each.
-    const missing = targets.filter((t) => t.registrationId === null), fetched = await Promise.all(missing.map((t) => ports.fetchBundle(r.ctx.deviceAuth(), t.aci, t.d).catch(() => null)));
-    if (fetched.some((b) => !b)) return fail('network', 'offline');
+    // Devices without a held session: their registration ids from bundles fetched bundleConcurrency at a time, not one round trip each.
+    const missing = targets.filter((t) => t.registrationId === null);
+    const fetched = await windowed(missing, bundleConcurrency, (t) => ports.fetchBundle(r.ctx.deviceAuth(), t.aci, t.d).catch(() => null), (b) => !b);
+    if (fetched.length < missing.length || fetched.some((b) => !b)) return fail('network', 'offline');
     missing.forEach((t, i) => { t.registrationId = (fetched[i] as WireBundle).registrationId; });
     const messages: GroupOutgoingMessage[] = targets.map((t) => ({ destinationAci: t.aci, destinationDeviceId: t.d, destinationRegistrationId: t.registrationId as number, type: 'ciphertext', content }));
     if (messages.length > maxGroupMessages) return drop();
@@ -272,15 +289,28 @@ export function createMessages(ports: MessagePorts): Messages {
     progress.outbound.push(item);
     await save(r, progress);
   }
-  const deliverAny = (r: Ready, item: Outbound) => (isGroupItem(item) ? deliverGroup(r, item) : deliver(r, item));
+  // In memory: an item that last failed offline waits until `at` (backoff doubling to maxOfflineRetryMs) before a
+  // 200-triggered drain tries it again, so one unreachable device never turns every 200 into a refetch burst.
+  const retryAfter = new Map<string, { at: number; wait: number }>();
+  const itemKey = (o: Outbound) => (isGroupItem(o) ? `g:${o.groupId}:${o.timestamp}` : `p:${o.peerAci}:${o.timestamp}`);
+  async function deliverAny(r: Ready, item: Outbound): Promise<boolean> {
+    failure = 'other' as typeof failure;
+    const ok = await (isGroupItem(item) ? deliverGroup(r, item) : deliver(r, item)), key = itemKey(item);
+    if (ok || failure !== 'offline') { retryAfter.delete(key); return ok; }
+    const wait = Math.min(retryAfter.has(key) ? (retryAfter.get(key) as { wait: number }).wait * 2 : offlineRetryMs, maxOfflineRetryMs);
+    retryAfter.delete(key); retryAfter.set(key, { at: ports.now() + wait, wait });
+    for (const old of [...retryAfter.keys()].slice(0, Math.max(0, retryAfter.size - maxRetained))) retryAfter.delete(old);
+    return false;
+  }
   /**
    * Re-sends retained texts oldest first. One that can never go (its peer's bundle is refused: a changed identity or an
    * uninstallable bundle) is retired, so it neither blocks the texts behind it nor costs a fetch on every 200 / reconnect;
-   * one that failed for another reason is skipped; offline stops the pass. Runs on the lane.
+   * one that failed for another reason is skipped; one still cooling down after an offline failure is skipped; offline
+   * stops the pass. Runs on the lane.
    */
   async function drain(r: Ready) {
     for (const item of readMessagesProgress(r.store).outbound) {
-      failure = 'other' as typeof failure;
+      if ((retryAfter.get(itemKey(item))?.at ?? 0) > ports.now()) continue;
       if (await deliverAny(r, item)) continue;
       if (failure === 'offline') return;
       if (failure === 'retire') { const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); }
@@ -468,10 +498,10 @@ export function createMessages(ports: MessagePorts): Messages {
       let state: SendState = 'queued';
       if (m.row.kind === 'direct' && m.aci) {
         const item: Retained = { peerAci: m.aci, timestamp, doc: doc.toString('base64') };
-        state = await lane(async () => { if (await deliver(r, item)) return 'queued' as const; await retain(r, item); return 'waiting' as const; }).catch(() => 'waiting' as const);
+        state = await lane(async () => { if (await deliverAny(r, item)) return 'queued' as const; await retain(r, item); return 'waiting' as const; }).catch(() => 'waiting' as const);
       } else if (m.row.kind === 'group' && m.groupId) {
         const item: RetainedGroup = { groupId: m.groupId, timestamp, doc: doc.toString('base64') };
-        state = await lane(async () => { if (await deliverGroup(r, item)) return 'queued' as const; await retain(r, item); return 'waiting' as const; }).catch(() => 'waiting' as const);
+        state = await lane(async () => { if (await deliverAny(r, item)) return 'queued' as const; await retain(r, item); return 'waiting' as const; }).catch(() => 'waiting' as const);
       }
       doc.fill(0);
       // Named gap: the published sentSync has no group destination, so a group send leaves no own copy for the phone.
@@ -517,9 +547,10 @@ export function createMessages(ports: MessagePorts): Messages {
     answered: (entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer) => {
       if (typeof entry?.id === 'string' && entry.id.startsWith(messageIdPrefix)) void lane(() => correct(entry, answer)).catch(() => undefined);
     },
-    resume: () => lane(async () => { const r = ready(); if (r) await drain(r); }).catch(() => undefined),
+    // A real (re)connect retries every retained text once, cooling down or not.
+    resume: () => lane(async () => { retryAfter.clear(); const r = ready(); if (r) await drain(r); }).catch(() => undefined),
     refusals: () => Object.freeze({ ...counts }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
-    stop: () => { stopped = true; cancelIdle?.(); cancelIdle = null; typing = null; sent.clear(); draftEmits.clear(); },
+    stop: () => { stopped = true; cancelIdle?.(); cancelIdle = null; typing = null; sent.clear(); draftEmits.clear(); retryAfter.clear(); },
   });
 }

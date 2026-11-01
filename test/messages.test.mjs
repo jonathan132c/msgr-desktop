@@ -10,12 +10,15 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { IdentityKeyPair } from '@signalapp/libsignal-client';
 import { peerSessions, peerStateFormat, peerStateNamespace, peerStateRecordId } from '../dist/main/link-native.js';
-import { messagesRecordId } from '../dist/main/messages.js';
+import * as messagesApi from '../dist/main/messages.js';
 import { decodeKeyBundle } from '../dist/main/sync-codec.js';
+import { readApplied } from '../dist/main/sync.js';
 import { freshStore } from './fixtures/provisioning/flow.mjs';
 import { canonical } from './fixtures/account-sync/phone.mjs';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
-import { alice, bob, cara, groupId, markers, messagesFixture } from './fixtures/messages/harness.mjs';
+import { alice, bob, cara, extraMemberAcis, groupId, markers, messagesFixture } from './fixtures/messages/harness.mjs';
+
+const { messagesRecordId } = messagesApi;
 import { messageFrame, peerDevice, strangerAci, textDoc } from './fixtures/messages/peers.mjs';
 
 const ALICE = 'Alice Liddell', GROUP = 'Book club';
@@ -202,6 +205,55 @@ test('AC1 group send offline: the text waits in the encrypted record and leaves 
     assert.equal((await f.groupReads(f.device(bob))).texts.length, 1);
     await f.h.reconnect(); await f.settled('again');
     assert.equal(f.groupPuts().length, 1, 'sent once');
+  } finally { await f.cleanup(); }
+});
+
+// messages.ts bundleConcurrency / offlineRetryMs (read through the namespace so this file still loads against an older build).
+const WINDOW = messagesApi.bundleConcurrency ?? 8, COOL_DOWN = messagesApi.offlineRetryMs ?? 30_000;
+/** The synced group's active members other than this account, in the order a group send hands them the sender key. */
+const othersInGroup = (f) => readApplied(f.h.store()).groups.find((g) => g.groupId === groupId).members
+  .filter((m) => m.role !== 'pending' && m.aci !== f.h.ctx.aci).map((m) => m.aci);
+
+test('AC1 group send to a large roster keeps at most bundleConcurrency key-bundle fetches in flight (RED against the unbounded prefetch)', async () => {
+  const f = await messagesFixture({ extraMembers: 60 });
+  try {
+    assert.equal(WINDOW, 8);
+    const sent = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'to a large group' });
+    await f.settled('large group send');
+    assert.equal(sent.state, 'queued');
+    assert.ok(f.fetches.calls > 60, `every member device's bundle was fetched (${f.fetches.calls})`);
+    assert.ok(f.fetches.peak <= WINDOW, `peak in-flight bundle fetches ${f.fetches.peak} <= ${WINDOW}`);
+    assert.deepEqual(f.groupPuts().map((p) => p.status), [200]);
+    assert.equal((await f.groupReads(f.device(extraMemberAcis(60).at(-1)))).texts.length, 1, 'the last member opens it');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 an unreachable member costs at most one window of bundles, and the retained group text does not refetch on every 200 until its cool-down passed (RED against the per-200 burst)', async () => {
+  const f = await messagesFixture({ extraMembers: 60 });
+  try {
+    const k = 10, victim = othersInGroup(f)[k], victimDevices = f.accounts.get(victim);
+    f.accounts.delete(victim); // GET /v1/keys/<victim>/1 now fails (404): the member is unreachable
+    const waiting = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'one member unreachable' });
+    await f.settled('send with an unreachable member');
+    assert.equal(waiting.state, 'waiting');
+    // Members 0..k-1 were handed off (k fetches), the victim's failed, and at most one window ahead was fetched unused;
+    // the 200 answers to those k hand-offs arrived after the failure and refetched nothing.
+    const seen = f.fetches.calls;
+    assert.ok(seen <= k + WINDOW, `${seen} fetches <= ${k + WINDOW}, not the whole roster`);
+    // Two more 200 answers inside the cool-down: no second burst.
+    for (const n of [1, 2]) f.messages.answered({ id: `message-probe-${n}`, destinationAci: alice }, { kind: 'sent' });
+    await f.settled('200s inside the cool-down');
+    assert.equal(f.fetches.calls, seen, 'no refetch inside the cool-down');
+    // Once the cool-down passed, the next 200 retries it (and stops at the same member again).
+    f.h.clock.now += COOL_DOWN + 1;
+    f.messages.answered({ id: 'message-probe-3', destinationAci: alice }, { kind: 'sent' });
+    await f.settled('200 after the cool-down');
+    assert.ok(f.fetches.calls > seen, 'retried after the cool-down');
+    assert.deepEqual(f.groupPuts(), [], 'nothing sent while a member is unreachable');
+    // The member is reachable again and the computer reconnects: the reconnect retries at once and the text leaves.
+    f.accounts.set(victim, victimDevices);
+    await f.h.reconnect(); await f.settled('reconnected');
+    assert.deepEqual(f.groupPuts().map((p) => p.status), [200]);
   } finally { await f.cleanup(); }
 });
 
