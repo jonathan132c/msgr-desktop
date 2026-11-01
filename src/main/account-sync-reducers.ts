@@ -1,0 +1,188 @@
+import { canonicalJson } from './sync-codec.js';
+import { familyOf, type AccountEvent, type AccountFamily, type Folder } from './account-sync-codec.js';
+import type { MessageSearch } from './search.js';
+import type { Chats } from './chats.js';
+import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
+
+/**
+ * The production reducer registry of msgr-linked-account-state-v1 (MSGR-12.11-DESKTOP), main process only: ONE reducer per
+ * event family, applying the producer's ordering rules (MSGR-7.5-IOS docs/linked-account-state.md) to the encrypted store:
+ *   - last-writer-wins per state key: reaction (per message, value the emoji, "" when removed), pin (per message, "1"/"0"),
+ *     timer (per chat, decimal seconds), block (per peer, "1"/"0"), folders (the whole list, canonical JSON with members
+ *     sorted), privacy (the whole set, canonical JSON), edit (per own message, the body): a change applies only when its
+ *     timestamp is larger than the stored one, or equal and its value sorts later by UTF-8 bytes; an equal one is a no-op;
+ *   - read / delivered state only moves forward (delivery < read) per message;
+ *   - a delete removes once: the message's reaction / edit / pin / receipt state goes and nothing later re-adds it;
+ *   - a sent-message copy already held at its timestamp is only recorded once.
+ * The ordering state is ONE sealed record, profile/account-state msgr-account-state/1 {format, versions: {key: [timestamp,
+ * value]}} (the closed msgr-linked-initial-state-v1 snapshot is never extended). Where the store already holds the state
+ * the producer describes, the reducer also writes it there: a sent text copy into the on-device history (search.ts
+ * recordMessageHistory) and the chat's activity (chats.ts recordConversationActivity), an account-scoped delete through
+ * search.ts deleteMessage, a block / timer into the synced direct conversation's `blocked` / `timerSeconds`, privacy into the
+ * synced settings (the existing AppliedState row shapes, one put). A change naming a chat or message this computer does not
+ * hold is recorded without inventing state. Visible UI for these states belongs to the later feature tickets.
+ * Side effects run before the ordering record is written, and every one is idempotent, so an interrupted apply re-runs
+ * safely. Records are validated on every read and fail closed: an off-schema record refuses the apply and is never
+ * overwritten. Nothing here logs.
+ */
+export const accountNamespace = syncNamespace;
+export const accountStateRecordId = 'account-state', accountStateFormat = 'msgr-account-state/1';
+/** How many state keys are kept; past it the oldest message-scoped keys go first (the account-wide keys always stay). */
+export const maxVersions = 50_000;
+export type Version = readonly [timestamp: number, value: string];
+export type AccountState = Readonly<{ format: typeof accountStateFormat; versions: Readonly<Record<string, Version>> }>;
+export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage'>;
+export type ActivityPort = Pick<Chats, 'recordConversationActivity'>;
+export interface ReducerPorts {
+  store: SyncStore;
+  /** This account's aci: the author of every sent copy and edit. */
+  ownAci: string;
+  history: HistoryPort | null;
+  activity: ActivityPort | null;
+}
+/** What one reducer decides: keys to set or drop, plus the idempotent store write it implies (run before the record lands). */
+export type Change = Readonly<{ set: Readonly<Record<string, Version>>; drop: readonly string[]; effect: ((ports: ReducerPorts) => Promise<void>) | null }>;
+export type Reducer = (state: AccountState, event: AccountEvent, ownAci: string) => Change | null;
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const refused = () => new Error('account state refused');
+const empty: AccountState = Object.freeze({ format: accountStateFormat, versions: Object.freeze({}) });
+/** missing -> empty; off-schema -> throws (fail closed, never overwritten). */
+export function readAccountState(store: Pick<SyncStore, 'get'>): AccountState {
+  const v = store.get(accountNamespace, accountStateRecordId);
+  if (v === undefined) return empty;
+  if (!isObject(v) || Object.keys(v).join() !== 'format,versions' || v.format !== accountStateFormat || !isObject(v.versions)) throw refused();
+  const versions = Object.entries(v.versions);
+  if (versions.length > maxVersions || !versions.every(([, x]) => Array.isArray(x) && x.length === 2 && count(x[0]) && typeof x[1] === 'string')) throw refused();
+  return v as unknown as AccountState;
+}
+/** Last-writer-wins: newer timestamp, or equal and the value sorts later by UTF-8 bytes. */
+export function supersedes(stored: Version | undefined, next: Version): boolean {
+  if (!stored) return true;
+  return next[0] > stored[0] || (next[0] === stored[0] && Buffer.compare(Buffer.from(next[1], 'utf8'), Buffer.from(stored[1], 'utf8')) > 0);
+}
+export const messageKey = (authorAci: string, timestamp: number) => `${authorAci}:${timestamp}`;
+const lww = (state: AccountState, key: string, next: Version, effect: Change['effect'] = null): Change | null =>
+  (supersedes(state.versions[key], next) ? { set: { [key]: next }, drop: [], effect } : null);
+const deleted = (state: AccountState, msg: string) => state.versions[`delete:${msg}`] !== undefined;
+/** The canonical folder-list value: array order kept, members sorted. */
+export const foldersValue = (folders: readonly Folder[]) => canonicalJson(folders.map((f) => ({ id: f.id, name: f.name,
+  memberAcis: [...f.memberAcis].sort(), memberGroupIds: [...f.memberGroupIds].sort() })));
+const receiptRank = { delivery: 1, read: 2 } as const;
+/** The synced direct conversation with this peer, if the snapshot holds one. */
+const directWith = (applied: AppliedState | null, aci: string) => applied?.conversations.find((c) => c.kind === 'direct' && c.recipientAci === aci) ?? null;
+const appliedOrNull = (store: SyncStore) => { try { return readApplied(store); } catch { return null; } };
+/** One put of the applied snapshot with `edit` applied, only when something changed (the row shapes never change). */
+async function updateApplied(store: SyncStore, edit: (a: AppliedState) => AppliedState) {
+  const applied = appliedOrNull(store);
+  if (!applied) return;
+  const next = edit(applied);
+  if (JSON.stringify(next) !== JSON.stringify(applied)) await store.put(syncNamespace, linkedStateRecordId, next);
+}
+const conversationField = (aci: string, field: 'blocked' | 'timerSeconds', value: boolean | number) => (ports: ReducerPorts) =>
+  updateApplied(ports.store, (a) => ({ ...a, conversations: a.conversations.map((c) => (c.kind === 'direct' && c.recipientAci === aci ? { ...c, [field]: value } : c)) }));
+
+/** The registry: exactly one reducer per event family of the closed inventory. */
+export const accountReducers: Readonly<Record<AccountFamily, Reducer>> = Object.freeze({
+  text: (state, e, own) => {
+    if (e.kind !== 'sentSync' || e.content.kind !== 'text') return null;
+    const content = e.content, { destinationAci, timestamp } = e, msg = messageKey(own, timestamp), key = `sent:${msg}`;
+    if (state.versions[key] || deleted(state, msg)) return null;
+    return { set: { [key]: [timestamp, destinationAci] }, drop: [], effect: async (ports) => {
+      const conversation = directWith(appliedOrNull(ports.store), destinationAci);
+      if (!conversation) return;
+      const expiresAt = content.expireTimerSeconds ? timestamp + content.expireTimerSeconds * 1000 : null;
+      await ports.history?.recordMessageHistory([{ conversationId: conversation.id, id: msg, at: timestamp, outgoing: true, text: content.body.slice(0, 4096), expiresAt }]);
+      await ports.activity?.recordConversationActivity(conversation.id, { at: timestamp, unreadCount: 0, mentioned: false });
+    } };
+  },
+  reaction: (state, e) => {
+    if (e.kind !== 'sentSync' || e.content.kind !== 'reaction') return null;
+    const msg = messageKey(e.content.targetAuthorAci, e.content.targetTimestamp);
+    return deleted(state, msg) ? null : lww(state, `reaction:${msg}`, [e.content.timestamp, e.content.remove ? '' : e.content.emoji]);
+  },
+  edit: (state, e, own) => {
+    if (e.kind !== 'sentSync' || e.content.kind !== 'edit') return null;
+    const msg = messageKey(own, e.content.targetTimestamp);
+    return deleted(state, msg) ? null : lww(state, `edit:${msg}`, [e.content.timestamp, e.content.body]);
+  },
+  pin: (state, e) => {
+    if (e.kind !== 'sentSync' || e.content.kind !== 'pin') return null;
+    const msg = messageKey(e.content.targetAuthorAci, e.content.targetTimestamp);
+    return deleted(state, msg) ? null : lww(state, `pin:${msg}`, [e.content.timestamp, e.content.unpin ? '0' : '1']);
+  },
+  timerUpdate: (state, e) => {
+    if (e.kind !== 'sentSync' || e.content.kind !== 'timerUpdate') return null;
+    const seconds = e.content.expireTimerSeconds;
+    return lww(state, `timer:${e.destinationAci}`, [e.content.timestamp, String(seconds)], conversationField(e.destinationAci, 'timerSeconds', seconds));
+  },
+  readSync: (state, e) => {
+    if (e.kind !== 'readSync') return null;
+    const set: Record<string, Version> = {};
+    for (const ts of new Set(e.timestamps)) {
+      const msg = messageKey(e.targetAuthorAci, ts), key = `receipt:${msg}`, stored = state.versions[key];
+      if (deleted(state, msg) || (stored && receiptRank[stored[1] as keyof typeof receiptRank] >= receiptRank[e.type])) continue;
+      set[key] = [e.timestamp, e.type];
+    }
+    return Object.keys(set).length > 0 ? { set, drop: [], effect: null } : null;
+  },
+  deleteSync: (state, e) => {
+    if (e.kind !== 'deleteSync') return null;
+    const msg = messageKey(e.targetAuthorAci, e.targetTimestamp);
+    if (deleted(state, msg)) return null;
+    const destination = state.versions[`sent:${msg}`]?.[1] ?? e.targetAuthorAci;
+    return { set: { [`delete:${msg}`]: [e.timestamp, '1'] }, drop: ['reaction', 'edit', 'pin', 'receipt'].map((k) => `${k}:${msg}`), effect: async (ports) => {
+      const conversation = directWith(appliedOrNull(ports.store), destination);
+      if (conversation) await ports.history?.deleteMessage(conversation.id, msg);
+    } };
+  },
+  blockSync: (state, e) => (e.kind !== 'blockSync' ? null
+    : lww(state, `block:${e.peerAci}`, [e.timestamp, e.blocked ? '1' : '0'], conversationField(e.peerAci, 'blocked', e.blocked))),
+  folderSync: (state, e) => (e.kind !== 'folderSync' ? null : lww(state, 'folders', [e.timestamp, foldersValue(e.folders)])),
+  privacySync: (state, e) => {
+    if (e.kind !== 'privacySync') return null;
+    const { readReceipts, typingIndicators, linkPreviews, defaultTimerSeconds } = e;
+    return lww(state, 'privacy', [e.timestamp, canonicalJson({ readReceipts, typingIndicators, linkPreviews, defaultTimerSeconds })], (ports) =>
+      updateApplied(ports.store, (a) => ({ ...a, settings: { ...a.settings, readReceipts, typingIndicators, linkPreviews, defaultTimerSeconds } })));
+  },
+});
+
+const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:');
+/** Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op. */
+export async function applyAccountEvent(ports: ReducerPorts, event: AccountEvent): Promise<'applied' | 'unchanged'> {
+  const state = readAccountState(ports.store);
+  const change = accountReducers[familyOf(event)](state, event, ports.ownAci);
+  if (!change) return 'unchanged';
+  if (change.effect) await change.effect(ports);
+  const versions: Record<string, Version> = { ...state.versions, ...change.set };
+  for (const key of change.drop) delete versions[key];
+  const keys = Object.keys(versions);
+  if (keys.length > maxVersions) {
+    const evict = keys.filter((k) => !accountWide(k) && !Object.hasOwn(change.set, k)).sort((a, b) => (versions[a] as Version)[0] - (versions[b] as Version)[0]);
+    for (const key of evict.slice(0, keys.length - maxVersions)) delete versions[key];
+  }
+  await ports.store.put(accountNamespace, accountStateRecordId, { format: accountStateFormat, versions });
+  return 'applied';
+}
+
+/** The converged account state as plain data (what later feature tickets read; the tests assert convergence on it). */
+export type AccountView = Readonly<{ sent: Record<string, string>; reactions: Record<string, string>; edits: Record<string, string>;
+  pins: readonly string[]; receipts: Record<string, string>; deleted: readonly string[]; timers: Record<string, number>;
+  blocks: Record<string, boolean>; folders: readonly Folder[] | null; privacy: Readonly<Record<string, unknown>> | null }>;
+export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
+  const v = readAccountState(store).versions;
+  const of = (prefix: string) => Object.entries(v).filter(([k]) => k.startsWith(`${prefix}:`)).map(([k, x]) => [k.slice(prefix.length + 1), x] as const).sort(([a], [b]) => (a < b ? -1 : 1));
+  return Object.freeze({
+    sent: Object.fromEntries(of('sent').map(([k, x]) => [k, x[1]])),
+    reactions: Object.fromEntries(of('reaction').filter(([, x]) => x[1] !== '').map(([k, x]) => [k, x[1]])),
+    edits: Object.fromEntries(of('edit').map(([k, x]) => [k, x[1]])),
+    pins: of('pin').filter(([, x]) => x[1] === '1').map(([k]) => k),
+    receipts: Object.fromEntries(of('receipt').map(([k, x]) => [k, x[1]])),
+    deleted: of('delete').map(([k]) => k),
+    timers: Object.fromEntries(of('timer').map(([k, x]) => [k, Number(x[1])])),
+    blocks: Object.fromEntries(of('block').map(([k, x]) => [k, x[1] === '1'])),
+    folders: v.folders ? (JSON.parse(v.folders[1]) as Folder[]) : null,
+    privacy: v.privacy ? (JSON.parse(v.privacy[1]) as Record<string, unknown>) : null,
+  });
+}

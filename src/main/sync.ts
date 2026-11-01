@@ -39,6 +39,9 @@ import type { DeviceAuth } from './unlink.js';
  *   4. apply: the closed document (sync-codec decodeLinkedState) is merged by key (contacts.aci, groups.groupId,
  *      conversations.id; a later snapshot's row replaces the earlier one) and the settings replaced, in ONE store put,
  *      so a replayed, repeated or re-requested snapshot never duplicates a row and a partial one never applies.
+ * MSGR-12.11-DESKTOP: this coordinator stays the ONE decryptor of own-device `sync` envelopes; an authorized, decrypted document
+ * of any other kind is handed to the `account` port (account-sync.ts) before its guid is recorded, and exclusive() lets that
+ * module seal its own sends on this serial queue, so the own-device ratchets are never used concurrently.
  * Contact discovery stays on the phone: matchContact() reads only the phone-synced numberHashes, and nothing here reads
  * an address book or sends anything but the request (and its fillers). Nothing logs; refusals are counted by reason, payload-free.
  */
@@ -97,6 +100,12 @@ export interface SyncPorts {
   now(): number;
   /** Arms one timer; returns its cancel. */
   timer(fn: () => void, ms: number): () => void;
+  /**
+   * MSGR-12.11-DESKTOP: every authorized, decrypted `sync` document of another kind (the msgr-linked-account-state-v1
+   * inventory: account-sync.ts) is handed here before its guid is recorded. An envelope decrypts exactly once, so this
+   * coordinator stays the ONE decryptor of own-device `sync` envelopes. The buffer is zeroed when the promise settles.
+   */
+  account?(envelope: DeliveredEnvelope, plaintext: Buffer): Promise<void>;
 }
 export type SyncStatus = Readonly<{ state: SyncState; contacts: number; groups: number; conversations: number; requests: number;
   readReceipts: boolean; typingIndicators: boolean; linkPreviews: boolean }>;
@@ -116,6 +125,8 @@ export interface InitialSync {
   refusals(): Readonly<Record<SyncRefusal, number>>;
   /** Resolves when every queued job has finished. */
   settled(): Promise<void>;
+  /** MSGR-12.11-DESKTOP: runs `work` on this coordinator's serial queue (own-device session use never interleaves); rejects once stopped. */
+  exclusive<T>(work: () => Promise<T>): Promise<T>;
   stop(): void;
 }
 
@@ -321,6 +332,12 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     const opened = await sessions.open(envelope.sourceDeviceId, envelope.content);
     if (!opened.ok) return finish(opened.reason);
     const doc = decodeSyncDocument(opened.plaintext);
+    if (doc?.kind === 'other' && ports.account) {
+      // account-sync counts its own refusals, and retains (in its sealed record) a document it could not apply, before this
+      // guid is recorded: the message cannot be decrypted twice, so recording it here loses nothing.
+      try { await ports.account(envelope, opened.plaintext); } catch { /* never thrown by account-sync; the guid is recorded either way */ } finally { opened.plaintext.fill(0); }
+      return finish(null);
+    }
     opened.plaintext.fill(0);
     if (!doc) return finish('malformed');
     if (doc.kind !== 'chunk') return finish(null);
@@ -398,6 +415,11 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     },
     refusals: () => Object.freeze({ ...counts }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
-    stop: () => { stopped = true; cancel?.(); cancel = null; },
+    exclusive: <T>(work: () => Promise<T>) => new Promise<T>((resolve, reject) => {
+      let ran = false;
+      void serial(async () => { ran = true; try { resolve(await work()); } catch (error) { reject(error); } })
+        .then(() => { if (!ran) reject(new Error('sync stopped')); });
+    }),
+    stop:() => { stopped = true; cancel?.(); cancel = null; },
   });
 }

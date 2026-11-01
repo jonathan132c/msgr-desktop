@@ -30,6 +30,7 @@ import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDe
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { createMessageSearch, pruneIntervalMs } from './search.js';
 import { searchBoundary } from './search-boundary.js';
+import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
 import { syncBoundary } from './sync-boundary.js';
 import { bundleResponseLimit, httpsKeyBundle, syncSessions } from './sync-ports.js';
@@ -128,7 +129,8 @@ const mailbox = createMailbox(() => openStore);
 const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   send: httpsSendMessages(observingCompat(httpsAuthed(deliveryOrigin, 30000, deliveryResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
   update: () => { void updater.check(); }, received: (envelope) => initialSync.received(envelope),
-  answered: (entry, answer) => initialSync.answered(entry, answer) });
+  answered: (entry, answer) => { initialSync.answered(entry, answer); accountSync.answered(entry, answer); },
+  connected: () => { void accountSync.resume(); } });
 // The initial linked-device sync (MSGR-12.7-DESKTOP): main-process only, over the same store, outbox and inbox. The phone's
 // snapshot arrives as own-device Signal ciphertext in `sync` envelopes; a session to each own device is installed only from
 // a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
@@ -138,9 +140,22 @@ function composeSync(): InitialSync {
   return createInitialSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now,
-    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
+    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+    account: (envelope, plaintext) => accountSync.apply(envelope, plaintext) });
+}
+// The account-state sync (MSGR-12.11-DESKTOP): msgr-linked-account-state-v1 both ways over the same own-device sessions. The
+// initial sync stays the one decryptor of own-device `sync` envelopes and hands it every account document (`account` port);
+// changes made here leave as one own-aci `sync` outbox entry to every other own device, sealed on the initial sync's serial
+// queue (`exclusive`); one that could not be sealed or queued (offline) is retained and re-sent on every authenticated
+// (re)connect (the delivery session's `connected` port), as a retained not-yet-applied inbound one is re-applied. Applied state lands in the same encrypted store (search history, chat activity, the synced rows).
+function composeAccountSync(): AccountSync {
+  return createAccountSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
+    fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+    enqueue: (input) => delivery.enqueue(input), now: Date.now, history: () => search, activity: () => chats,
+    exclusive: (work) => initialSync.exclusive(work) });
 }
 let initialSync = composeSync();
+let accountSync = composeAccountSync();
 // The chat list and New message (MSGR-13.2-DESKTOP): main-process only, over the same store (the applied snapshot, the
 // mailbox's drafts and the local activity/started records). Starting a conversation resolves the picked contact here and
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
@@ -164,7 +179,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.5-DESKTOP: prekey maintenance stops before the store closes (no new tick can find a store, and an in-flight
     // one finishes first), so nothing reopens the store or authenticates during the wipe; relink composes a fresh scheduler.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
-    closeStore: async () => { openStore = null; await prekeys.stop(); initialSync.stop(); await initialSync.settled(); initialSync = composeSync(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { openStore = null; await prekeys.stop(); initialSync.stop(); accountSync.stop(); await initialSync.settled(); await accountSync.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -260,4 +275,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null, pruneTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
