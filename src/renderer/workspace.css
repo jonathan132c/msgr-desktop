@@ -36,6 +36,7 @@
   --ws-line: 1px;
   --ws-badge: 20px;                      /* MSGR-13.2: unread/@ badge (no reference artboard; one line of the 14 px preview) */
   --ws-picker-max: 320px;                /* MSGR-13.2: picker options scroll past this height */
+  --ws-focus-ring: 2px;                  /* MSGR-13.3: search field focus ring and the found-message highlight (no reference artboard) */
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -102,7 +103,10 @@ body[data-view="settings"] .link-layout { display: none; }
 .button-accent.button-icon { background: var(--color-accent); color: var(--color-on-accent); padding: 0; }
 .list-search { display: flex; align-items: center; gap: var(--ws-gap); height: var(--size-control); margin: 0 var(--space-2);
   padding: 0 var(--space-3); border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-muted); }
-.list-search-field { flex: 1; min-width: 0; }
+.list-search-field { flex: 1; min-width: 0; padding: 0; background: none; border: 0; outline: 0; color: var(--color-text); font: inherit; }
+.list-search-field::placeholder, .chat-search-field::placeholder { color: var(--color-muted); }
+/* The reference field drops the input outline; its row carries the keyboard focus instead (named value --ws-focus-ring). */
+.list-search:focus-within, .chat-search:focus-within { box-shadow: 0 0 0 var(--ws-focus-ring) var(--color-accent); }
 .list-search kbd { padding: var(--ws-gap-xs) var(--ws-kbd-radius); border-radius: var(--ws-kbd-radius);
   border: var(--ws-line) solid var(--color-line); font-family: var(--font-mono); font-size: var(--ws-time-size); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-2); }
@@ -149,6 +153,11 @@ body[data-view="workspace"] #sync-list { display: none; }
   color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
 .picker-option[aria-selected="true"] { background: var(--color-raised); }
 .picker-empty { margin: 0; color: var(--color-muted); font-size: var(--ws-meta-size); }
+/* MSGR-13.3-DESKTOP on-device search results (no reference artboard, named gap): while a query is typed they replace the
+   folder chips, request row and chat rows, as chat rows (avatar, name + time, a one-line muted snippet). */
+.chat-list[data-searching] .chips, .chat-list[data-searching] .chat-rows, .chat-list[data-searching] .chat-requests { display: none; }
+.search-results { display: flex; flex-direction: column; gap: var(--ws-gap-xs); }
+.search-note { margin: 0; padding: 0 var(--space-2); color: var(--color-muted); font-size: var(--ws-meta-size); }
 .list-slot:empty { display: none; }
 .list-footer { margin-top: auto; }
 .chat-list .idle-footer, .chat-list .idle-banner, .chat-list .devices { margin: 0; }
@@ -186,8 +195,20 @@ body[data-view="workspace"] #sync-list { display: none; }
 .pinned .icon { color: var(--color-accent); }
 .pinned-text { flex: 1; min-width: 0; }
 .pinned-count { font-size: var(--ws-meta-size); color: var(--color-muted); }
-.transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: flex-end;
+/* Bottom-anchored by the first row's auto margin, not justify-content: flex-end, so a long transcript still scrolls to its top. */
+.transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
   gap: var(--space-3); padding: var(--space-6); }
+.transcript > :first-child { margin-top: auto; }
+/* MSGR-13.3-DESKTOP: the in-chat search bar (no reference artboard, named gap) is the pinned banner's 44 px surface row with
+   its muted "n of m" count; the message a search opened carries the accent ring, offset so it shows on own bubbles too. */
+.chat-search { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-3) var(--space-6) 0;
+  padding: 0 0 0 var(--space-4); border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-muted); }
+.chat-search-field { flex: 1; min-width: 0; padding: 0; background: none; border: 0; outline: 0; color: var(--color-text); font: inherit; }
+.chat-search-count { font-size: var(--ws-meta-size); color: var(--color-muted); white-space: nowrap; }
+.chat-search .button-icon { background: none; color: var(--color-text); }
+.chat-search .button-icon:disabled { color: var(--color-muted); }
+.transcript .msg[data-highlighted="true"] .msg-bubble, .transcript .msg-own[data-highlighted="true"] {
+  outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-system { align-self: center; font-size: var(--ws-meta-size); color: var(--color-muted); }
 .msg { display: flex; gap: var(--ws-gap); max-width: var(--ws-bubble-max); }
 .msg-bubble { padding: var(--space-3) var(--space-4); border-radius: var(--ws-tail-radius) var(--radius-5) var(--radius-5) var(--radius-5);

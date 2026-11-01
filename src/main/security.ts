@@ -50,7 +50,12 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * chats-boundary.ts: the chat list rows (title, kind, onTop, time label, unread count, mention flag, draft preview and an
  * opaque ref), the New message picker's contacts by display name and an opaque per-launch ref only, and the one write,
  * starting the picked contact's conversation (existing thread or exactly one new one) by that ref, locally; none sends
- * anything or returns an aci, number, hash, conversation id or key.
+ * anything or returns an aci, number, hash, conversation id or key. search.run, search.result, messages.open and
+ * messages.list (MSGR-13.3-DESKTOP) are served by search-boundary.ts: the on-device search over the encrypted history
+ * (the query text and an optional opaque chat ref in; a count, then per result the chat title, a snippet, a time label
+ * and opaque chat/message refs out) and the chat transcript a result navigates to (one row by index: opaque message
+ * ref, text, time label, outgoing). All four are read-only and answered in the main process: none sends anything, and
+ * none returns an aci, number, hash, conversation id, message id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -87,6 +92,15 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string' }) as FieldSpec }),
   'chats.start': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', started: 'boolean', ref: 'string' }) as FieldSpec }),
+  'search.run': Object.freeze({ request: Object.freeze({ text: 'string', chatRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', count: 'number' }) as FieldSpec }),
+  'search.result': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', chatRef: 'string', messageRef: 'string', title: 'string', snippet: 'string',
+      timeLabel: 'string' }) as FieldSpec }),
+  'messages.open': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number' }) as FieldSpec }),
+  'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -114,6 +128,12 @@ export interface CapabilityContract {
     timeLabel: string; unreadCount: number; mentioned: boolean; draftPreview: string } };
   'chats.contact': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string } };
   'chats.start': { request: { ref: string }; response: { schemaVersion: number; started: boolean; ref: string } };
+  'search.run': { request: { text: string; chatRef: string }; response: { schemaVersion: number; count: number } };
+  'search.result': { request: { index: number }; response: { schemaVersion: number; found: boolean; chatRef: string; messageRef: string; title: string;
+    snippet: string; timeLabel: string } };
+  'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number } };
+  'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
+    outgoing: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

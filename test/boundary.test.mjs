@@ -8,6 +8,8 @@ import { idleBoundary } from '../dist/main/idle-boundary.js';
 import { createIdleExpiry } from '../dist/main/idle-expiry.js';
 import { linkBoundary } from '../dist/main/link-boundary.js';
 import { staticLinkFlow } from '../dist/main/provisioning.js';
+import { createMessageSearch } from '../dist/main/search.js';
+import { searchBoundary } from '../dist/main/search-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { syncBoundary } from '../dist/main/sync-boundary.js';
 import { createUnlinkService } from '../dist/main/unlink.js';
@@ -28,6 +30,7 @@ const deliveryHandlers = deliveryBoundary(() => ({ status: () => ({ state: 'unli
 const syncHandlers = syncBoundary(() => ({ status: () => ({ state: 'unlinked' }), conversations: () => [] }));
 const chatsHandlers = chatsBoundary(() => ({ overview: () => ({ linked: false, rows: [], requests: 0, contacts: [] }), rows: () => [], contacts: () => [],
   start: async () => null }), () => 0);
+const searchHandlers = searchBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), () => 0);
 
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
@@ -36,15 +39,17 @@ test('the native boundary module exports only its capability handler table, hold
   // no key material), the Linked devices pair (MSGR-12.9-DESKTOP, src/main/unlink-boundary.ts) and the idle-expiry view
   // (MSGR-12.10-DESKTOP, src/main/idle-boundary.ts) and the delivery status (MSGR-12.12-DESKTOP, src/main/delivery-boundary.ts)
   // and the synced conversation list (MSGR-12.7-DESKTOP, src/main/sync-boundary.ts) are never served by this key-adjacent
-  // seam, nor is the chat list (MSGR-13.2-DESKTOP, src/main/chats-boundary.ts); main.ts composes all nine tables.
+  // seam, nor is the chat list (MSGR-13.2-DESKTOP, src/main/chats-boundary.ts) or on-device search (MSGR-13.3-DESKTOP,
+  // src/main/search-boundary.ts); main.ts composes all ten tables.
   assert.deepEqual(Object.keys(boundaryModule.nativeBoundary), ['boundary.status']);
   assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
     && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
-    && !c.startsWith('sync.') && !c.startsWith('chats.')), ['boundary.status']);
+    && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
-test('the native, diagnostics, update, link, unlink, idle, delivery, sync and chats handler tables main.ts composes are disjoint and cover exactly the registry', () => {
-  const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers]
+test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats and search handler tables main.ts composes are disjoint and cover exactly the registry', () => {
+  const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
+    searchHandlers]
     .map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
@@ -53,7 +58,7 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync and ch
 });
 test('boundary.status answers through the production dispatcher with the exact reviewed schema', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
-  const response = await dispatchCapability({ ...boundaryModule.nativeBoundary, ...diagnosticsHandlers, ...updateHandlers, ...linkHandlers, ...unlinkHandlers, ...idleHandlers, ...deliveryHandlers, ...syncHandlers, ...chatsHandlers },
+  const response = await dispatchCapability({ ...boundaryModule.nativeBoundary, ...diagnosticsHandlers, ...updateHandlers, ...linkHandlers, ...unlinkHandlers, ...idleHandlers, ...deliveryHandlers, ...syncHandlers, ...chatsHandlers, ...searchHandlers },
     { senderUrl: entry, entrypoint: entry, channel: 'boundary.status', payload: {} });
   assert.deepEqual(response, { schemaVersion: 1, boundary: 'native-stub' });
   assert.deepEqual(Object.keys(response), Object.keys(capabilities['boundary.status'].response));

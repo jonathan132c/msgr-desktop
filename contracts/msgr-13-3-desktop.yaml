@@ -1,0 +1,29 @@
+# Blackboard contract record for MSGR-13.3-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/search-capability.test.mjs pins the
+# schema. Nothing here extends the closed msgr-linked-initial-state-v1 schema (MSGR-7.4-IOS), so there is no dependsOn entry.
+key: MSGR-13.3-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). All four are
+# read-only and answered in the main process over the encrypted store: none sends anything. search.run {text, chatRef}
+# (chatRef '' = every listed chat) returns a count; search.result {index} one result of that snapshot: chatRef, messageRef,
+# title, snippet, timeLabel. messages.open {chatRef, messageRef} derives a listed chat's transcript window and returns its
+# count and the asked-for message's index (focus, -1 if none); messages.list {index} one row: messageRef, text, timeLabel,
+# outgoing. Refs are opaque 32-hex digests; no aci, number, hash, conversation id, message id or key is returned.
+exposedSurface:
+  capabilities:
+    - search.run
+    - search.result
+    - messages.open
+    - messages.list
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  history: 'encrypted device store (per-record namespace inbox, ids search-history-<n>-<s>): exactly {format: msgr-message-history/1, conversationId, messages: [{id, at, outgoing, text, expiresAt} | {id}]}, at most 256 slots per segment; a tombstone {id} marks a deleted or pruned message and that id is never stored again. Written only through search.ts recordMessageHistory() / deleteMessage() / pruneExpired(). Named gap: no production caller of recordMessageHistory() until desktop decrypts messages (MSGR-12.11)'
+  index: 'encrypted device store (per-record namespace inbox, ids search-index-<shard>, 256 shards keyed by a token''s first two code points): exactly {format: msgr-search-index/1, postings: [[token, locators]]}; locators are <at, 11-digit base36>.<conversation>.<segment>.<slot>'
+  manifest: 'encrypted device store (namespace inbox, id search-manifest): exactly {format: msgr-search-manifest/1, conversations: [{id, segments}]}, append-only'
+  offSchemaRecord: 'fails closed: no results, no transcript, no write; never overwritten'
+  expiry: 'a message whose expiresAt is not after now is excluded from every query and transcript at once; pruneExpired() (main.ts, every minute) then tombstones it and removes its postings. An explicit delete does the same immediately'
+  noNetwork: 'search.ts is composed from {store, linked, now} ports only: no query, term or result leaves the device'
+  benchmark: 'npm run bench:search: fixed-seed 100,000 messages through the production writer and query path; the retained test/fixtures/search/retained/bench-<platform>-<arch>.json records device, build, dataset, timings and the proposed (unmeasured) 500 ms target with met'

@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-13.2-DESKTOP",
+  "ticket": "MSGR-13.3-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "1f5878b2fb0b9b214e14d6ee04fb960db2abf621ca2fe0a885fd2498e2046b2e",
-  "startedAt": "2026-11-01T00:50:26.750Z",
+  "sourceDigest": "cb0e529999b86ef31568686ac822077634b1bb5e778bffad3b89cf855ad8056d",
+  "startedAt": "2026-11-01T03:44:32.839Z",
   "result": "pass",
   "checks": [
     {
@@ -301,6 +301,51 @@
       "observed": {
         "badges": 3,
         "rows": 7
+      }
+    },
+    {
+      "name": "1280: the chat-list search field is the 44 px, 14 px-radius field inside the list, above the rows",
+      "pass": true,
+      "observed": {
+        "row": {
+          "x": 92,
+          "y": 76,
+          "w": 279,
+          "h": 44,
+          "right": 371,
+          "bottom": 120,
+          "shown": true
+        },
+        "input": {
+          "x": 132,
+          "y": 89,
+          "w": 160,
+          "h": 18,
+          "right": 292,
+          "bottom": 107,
+          "shown": true
+        },
+        "rows": {
+          "x": 84,
+          "y": 278,
+          "w": 295,
+          "h": 460,
+          "right": 379,
+          "bottom": 738,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 320,
+          "h": 800,
+          "right": 392,
+          "bottom": 800,
+          "shown": true
+        },
+        "radius": "14px",
+        "type": "search",
+        "placeholder": "Search on this device"
       }
     },
     {
@@ -1938,6 +1983,47 @@
           }
         }
       ]
+    },
+    "searchField": {
+      "row": {
+        "x": 92,
+        "y": 76,
+        "w": 279,
+        "h": 44,
+        "right": 371,
+        "bottom": 120,
+        "shown": true
+      },
+      "input": {
+        "x": 132,
+        "y": 89,
+        "w": 160,
+        "h": 18,
+        "right": 292,
+        "bottom": 107,
+        "shown": true
+      },
+      "rows": {
+        "x": 84,
+        "y": 278,
+        "w": 295,
+        "h": 460,
+        "right": 379,
+        "bottom": 738,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 320,
+        "h": 800,
+        "right": 392,
+        "bottom": 800,
+        "shown": true
+      },
+      "radius": "14px",
+      "type": "search",
+      "placeholder": "Search on this device"
     },
     "1280-collapsed": {
       "rail": {

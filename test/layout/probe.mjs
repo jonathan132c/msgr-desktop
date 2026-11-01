@@ -106,6 +106,14 @@ async function probe(win) {
     rowBoxes.rows.length === fixtureRows.length && badges === 3 && rowBoxes.rows.every((r) => r.box.h >= 64 && r.box.x >= rowBoxes.list.x
       && r.box.right <= rowBoxes.list.right
       && Object.values(r.parts).every((p) => !p.shown || inside(p, r.box))), { badges, rows: rowBoxes.rows.length });
+  // MSGR-13.3-DESKTOP: the design's 44 px "Search on this device" field (radius 14 px on the surface), above the rows.
+  const field = await run(`(() => { const L = window.__layout, row = L.q('.list-search'), input = document.getElementById('search-field'), cs = getComputedStyle(row);
+    return { row: L.box(row), input: L.box(input), rows: L.box(document.getElementById('chat-rows')), list: L.box(L.q('[data-region="list"]')),
+      radius: cs.borderTopLeftRadius, type: input.type, placeholder: input.placeholder }; })()`, 'search field scan');
+  report.measurements.searchField = field;
+  check('1280: the chat-list search field is the 44 px, 14 px-radius field inside the list, above the rows', field.row.shown && field.row.h === 44
+    && field.radius === '14px' && field.input.shown && field.row.x >= field.list.x && field.row.right <= field.list.right && field.row.bottom <= field.rows.y
+    && field.type === 'search' && field.placeholder === 'Search on this device', field);
   await click('#details-toggle', 'details toggle (collapse)');
   await until("document.getElementById('workspace').dataset.details === 'closed'", 'details collapsed');
   const collapsed = await regions('1280 collapsed'); report.measurements['1280-collapsed'] = collapsed;

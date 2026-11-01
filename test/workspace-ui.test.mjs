@@ -173,14 +173,15 @@ test('the conversation header exposes avatar, name, verified state, timer, call,
   const order = ['data-region="conversation-header"', 'data-region="pinned"', 'data-region="transcript"', 'data-region="composer"'].map((s) => html.indexOf(s));
   assert.deepEqual([...order].sort((a, b) => a - b), order); assert.ok(order[0] > 0);
 });
-test('search and compose are not built yet: they render as disabled placeholders, never as a typed input', async () => {
+test('compose is not built yet: it renders as a disabled placeholder; the only text inputs are the picker filter and the two search fields', async () => {
   const html = await read('src/renderer/index.html');
-  assert.match(html, /role="searchbox" aria-disabled="true" aria-label="Search on this device">Search on this device</);
   assert.match(html, /id="composer-field" class="composer-field" role="textbox" aria-disabled="true"/);
-  // MSGR-13.2-DESKTOP deliberately adds ONE text input: the New message picker's local contact filter (chats.js; it
-  // filters already-synced contacts in the renderer and is never sent). Search on this device and the composer stay
-  // disabled placeholders.
+  // MSGR-13.2-DESKTOP adds the New message picker's local contact filter (chats.js; never sent); MSGR-13.3-DESKTOP the
+  // on-device search fields (search.js; answered in the main process over the encrypted store, never sent). The composer
+  // stays a disabled placeholder.
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">',
+    '<input id="search-field" class="list-search-field" type="search" placeholder="Search on this device" aria-label="Search on this device" autocomplete="off" spellcheck="false" aria-controls="search-results">',
+    '<input id="chat-search-field" class="chat-search-field" type="search" placeholder="Search in this chat" aria-label="Search in this chat" autocomplete="off" spellcheck="false">',
     '<input type="checkbox" id="diagnostics-opt-in" disabled>']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {

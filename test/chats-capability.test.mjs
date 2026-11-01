@@ -17,7 +17,9 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const ui = (f, options) => loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), options);
 
 test('the registry gains exactly chats.status, chats.list, chats.contact and chats.start: typed, no aci, hash, number or key field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start']);
+  const keys = Object.keys(capabilities), at = keys.indexOf('chats.status');
+  assert.deepEqual(keys.slice(at, at + 4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start']);
+  assert.deepEqual(keys.slice(at + 4), ['search.run', 'search.result', 'messages.open', 'messages.list'], 'only MSGR-13.3-DESKTOP search follows them');
   assert.deepEqual(capabilities['chats.status'], { request: {}, response: { schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number',
     contacts: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['chats.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string',
@@ -29,7 +31,7 @@ test('the registry gains exactly chats.status, chats.list, chats.contact and cha
       assert.doesNotMatch(field, /aci|hash|number|phone|profile|uuid|guid|query|search|key/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'sync\.conversation', 'chats\.status', 'chats\.list', 'chats\.contact', 'chats\.start'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'sync\.conversation', 'chats\.status', 'chats\.list', 'chats\.contact', 'chats\.start',\n/);
 });
 
 test('AC1 production UI: the rows show pinned first then newest, with the Pinned label, unread and @ badges, the draft preview and Note to Self', async () => {

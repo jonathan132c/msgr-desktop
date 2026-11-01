@@ -1,0 +1,196 @@
+'use strict';
+// On-device search (MSGR-13.3-DESKTOP). A classic deferred script wrapped so it adds no global. Its only authority is the
+// frozen window.msgr.invoke bridge over search.run, search.result, messages.open and messages.list: the query is answered
+// by the main process over the encrypted store (no network exists on that path, and the renderer CSP has connect-src
+// 'none'), and every chat and message is named by an opaque ref. As the design of record (Desktop.dc.html):
+//   - "Search on this device" (#search-field, the chat list's 44 px field with the Ctrl K hint): typing (debounced) runs
+//     search.run over every listed chat and shows the newest-first results (#search-results, chat-row vocabulary: avatar,
+//     name + time, a one-line snippet) in place of the rows (#chat-list[data-searching]); ArrowUp/ArrowDown/Home/End move
+//     the active result, Enter or a click opens it; Escape (or emptying the field) restores the list. Ctrl/Cmd+K focuses
+//     the field from anywhere in the workspace (the rest of the shortcut table is MSGR-13.9-DESKTOP).
+//   - "Search in chat" (#conversation-search, the header's 44 px button) opens #chat-search over the open chat only:
+//     typing runs search.run scoped to that chat's ref and jumps to the newest match; Enter / Next go to older matches,
+//     Shift+Enter / Previous to newer ones, "n of m" counts them; Escape or Close closes it and returns focus.
+//   - Opening a result selects its chat through ui.js (a click on the chat row with that ref, which chats.js keeps by ref),
+//     then loads that chat's transcript around the message (messages.open + messages.list) into #transcript, scrolls the
+//     found message into view and marks it data-highlighted (#transcript data-target = its ref). Selecting a chat any other
+//     way loads its newest messages. Text is written with textContent only.
+// Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
+// data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable).
+(() => {
+  const by = (id) => document.getElementById(id);
+  const list = by('chat-list'), field = by('search-field'), results = by('search-results'), note = by('search-note'), rows = by('chat-rows');
+  const transcript = by('transcript'), toggle = by('conversation-search'), bar = by('chat-search'), inField = by('chat-search-field');
+  const count = by('chat-search-count'), prev = by('chat-search-prev'), next = by('chat-search-next'), dismiss = by('chat-search-close');
+  const bridge = window.msgr;
+  // Without the bridge (or the markup) there is nothing to search: the page is left exactly as it is.
+  if (!bridge || !list || !field || !results || !note || !rows || !transcript || !toggle || !bar || !inField || !count || !prev || !next || !dismiss) return;
+  const debounceMs = 150;
+  const clamp = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
+  const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+  const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const rowFor = (ref) => Array.from(rows.children).find((r) => r.dataset.ref === ref) ?? null;
+  const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
+
+  /** One search: a count, then every result of that snapshot in one parallel batch; null when any answer failed. */
+  const run = async (text, chatRef) => {
+    const s = await bridge.invoke('search.run', { text, chatRef }).catch(() => null);
+    if (s === null) return null;
+    const answers = await Promise.all(Array.from({ length: clamp(s.count, 100) }, (_, index) => bridge.invoke('search.result', { index }).catch(() => null)));
+    return answers.every((r) => r && r.found === true && typeof r.chatRef === 'string' && typeof r.messageRef === 'string') ? answers : null;
+  };
+
+  // The transcript a chat or a result opens.
+  let loads = 0, picking = false;
+  const bubble = (m) => {
+    const text = el('span', '', str(m.text)), meta = el('span', 'msg-meta', str(m.timeLabel));
+    let node;
+    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(text, meta); } else {
+      node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(text, meta); node.append(b);
+    }
+    node.dataset.messageRef = str(m.messageRef);
+    return node;
+  };
+  const show = async (chatRef, messageRef) => {
+    const mine = ++loads;
+    const o = await bridge.invoke('messages.open', { chatRef, messageRef }).catch(() => null);
+    const answers = o && o.found === true ? await Promise.all(Array.from({ length: clamp(o.count, 200) },
+      (_, index) => bridge.invoke('messages.list', { index }).catch(() => null))) : [];
+    if (mine !== loads) return;
+    delete transcript.dataset.target;
+    if (o === null || answers.some((m) => !m || m.found !== true)) { transcript.replaceChildren(); transcript.dataset.state = 'unavailable'; return; }
+    transcript.replaceChildren(...answers.map(bubble));
+    const target = messageRef !== '' && Number.isInteger(o.focus) && o.focus >= 0 ? transcript.children[o.focus] ?? null : null;
+    if (target !== null) {
+      target.dataset.highlighted = 'true';
+      target.scrollIntoView({ block: 'center' });
+      transcript.dataset.target = target.dataset.messageRef;
+    }
+    transcript.dataset.state = target !== null ? 'navigated' : answers.length ? 'loaded' : 'empty';
+  };
+  /** Selects the result's chat through ui.js (its row's click), then opens the transcript at the message. */
+  const open = async (r) => {
+    const row = rowFor(r.chatRef);
+    if (row === null) return false;
+    if (!bar.hidden && bar.dataset.chatRef !== r.chatRef) closeBar(false);
+    if (row.getAttribute('aria-selected') !== 'true') { picking = true; try { row.click(); } finally { picking = false; } }
+    await show(r.chatRef, r.messageRef);
+    return true;
+  };
+  // Any other selection (a click on a row) loads that chat's newest messages and closes an in-chat search of another chat.
+  rows.addEventListener('click', (event) => {
+    const row = event.target.closest('[role="option"]');
+    if (row === null || row.parentNode !== rows || picking) return;
+    if (!bar.hidden && bar.dataset.chatRef !== row.dataset.ref) closeBar(false);
+    void show(str(row.dataset.ref), '');
+  });
+
+  // Search on this device.
+  let queries = 0, timer = null, shown = [], active = -1;
+  const say = (text) => { note.hidden = text === ''; write(note, text); };
+  const activate = (i) => {
+    active = shown.length === 0 ? -1 : Math.max(0, Math.min(shown.length - 1, i));
+    shown.forEach((s, n) => s.node.setAttribute('aria-selected', String(n === active)));
+    field.setAttribute('aria-activedescendant', active >= 0 ? shown[active].node.id : '');
+  };
+  const resultRow = (r, n) => {
+    const node = el('button', 'chat-row search-result'); node.type = 'button'; node.id = `search-result-${n}`; node.tabIndex = -1;
+    node.setAttribute('role', 'option'); node.setAttribute('aria-selected', 'false');
+    // The avatar is the listed chat's own (same initials and tint as its row).
+    const source = rowFor(r.chatRef)?.children[0], avatar = el('span', source ? source.className : 'avatar', source ? source.textContent : '');
+    avatar.setAttribute('aria-hidden', 'true');
+    const text = el('span', 'chat-row-text'), top = el('span', 'chat-row-top'), title = str(r.title) || 'Unknown';
+    top.append(el('span', 'chat-row-name', title), el('span', 'chat-row-time', str(r.timeLabel)));
+    text.append(top, el('span', 'chat-row-preview', str(r.snippet))); node.append(avatar, text);
+    node.setAttribute('aria-label', [title, str(r.timeLabel), str(r.snippet)].filter((s) => s !== '').join(', '));
+    node.dataset.chatRef = r.chatRef; node.dataset.messageRef = r.messageRef;
+    return { node, result: r };
+  };
+  const clear = (signal) => {
+    queries++; if (timer !== null) { clearTimeout(timer); timer = null; }
+    delete list.dataset.searching; results.hidden = true; results.replaceChildren(); shown = []; active = -1;
+    field.setAttribute('aria-activedescendant', ''); say('');
+    if (signal) results.dataset.state = 'cleared';
+  };
+  const search = async () => {
+    const text = String(field.value).trim(), mine = ++queries;
+    if (text === '') { clear(true); return; }
+    list.dataset.searching = 'true';
+    const found = await run(text, '');
+    if (mine !== queries) return;
+    results.hidden = false;
+    if (found === null) { results.replaceChildren(); shown = []; activate(-1); say('Search is unavailable right now.'); results.dataset.state = 'unavailable'; return; }
+    shown = found.map(resultRow);
+    results.replaceChildren(...shown.map((s) => s.node)); activate(0);
+    say(shown.length === 0 ? 'No results on this device' : '');
+    results.dataset.state = shown.length === 0 ? 'empty' : 'results';
+  };
+  const pick = async (s) => {
+    if (s === undefined) return;
+    if (!(await open(s.result))) say('That chat is no longer listed.');
+  };
+  field.addEventListener('input', () => { if (timer !== null) clearTimeout(timer); timer = setTimeout(() => { timer = null; void search(); }, debounceMs); });
+  field.addEventListener('keydown', (event) => {
+    const moves = { ArrowDown: active + 1, ArrowUp: active - 1, Home: 0, End: shown.length - 1 };
+    if (shown.length > 0 && Object.hasOwn(moves, event.key)) { event.preventDefault(); activate(moves[event.key]); return; }
+    if (event.key === 'Enter') { event.preventDefault(); void pick(shown[active]); return; }
+    if (event.key === 'Escape') { event.preventDefault(); field.value = ''; clear(true); field.focus(); }
+  });
+  results.addEventListener('click', (event) => {
+    const node = event.target.closest('[role="option"]');
+    const s = shown.find((x) => x.node === node);
+    if (s !== undefined) { activate(shown.indexOf(s)); void pick(s); }
+  });
+  results.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); field.value = ''; clear(true); field.focus(); } });
+  document.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'k') return;
+    if (document.body.dataset.view !== 'workspace') return;
+    event.preventDefault(); field.focus();
+  });
+
+  // Search in chat.
+  let inQueries = 0, inTimer = null, matches = [], current = -1;
+  const step = (state) => { bar.dataset.state = state; };
+  const paintCount = () => {
+    write(count, matches.length === 0 ? (String(inField.value).trim() === '' ? '' : 'No results') : `${current + 1} of ${matches.length}`);
+    prev.disabled = matches.length < 2; next.disabled = matches.length < 2;
+  };
+  const go = async (i) => {
+    if (matches.length === 0) return;
+    current = (i + matches.length) % matches.length; paintCount();
+    await open(matches[current]);
+    step('moved');
+  };
+  const inSearch = async () => {
+    const text = String(inField.value).trim(), ref = bar.dataset.chatRef ?? '', mine = ++inQueries;
+    if (text === '' || ref === '') { matches = []; current = -1; paintCount(); step('cleared'); return; }
+    const found = await run(text, ref);
+    if (mine !== inQueries) return;
+    if (found === null) { matches = []; current = -1; paintCount(); write(count, 'Unavailable'); step('unavailable'); return; }
+    matches = found; current = matches.length ? 0 : -1; paintCount();
+    if (matches.length) await open(matches[0]);
+    step(matches.length ? 'results' : 'empty');
+  };
+  function closeBar(restore) {
+    inQueries++; if (inTimer !== null) { clearTimeout(inTimer); inTimer = null; }
+    bar.hidden = true; toggle.setAttribute('aria-expanded', 'false'); inField.value = ''; matches = []; current = -1; paintCount();
+    if (restore) toggle.focus();
+    step('closed');
+  }
+  toggle.disabled = false;
+  toggle.addEventListener('click', () => {
+    if (!bar.hidden) { closeBar(true); return; }
+    const ref = selectedRef();
+    if (ref === '') return;
+    bar.dataset.chatRef = ref; bar.hidden = false; toggle.setAttribute('aria-expanded', 'true'); inField.focus(); step('open');
+  });
+  inField.addEventListener('input', () => { if (inTimer !== null) clearTimeout(inTimer); inTimer = setTimeout(() => { inTimer = null; void inSearch(); }, debounceMs); });
+  inField.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); void go(current + (event.shiftKey ? -1 : 1)); }
+  });
+  bar.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); closeBar(true); } });
+  next.addEventListener('click', () => { void go(current + 1); });
+  prev.addEventListener('click', () => { void go(current - 1); });
+  dismiss.addEventListener('click', () => closeBar(true));
+})();

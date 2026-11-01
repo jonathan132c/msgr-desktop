@@ -26,6 +26,8 @@ import { maintainPrekeys, schedulePrekeys } from './prekeys.js';
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
+import { createMessageSearch, pruneIntervalMs } from './search.js';
+import { searchBoundary } from './search-boundary.js';
 import { createInitialSync, type InitialSync } from './sync.js';
 import { syncBoundary } from './sync-boundary.js';
 import { bundleResponseLimit, httpsKeyBundle, syncSessions } from './sync-ports.js';
@@ -142,6 +144,10 @@ let initialSync = composeSync();
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
 const chats = createChats({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   drafts: () => mailbox.drafts(), now: Date.now });
+// On-device search (MSGR-13.3-DESKTOP): main-process only, over the same store's sealed history and index records. It is
+// given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
+// messages are excluded the moment their timer passes and pruned (text + postings) by an unref'd per-minute sweep.
+const search = createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
@@ -224,7 +230,8 @@ void app.whenReady().then(async () => {
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
-    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now) }));
+    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
+    ...searchBoundary(() => search, () => chats, Date.now) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
@@ -236,6 +243,8 @@ void app.whenReady().then(async () => {
     void composeLink().then(() => idle.check()).then(() => unlink.start(), () => unlink.start());
     idleTimer = setInterval(() => { void idle.check(); }, checkIntervalMs);
     idleTimer.unref();
+    pruneTimer = setInterval(() => { if (openStore) search.pruneExpired().catch(() => undefined); }, pruneIntervalMs);
+    pruneTimer.unref();
   } else link = staticLinkFlow('failed', 'store');
   openWindow();
   updater.start();
@@ -243,5 +252,5 @@ void app.whenReady().then(async () => {
 });
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); void prekeys.stop(); initialSync.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+let idleTimer: ReturnType<typeof setInterval> | null = null, pruneTimer: ReturnType<typeof setInterval> | null = null;
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

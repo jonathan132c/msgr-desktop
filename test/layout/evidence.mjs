@@ -6,8 +6,9 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-// MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js.
-export const ticket = 'MSGR-13.2-DESKTOP';
+// MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
+// MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight.
+export const ticket = 'MSGR-13.3-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -19,8 +20,8 @@ export const contentHeight = 800;
 export const tolerance = Object.freeze({ rail: 1, column: 16, edge: 2 });
 
 export const layoutSources = Object.freeze(['src/main/security.ts', 'src/renderer/index.html', 'src/renderer/tokens.css', 'src/renderer/shell.css',
-  'src/renderer/link.css', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/sync.js', 'src/renderer/chats.js', 'test/layout/evidence.mjs',
-  'test/layout/probe.mjs']);
+  'src/renderer/link.css', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/sync.js', 'src/renderer/chats.js', 'src/renderer/search.js',
+  'test/layout/evidence.mjs', 'test/layout/probe.mjs']);
 
 export async function layoutDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -63,6 +64,7 @@ export const requiredChecks = Object.freeze([
   '1280: the conversation takes the remaining width',
   '1280: the four regions are disjoint columns in order',
   '1280: every chat row keeps its 64 px height and its badges, time and preview inside the row and the list',
+  '1280: the chat-list search field is the 44 px, 14 px-radius field inside the list, above the rows',
   '1280: the details toggle collapses the details and returns their width to the conversation',
   '1280: the details toggle restores the details column',
   '1280: the chat header exposes avatar, name, verified state, timer, call and search',

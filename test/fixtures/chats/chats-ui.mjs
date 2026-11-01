@@ -7,14 +7,17 @@
 // matchMedia and a MutationObserver over `hidden`). The bridge is `answer` (the test routes it through the production
 // dispatcher). Signals, bounded and named: #chat-rows data-state is written once per poll answer and #picker
 // data-state once per picker step (plus until(), woken by every signal, timer and bridge call); timers run only on tick().
+// MSGR-13.3-DESKTOP: with `search: true` the production search script (src/renderer/search.js) runs in the same context
+// over the index.html search field, results list, in-chat bar and transcript; scrollIntoView() is recorded (`scrolls`), and
+// #search-results / #chat-search / #transcript data-state writes are signals too (fixtures/search/search-ui.mjs reads them).
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { within } from '../unlink/harness.mjs';
 
-export async function loadChatsUi(answer, { wide = true, stacked = false } = {}) {
+export async function loadChatsUi(answer, { wide = true, stacked = false, search = false } = {}) {
   const read = (file) => readFile(new URL(`../../../src/renderer/${file}`, import.meta.url), 'utf8');
-  const [uiSource, chatsSource] = await Promise.all([read('ui.js'), read('chats.js')]);
-  const byId = new Map(), observers = [], signals = { rows: [], picker: [] }, waiters = new Set();
+  const [uiSource, chatsSource, searchSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '']);
+  const byId = new Map(), observers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [] }, waiters = new Set(), scrolls = [];
   let focused = null;
   const notify = () => { for (const w of [...waiters]) w(); };
   const element = (tag, id = null) => {
@@ -37,7 +40,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
       get nextSibling() { const s = this.parentNode?.children; return s ? s[s.indexOf(this) + 1] ?? null : null; },
       closest(selector) { if (selector !== '[role="option"]') throw new Error(`unsupported selector ${selector}`);
         for (let e = this; e; e = e.parentNode) if (e.attrs?.role === 'option') return e; return null; },
-      focus() { focused = this; },
+      focus() { focused = this; }, scrollIntoView(options) { scrolls.push({ node: this, options }); notify(); },
       dispatch(type, init = {}) { const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
         for (let e = this; e; e = e.parentNode) for (const fn of e.listeners[type] ?? []) fn(event); return event; },
       click() { if (!this.disabled) this.dispatch('click'); } };
@@ -48,7 +51,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
   const tree = (parent, ...kids) => { parent.append(...kids); return parent; };
   const ids = (...list) => list.map((id) => element('div', id));
 
-  const html = element('html'), body = element('body'); body.dataset.view = 'link'; tree(html, body);
+  const root = element('#document'), html = element('html'), body = element('body'); body.dataset.view = 'link'; tree(root, html); tree(html, body);
   const rail = tree(element('nav', 'rail'), ...ids('rail-chats', 'rail-calls', 'rail-stories', 'rail-theme', 'rail-settings'));
   const workspace = element('div', 'workspace'); workspace.dataset.pane = 'list'; workspace.dataset.details = 'open';
   const compose = element('button', 'new-message'); compose.disabled = true; compose.setAttribute('aria-expanded', 'false');
@@ -56,11 +59,18 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
     element('p', 'picker-empty'), element('p', 'picker-note'));
   picker._hidden = true; byId.get('picker-empty')._hidden = true; byId.get('picker-note')._hidden = true;
   const requests = element('div', 'chat-requests'); requests._hidden = true;
-  const list = tree(element('aside'), tree(element('div'), compose), picker, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, element('div', 'chat-rows'),
-    ...ids('ws-delivery-slot', 'ws-footer-slot'));
+  // index.html's search field + results (MSGR-13.3-DESKTOP), between the picker and the rows.
+  const searchField = element('input', 'search-field'), results = element('div', 'search-results'), searchNote = element('p', 'search-note');
+  results._hidden = true; searchNote._hidden = true;
+  const list = tree(element('aside', 'chat-list'), tree(element('div'), compose), picker, tree(element('label'), searchField), results, searchNote,
+    ...ids('ws-banner-slot', 'ws-sync-slot'), requests, element('div', 'chat-rows'), ...ids('ws-delivery-slot', 'ws-footer-slot'));
+  const toggleSearch = element('button', 'conversation-search'); toggleSearch.disabled = true; toggleSearch.setAttribute('aria-expanded', 'false');
+  const chatSearch = tree(element('div', 'chat-search'), element('input', 'chat-search-field'), element('span', 'chat-search-count'),
+    element('button', 'chat-search-prev'), element('button', 'chat-search-next'), element('button', 'chat-search-close'));
+  chatSearch._hidden = true;
   const conversation = tree(element('section'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
-    'conversation-timer-line', 'conversation-timer', 'conversation-call', 'details-toggle', 'conversation-pinned', 'conversation-pinned-text',
-    'conversation-pinned-count', 'composer-field'));
+    'conversation-timer-line', 'conversation-timer', 'conversation-call'), toggleSearch, ...ids('details-toggle'), chatSearch, ...ids('conversation-pinned',
+    'conversation-pinned-text', 'conversation-pinned-count', 'transcript', 'composer-field'));
   for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned']) byId.get(id)._hidden = true;
   tree(workspace, list, conversation, tree(element('aside', 'details'), ...ids('details-title', 'details-close')));
   const page = tree(element('main'), ...ids('link-layout', 'sync'));
@@ -82,6 +92,17 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
   const watch = (node, log, show) => { const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = v;
     if (k === 'state') { log.push(show()); notify(); } return true; } }); };
   watch(rowsNode, signals.rows, showRows); watch(picker, signals.picker, showPicker);
+  const transcriptNode = byId.get('transcript');
+  const showResults = () => ({ state: results.dataset.state, open: !results.hidden, searching: list.dataset.searching === 'true',
+    rows: results.children.map((r) => ({ title: r.children[1].children[0].children[0].textContent, time: r.children[1].children[0].children[1].textContent,
+      snippet: r.children[1].children[1].textContent, chatRef: r.dataset.chatRef, messageRef: r.dataset.messageRef, active: r.getAttribute('aria-selected') === 'true' })),
+    note: searchNote.hidden ? null : searchNote.textContent });
+  const showTranscript = () => ({ state: transcriptNode.dataset.state, target: transcriptNode.dataset.target ?? null,
+    messages: transcriptNode.children.map((m) => ({ ref: m.dataset.messageRef, own: m.className === 'msg-own', highlighted: m.dataset.highlighted === 'true',
+      text: (m.className === 'msg-own' ? m : m.children[0]).children[0].textContent })) });
+  const showChatSearch = () => ({ state: chatSearch.dataset.state, open: !chatSearch.hidden, count: byId.get('chat-search-count').textContent,
+    expanded: toggleSearch.getAttribute('aria-expanded') });
+  watch(results, signals.search, showResults); watch(transcriptNode, signals.transcript, showTranscript); watch(chatSearch, signals.chatSearch, showChatSearch);
 
   const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false };
   const window = { matchMedia: (q) => ({ get matches() { return media[q] ?? false; }, addEventListener() {} }) };
@@ -90,11 +111,13 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
   const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); notify(); return answer(channel, structuredClone(payload)); };
   window.msgr = Object.freeze({ invoke });
   const timers = []; let armedTotal = 0;
-  const setTimeout = (fn, ms) => { timers.push({ fn, ms }); armedTotal++; notify(); return armedTotal; };
+  const setTimeout = (fn, ms) => { armedTotal++; timers.push({ fn, ms, id: armedTotal }); notify(); return armedTotal; };
+  const clearTimeout = (id) => { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); };
   const document = { body, documentElement: html, getElementById: (id) => byId.get(id) ?? null, createElement: (tag) => element(tag),
-    createComment: (text) => element('#comment') };
-  const context = vm.createContext({ window, document, MutationObserver, setTimeout });
+    createComment: (text) => element('#comment'), addEventListener: (type, fn) => root.addEventListener(type, fn) };
+  const context = vm.createContext({ window, document, MutationObserver, setTimeout, clearTimeout });
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
+  if (search) vm.runInContext(searchSource, context);
 
   const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
   /** The n-th list render (1-based) / picker step. */
@@ -107,5 +130,5 @@ export async function loadChatsUi(answer, { wide = true, stacked = false } = {})
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
-    showRows, showPicker, focused: () => focused };
+    showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch };
 }

@@ -1,0 +1,72 @@
+import type { Chats } from './chats.js';
+import { timeLabel } from './chats-boundary.js';
+import { maxQueryLength, maxResults, maxTranscript, type MessageSearch, type SearchHit } from './search.js';
+import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
+
+/**
+ * The on-device search capabilities (MSGR-13.3-DESKTOP), reached only through dispatchCapability(). The query is answered
+ * in THIS process by search.ts over the encrypted store; no channel here sends anything. They return no aci, number, hash,
+ * conversation id, message id or key: a chat and a message are opaque 32-hex refs (chats.ts chatRef, search.ts
+ * messageRef), and what the renderer shows is the chat's title, a one-line snippet of the message, a time label and
+ * whether the message is outgoing.
+ *   - search.run {text, chatRef}: runs the query over every listed chat (chatRef '') or one listed chat, and keeps the
+ *     newest-first results as the snapshot search.result indexes into; returns how many. Only chats the chat list shows
+ *     (chats.ts rows) are searched, so every result navigates to a row that exists. Over-long text or a non-ref chatRef
+ *     is refused.
+ *   - search.result {index}: one result of the latest search.run snapshot, found: false outside it;
+ *   - messages.open {chatRef, messageRef}: derives a listed chat's transcript (oldest first, the window around messageRef
+ *     when given, else the newest) as the snapshot messages.list indexes into; `focus` is the asked-for message's index
+ *     there (-1 when none was asked for or it no longer exists, e.g. deleted or disappeared);
+ *   - messages.list {index}: one transcript row of that snapshot, found: false outside it.
+ * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
+ */
+export const maxSnippet = 120;
+type ResultView = CapabilityContract['search.result']['response'];
+type MessageView = CapabilityContract['messages.list']['response'];
+const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
+const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false });
+const isRef = (v: string) => /^[0-9a-f]{32}$/.test(v);
+const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
+const refused = () => new Error('search refused');
+
+/** The message on one line, whitespace collapsed; a long one is cut to maxSnippet around the first query term it contains. */
+export function snippet(text: string, query: string): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (line.length <= maxSnippet) return line;
+  const lower = line.toLowerCase();
+  const first = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t !== '').map((t) => lower.indexOf(t)).filter((i) => i >= 0).sort((a, b) => a - b)[0] ?? 0;
+  const start = Math.max(0, Math.min(first - 30, line.length - maxSnippet));
+  const lead = start > 0 ? '…' : '', room = maxSnippet - lead.length;
+  const body = line.slice(start, start + room);
+  return start + room < line.length ? `${lead}${body.slice(0, -1)}…` : `${lead}${body}`;
+}
+
+export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number)
+  : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
+  let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
+  const view = (hit: SearchHit, title: string, query: string, at: number): ResultView => ({ schemaVersion: 1, found: true, chatRef: hit.chatRef,
+    messageRef: hit.messageRef, title, snippet: snippet(hit.text, query), timeLabel: timeLabel(hit.at, at) });
+  return Object.freeze({
+    'search.run': ({ text, chatRef }: { text: string; chatRef: string }) => {
+      if (text.length > maxQueryLength || (chatRef !== '' && !isRef(chatRef))) throw refused();
+      const titles = new Map(chats().rows().map((r) => [r.ref, r.title])), at = now();
+      results = search().query(text, chatRef === '' ? {} : { chatRef }).flatMap((hit) => {
+        const title = titles.get(hit.chatRef);
+        return title === undefined ? [] : [view(hit, title, text, at)];
+      }).slice(0, maxResults);
+      return { schemaVersion: 1, count: results.length };
+    },
+    'search.result': ({ index }: { index: number }) => (inRange(index, maxResults) ? results[index] : undefined) ?? missingResult,
+    'messages.open': ({ chatRef, messageRef }: { chatRef: string; messageRef: string }) => {
+      if (!isRef(chatRef) || (messageRef !== '' && !isRef(messageRef))) throw refused();
+      transcript = [];
+      const listed = chats().rows().some((r) => r.ref === chatRef);
+      const t = listed ? search().transcript(chatRef, messageRef === '' ? null : messageRef) : null;
+      if (!t) return { schemaVersion: 1, found: false, count: 0, focus: -1 };
+      const at = now();
+      transcript = t.messages.map((m) => ({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing }));
+      return { schemaVersion: 1, found: true, count: transcript.length, focus: t.focus };
+    },
+    'messages.list': ({ index }: { index: number }) => (inRange(index, maxTranscript) ? transcript[index] : undefined) ?? missingMessage,
+  });
+}
