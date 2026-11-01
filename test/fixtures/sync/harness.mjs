@@ -106,12 +106,16 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   }
   const connect = () => session.attach({ send: (text) => { acks.push(text); return true; } });
   let sink = connect();
+  // Each settled() wait stays bounded and named; the bound has headroom for the full `npm test` run, where every suite's
+  // real libsignal + sealed-store work shares the host (there, drafts.test.mjs's first 1:1 send to a two-device peer outran a 5 s bound).
+  const settleMs = 20000;
   const settled = async (name = 'delivery + sync settled') => {
-    await within(session.settled(), name); await within(sync.settled(), name);
-    for (const s of hooks.settled) await within(s(), name);
-    if (accountSync) { await within(accountSync.settled(), name); await within(search.settled(), name); await within(chats.settled(), name); }
-    for (const s of hooks.settled) await within(s(), name);
-    await within(session.settled(), name);
+    const w = (p) => within(p, name, settleMs);
+    await w(session.settled()); await w(sync.settled());
+    for (const s of hooks.settled) await w(s());
+    if (accountSync) { await w(accountSync.settled()); await w(search.settled()); await w(chats.settled()); }
+    for (const s of hooks.settled) await w(s());
+    await w(session.settled());
   };
   const reads = new Map();
   /**

@@ -148,27 +148,40 @@ test('AC1 group send: this device\'s sender key reaches each member device 1:1 f
   } finally { await f.cleanup(); }
 });
 
-test('AC1 group send corrected by the server: a member the snapshot lacked (409) gets the hand-off and the batch; a re-registered device (410) is re-handed-off', async () => {
+test('AC1 group send corrected by the server: a synced member\'s device (409) gets the hand-off and the batch; an aci the synced group lacks never does; a re-registered device (410) is re-handed-off', async () => {
   const f = await messagesFixture();
   try {
-    const own = f.h.ctx.aci, T = f.h.clock.now;
+    const own = f.h.ctx.aci, T = f.h.clock.now, label = (m) => `${m.destinationAci === own ? 'own' : m.destinationAci === bob ? 'bob' : 'alice'}.${m.destinationDeviceId}`;
+    // The relay claims Alice (no member of the synced group) is in the roster, and Bob has a second device.
+    f.accounts.get(bob).push(peerDevice({ aci: bob, deviceId: 2, identity: f.device(bob).identity }));
     f.rosters.set(groupId, [own, bob, alice]);
     await f.call('messages.send', { ref: await f.ref(GROUP), text: 'hello all' });
     await f.settled('corrected group send');
-    assert.deepEqual(f.groupPuts().map((p) => [p.status, p.body.messages.map((m) => `${m.destinationAci === own ? 'own' : m.destinationAci === bob ? 'bob' : 'alice'}.${m.destinationDeviceId}`).sort()]),
-      [[409, ['bob.1', 'own.1']], [200, ['alice.1', 'alice.2', 'bob.1', 'own.1']]]);
-    const doc = canonical(textDoc(T, 'hello all', { expireTimerSeconds: 86400 }));
-    for (const d of [f.device(alice, 1), f.device(alice, 2), f.device(bob)]) assert.deepEqual((await f.groupReads(d)).texts, [doc], `${d.aci}.${d.deviceId} opens it once`);
+    const first = f.groupPuts();
+    assert.ok(first.length >= 2 && first.every((p) => p.status === 409), JSON.stringify(first.map((p) => p.status)));
+    assert.deepEqual(first.at(-1).body.messages.map(label).sort(), ['bob.1', 'bob.2', 'own.1'], 'the member device the 409 named was added');
+    // Alice is never handed this device's sender key, never fetched and never addressed: the relay cannot enrol a reader.
+    assert.deepEqual(f.puts(alice), []);
+    assert.equal(first.some((p) => p.body.messages.some((m) => m.destinationAci === alice)), false);
+    assert.equal(f.h.requests.some((r) => r.path.startsWith(`/v1/keys/${alice}/`)), false, 'no bundle fetched for a non-member');
+    // The server's roster agrees with the synced group again: the next send reaches every member device.
+    f.rosters.set(groupId, [own, bob]);
+    f.h.clock.now += 500;
+    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'hello all' });
+    await f.settled('agreed group send');
+    assert.deepEqual(f.groupPuts().slice(first.length).map((p) => [p.status, p.body.messages.map(label).sort()]), [[200, ['bob.1', 'bob.2', 'own.1']]]);
+    const later = canonical(textDoc(T + 500, 'hello all', { expireTimerSeconds: 86400 }));
+    for (const d of [f.device(bob, 1), f.device(bob, 2)]) assert.deepEqual((await f.groupReads(d)).texts, [later], `${d.aci}.${d.deviceId} opens it once`);
     // Bob re-registers device 1 (new registration id, new prekeys, same account identity): the batch is answered 410, his
     // session is re-installed from the new bundle, he is handed the sender key again, and the corrected batch reaches him.
-    const reborn = peerDevice({ aci: bob, deviceId: 1, identity: f.device(bob).identity, registrationId: 9001 });
+    const reborn = peerDevice({ aci: bob, deviceId: 1, identity: f.device(bob).identity, registrationId: 9001 }), done = f.groupPuts().length;
     f.accounts.get(bob)[0] = reborn;
     f.h.clock.now += 1000;
     await f.call('messages.send', { ref: await f.ref(GROUP), text: 'after reinstall' });
     await f.settled('stale group send');
-    assert.deepEqual(f.groupPuts().slice(2).map((p) => p.status), [410, 200]);
+    assert.deepEqual(f.groupPuts().slice(done).map((p) => p.status), [410, 200]);
     const after = await f.groupReads(reborn);
-    assert.deepEqual([after.handoffs, after.texts], [['prekey'], [canonical(textDoc(T + 1000, 'after reinstall', { expireTimerSeconds: 86400 }))]]);
+    assert.deepEqual([after.handoffs, after.texts], [['prekey'], [canonical(textDoc(T + 1500, 'after reinstall', { expireTimerSeconds: 86400 }))]]);
   } finally { await f.cleanup(); }
 });
 
@@ -211,6 +224,59 @@ test('AC1 persists encrypted and the relay holds no plaintext or key: byte scans
     // Bundles fetched carry public halves only (msgr-server's shape: no private field exists in it).
     assert.ok(f.h.requests.filter((r) => r.method === 'GET').every((r) => r.body === null));
   } finally { await rm(control, { recursive: true, force: true }); await f.cleanup(); }
+});
+
+test('AC1 a group envelope opens only under the group it is tagged with: a member\'s ciphertext for another group, re-tagged by the relay, is refused', async () => {
+  const f = await messagesFixture();
+  try {
+    const b = f.device(bob), T = f.h.clock.now, other = '55555555-5555-4555-8555-555555555555';
+    await f.pairWith(b);
+    // Bob's sender key for ANOTHER group he shares with this computer is held (stored through the production peer layer).
+    assert.equal(await f.peerLayer().distribution(bob, 1, other, (await b.distribution(other)).distributionMessage), true);
+    const content = await b.groupSeal(other, textDoc(T, 'retagged words'));
+    await f.deliver([messageFrame({ type: 'ciphertext', sourceAci: bob, sourceDeviceId: 1, timestamp: T, content, groupId })]);
+    assert.deepEqual((await f.transcript(GROUP)).map((r) => r.text), [], 'nothing recorded under the relay\'s tag');
+    assert.equal(f.messages.refusals().decrypt, 1);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a sender-key hand-off is stored only for a synced, unblocked group the sender is an active member of', async () => {
+  const f = await messagesFixture();
+  try {
+    const b = f.device(bob), other = '55555555-5555-4555-8555-555555555555';
+    await f.pairWith(b);
+    await f.deliver([await f.frame(b, await b.distribution(other))]);
+    const keys = Object.keys(f.h.store().get('protocol', 'sender-keys')?.keys ?? {});
+    assert.deepEqual(keys.filter((k) => k.endsWith(`.${other}`)), [], 'no sender key stored for a group this computer does not have');
+    assert.equal(f.messages.refusals()['unknown-sender'], 1);
+    await f.deliver([await f.frame(b, await b.distribution(groupId))]);
+    assert.ok(Object.keys(f.h.store().get('protocol', 'sender-keys')?.keys ?? {}).some((k) => k.endsWith(`.${groupId}`)), 'the member\'s hand-off for the synced group is stored');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a retained text that can never go (the peer\'s identity changed) is retired, so the texts behind it still leave', async () => {
+  const f = await messagesFixture({ aliceDevices: 1 });
+  try {
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'pins her identity' });
+    await f.settled('pinned');
+    // Alice reinstalls under a NEW identity key: the 410 re-install meets the pinned key, so this text is retained.
+    f.accounts.set(alice, [peerDevice({ aci: alice, deviceId: 1, registrationId: 9002 })]);
+    f.h.clock.now += 1000;
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'to the new install' });
+    await f.settled('identity refused');
+    assert.ok(f.messages.refusals()['foreign-identity'] >= 1);
+    // A group text queued offline waits BEHIND it.
+    f.h.network.down = true; f.h.disconnect();
+    f.h.clock.now += 1000;
+    assert.equal((await f.call('messages.send', { ref: await f.ref(GROUP), text: 'behind the stuck one' })).state, 'waiting');
+    await f.settled('offline group send');
+    f.h.network.down = false; await f.h.reconnect(); await f.settled('reconnected');
+    assert.deepEqual(f.groupPuts().map((p) => p.status), [200], 'the group text left despite the stuck one ahead of it');
+    const fetches = () => f.h.requests.filter((r) => r.method === 'GET' && r.path.startsWith(`/v1/keys/${alice}/`)).length, seen = fetches();
+    await f.h.reconnect(); await f.settled('again');
+    assert.equal(fetches(), seen, 'the retired text is not re-fetched on every reconnect');
+    assert.deepEqual(f.h.store().get('profile', messagesRecordId).outbound, []);
+  } finally { await f.cleanup(); }
 });
 
 test('AC1 offline: a text waits sealed-to-nobody in the encrypted record and leaves once on the next authenticated connect', async () => {

@@ -83,10 +83,13 @@ function compose(h, state) {
   const peers = (ready) => {
     const p = messagePeers(ready);
     return p && Object.freeze({ ...p, open: (aci, d, c) => { decrypts.push({ aci, d }); return p.open(aci, d, c); },
-      groupOpen: (aci, d, c) => { decrypts.push({ aci, d, group: true }); return p.groupOpen(aci, d, c); } });
+      groupOpen: (aci, d, ...rest) => { decrypts.push({ aci, d, group: true }); return p.groupOpen(aci, d, ...rest); } });
   };
+  // The draftSync idle timer (messages.ts `timer` port): armed here, fired only by the scenario (fireDraftTimers).
+  const draftTimers = [];
+  const timer = (fn, ms) => { const t = { ms, fn, cancelled: false }; draftTimers.push(t); return () => { t.cancelled = true; }; };
   const messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle: httpsKeyBundle(h.http),
-    enqueue: (input) => h.session.enqueue(input), received: () => h.mailbox.history().received, now: () => h.clock.now,
+    enqueue: (input) => h.session.enqueue(input), received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
   h.hooks.connected.push(() => { void messages.resume(); }); h.hooks.drafts = () => messages.draftPort(); h.hooks.settled.push(() => messages.settled());
@@ -110,6 +113,10 @@ function compose(h, state) {
   const f = {
     h, messages, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts,
     device: (aci, n = 1) => accounts.get(aci)[n - 1],
+    /** The production peer session layer over this computer's store (link-native peerSessions), as messages.ts gets it. */
+    peerLayer: () => messagePeers({ ctx: h.context(), store: h.store() }),
+    /** Fires every armed, not cancelled draftSync idle timer (the user stopped typing); the count fired. */
+    fireDraftTimers() { const due = draftTimers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); return due.length; },
     /** Every settled() signal, repeated until nothing more was started (answers can start a corrected re-send). */
     async settled(name = 'messages settled') { for (let i = 0; i < 4; i++) await h.settled(`${name} (${i + 1})`); },
     /** The row ref the chat list gives the renderer for `title`. */

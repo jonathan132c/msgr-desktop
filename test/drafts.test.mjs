@@ -30,11 +30,13 @@ test('AC2 per-chat drafts survive a restart of the real store and show as the ro
   } finally { await g.cleanup(); }
 });
 
-test('AC2 drafts survive account sync: one sealed draftSync per change, a newer synced draft converges, older or other state never clobbers it', async () => {
+test('AC2 drafts survive account sync: one sealed draftSync per typing pause, a newer synced draft converges, older or other state never clobbers it', async () => {
   const f = await messagesFixture();
   try {
     const T = f.h.clock.now, a = await f.ref(ALICE), own = f.h.ctx.aci;
     await f.call('drafts.set', { ref: a, text: 'first words' });
+    await f.settled('draft saved');
+    assert.equal(f.fireDraftTimers(), 1, 'the sync waits for the typing pause');
     await f.settled('draft synced');
     assert.deepEqual(await f.h.phoneReads(), [canonical(draftSync(T, 'direct', alice, 'first words'))], 'the phone decrypts exactly one draftSync');
     // Inbound account state of other kinds and an OLDER draft leave the draft alone.
@@ -50,12 +52,30 @@ test('AC2 drafts survive account sync: one sealed draftSync per change, a newer 
     assert.equal(f.h.account.stats().extensions.draftSync >= 3, true);
     // A local edit after it is stamped past the stored version, so it supersedes; a send clears it everywhere.
     await f.call('drafts.set', { ref: a, text: 'edited here' });
+    await f.settled('edited'); f.fireDraftTimers();
     await f.call('messages.send', { ref: a, text: 'edited here' });
     await f.settled('sent');
     assert.equal((await f.call('drafts.get', { ref: a })).text, '');
     const docs = (await f.h.phoneReads()).map((d) => JSON.parse(d));
     assert.deepEqual(docs.filter((d) => d.kind === 'draftSync').map((d) => [d.timestamp, d.text]), [[T + 6, 'edited here'], [T + 7, '']]);
     assert.equal(docs.filter((d) => d.kind === 'sentSync').length, 1);
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 typing coalesces: every pause saves locally, but a chat\'s draft syncs once per idle window, at once on a chat switch, never one send per keystroke pause', async () => {
+  const f = await messagesFixture();
+  try {
+    const T = f.h.clock.now, a = await f.ref(ALICE), self = await f.ref(SELF), own = f.h.ctx.aci;
+    for (const text of ['h', 'hel', 'hello the', 'hello there']) { await f.call('drafts.set', { ref: a, text }); await f.settled(`saved ${text}`); }
+    assert.equal((await f.call('drafts.get', { ref: a })).text, 'hello there', 'each pause is saved locally');
+    assert.deepEqual(await f.h.phoneReads(), [], 'nothing synced while the user keeps typing');
+    // Switching to another chat sends the pending one at once; the new chat's draft waits for its own pause.
+    await f.call('drafts.set', { ref: self, text: 'note' });
+    await f.settled('switched');
+    assert.deepEqual(await f.h.phoneReads(), [canonical(draftSync(T, 'direct', alice, 'hello there'))]);
+    assert.equal(f.fireDraftTimers(), 1);
+    await f.settled('idle');
+    assert.deepEqual(await f.h.phoneReads(), [canonical(draftSync(T, 'noteToSelf', own, 'note'))]);
   } finally { await f.cleanup(); }
 });
 

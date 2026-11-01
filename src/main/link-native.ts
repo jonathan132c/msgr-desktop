@@ -1,7 +1,7 @@
 import { createDecipheriv, randomBytes, randomInt } from 'node:crypto';
 import { CiphertextMessageType, Direction, groupDecrypt, groupEncrypt, hkdf, IdentityChange, IdentityKeyPair, IdentityKeyStore, KEMKeyPair, KEMPublicKey,
   KyberPreKeyRecord, KyberPreKeyStore, PreKeyBundle, PreKeyRecord, PreKeySignalMessage, PreKeyStore, PrivateKey, processPreKeyBundle,
-  processSenderKeyDistributionMessage, ProtocolAddress, PublicKey, SenderKeyDistributionMessage, SenderKeyRecord, SenderKeyStore, SessionRecord,
+  processSenderKeyDistributionMessage, ProtocolAddress, PublicKey, SenderKeyDistributionMessage, SenderKeyMessage, SenderKeyRecord, SenderKeyStore, SessionRecord,
   SessionStore, signalDecrypt, signalDecryptPreKey, signalEncrypt, SignalMessage, SignedPreKeyRecord, SignedPreKeyStore }
   from '@signalapp/libsignal-client';
 import { nonceLength, publicKeyLength, registrationIdRange, tagLength, type ProvisioningEnvelope } from './link-codec.js';
@@ -337,8 +337,8 @@ export interface PeerSessions {
   open(peerAci: string, deviceId: number, content: string): Promise<OpenResult>;
   /** Stores a peer device's SenderKeyDistributionMessage (base64) for `groupId`; false when it is not one for that group. */
   distribution(peerAci: string, deviceId: number, groupId: string, message: string): Promise<boolean>;
-  /** Decrypts one group envelope's SenderKeyMessage content with the sender's stored sender key. */
-  groupOpen(peerAci: string, deviceId: number, content: string): Promise<OpenResult>;
+  /** Decrypts one group envelope's SenderKeyMessage content with the sender's stored sender key; refused unless its distribution id is `groupId`. */
+  groupOpen(peerAci: string, deviceId: number, groupId: string, content: string): Promise<OpenResult>;
   /**
    * Group send (MSGR-14.1-DESKTOP, MSGR-6.3-IOS): THIS device's SenderKeyDistributionMessage (base64) for distribution id
    * `groupId`, creating its sender key on first use (kept only as SenderKeyRecord bytes under this device's own address in
@@ -468,10 +468,14 @@ export function peerSessions({ aci, deviceId, registrationId, identityKeyPair, s
         return true;
       } catch { return false; }
     },
-    async groupOpen(name: string, device: number, content: string): Promise<OpenResult> {
+    async groupOpen(name: string, device: number, groupId: string, content: string): Promise<OpenResult> {
       const raw = strictBase64(content);
       if (!raw || name === aci) return refused('decrypt');
-      try { return Object.freeze({ ok: true, plaintext: Buffer.from(await groupDecrypt(address(name, device), senderKeys, bytes(raw))) }); } catch { return refused('decrypt'); }
+      try {
+        // The sender key is chosen by the distribution id INSIDE the message: one of another group is refused untouched.
+        if (SenderKeyMessage.deserialize(bytes(raw)).distributionId().toLowerCase() !== groupId) return refused('decrypt');
+        return Object.freeze({ ok: true, plaintext: Buffer.from(await groupDecrypt(address(name, device), senderKeys, bytes(raw))) });
+      } catch { return refused('decrypt'); }
     },
     async ownDistribution(groupId: string): Promise<string | null> {
       try { return Buffer.from((await SenderKeyDistributionMessage.create(local, groupId, senderKeys)).serialize()).toString('base64'); } catch { return null; }
