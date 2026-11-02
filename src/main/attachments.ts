@@ -15,7 +15,8 @@ import type { DeviceAuth } from './unlink.js';
  *     before anything is stored or requested (`too-large`: nothing written, nothing sent). The bytes are sealed AS THEY
  *     ARRIVE with a fresh random key + base nonce (chunked AEAD); at most one plaintext chunk is held, in memory, zeroed once
  *     sealed. No plaintext temporary file ever exists, so an interrupted ingest leaves nothing on disk; a staged (sealed,
- *     in-memory) attachment is bounded (maxStaged) and dropped on stop().
+ *     in-memory) attachment is bounded (maxStaged: a full begin() evicts the oldest slot nobody can retry, never a failed upload
+ *     the renderer holds a retry ref for nor one in flight, and is refused only while every slot is one) and dropped on stop().
  *   - send: POST upload-url for the exact sealed length, PUT the ciphertext to the signed URL (exactly its signed headers,
  *     never an Authorization header). A failed upload is `failed` and stays staged, so a retry of the same ref re-issues
  *     BOTH requests (a fresh slot, the ciphertext again). Then the attachment document (key, nonce, ciphertext digest) goes
@@ -40,7 +41,7 @@ import type { DeviceAuth } from './unlink.js';
 export const attachmentNamespace = 'inbox' as const, attachmentFormat = 'msgr-attachment/1';
 export const attachmentRecordId = (messageRef: string) => `attachment/${messageRef}`;
 export const storedAttachmentId = (attachmentId: string) => `msgr-attachment/${attachmentId}`;
-/** Staged (sealed, not yet sent) attachments kept in memory at once; a new begin() drops the oldest. */
+/** Staged (sealed, not yet sent) attachments kept in memory at once; a full begin() evicts the oldest unheld slot, else is refused (`unavailable`). */
 export const maxStaged = 2;
 /** The most plaintext one append() takes (the renderer relays bytes in chunks of this size, base64 over IPC). */
 export const maxAppendBytes = 3 * 1_048_576;
@@ -52,7 +53,8 @@ export type AttachmentState = 'sent' | 'downloading' | 'ready' | 'transport' | '
 export type AttachmentRow = Readonly<{ fileLabel: string; sizeLabel: string; state: AttachmentState }>;
 type StoredFile = { attachmentId: string; contentType: string; key: string; nonce: string; digest: string; size: number; fileName: string | null; stored: boolean };
 type Record_ = { format: typeof attachmentFormat; outgoing: boolean; state: AttachmentState; files: StoredFile[] };
-type Staged = { name: string; type: string; size: number; key: Buffer; nonce: Buffer; sealer: ChunkSealer; sealed: Buffer[]; ciphertext: Buffer | null };
+type Staged = { name: string; type: string; size: number; key: Buffer; nonce: Buffer; sealer: ChunkSealer; sealed: Buffer[]; ciphertext: Buffer | null;
+  /** In flight, or a failed upload the renderer holds a retry ref for: never evicted. */ held: boolean };
 
 export interface AttachmentPorts {
   store(): Pick<DeviceStore, 'get' | 'put' | 'putAttachment' | 'getAttachment'> | null;
@@ -186,7 +188,15 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     })().catch(() => null).finally(() => downloading.delete(messageRef)));
   };
 
+  /** Holds the slot while its upload is in flight, and afterwards only when it `failed` (the one answer the renderer keeps a retry ref for). */
   async function sendStaged(ref: string, chatRef: string, caption: string) {
+    const s = staged.get(ref);
+    if (s) s.held = true;
+    let state = '';
+    try { const r = await sendOnce(ref, chatRef, caption); state = r.state; return r; } finally { if (s) s.held = state === 'failed'; }
+  }
+
+  async function sendOnce(ref: string, chatRef: string, caption: string) {
     const s = staged.get(ref);
     if (!s || !isRef(chatRef) || typeof caption !== 'string') throw new Error('attachment refused');
     const member = ports.chats()?.members().find((m) => m.row.ref === chatRef);
@@ -224,9 +234,15 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (!isObject(file) || typeof file.name !== 'string' || typeof file.type !== 'string' || !Number.isSafeInteger(file.size) || file.size < 0) throw new Error('attachment refused');
       if (!fitsCap(file.size)) return Object.freeze({ state: 'too-large' as const, ref: '' });
       if (stopped || !ports.store()) return Object.freeze({ state: 'unavailable' as const, ref: '' });
-      while (staged.size >= maxStaged) drop(staged.keys().next().value as string);
+      // Full: the oldest slot nobody can retry (an abandoned ingest, an `unavailable` or refused send) goes; a held one never
+      // does, so while every slot is a failed upload awaiting Send (or one in flight) the new file is refused instead.
+      if (staged.size >= maxStaged) {
+        const free = [...staged].find(([, s]) => !s.held)?.[0];
+        if (free === undefined) return Object.freeze({ state: 'unavailable' as const, ref: '' });
+        drop(free);
+      }
       const ref = random(16).toString('hex'), key = random(keyBytes), nonce = random(nonceBytes);
-      staged.set(ref, { name: cleanName(file.name), type: cleanType(file.type), size: file.size, key, nonce, sealer: createChunkSealer(key, nonce, file.size), sealed: [], ciphertext: null });
+      staged.set(ref, { name: cleanName(file.name), type: cleanType(file.type), size: file.size, key, nonce, sealer: createChunkSealer(key, nonce, file.size), sealed: [], ciphertext: null, held: false });
       return Object.freeze({ state: 'open' as const, ref });
     },
     append(ref: string, bytes: Uint8Array) {
@@ -245,7 +261,10 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       try { for await (const chunk of picked.chunks()) for (let at = 0; at < chunk.length; at += maxAppendBytes) self.append(opened.ref, chunk.subarray(at, at + maxAppendBytes)); } catch {
         drop(opened.ref); return Object.freeze({ state: 'incomplete' as const, messageRef: '' });
       }
-      return self.send(opened.ref, chatRef, caption);
+      // The renderer holds no ref for a picker send, so a file that did not go is dropped (never an orphan holding a slot).
+      const r = await self.send(opened.ref, chatRef, caption);
+      if (r.state === 'failed' || r.state === 'unavailable') drop(opened.ref);
+      return r;
     },
     async save(messageRef: string) {
       if (!isRef(messageRef)) throw new Error('attachment refused');

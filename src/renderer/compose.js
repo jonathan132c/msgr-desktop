@@ -22,7 +22,7 @@
 // conversation or pasted into the field is read here with FileReader only (the renderer has no file or network authority)
 // and relayed in 3 MiB base64 chunks (attachments.begin / append, sealed at once in the main process), then sent
 // (attachments.send) to the open chat. One file at a time, in order. A refused or failed one is said in #composer-note
-// (too large, can't send here, couldn't send); every failed upload keeps its staged ref (per chat), and Send retries each of
+// (too large, can't send here, couldn't send, no room while failed uploads wait); every failed upload keeps its staged ref (per chat), and Send retries each of
 // that chat's failed uploads, also when the field holds text (which is then sent as well), so none is left silently unsent.
 // The transcript row's Save (attachments.save: the OS save dialog in the main process) and Try again (attachments.retry)
 // are handled here by delegation on #transcript; each button is usable again once its call is answered (a retry that fails
@@ -38,7 +38,7 @@
   const say = (text) => { if (note) { note.hidden = text === ''; note.textContent = text; } };
   const told = Object.freeze({ unsupported: "Can't send to this chat.", failed: "Couldn't send. Your message is still here. Try again.", sent: '' });
   const toldFile = Object.freeze({ 'too-large': 'This file is too large. Attachments can be up to 100 MB.', unsupported: "Can't send attachments to this chat.",
-    failed: "Couldn't send the attachment. Select Send to try again.", other: "Couldn't send the attachment. Try again." });
+    failed: "Couldn't send the attachment. Select Send to try again.", unavailable: "Couldn't add the file now. If attachments are waiting, select Send to retry them first.", other: "Couldn't send the attachment. Try again." });
   const toldSave = "Couldn't save the file. Try again.";
   const grow = () => { if (field.style) { field.style.height = ''; if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight}px`; } };
   // Without the bridge nothing can be sent or saved: the field only grows with its lines and Send stays disabled.

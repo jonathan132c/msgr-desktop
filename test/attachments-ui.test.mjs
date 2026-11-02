@@ -155,6 +155,27 @@ test('two failed uploads both stay retryable: Send retries each of them', async 
   } finally { await a.cleanup(); }
 });
 
+test('a third file while two failed uploads wait is refused with a note; both retries are kept and Send retries both', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const c = await ui(a);
+    await c.open(ALICE);
+    a.store.faults.put.push('refuse', 'refuse');
+    c.view.paste([c.view.file('one.png', 'image/png', plaintextOf(2048)), c.view.file('two.png', 'image/png', plaintextOf(3000))]);
+    await c.answered(2);
+    c.view.drop(c.view.by('transcript'), [c.view.file('three.png', 'image/png', plaintextOf(4000))]);
+    await c.answered(3);
+    assert.deepEqual([c.node.dataset.attachState, c.note.hidden, c.note.textContent],
+      ['unavailable', false, "Couldn't add the file now. If attachments are waiting, select Send to retry them first."]);
+    assert.equal(c.used('attachments.append').length, 2, 'the refused file was never relayed');
+    c.view.by('composer-send').click();
+    await c.answered(5); await a.settled('both retried');
+    assert.deepEqual([c.node.dataset.attachState, c.note.hidden, a.store.calls.filter((x) => x.method === 'PUT').length], ['queued', true, 4]);
+    const got = await a.peerReceives(a.f.device(alice, 1));
+    assert.deepEqual(got.map((g) => g.doc.attachments[0].fileName).sort(), ['one.png', 'two.png']);
+  } finally { await a.cleanup(); }
+});
+
 test('Try again is usable again once a retry that failed straight back into the same state is answered', async () => {
   const a = await attachmentsFixture();
   try {

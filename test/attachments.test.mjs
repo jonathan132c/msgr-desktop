@@ -205,6 +205,64 @@ test('AC1 interrupted ingest and upload leave no plaintext on disk; a retry of t
   } finally { await a.cleanup(); }
 });
 
+test('a full staging area refuses a new file ("unavailable") and never evicts a failed upload the renderer still holds a retry ref for', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const ref = await a.f.ref(ALICE), one = plaintextOf(4096), two = plaintextOf(5000);
+    a.store.faults.put.push('drop', 'drop');
+    const first = await a.relay(ref, 'one.pdf', 'application/pdf', one), second = await a.relay(ref, 'two.pdf', 'application/pdf', two);
+    assert.deepEqual([first.state, second.state], ['failed', 'failed']);
+    const third = await a.relay(ref, 'three.pdf', 'application/pdf', plaintextOf(6000));
+    assert.deepEqual(third, { schemaVersion: 1, state: 'unavailable', ref: '' }, 'refused while two failed uploads wait; nothing evicted');
+    // Both retained refs still retry once the network works again: neither was dropped.
+    const retried = [await a.call('attachments.send', { ref: first.staged, chatRef: ref, caption: '' }), await a.call('attachments.send', { ref: second.staged, chatRef: ref, caption: '' })];
+    await a.settled('both retried');
+    assert.deepEqual(retried.map((r) => [r.sent, r.state]), [[true, 'queued'], [true, 'queued']]);
+    const got = await a.peerReceives(a.f.device(alice, 1));
+    assert.deepEqual(got.map((g) => g.doc.attachments[0].fileName).sort(), ['one.pdf', 'two.pdf']);
+    // With the slots freed, a new file is taken again.
+    assert.equal((await a.call('attachments.begin', { name: 'four.pdf', type: 'application/pdf', size: 10 })).state, 'open');
+  } finally { await a.cleanup(); }
+});
+
+test('a full staging area evicts an abandoned slot (never sent, or sent into `unavailable`), never the failed upload the renderer can still retry', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const ref = await a.f.ref(ALICE), begin = (name) => a.call('attachments.begin', { name, type: 'application/pdf', size: 4096 });
+    // Two abandoned ingests (begun, a slice relayed, never sent) must not wedge the staging area.
+    for (const name of ['gone-1.pdf', 'gone-2.pdf']) {
+      const b = await begin(name);
+      await a.call('attachments.append', { ref: b.ref, bytes: plaintextOf(1024).toString('base64') });
+    }
+    a.store.faults.put.push('drop');
+    const failed = await a.relay(ref, 'kept.pdf', 'application/pdf', plaintextOf(4096));
+    assert.equal(failed.state, 'failed', 'taken by evicting the oldest abandoned slot');
+    // The next file evicts the other abandoned slot, never the failed upload; it is then held too.
+    const next = await begin('next.pdf');
+    assert.equal(next.state, 'open');
+    const retried = await a.call('attachments.send', { ref: failed.staged, chatRef: ref, caption: '' });
+    await a.settled('retried');
+    assert.deepEqual([retried.sent, retried.state], [true, 'queued'], 'the failed upload survived both evictions');
+    const got = await a.peerReceives(a.f.device(alice, 1));
+    assert.deepEqual(got.map((g) => g.doc.attachments[0].fileName), ['kept.pdf']);
+  } finally { await a.cleanup(); }
+});
+
+test('a failed picker send leaves no orphan staged: the renderer holds no ref for it, so it never occupies a slot', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const ref = await a.f.ref(ALICE), path = a.userFile('picked.pdf');
+    await writeFile(path, plaintextOf(4096)); a.dialogs.pickPath = path;
+    a.store.faults.put.push('drop', 'drop', 'drop');
+    assert.equal((await a.call('attachments.pick', { chatRef: ref, caption: '' })).state, 'failed');
+    // Two drop/paste uploads that fail must both stay staged (the picker's failed file is not holding a slot).
+    const first = await a.relay(ref, 'one.pdf', 'application/pdf', plaintextOf(4096)), second = await a.relay(ref, 'two.pdf', 'application/pdf', plaintextOf(5000));
+    assert.deepEqual([first.state, second.state], ['failed', 'failed'], 'both drops were taken and staged');
+    for (const r of [first, second]) assert.equal((await a.call('attachments.send', { ref: r.staged, chatRef: ref, caption: '' })).state, 'queued');
+    await a.settled('drops retried');
+  } finally { await a.cleanup(); }
+});
+
 test('AC2 a failed download is "transport", stores nothing that opens, and Try again re-fetches the URL and the ciphertext (counted)', async () => {
   const a = await attachmentsFixture();
   try {
