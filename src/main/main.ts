@@ -27,6 +27,8 @@ import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from 
 import { nativeBoundary } from './native-boundary.js';
 import { createMessages, type Messages } from './messages.js';
 import { messagesBoundary } from './messages-boundary.js';
+import { createTyping, typingIndicatorsOn } from './typing.js';
+import { typingBoundary } from './typing-boundary.js';
 import { createMailbox } from './outbox.js';
 import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';
 import { createReceipts } from './receipts.js';
@@ -138,7 +140,7 @@ const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   send: httpsSendMessages(observingCompat(httpsAuthed(deliveryOrigin, 30000, deliveryResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
   update: () => { void updater.check(); }, received: (envelope) => { initialSync.received(envelope); messages.received(envelope); },
   answered: (entry, answer) => { initialSync.answered(entry, answer); accountSync.answered(entry, answer); messages.answered(entry, answer); },
-  connected: () => { void accountSync.resume(); void messages.resume(); } });
+  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); } });
 // The initial linked-device sync (MSGR-12.7-DESKTOP): main-process only, over the same store, outbox and inbox. The phone's
 // snapshot arrives as own-device Signal ciphertext in `sync` envelopes; a session to each own device is installed only from
 // a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
@@ -169,10 +171,10 @@ function composeAccountSync(): AccountSync {
 function composeMessages(): Messages {
   return createMessages({ context: () => link.context(), store: () => openStore, peers: messagePeers,
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
-    enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
+    enqueue: (input) => delivery.enqueue(input), sendNow: (input) => delivery.sendNow(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
-    receipts: () => receipts });
+    receipts: () => receipts, typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
 }
 let initialSync = composeSync();
 let accountSync = composeAccountSync();
@@ -202,6 +204,12 @@ const chatRequests = createChatRequests({ store: () => openStore, linked: () => 
 // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
 // messages are excluded the moment their timer passes and pruned (text + postings) by an unref'd per-minute sweep.
 const search = createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now });
+// Typing indicators (MSGR-14.3-DESKTOP): in memory only. A typing document leaves only while the synced Typing indicators
+// switch is on and delivery is online, sealed by the message path to a listed, unblocked direct chat (never a request);
+// received ones show for 15 s on an unref'd timer, end on stopped / the sender's text, and are cleared on every reconnect.
+const typing = createTyping({ now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+  enabled: () => typingIndicatorsOn(openStore), online: () => delivery.status().state === 'online',
+  send: (ref, action) => messages.typing(ref, action), members: () => chats.members() });
 // Delivery and read receipts (MSGR-14.2-DESKTOP): one forward-only state per message in the account state. A peer's receipt
 // (decrypted by messages.ts) moves our message's state; reading the ACTIVE chat (messages.read) records its messages read in
 // one own-device readSync and, only with read receipts on in an accepted, unblocked direct chat, seals the peer one read
@@ -217,7 +225,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.5-DESKTOP: prekey maintenance stops before the store closes (no new tick can find a store, and an in-flight
     // one finishes first), so nothing reopens the store or authenticates during the wipe; relink composes a fresh scheduler.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
-    closeStore: async () => { openStore = null; await prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { openStore = null; await prekeys.stop(); typing.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -292,7 +300,7 @@ void app.whenReady().then(async () => {
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts), ...chatLayoutBoundary(() => chatLayout), ...chatRequestsBoundary(() => chatRequests),
-    ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
+    ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts), ...typingBoundary(() => typing),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()) }));
 
@@ -316,4 +324,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null, pruneTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

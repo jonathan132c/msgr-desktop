@@ -382,11 +382,12 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   // MSGR-12.12-DESKTOP delivery status, the MSGR-12.7-DESKTOP Conversations region and the authority-free
   // MSGR-13.1-DESKTOP workspace UI state, the MSGR-13.2-DESKTOP chat list and the MSGR-13.3-DESKTOP search, the
   // MSGR-13.8-DESKTOP columns, the MSGR-13.4-DESKTOP chat folders and the authority-free MSGR-13.10-DESKTOP transcript
-  // position and the MSGR-13.6-DESKTOP message requests, and the MSGR-14.1-DESKTOP composer, all external.
+  // position and the MSGR-13.6-DESKTOP message requests, the MSGR-14.1-DESKTOP composer and the MSGR-14.3-DESKTOP typing
+  // indicator, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
     ['<script src="./chats.js" defer>', '<script src="./compose.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./requests.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>',
-      '<script src="./sync.js" defer>', '<script src="./transcript.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>'],
+      '<script src="./sync.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>'],
     'exactly the nine bundled scripts, all external');
   assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
@@ -439,10 +440,12 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const messagesList = [...(messages.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const links = await readFile(new URL('contracts/msgr-14-15-desktop.yaml', root), 'utf8');
   const linksList = [...(links.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const typing = await readFile(new URL('contracts/msgr-14-3-desktop.yaml', root), 'utf8');
+  const typingList = [...(typing.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const receipts = await readFile(new URL('contracts/msgr-14-2-desktop.yaml', root), 'utf8');
   const receiptsList = [...(receipts.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
-    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList, ...linksList, ...receiptsList], Object.keys(capabilities));
+    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList, ...linksList, ...receiptsList, ...typingList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

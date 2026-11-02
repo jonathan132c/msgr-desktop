@@ -14,6 +14,8 @@ import { chatsBoundary } from '../../../dist/main/chats-boundary.js';
 import { createMessages } from '../../../dist/main/messages.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
 import { createReceipts } from '../../../dist/main/receipts.js';
+import { createTyping, typingIndicatorsOn } from '../../../dist/main/typing.js';
+import { typingBoundary } from '../../../dist/main/typing-boundary.js';
 import { searchBoundary } from '../../../dist/main/search-boundary.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
 import { httpsKeyBundle, messagePeers } from '../../../dist/main/sync-ports.js';
@@ -38,7 +40,7 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
  * Linked, snapshot applied, a session both ways with the phone; Alice (2 devices) and Bob (1) are other accounts.
  * `extraMembers` adds that many active members (one device each) to the synced group and the server's roster.
  */
-export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0 } = {}) {
+export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false } = {}) {
   const h = paired ? await pairedHarness() : await unpairedHarness();
   const extra = extraMemberAcis(extraMembers);
   // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone
@@ -55,7 +57,7 @@ export async function messagesHarness({ paired = true, aliceDevices = 2, extraMe
   const accounts = new Map([[alice, Array.from({ length: aliceDevices }, (_, i) => peerDevice({ aci: alice, deviceId: i + 1, identity: aliceIdentity }))],
     [bob, [peerDevice({ aci: bob, deviceId: 1, identity: bobIdentity })]], ...extra.map((aci) => [aci, [peerDevice({ aci })]])]);
   // The server's roster of the synced group (its snapshot: this account + Bob); a scenario edits it to differ from the snapshot.
-  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]) });
+  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]), typing });
 }
 
 function compose(h, state) {
@@ -104,17 +106,30 @@ function compose(h, state) {
   // The draftSync idle timer (messages.ts `timer` port): armed here, fired only by the scenario (fireDraftTimers).
   const draftTimers = [];
   const timer = (fn, ms) => { const t = { ms, fn, cancelled: false }; draftTimers.push(t); return () => { t.cancelled = true; }; };
+  // MSGR-14.3-DESKTOP: the typing service composed as main.ts composes it (synced switch, delivery online, the message path's
+  // typing()); its timer port is the scenario's own (typingTimers: armed here, fired only by advance()).
+  const typingTimers = [];
+  const typingTimer = (fn, ms) => { const t = { at: h.clock.now + ms, fn, cancelled: false }; typingTimers.push(t); return () => { t.cancelled = true; }; };
+  // MSGR-14.3-DESKTOP: a scenario may hold the ephemeral sendNow (holdSendNow) to see what waits behind its round trip.
+  let held = null;
+  const sendNow = async (input) => { const gate = held; if (gate) { gate.enter(); await gate.released; } return h.session.sendNow(input); };
+  let messages = null;
+  const typing = createTyping({ now: () => h.clock.now, timer: typingTimer, enabled: () => typingIndicatorsOn(h.store()),
+    online: () => h.session.status().state === 'online', send: (ref, action) => messages.typing(ref, action), members: () => h.chats.members() });
   // MSGR-14.2-DESKTOP: receipts composed as main.ts composes them (the message path's sendReceipt, the account sync's emit).
   const receipts = createReceipts({ context: () => h.context(), store: () => h.store(), now: () => h.clock.now, chats: () => h.chats, search: () => h.search,
     history: () => h.search, emit: (event) => h.account.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
-  const messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
-    enqueue: (input) => h.session.enqueue(input), received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
+  messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
+    enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
-    receipts: () => receipts });
+    receipts: () => receipts, typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
-  h.hooks.connected.push(() => { void messages.resume(); }); h.hooks.drafts = () => messages.draftPort(); h.hooks.settled.push(() => messages.settled());
+  h.hooks.connected.push(() => { typing.reset(); void messages.resume(); }); h.hooks.drafts = () => messages.draftPort();
+  h.hooks.settled.push(() => messages.settled()); h.hooks.settled.push(() => typing.settled());
+  // The typing pair is served only when a scenario asks (`typing: true`): without it compose.js's typing.set is refused, as
+  // before this ticket, so the composer suites' exact wire stays theirs.
   const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts),
-    ...messagesBoundary(() => messages, () => receipts) });
+    ...messagesBoundary(() => messages, () => receipts), ...(state.typing ? typingBoundary(() => typing) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
@@ -131,7 +146,18 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, receipts, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches,
+    h, messages, receipts, typing, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches,
+    /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
+    typingTimers: () => typingTimers.filter((t) => !t.cancelled),
+    /** Holds every sendNow round trip until release(): `entered` resolves when the first one reaches the relay edge. */
+    holdSendNow() {
+      let enter, release;
+      const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
+      held = { enter, released };
+      return { entered, release: () => { held = null; release(); } };
+    },
+    /** Moves the controlled clock by `ms` and fires every typing timer now due through its OWN callback (the production expiry path). */
+    advance(ms) { h.clock.now += ms; const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length; },
     device: (aci, n = 1) => accounts.get(aci)[n - 1],
     /** The production peer session layer over this computer's store (link-native peerSessions), as messages.ts gets it. */
     peerLayer: () => messagePeers({ ctx: h.context(), store: h.store() }),
@@ -184,8 +210,8 @@ function compose(h, state) {
     async transcript(title) { const o = await call('messages.open', { chatRef: await f.ref(title), messageRef: '' });
       const rows = []; for (let index = 0; index < o.count; index++) rows.push(await call('messages.list', { index })); return rows; },
     /** Quit and relaunch over the same store: a fresh mailbox, session, coordinators and message path; the peers keep their state. */
-    async relaunch() { messages.stop(); const next = await h.relaunch(); const g = compose(next, { ...state, reads: state.reads }); await g.messages.start(); await g.settled('relaunched'); return g; },
-    cleanup: () => { messages.stop(); return h.cleanup(); },
+    async relaunch() { messages.stop(); typing.stop(); const next = await h.relaunch(); const g = compose(next, { ...state, reads: state.reads }); await g.messages.start(); await g.settled('relaunched'); return g; },
+    cleanup: () => { messages.stop(); typing.stop(); return h.cleanup(); },
   };
   return f;
 }

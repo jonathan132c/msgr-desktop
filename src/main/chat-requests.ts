@@ -9,9 +9,10 @@ import type { SyncStore } from './sync.js';
  * Message requests (MSGR-13.6-DESKTOP), main process only. The behavior of record is MSGR-5.7-IOS: a conversation an unknown
  * sender started is a REQUEST, listed only in the separate requests list (never among the chats), and nothing reaches the
  * sender before an explicit Accept: no read receipt, typing indicator, delivery receipt or acceptance metadata. On desktop that
- * holds by construction: this module and the list it serves are reads of the encrypted store (chats.ts pending()), and the
- * desktop has no receipt or typing sender at all yet (named gap: the later message tickets add them and must gate them on the
- * accepted state chats.ts derives). Accept is the only write:
+ * holds by construction: this module and the list it serves are reads of the encrypted store (chats.ts pending()), the
+ * MSGR-14.3-DESKTOP typing sender (typing.ts over messages.ts typing()) addresses only chats the chat list shows (accepted
+ * rows, never a request ref), and the desktop has no receipt sender yet (named gap: that ticket must gate it the same way on
+ * the accepted state chats.ts derives). Accept is the only write:
  *   - the relayed row ref is re-derived HERE against the requests listed NOW (only a direct one; a group request is listed
  *     but cannot be accepted in this ticket), never an index or an identity from the renderer; anything else refuses whole;
  *   - it hands ONE acceptSync {v, kind, timestamp: now, peerAci} to account-sync.ts emit(): applied locally first through the
