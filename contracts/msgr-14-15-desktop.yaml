@@ -1,0 +1,25 @@
+# Blackboard contract record for MSGR-14.15-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/links-capability.test.mjs pins the
+# schema. No wire format is produced or consumed: a link opens in the OS default browser from the main process, and
+# nothing is sent to the relay or any peer, so there is no exposes or dependsOn entry.
+key: MSGR-14.15-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   messages.openUrl {chatRef, messageRef, index} -> {opened}: the index-th link of one stored message of a chat the chat
+#     list shows, named by the transcript's opaque 32-hex refs. The request carries no URL: links-boundary.ts re-derives the
+#     message from the encrypted history and the link with links.ts messageLinks(), and allowedLinkUrl() admits only a
+#     credential-free http/https URL with a host (bounded length, printable ASCII); only then does shell.openExternal hand it
+#     to the OS default browser. Any doubt (unlisted chat, unknown/deleted/expired message, no such link, hostile scheme)
+#     refuses the whole call; at most one open per second; a throttled or failed open answers opened: false.
+# No aci, number, hash, conversation id, message id, URL or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - messages.openUrl
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  stored: 'nothing: opening a link writes no record and changes no state'
+  noNetwork: 'the main process makes no request for a link (no preview, no prefetch); only the OS browser loads it, after the user activated it'
+  rendererLinks: 'src/renderer/search.js renders links (same grammar, display only) as href-less focusable a.msg-link nodes; only a trusted click or Enter/Space asks messages.openUrl, never a receive, load or re-derive'

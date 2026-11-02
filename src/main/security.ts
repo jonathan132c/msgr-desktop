@@ -76,6 +76,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * served by messages-boundary.ts: the composer's send (an opaque row ref and the text in; a state and the opaque message ref
  * out) and the chat's draft read/write by the same row ref, each re-derived against the chats listed now and refused whole
  * on any doubt; the text leaves the main process only as libsignal ciphertext, and none carries an aci, conversation id or key.
+ * messages.openUrl (MSGR-14.15-DESKTOP) is served by links-boundary.ts: a user-activated message link, named only by the
+ * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
+ * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
+ * default browser; the app window never navigates and no other scheme, file or command is reachable. It returns only
+ * whether the link was opened.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -147,6 +152,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', text: 'string' }) as FieldSpec }),
   'drafts.set': Object.freeze({ request: Object.freeze({ ref: 'string', text: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
+  'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -199,6 +206,7 @@ export interface CapabilityContract {
   'messages.send': { request: { ref: string; text: string }; response: { schemaVersion: number; sent: boolean; state: string; messageRef: string } };
   'drafts.get': { request: { ref: string }; response: { schemaVersion: number; found: boolean; text: string } };
   'drafts.set': { request: { ref: string; text: string }; response: { schemaVersion: number; saved: boolean } };
+  'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

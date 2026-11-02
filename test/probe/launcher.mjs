@@ -6,7 +6,7 @@
 // own signal (no fixed sleeps). Canary checks fail loudly if the harness itself never ran. Exit 1 on any failure.
 // MSGR-12.4-DESKTOP adds a store phase: the encrypted device store main.ts opens with the real OS secret store.
 // MSGR-12.6-DESKTOP adds a link phase: the link screen measured in the production window (linkProbe below).
-import { app, BrowserWindow, safeStorage } from 'electron';
+import { app, BrowserWindow, safeStorage, shell } from 'electron';
 import { mkdtempSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -134,6 +134,20 @@ async function probe() {
   }
   const status = await run(settle("window.msgr.invoke('boundary.status', {})"), 'invoke boundary.status');
   check('canary: reviewed capability round-trips the exact schema', status === 'resolved:{"schemaVersion":1,"boundary":"native-stub"}', status);
+  // MSGR-14.15-DESKTOP: forged messages.openUrl requests from the hostile renderer, through the production preload, dispatcher
+  // and links-boundary.ts: a URL / file / command smuggled in, and well-formed refs naming no listed chat's message. Each must
+  // be refused and the OS opener (shell.openExternal, spied for the probe; the spy is a canary) must never be reached.
+  const externals = [], realOpen = shell.openExternal;
+  shell.openExternal = async (url) => { externals.push(String(url)); };
+  const spied = shell.openExternal !== realOpen;
+  const forged = [];
+  for (const payload of [{ url: 'file:///etc/passwd' }, { chatRef: '0'.repeat(32), messageRef: '0'.repeat(32), index: 0, url: 'javascript:alert(1)' },
+    { chatRef: 'calc.exe', messageRef: '/bin/sh', index: 0 }, { chatRef: '0'.repeat(32), messageRef: '0'.repeat(32), index: 0 }]) {
+    forged.push(await run(settle(`window.msgr.invoke('messages.openUrl', ${JSON.stringify(payload)})`), 'invoke forged messages.openUrl'));
+  }
+  shell.openExternal = realOpen;
+  check('forged messages.openUrl requests fail closed and never reach the OS opener',
+    spied && forged.length === 4 && forged.every((o) => o.startsWith('rejected:')) && externals.length === 0, { spied, forged, externals });
 
   // Private diagnostics (MSGR-16.15-DESKTOP), driven through the production toggle, preload, dispatcher and store.
   const consent = await run(settle("window.msgr.invoke('diagnostics.consent', {})"), 'invoke diagnostics.consent');

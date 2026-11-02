@@ -62,7 +62,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-13.6-DESKTOP: the message-request service and boundary main.ts composes at launch, and the requests list script.
   'src/main/chat-requests.ts', 'src/main/chat-requests-boundary.ts', 'src/renderer/requests.js',
   // MSGR-14.1-DESKTOP: the message coordinator, its codec and boundary main.ts composes at launch, and the composer script.
-  'src/main/messages.ts', 'src/main/messages-codec.ts', 'src/main/messages-boundary.ts', 'src/renderer/compose.js']);
+  'src/main/messages.ts', 'src/main/messages-codec.ts', 'src/main/messages-boundary.ts', 'src/renderer/compose.js',
+  // MSGR-14.15-DESKTOP: the message-link policy and the messages.openUrl boundary main.ts composes at launch.
+  'src/main/links.ts', 'src/main/links-boundary.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -100,6 +102,8 @@ export const requiredChecks = Object.freeze([
   'malformed payload fails closed',
   'null payload fails closed',
   'canary: reviewed capability round-trips the exact schema',
+  // MSGR-14.15-DESKTOP: forged link-open requests through the production bridge never reach shell.openExternal.
+  'forged messages.openUrl requests fail closed and never reach the OS opener',
   // MSGR-16.15-DESKTOP private diagnostics, driven through the production toggle in a fresh probe profile.
   'diagnostics consent defaults to opted out with no crash collection',
   'diagnostics toggle renders the persisted default (off)',

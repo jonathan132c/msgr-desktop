@@ -21,6 +21,9 @@
 //     from what was last applied are the rows fetched again (messages.list) and reconciled IN PLACE by message ref: a kept
 //     bubble is never re-created, a new one is inserted where it belongs, a gone one removed. The scroll position is not
 //     decided here: transcript.js keeps the newest or the anchored message in view.
+//   - MSGR-14.15-DESKTOP: a message's http(s) links are focusable, href-less `a.msg-link` nodes inside its text; a trusted
+//     click or Enter/Space on one asks messages.openUrl (opaque refs + the link's index) to open it in the OS default
+//     browser. Rendering, receiving and re-deriving never open anything.
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
@@ -57,8 +60,51 @@
   // `applied`: the "<count> <revision>" of what shows for shownRef, set only once a load or re-derive applied; '' = unknown.
   let loads = 0, picking = false, busy = 0, refreshes = 0, shownRef = '', live = false, applied = '';
   const refreshMs = 1000;
+  // MSGR-14.15-DESKTOP: a message's links, by the SAME grammar as src/main/links.ts messageLinks() (kept verbatim; the
+  // shared corpus test/fixtures/links/corpus.mjs pins both). For display only: the main process re-derives and validates the
+  // link itself, so nothing here is trusted. Every other character (javascript:, file:, custom schemes, credentials, IPv4 or
+  // numeric/hex hosts, control or bidi characters, over-long or malformed links) stays plain text. A link only opens from
+  // #transcript: while multichat.js keeps it in a preview column it is inert there (see multichat.js inert()).
+  const maxLinkLength = 2048;
+  const linkGrammar = /^https?:\/\/(?!(?:[a-z0-9-]+\.)*(?:\d+|0x[0-9a-f]*)(?:[:/?#]|$))(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::(\d{1,5}))?(?:[/?#][\x21\x23-\x5b\x5d-\x7e]*)?$/i;
+  const leading = '("\'<[', trailing = '.,;:!?\'">]';
+  const tally = (s, c) => s.split(c).length - 1;
+  const messageLinks = (text) => {
+    const found = [];
+    for (const word of text.matchAll(/\S+/g)) {
+      const w = word[0], at = word.index ?? 0;
+      let s = 0, e = w.length;
+      while (s < e && leading.includes(w[s])) s++;
+      // The parentheses are counted once; each trimmed `)` lowers the close count, so the trim is linear in the word.
+      const opens = tally(w.slice(s, e), '(');
+      let closes = tally(w.slice(s, e), ')');
+      for (;;) {
+        const last = w[e - 1];
+        if (e > s && trailing.includes(last)) e--;
+        else if (e > s && last === ')' && opens < closes) { closes--; e--; } else break;
+      }
+      const core = w.slice(s, e), m = core.length <= maxLinkLength ? linkGrammar.exec(core) : null;
+      if (m !== null && (m[1] === undefined || Number(m[1]) <= 65_535)) found.push({ start: at + s, end: at + e, url: core });
+    }
+    return found;
+  };
+  /** The message text into `span`: plain runs as text, each link an href-less, focusable `a.msg-link` (role link) whose
+   * data-link is its index in the message; textContent stays exactly the message text. */
+  const renderText = (span, text) => {
+    const found = messageLinks(text);
+    if (found.length === 0) { span.textContent = text; return; }
+    const parts = []; let at = 0;
+    found.forEach((l, i) => {
+      if (l.start > at) parts.push(el('span', '', text.slice(at, l.start)));
+      const a = el('a', 'msg-link', text.slice(l.start, l.end)); a.tabIndex = 0; a.setAttribute('role', 'link'); a.dataset.link = String(i);
+      parts.push(a); at = l.end;
+    });
+    if (at < text.length) parts.push(el('span', '', text.slice(at)));
+    span.replaceChildren(...parts);
+  };
   const bubble = (m) => {
-    const text = el('span', '', str(m.text)), meta = el('span', 'msg-meta', str(m.timeLabel));
+    const text = el('span', ''), meta = el('span', 'msg-meta', str(m.timeLabel));
+    renderText(text, str(m.text));
     let node;
     if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(text, meta); } else {
       node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(text, meta); node.append(b);
@@ -76,7 +122,9 @@
       const n = known.get(str(m.messageRef));
       if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true)) return bubble(m);
       const box = n.className === 'msg-own' ? n : n.children[0];
-      put(box.children[0], str(m.text)); put(box.children[1], str(m.timeLabel));
+      // A changed text is rendered again (links rebuilt), never flattened into one text run.
+      if (box.children[0].textContent !== str(m.text)) { renderText(box.children[0], str(m.text)); changed = true; }
+      put(box.children[1], str(m.timeLabel));
       return n;
     });
     const wanted = new Set(nodes);
@@ -153,6 +201,28 @@
     }
     void show(str(row.dataset.ref), '');
   });
+  // MSGR-14.15-DESKTOP: a message link opens in the OS default browser ONLY on a user's own activation: a trusted click, or
+  // Enter / Space (not a held-key repeat) on the focused link. Nothing else calls messages.openUrl (a receive, a load or a
+  // re-derive never does). The request names the link by the shown chat's ref, its message's ref and its index; the main
+  // process re-derives the URL from the encrypted history and validates it, and the link carries no href, so the window
+  // itself has nothing to navigate to.
+  const linkTarget = (node) => {
+    let link = null;
+    for (let n = node; n && n !== transcript; n = n.parentNode) {
+      if (link === null && n.className === 'msg-link') link = n;
+      if (n.parentNode === transcript) return link === null ? null : { link, message: n };
+    }
+    return null;
+  };
+  const openLink = (event) => {
+    if (event.isTrusted !== true) return;
+    const hit = linkTarget(event.target), index = Number(hit?.link.dataset.link);
+    if (hit === null || !Number.isInteger(index) || shownRef === '') return;
+    event.preventDefault();
+    void bridge.invoke('messages.openUrl', { chatRef: shownRef, messageRef: str(hit.message.dataset.messageRef), index }).catch(() => null);
+  };
+  transcript.addEventListener('click', openLink);
+  transcript.addEventListener('keydown', (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.repeat !== true) openLink(event); });
 
   // Search on this device.
   let queries = 0, timer = null, shown = [], active = -1;

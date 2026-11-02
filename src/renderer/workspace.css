@@ -274,6 +274,16 @@ body[data-view="workspace"] #sync-list { display: none; }
   border-radius: var(--radius-5) var(--ws-tail-radius) var(--radius-5) var(--radius-5); background: var(--color-accent);
   color: var(--color-on-accent); display: flex; flex-direction: column; gap: var(--space-1); }
 .msg-own .msg-meta { color: var(--color-on-accent-muted); }
+/* MSGR-14.15-DESKTOP message links (search.js a.msg-link, href-less, focusable). The design of record's only anchor rule
+   (Desktop.dc.html: a { color: inherit; text-decoration: none } a:hover { accent }) is kept for color and hover; named gaps
+   for design review: no artboard shows a link inside a message, so the link is underlined as iOS shows message links (else it
+   cannot be told from text), the accent hover is invisible on the accent own bubble (there the underline thickens instead),
+   and the keyboard focus ring is the workspace's --ws-focus-ring in accent (on-accent inside own bubbles). A long link wraps. */
+.msg-link { color: inherit; text-decoration: underline; cursor: pointer; overflow-wrap: anywhere; }
+.msg-link:hover { color: var(--color-accent); }
+.msg-own .msg-link:hover { color: inherit; text-decoration-thickness: var(--ws-focus-ring); }
+.msg .msg-link:focus-visible, .msg-own .msg-link:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.msg-own .msg-link:focus-visible { outline-color: var(--color-on-accent); }
 .composer { display: flex; align-items: center; gap: var(--ws-gap); padding: var(--space-2) var(--space-6) var(--space-6); }
 .composer .button-icon, .composer .button-accent { width: auto; min-width: var(--size-control-lg); height: var(--size-control-lg); border-radius: var(--radius-3); }
 .composer .button-icon { width: var(--size-control-lg); }
@@ -330,6 +340,9 @@ button:disabled { cursor: default; }
 .column-preview { cursor: pointer; }
 .column-preview .conversation-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .column-preview .composer-field { color: var(--color-muted); }
+/* MSGR-14.15-DESKTOP: a link kept in a preview is inert (multichat.js): a click there activates the column, so it shows the column's cursor and no link hover. */
+.column-preview .msg-link { cursor: inherit; }
+.column-preview .msg-link:hover { color: inherit; }
 .workspace[data-multi] .details { position: absolute; top: 0; right: 0; bottom: 0; max-width: 100%; z-index: 2; }
 .workspace[data-multi] .details-close { display: flex; }
 
