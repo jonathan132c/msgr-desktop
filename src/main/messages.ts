@@ -5,8 +5,9 @@ import type { EmitResult } from './account-sync.js';
 import { draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
-import { decodePeerDocument, encodeDistribution, encodeText, maxSendLength } from './messages-codec.js';
+import { decodePeerDocument, encodeDistribution, encodeReceipt, encodeText, maxReceiptTimestamps, maxSendLength, type ReceiptType } from './messages-codec.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
+import type { Receipts } from './receipts.js';
 import { messageRef, type MessageSearch } from './search.js';
 import type { WireBundle } from './sync-codec.js';
 import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.js';
@@ -54,6 +55,10 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *   - drafts: per chat in outbox.ts msgr-drafts/1, by row ref, on every save; the chat's latest draft also leaves as ONE
  *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
  *     draftSyncIdleMs (injected timer), at once on a switch to another chat or a clear, stamped past the stored version.
+ *   - receipts (MSGR-14.2-DESKTOP): a decrypted `receipt` from an authorized 1:1 sender goes to receipts.ts applyPeer (in a
+ *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
+ *     a pending request) is acknowledged with ONE `delivery` receipt per peer per handled batch (not preference gated, as
+ *     iOS); sendReceipt() is the one way a receipt leaves: the 1:1 path above under its own unique stamp, retained offline.
  * All session use runs on the initial sync's serial queue (`exclusive`), never nested in an emit. Nothing logs.
  */
 export const messagesRecordId = 'messages', messagesFormat = 'msgr-messages/1';
@@ -93,6 +98,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   emit(event: LinkedEvent): Promise<EmitResult>;
   /** The initial sync's serial queue (sync.ts exclusive). */
   exclusive<T>(work: () => Promise<T>): Promise<T>;
+  /** MSGR-14.2-DESKTOP: where a peer's decrypted receipt is applied (receipts.ts); absent, a receipt is `unavailable`. */
+  receipts?(): Pick<Receipts, 'applyPeer'> | null;
 }
 export interface Messages {
   /** Sends `text` to the listed chat `rowRef`; throws on an unknown ref or an empty/oversized text (refused whole). */
@@ -111,6 +118,8 @@ export interface Messages {
   answered(entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer): void;
   /** Re-sends retained texts (main.ts: on every authenticated (re)connect). */
   resume(): Promise<void>;
+  /** MSGR-14.2-DESKTOP: one receipt to an unblocked direct peer; true when queued, false when retained (offline) or refused. */
+  sendReceipt(peerAci: string, type: ReceiptType, timestamps: readonly number[]): Promise<boolean>;
   refusals(): Readonly<Record<MessageRefusal, number>>;
   settled(): Promise<void>;
   stop(): void;
@@ -420,6 +429,30 @@ export function createMessages(ports: MessagePorts): Messages {
     if (fresh === 0) return;
     const before = chats.activity(conversationId);
     await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false });
+    // MSGR-14.2-DESKTOP: acknowledged only to a peer whose direct chat is listed (accepted): nothing reaches a pending requester.
+    if (members().some((m) => m.row.kind === 'direct' && m.aci === author && m.id === conversationId)) {
+      const list = deliveries.get(author) ?? [];
+      if (list.length < maxReceiptTimestamps) deliveries.set(author, [...list, timestamp]);
+    }
+  }
+  // Delivery receipts owed for the texts this handled batch recorded, per peer (sent once the batch is through, on the lane).
+  const deliveries = new Map<string, number[]>();
+  /** One unique stamp per outgoing document (a text and a receipt in the same millisecond never share an outbox identity). */
+  const stamp = () => { const t = Math.max(ports.now(), lastSent + 1); lastSent = t; return t; };
+  /** Seals one receipt to `peerAci` and queues it (else retains it). Runs on the lane. */
+  async function receipt(r: Ready, peerAci: string, type: ReceiptType, timestamps: readonly number[]): Promise<boolean> {
+    if (blockedDirect(r, peerAci)) { counts.unsupported++; return false; }
+    const doc = encodeReceipt(type, [...new Set(timestamps)].sort((a, b) => a - b));
+    const item: Retained = { peerAci, timestamp: stamp(), doc: doc.toString('base64') };
+    doc.fill(0);
+    if (await deliverAny(r, item)) return true;
+    await retain(r, item);
+    return false;
+  }
+  async function flushDeliveries(): Promise<void> {
+    const r = ready(), owed = [...deliveries];
+    deliveries.clear();
+    if (r) for (const [aci, timestamps] of owed) await receipt(r, aci, 'delivery', timestamps).catch(() => false);
   }
   async function process(e: DeliveredEnvelope): Promise<void> {
     const r = ready();
@@ -440,7 +473,10 @@ export function createMessages(ports: MessagePorts): Messages {
       opened.plaintext.fill(0);
       try {
         if (doc?.kind === 'text' && verdict.conversation !== null) await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer);
-        else if (doc?.kind === 'senderKeyDistribution' && verdict.group === null) {
+        else if (doc?.kind === 'receipt' && verdict.group === null) {
+          const receipts = ports.receipts?.() ?? null;
+          if (receipts) await receipts.applyPeer(aci, doc); else refusal = 'unavailable';
+        } else if (doc?.kind === 'senderKeyDistribution' && verdict.group === null) {
           // Stored only for a synced, unblocked group the sender is an active member of (bounded by the synced groups).
           refusal = !activeIn(readApplied(r.store), doc.groupId, aci) ? 'unknown-sender'
             : await peers.distribution(aci, from, doc.groupId, doc.distributionMessage) ? null : 'malformed';
@@ -496,8 +532,7 @@ export function createMessages(ports: MessagePorts): Messages {
       if ((m.row.kind === 'group' && !sendableGroup(r, m.groupId)) || (m.row.kind === 'direct' && (!m.aci || blockedDirect(r, m.aci)))) {
         counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' });
       }
-      const own = r.ctx.aci, timestamp = Math.max(ports.now(), lastSent + 1), timer = m.timerSeconds;
-      lastSent = timestamp;
+      const own = r.ctx.aci, timestamp = stamp(), timer = m.timerSeconds;
       const doc = encodeText(timestamp, text, timer), id = messageKey(own, timestamp);
       await history.recordMessageHistory([{ conversationId: m.id, id, at: timestamp, outgoing: true, text, expiresAt: timer > 0 ? timestamp + timer * 1000 : null }]);
       await chats.recordConversationActivity(m.id, { at: timestamp, unreadCount: 0, mentioned: false });
@@ -550,15 +585,22 @@ export function createMessages(ports: MessagePorts): Messages {
       gap = false; handled = cursor;
       for (const e of all.slice(cursor ? all.findIndex((x) => x.guid === cursor) + 1 : 0)) if (e.type === 'prekey' || e.type === 'ciphertext') await process(e);
       if (handled !== null && handled !== cursor) { const latest = readMessagesProgress(r.store); if (latest.cursor !== handled) await save(r, { ...latest, cursor: handled }); }
+      await flushDeliveries();
     }).catch(() => undefined),
-    received: (e: DeliveredEnvelope) => { if (e.type === 'prekey' || e.type === 'ciphertext') void lane(() => process(e)).catch(() => undefined); },
+    received: (e: DeliveredEnvelope) => {
+      if (e.type === 'prekey' || e.type === 'ciphertext') void lane(async () => { try { await process(e); } finally { await flushDeliveries(); } }).catch(() => undefined);
+    },
     answered: (entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer) => {
       if (typeof entry?.id === 'string' && entry.id.startsWith(messageIdPrefix)) void lane(() => correct(entry, answer)).catch(() => undefined);
     },
     // A real (re)connect retries every retained text once, cooling down or not.
     resume: () => lane(async () => { retryAfter.clear(); const r = ready(); if (r) await drain(r); }).catch(() => undefined),
+    sendReceipt: (peerAci: string, type: ReceiptType, timestamps: readonly number[]) => lane(async () => {
+      const r = ready();
+      return r !== null && typeof peerAci === 'string' && peerAci !== r.ctx.aci ? receipt(r, peerAci, type, timestamps) : false;
+    }).catch(() => false),
     refusals: () => Object.freeze({ ...counts }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
-    stop: () => { stopped = true; cancelIdle?.(); cancelIdle = null; typing = null; sent.clear(); draftEmits.clear(); retryAfter.clear(); },
+    stop: () => { stopped = true; cancelIdle?.(); cancelIdle = null; typing = null; sent.clear(); draftEmits.clear(); retryAfter.clear(); deliveries.clear(); },
   });
 }

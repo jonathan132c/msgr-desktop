@@ -13,6 +13,7 @@
 import { chatsBoundary } from '../../../dist/main/chats-boundary.js';
 import { createMessages } from '../../../dist/main/messages.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
+import { createReceipts } from '../../../dist/main/receipts.js';
 import { searchBoundary } from '../../../dist/main/search-boundary.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
 import { httpsKeyBundle, messagePeers } from '../../../dist/main/sync-ports.js';
@@ -103,13 +104,17 @@ function compose(h, state) {
   // The draftSync idle timer (messages.ts `timer` port): armed here, fired only by the scenario (fireDraftTimers).
   const draftTimers = [];
   const timer = (fn, ms) => { const t = { ms, fn, cancelled: false }; draftTimers.push(t); return () => { t.cancelled = true; }; };
+  // MSGR-14.2-DESKTOP: receipts composed as main.ts composes them (the message path's sendReceipt, the account sync's emit).
+  const receipts = createReceipts({ context: () => h.context(), store: () => h.store(), now: () => h.clock.now, chats: () => h.chats, search: () => h.search,
+    history: () => h.search, emit: (event) => h.account.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
   const messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
     enqueue: (input) => h.session.enqueue(input), received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
-    history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work) });
+    history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
+    receipts: () => receipts });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
   h.hooks.connected.push(() => { void messages.resume(); }); h.hooks.drafts = () => messages.draftPort(); h.hooks.settled.push(() => messages.settled());
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now),
-    ...messagesBoundary(() => messages) });
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts),
+    ...messagesBoundary(() => messages, () => receipts) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
@@ -126,7 +131,7 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches,
+    h, messages, receipts, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches,
     device: (aci, n = 1) => accounts.get(aci)[n - 1],
     /** The production peer session layer over this computer's store (link-native peerSessions), as messages.ts gets it. */
     peerLayer: () => messagePeers({ ctx: h.context(), store: h.store() }),

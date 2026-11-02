@@ -11,7 +11,9 @@ import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, typ
  *     timer (per chat, decimal seconds), block (per peer, "1"/"0"), folders (the whole list, canonical JSON with members
  *     sorted), privacy (the whole set, canonical JSON), edit (per own message, the body): a change applies only when its
  *     timestamp is larger than the stored one, or equal and its value sorts later by UTF-8 bytes; an equal one is a no-op;
- *   - read / delivered state only moves forward (delivery < read) per message;
+ *   - read / delivered state only moves forward (delivery < read) per message; MSGR-14.2-DESKTOP: a read of a peer's
+ *     messages also clears that peer's listed direct chat's unread count (its time unchanged), and receipts.ts applies a
+ *     peer's receipt about OUR messages through this same reducer (author = this account, no unread effect);
  *   - a delete removes once: the message's reaction / edit / pin / receipt state goes and nothing later re-adds it;
  *   - a sent-message copy already held at its timestamp is only recorded once.
  * The ordering state is ONE sealed record, profile/account-state msgr-account-state/1 {format, versions: {key: [timestamp,
@@ -32,7 +34,8 @@ export const maxVersions = 50_000;
 export type Version = readonly [timestamp: number, value: string];
 export type AccountState = Readonly<{ format: typeof accountStateFormat; versions: Readonly<Record<string, Version>> }>;
 export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage'>;
-export type ActivityPort = Pick<Chats, 'recordConversationActivity'>;
+/** MSGR-14.2-DESKTOP: `activity` (when given) lets a readSync clear the read chat's unread count without moving its time. */
+export type ActivityPort = Pick<Chats, 'recordConversationActivity'> & Partial<Pick<Chats, 'activity'>>;
 /** MSGR-14.1-DESKTOP: where a draftSync lands: the listed chat it names (chats.ts members(), local starts included) and outbox.ts drafts. */
 export interface DraftPort {
   conversationFor(scope: DraftScope, target: string): string | null;
@@ -75,7 +78,9 @@ const deleted = (state: AccountState, msg: string) => state.versions[`delete:${m
 /** The canonical folder-list value: array order kept, members sorted. */
 export const foldersValue = (folders: readonly Folder[]) => canonicalJson(folders.map((f) => ({ id: f.id, name: f.name,
   memberAcis: [...f.memberAcis].sort(), memberGroupIds: [...f.memberGroupIds].sort() })));
-const receiptRank = { delivery: 1, read: 2 } as const;
+/** Forward-only receipt order (MSGR-14.2-DESKTOP reads it too): none 0 < delivery 1 < read 2. */
+export const receiptRank = { delivery: 1, read: 2 } as const;
+export const rankOf = (value: string | undefined): number => (value === 'delivery' || value === 'read' ? receiptRank[value] : 0);
 /** The synced direct conversation with this peer, if the snapshot holds one. */
 const directWith = (applied: AppliedState | null, aci: string) => applied?.conversations.find((c) => c.kind === 'direct' && c.recipientAci === aci) ?? null;
 const appliedOrNull = (store: SyncStore) => { try { return readApplied(store); } catch { return null; } };
@@ -125,15 +130,23 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     const seconds = e.content.expireTimerSeconds;
     return lww(state, `timer:${e.destinationAci}`, [e.content.timestamp, String(seconds)], conversationField(e.destinationAci, 'timerSeconds', seconds));
   },
-  readSync: (state, e) => {
+  readSync: (state, e, own) => {
     if (e.kind !== 'readSync') return null;
     const set: Record<string, Version> = {};
     for (const ts of new Set(e.timestamps)) {
       const msg = messageKey(e.targetAuthorAci, ts), key = `receipt:${msg}`, stored = state.versions[key];
-      if (deleted(state, msg) || (stored && receiptRank[stored[1] as keyof typeof receiptRank] >= receiptRank[e.type])) continue;
+      if (deleted(state, msg) || rankOf(stored?.[1]) >= receiptRank[e.type]) continue;
       set[key] = [e.timestamp, e.type];
     }
-    return Object.keys(set).length > 0 ? { set, drop: [], effect: null } : null;
+    if (Object.keys(set).length === 0) return null;
+    // MSGR-14.2-DESKTOP: this account read a peer's messages (on the phone or here): the peer's direct chat this computer lists
+    // has nothing unread any more (idempotent; its activity time never moves). A receipt about OUR messages has no such effect.
+    const effect = e.type !== 'read' || e.targetAuthorAci === own ? null : async (ports: ReducerPorts) => {
+      const id = directWith(appliedOrNull(ports.store), e.targetAuthorAci)?.id ?? ports.drafts?.conversationFor('direct', e.targetAuthorAci) ?? null;
+      const before = id === null ? null : ports.activity?.activity?.(id) ?? null;
+      if (id !== null && before && before.unreadCount > 0) await ports.activity?.recordConversationActivity(id, { at: before.at, unreadCount: 0, mentioned: false });
+    };
+    return { set, drop: [], effect };
   },
   deleteSync: (state, e) => {
     if (e.kind !== 'deleteSync') return null;

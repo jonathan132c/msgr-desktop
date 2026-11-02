@@ -126,7 +126,8 @@ test('AC1: a click inside a column activates it, and the columns keep the transc
     assert.deepEqual(preview.children[1].children.map((m) => m.dataset.messageRef), mara.messages.map((m) => m.ref));
     // A click anywhere inside it makes it active: the previous one loses the marker and keeps ITS transcript, and the
     // activated column shows the transcript it kept (the same nodes, moved back), with no messages.open / messages.list.
-    const keptNodes = [...preview.children[1].children], fetches = () => view.calls.filter((c) => c.channel.startsWith('messages.')).length;
+    // (messages.read, MSGR-14.2-DESKTOP, marks the activated chat read: it fetches nothing.)
+    const keptNodes = [...preview.children[1].children], fetches = () => view.calls.filter((c) => c.channel.startsWith('messages.') && c.channel !== 'messages.read').length;
     const fetched = fetches(), loads = view.signals.transcript.length;
     preview.children[1].children[0].click();
     const again = await view.loaded(loads + 1);

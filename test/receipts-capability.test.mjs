@@ -1,0 +1,54 @@
+// MSGR-14.2-DESKTOP capability through the production dispatcher (security.ts dispatchCapability) over messages-boundary.ts and
+// receipts.ts on the messages harness (fixtures/messages/harness.mjs: real store, real libsignal peers, controlled relay):
+// the registry entry and preload sync, whole-call refusals that touch nothing, and that no identifier crosses IPC.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chatRef } from '../dist/main/chats.js';
+import { capabilities } from '../dist/main/security.js';
+import { alice, bob, messagesFixture } from './fixtures/messages/harness.mjs';
+import { textDoc } from './fixtures/messages/peers.mjs';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+const ALICE = 'Alice Liddell';
+
+test('the registry gains exactly messages.read {chatRef} -> {done}, last, typed, no id, aci, hash or key field; the preload lists it', async () => {
+  assert.equal(Object.keys(capabilities).at(-1), 'messages.read');
+  assert.deepEqual(capabilities['messages.read'], { request: { chatRef: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
+  assert.equal(capabilities['messages.list'].response.state, 'string', 'messages.list rows carry an outgoing row\'s receipt state');
+  for (const field of [...Object.keys(capabilities['messages.read'].request), ...Object.keys(capabilities['messages.read'].response)]) {
+    assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|timestamp/i, field);
+  }
+  assert.match(await read('src/preload/preload.cjs'), /'messages\.openUrl', 'messages\.read'\]\);/);
+});
+
+test('messages.read refuses malformed, foreign, unlisted and request refs whole: nothing marked, written or sent', async () => {
+  const f = await messagesFixture();
+  try {
+    const a1 = f.device(alice, 1), T = f.h.clock.now - 60_000;
+    await f.pairWith(a1);
+    await f.deliver([await f.frame(a1, textDoc(T, 'unread words'))]);
+    const before = { requests: f.h.requests.length, puts: f.h.puts.length };
+    const refused = [{}, { chatRef: 1 }, { chatRef: '' }, { chatRef: 'conv-alice' }, { chatRef: 'A'.repeat(32) }, { chatRef: chatRef('conv-cara') },
+      { chatRef: chatRef('conv-unknown') }, { chatRef: await f.ref(ALICE), extra: true }];
+    for (const payload of refused) await assert.rejects(f.call('messages.read', payload), /capability refused/, JSON.stringify(payload));
+    await assert.rejects(f.call('messages.read', { chatRef: await f.ref(ALICE) }, 'https://example.com/'), /capability refused/, 'foreign sender');
+    await f.settled('refused');
+    assert.deepEqual([f.h.requests.length, f.h.puts.length], [before.requests, before.puts], 'no request and no store write');
+  } finally { await f.cleanup(); }
+});
+
+test('nothing identifying crosses IPC: messages.read answers a done flag only; messages.list rows a state word', async () => {
+  const f = await messagesFixture();
+  try {
+    const a1 = f.device(alice, 1), T = f.h.clock.now - 60_000;
+    await f.pairWith(a1);
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'outgoing words' });
+    await f.deliver([await f.frame(a1, textDoc(T, 'incoming words'))]);
+    const answers = [await f.call('messages.read', { chatRef: await f.ref(ALICE) }), ...await f.transcript(ALICE)];
+    assert.deepEqual(answers[0], { schemaVersion: 1, done: true });
+    assert.deepEqual(answers.slice(1).map((r) => [r.outgoing, r.state]), [[false, ''], [true, 'sent']]);
+    const joined = JSON.stringify([...answers, ...f.responses]);
+    for (const id of [alice, bob, f.h.ctx.aci, 'conv-alice', `${alice}:${T}`, String(T)]) assert.ok(!joined.includes(id), id);
+  } finally { await f.cleanup(); }
+});
