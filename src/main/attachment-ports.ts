@@ -142,7 +142,8 @@ export const chosenFileDeps: ChosenFileDeps = Object.freeze({
   // narrowed to `mode` BEFORE any byte is written, so plaintext never lands under its older, wider permissions. Windows has
   // no POSIX modes (and the Zone.Identifier stream is no file of its own), so the narrowing is POSIX only.
   write: async (path: string, data: Uint8Array | string, mode: number) => {
-    const handle = await open(path, 'w', mode);
+    // An open that fails truncated nothing: marked, so the caller never removes a file it did not write (an existing read-only one).
+    const handle = await open(path, 'w', mode).catch((error: unknown) => { throw Object.assign(new Error('attachment save failed'), { opened: false, cause: error }); });
     try { if (process.platform !== 'win32') await handle.chmod(mode); await handle.writeFile(data); } finally { await handle.close(); }
   },
   remove: (path: string) => unlink(path),
@@ -161,11 +162,12 @@ export const chosenFileDeps: ChosenFileDeps = Object.freeze({
 export async function writeChosenFile(path: string, bytes: Uint8Array, deps: ChosenFileDeps = chosenFileDeps): Promise<void> {
   try {
     // A write that fails part way would leave unmarked plaintext at the chosen path: it is removed like a failed marking.
-    await deps.write(path, bytes, 0o600);
+    // An open that failed (`opened: false`) wrote nothing, so whatever is at the path is left alone.
+    await deps.write(path, bytes, 0o600).catch((error: unknown) => { throw (error as { opened?: boolean })?.opened === false ? Object.assign(new Error('attachment save failed'), { keep: true }) : error; });
     if (deps.platform === 'win32') await deps.write(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n', 0o600);
     else if (deps.platform === 'darwin') await deps.run('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0083;${Math.floor(deps.now() / 1000).toString(16)};Messenger Desktop;`, path]);
-  } catch {
-    await deps.remove(path).catch(() => undefined);
+  } catch (error) {
+    if ((error as { keep?: boolean }).keep !== true) await deps.remove(path).catch(() => undefined);
     throw new Error('attachment save failed');
   }
 }

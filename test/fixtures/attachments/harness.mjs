@@ -157,7 +157,8 @@ export async function attachmentsFixture(options) {
     /** Every byte that left this computer: relay request paths + bodies, socket frames, object-store request bodies. */
     egress: () => Buffer.concat([Buffer.from([...h.requests.map((r) => `${r.path} ${r.body ?? ''}`), ...h.acks].join('\n')), ...store.calls.map((c) => c.body ?? Buffer.alloc(0))]),
     settled: (name) => f.settled(name),
-    async cleanup() { attachments.stop(); await f.cleanup(); await rm(files, { recursive: true, force: true }); },
+    // In-flight attachment work settles before the store directory goes (a late write raced the rm: ENOTEMPTY).
+    async cleanup() { attachments.stop(); await attachments.settled(); await f.messages.settled(); await f.cleanup(); await rm(files, { recursive: true, force: true }); },
   };
   return a;
 }

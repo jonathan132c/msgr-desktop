@@ -191,6 +191,14 @@ test('AC2 a Save whose write fails part way leaves no partial plaintext at the c
     assert.deepEqual(await readdir(dir), [], 'the truncated file was removed');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+test('AC2 a Save whose file cannot even be opened leaves an existing file at the chosen path alone', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'msgr-save-')), path = join(dir, 'x.pdf');
+  try {
+    await writeFile(path, 'the user\'s own file'); await chmod(path, 0o444);
+    await assert.rejects(writeChosenFile(path, Buffer.from('plaintext'), { ...chosenFileDeps, platform: 'linux' }));
+    assert.equal(await readFile(path, 'utf8'), 'the user\'s own file', 'a refused open removed nothing');
+  } finally { await chmod(path, 0o644).catch(() => undefined); await rm(dir, { recursive: true, force: true }); }
+});
 test('the production marker really runs on this host: darwin reads back the quarantine xattr it wrote', { skip: process.platform !== 'darwin' && 'darwin only' }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'msgr-quarantine-')), path = join(dir, 'x.bin');
   try {
@@ -487,8 +495,10 @@ test('receive: a download whose store write throws is "transport", never left "d
   store.putAttachment = async () => { throw new Error('fixture: disk full'); };
   const attachments = bare(async () => Buffer.from(sealed), {}, store);
   await attachments.sink().received(ref, { kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: [file] }, true);
+  const shownDownloading = attachments.revision([ref]);
   await attachments.settled();
   assert.equal(attachments.row(ref).state, 'transport');
+  assert.ok(attachments.revision([ref]) > shownDownloading, 'the revision moved, so an open transcript repaints the row with Try again');
   assert.equal(await attachments.retry(ref), 'transport', 'the answer and the row agree');
   assert.equal(attachments.row(ref).state, 'transport');
 });

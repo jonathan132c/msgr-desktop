@@ -221,7 +221,14 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     return track((async () => {
       await turn();
       try { return stopped ? null : await download(messageRef, budget); } finally { release(); }
-    })().catch(() => null).finally(() => downloading.delete(messageRef)));
+    })().catch(async () => {
+      // A download that threw persists `transport` (write() moves the revision, so an open transcript repaints with Try again).
+      try {
+        const store = ports.store(), record = store && !stopped ? readRecord(store, messageRef) : null;
+        if (store && record?.state === 'downloading') await write(store, messageRef, { ...record, state: 'transport' });
+      } catch { /* the persisted `downloading` still reads `transport` once the claim is gone (shown) */ }
+      return null;
+    }).finally(() => downloading.delete(messageRef)));
   };
 
   /** Holds the slot while its upload is in flight, and afterwards only when it `failed` (the one answer the renderer keeps a retry ref for). */

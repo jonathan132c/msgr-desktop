@@ -114,6 +114,14 @@ test('a failed picker upload is said without the Send retry hint: nothing staged
     c.attach.click();
     await c.answered(1);
     assert.deepEqual([c.node.dataset.attachState, c.note.textContent], ['failed', "Couldn't send the attachment. Try again."]);
+    assert.equal(c.view.by('composer-send').disabled, true, 'an empty field: Send has nothing to send');
+    // With text typed, Send sends only the text: no orphan retry of the dropped picker upload is attempted.
+    const field = c.view.by('composer-field');
+    field.value = 'just text'; field.dispatch('input');
+    c.view.by('composer-send').click();
+    await c.view.until(() => c.node.dataset.sends === '1', 'text send answered');
+    await a.settled('text only');
+    assert.deepEqual([c.used('attachments.send').length, c.used('messages.send').length], [0, 1]);
   } finally { await a.cleanup(); }
 });
 
