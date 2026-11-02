@@ -151,6 +151,25 @@ test('AC1 group receive: a member\'s 1:1 sender-key hand-off, then its group mes
   } finally { await f.cleanup(); }
 });
 
+test('AC1 a group member blocked only by its synced direct conversation\'s flag has its group text refused undecrypted, writing nothing', async () => {
+  const f = await messagesFixture();
+  try {
+    const b = f.device(bob), T = f.h.clock.now, store = f.h.store();
+    await f.pairWith(b);
+    await f.deliver([await f.frame(b, await b.distribution(groupId))]);
+    // The phone's snapshot carries a direct conversation with Bob, blocked (its flag only: no block:<aci> account-state key).
+    const applied = readApplied(store), template = applied.conversations.find((c) => c.kind === 'direct');
+    await store.put(syncNamespace, linkedStateRecordId, { ...applied, conversations: [...applied.conversations, { ...template, id: 'conv-bob-direct', recipientAci: bob, blocked: true }] });
+    const record = () => JSON.stringify(store.get('profile', messagesRecordId) ?? null), before = { record: record(), writes: historyWrites(f), decrypts: f.decrypts.length, blocked: f.messages.refusals().blocked ?? 0 };
+    const content = await b.groupSeal(groupId, textDoc(T, 'blocked group words'));
+    await f.deliver([messageFrame({ type: 'ciphertext', sourceAci: bob, sourceDeviceId: 1, timestamp: T, content, groupId })]);
+    assert.equal(f.messages.refusals().blocked, before.blocked + 1, 'refused as blocked');
+    assert.equal(f.decrypts.length, before.decrypts, 'nothing was decrypted');
+    assert.deepEqual([record(), historyWrites(f)], [before.record, before.writes], 'no history, activity or progress write');
+    assert.deepEqual(await f.transcript(GROUP), []);
+  } finally { await f.cleanup(); }
+});
+
 test('AC1 group send: this device\'s sender key reaches each member device 1:1 first, then ONE group batch only member devices open', async () => {
   const f = await messagesFixture();
   try {

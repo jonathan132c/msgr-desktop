@@ -398,13 +398,14 @@ export function createMessages(ports: MessagePorts): Messages {
     try { applied = readApplied(r.store); account = readAccountState(r.store); } catch { return 'unavailable'; }
     const aci = e.sourceAci, convs = applied?.conversations ?? [];
     if (account.versions[`block:${aci}`]?.[1] === '1') return 'blocked';
+    // Both block signals refuse every envelope, group ones included: a peer blocked by its direct conversation's flag alone.
+    const direct = convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
+    if (direct?.blocked) return 'blocked';
     if (e.groupId !== undefined) {
       const conv = convs.find((c) => c.kind === 'group' && c.groupId === e.groupId);
       if (!conv || !activeIn(applied, e.groupId, aci)) return 'unknown-sender';
       return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds };
     }
-    const direct = convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
-    if (direct?.blocked) return 'blocked';
     const local = direct ? null : members().find((m) => m.row.kind === 'direct' && m.aci === aci) ?? null;
     const conversation = direct?.id ?? local?.id ?? null;
     // Without a chat, only an active member of a synced, unblocked group (its sender-key hand-off) is known.
