@@ -24,6 +24,11 @@
 //   - MSGR-14.15-DESKTOP: a message's http(s) links are focusable, href-less `a.msg-link` nodes inside its text; a trusted
 //     click or Enter/Space on one asks messages.openUrl (opaque refs + the link's index) to open it in the OS default
 //     browser. Rendering, receiving and re-deriving never open anything.
+//   - MSGR-14.2-DESKTOP: every own bubble carries its receipt state (data-state sent | delivered | read) and the newest one
+//     names it after the time ("13:44 · Delivered", as Desktop.dc.html draws it); a receipt that moves a state moves the
+//     revision, so the re-derive repaints it in place. messages.read marks the ACTIVE chat read, only while the page is
+//     visible and its newest window (with an incoming message) shows: after a load, a re-derive that changed what shows, a
+//     hand-back from a multi-chat column and the page showing again. Preview columns and hidden pages mark nothing.
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
@@ -102,29 +107,44 @@
     if (at < text.length) parts.push(el('span', '', text.slice(at)));
     span.replaceChildren(...parts);
   };
-  const bubble = (m) => {
-    const text = el('span', ''), meta = el('span', 'msg-meta', str(m.timeLabel));
+  // MSGR-14.2-DESKTOP: an outgoing row's receipt state (messages.list `state`) as data-state on every own bubble, and, as the
+  // design of record draws it ("13:44 · Delivered" in the own bubble's meta line), the state named after the time on the
+  // NEWEST own bubble only. 'sent' (or anything unknown) adds nothing.
+  const stateNames = Object.freeze({ delivered: 'Delivered', read: 'Read' });
+  const ownState = (m) => (m.outgoing === true && Object.hasOwn(stateNames, str(m.state)) ? str(m.state) : m.outgoing === true ? 'sent' : '');
+  const metaText = (m, newest) => (newest && ownState(m) !== 'sent' && ownState(m) !== '' ? `${str(m.timeLabel)} · ${stateNames[ownState(m)]}` : str(m.timeLabel));
+  const newestOwn = (answers) => { for (let i = answers.length - 1; i >= 0; i--) if (answers[i]?.outgoing === true) return i; return -1; };
+  const bubble = (m, newest = false) => {
+    const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
     let node;
-    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(text, meta); } else {
+    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(text, meta); node.dataset.state = ownState(m); } else {
       node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(text, meta); node.append(b);
     }
     node.dataset.messageRef = str(m.messageRef);
     return node;
+  };
+  /** MSGR-14.2-DESKTOP: the user sees the ACTIVE chat's newest messages (selected, visible page, an incoming one shown): its
+   * unread messages are marked read in the main process. A preview column (multichat.js) never calls this, nor does a hidden page. */
+  const markRead = () => {
+    if (document.hidden || !live || shownRef === '' || shownRef !== selectedRef()) return;
+    if (!Array.from(transcript.children).some((n) => n.className === 'msg')) return;
+    void bridge.invoke('messages.read', { chatRef: shownRef }).catch(() => null);
   };
   /** The re-derived window over the bubbles shown: kept nodes stay (text/time rewritten only when changed), order follows the
    * answers. True when anything shown changed. */
   const reconcile = (answers) => {
     let changed = false;
     const put = (node, value) => { if (node.textContent !== value) { node.textContent = value; changed = true; } };
-    const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n]));
-    const nodes = answers.map((m) => {
+    const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n])), newest = newestOwn(answers);
+    const nodes = answers.map((m, i) => {
       const n = known.get(str(m.messageRef));
-      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true)) return bubble(m);
+      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true)) return bubble(m, i === newest);
       const box = n.className === 'msg-own' ? n : n.children[0];
       // A changed text is rendered again (links rebuilt), never flattened into one text run.
       if (box.children[0].textContent !== str(m.text)) { renderText(box.children[0], str(m.text)); changed = true; }
-      put(box.children[1], str(m.timeLabel));
+      put(box.children[1], metaText(m, i === newest));
+      if (n.className === 'msg-own' && n.dataset.state !== ownState(m)) { n.dataset.state = ownState(m); changed = true; }
       return n;
     });
     const wanted = new Set(nodes);
@@ -151,13 +171,14 @@
     // nothing, so transcript.js (which observes data-refreshed) does no layout read or scroll write for it.
     if (refresh) {
       if (failed || o.found !== true) return;
-      if (reconcile(answers)) transcript.dataset.refreshed = String(++refreshes);
+      if (reconcile(answers)) { transcript.dataset.refreshed = String(++refreshes); markRead(); }
       applied = seen; return;
     }
     delete transcript.dataset.target;
     shownRef = chatRef; live = false;
     if (failed) { transcript.replaceChildren(); transcript.dataset.state = 'unavailable'; transcript.dataset.live = 'false'; transcript.dataset.load = String(mine); return; }
-    transcript.replaceChildren(...answers.map(bubble));
+    const newest = newestOwn(answers);
+    transcript.replaceChildren(...answers.map((m, i) => bubble(m, i === newest)));
     applied = seen;
     const target = messageRef !== '' && Number.isInteger(o.focus) && o.focus >= 0 ? transcript.children[o.focus] ?? null : null;
     if (target !== null) {
@@ -169,6 +190,7 @@
     transcript.dataset.state = target !== null ? 'navigated' : answers.length ? 'loaded' : 'empty';
     transcript.dataset.live = String(live);
     transcript.dataset.load = String(mine);
+    markRead();
   };
   // The newest window of the chat shown is re-derived on this cadence (never while a load is in flight, never for a
   // navigated window around an older message, never for a chat no longer selected, never while the page is hidden).
@@ -178,7 +200,8 @@
   };
   poll();
   // Shown again (restored, unminimized, back from another space): catch up at once instead of on the next tick.
-  document.addEventListener('visibilitychange', () => { if (due()) void show(shownRef, '', true); });
+  // MSGR-14.2-DESKTOP: what arrived while hidden is read only once the page shows again.
+  document.addEventListener('visibilitychange', () => { if (due()) { markRead(); void show(shownRef, '', true); } });
   /** Selects the result's chat through ui.js (its row's click), then opens the transcript at the message. */
   const open = async (r) => {
     const row = rowFor(r.chatRef);
@@ -197,7 +220,7 @@
     if (!bar.hidden && bar.dataset.chatRef !== row.dataset.ref) closeBar(false);
     if (transcript.dataset.kept !== undefined && transcript.dataset.kept === row.dataset.ref) {
       const mine = ++loads; shownRef = row.dataset.ref; live = transcript.dataset.live === 'true'; applied = '';
-      transcript.dataset.state = 'kept'; transcript.dataset.load = String(mine); return;
+      transcript.dataset.state = 'kept'; transcript.dataset.load = String(mine); markRead(); return;
     }
     void show(str(row.dataset.ref), '');
   });

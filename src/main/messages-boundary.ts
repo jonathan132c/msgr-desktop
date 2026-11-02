@@ -1,4 +1,5 @@
 import type { Messages } from './messages.js';
+import type { Receipts } from './receipts.js';
 import type { CapabilityHandlersFor } from './security.js';
 
 /**
@@ -11,9 +12,14 @@ import type { CapabilityHandlersFor } from './security.js';
  *   - drafts.get {ref}: the chat's saved draft (`found` false for a ref no chat is listed under);
  *   - drafts.set {ref, text}: saves ('' clears) the chat's draft in the encrypted store and syncs it to this account's other
  *     computers; refused whole on an unknown ref or an oversized text; `saved` false when unlinked or the store is closed.
+ *   - messages.read {chatRef} (MSGR-14.2-DESKTOP): the user read the ACTIVE chat (the renderer asks only for the visible,
+ *     selected chat); the ref is re-derived against the chats listed now (receipts.ts markRead) and an unknown or malformed
+ *     one refuses the whole call. Its unread incoming messages are recorded read (one own-device readSync) and, only with read
+ *     receipts on in an accepted, unblocked direct chat, the peer gets ONE sealed read receipt; `done` false when unlinked.
  * None returns or accepts an aci, number, hash, conversation id, message id or key; the text is the user's own.
  */
-export function messagesBoundary(messages: () => Messages): CapabilityHandlersFor<'messages.send' | 'drafts.get' | 'drafts.set'> {
+export function messagesBoundary(messages: () => Messages, receipts: () => Pick<Receipts, 'markRead'> | null = () => null)
+  : CapabilityHandlersFor<'messages.send' | 'drafts.get' | 'drafts.set' | 'messages.read'> {
   return Object.freeze({
     'messages.send': async ({ ref, text }: { ref: string; text: string }) => {
       const result = await messages().send(ref, text);
@@ -24,5 +30,10 @@ export function messagesBoundary(messages: () => Messages): CapabilityHandlersFo
       return { schemaVersion: 1, found: text !== null, text: text ?? '' };
     },
     'drafts.set': async ({ ref, text }: { ref: string; text: string }) => ({ schemaVersion: 1, saved: await messages().saveDraft(ref, text) }),
+    'messages.read': async ({ chatRef }: { chatRef: string }) => {
+      const r = receipts();
+      if (!r) throw new Error('read refused');
+      return { schemaVersion: 1, done: await r.markRead(chatRef) };
+    },
   });
 }

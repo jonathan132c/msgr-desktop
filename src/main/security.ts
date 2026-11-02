@@ -80,7 +80,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
  * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
  * default browser; the app window never navigates and no other scheme, file or command is reachable. It returns only
- * whether the link was opened.
+ * whether the link was opened. messages.read (MSGR-14.2-DESKTOP) is served by messages-boundary.ts: the user read the
+ * ACTIVE chat, named only by its opaque chat ref, re-derived against the chats listed now and refused whole on any doubt;
+ * receipts.ts records its unread incoming messages read (one own-device readSync) and only with the synced readReceipts
+ * setting on, in an accepted, unblocked direct chat, sends the peer one sealed read receipt. It returns only a done flag;
+ * messages.list rows also carry an outgoing message's receipt `state` (sent | delivered | read, '' for incoming).
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -126,7 +130,8 @@ export const capabilities = Object.freeze({
   'messages.open': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' }) as FieldSpec }),
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean' }) as FieldSpec }),
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean',
+      state: 'string' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
   'chats.setLayout': Object.freeze({ request: Object.freeze({ multi: 'boolean', activeIndex: 'number', refs: 'string' }) as FieldSpec,
@@ -154,6 +159,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
   'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
+  'messages.read': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: folderDone }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -188,7 +194,7 @@ export interface CapabilityContract {
   'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number;
     revision: string } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
-    outgoing: boolean } };
+    outgoing: boolean; state: string } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
   'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
   'chats.folders': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; tabs: number; revision: number } };
@@ -207,6 +213,7 @@ export interface CapabilityContract {
   'drafts.get': { request: { ref: string }; response: { schemaVersion: number; found: boolean; text: string } };
   'drafts.set': { request: { ref: string; text: string }; response: { schemaVersion: number; saved: boolean } };
   'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
+  'messages.read': { request: { chatRef: string }; response: FolderDone };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

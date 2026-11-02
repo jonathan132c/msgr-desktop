@@ -1,0 +1,69 @@
+# Blackboard contract record for MSGR-14.2-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/receipts-capability.test.mjs pins the
+# schema and test/receipt-contract.test.mjs pins the consumed wire facts below against the production codec
+# (src/main/messages-codec.ts receiptWire / encodeReceipt / decodePeerDocument).
+key: MSGR-14.2-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   messages.read {chatRef} -> {done}: the user read the ACTIVE chat (src/renderer/search.js asks only for the selected,
+#     visible chat whose newest window shows; a multi-chat preview column and a hidden page never ask). The opaque chat ref
+#     is re-derived against the chats listed now; any doubt refuses the whole call. done: false when unlinked.
+# It also extends messages.list (MSGR-13.3-DESKTOP's channel): every row carries `state`, an outgoing message's receipt
+# state (sent | delivered | read; '' for an incoming row). No aci, number, hash, conversation id, message id or key is
+# accepted or returned.
+exposedSurface:
+  capabilities:
+    - messages.read
+  extends:
+    - 'messages.list response: state (string: sent | delivered | read, or empty for an incoming row)'
+  registrationApi: false
+  recoveryKeyApi: false
+
+# The published wire this ticket consumes and produces, transcribed from its producer (never guessed).
+consumes:
+  - contract: content-schema v1 receipt
+    producer: MSGR-4.6-IOS
+    source: msgr-ios docs/content-schema.md (Shapes table `receipt`; vectors "Delivery receipt" and "Read receipt", pinned on iOS by ContentDocumentVectorTests)
+    fields:
+      v: {name: v, type: integer, value: 1}
+      receipt.kind: {name: kind, type: string, value: receipt}
+      receipt.type: {name: type, type: string, enum: [delivery, read]}
+      receipt.timestamps: {name: timestamps, type: 'array of integer (ms epoch)', note: 'the RECEIVER of the receipt authored these messages; one read receipt lists every unread timestamp'}
+    optional: []
+    encoding: canonical JSON (sorted keys, no whitespace), zero-padded to the next multiple of 160 bytes, sealed 1:1 by libsignal in envelope type prekey / ciphertext
+    vectors:
+      delivery: '{"kind":"receipt","timestamps":[1800000240000],"type":"delivery","v":1}'
+      read: '{"kind":"receipt","timestamps":[1800000000000,1800000060000,1800000240000],"type":"read","v":1}'
+    localBound: 'at most 1000 timestamps per receipt (the readSync codec bound); more, an empty list, a non-integer or a mistyped type is malformed (refused whole)'
+  - contract: msgr-linked-account-state-v1 readSync
+    producer: MSGR-7.5-IOS
+    use: 'this account read a peer''s messages: emitted once per mark-read (always, read receipts on or off) and applied from the phone; delivered < read, forward only'
+
+localState:
+  stored: 'receipt:<author aci>:<timestamp> keys of the sealed profile/account-state record (msgr-account-state/1): a peer receipt about OUR message (author = this account, only for a timestamp whose sent: key names that peer) and this account''s own reads of a peer''s message; forward only (delivery < read), never re-added after a delete'
+  protectedReads: 'a message read while read receipts were off is recorded read (the own-device readSync), so re-enabling never reports it: only messages below read are candidates for a later read receipt'
+  unread: 'reading a chat here, or a readSync from the phone naming a peer''s messages, clears that chat''s unread count (session/chat-activity, time unchanged)'
+
+gates:
+  readReceipts: 'a read receipt leaves only while the synced privacy setting readReceipts is true (an unreadable or missing setting is off)'
+  acceptedState: 'no delivery or read receipt goes to a pending message request (only a direct chat the chat list shows: accepted) or a blocked peer'
+  delivery: 'one delivery receipt per peer per handled batch of NEW texts; never preference gated (as iOS)'
+  outbound: 'every receipt leaves only as libsignal ciphertext through the encrypted outbox (messages.ts sendReceipt, PUT /v1/messages/<peer>), retained offline and re-sent on the next authenticated reconnect'
+
+visual:
+  designOfRecord: design/msgr/Desktop.dc.html (worktree copy design/exports/Desktop.dc.html)
+  drawn: 'the own bubble''s meta line "13:44 · Delivered": the newest own bubble names its state after the time (Delivered / Read; nothing for sent) inside the existing msg-meta node, no new layout region, no new token value'
+  proposed: 'the Read label and data-state on every own bubble are PROPOSED pending a board artboard that draws a read state'
+
+prerequisites:
+  - observation: live phone convergence of receipts and readSync with a real MSGR-4.6-IOS / MSGR-7.5-IOS phone
+    status: incomplete
+  - observation: real-network delivery of receipts (only the controlled relay fake is exercised)
+    status: incomplete
+  - observation: Windows and Linux native hosts
+    status: incomplete
+  - gap: group-message receipts (none sent; a receipt inside a group envelope is unsupported)
+    status: incomplete
+  - gap: the delivery/read receipts iOS sends at Accept for a request's held messages (MSGR-5.7-IOS)
+    status: incomplete

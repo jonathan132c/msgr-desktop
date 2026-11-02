@@ -21,8 +21,8 @@ test('the registry gains exactly chats.status, chats.list, chats.contact and cha
   assert.deepEqual(keys.slice(at, at + 4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start']);
   assert.deepEqual(keys.slice(at + 4), ['search.run', 'search.result', 'messages.open', 'messages.list', 'chats.layout', 'chats.setLayout',
     'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
-    'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set', 'messages.openUrl'],
-  'only MSGR-13.3-DESKTOP search, the MSGR-13.8-DESKTOP layout pair, the MSGR-13.4-DESKTOP folder channels, the MSGR-13.6-DESKTOP request channels, the MSGR-14.1-DESKTOP composer channels and MSGR-14.15-DESKTOP messages.openUrl follow them');
+    'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set', 'messages.openUrl', 'messages.read'],
+  'only MSGR-13.3-DESKTOP search, the MSGR-13.8-DESKTOP layout pair, the MSGR-13.4-DESKTOP folder channels, the MSGR-13.6-DESKTOP request channels, the MSGR-14.1-DESKTOP composer channels, MSGR-14.15-DESKTOP messages.openUrl and MSGR-14.2-DESKTOP messages.read follow them');
   assert.deepEqual(capabilities['chats.status'], { request: {}, response: { schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number',
     contacts: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['chats.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string',

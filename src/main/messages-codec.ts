@@ -14,9 +14,21 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     timestamp and a string body; a present expireTimerSeconds must be a non-negative integer (else Unsupported).
  *   - senderKeyDistribution {v, kind, groupId, distributionMessage}: always 1:1, the sender's SenderKeyDistributionMessage
  *     for distribution id = groupId (link-native.ts peerSessions distribution()).
- * Every other kind is `other` (receipts, typing, reactions, calls ...: their tickets apply them); nothing here logs.
+ *   - receipt {v, kind, type, timestamps} (MSGR-14.2-DESKTOP, MSGR-4.6-IOS): `type` is "delivery" | "read" and `timestamps`
+ *     names the RECEIVER's messages (their text timestamps) delivered to / read on the sending device; one read receipt
+ *     lists every unread timestamp. Written by encodeReceipt(); read strictly: a mistyped type, a non-array, an empty list,
+ *     more than maxReceiptTimestamps entries or a non-integer timestamp is null (malformed), never guessed.
+ * Every other kind is `other` (typing, reactions, calls ...: their tickets apply them); nothing here logs.
  */
-export const textKind = 'text', distributionKind = 'senderKeyDistribution';
+export const textKind = 'text', distributionKind = 'senderKeyDistribution', receiptKind = 'receipt';
+/** The receipt types of the published content schema, exact spellings. */
+export const receiptTypes = Object.freeze(['delivery', 'read'] as const);
+export type ReceiptType = (typeof receiptTypes)[number];
+/** A bound a relay or a bug cannot exceed (the schema has none; it only refuses, never truncates): the readSync codec's own. */
+export const maxReceiptTimestamps = 1000;
+/** The receipt document's fields (contract field -> serialized name); it has no optional field. */
+export const receiptWire = Object.freeze({ v: 'v', 'receipt.kind': 'kind', 'receipt.type': 'type', 'receipt.timestamps': 'timestamps' } as const);
+export const receiptOptional = Object.freeze([] as const);
 /** The longest body this computer sends or stores (the on-device history's slot, search.ts maxTextLength). */
 export const maxSendLength = 4096;
 /** The text document's fields as this producer writes them (contract field -> serialized name), and the optional one. */
@@ -25,7 +37,8 @@ export const textWire = Object.freeze({ v: 'v', 'text.kind': 'kind', 'text.times
 export const textOptional = Object.freeze(['text.expireTimerSeconds'] as const);
 
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null }>;
-export type PeerDocument = PeerText | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
+export type PeerDocument = PeerText | PeerReceipt | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -43,6 +56,13 @@ export function encodeDistribution(groupId: string, distributionMessage: string)
   return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: distributionKind, groupId, distributionMessage }), 'utf8'));
 }
 
+const receiptList = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= maxReceiptTimestamps && v.every(count);
+/** The padded canonical bytes of one receipt naming the PEER's messages `timestamps` (in the order given); throws on a bad type or list. */
+export function encodeReceipt(type: ReceiptType, timestamps: readonly number[]): Buffer {
+  if (!(receiptTypes as readonly unknown[]).includes(type) || !receiptList(timestamps)) throw new Error('receipt refused');
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: receiptKind, type, timestamps: [...timestamps] }), 'utf8'));
+}
+
 /** One decrypted, padded peer document, or null when it is not a v1 document at all (or a text / distribution that mistypes a field). */
 export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   let value: unknown;
@@ -56,6 +76,10 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   if (value.kind === distributionKind) {
     if (!isLowerUuid(value.groupId) || typeof value.distributionMessage !== 'string' || value.distributionMessage === '') return null;
     return Object.freeze({ kind: 'senderKeyDistribution', groupId: value.groupId, distributionMessage: value.distributionMessage });
+  }
+  if (value.kind === receiptKind) {
+    if (!(receiptTypes as readonly unknown[]).includes(value.type) || !receiptList(value.timestamps)) return null;
+    return Object.freeze({ kind: 'receipt', type: value.type as ReceiptType, timestamps: Object.freeze([...value.timestamps]) });
   }
   return Object.freeze({ kind: 'other' });
 }
