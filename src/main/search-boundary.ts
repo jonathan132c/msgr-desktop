@@ -1,6 +1,7 @@
 import type { Chats } from './chats.js';
 import { timeLabel } from './chats-boundary.js';
 import { maxQueryLength, maxResults, maxTranscript, type MessageSearch, type SearchHit } from './search.js';
+import type { Receipts } from './receipts.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
 
 /**
@@ -20,7 +21,11 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     ('' when not found) is the derive's revision plus the local day the time labels are relative to (timeLabel's only
  *     dependence on now: HH:MM today, Yesterday, a weekday, a date), so an equal revision means equal rows and the renderer's
  *     once-a-second re-derive skips messages.list; an unchanged revision re-points the rows built for it, building nothing;
- *   - messages.list {index}: one transcript row of that snapshot, found: false outside it. MSGR-14.10-DESKTOP: `kind` text |
+ *     MSGR-14.2-DESKTOP: the revision also carries receipts.ts revision(), which moves only when a peer's receipt changed a
+ *     state, so a delivered/read change (and only a change) repaints; MSGR-14.10-DESKTOP: and the attachment revision of the
+ *     window's messages, so an attachment state change in THIS window (and only there) repaints;
+ *   - messages.list {index}: one transcript row of that snapshot, found: false outside it; `state` is an outgoing row's
+ *     receipt state (sent | delivered | read, MSGR-14.2-DESKTOP), '' for an incoming one. MSGR-14.10-DESKTOP: `kind` text |
  *     attachment, and for an attachment message its file label, size label and state (sent | downloading | ready | transport
  *     | decrypt), from the sealed attachment record; never a path, URL, attachment id or key.
  * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
@@ -29,8 +34,8 @@ export const maxSnippet = 120;
 type ResultView = CapabilityContract['search.result']['response'];
 type MessageView = CapabilityContract['messages.list']['response'];
 const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
-const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false, kind: '', fileLabel: '',
-  sizeLabel: '', attachmentState: '' });
+const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false, state: '',
+  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '' });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
   row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string }> | null;
@@ -55,7 +60,8 @@ export function snippet(text: string, query: string): string {
   return start + room < line.length ? `${lead}${body.slice(0, -1)}…` : `${lead}${body}`;
 }
 
-export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number, attachments: () => AttachmentRows | null = () => null)
+export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number,
+  receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
   let built: { key: string; rows: readonly MessageView[] } | null = null;
@@ -80,12 +86,17 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       if (!t) return { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '' };
       // MSGR-14.10-DESKTOP: an attachment state change (downloaded, failed, retried) of a message in THIS window moves the
       // revision too; another chat's attachment activity does not, so an unchanged chat still fetches no rows.
-      const files = attachments(), at = now(), refs = t.messages.map((m) => m.messageRef);
-      const revision = `${t.revision}.${localDay(at)}${files ? `.${files.revision(refs)}` : ''}`, key = `${chatRef} ${messageRef} ${revision}`;
+      const r = receipts(), files = attachments(), at = now(), refs = t.messages.map((m) => m.messageRef);
+      const revision = `${t.revision}.${localDay(at)}${r ? `.${r.revision()}` : ''}${files ? `.${files.revision(refs)}` : ''}`;
+      const key = `${chatRef} ${messageRef} ${revision}`;
       if (built === null || built.key !== key) {
+        // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.
+        const own = t.messages.filter((m) => m.outgoing), states = r?.states(own.map((m) => m.id)) ?? own.map(() => 'sent' as const);
+        const stateOf = new Map(own.map((m, i) => [m.messageRef, states[i] ?? 'sent']));
         built = { key, rows: Object.freeze(t.messages.map((m): MessageView => {
           const file = files?.row(m.messageRef) ?? null;
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
+            state: m.outgoing ? stateOf.get(m.messageRef) ?? 'sent' : '',
             kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '' });
         })) };
       }
