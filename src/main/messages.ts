@@ -222,6 +222,13 @@ export function createMessages(ports: MessagePorts): Messages {
   function sendableGroup(r: Ready, groupId: string | null | undefined): boolean {
     try { return activeIn(readApplied(r.store), groupId, r.ctx.aci); } catch { return false; }
   }
+  /** A direct peer this computer must not send to, by the same two signals authorize() refuses on (fails closed: blocked). */
+  function blockedDirect(r: Ready, aci: string): boolean {
+    try {
+      if (readAccountState(r.store).versions[`block:${aci}`]?.[1] === '1') return true;
+      return (readApplied(r.store)?.conversations ?? []).some((c) => c.kind === 'direct' && c.recipientAci === aci && c.blocked);
+    } catch { return true; }
+  }
   /**
    * Hands this device's sender key to every member device lacking it (1:1), then queues ONE group entry of the text
    * groupEncrypt-ed once; false when nothing could be queued yet (retained). Runs on the lane.
@@ -485,7 +492,7 @@ export function createMessages(ports: MessagePorts): Messages {
       if (!m || typeof text !== 'string' || text.trim() === '' || text.length > maxSendLength) throw new Error('send refused');
       const r = ready(), history = ports.history(), chats = ports.chats();
       if (!r || !history || !chats || stopped) return Object.freeze({ state: 'unavailable', messageRef: '' });
-      if ((m.row.kind === 'group' && !sendableGroup(r, m.groupId)) || (m.row.kind === 'direct' && !m.aci)) {
+      if ((m.row.kind === 'group' && !sendableGroup(r, m.groupId)) || (m.row.kind === 'direct' && (!m.aci || blockedDirect(r, m.aci)))) {
         counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' });
       }
       const own = r.ctx.aci, timestamp = Math.max(ports.now(), lastSent + 1), timer = m.timerSeconds;

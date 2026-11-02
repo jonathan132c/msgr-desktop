@@ -12,7 +12,8 @@ import { IdentityKeyPair } from '@signalapp/libsignal-client';
 import { peerSessions, peerStateFormat, peerStateNamespace, peerStateRecordId } from '../dist/main/link-native.js';
 import * as messagesApi from '../dist/main/messages.js';
 import { decodeKeyBundle } from '../dist/main/sync-codec.js';
-import { readApplied } from '../dist/main/sync.js';
+import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
+import { accountNamespace, accountStateFormat, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
 import { freshStore } from './fixtures/provisioning/flow.mjs';
 import { canonical } from './fixtures/account-sync/phone.mjs';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
@@ -84,6 +85,36 @@ test('AC1 authorization before decryption: own aci, a blocked requester, a stran
     assert.deepEqual([record(), historyWrites(f)], [before.record, before.writes], 'no history, activity or progress write');
   } finally { await f.cleanup(); }
 });
+
+// The two block signals authorize() refuses a received text on, each set alone in the real store (a blockSync sets both).
+const blockedBy = {
+  'the account-state key block:<aci> (blockSync)': async (store, aci) => {
+    const state = store.get(accountNamespace, accountStateRecordId) ?? { format: accountStateFormat, versions: {} };
+    await store.put(accountNamespace, accountStateRecordId, { ...state, versions: { ...state.versions, [`block:${aci}`]: [1, '1'] } });
+  },
+  'the synced direct conversation\'s blocked flag': async (store, aci) => {
+    const applied = readApplied(store);
+    await store.put(syncNamespace, linkedStateRecordId, { ...applied, conversations: applied.conversations.map((c) => (c.kind === 'direct' && c.recipientAci === aci ? { ...c, blocked: true } : c)) });
+  },
+};
+for (const [how, block] of Object.entries(blockedBy)) {
+  test(`AC1 a blocked direct contact is never sent to, blocked by ${how}: unsupported, no request, write or sentSync`, async () => {
+    const f = await messagesFixture();
+    try {
+      const ref = await f.ref(ALICE);
+      await block(f.h.store(), alice);
+      await f.settled('blocked');
+      const before = { requests: f.h.requests.length, puts: f.h.puts.length, unsupported: f.messages.refusals().unsupported ?? 0 };
+      const answer = await f.call('messages.send', { ref, text: 'to a blocked peer' });
+      await f.settled('refused send');
+      assert.deepEqual([answer.sent, answer.state, answer.messageRef], [false, 'unsupported', '']);
+      assert.deepEqual([f.h.requests.length, f.h.puts.length], [before.requests, before.puts], 'no bundle GET, outbox entry, history, activity or draft write');
+      assert.deepEqual(f.puts(alice), [], 'nothing addressed to the blocked peer');
+      assert.deepEqual(await f.h.phoneReads(), [], 'no sentSync');
+      assert.equal(f.messages.refusals().unsupported, before.unsupported + 1);
+    } finally { await f.cleanup(); }
+  });
+}
 
 test('AC1 a changed identity under a pinned peer is refused as identity, tampered ciphertext as decrypt: two distinct refusals, nothing stored', async () => {
   const f = await messagesFixture();

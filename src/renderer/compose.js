@@ -7,7 +7,7 @@
 //     compositionend, or a keydown the platform marks isComposing / keyCode 229) Enter only commits the composition: nothing
 //     is sent and the composed text is kept. Send does the same as Enter.
 //   - The field is cleared only after messages.send answered that the text was taken (queued or waiting); otherwise the text
-//     stays. The sent message then shows through search.js's own transcript re-derive (once per message ref).
+//     stays. Text typed while the send was in flight stays (only the sent prefix goes) and becomes the draft. The sent message then shows through search.js's own transcript re-derive (once per message ref).
 //   - Each chat keeps its draft: opening a chat restores drafts.get (unless typing already started), and every change is
 //     saved by drafts.set after a short pause, at once when another chat opens.
 //   - The field grows with its content up to workspace.css's max-height, then scrolls.
@@ -58,7 +58,7 @@
     });
   };
   const send = async () => {
-    const text = field.value, to = ref;
+    const text = field.value, to = ref, typed = edits;
     if (sending || to === '' || text.trim() === '') return;
     sending = true; update(); say(''); composer.dataset.state = 'sending';
     // The draft is cleared by the send in the main process: a pending save must not write it back.
@@ -66,8 +66,14 @@
     const answer = await bridge.invoke('messages.send', { ref: to, text }).catch(() => null);
     sending = false;
     const taken = answer !== null && answer.sent === true;
-    if (taken && ref === to && field.value === text) { field.value = ''; grow(); }
-    else if (!taken && ref === to) schedule();
+    // Typing may have gone on while the send was in flight: only the sent prefix is removed (an edit that was not a pure
+    // append is left as it is), and the pending draft is re-saved as what remains, never the sent text.
+    if (taken && ref === to) {
+      if (field.value === text) field.value = '';
+      else if (field.value.startsWith(text)) field.value = field.value.slice(text.length);
+      grow();
+      if (edits !== typed || pending !== null || timer !== null) schedule();
+    } else if (!taken && ref === to) schedule();
     const state = taken ? 'sent' : answer && answer.state === 'unsupported' ? 'unsupported' : 'failed';
     // Said only while this chat is still the open one: a late answer never speaks over another chat.
     if (ref === to) say(told[state]);

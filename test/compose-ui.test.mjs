@@ -77,6 +77,30 @@ test('AC1 render once: the sent message and a received one each show as exactly 
   } finally { await f.cleanup(); }
 });
 
+test('AC2 typing while a send is in flight keeps only the new text: the sent text is not left in the field, re-sent or saved back as the draft', async () => {
+  const f = await messagesFixture();
+  try {
+    // The first messages.send is held until the scenario releases it (a slow first-contact send); the rest answer at once.
+    let release = null;
+    const c = await composer(f, { call: (channel, payload) => (channel === 'messages.send' && release === null
+      ? new Promise((resolve) => { release = () => resolve(f.call(channel, payload)); }) : f.call(channel, payload)) });
+    const drafts = () => c.view.calls.filter((x) => x.channel === 'drafts.set').map((x) => JSON.parse(x.payload).text);
+    await c.open(ALICE);
+    c.type('first message'); c.key({});
+    await c.view.until(() => release !== null, 'the send is in flight');
+    c.type('first message more');
+    release(); await c.answered(1);
+    assert.deepEqual([c.field.value, c.node.dataset.state], [' more', 'sent'], 'only the text typed during the send stays');
+    const saves = Number(c.node.dataset.saves ?? 0);
+    await c.view.until(() => c.view.timers.length > 0, 'draft save armed'); c.view.tick();
+    await c.view.until(() => Number(c.node.dataset.saves ?? 0) > saves, 'draft saved after the pause');
+    assert.equal(drafts().at(-1), ' more', 'the draft saved is the remaining text');
+    assert.ok(drafts().every((t) => !t.startsWith('first message')), 'the sent text is never written back as the draft');
+    c.key({}); await c.answered(2);
+    assert.deepEqual(c.sends().map((s) => JSON.parse(s.payload).text), ['first message', ' more'], 'the next Enter sends only the new text');
+  } finally { await f.cleanup(); }
+});
+
 test('AC2 each chat keeps its own draft: saved after the pause or on a switch, restored on reopen and after a relaunch', async () => {
   const f = await messagesFixture();
   let g = f;
