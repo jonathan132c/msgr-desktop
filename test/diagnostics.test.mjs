@@ -437,8 +437,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const requestsList = [...(requests.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const messages = await readFile(new URL('contracts/msgr-14-1-desktop.yaml', root), 'utf8');
   const messagesList = [...(messages.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const links = await readFile(new URL('contracts/msgr-14-15-desktop.yaml', root), 'utf8');
+  const linksList = [...(links.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
-    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList], Object.keys(capabilities));
+    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList, ...linksList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

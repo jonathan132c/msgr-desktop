@@ -15,6 +15,7 @@ import { createMessages } from '../dist/main/messages.js';
 import { messagesBoundary } from '../dist/main/messages-boundary.js';
 import { createIdleExpiry } from '../dist/main/idle-expiry.js';
 import { linkBoundary } from '../dist/main/link-boundary.js';
+import { linksBoundary } from '../dist/main/links-boundary.js';
 import { staticLinkFlow } from '../dist/main/provisioning.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -46,6 +47,8 @@ const requestsHandlers = chatRequestsBoundary(() => createChatRequests({ store: 
 // MSGR-14.1-DESKTOP: the composer channels over an unlinked message path (nothing to resolve, nothing to send).
 const messagesHandlers = messagesBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused,
   received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work() }));
+// MSGR-14.15-DESKTOP: messages.openUrl over no listed chat and an opener that must never run.
+const linksHandlers = linksBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), refused, () => 0);
 
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
@@ -57,17 +60,17 @@ test('the native boundary module exports only its capability handler table, hold
   // seam, nor is the chat list (MSGR-13.2-DESKTOP, src/main/chats-boundary.ts) or on-device search (MSGR-13.3-DESKTOP,
   // src/main/search-boundary.ts) or the multi-chat layout (MSGR-13.8-DESKTOP, src/main/chat-layout-boundary.ts) or the chat
   // folders (MSGR-13.4-DESKTOP, src/main/chat-folders-boundary.ts) or the message requests (MSGR-13.6-DESKTOP,
-  // src/main/chat-requests-boundary.ts) or the composer (MSGR-14.1-DESKTOP, src/main/messages-boundary.ts); main.ts composes
-  // all fourteen tables.
+  // src/main/chat-requests-boundary.ts) or the composer (MSGR-14.1-DESKTOP, src/main/messages-boundary.ts) or message links
+  // (MSGR-14.15-DESKTOP, src/main/links-boundary.ts); main.ts composes all fifteen tables.
   assert.deepEqual(Object.keys(boundaryModule.nativeBoundary), ['boundary.status']);
   assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
     && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
-test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request and composer handler tables main.ts composes are disjoint and cover exactly the registry', () => {
+test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer and message-link handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
-    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers]
+    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers]
     .map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');

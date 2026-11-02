@@ -139,8 +139,9 @@ test('the markup holds the design\'s search field, the results, the in-chat bar 
   assert.match(html, /connect-src 'none'/);
   const source = await read('src/renderer/search.js');
   assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|localStorage|sessionStorage|indexedDB|style\./);
-  assert.deepEqual([...new Set([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort(), ['messages.list', 'messages.open', 'search.result', 'search.run']);
-  assert.equal([...source.matchAll(/invoke\(/g)].length, 4, 'no other invoke call site');
+  // MSGR-14.15-DESKTOP adds the one messages.openUrl call site (test/links-ui.test.mjs pins it to user activation).
+  assert.deepEqual([...new Set([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort(), ['messages.list', 'messages.open', 'messages.openUrl', 'search.result', 'search.run']);
+  assert.equal([...source.matchAll(/invoke\(/g)].length, 5, 'no other invoke call site');
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   const css = await read('src/renderer/workspace.css');
   assert.match(css, /\.chat-list\[data-searching\] \.chips, \.chat-list\[data-searching\] \.chat-rows, \.chat-list\[data-searching\] \.chat-requests \{ display: none; \}/);
