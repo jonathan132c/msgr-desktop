@@ -318,11 +318,13 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
    shimmer (a muted-text-muted gradient sweeping across the clipped text) and three 4 px dots bouncing in turn. It is the
    transcript's last row in the reference; here it follows the transcript (transcript.js owns its children) in its own box
    below the scroller, in the same side inset, so it never paints over a message. Hidden it keeps that box (only
-   invisible), so showing or hiding it never changes the transcript's height. With reduced motion the animation stops, as
-   the reference does: plain muted text and still dots; the row and its phrase stay. */
+   invisible), so showing or hiding it never changes the transcript's height: its override beats `.workspace [hidden]`
+   (display: none !important) by specificity among !important rules, and the hidden row runs no unseen animation. With
+   reduced motion the animation stops, as the reference does: plain muted text and still dots; the row and its phrase stay. */
 .typing { flex-shrink: 0; display: flex; align-items: flex-end; gap: var(--ws-typing-gap); height: var(--ws-typing-height);
   margin: 0 var(--space-6); font-size: var(--ws-meta-size); color: var(--color-muted); }
-.typing[hidden] { visibility: hidden; }
+.workspace .typing[hidden] { display: flex !important; visibility: hidden; }
+.typing[hidden] .typing-text, .typing[hidden] .typing-dot { animation: none; }
 /* The phrase for screen readers (#typing-live, typing.js): always in the tree, never hidden, visually clipped to nothing. */
 .typing-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

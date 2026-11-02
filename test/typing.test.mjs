@@ -131,6 +131,29 @@ test('AC1 outbound: typing in Alice\'s chat seals ONE started to Alice\'s device
   } finally { await f.cleanup(); }
 });
 
+/** `promise`, or a named failure once `ms` pass first (a bound on a production signal, never a sleep before an assertion). */
+async function within(promise, name, ms = 10000) {
+  let timer;
+  const bound = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out: ${name}`)), ms); });
+  try { return await Promise.race([promise, bound]); } finally { clearTimeout(timer); }
+}
+
+test('AC1 a typing send in flight never holds the message lane: the user\'s text is queued while its round trip is still pending', async () => {
+  const f = await messagesFixture({ typing: true });
+  const gate = f.holdSendNow();
+  try {
+    const typed = set(f, ALICE, true);
+    await within(gate.entered, 'the typing send reached the relay edge');
+    const sent = await within(f.call('messages.send', { ref: await f.ref(ALICE), text: 'not behind typing' }),
+      'pre-fix red anchor: messages.send waited behind the held typing round trip');
+    assert.deepEqual([sent.sent, sent.state], [true, 'queued'], 'the text was queued while the typing PUT was unanswered');
+    gate.release();
+    assert.deepEqual(await within(typed, 'the released typing send answered'), { schemaVersion: 1, signalled: true });
+    await f.settled('released');
+    assert.equal(f.puts(alice).filter((p) => p.status === 200).length, 2, 'the text and the typing signal both reached Alice');
+  } finally { gate.release(); await f.cleanup(); }
+});
+
 test('AC2 a typing signal whose send failed is never persisted: a later reconnect (after the switch was turned off) sends nothing', async () => {
   const f = await messagesFixture({ typing: true });
   try {

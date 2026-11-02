@@ -174,3 +174,25 @@ test('AC2 reduced motion stops the shimmer and the dots but keeps the row and it
   assert.ok(html.indexOf('src="./compose.js"') < html.indexOf('src="./typing.js"'));
   assert.ok(html.indexOf('id="transcript"') < html.indexOf('id="typing"') && html.indexOf('id="typing"') < html.indexOf('id="composer"'), 'between the transcript and the composer');
 });
+
+test('AC1 a hidden typing row keeps its box (the transcript never jumps) and runs no unseen animation; the live region stays outside it', async () => {
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, ''), html = await read('src/renderer/index.html');
+  const declarations = (selector) => [...css.matchAll(/(?:^|\n|\})\s*([^{}@]+?) \{([^}]*)\}/g)]
+    .filter((m) => m[1].split(',').map((s) => s.trim()).includes(selector)).map((m) => ({ at: m.index, body: m[2] }));
+  // The workspace-wide rule hides any [hidden] node with display:none !important (specificity 0,2,0) ...
+  const general = declarations('.workspace [hidden]');
+  assert.ok(general.some((d) => /display: none !important/.test(d.body)), 'the workspace-wide [hidden] rule');
+  // ... so the typing row's own rule must win by specificity (0,3,0) AND importance, keeping its flex box only invisible.
+  const own = declarations('.workspace .typing[hidden]');
+  assert.equal(own.length, 1, 'pre-fix red anchor: a plain `.typing[hidden]` loses to the !important workspace rule and collapses the row');
+  assert.match(own[0].body, /display: flex !important; visibility: hidden;/);
+  for (const selector of ['.typing', '.typing[hidden]', '.workspace .typing', '.workspace .typing[hidden]']) {
+    for (const d of declarations(selector)) assert.doesNotMatch(d.body, /display: none|height: 0/, `${selector} never collapses the row`);
+  }
+  // visibility:hidden does not stop an animation (display:none did): the hidden row's shimmer and dots stop.
+  const still = declarations('.typing[hidden] .typing-text');
+  assert.ok(still.length === 1 && declarations('.typing[hidden] .typing-dot').some((d) => d.at === still[0].at) && /animation: none;/.test(still[0].body),
+    'the hidden row animates nothing');
+  // The phrase region is the row's sibling, so the row's visibility never hides the announcement.
+  assert.ok(html.includes('<p id="typing-live" class="typing-live" role="status" aria-live="polite" aria-atomic="true"></p>\n<div id="typing"'));
+});

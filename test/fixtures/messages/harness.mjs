@@ -112,6 +112,9 @@ function compose(h, state) {
   // typing()); its timer port is the scenario's own (typingTimers: armed here, fired only by advance()).
   const typingTimers = [];
   const typingTimer = (fn, ms) => { const t = { at: h.clock.now + ms, fn, cancelled: false }; typingTimers.push(t); return () => { t.cancelled = true; }; };
+  // MSGR-14.3-DESKTOP: a scenario may hold the ephemeral sendNow (holdSendNow) to see what waits behind its round trip.
+  let held = null;
+  const sendNow = async (input) => { const gate = held; if (gate) { gate.enter(); await gate.released; } return h.session.sendNow(input); };
   let messages = null;
   const typing = createTyping({ now: () => h.clock.now, timer: typingTimer, enabled: () => typingIndicatorsOn(h.store()),
     online: () => h.session.status().state === 'online', send: (ref, action) => messages.typing(ref, action), members: () => h.chats.members() });
@@ -119,7 +122,7 @@ function compose(h, state) {
   const receipts = createReceipts({ context: () => h.context(), store: () => h.store(), now: () => h.clock.now, chats: () => h.chats, search: () => h.search,
     history: () => h.search, emit: (event) => h.account.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
   messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
-    enqueue: (input) => h.session.enqueue(input), sendNow: (input) => h.session.sendNow(input), received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
+    enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
     receipts: () => receipts, typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
@@ -148,6 +151,13 @@ function compose(h, state) {
     h, messages, receipts, typing, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches,
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
     typingTimers: () => typingTimers.filter((t) => !t.cancelled),
+    /** Holds every sendNow round trip until release(): `entered` resolves when the first one reaches the relay edge. */
+    holdSendNow() {
+      let enter, release;
+      const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
+      held = { enter, released };
+      return { entered, release: () => { held = null; release(); } };
+    },
     /** Moves the controlled clock by `ms` and fires every typing timer now due through its OWN callback (the production expiry path). */
     advance(ms) { h.clock.now += ms; const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length; },
     device: (aci, n = 1) => accounts.get(aci)[n - 1],

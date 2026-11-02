@@ -59,7 +59,7 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *   - typing (MSGR-14.3-DESKTOP; when and whether to signal is typing.ts's): typing() seals one content-schema.md typing
  *     document to a listed, unblocked DIRECT chat's peer devices as ONE batch sealed exactly as a text (accepted rows only, so
  *     never to a message request), but EPHEMERAL: it leaves only through the delivery session's sendNow (never the persisted
- *     outbox, never `sends`/`outbound`), a 409/410 corrects the device set with the same bounded immediate re-send, and a
+ *     outbox, never `sends`/`outbound`; sealed on the lane, its round trip awaited only after the lane is released), a 409/410 corrects the device set with the same bounded immediate re-send, and a
  *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. A received typing document, authorized before decryption like a text, goes to the `typing` port with its chat;
  *     a received text from that sender ends it (`stopped`). Named gap: no group typing is sent (none is published for groups).
  *   - receipts (MSGR-14.2-DESKTOP): a decrypted `receipt` from an authorized 1:1 sender goes to receipts.ts applyPeer (in a
@@ -206,26 +206,36 @@ export function createMessages(ports: MessagePorts): Messages {
     for (const d of progress.devices[aci] ?? [1]) if (refresh.includes(d) || !(await peers.hasSession(aci, d))) out.push(d);
     return out;
   }
-  /** Seals `item` to every device of its peer and queues ONE outbox entry; false when nothing could be queued. Runs on the lane. */
-  async function deliver(r: Ready, item: Retained, bundles: Bundles = new Map()): Promise<boolean> {
+  type Sealed = { devices: readonly number[]; messages: OutgoingMessage[] };
+  const none = (reason: MessageRefusal, kind: typeof failure = 'other'): null => { fail(reason, kind); return null; };
+  /** Seals `item` to every device of its peer (installing sessions first); null (with `failure` set) when it cannot. Runs on the lane. */
+  async function seal(r: Ready, item: Retained, bundles: Bundles): Promise<Sealed | null> {
     const peers = ports.peers(r);
-    if (!peers) return fail('session-failed');
+    if (!peers) return none('session-failed');
     const before = readMessagesProgress(r.store), aci = item.peerAci, devices = before.devices[aci] ?? [1];
     for (const d of await needInstall(peers, before, aci)) {
       const bundle = await fetchOnce(r, bundles, aci, d);
-      if (!bundle) return fail('network', 'offline');
+      if (!bundle) return none('network', 'offline');
       const installed = await peers.install(aci, bundle);
-      if (installed !== 'installed') return fail(installed === 'foreign-identity' ? 'foreign-identity' : 'session-failed', 'retire');
+      if (installed !== 'installed') return none(installed === 'foreign-identity' ? 'foreign-identity' : 'session-failed', 'retire');
     }
     const doc = Buffer.from(item.doc, 'base64'), messages: OutgoingMessage[] = [];
     for (const d of devices) {
       const sealed = await peers.seal(aci, d, doc);
-      if (!sealed) return fail('session-failed');
+      if (!sealed) return none('session-failed');
       messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: sealed.type, content: sealed.content });
     }
     doc.fill(0);
-    if (transient.has(item)) return deliverNow(r, item, devices, messages);
-    const id = `${messageIdPrefix}${item.timestamp}-${before.sends + 1}`;
+    return { devices, messages };
+  }
+  /** Seals `item` to every device of its peer and queues ONE outbox entry; false when nothing could be queued. Runs on the lane. */
+  async function deliver(r: Ready, item: Retained, bundles: Bundles = new Map()): Promise<boolean> {
+    const s = await seal(r, item, bundles);
+    if (!s) return false;
+    const aci = item.peerAci, { devices, messages } = s;
+    // A typing item's 409/410 re-send (resend, on the lane): staged here, its network wait never holds the lane.
+    if (transient.has(item)) { await stageNow(r, item, devices); void sendStaged(item, messages); return true; }
+    const id = `${messageIdPrefix}${item.timestamp}-${readMessagesProgress(r.store).sends + 1}`;
     try { await ports.enqueue({ id, destinationAci: aci, timestamp: item.timestamp, messages }); } catch { return fail('network', 'offline'); }
     remember(id, item);
     const progress = readMessagesProgress(r.store);
@@ -244,23 +254,27 @@ export function createMessages(ports: MessagePorts): Messages {
   /**
    * MSGR-14.3-DESKTOP: a typing item leaves through the delivery session's ephemeral sendNow, never the persisted outbox, and
    * touches no retained state (no `sends`, no `outbound`): a failed or refused send is simply gone, so no later reconnect or
-   * flush can send it. It is remembered BEFORE the send so a 409/410 answer finds it for the bounded immediate re-send. Only
-   * the device refresh its (re)installed sessions satisfied is recorded, as for any send (protocol state, nothing of typing).
-   * True when it reached the relay: a 200, or a 409/410 whose corrected re-send follows (answered); false otherwise.
+   * flush can send it. Sealing and this staging run on the lane (session and progress state); the round trip does NOT
+   * (sendStaged, after the lane is released), so a slow relay never holds texts, receipts or inbound decrypts behind a typing
+   * signal. Staging remembers the item so a 409/410 answer finds it for the bounded immediate re-send, and records the device
+   * refresh its (re)installed sessions satisfied, as a text's enqueue does (protocol state, nothing of typing). Runs on the lane.
    */
-  async function deliverNow(r: Ready, item: Retained, devices: readonly number[], messages: OutgoingMessage[]): Promise<boolean> {
-    const id = `${messageIdPrefix}typing-${item.timestamp}`, aci = item.peerAci;
-    remember(id, item);
-    failure = 'other';
-    const answer = await ports.sendNow({ id, destinationAci: aci, timestamp: item.timestamp, messages }).catch(() => null);
-    const ok = answer !== null && (answer.kind === 'sent' || answer.kind === 'mismatched-devices' || answer.kind === 'stale-devices');
+  async function stageNow(r: Ready, item: Retained, devices: readonly number[]) {
+    const aci = item.peerAci;
+    remember(typingId(item), item);
     const progress = readMessagesProgress(r.store), refresh = progress.refresh[aci] ?? [];
     if (refresh.some((d) => devices.includes(d))) {
       const left = refresh.filter((d) => !devices.includes(d));
       if (left.length === 0) delete progress.refresh[aci]; else progress.refresh[aci] = left;
       await save(r, progress);
     }
-    return ok;
+  }
+  const typingId = (item: Retained) => `${messageIdPrefix}typing-${item.timestamp}`;
+  /** The staged typing batch's one send, OFF the lane (tracked for stop()). True when it reached the relay: a 200, or a 409/410 whose corrected re-send follows (answered). */
+  function sendStaged(item: Retained, messages: OutgoingMessage[]): Promise<boolean> {
+    if (stopped) return Promise.resolve(false);
+    return track(ports.sendNow({ id: typingId(item), destinationAci: item.peerAci, timestamp: item.timestamp, messages })
+      .then((answer) => answer !== null && (answer.kind === 'sent' || answer.kind === 'mismatched-devices' || answer.kind === 'stale-devices'), () => false));
   }
   /** The synced group's active member acis (always the synced membership, so a later sync's removal counts); null when unknown. */
   function membersOf(r: Ready, groupId: string): string[] | null {
@@ -628,7 +642,13 @@ export function createMessages(ports: MessagePorts): Messages {
       lastSent = timestamp;
       const item: Retained = { peerAci: m.aci, timestamp, doc: doc.toString('base64') };
       doc.fill(0); transient.add(item);
-      return lane(() => deliver(r, item)).catch(() => false);
+      // Sealed and staged on the lane; the network round trip after the lane is released.
+      const staged = await lane(async () => {
+        const s = await seal(r, item, new Map());
+        if (s) await stageNow(r, item, s.devices);
+        return s;
+      }).catch(() => null);
+      return staged ? sendStaged(item, staged.messages) : false;
     },
     draftPort: (): DraftPort => Object.freeze({
       conversationFor: (scope: DraftScope, target: string) => {
