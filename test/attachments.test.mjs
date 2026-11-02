@@ -86,6 +86,7 @@ test('AC1 receive: Alice\'s pointer is authorized before decryption, its ciphert
     assert.deepEqual(a.writes.filter((w) => w.kind === 'blob').map((w) => [w.id, w.size]), [[storedAttachmentId(doc.attachments[0].attachmentId), size + 48]]);
     assert.deepEqual(await onDisk(a), [], 'receiving never writes plaintext automatically');
     assert.deepEqual(await readdir(a.files), [], 'nothing was written outside the store either');
+    assert.deepEqual(a.dialogs.saves, [], 'receiving never opens the Save dialog');
     // A redelivery under a new guid renders once and downloads nothing more.
     await a.f.deliver([await a.f.frame(a1, doc)]);
     assert.equal((await a.transcript(ALICE)).length, 1);
@@ -147,6 +148,28 @@ test('a marker failure removes the just-written file and rejects (never an unmar
     assert.deepEqual([p.calls.at(-1), [...p.files.keys()]], [['remove', path], []], platform);
   }
 });
+test('Save and Try again act only on a live message of a listed chat: a deleted one (pointer + ciphertext still stored) is refused, also when it goes while the Save dialog is open', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const a1 = a.f.device(alice, 1);
+    await a.f.pairWith(a1);
+    const doc = a.peerUpload(plaintextOf(4096), { fileName: 'gone.pdf', timestamp: a.h.clock.now - 2 }), other = a.peerUpload(plaintextOf(4096), { fileName: 'kept.pdf', timestamp: a.h.clock.now - 1 });
+    await a.f.deliver([await a.f.frame(a1, doc), await a.f.frame(a1, other)]);
+    const conv = readApplied(a.h.store()).conversations.find((c) => c.kind === 'direct' && c.recipientAci === alice);
+    const gone = messageRef(conv.id, messageKey(alice, doc.timestamp)), kept = messageRef(conv.id, messageKey(alice, other.timestamp));
+    assert.equal(a.attachments.row(gone)?.state, 'ready', 'downloaded and stored before the delete');
+    assert.equal(await a.h.search.deleteMessage(conv.id, messageKey(alice, doc.timestamp)), true);
+    a.dialogs.savePath = a.userFile('gone.pdf');
+    assert.deepEqual(await a.call('attachments.save', { messageRef: gone }), { schemaVersion: 1, saved: false });
+    assert.deepEqual(await a.call('attachments.retry', { messageRef: gone }), { schemaVersion: 1, found: false, state: '' });
+    assert.deepEqual([a.dialogs.saves, await readdir(a.files)], [[], []], 'no dialog, nothing written');
+    // Deleted while its Save dialog is open: nothing is written once the dialog returns.
+    a.dialogs.savePath = a.userFile('kept.pdf');
+    a.dialogs.onSave = () => a.h.search.deleteMessage(conv.id, messageKey(alice, other.timestamp));
+    assert.deepEqual(await a.call('attachments.save', { messageRef: kept }), { schemaVersion: 1, saved: false });
+    assert.deepEqual([a.dialogs.saves, await readdir(a.files)], [['kept.pdf'], []]);
+  } finally { await a.cleanup(); }
+});
 test('AC2 a Save whose quarantine marking fails is refused and leaves no file at the chosen path', async () => {
   const failing = (path, bytes) => writeChosenFile(path, bytes, { ...chosenFileDeps, platform: 'darwin', run: async () => { throw new Error('fixture: xattr failed'); } });
   const a = await attachmentsFixture({ writeChosen: failing });
@@ -159,6 +182,14 @@ test('AC2 a Save whose quarantine marking fails is refused and leaves no file at
     await assert.rejects(a.call('attachments.save', { messageRef: row.messageRef }));
     assert.deepEqual(await readdir(a.files), [], 'the unmarked file was removed');
   } finally { await a.cleanup(); }
+});
+test('AC2 a Save whose write fails part way leaves no partial plaintext at the chosen path', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'msgr-save-')), path = join(dir, 'x.pdf');
+  try {
+    const partial = async (p, bytes) => { await writeFile(p, Buffer.from(bytes).subarray(0, 2)); throw new Error('fixture: ENOSPC'); };
+    await assert.rejects(writeChosenFile(path, Buffer.from('plaintext'), { ...chosenFileDeps, platform: 'linux', write: partial }));
+    assert.deepEqual(await readdir(dir), [], 'the truncated file was removed');
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
 test('the production marker really runs on this host: darwin reads back the quarantine xattr it wrote', { skip: process.platform !== 'darwin' && 'darwin only' }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'msgr-quarantine-')), path = join(dir, 'x.bin');
@@ -358,13 +389,17 @@ test('AC1 a group chat is unsupported for attachments: nothing is uploaded or wr
 // fake resolves; the one network-shaped wait is bounded and named.
 const bounded = (promise, name, ms = 5000) => { let timer;
   return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${name}: not within ${ms} ms`)), ms); })]).finally(() => clearTimeout(timer)); };
-function bare(get, extra = {}) {
-  const records = new Map(), blobs = new Map(), unused = () => { throw new Error('fixture: unused port'); };
-  const store = { get: (ns, id) => (records.has(`${ns}/${id}`) ? structuredClone(records.get(`${ns}/${id}`)) : undefined),
+/** An in-memory device store; one passed to two `bare` instances plays a relaunch over the same data. */
+function memStore() {
+  const records = new Map(), blobs = new Map();
+  return { get: (ns, id) => (records.has(`${ns}/${id}`) ? structuredClone(records.get(`${ns}/${id}`)) : undefined),
     put: async (ns, id, v) => { records.set(`${ns}/${id}`, structuredClone(v)); }, putAttachment: async (id, b) => { blobs.set(id, Buffer.from(b)); },
     getAttachment: async (id) => blobs.get(id) ?? null };
+}
+function bare(get, extra = {}, store = memStore()) {
+  const unused = () => { throw new Error('fixture: unused port'); };
   return createAttachments({ store: () => store, auth: () => ({}), routes: { uploadTicket: unused, downloadUrl: async (_auth, id) => `https://objects.test/${id}` },
-    transfer: { put: unused, get }, messages: () => null, chats: () => null, dialogs: { pick: unused, saveTo: unused }, readPicked: unused, writeChosen: unused, ...extra });
+    transfer: { put: unused, get }, messages: () => null, chats: () => null, live: () => true, dialogs: { pick: unused, saveTo: unused }, readPicked: unused, writeChosen: unused, ...extra });
 }
 const pointer = (size, files = 1) => ({ kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: Array.from({ length: files }, () => ({
   attachmentId: randomUUID(), contentType: 'application/pdf', digest: randomBytes(32), key: randomBytes(32), nonce: randomBytes(12), size, viewOnce: false,
@@ -425,6 +460,37 @@ test('receive: a message from a chat that is not accepted (auto = false) fetches
   assert.deepEqual([urls, attachments.row(ref).state], [[], 'transport'], 'the row and its pointers landed; no download-url or object GET');
   assert.equal(await attachments.retry(ref), 'ready', 'the user\'s Try again fetches it');
   assert.equal(urls.length, 1);
+});
+
+test('receive: a download cut off by a quit is "transport" after relaunch (not "Downloading…" forever) and Try again fetches it', async () => {
+  const plain = plaintextOf(4096), key = randomBytes(32), nonce = randomBytes(12), sealed = sealChunked(key, nonce, plain);
+  const file = { attachmentId: randomUUID(), contentType: 'application/pdf', digest: createHash('sha256').update(sealed).digest(), key, nonce, size: 4096, viewOnce: false,
+    fileName: 'f.pdf', width: null, height: null, duration: null };
+  const store = memStore(), ref = newRef(); let started;
+  const first = new Promise((resolve) => { started = resolve; });
+  const before = bare((_url, _limit, signal) => { started(); return new Promise((_, reject) => signal?.addEventListener('abort', () => reject(new Error('fixture: aborted')), { once: true })); }, {}, store);
+  await before.sink().received(ref, { kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: [file] }, true);
+  await first;
+  assert.equal(before.row(ref).state, 'downloading', 'in flight in this process');
+  before.stop(); await bounded(before.settled(), 'settled() after the quit');
+  const urls = [], after = bare(async (url) => { urls.push(url); return Buffer.from(sealed); }, {}, store);
+  assert.equal(after.row(ref).state, 'transport', 'no download of this process is behind the persisted state: Try again is offered');
+  assert.equal(await after.retry(ref), 'ready');
+  assert.deepEqual([urls.length, after.row(ref).state], [1, 'ready']);
+});
+
+test('receive: a download whose store write throws is "transport", never left "downloading"', async () => {
+  const plain = plaintextOf(4096), key = randomBytes(32), nonce = randomBytes(12), sealed = sealChunked(key, nonce, plain);
+  const file = { attachmentId: randomUUID(), contentType: 'application/pdf', digest: createHash('sha256').update(sealed).digest(), key, nonce, size: 4096, viewOnce: false,
+    fileName: 'f.pdf', width: null, height: null, duration: null };
+  const store = memStore(), ref = newRef();
+  store.putAttachment = async () => { throw new Error('fixture: disk full'); };
+  const attachments = bare(async () => Buffer.from(sealed), {}, store);
+  await attachments.sink().received(ref, { kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: [file] }, true);
+  await attachments.settled();
+  assert.equal(attachments.row(ref).state, 'transport');
+  assert.equal(await attachments.retry(ref), 'transport', 'the answer and the row agree');
+  assert.equal(attachments.row(ref).state, 'transport');
 });
 
 test('receive: a pending message request\'s attachment is recorded but never downloaded automatically (no download-url, no GET, nothing stored)', async () => {

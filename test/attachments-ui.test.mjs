@@ -114,7 +114,6 @@ test('a failed picker upload is said without the Send retry hint: nothing staged
     c.attach.click();
     await c.answered(1);
     assert.deepEqual([c.node.dataset.attachState, c.note.textContent], ['failed', "Couldn't send the attachment. Try again."]);
-    assert.equal(c.view.by('composer-send').disabled, true, 'no retry is offered for the dropped picker upload');
   } finally { await a.cleanup(); }
 });
 

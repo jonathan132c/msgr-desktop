@@ -51,7 +51,7 @@ const messagesHandlers = messagesBoundary(() => createMessages({ context: unlink
   received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work() }));
 // MSGR-14.10-DESKTOP: the attachment channels over an unlinked attachment path (no store, no auth: nothing to stage or send).
 const attachmentsHandlers = attachmentsBoundary(() => createAttachments({ store: () => null, auth: () => null, routes: { uploadTicket: refused, downloadUrl: refused },
-  transfer: { put: refused, get: refused }, messages: () => null, chats: () => null, dialogs: { pick: async () => null, saveTo: async () => null },
+  transfer: { put: refused, get: refused }, messages: () => null, chats: () => null, live: () => false, dialogs: { pick: async () => null, saveTo: async () => null },
   readPicked: async () => null, writeChosen: refused }));
 // MSGR-14.15-DESKTOP: messages.openUrl over no listed chat and an opener that must never run.
 const linksHandlers = linksBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), refused, () => 0);

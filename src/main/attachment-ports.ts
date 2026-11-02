@@ -159,8 +159,9 @@ export const chosenFileDeps: ChosenFileDeps = Object.freeze({
  * The ONLY plaintext write of the feature.
  */
 export async function writeChosenFile(path: string, bytes: Uint8Array, deps: ChosenFileDeps = chosenFileDeps): Promise<void> {
-  await deps.write(path, bytes, 0o600);
   try {
+    // A write that fails part way would leave unmarked plaintext at the chosen path: it is removed like a failed marking.
+    await deps.write(path, bytes, 0o600);
     if (deps.platform === 'win32') await deps.write(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n', 0o600);
     else if (deps.platform === 'darwin') await deps.run('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0083;${Math.floor(deps.now() / 1000).toString(16)};Messenger Desktop;`, path]);
   } catch {

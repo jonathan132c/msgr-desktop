@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
-import { createAttachments, type Attachments } from './attachments.js';
+import { createAttachments, liveMessage, type Attachments } from './attachments.js';
 import { attachmentsBoundary } from './attachments-boundary.js';
 import { createChatFolders } from './chat-folders.js';
 import { chatFoldersBoundary } from './chat-folders-boundary.js';
@@ -184,7 +184,8 @@ function composeMessages(): Messages {
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
-    transfer: signedTransfer(), messages: () => messages, chats: () => chats, dialogs: electronDialogs(dialog), readPicked, writeChosen: writeChosenFile });
+    transfer: signedTransfer(), messages: () => messages, chats: () => chats, live: (ref) => liveMessage(search, chats, ref), dialogs: electronDialogs(dialog), readPicked,
+    writeChosen: writeChosenFile });
 }
 let initialSync = composeSync();
 let accountSync = composeAccountSync();

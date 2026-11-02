@@ -6,6 +6,7 @@ import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import type { AttachmentSink, Messages, SendState } from './messages.js';
 import type { DeviceAuth } from './unlink.js';
+import type { MessageSearch } from './search.js';
 
 /**
  * Encrypted attachments up to 100 MiB (MSGR-14.10-DESKTOP), main process only, over the published MSGR-5.5-IOS contract
@@ -74,6 +75,12 @@ export interface AttachmentPorts {
   transfer: SignedTransfer;
   messages(): Pick<Messages, 'sendAttachment'> | null;
   chats(): { members(): readonly ChatMember[] } | null;
+  /**
+   * Whether `messageRef` is a live message (not deleted or expired) of a chat the chat list shows now (main.ts: chats.ts rows +
+   * search.ts transcript(), as links-boundary.ts re-derives). Save and Try again act only on such a message: the pointer
+   * record and its ciphertext outlive an expiry or delete, so a stale or hostile ref must not reach them.
+   */
+  live(messageRef: string): boolean;
   dialogs: AttachmentDialogs;
   /** Reads the file the OS picker named (attachment-ports.ts readPicked). */
   readPicked(path: string): Promise<PickedFile | null>;
@@ -82,6 +89,14 @@ export interface AttachmentPorts {
   random?(bytes: number): Buffer;
   /** The automatic per-message download budget in sealed bytes (default maxAutoDownloadBytes). */
   autoDownloadBytes?: number;
+}
+/**
+ * The production `live` port: `messageRef` is the focused message of one chat the list shows now, in its live history
+ * (a deleted or expired message is never there). ponytail: one transcript lookup per listed chat (an explicit Save / Try
+ * again only); a messageRef -> chat index if that ever shows up in a profile.
+ */
+export function liveMessage(search: Pick<MessageSearch, 'transcript'>, chats: { rows(): readonly { ref: string }[] }, messageRef: string): boolean {
+  return chats.rows().some((r) => { const t = search.transcript(r.ref, messageRef); return t !== null && t.focus >= 0 && t.messages[t.focus]?.messageRef === messageRef; });
 }
 export interface Attachments {
   /** Declares one file; `too-large` when its sealed size passes the cap. Throws on a malformed declaration (refused whole). */
@@ -196,10 +211,13 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     await write(store, messageRef, { ...record, state });
     return state;
   }
-  /** One message's download, queued behind at most maxConcurrentDownloads others; nothing starts once stopped. */
+  /**
+   * A persisted `downloading` with no download of this process behind it (a quit, crash or thrown download left it) is
+   * `transport`, so the row offers Try again instead of waiting forever. The claim is taken BEFORE `downloading` is written.
+   */
+  const shown = (messageRef: string, r: Record_) => (r.state === 'downloading' && !downloading.has(messageRef) ? 'transport' : r.state);
+  /** One message's download (already claimed in `downloading`), queued behind at most maxConcurrentDownloads others; nothing starts once stopped. */
   const startDownload = (messageRef: string, budget: number) => {
-    if (downloading.has(messageRef)) return Promise.resolve(null);
-    downloading.add(messageRef);
     return track((async () => {
       await turn();
       try { return stopped ? null : await download(messageRef, budget); } finally { release(); }
@@ -290,12 +308,13 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (!isRef(messageRef)) throw new Error('attachment refused');
       const store = ports.store();
       const record = store ? readRecord(store, messageRef) : null;
-      if (!store || !record || (record.state !== 'ready' && record.state !== 'sent')) return false;
+      if (!store || !record || (record.state !== 'ready' && record.state !== 'sent') || !ports.live(messageRef)) return false;
       const file = record.files[0] as StoredFile;
       const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
       if (!sealed) return false;
       const path = await ports.dialogs.saveTo(label({ ...record, files: [file] }));
-      if (path === null) return false;
+      // Re-checked once the dialog returns: the message may have expired or been deleted while it was open.
+      if (path === null || !ports.live(messageRef)) return false;
       // Opened chunk by chunk, yielding between chunks, so a 100 MiB Save never holds the main process for the whole file; each
       // opened chunk is copied into ONE buffer of the declared size and zeroed at once, so the plaintext is held once, not twice.
       const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64'), plain = Buffer.alloc(file.size);
@@ -317,9 +336,11 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     retry: (messageRef: string) => track((async () => {
       if (!isRef(messageRef)) throw new Error('attachment refused');
       const store = ports.store(), record = store ? readRecord(store, messageRef) : null;
-      if (!store || !record) return null;
-      if (record.outgoing || (record.state !== 'transport' && record.state !== 'decrypt')) return record.state;
-      await write(store, messageRef, { ...record, state: 'downloading' });
+      if (!store || !record || !ports.live(messageRef)) return null;
+      const state = shown(messageRef, record);
+      if (record.outgoing || (state !== 'transport' && state !== 'decrypt')) return state;
+      downloading.add(messageRef);
+      try { await write(store, messageRef, { ...record, state: 'downloading' }); } catch (error) { downloading.delete(messageRef); throw error; }
       // An explicit Try again: the user asked, so no automatic budget applies.
       return (await startDownload(messageRef, Number.POSITIVE_INFINITY)) ?? 'transport';
     })()),
@@ -327,7 +348,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       const store = ports.store();
       let record: Record_ | null;
       try { record = store ? readRecord(store, messageRef) : null; } catch { return Object.freeze({ fileLabel: 'File', sizeLabel: '', state: 'decrypt' }); }
-      return record && Object.freeze({ fileLabel: label(record), sizeLabel: sizeLabel(record.files.reduce((n, f) => n + f.size, 0)), state: record.state });
+      return record && Object.freeze({ fileLabel: label(record), sizeLabel: sizeLabel(record.files.reduce((n, f) => n + f.size, 0)), state: shown(messageRef, record) });
     },
     revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
     sink: (): AttachmentSink => Object.freeze({
@@ -338,7 +359,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         const files = doc.attachments.map((f): StoredFile => ({ attachmentId: f.attachmentId, contentType: cleanType(f.contentType), key: f.key.toString('base64'),
           nonce: f.nonce.toString('base64'), digest: f.digest.toString('base64'), size: f.size, fileName: f.fileName === null ? null : cleanName(f.fileName), stored: false }));
         // Not an accepted (or locally started) chat: the row and pointers land, nothing is fetched until the user's Try again.
-        await write(store, messageRef, { format: attachmentFormat, outgoing: false, state: auto ? 'downloading' : 'transport', files });
+        if (auto) downloading.add(messageRef);
+        try { await write(store, messageRef, { format: attachmentFormat, outgoing: false, state: auto ? 'downloading' : 'transport', files }); } catch (error) { downloading.delete(messageRef); throw error; }
         if (auto) void startDownload(messageRef, autoBudget);
       },
     }),

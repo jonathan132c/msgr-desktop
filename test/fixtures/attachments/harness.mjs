@@ -14,7 +14,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attachmentRoutes, readPicked, signedTransfer, writeChosenFile } from '../../../dist/main/attachment-ports.js';
-import { createAttachments } from '../../../dist/main/attachments.js';
+import { createAttachments, liveMessage } from '../../../dist/main/attachments.js';
 import { attachmentsBoundary } from '../../../dist/main/attachments-boundary.js';
 import { searchBoundary } from '../../../dist/main/search-boundary.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
@@ -103,7 +103,7 @@ export async function attachmentsFixture(options) {
     }
     return relayed(method, path, body);
   };
-  const dialogs = { pickPath: null, savePath: null, picks: 0, saves: [] };
+  const dialogs = { pickPath: null, savePath: null, picks: 0, saves: [], onSave: null };
   const writes = [];
   const raw = () => h.store();
   // The store the service gets: the real one, every attachment write recorded (namespace/id or the blob id + its length).
@@ -111,8 +111,8 @@ export async function attachmentsFixture(options) {
     put: (ns, id, v) => { writes.push({ kind: 'record', ns, id }); return s.put(ns, id, v); },
     putAttachment: (id, bytes) => { writes.push({ kind: 'blob', id, size: bytes.length }); return s.putAttachment(id, bytes); } }); };
   const attachments = createAttachments({ store: spied, auth: () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
-    routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), messages: () => f.messages, chats: () => h.chats,
-    dialogs: { pick: async () => { dialogs.picks++; return dialogs.pickPath; }, saveTo: async (name) => { dialogs.saves.push(name); return dialogs.savePath; } },
+    routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), messages: () => f.messages, chats: () => h.chats, live: (ref) => liveMessage(h.search, h.chats, ref),
+    dialogs: { pick: async () => { dialogs.picks++; return dialogs.pickPath; }, saveTo: async (name) => { dialogs.saves.push(name); await dialogs.onSave?.(); return dialogs.savePath; } },
     readPicked, writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)) });
   h.hooks.attachments = () => attachments.sink();
   h.hooks.settled.push(() => attachments.settled());
