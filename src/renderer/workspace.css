@@ -340,6 +340,9 @@ button:disabled { cursor: default; }
 .column-preview { cursor: pointer; }
 .column-preview .conversation-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .column-preview .composer-field { color: var(--color-muted); }
+/* MSGR-14.15-DESKTOP: a link kept in a preview is inert (multichat.js): a click there activates the column, so it shows the column's cursor and no link hover. */
+.column-preview .msg-link { cursor: inherit; }
+.column-preview .msg-link:hover { color: inherit; }
 .workspace[data-multi] .details { position: absolute; top: 0; right: 0; bottom: 0; max-width: 100%; z-index: 2; }
 .workspace[data-multi] .details-close { display: flex; }
 

@@ -29,6 +29,7 @@
 // MSGR-13.10-DESKTOP: every column keeps its own scroll position. A preview column scrolls independently; the transcript it
 // kept returns at that column's last position (and newest-window flag), and moving a column within #columns re-applies its
 // position (a moved scroll container is reset by the platform). transcript.js then measures the handed-back position.
+// MSGR-14.15-DESKTOP: message links moved into a preview are inert there (tabIndex -1, aria-disabled) and live again on hand-back.
 // Signals: #columns data-state once restore settled (restored | default | unavailable), data-saved once per answered save.
 (() => {
   const by = (id) => document.getElementById(id);
@@ -81,6 +82,19 @@
     const p = preview(ref);
     p.top = transcript.scrollTop; p.live = transcript.dataset.live ?? 'false';
     p.log.replaceChildren(...Array.from(transcript.children));
+    inert(p.log, true);
+  };
+  /** MSGR-14.15-DESKTOP: search.js opens a message link only from #transcript, so a link kept in a preview column is made
+   * inert there (out of the Tab order, announced as unavailable; workspace.css drops its pointer) and live again when the
+   * column hands its transcript back. A click in a preview only activates the column, as before. */
+  const inert = (log, on) => {
+    const walk = (n) => {
+      if (n.className === 'msg-link') {
+        n.tabIndex = on ? -1 : 0;
+        if (on) n.setAttribute('aria-disabled', 'true'); else n.removeAttribute('aria-disabled');
+      } else Array.from(n.children).forEach(walk);
+    };
+    Array.from(log.children).forEach(walk);
   };
   /** Selects `row` through ui.js (and search.js loads its transcript) without counting as a row click here. A preview
    * that kept a transcript hands those nodes back first, at the position that column last showed, and search.js takes them
@@ -88,7 +102,7 @@
   const route = (row) => {
     const ref = row.dataset.ref ?? '', kept = previews.get(ref);
     if (kept && kept.log.children.length > 0) {
-      transcript.replaceChildren(...Array.from(kept.log.children)); transcript.scrollTop = kept.top ?? 0;
+      transcript.replaceChildren(...Array.from(kept.log.children)); inert(transcript, false); transcript.scrollTop = kept.top ?? 0;
       transcript.dataset.live = kept.live ?? 'false'; transcript.dataset.kept = ref;
     }
     routing = true;

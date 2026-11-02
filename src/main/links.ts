@@ -5,6 +5,8 @@
  *   - the scheme is http or https (any case); javascript:, file:, data:, ftp:, msgr: and every other scheme stay text;
  *   - the host is ASCII DNS labels (letters, digits, inner hyphens; no empty label), an optional port of at most 65535;
  *     no user name, password or `@` before the path, no IPv6 literal and no non-ASCII host (named gap: IDN hosts stay text);
+ *     the final label is never all digits or a 0x hex number, which the URL parser would read as an IPv4 address (so
+ *     `http://0x7f000001/` would show one host and open 127.0.0.1): every IPv4 form stays text (named gap, like IPv6);
  *   - the rest is printable ASCII without `"` or `\`, so no control, bidi, zero-width or whitespace character is in it;
  *   - at most maxLinkLength characters.
  * src/renderer/search.js mirrors messageLinks() verbatim for display only (test/fixtures/links/corpus.mjs pins both against
@@ -13,7 +15,7 @@
  * anything reaches the OS. Nothing here logs.
  */
 export const maxLinkLength = 2048;
-export const linkGrammar = /^https?:\/\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::(\d{1,5}))?(?:[/?#][\x21\x23-\x5b\x5d-\x7e]*)?$/i;
+export const linkGrammar = /^https?:\/\/(?!(?:[a-z0-9-]+\.)*(?:\d+|0x[0-9a-f]*)(?:[:/?#]|$))(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::(\d{1,5}))?(?:[/?#][\x21\x23-\x5b\x5d-\x7e]*)?$/i;
 export type MessageLink = Readonly<{ start: number; end: number; url: string }>;
 
 const leading = '("\'<[', trailing = '.,;:!?\'">]';
@@ -26,9 +28,13 @@ export function messageLinks(text: string): readonly MessageLink[] {
     const w = word[0], at = word.index ?? 0;
     let s = 0, e = w.length;
     while (s < e && leading.includes(w[s] as string)) s++;
+    // The parentheses are counted once; each trimmed `)` lowers the close count, so the trim is linear in the word.
+    const opens = count(w.slice(s, e), '(');
+    let closes = count(w.slice(s, e), ')');
     for (;;) {
       const last = w[e - 1] as string;
-      if (e > s && (trailing.includes(last) || (last === ')' && count(w.slice(s, e), '(') < count(w.slice(s, e), ')')))) e--; else break;
+      if (e > s && trailing.includes(last)) e--;
+      else if (e > s && last === ')' && opens < closes) { closes--; e--; } else break;
     }
     const core = w.slice(s, e), m = core.length <= maxLinkLength ? linkGrammar.exec(core) : null;
     if (m !== null && (m[1] === undefined || Number(m[1]) <= 65_535)) found.push(Object.freeze({ start: at + s, end: at + e, url: core }));

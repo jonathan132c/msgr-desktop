@@ -13,6 +13,10 @@ export const allowed = Object.freeze([
   { name: 'upper-case scheme and host, a port', text: 'HTTPS://Example.COM:8443/X', links: ['HTTPS://Example.COM:8443/X'] },
   { name: 'two links and punctuation', text: 'a https://a.example, b "http://b.example/c"! end', links: ['https://a.example', 'http://b.example/c'] },
   { name: 'an @ in the path is not a credential', text: 'https://social.example/@quokka', links: ['https://social.example/@quokka'] },
+  { name: 'surplus closing parentheses are trimmed, the balanced pair kept', text: '(see https://x.example/a_(b))))))',
+    links: ['https://x.example/a_(b)'] },
+  { name: 'digit-led labels with a non-numeric final label', text: 'https://1password.example/x https://123.example',
+    links: ['https://1password.example/x', 'https://123.example'] },
   { name: 'a link beside a hostile one on another line', text: 'ok https://ok.example/x\nnot javascript:alert(1) nor file:///etc/passwd',
     links: ['https://ok.example/x'] },
 ]);
@@ -41,6 +45,13 @@ export const hostile = Object.freeze([
   { name: 'leading dot', text: 'https://.example' },
   { name: 'port out of range', text: 'https://example.com:99999/' },
   { name: 'IPv6 literal (named gap)', text: 'http://[::1]/' },
+  // A numeric or hex final label makes the URL parser read the host as IPv4 (http://0x7f000001/ opens 127.0.0.1), so what
+  // shows would not be what opens: every IPv4 form stays text (named gap, like IPv6).
+  { name: 'hex host the parser normalizes to IPv4', text: 'http://0x7f000001/admin' },
+  { name: 'decimal host the parser normalizes to IPv4', text: 'http://2130706433/' },
+  { name: 'bare hex prefix final label', text: 'https://a.0x:80/' },
+  { name: 'numeric final label after a DNS label', text: 'https://example.0x10/' },
+  { name: 'dotted IPv4 (named gap)', text: 'http://127.0.0.1/ and HTTP://10.0.0.1:8080/x' },
   { name: 'quote breaking out of an attribute', text: 'https://example.com/"onmouseover=alert(1)' },
   { name: 'no scheme', text: 'www.example.com and example.com' },
   { name: 'scheme glued to a word', text: 'xhttps://example.com' },

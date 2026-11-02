@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { linksBoundary, minOpenIntervalMs } from '../dist/main/links-boundary.js';
 import { allowed, hostile } from './fixtures/links/corpus.mjs';
-import { loadTranscriptUi, transcriptFixture } from './fixtures/transcript/transcript-ui.mjs';
+import { loadMultiTranscriptUi, loadTranscriptUi, multiTranscriptFixture, transcriptFixture } from './fixtures/transcript/transcript-ui.mjs';
 import { within } from './fixtures/unlink/harness.mjs';
 
 const MARA = 'Mara Okafor';
@@ -154,6 +154,43 @@ test('AC2: a re-derive that changes a message\'s text rebuilds its links in plac
   } finally { await u.cleanup(); }
 });
 
+test('AC2: a link moved into a multi-chat preview column is inert (out of the Tab order, aria-disabled), and live again once handed back', async () => {
+  const f = await multiTranscriptFixture({ long: 0 });
+  try {
+    const opened = [], waiting = [], mono = { now: 10_000 };
+    f.handlers = { ...f.handlers, ...linksBoundary(() => f.search, () => f.chats, async (url) => { opened.push(url); waiting.shift()?.(url); }, () => mono.now) };
+    const ref = await f.write('conv-mara', 'see https://preview.example/x');
+    const view = await loadMultiTranscriptUi(f);
+    await view.open(MARA);
+    const all = (node) => [node, ...node.children.flatMap(all)];
+    const linksIn = (node) => all(node).filter((n) => n.className === 'msg-link');
+    const [link] = linksIn(view.t);
+    assert.deepEqual([link.tabIndex, link.getAttribute('aria-disabled')], [0, null], 'live in the active transcript');
+    view.toggle();
+    const n = view.signals.transcript.length;
+    view.add('Priya Lal');
+    await view.until(() => view.signals.transcript.length > n, 'Priya loaded'); await view.settled('Priya load');
+    const previewLog = view.column(MARA).children[1];
+    assert.deepEqual(linksIn(previewLog), [link], 'the Mara link now sits in the preview column');
+    assert.deepEqual([link.tabIndex, link.getAttribute('aria-disabled')], [-1, 'true'], 'out of the Tab order and announced as unavailable while in a preview');
+    link.dispatch('keydown', { key: 'Enter', isTrusted: true }); link.dispatch('keydown', { key: ' ', isTrusted: true });
+    const asks = () => view.calls.filter((c) => c.channel === 'messages.openUrl');
+    assert.deepEqual(asks(), [], 'a preview link asks nothing');
+    // Activating the Mara column hands the transcript back: the same link node is live again and opens on Enter.
+    const m = view.signals.transcript.length;
+    view.column(MARA).click();
+    await view.until(() => view.signals.transcript.length > m, 'Mara handed back'); await view.settled('kept hand-back');
+    assert.deepEqual(linksIn(view.t), [link]);
+    assert.deepEqual([link.tabIndex, link.getAttribute('aria-disabled')], [0, null], 'live again in the active transcript');
+    mono.now += minOpenIntervalMs;
+    const opening = within(new Promise((r) => waiting.push(r)), 'opener called: handed-back link');
+    link.dispatch('keydown', { key: 'Enter', isTrusted: true });
+    assert.equal(await opening, 'https://preview.example/x');
+    assert.equal(asks().length, 1);
+    assert.equal(JSON.parse(asks()[0].payload).messageRef, ref);
+  } finally { await f.cleanup(); }
+});
+
 test('AC1: the renderer has no navigation sink for a link: no href, location, window.open or opener; one isTrusted-gated call site', async () => {
   const source = await readFile(new URL('../src/renderer/search.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\.href\b|['"]href['"]|location\.|window\.open|openExternal|['"]_blank['"]/);
@@ -166,6 +203,8 @@ test('AC2: visible focus: the link focus ring and hover live in the workspace th
   assert.match(css, /\.msg \.msg-link:focus-visible, \.msg-own \.msg-link:focus-visible \{ outline: var\(--ws-focus-ring\) solid var\(--color-accent\); outline-offset: var\(--ws-focus-ring\); \}/);
   assert.match(css, /\.msg-own \.msg-link:focus-visible \{ outline-color: var\(--color-on-accent\); \}/, 'the ring stays visible on the accent own bubble');
   assert.match(css, /\.msg-link:hover \{ color: var\(--color-accent\); \}/, 'Desktop.dc.html a:hover');
+  assert.match(css, /^\.column-preview \.msg-link \{ cursor: inherit; \}$/m, 'an inert preview-column link shows the column\'s cursor, not a link pointer');
+  assert.match(css, /^\.column-preview \.msg-link:hover \{ color: inherit; \}$/m, 'and no link hover');
   const rules = css.match(/^\.(?:msg|msg-own) ?\.?msg-link[^\n]*$|^\.msg-link[^\n]*$/gm) ?? [];
   assert.ok(rules.length >= 4, String(rules.length));
   for (const rule of rules) assert.doesNotMatch(rule, /#[0-9a-f]{3,8}\b|\d+px/i, `no literal color or size: ${rule}`);

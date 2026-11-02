@@ -62,10 +62,11 @@
   const refreshMs = 1000;
   // MSGR-14.15-DESKTOP: a message's links, by the SAME grammar as src/main/links.ts messageLinks() (kept verbatim; the
   // shared corpus test/fixtures/links/corpus.mjs pins both). For display only: the main process re-derives and validates the
-  // link itself, so nothing here is trusted. Every other character (javascript:, file:, custom schemes, credentials, control
-  // or bidi characters, over-long or malformed links) stays plain text.
+  // link itself, so nothing here is trusted. Every other character (javascript:, file:, custom schemes, credentials, IPv4 or
+  // numeric/hex hosts, control or bidi characters, over-long or malformed links) stays plain text. A link only opens from
+  // #transcript: while multichat.js keeps it in a preview column it is inert there (see multichat.js inert()).
   const maxLinkLength = 2048;
-  const linkGrammar = /^https?:\/\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::(\d{1,5}))?(?:[/?#][\x21\x23-\x5b\x5d-\x7e]*)?$/i;
+  const linkGrammar = /^https?:\/\/(?!(?:[a-z0-9-]+\.)*(?:\d+|0x[0-9a-f]*)(?:[:/?#]|$))(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::(\d{1,5}))?(?:[/?#][\x21\x23-\x5b\x5d-\x7e]*)?$/i;
   const leading = '("\'<[', trailing = '.,;:!?\'">]';
   const tally = (s, c) => s.split(c).length - 1;
   const messageLinks = (text) => {
@@ -74,9 +75,13 @@
       const w = word[0], at = word.index ?? 0;
       let s = 0, e = w.length;
       while (s < e && leading.includes(w[s])) s++;
+      // The parentheses are counted once; each trimmed `)` lowers the close count, so the trim is linear in the word.
+      const opens = tally(w.slice(s, e), '(');
+      let closes = tally(w.slice(s, e), ')');
       for (;;) {
         const last = w[e - 1];
-        if (e > s && (trailing.includes(last) || (last === ')' && tally(w.slice(s, e), '(') < tally(w.slice(s, e), ')')))) e--; else break;
+        if (e > s && trailing.includes(last)) e--;
+        else if (e > s && last === ')' && opens < closes) { closes--; e--; } else break;
       }
       const core = w.slice(s, e), m = core.length <= maxLinkLength ? linkGrammar.exec(core) : null;
       if (m !== null && (m[1] === undefined || Number(m[1]) <= 65_535)) found.push({ start: at + s, end: at + e, url: core });
