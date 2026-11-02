@@ -200,3 +200,10 @@ test('a received file: Try again after a failed download, then the explicit Save
     assert.ok((await readFile(a.dialogs.savePath)).equals(plain));
   } finally { await a.cleanup(); }
 });
+
+test('Save / Try again keep a visible focus ring in an outgoing (accent) bubble: the ring is never accent on accent (WCAG 2.4.7)', async () => {
+  const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+  assert.match(css, /\.msg-own \{[^}]*background: var\(--color-accent\);/, 'the outgoing bubble is the accent surface');
+  assert.match(css, /\.msg-file-action:focus-visible \{ outline: var\(--ws-focus-ring\) solid var\(--color-accent\); outline-offset: var\(--ws-focus-ring\); \}/);
+  assert.match(css, /\.msg-own \.msg-file-action:focus-visible \{ outline-color: var\(--color-on-accent\); \}/, 'inside .msg-own the ring takes the bubble ink');
+});

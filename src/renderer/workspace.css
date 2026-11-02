@@ -301,6 +301,7 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .msg-file-action { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid currentColor;
   border-radius: var(--ws-control-radius); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .msg-file-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.msg-own .msg-file-action:focus-visible { outline-color: var(--color-on-accent); }
 button:disabled { cursor: default; }
 
 /* MSGR-13.8-DESKTOP multi-chat, as design/exports/DesktopMultiChat.dc.html: the Multi toggle beside New message (accent
