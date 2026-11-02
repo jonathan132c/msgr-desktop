@@ -5,7 +5,7 @@ import type { EmitResult } from './account-sync.js';
 import { draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
-import { decodePeerDocument, encodeDistribution, encodeText, maxSendLength } from './messages-codec.js';
+import { decodePeerDocument, encodeDistribution, encodeText, encodeTyping, maxSendLength, type TypingAction } from './messages-codec.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
 import { messageRef, type MessageSearch } from './search.js';
 import type { WireBundle } from './sync-codec.js';
@@ -54,6 +54,11 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *   - drafts: per chat in outbox.ts msgr-drafts/1, by row ref, on every save; the chat's latest draft also leaves as ONE
  *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
  *     draftSyncIdleMs (injected timer), at once on a switch to another chat or a clear, stamped past the stored version.
+ *   - typing (MSGR-14.3-DESKTOP; when and whether to signal is typing.ts's): typing() seals one content-schema.md typing
+ *     document to a listed, unblocked DIRECT chat's peer devices into ONE outbox entry exactly as a text (accepted rows
+ *     only, so never to a message request), but EPHEMERAL: a 409/410 corrects the device set with the same bounded immediate
+ *     re-send, yet it is never retained for a later reconnect or 200. A received typing document, authorized before decryption like a text, goes to the `typing` port with its chat;
+ *     a received text from that sender ends it (`stopped`). Named gap: no group typing is sent (none is published for groups).
  * All session use runs on the initial sync's serial queue (`exclusive`), never nested in an emit. Nothing logs.
  */
 export const messagesRecordId = 'messages', messagesFormat = 'msgr-messages/1';
@@ -93,6 +98,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   emit(event: LinkedEvent): Promise<EmitResult>;
   /** The initial sync's serial queue (sync.ts exclusive). */
   exclusive<T>(work: () => Promise<T>): Promise<T>;
+  /** MSGR-14.3-DESKTOP typing.ts received(): an authorized peer's typing in the chat `conversationId` (`sentAt`: its envelope time). */
+  typing(conversationId: string, senderAci: string, action: TypingAction, sentAt: number): void;
 }
 export interface Messages {
   /** Sends `text` to the listed chat `rowRef`; throws on an unknown ref or an empty/oversized text (refused whole). */
@@ -101,6 +108,8 @@ export interface Messages {
   draft(rowRef: string): string | null;
   /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */
   saveDraft(rowRef: string, text: string): Promise<boolean>;
+  /** MSGR-14.3-DESKTOP: seals one typing document to the listed direct chat `rowRef` (ephemeral); false when nothing was queued. */
+  typing(rowRef: string, action: TypingAction): Promise<boolean>;
   /** Where an applied draftSync lands (account-sync.ts drafts port). */
   draftPort(): DraftPort;
   /** Replays every not-yet-handled message envelope of the inbox (after the persisted cursor). */
@@ -152,6 +161,8 @@ export function createMessages(ports: MessagePorts): Messages {
   const inFlight = new Set<Promise<unknown>>();
   const counts = Object.fromEntries(messageRefusals.map((r) => [r, 0])) as Record<MessageRefusal, number>;
   const sent = new Map<string, Outbound>();
+  // MSGR-14.3-DESKTOP: typing items: re-sent at once after a 409/410 like a text (bounded), but never retained for later.
+  const transient = new WeakSet<Outbound>();
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const lane = <T>(work: () => Promise<T>): Promise<T> => (stopped ? Promise.reject(new Error('messages stopped')) : track(ports.exclusive(work)));
   const ready = (): Ready | null => {
@@ -323,13 +334,13 @@ export function createMessages(ports: MessagePorts): Messages {
       if (failure === 'retire') { const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); }
     }
   }
-  /** The bounded immediate re-send of a refused entry's item (it reached no device), else it is retained. */
+  /** The bounded immediate re-send of a refused entry's item (it reached no device), else it is retained (a typing item never is). */
   async function resend(r: Ready, id: string) {
     const item = sent.get(id);
     if (!item) return;
-    if (immediate >= maxImmediateResends) { await retain(r, item); return; }
+    if (immediate >= maxImmediateResends) { if (!transient.has(item)) await retain(r, item); return; }
     immediate++;
-    if (!(await deliverAny(r, item))) await retain(r, item);
+    if (!(await deliverAny(r, item)) && !transient.has(item)) await retain(r, item);
   }
   /**
    * A group entry's 409/410: the per-account device sets corrected from the {aci, deviceId} lists, ONLY for acis of the
@@ -439,12 +450,16 @@ export function createMessages(ports: MessagePorts): Messages {
       const doc = decodePeerDocument(opened.plaintext);
       opened.plaintext.fill(0);
       try {
-        if (doc?.kind === 'text' && verdict.conversation !== null) await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer);
+        if (doc?.kind === 'text' && verdict.conversation !== null) {
+          await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer);
+          // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
+          ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
+        } else if (doc?.kind === 'typing' && verdict.conversation !== null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
         else if (doc?.kind === 'senderKeyDistribution' && verdict.group === null) {
           // Stored only for a synced, unblocked group the sender is an active member of (bounded by the synced groups).
           refusal = !activeIn(readApplied(r.store), doc.groupId, aci) ? 'unknown-sender'
             : await peers.distribution(aci, from, doc.groupId, doc.distributionMessage) ? null : 'malformed';
-        } else refusal = doc === null ? 'malformed' : doc.kind === 'text' ? 'unknown-sender' : 'unsupported';
+        } else refusal = doc === null ? 'malformed' : doc.kind === 'text' || doc.kind === 'typing' ? 'unknown-sender' : 'unsupported';
       } catch { refusal = 'unavailable'; }
     }
     if (refusal) counts[refusal]++;
@@ -534,6 +549,18 @@ export function createMessages(ports: MessagePorts): Messages {
       await mailbox.saveDraft(m.id, text, ports.now());
       queueDraft(m, r.ctx.aci, text);
       return true;
+    },
+    async typing(rowRef: string, action: TypingAction): Promise<boolean> {
+      const m = member(rowRef);
+      if (!m || (action !== 'started' && action !== 'stopped')) throw new Error('typing refused');
+      const r = ready();
+      // Direct chats only (named gap: groups), never a blocked peer; the row being listed already excludes message requests.
+      if (!r || stopped || m.row.kind !== 'direct' || !m.aci || blockedDirect(r, m.aci)) return false;
+      const timestamp = Math.max(ports.now(), lastSent + 1), doc = encodeTyping(action, timestamp);
+      lastSent = timestamp;
+      const item: Retained = { peerAci: m.aci, timestamp, doc: doc.toString('base64') };
+      doc.fill(0); transient.add(item);
+      return lane(() => deliver(r, item)).catch(() => false);
     },
     draftPort: (): DraftPort => Object.freeze({
       conversationFor: (scope: DraftScope, target: string) => {

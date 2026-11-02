@@ -15,6 +15,10 @@
 //     (unsupported: blocked, or a group this account is no longer an active member of) and a failed or unavailable send
 //     each name what happened and that the text is still in the field to try again. The note clears on the next send and
 //     when another chat opens.
+//   - MSGR-14.3-DESKTOP: the composer's typing is reported over typing.set by the same row ref: active on every change that
+//     leaves text in the field, inactive once it is emptied, its text was sent or another chat opens. The main process
+//     (typing.ts) alone decides whether anything leaves (the synced Typing indicators switch, the phone's rhythm); the text
+//     itself never crosses.
 // Signals (attributes only): #composer data-state idle | sending | sent | failed | unsupported, data-sends (answered
 // sends), data-draft (the ref whose draft was restored) and data-saves (answered draft saves).
 (() => {
@@ -29,8 +33,14 @@
   if (!bridge) { field.addEventListener('input', grow); return; }
   const saveAfterMs = 400;
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
-  let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, loads = 0;
+  let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, loads = 0, typingIn = '';
   const update = () => { sendButton.disabled = sending || ref === '' || field.value.trim() === ''; };
+  /** Reports this composer's typing state for chat `to` (an inactive report only for the chat last reported active). */
+  const reportTyping = (to, active) => {
+    if (to === '' || (!active && typingIn !== to)) return;
+    typingIn = active ? to : '';
+    void bridge.invoke('typing.set', { ref: to, active }).catch(() => null);
+  };
   /** Saves the pending draft now (a chat switch, a send) or after the pause. */
   const save = () => {
     if (timer !== null) { clearTimeout(timer); timer = null; }
@@ -48,6 +58,7 @@
   const open = (next) => {
     if (next === ref) return;
     void save();
+    reportTyping(ref, false);
     ref = next; field.value = ''; grow(); update(); say(''); composer.dataset.state = 'idle';
     if (next === '') return;
     const mine = ++loads, typed = edits;
@@ -66,6 +77,7 @@
     const answer = await bridge.invoke('messages.send', { ref: to, text }).catch(() => null);
     sending = false;
     const taken = answer !== null && answer.sent === true;
+    if (taken) reportTyping(to, false);
     // Typing may have gone on while the send was in flight: only the sent prefix is removed (an edit that was not a pure
     // append is left as it is), and the pending draft is re-saved as what remains, never the sent text.
     if (taken && ref === to) {
@@ -89,7 +101,7 @@
     event.preventDefault();
     void send();
   });
-  field.addEventListener('input', () => { edits++; grow(); update(); schedule(); });
+  field.addEventListener('input', () => { edits++; grow(); update(); schedule(); reportTyping(ref, field.value.trim() !== ''); });
   sendButton.addEventListener('click', () => { void send(); });
   // After ui.js (and search.js) handled the click, the selected row names the open chat.
   rows.addEventListener('click', () => open(selectedRef()));

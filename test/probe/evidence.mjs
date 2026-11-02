@@ -64,7 +64,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-14.1-DESKTOP: the message coordinator, its codec and boundary main.ts composes at launch, and the composer script.
   'src/main/messages.ts', 'src/main/messages-codec.ts', 'src/main/messages-boundary.ts', 'src/renderer/compose.js',
   // MSGR-14.15-DESKTOP: the message-link policy and the messages.openUrl boundary main.ts composes at launch.
-  'src/main/links.ts', 'src/main/links-boundary.ts']);
+  'src/main/links.ts', 'src/main/links-boundary.ts',
+  // MSGR-14.3-DESKTOP: the typing service and boundary main.ts composes at launch, and the typing indicator script.
+  'src/main/typing.ts', 'src/main/typing-boundary.ts', 'src/renderer/typing.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

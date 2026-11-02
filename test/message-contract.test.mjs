@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { accountEventKinds, accountFamilies, accountStateWire, decodeAccountDocument, draftScopes, draftStateEnums, draftStateKinds, draftStateNullable,
   draftStateOptional, draftStateWire, encodeAccountDocument, refusalOf, requestStateKinds } from '../dist/main/account-sync-codec.js';
-import { decodePeerDocument, encodeText, maxSendLength, textOptional, textWire } from '../dist/main/messages-codec.js';
+import { decodePeerDocument, encodeText, encodeTyping, maxSendLength, textOptional, textWire, typingActions } from '../dist/main/messages-codec.js';
 import { pad, paddingBlock } from '../dist/main/sync-codec.js';
 import { canonical } from './fixtures/account-sync/phone.mjs';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
@@ -76,4 +76,29 @@ test('consumed text: the production encoder writes the content-schema.md vectors
   for (const [body, timer] of [['', 0], ['   ', 0], ['x'.repeat(maxSendLength + 1), 0], ['ok', -1]]) assert.throws(() => encodeText(1, body, timer), /text refused/);
   assert.deepEqual(Object.keys(textWire), ['v', 'text.kind', 'text.timestamp', 'text.body', 'text.expireTimerSeconds']);
   assert.deepEqual([...textOptional], ['text.expireTimerSeconds']);
+});
+
+test('MSGR-14.3-DESKTOP consumed typing: the production encoder writes the content-schema.md typing vectors byte for byte, and reads them back', () => {
+  // msgr-ios docs/content-schema.md "Typing started" / "Typing stopped", transcribed verbatim.
+  const started = '{"action":"started","kind":"typing","timestamp":1800000300000,"v":1}';
+  const stopped = '{"action":"stopped","kind":"typing","timestamp":1800000305000,"v":1}';
+  assert.deepEqual(encodeTyping('started', 1800000300000), padded(started));
+  assert.deepEqual(encodeTyping('stopped', 1800000305000), padded(stopped));
+  assert.equal(encodeTyping('started', 1).length, 160);
+  assert.deepEqual(decodePeerDocument(padded(started)), { kind: 'typing', action: 'started', timestamp: 1800000300000 });
+  assert.deepEqual(decodePeerDocument(padded(stopped)), { kind: 'typing', action: 'stopped', timestamp: 1800000305000 });
+  // Reading rules: any key order and unknown fields are fine; any other action or a non-integer timestamp is refused whole.
+  assert.deepEqual(decodePeerDocument(padded('{"v":1,"kind":"typing","timestamp":5,"action":"started","x":true}')), { kind: 'typing', action: 'started', timestamp: 5 });
+  for (const bad of ['{"action":"paused","kind":"typing","timestamp":1,"v":1}', '{"kind":"typing","timestamp":1,"v":1}',
+    '{"action":"started","kind":"typing","timestamp":-1,"v":1}', '{"action":"started","kind":"typing","timestamp":"1","v":1}']) assert.equal(decodePeerDocument(padded(bad)), null, bad);
+  assert.deepEqual([...typingActions], ['started', 'stopped']);
+  for (const [action, ts] of [['paused', 1], ['started', -1], ['started', 1.5]]) assert.throws(() => encodeTyping(action, ts), /typing refused/);
+});
+
+test('MSGR-14.3-DESKTOP record: owns exactly the typing pair, consumes the transcribed typing document, depends on nothing new', async () => {
+  const typing = parseYamlSubset(await readFile(new URL('../contracts/msgr-14-3-desktop.yaml', import.meta.url), 'utf8'));
+  assert.equal(typing.key, 'MSGR-14.3-DESKTOP');
+  assert.deepEqual(typing.exposedSurface, { capabilities: ['typing.set', 'typing.status'], registrationApi: false, recoveryKeyApi: false });
+  assert.match(typing.consumes.typing, /\{v, kind, action, timestamp\}/);
+  assert.equal(typing.exposes, undefined, 'no new wire is proposed');
 });

@@ -80,7 +80,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
  * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
  * default browser; the app window never navigates and no other scheme, file or command is reachable. It returns only
- * whether the link was opened.
+ * whether the link was opened. typing.set and typing.status (MSGR-14.3-DESKTOP) are served by typing-boundary.ts: the
+ * composer's typing state by the chat list's opaque row ref (a boolean in; whether a signal was queued out) and whether
+ * someone is typing in that chat (a flag and the one display phrase out). typing.ts alone decides whether a sealed typing
+ * document leaves (the synced Typing indicators switch, online, a listed unblocked direct chat); neither carries an aci,
+ * conversation id, typed text or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -154,6 +158,10 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
   'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
+  'typing.set': Object.freeze({ request: Object.freeze({ ref: 'string', active: 'boolean' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', signalled: 'boolean' }) as FieldSpec }),
+  'typing.status': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', active: 'boolean', phrase: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -207,6 +215,8 @@ export interface CapabilityContract {
   'drafts.get': { request: { ref: string }; response: { schemaVersion: number; found: boolean; text: string } };
   'drafts.set': { request: { ref: string; text: string }; response: { schemaVersion: number; saved: boolean } };
   'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
+  'typing.set': { request: { ref: string; active: boolean }; response: { schemaVersion: number; signalled: boolean } };
+  'typing.status': { request: { ref: string }; response: { schemaVersion: number; active: boolean; phrase: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

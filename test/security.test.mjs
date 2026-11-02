@@ -37,7 +37,7 @@ test('the request filter fails closed on a malformed renderer root', () => {
     assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
   }
 });
-test('the renderer CSP admits only bundled scripts and the page loads exactly the fifteen reviewed ones, no inline script', async () => {
+test('the renderer CSP admits only bundled scripts and the page loads exactly the sixteen reviewed ones, no inline script', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
@@ -47,13 +47,13 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
   // UI state ui.js (MSGR-13.1-DESKTOP), the chat list chats.js (MSGR-13.2-DESKTOP), on-device search search.js
   // (MSGR-13.3-DESKTOP), the multi-chat columns multichat.js (MSGR-13.8-DESKTOP), the chat folders folders.js
   // (MSGR-13.4-DESKTOP), the authority-free transcript position transcript.js (MSGR-13.10-DESKTOP), the message requests
-  // requests.js (MSGR-13.6-DESKTOP), the composer compose.js (MSGR-14.1-DESKTOP) and diagnostics.js (MSGR-16.15-DESKTOP),
-  // all external and empty-bodied, nothing else.
+  // requests.js (MSGR-13.6-DESKTOP), the composer compose.js (MSGR-14.1-DESKTOP), the typing indicator typing.js
+  // (MSGR-14.3-DESKTOP) and diagnostics.js (MSGR-16.15-DESKTOP), all external and empty-bodied, nothing else.
   assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]),
     [['src="./update.js" defer', ''], ['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       ['src="./delivery.js" defer', ''], ['src="./sync.js" defer', ''], ['src="./chats.js" defer', ''], ['src="./ui.js" defer', ''],
       ['src="./search.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],
-      ['src="./requests.js" defer', ''], ['src="./compose.js" defer', ''], ['src="./diagnostics.js"', '']]);
+      ['src="./requests.js" defer', ''], ['src="./compose.js" defer', ''], ['src="./typing.js" defer', ''], ['src="./diagnostics.js"', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
