@@ -316,13 +316,13 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .composer-note { margin: var(--space-2) var(--space-6) 0; color: var(--color-muted); font-size: var(--ws-meta-size); }
 /* MSGR-14.3-DESKTOP: the Desktop.dc.html / DesignSystem.dc.html typing row: muted 13 px "<Name> is typing" with a text
    shimmer (a muted-text-muted gradient sweeping across the clipped text) and three 4 px dots bouncing in turn. It is the
-   transcript's last row in the reference; here it follows the transcript (transcript.js owns its children), pulled up one
-   transcript gap into its bottom padding so it sits the reference 12 px under the newest message, in the same side inset.
-   Hidden it has no box. With reduced motion the animation stops, as the reference does: plain muted text and still dots;
-   the row and its phrase stay. */
+   transcript's last row in the reference; here it follows the transcript (transcript.js owns its children) in its own box
+   below the scroller, in the same side inset, so it never paints over a message. Hidden it keeps that box (only
+   invisible), so showing or hiding it never changes the transcript's height. With reduced motion the animation stops, as
+   the reference does: plain muted text and still dots; the row and its phrase stay. */
 .typing { flex-shrink: 0; display: flex; align-items: flex-end; gap: var(--ws-typing-gap); height: var(--ws-typing-height);
-  margin: calc(var(--space-3) - var(--space-6)) var(--space-6) 0; font-size: var(--ws-meta-size); color: var(--color-muted); }
-.typing[hidden] { display: none; }
+  margin: 0 var(--space-6); font-size: var(--ws-meta-size); color: var(--color-muted); }
+.typing[hidden] { visibility: hidden; }
 /* The phrase for screen readers (#typing-live, typing.js): always in the tree, never hidden, visually clipped to nothing. */
 .typing-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

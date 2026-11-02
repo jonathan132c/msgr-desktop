@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accountNamespace, accountStateFormat, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
+import { mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { typingIdleMs, typingResendMs, typingShowMs } from '../dist/main/typing.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
@@ -16,6 +17,8 @@ const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club';
 const typingDoc = (action, timestamp) => ({ v: 1, kind: 'typing', action, timestamp });
 const status = async (f, title) => f.call('typing.status', { ref: await f.ref(title) });
 const set = async (f, title, active) => f.call('typing.set', { ref: await f.ref(title), active });
+/** The sealed session/outbox record as the store holds it (JSON), so any write to it shows. */
+const outboxRecord = (f) => JSON.stringify(f.h.store().get(mailboxNamespace, outboxRecordId) ?? null);
 /** Alice's first device, paired so its envelopes decrypt here. */
 async function withAlice() {
   const f = await messagesFixture({ typing: true }), a1 = f.device(alice, 1);
@@ -104,7 +107,7 @@ test('AC1 a blocked requester, a stranger and this account\'s own aci are refuse
 test('AC1 outbound: typing in Alice\'s chat seals ONE started to Alice\'s devices only (no other peer, no own-device copy), then the phone\'s rhythm', async () => {
   const f = await messagesFixture({ typing: true });
   try {
-    const T = f.h.clock.now, delivered = () => f.puts(alice).filter((p) => p.status === 200);
+    const T = f.h.clock.now, delivered = () => f.puts(alice).filter((p) => p.status === 200), outboxBefore = outboxRecord(f);
     assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true }, 'pre-fix red anchor: a signal leaves');
     await f.settled('started sent');
     // The first send learns Alice's second device from the server's 409 and is re-sent at once, as a text would be.
@@ -122,6 +125,35 @@ test('AC1 outbound: typing in Alice\'s chat seals ONE started to Alice\'s device
     assert.deepEqual(await f.h.phoneReads(), [], 'typing is never copied to this account\'s other devices');
     assert.equal(delivered().length, 2, 'exactly two delivered sends in all');
     for (const p of f.puts(alice)) assert.doesNotMatch(JSON.stringify(p.body), /typing|started|stopped/, 'only ciphertext on the wire');
+    // Ephemeral: the 409 got its bounded immediate re-send, yet nothing about typing was written to the persisted outbox.
+    assert.equal(outboxRecord(f), outboxBefore, 'the sealed session/outbox record is byte-identical: no typing entry, sent or parked');
+    assert.deepEqual(f.h.mailbox.counts(), { pending: 0, parked: 0 });
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 a typing signal whose send failed is never persisted: a later reconnect (after the switch was turned off) sends nothing', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const T = f.h.clock.now;
+    // The positive sibling first: online, the started is delivered (and Alice's device set and sessions are learned).
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true });
+    await f.settled('started delivered');
+    assert.deepEqual(f.puts(alice).map((p) => p.status), [409, 200]);
+    await aliceReads(f);
+    const outboxBefore = outboxRecord(f);
+    // Still online (the socket stays attached), but the relay never answers this PUT: the send throws.
+    f.advance(typingResendMs); f.h.network.down = true;
+    await set(f, ALICE, true); await f.settled('send failed');
+    assert.equal(outboxRecord(f), outboxBefore, 'pre-fix red anchor: the failed typing send left a pending session/outbox entry');
+    assert.deepEqual(f.h.mailbox.counts(), { pending: 0, parked: 0 });
+    // The user turns Typing indicators off; then the socket drops and an authenticated reconnect flushes the outbox.
+    await f.h.phoneSends([events.privacySync(T + typingResendMs + 1, { typingIndicators: false })]); await f.settled('typing off');
+    f.h.network.down = false;
+    const sentBefore = f.puts(alice).length;
+    f.h.disconnect(); await f.h.reconnect(); await f.settled('reconnected');
+    assert.deepEqual(f.puts(alice).slice(sentBefore), [], 'nothing about the earlier typing leaves after the reconnect');
+    assert.deepEqual(await aliceReads(f), [], 'Alice decrypts nothing more');
+    assert.equal(outboxRecord(f), outboxBefore);
   } finally { await f.cleanup(); }
 });
 
@@ -169,7 +201,7 @@ test('AC2 no typing signal before Accept, to a blocked peer, to a group, or whil
   const f = await messagesFixture({ typing: true });
   try {
     // Cara's request, unblocked so it is listed as a pending request: its ref is no chat row, so typing.set is refused whole.
-    const applied = readApplied(f.h.store());
+    const applied = readApplied(f.h.store()), outboxBefore = outboxRecord(f);
     await f.h.store().put(syncNamespace, linkedStateRecordId, { ...applied, conversations: applied.conversations.map((c) => (c.recipientAci === cara ? { ...c, blocked: false } : c)) });
     const request = f.h.chats.pending().find((r) => r.aci === cara);
     assert.ok(request, 'cara is a pending request');
@@ -188,5 +220,6 @@ test('AC2 no typing signal before Accept, to a blocked peer, to a group, or whil
     assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: false });
     await f.settled('nothing sent');
     assert.deepEqual([f.puts(alice), f.puts(cara), f.groupPuts()], [[], [], []]);
+    assert.equal(outboxRecord(f), outboxBefore, 'nothing was stored in the session/outbox for later');
   } finally { await f.cleanup(); }
 });

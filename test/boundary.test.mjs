@@ -47,7 +47,7 @@ const foldersHandlers = chatFoldersBoundary(() => createChatFolders({ store: () 
   emit: refused, now: () => 0 }));
 const requestsHandlers = chatRequestsBoundary(() => createChatRequests({ store: () => null, linked: () => false, pending: () => [], emit: refused, now: () => 0 }));
 // MSGR-14.1-DESKTOP: the composer channels over an unlinked message path (nothing to resolve, nothing to send).
-const messagesHandlers = messagesBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused,
+const messagesHandlers = messagesBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
   received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
 // MSGR-14.15-DESKTOP: messages.openUrl over no listed chat and an opener that must never run.
 const linksHandlers = linksBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), refused, () => 0);

@@ -33,7 +33,7 @@ const bytes = (text) => new Uint8Array(Buffer.from(text));
  * start; `devices` carries them across a restart), each a real libsignal device under the account identity.
  */
 export async function syncHarness({ device = null, store: reopened = null, phone = null, bundle = null, now = 1800000900000, others = 0,
-  devices = null, account = false } = {}) {
+  devices = null, account = false, settleMs = 20000 } = {}) {
   const linked = device ?? await linkedDevice();
   let store = reopened ?? linked.s.store;
   const context = () => readLinkedDevice(store, linkNative);
@@ -106,11 +106,11 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   }
   const connect = () => session.attach({ send: (text) => { acks.push(text); return true; } });
   let sink = connect();
-  // Each settled() wait stays bounded and named; the bound has headroom for the full `npm test` run, where every suite's
-  // real libsignal + sealed-store work shares the host (there, drafts.test.mjs's first 1:1 send to a two-device peer outran a 5 s bound,
-  // and messages.test.mjs's 61-member group reconnect, a sender-key hand-off per member in ONE settled stage, outran 20 s on a loaded host).
+  // Each settled() wait stays bounded and named; the bound (`settleMs`, default 20 s) has headroom for the full `npm test` run,
+  // where every suite's real libsignal + sealed-store work shares the host (there, drafts.test.mjs's first 1:1 send to a two-device
+  // peer outran a 5 s bound). A scenario whose ONE settled stage is much larger asks for its own bound (fixtures/messages/harness.mjs
+  // `extraMembers`: messages.test.mjs's 61-member group reconnect, a sender-key hand-off per member, outran 20 s on a loaded host).
   // It is a stall detector on the services' own settled() signals, never a sleep: a healthy run returns as soon as they resolve.
-  const settleMs = 60000;
   const settled = async (name = 'delivery + sync settled') => {
     const w = (p) => within(p, name, settleMs);
     await w(session.settled()); await w(sync.settled());
@@ -177,7 +177,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
       sync.stop(); accountSync?.stop(); session.stop(); store.close();
       const opened = await linked.s.reopen();
       if (!opened.ok) throw new Error(`store did not reopen: ${opened.reason}`);
-      return syncHarness({ device: linked, store: opened.store, phone: thePhone, bundle, now: clock.now, devices: live, account });
+      return syncHarness({ device: linked, store: opened.store, phone: thePhone, bundle, now: clock.now, devices: live, account, settleMs });
     },
     async cleanup() { sync.stop(); accountSync?.stop(); session.stop(); store.close(); await linked.s.cleanup(); },
   };

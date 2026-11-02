@@ -41,7 +41,9 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
  * `extraMembers` adds that many active members (one device each) to the synced group and the server's roster.
  */
 export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false } = {}) {
-  const h = paired ? await pairedHarness() : await unpairedHarness();
+  // A large group's reconnect hands this device's sender key to every member in ONE settled stage: it gets a 60 s stall bound.
+  const options = extraMembers > 0 ? { settleMs: 60000 } : {};
+  const h = paired ? await pairedHarness(options) : await unpairedHarness(options);
   const extra = extraMemberAcis(extraMembers);
   // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone
   // re-sends the same state, newer, naming THIS account as the admin member (as a real phone of this account does), through
@@ -117,7 +119,7 @@ function compose(h, state) {
   const receipts = createReceipts({ context: () => h.context(), store: () => h.store(), now: () => h.clock.now, chats: () => h.chats, search: () => h.search,
     history: () => h.search, emit: (event) => h.account.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
   messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
-    enqueue: (input) => h.session.enqueue(input), received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
+    enqueue: (input) => h.session.enqueue(input), sendNow: (input) => h.session.sendNow(input), received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
     receipts: () => receipts, typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));

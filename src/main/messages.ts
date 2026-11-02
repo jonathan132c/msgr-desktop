@@ -57,9 +57,10 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
  *     draftSyncIdleMs (injected timer), at once on a switch to another chat or a clear, stamped past the stored version.
  *   - typing (MSGR-14.3-DESKTOP; when and whether to signal is typing.ts's): typing() seals one content-schema.md typing
- *     document to a listed, unblocked DIRECT chat's peer devices into ONE outbox entry exactly as a text (accepted rows
- *     only, so never to a message request), but EPHEMERAL: a 409/410 corrects the device set with the same bounded immediate
- *     re-send, yet it is never retained for a later reconnect or 200. A received typing document, authorized before decryption like a text, goes to the `typing` port with its chat;
+ *     document to a listed, unblocked DIRECT chat's peer devices as ONE batch sealed exactly as a text (accepted rows only, so
+ *     never to a message request), but EPHEMERAL: it leaves only through the delivery session's sendNow (never the persisted
+ *     outbox, never `sends`/`outbound`), a 409/410 corrects the device set with the same bounded immediate re-send, and a
+ *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. A received typing document, authorized before decryption like a text, goes to the `typing` port with its chat;
  *     a received text from that sender ends it (`stopped`). Named gap: no group typing is sent (none is published for groups).
  *   - receipts (MSGR-14.2-DESKTOP): a decrypted `receipt` from an authorized 1:1 sender goes to receipts.ts applyPeer (in a
  *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
@@ -104,6 +105,11 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   emit(event: LinkedEvent): Promise<EmitResult>;
   /** The initial sync's serial queue (sync.ts exclusive). */
   exclusive<T>(work: () => Promise<T>): Promise<T>;
+  /**
+   * MSGR-14.3-DESKTOP delivery.ts sendNow: one EPHEMERAL sealed batch sent once, now, never written to the persisted outbox; the
+   * server's answer, or null when nothing was sent. REQUIRED: a typing document has no other way out (never `enqueue`).
+   */
+  sendNow(input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }): Promise<SendAnswer | null>;
   /** MSGR-14.3-DESKTOP typing.ts received(): an authorized peer's typing in the chat `conversationId` (`sentAt`: its envelope time). */
   typing(conversationId: string, senderAci: string, action: TypingAction, sentAt: number): void;
   /** MSGR-14.2-DESKTOP: where a peer's decrypted receipt is applied (receipts.ts); absent, a receipt is `unavailable`. */
@@ -116,7 +122,7 @@ export interface Messages {
   draft(rowRef: string): string | null;
   /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */
   saveDraft(rowRef: string, text: string): Promise<boolean>;
-  /** MSGR-14.3-DESKTOP: seals one typing document to the listed direct chat `rowRef` (ephemeral); false when nothing was queued. */
+  /** MSGR-14.3-DESKTOP: seals one typing document to the listed direct chat `rowRef` and sends it now (ephemeral); false when it did not reach the relay. */
   typing(rowRef: string, action: TypingAction): Promise<boolean>;
   /** Where an applied draftSync lands (account-sync.ts drafts port). */
   draftPort(): DraftPort;
@@ -171,7 +177,7 @@ export function createMessages(ports: MessagePorts): Messages {
   const inFlight = new Set<Promise<unknown>>();
   const counts = Object.fromEntries(messageRefusals.map((r) => [r, 0])) as Record<MessageRefusal, number>;
   const sent = new Map<string, Outbound>();
-  // MSGR-14.3-DESKTOP: typing items: re-sent at once after a 409/410 like a text (bounded), but never retained for later.
+  // MSGR-14.3-DESKTOP: typing items: sent through sendNow (never the outbox), re-sent at once after a 409/410 like a text (bounded), never retained.
   const transient = new WeakSet<Outbound>();
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const lane = <T>(work: () => Promise<T>): Promise<T> => (stopped ? Promise.reject(new Error('messages stopped')) : track(ports.exclusive(work)));
@@ -218,10 +224,10 @@ export function createMessages(ports: MessagePorts): Messages {
       messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: sealed.type, content: sealed.content });
     }
     doc.fill(0);
+    if (transient.has(item)) return deliverNow(r, item, devices, messages);
     const id = `${messageIdPrefix}${item.timestamp}-${before.sends + 1}`;
     try { await ports.enqueue({ id, destinationAci: aci, timestamp: item.timestamp, messages }); } catch { return fail('network', 'offline'); }
-    sent.set(id, item);
-    for (const old of [...sent.keys()].slice(0, Math.max(0, sent.size - rememberedSends))) sent.delete(old);
+    remember(id, item);
     const progress = readMessagesProgress(r.store);
     progress.sends++;
     progress.refresh[aci] = (progress.refresh[aci] ?? []).filter((d) => !devices.includes(d));
@@ -229,6 +235,32 @@ export function createMessages(ports: MessagePorts): Messages {
     progress.outbound = progress.outbound.filter((o) => !sameItem(o, item));
     await save(r, progress);
     return true;
+  }
+  /** A sent entry's item, kept (bounded) so its 409/410 answer can re-send it. */
+  function remember(id: string, item: Outbound) {
+    sent.set(id, item);
+    for (const old of [...sent.keys()].slice(0, Math.max(0, sent.size - rememberedSends))) sent.delete(old);
+  }
+  /**
+   * MSGR-14.3-DESKTOP: a typing item leaves through the delivery session's ephemeral sendNow, never the persisted outbox, and
+   * touches no retained state (no `sends`, no `outbound`): a failed or refused send is simply gone, so no later reconnect or
+   * flush can send it. It is remembered BEFORE the send so a 409/410 answer finds it for the bounded immediate re-send. Only
+   * the device refresh its (re)installed sessions satisfied is recorded, as for any send (protocol state, nothing of typing).
+   * True when it reached the relay: a 200, or a 409/410 whose corrected re-send follows (answered); false otherwise.
+   */
+  async function deliverNow(r: Ready, item: Retained, devices: readonly number[], messages: OutgoingMessage[]): Promise<boolean> {
+    const id = `${messageIdPrefix}typing-${item.timestamp}`, aci = item.peerAci;
+    remember(id, item);
+    failure = 'other';
+    const answer = await ports.sendNow({ id, destinationAci: aci, timestamp: item.timestamp, messages }).catch(() => null);
+    const ok = answer !== null && (answer.kind === 'sent' || answer.kind === 'mismatched-devices' || answer.kind === 'stale-devices');
+    const progress = readMessagesProgress(r.store), refresh = progress.refresh[aci] ?? [];
+    if (refresh.some((d) => devices.includes(d))) {
+      const left = refresh.filter((d) => !devices.includes(d));
+      if (left.length === 0) delete progress.refresh[aci]; else progress.refresh[aci] = left;
+      await save(r, progress);
+    }
+    return ok;
   }
   /** The synced group's active member acis (always the synced membership, so a later sync's removal counts); null when unknown. */
   function membersOf(r: Ready, groupId: string): string[] | null {

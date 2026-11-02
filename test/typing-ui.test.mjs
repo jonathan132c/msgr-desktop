@@ -127,7 +127,10 @@ test('AC1/AC2 typing in the composer sends through typing.set only while the syn
     const u = await typingUi(f), T = f.h.clock.now, delivered = () => f.puts(alice).filter((p) => p.status === 200).length;
     await u.open(ALICE);
     u.type('h'); u.type('he');
-    await u.view.until(() => u.asked().length === 2, 'two reports'); await f.settled('started');
+    await u.view.until(() => u.asked().length === 1, 'one report'); await f.settled('started');
+    assert.deepEqual(u.asked().map((a) => a.active), [true], 'two keystrokes inside one report window cost ONE typing.set');
+    // The window closes: its last change is reported once, re-arming the main process's idle stop.
+    u.view.tick(); await u.view.until(() => u.asked().length === 2, 'trailing report'); await f.settled('re-armed');
     assert.deepEqual(u.asked().map((a) => a.active), [true, true]);
     assert.equal(delivered(), 1, 'one started for two keystrokes');
     assert.deepEqual((await f.reads(f.device(alice, 1))).map((d) => d.text), [canonical(typingDoc('started', T))]);

@@ -15,8 +15,9 @@
 //     (unsupported: blocked, or a group this account is no longer an active member of) and a failed or unavailable send
 //     each name what happened and that the text is still in the field to try again. The note clears on the next send and
 //     when another chat opens.
-//   - MSGR-14.3-DESKTOP: the composer's typing is reported over typing.set by the same row ref: active on every change that
-//     leaves text in the field, inactive once it is emptied, its text was sent or another chat opens. The main process
+//   - MSGR-14.3-DESKTOP: the composer's typing is reported over typing.set by the same row ref: active on a change that
+//     leaves text in the field (repeats for the same chat coalesced to one per second, the window's last change reported
+//     when it closes), inactive once it is emptied, its text was sent or another chat opens. The main process
 //     (typing.ts) alone decides whether anything leaves (the synced Typing indicators switch, the phone's rhythm); the text
 //     itself never crosses.
 // Signals (attributes only): #composer data-state idle | sending | sent | failed | unsupported, data-sends (answered
@@ -35,11 +36,20 @@
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
   let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, loads = 0, typingIn = '';
   const update = () => { sendButton.disabled = sending || ref === '' || field.value.trim() === ''; };
+  // Repeated active reports for the same chat are coalesced: at most one per typingReportMs, the last change in a window
+  // reported when it closes, so the main process's 5 s idle stop is still re-armed by continued typing (at most this late)
+  // while a burst of keystrokes costs one typing.set, not one chat-list derive per character.
+  const typingReportMs = 1000;
+  let typingTimer = null, typingDirty = false;
   /** Reports this composer's typing state for chat `to` (an inactive report only for the chat last reported active). */
   const reportTyping = (to, active) => {
     if (to === '' || (!active && typingIn !== to)) return;
+    if (active && typingIn === to && typingTimer !== null) { typingDirty = true; return; }
+    if (typingTimer !== null) { clearTimeout(typingTimer); typingTimer = null; }
+    typingDirty = false;
     typingIn = active ? to : '';
     void bridge.invoke('typing.set', { ref: to, active }).catch(() => null);
+    if (active) typingTimer = setTimeout(() => { typingTimer = null; if (typingDirty && typingIn === to) reportTyping(to, true); }, typingReportMs);
   };
   /** Saves the pending draft now (a chat switch, a send) or after the pause. */
   const save = () => {
