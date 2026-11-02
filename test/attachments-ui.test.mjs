@@ -201,6 +201,45 @@ test('a received file: Try again after a failed download, then the explicit Save
   } finally { await a.cleanup(); }
 });
 
+/** A received, downloaded file row ready to Save in the open chat. */
+async function readyToSave(a, c) {
+  const a1 = a.f.device(alice, 1);
+  await a.f.pairWith(a1);
+  await c.open(ALICE);
+  await a.f.deliver([await a.f.frame(a1, a.peerUpload(plaintextOf(5000), { fileName: 'scan.pdf', timestamp: a.h.clock.now - 500 }))]);
+  await a.settled('downloaded');
+  await c.refreshed('ready row');
+  return c.fileRow(c.t.children.at(-1));
+}
+
+test('a Save that fails in the main process (the chosen file could not be written or marked) is said in the composer note; Save works again', async () => {
+  const a = await attachmentsFixture({ writeChosen: async () => { throw new Error('marking failed'); } });
+  try {
+    const c = await ui(a), row = await readyToSave(a, c);
+    assert.equal(row.save, true);
+    a.dialogs.savePath = a.userFile('kept.pdf');
+    row.saveButton.click();
+    await c.view.until(() => c.t.dataset.savesFiles === '1', 'failed save answered');
+    assert.deepEqual([c.note.hidden, c.note.textContent], [false, "Couldn't save the file. Try again."]);
+    assert.equal(c.fileRow(c.t.children.at(-1)).saveButton.disabled, false, 'Save is usable again');
+  } finally { await a.cleanup(); }
+});
+
+test('a Save that worked or was cancelled says nothing in the composer note', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const c = await ui(a), row = await readyToSave(a, c);
+    a.dialogs.savePath = null;
+    row.saveButton.click();
+    await c.view.until(() => c.t.dataset.savesFiles === '1', 'cancelled save answered');
+    assert.deepEqual([c.note.hidden, c.note.textContent, (await readdir(a.files)).length], [true, '', 0]);
+    a.dialogs.savePath = a.userFile('kept.pdf');
+    c.fileRow(c.t.children.at(-1)).saveButton.click();
+    await c.view.until(() => c.t.dataset.savesFiles === '2', 'save answered');
+    assert.deepEqual([c.note.hidden, c.note.textContent, await readdir(a.files)], [true, '', ['kept.pdf']]);
+  } finally { await a.cleanup(); }
+});
+
 test('Save / Try again keep a visible focus ring in an outgoing (accent) bubble: the ring is never accent on accent (WCAG 2.4.7)', async () => {
   const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
   assert.match(css, /\.msg-own \{[^}]*background: var\(--color-accent\);/, 'the outgoing bubble is the accent surface');

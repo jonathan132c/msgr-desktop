@@ -26,7 +26,8 @@
 // that chat's failed uploads, also when the field holds text (which is then sent as well), so none is left silently unsent.
 // The transcript row's Save (attachments.save: the OS save dialog in the main process) and Try again (attachments.retry)
 // are handled here by delegation on #transcript; each button is usable again once its call is answered (a retry that fails
-// straight back into the same state keeps a working Try again). Signals: #composer data-attach-state (the last answered
+// straight back into the same state keeps a working Try again); a Save that fails (rejected in the main process) is said in
+// #composer-note, a Cancel or a saved file says nothing. Signals: #composer data-attach-state (the last answered
 // attachment state) and data-attachments (answered attachment sends); #transcript data-saves-files (answered Saves) and
 // data-retries-files (answered Try again).
 (() => {
@@ -38,6 +39,7 @@
   const told = Object.freeze({ unsupported: "Can't send to this chat.", failed: "Couldn't send. Your message is still here. Try again.", sent: '' });
   const toldFile = Object.freeze({ 'too-large': 'This file is too large. Attachments can be up to 100 MB.', unsupported: "Can't send attachments to this chat.",
     failed: "Couldn't send the attachment. Select Send to try again.", other: "Couldn't send the attachment. Try again." });
+  const toldSave = "Couldn't save the file. Try again.";
   const grow = () => { if (field.style) { field.style.height = ''; if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight}px`; } };
   // Without the bridge nothing can be sent or saved: the field only grows with its lines and Send stays disabled.
   const bridge = window.msgr;
@@ -163,7 +165,10 @@
     const messageRef = row.dataset.messageRef;
     if (button.dataset.action === 'save') {
       button.disabled = true;
-      void bridge.invoke('attachments.save', { messageRef }).catch(() => null).then(() => { button.disabled = false; transcript.dataset.savesFiles = String(++fileSaves); });
+      // A rejected Save (the file could not be opened, written or marked) is said; a Cancel or a saved file says nothing.
+      void bridge.invoke('attachments.save', { messageRef }).then(() => true, () => false).then((ok) => {
+        button.disabled = false; if (!ok) say(toldSave); transcript.dataset.savesFiles = String(++fileSaves);
+      });
     } else if (button.dataset.action === 'retry') {
       button.disabled = true;
       void bridge.invoke('attachments.retry', { messageRef }).catch(() => null).then(() => { button.disabled = false; transcript.dataset.retriesFiles = String(++fileRetries); });
