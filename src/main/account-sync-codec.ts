@@ -13,7 +13,8 @@ import { canonicalJson, isLowerUuid, pad, strictBase64, syncDocumentVersion, unp
  *   - readSync (type delivery | read), deleteSync (account-scoped message deletion), blockSync, folderSync (the whole folder
  *     list: ids, names, array order, members), privacySync (read receipts, typing indicators, link previews, default timer).
  * There is no kind for per-device appearance, a local-only conversation deletion, drafts, unread counters or any key: such a
- * document (or any unknown/null/mistyped field, wrong enum spelling or v != 1) decodes to null and is refused WHOLE.
+ * document (or any unknown/null/mistyped field, wrong enum spelling or v != 1) decodes to null and is refused WHOLE. (Drafts
+ * travel only as the separate, desktop-proposed MSGR-14.1-DESKTOP draftSync below, never inside this inventory.)
  * Nothing here decrypts, logs or echoes a value.
  */
 export const accountEventKinds = Object.freeze(['sentSync', 'readSync', 'deleteSync', 'blockSync', 'folderSync', 'privacySync'] as const);
@@ -95,9 +96,27 @@ export const requestStateOptional = Object.freeze([] as const);
 export const requestStateNullable = Object.freeze([] as const);
 export const requestStateEnums = Object.freeze({ 'acceptSync.kind': requestStateKinds } as const);
 export type AcceptSync = Readonly<{ v: 1; kind: 'acceptSync'; timestamp: number; peerAci: string }>;
-/** Everything the own-device channel applies: the published inventory plus the proposed extension. */
-export type LinkedEvent = AccountEvent | AcceptSync;
-export type LinkedFamily = AccountFamily | AcceptSync['kind'];
+/**
+ * MSGR-14.1-DESKTOP: msgr-linked-draft-v1, a second desktop-PROPOSED extension on the same own-device channel
+ * (contracts/msgr-14-1-desktop.yaml), kept apart exactly like acceptSync: the published inventory above, which has no draft
+ * kind, is unchanged, and until an iOS ticket transcribes it a phone refuses it as an unknown kind (`unsupported`, ignored),
+ * so it converges this account's OTHER linked computers only. One document:
+ *   draftSync {v, kind, timestamp, scope, target, text}: the unsent compose text of one chat, named as chat folders name it:
+ *   scope `direct` + the peer's aci, `group` + the groupId, `noteToSelf` + this account's own aci. text "" = cleared.
+ *   Last-writer-wins per chat (account-sync-reducers.ts draftSync).
+ */
+export const draftStateKinds = Object.freeze(['draftSync'] as const);
+export const draftScopes = Object.freeze(['direct', 'group', 'noteToSelf'] as const);
+export const draftStateWire = Object.freeze({ v: 'v', 'draftSync.kind': 'kind', 'draftSync.timestamp': 'timestamp', 'draftSync.scope': 'scope',
+  'draftSync.target': 'target', 'draftSync.text': 'text' } as const);
+export const draftStateOptional = Object.freeze([] as const);
+export const draftStateNullable = Object.freeze([] as const);
+export const draftStateEnums = Object.freeze({ 'draftSync.kind': draftStateKinds, 'draftSync.scope': draftScopes } as const);
+export type DraftScope = (typeof draftScopes)[number];
+export type DraftSync = Readonly<{ v: 1; kind: 'draftSync'; timestamp: number; scope: DraftScope; target: string; text: string }>;
+/** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
+export type LinkedEvent = AccountEvent | AcceptSync | DraftSync;
+export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -146,8 +165,10 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
   privacySync: (v) => head(v, 'privacySync', ['readReceipts', 'typingIndicators', 'linkPreviews', 'defaultTimerSeconds']) && bool(v.readReceipts)
     && bool(v.typingIndicators) && bool(v.linkPreviews) && count(v.defaultTimerSeconds),
   acceptSync: (v) => head(v, 'acceptSync', ['peerAci']) && isLowerUuid(v.peerAci),
+  draftSync: (v) => head(v, 'draftSync', ['scope', 'target', 'text']) && (draftScopes as readonly unknown[]).includes(v.scope) && str(v.text)
+    && (v.scope === 'group' ? typeof v.target === 'string' && v.target.length > 0 && v.target.length <= 128 : isLowerUuid(v.target)),
 };
-const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds];
+const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds];
 function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {

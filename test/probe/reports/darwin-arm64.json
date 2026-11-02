@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "0cdf41c01b482a3ac554272e98ce90f0bba381161a88feb8681cf8b1f08bb8f6",
-  "startedAt": "2026-11-01T17:06:20.573Z",
+  "sourceDigest": "f123e8fa85abd4fc50f6a8eaed44b927161ed1e8d99d5d26f356aafd89d8edd9",
+  "startedAt": "2026-11-02T00:53:30.306Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -516,6 +516,7 @@
           "picker-filter:text",
           "search-field:search",
           "chat-search-field:search",
+          "composer-field:textarea",
           "diagnostics-opt-in:checkbox",
           "folders-rename-name:text",
           "folders-new-name:text"
@@ -649,6 +650,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-01T17:06:23.782Z",
+  "finishedAt": "2026-11-02T00:53:33.585Z",
   "result": "pass"
 }

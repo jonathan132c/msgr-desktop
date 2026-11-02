@@ -1,5 +1,5 @@
-import { ownDeviceSessions, type OwnDeviceSessions, type ProtocolBacking } from './link-native.js';
-import type { SyncPorts } from './sync.js';
+import { ownDeviceSessions, peerSessions, type OwnDeviceSessions, type PeerSessions, type ProtocolBacking } from './link-native.js';
+import type { Ready, SyncPorts } from './sync.js';
 import { decodeKeyBundle, isLowerUuid, keysBundlePath, type WireBundle } from './sync-codec.js';
 import type { httpsAuthed } from './unlink-ports.js';
 import type { DeviceAuth } from './unlink.js';
@@ -18,11 +18,19 @@ export const bundleResponseLimit = 16384;
 
 export function httpsKeyBundle(send: Authed): (auth: DeviceAuth, aci: string, deviceId: number) => Promise<WireBundle | null> {
   return async (auth, aci, deviceId) => {
+      // MSGR-14.1-DESKTOP reuses this for a peer's bundle (GET /v1/keys/<peer aci>/<deviceId>): the same exact-shape decode.
     if (!isLowerUuid(aci) || !Number.isInteger(deviceId) || deviceId < 1) return null;
     const answer = await send('GET', keysBundlePath(aci, deviceId), auth);
     return answer.status === 200 ? decodeKeyBundle(answer.body, deviceId) : null;
   };
 }
+/** MSGR-14.1-DESKTOP: the peer sessions (other accounts' devices) for the ready context over this store, or null; the pair copy is zeroed. */
+export const messagePeers = ({ ctx, store }: Ready): PeerSessions | null => {
+  const pair = ctx.identityKeyPair();
+  try {
+    return peerSessions({ aci: ctx.aci, deviceId: ctx.deviceId, registrationId: ctx.registrationId, identityKeyPair: pair, store: store as ProtocolBacking });
+  } finally { pair.fill(0); }
+};
 /** The own-device sessions for the ready context over this store, or null when the identity pair does not validate natively. */
 export const syncSessions: SyncPorts['sessions'] = ({ ctx, store }): OwnDeviceSessions | null => {
   const pair = ctx.identityKeyPair();

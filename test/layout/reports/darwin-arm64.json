@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-13.6-DESKTOP",
+  "ticket": "MSGR-14.1-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "fe844a6173af5c26ffd106366679da2587f7ca76679fc2c9a4851081ae37a3aa",
-  "startedAt": "2026-11-01T17:06:33.802Z",
+  "sourceDigest": "83b9d31fa91e5fa80d58ee47654b84738cd18f32a3e74181bc3582679e85a49d",
+  "startedAt": "2026-11-01T23:57:14.783Z",
   "result": "pass",
   "checks": [
     {
@@ -636,6 +636,64 @@
           "h": 80,
           "right": 980,
           "bottom": 800,
+          "shown": true
+        }
+      }
+    },
+    {
+      "name": "1280: the composer is the design's 48 px, 16 px-radius field and Send, and grows with its lines (at most 144 px) with Send on its bottom line",
+      "pass": true,
+      "observed": {
+        "one": {
+          "field": {
+            "x": 474,
+            "y": 728,
+            "w": 403,
+            "h": 48,
+            "right": 877,
+            "bottom": 776,
+            "shown": true
+          },
+          "send": {
+            "x": 887,
+            "y": 728,
+            "w": 69,
+            "h": 48,
+            "right": 956,
+            "bottom": 776,
+            "shown": true
+          },
+          "radius": "16px",
+          "sendRadius": "16px",
+          "tag": "TEXTAREA"
+        },
+        "grown": {
+          "field": {
+            "x": 474,
+            "y": 684,
+            "w": 403,
+            "h": 92,
+            "right": 877,
+            "bottom": 776,
+            "shown": true
+          },
+          "send": {
+            "x": 887,
+            "y": 728,
+            "w": 69,
+            "h": 48,
+            "right": 956,
+            "bottom": 776,
+            "shown": true
+          }
+        },
+        "back": {
+          "x": 474,
+          "y": 728,
+          "w": 403,
+          "h": 48,
+          "right": 877,
+          "bottom": 776,
           "shown": true
         }
       }
@@ -3213,6 +3271,60 @@
         "Search in chat",
         true
       ]
+    },
+    "composer": {
+      "one": {
+        "field": {
+          "x": 474,
+          "y": 728,
+          "w": 403,
+          "h": 48,
+          "right": 877,
+          "bottom": 776,
+          "shown": true
+        },
+        "send": {
+          "x": 887,
+          "y": 728,
+          "w": 69,
+          "h": 48,
+          "right": 956,
+          "bottom": 776,
+          "shown": true
+        },
+        "radius": "16px",
+        "sendRadius": "16px",
+        "tag": "TEXTAREA"
+      },
+      "grown": {
+        "field": {
+          "x": 474,
+          "y": 684,
+          "w": 403,
+          "h": 92,
+          "right": 877,
+          "bottom": 776,
+          "shown": true
+        },
+        "send": {
+          "x": 887,
+          "y": 728,
+          "w": 69,
+          "h": 48,
+          "right": 956,
+          "bottom": 776,
+          "shown": true
+        }
+      },
+      "back": {
+        "x": 474,
+        "y": 728,
+        "w": 403,
+        "h": 48,
+        "right": 877,
+        "bottom": 776,
+        "shown": true
+      }
     },
     "tokens": {
       "chatsBg": [

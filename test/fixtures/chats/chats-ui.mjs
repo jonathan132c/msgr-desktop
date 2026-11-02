@@ -41,12 +41,13 @@ import { within } from '../unlink/harness.mjs';
 /** The modeled transcript layout (workspace.css .transcript: padding var(--space-6), gap var(--space-3)). */
 export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
 
-export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false } = {}) {
+export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
+  composer: withComposer = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
-  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
+  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
     multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '', folders ? read('folders.js').catch(() => '') : '',
-    withRequests ? read('requests.js').catch(() => '') : '']);
+    withRequests ? read('requests.js').catch(() => '') : '', withComposer ? read('compose.js').catch(() => '') : '']);
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -149,7 +150,13 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const conversation = tree(element('section', 'conversation'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
     'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'), toggleSearch, ...ids('details-toggle'),
   ...(multichat ? [columnClose] : []),
-  chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript'), element('button', 'transcript-jump'), ...ids('composer-field'));
+  chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript'), element('button', 'transcript-jump'),
+  // index.html's composer (MSGR-14.1-DESKTOP): the send note (a hidden polite live region), then Add attachment (disabled),
+  // the field, Send (disabled until compose.js enables it).
+  element('p', 'composer-note'),
+  tree(element('div', 'composer'), element('button', 'composer-attach'), element('textarea', 'composer-field'), element('button', 'composer-send')));
+  byId.get('composer-attach').disabled = true; byId.get('composer-send').disabled = true;
+  byId.get('composer-note')._hidden = true; byId.get('composer-note').setAttribute('role', 'status'); byId.get('composer-note').setAttribute('aria-live', 'polite');
   for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned', 'transcript-jump']) byId.get(id)._hidden = true;
   byId.get('transcript-jump').textContent = 'New messages'; // index.html's pill label (transcript-ui.test.mjs pins the markup)
   const columns = multichat ? tree(element('div', 'columns'), conversation) : conversation;
@@ -238,6 +245,11 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (folders && foldersSource !== '') vm.runInContext(foldersSource, context);
   if (search && transcriptSource !== '') vm.runInContext(transcriptSource, context);
   if (withRequests && requestsSource !== '') vm.runInContext(requestsSource, context);
+  // MSGR-14.1-DESKTOP: with `composer: true` the production composer script (src/renderer/compose.js) runs last, as in index.html;
+  // every #composer data-* write (state, sends, draft, saves) wakes until(). MSGR_RENDERER_SRC without a compose.js runs nothing.
+  const composerNode = byId.get('composer'), composerData = composerNode.dataset;
+  composerNode.dataset = new Proxy(composerData, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+  if (withComposer && composeSource !== '') vm.runInContext(composeSource, context);
 
   const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
   /** The n-th list render (1-based) / picker step. */
@@ -252,7 +264,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
-    showRequestsPanel, requestsLoaded: requestsSource !== '',
+    showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '',
     /** The n-th requests panel step (1-based). */
     requestStep: async (n) => { await until(() => signals.requests.length >= n, `requests step ${n}`); return signals.requests[n - 1]; } };
 }

@@ -15,7 +15,7 @@ const folderChannels = Object.freeze(['chats.folders', 'chats.folder', 'chats.fo
 
 test('the registry gains exactly the seven chats.folder* channels: typed, flat, no id, aci, group, hash or key field', async () => {
   // Followed only by the three MSGR-13.6-DESKTOP request channels (test/chat-requests-capability.test.mjs pins them).
-  assert.deepEqual(Object.keys(capabilities).slice(-10, -3), folderChannels);
+  assert.deepEqual(Object.keys(capabilities).slice(-13, -6), folderChannels);
   const done = { schemaVersion: 'number', done: 'boolean' };
   assert.deepEqual(Object.fromEntries(folderChannels.map((c) => [c, capabilities[c]])), {
     'chats.folders': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', tabs: 'number', revision: 'number' } },
@@ -31,7 +31,7 @@ test('the registry gains exactly the seven chats.folder* channels: typed, flat, 
     }
   }
   assert.match(await read('src/preload/preload.cjs'), /'chats\.layout', 'chats\.setLayout',\n {2}'chats\.folders', 'chats\.folder', 'chats\.folderCreate', 'chats\.folderRename', 'chats\.folderReorder', 'chats\.folderDelete', 'chats\.folderMove',\n/);
-  assert.match(await read('src/main/main.ts'), /\.\.\.chatFoldersBoundary\(\(\) => chatFolders\) \}\)\);/, 'main.ts serves the folder table');
+  assert.match(await read('src/main/main.ts'), /\.\.\.chatFoldersBoundary\(\(\) => chatFolders\), \.\.\.messagesBoundary\(\(\) => messages\) \}\)\);/, 'main.ts serves the folder table');
 });
 
 test('malformed payloads and a foreign sender are refused before the boundary runs: nothing is written or sent', async () => {

@@ -15,9 +15,9 @@ import { readApplied, type AppliedState } from './sync.js';
  *     this module never extends that wire schema);
  *   - the drafts outbox.ts keeps (session/drafts msgr-drafts/1), shown as a one-line preview;
  *   - session/chat-activity msgr-chat-activity/1: per conversation the last activity time, the unread count and whether
- *     it mentions the user, written ONLY through recordConversationActivity(). Named gap: no message is decrypted on
- *     desktop yet (the message tickets after MSGR-12.11), so nothing feeds this writer in production today; until then
- *     rows sort pinned-first by id and carry no badge. The later message-ingestion path calls this same writer.
+ *     it mentions the user, written ONLY through recordConversationActivity(). Its production callers are the account-state
+ *     reducers (MSGR-12.11-DESKTOP: this account's own sent copies) and, since MSGR-14.1-DESKTOP, messages.ts (a sent text,
+ *     and each received text: unread + 1, read through activity()); mentions stay unset until a ticket parses them.
  * New message (start) resolves a picked contact IN THIS PROCESS against the synced conversations: a contact that already
  * has an accepted direct conversation gets that thread back; otherwise exactly one local direct conversation is recorded
  * (session/chat-started msgr-chat-started/1, idempotent per contact, writes serialized). A later phone snapshot that brings
@@ -53,7 +53,9 @@ export type Activity = Readonly<{ at: number; unreadCount: number; mentioned: bo
  * groupId; both null for Note to Self, which chat-folders.ts names by this account's own aci). MAIN PROCESS ONLY: the folder
  * service resolves the renderer's opaque row ref to these here, and no boundary ever returns them.
  */
-export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: string | null }>;
+export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: string | null;
+  /** MSGR-14.1-DESKTOP: the conversation id the message path writes history, activity and drafts under (main process only). */
+  id: string; timerSeconds: number }>;
 /**
  * MSGR-13.6-DESKTOP: one listed message request, newest first. `ref` is the same opaque row ref the chat row gets once
  * accepted; `aci` is the peer a DIRECT request is accepted for (null for a group request, which this ticket lists but cannot
@@ -89,6 +91,8 @@ export interface Chats {
   start(contactRef: string): Promise<string | null>;
   /** The typed production writer of a conversation's local activity (a later time never moves back). */
   recordConversationActivity(conversationId: string, activity: Activity): Promise<void>;
+  /** MSGR-14.1-DESKTOP: one conversation's recorded activity (what a received message adds its unread count to), or null. */
+  activity(conversationId: string): Activity | null;
   /** Resolves when every queued write has finished. */
   settled(): Promise<void>;
 }
@@ -148,14 +152,14 @@ export function createChats(ports: ChatsPorts): Chats {
     const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
     const synced = (v.applied?.conversations ?? []).filter((c) => accepted(v, c))
       .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null,
-        aci: c.recipientAci ?? null, groupId: c.groupId ?? null }));
+        aci: c.recipientAci ?? null, groupId: c.groupId ?? null, timerSeconds: c.timerSeconds }));
     const taken = directAcis(v);
     const local = v.started.filter((s) => !taken.has(s.recipientAci))
       .map((s) => ({ id: s.id, title: username.get(s.recipientAci) ?? '', kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null,
-        aci: s.recipientAci as string | null, groupId: null as string | null }));
+        aci: s.recipientAci as string | null, groupId: null as string | null, timerSeconds: v.applied?.settings.defaultTimerSeconds ?? 0 }));
     const rows = [...synced, ...local].map((c) => {
       const a = activity.get(c.id);
-      return { id: c.id, aci: c.kind === 'direct' ? c.aci : null, groupId: c.kind === 'group' ? c.groupId : null,
+      return { id: c.id, timerSeconds: c.timerSeconds, aci: c.kind === 'direct' ? c.aci : null, groupId: c.kind === 'group' ? c.groupId : null,
         row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: c.pinned,
           lastActivityAt: a ? Math.max(a.lastActivityAt, c.since ?? 0) : c.since, unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
           draft: draftText.get(c.id) ?? '' }) };
@@ -163,7 +167,7 @@ export function createChats(ports: ChatsPorts): Chats {
     // Pinned first; then newest (never-active last); then the conversation id, so equal times never reorder by arrival.
     rows.sort((x, y) => (x.row.pinned !== y.row.pinned ? (x.row.pinned ? -1 : 1)
       : (y.row.lastActivityAt ?? -1) - (x.row.lastActivityAt ?? -1) || byText(x.id, y.id)));
-    return rows.map((r) => Object.freeze({ row: r.row, aci: r.aci, groupId: r.groupId }));
+    return rows.map((r) => Object.freeze({ row: r.row, aci: r.aci, groupId: r.groupId, id: r.id, timerSeconds: r.timerSeconds }));
   }
   const rowsOf = (v: View): ChatRow[] => membersOf(v).map((m) => m.row);
   function contactsOf(v: View): Contact[] {
@@ -223,6 +227,10 @@ export function createChats(ports: ChatsPorts): Chats {
       if (!previous && rest.length >= maxActivityRecords) throw new Error('activity refused');
       await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: [...rest, next] });
     }),
+    activity: (id: string) => safe((v) => {
+      const a = v.activity.find((x) => x.conversationId === id);
+      return a ? Object.freeze({ at: a.lastActivityAt, unreadCount: a.unreadCount, mentioned: a.mentioned }) : null;
+    }, null),
     settled: async () => { await queue.catch(() => undefined); },
   });
 }

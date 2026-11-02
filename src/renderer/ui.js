@@ -50,7 +50,8 @@
     write(head.timer, d.timer || ''); head.timerLine.hidden = !d.timer;
     write(head.call, d.call || ''); head.call.hidden = !d.call;
     write(head.pinnedText, d.pinned || ''); write(head.pinnedCount, d.pinnedCount || ''); head.pinned.hidden = !d.pinned;
-    write(head.composer, `Message ${title}`); head.composer.setAttribute('aria-label', `Message ${title}`);
+    // MSGR-14.1-DESKTOP: the composer is a real field now; its prompt is the placeholder (as Desktop.dc.html), never its value.
+    head.composer.setAttribute('placeholder', `Message ${title}`); head.composer.setAttribute('aria-label', `Message ${title}`);
     write(head.details, d.kind === 'group' ? 'Group details' : 'Details');
     workspace.dataset.selected = 'true'; workspace.dataset.pane = 'conversation';
     if (stacked.matches) back.focus();

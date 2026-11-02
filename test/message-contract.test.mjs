@@ -1,0 +1,79 @@
+// MSGR-14.1-DESKTOP: the blackboard proposal contracts/msgr-14-1-desktop.yaml against the PRODUCTION codecs. The proposed
+// msgr-linked-draft-v1 facts are the decoder's exported names, optionality, nullability and enum spellings; the published
+// MSGR-7.5-IOS inventory stays exactly as transcribed; and the consumed peer text is the producer's own bytes: the
+// msgr-ios docs/content-schema.md vectors, transcribed verbatim below, are what the production encoder writes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { accountEventKinds, accountFamilies, accountStateWire, decodeAccountDocument, draftScopes, draftStateEnums, draftStateKinds, draftStateNullable,
+  draftStateOptional, draftStateWire, encodeAccountDocument, refusalOf, requestStateKinds } from '../dist/main/account-sync-codec.js';
+import { decodePeerDocument, encodeText, maxSendLength, textOptional, textWire } from '../dist/main/messages-codec.js';
+import { pad, paddingBlock } from '../dist/main/sync-codec.js';
+import { canonical } from './fixtures/account-sync/phone.mjs';
+import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
+
+const record = parseYamlSubset(await readFile(new URL('../contracts/msgr-14-1-desktop.yaml', import.meta.url), 'utf8'));
+const padded = (text) => pad(Buffer.from(text, 'utf8'));
+
+test('the proposal exposes msgr-linked-draft-v1 and the three composer capabilities, names its gaps and depends on nothing new', () => {
+  assert.equal(record.key, 'MSGR-14.1-DESKTOP');
+  assert.deepEqual(record.exposedSurface, { capabilities: ['messages.send', 'drafts.get', 'drafts.set'], registrationApi: false, recoveryKeyApi: false });
+  assert.deepEqual(record.exposes.map((e) => [e.name, e.type]), [['msgr-linked-draft-v1', 'mock']]);
+  assert.equal(Object.hasOwn(record, 'dependsOn'), false);
+  for (const gap of ['groupSend', 'phoneTranscription', 'latency', 'safetyNumbers']) assert.ok(record.prerequisites[gap], gap);
+  assert.match(record.prerequisites.latency, /PROPOSED 1 s/);
+});
+
+test('every draftSync field/wire fact is the production decoder\'s exported name, nullability, optionality and enum spelling', () => {
+  const { spec } = record.exposes[0];
+  assert.deepEqual(spec.fields, Object.keys(draftStateWire));
+  assert.deepEqual(Object.keys(spec.wire), spec.fields);
+  for (const field of spec.fields) {
+    const w = spec.wire[field];
+    assert.equal(w.name, draftStateWire[field], field); assert.equal(w.nullable, draftStateNullable.includes(field), field);
+    assert.equal(w.optional, draftStateOptional.includes(field), field);
+    assert.deepEqual(w.enum, draftStateEnums[field] ? [...draftStateEnums[field]] : undefined, field);
+  }
+  assert.deepEqual([[...draftStateKinds], [...draftScopes]], [['draftSync'], ['direct', 'group', 'noteToSelf']]);
+});
+
+test('the published MSGR-7.5-IOS inventory and the MSGR-13.6 extension are unchanged: no draft kind or field joins them', () => {
+  assert.deepEqual([...accountEventKinds], ['sentSync', 'readSync', 'deleteSync', 'blockSync', 'folderSync', 'privacySync']);
+  assert.equal(accountFamilies.length, 10);
+  assert.deepEqual([...requestStateKinds], ['acceptSync']);
+  assert.equal(Object.keys(accountStateWire).some((k) => k.startsWith('draftSync.')), false);
+});
+
+test('draftSync: the production encoder writes the independently written canonical bytes, and the decoder refuses any other shape whole', () => {
+  const doc = { v: 1, kind: 'draftSync', timestamp: 1800000900000, scope: 'direct', target: '11111111-1111-4111-8111-111111111111', text: 'Café 6/7 🙂\nline two' };
+  const bytes = encodeAccountDocument(doc);
+  assert.equal(bytes.length % paddingBlock, 0);
+  assert.deepEqual(bytes, padded(canonical(doc)));
+  assert.deepEqual(decodeAccountDocument(bytes), doc);
+  for (const bad of [{ ...doc, extra: 1 }, { ...doc, scope: 'Direct' }, { ...doc, target: 'not-an-aci' }, { ...doc, text: null }, { ...doc, v: 2 },
+    { ...doc, scope: 'group', target: '' }, { ...doc, text: 'x'.repeat(65537) }]) {
+    assert.equal(decodeAccountDocument(padded(JSON.stringify(bad))), null, JSON.stringify(bad).slice(0, 80));
+  }
+  assert.equal(refusalOf(padded(JSON.stringify({ v: 1, kind: 'draftSyncV2', timestamp: 1 }))), 'unsupported');
+});
+
+test('consumed text: the production encoder writes the content-schema.md vectors byte for byte, and reads them back', () => {
+  // msgr-ios docs/content-schema.md "Text" (62 bytes, padded 160) and "Text with a disappearing-message timer" (86, padded 160).
+  const plain = '{"body":"hello","kind":"text","timestamp":1800000000000,"v":1}';
+  const timed = '{"body":"hello","expireTimerSeconds":30,"kind":"text","timestamp":1800000540000,"v":1}';
+  const slash = '{"body":"Café at 6/7 🙂","kind":"text","timestamp":1800000060000,"v":1}';
+  assert.deepEqual([Buffer.byteLength(plain), Buffer.byteLength(timed)], [62, 86]);
+  assert.deepEqual(encodeText(1800000000000, 'hello'), padded(plain));
+  assert.deepEqual(encodeText(1800000540000, 'hello', 30), padded(timed));
+  assert.deepEqual(encodeText(1800000060000, 'Café at 6/7 🙂'), padded(slash));
+  assert.equal(encodeText(1800000000000, 'hello').length, 160);
+  assert.deepEqual(decodePeerDocument(padded(timed)), { kind: 'text', timestamp: 1800000540000, body: 'hello', expireTimerSeconds: 30 });
+  // Reading rules: unknown fields are ignored (a quote, a profile key, a future field); a negative timer is Unsupported.
+  const quoted = '{"body":"Yes","kind":"text","quote":{"authorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","text":"Q","timestamp":1},"timestamp":2,"v":1}';
+  assert.deepEqual(decodePeerDocument(padded(quoted)), { kind: 'text', timestamp: 2, body: 'Yes', expireTimerSeconds: null });
+  assert.equal(decodePeerDocument(padded('{"body":"x","expireTimerSeconds":-1,"kind":"text","timestamp":1,"v":1}')), null);
+  assert.deepEqual(decodePeerDocument(padded('{"kind":"sticker","pack":"cats","timestamp":1800000360000,"v":1}')), { kind: 'other' });
+  for (const [body, timer] of [['', 0], ['   ', 0], ['x'.repeat(maxSendLength + 1), 0], ['ok', -1]]) assert.throws(() => encodeText(1, body, timer), /text refused/);
+  assert.deepEqual(Object.keys(textWire), ['v', 'text.kind', 'text.timestamp', 'text.body', 'text.expireTimerSeconds']);
+  assert.deepEqual([...textOptional], ['text.expireTimerSeconds']);
+});

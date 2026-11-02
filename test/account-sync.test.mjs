@@ -300,8 +300,9 @@ test('AC1 the received hook is wired in the production composition root (main.ts
   const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   assert.match(main, /account: \(envelope, plaintext\) => accountSync\.apply\(envelope, plaintext\)/, 'initial sync hands account documents over');
-  assert.match(main, /answered: \(entry, answer\) => \{ initialSync\.answered\(entry, answer\); accountSync\.answered\(entry, answer\); \}/, 'answers reach both');
+  // MSGR-14.1-DESKTOP: the message path is a third consumer of the same answers / reconnects and is recomposed with them.
+  assert.match(main, /answered: \(entry, answer\) => \{ initialSync\.answered\(entry, answer\); accountSync\.answered\(entry, answer\); messages\.answered\(entry, answer\); \}/, 'answers reach all three');
   assert.match(main, /exclusive: \(work\) => initialSync\.exclusive\(work\)/, 'session use is serialized');
-  assert.match(main, /connected: \(\) => \{ void accountSync\.resume\(\); \}/, 'every authenticated (re)connect resumes retained changes');
-  assert.match(main, /initialSync = composeSync\(\); accountSync = composeAccountSync\(\);/, 'a wipe recomposes both');
+  assert.match(main, /connected: \(\) => \{ void accountSync\.resume\(\); void messages\.resume\(\); \}/, 'every authenticated (re)connect resumes retained changes');
+  assert.match(main, /initialSync = composeSync\(\); accountSync = composeAccountSync\(\); messages = composeMessages\(\);/, 'a wipe recomposes all three');
 });

@@ -13,7 +13,8 @@ import type { DeviceAuth } from './unlink.js';
  *   - every pushed envelope is decoded strictly, persisted to the encrypted inbox and only THEN acknowledged with
  *     {"ack": guid}; a failed persist sends no ack, so the server keeps it and redelivers it on the next connect. A
  *     redelivered guid already stored is a duplicate (no second record) and is acknowledged again;
- *   - the outbox is flushed oldest first over PUT /v1/messages/:aci (outbox.ts: sent is persisted, 409/410 park);
+ *   - the outbox is flushed oldest first over PUT /v1/messages/:aci, or PUT /v1/groups/:id/messages for a group entry
+ *     (MSGR-14.1-DESKTOP; outbox.ts: sent is persisted, 409/410 park);
  * A 426 PROTOCOL_INCOMPATIBLE answer (on a flush or on the watcher's probe) makes the session `incompatible` for good:
  * it stops flushing and acknowledging, exposes the server's accepted range and update destination, and never retries
  * with another protocol version. Messages are opaque ciphertext here; nothing decrypts, logs or reaches the renderer
@@ -54,7 +55,7 @@ export interface DeliverySession {
   /** Called with each opened socket; returns how its frames and its end are handled. */
   attach(connection: DeliveryConnection): FrameSink;
   /** Queues one already-encrypted send (pending, visible) and flushes at once when online. */
-  enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }): Promise<OutboxEntry>;
+  enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }): Promise<OutboxEntry>;
   /** Flushes the outbox when online; null when nothing may be sent (offline, unlinked, incompatible, stopped). */
   flush(): Promise<FlushResult | null>;
   /** Enters the terminal incompatible state with the server's advice. */
@@ -133,7 +134,7 @@ export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
         ended: () => { if (!ended) { ended = true; open--; } },
       });
     },
-    enqueue: async (input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }) => {
+    enqueue: async (input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }) => {
       if (stopped || !linked()) throw new Error('delivery unavailable');
       const entry = await ports.mailbox.enqueue(input);
       void flush();

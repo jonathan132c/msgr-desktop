@@ -23,7 +23,9 @@ export const scrollMetric = 'mean frames per second over the programmatic scroll
 export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/search-boundary.ts', 'src/main/device-store.ts', 'src/main/security.ts',
   'src/preload/preload.cjs', 'src/renderer/index.html', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/chats.js', 'src/renderer/search.js',
   'src/renderer/multichat.js', 'src/renderer/transcript.js', 'src/renderer/folders.js', 'src/renderer/requests.js', 'test/perf/transcript-bench.mjs', 'test/fixtures/transcript/bench-evidence.mjs',
-  'test/fixtures/fake-secret-store.mjs']);
+  'test/fixtures/fake-secret-store.mjs',
+  // MSGR-14.1-DESKTOP: the composer script the entrypoint now loads beside the transcript.
+  'src/renderer/compose.js']);
 
 export async function benchDigest(root = repoRoot) {
   const hash = createHash('sha256');

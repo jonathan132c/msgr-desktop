@@ -1,0 +1,564 @@
+import { maxBatchMessages, maxDeviceId, maxGroupMessages, type DeliveredEnvelope, type GroupOutgoingMessage, type OutgoingMessage,
+  type SendAnswer } from './delivery-codec.js';
+import type { DraftScope, LinkedEvent } from './account-sync-codec.js';
+import type { EmitResult } from './account-sync.js';
+import { draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
+import type { ChatMember, Chats } from './chats.js';
+import type { PeerSessions } from './link-native.js';
+import { decodePeerDocument, encodeDistribution, encodeText, maxSendLength } from './messages-codec.js';
+import { maxDraftLength, type Mailbox } from './outbox.js';
+import { messageRef, type MessageSearch } from './search.js';
+import type { WireBundle } from './sync-codec.js';
+import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.js';
+
+/**
+ * Encrypted 1:1 and group text (MSGR-14.1-DESKTOP), main process only, over the shared Signal wire contracts (msgr-ios
+ * docs/content-schema.md: MSGR-4.6-IOS text, MSGR-6.3-IOS group sender keys, MSGR-7.3-IOS sentSync). The renderer reaches it
+ * only through messages-boundary.ts by the chat list's opaque row refs; no aci, conversation id or key ever crosses.
+ *   - send: the relayed row ref is re-derived against the chats listed NOW (chats.ts members()); the text is written to the
+ *     on-device history (search.ts recordMessageHistory, id <own aci>:<timestamp>) and the chat's activity first, the
+ *     chat's draft cleared, then the canonical padded text is sealed with the PEER session (link-native.ts peerSessions) to
+ *     every device of the persisted per-peer set (initially device 1) and queued as ONE PUT /v1/messages/<peer aci> outbox
+ *     entry (envelope type prekey / ciphertext, id prefix message-). A session is installed only from a GET
+ *     /v1/keys/<peer aci>/<deviceId> bundle, under the peer's pinned identity. The set is corrected only from the server's
+ *     409 (missing added, extra dropped) / 410 (stale re-installed) answers to OUR entries, with a bounded immediate
+ *     re-send; the refused entry stays parked like any parked send. A text that could not be sealed or queued (offline when a
+ *     session must be installed) is retained in this module's sealed record and re-sent on resume() (every authenticated
+ *     (re)connect) and after any 200 answer; one whose peer bundle is refused (a changed identity) is retired then, so it
+ *     never blocks the texts behind it. Finally the account's other devices get the published MSGR-7.3-IOS sentSync
+ *     through account-sync.ts emit (Note to Self: the sentSync only).
+ *   - group send (MSGR-6.3-IOS over MSGR-6.1-SERVER PUT /v1/groups/:id/messages): only to a synced, unblocked group this
+ *     account is an active member of (else `unsupported`, nothing written). The roster is ALWAYS the synced group's active
+ *     members; the group route's 409/410 answers to OUR group entries correct only those members' device sets (a member left
+ *     with no device is persisted in `absent`), never add an aci the synced group lacks. Every member device
+ *     that does not yet hold this device's sender key first gets the senderKeyDistribution 1:1 (the peer path above, so a
+ *     session is installed only from a bundle under the pinned identity; recorded in `distributed`, dropped for a device a
+ *     410 names); then the padded text is groupEncrypt-ed ONCE and queued as ONE group outbox entry addressing every device
+ *     of every active member (this account's other devices included, as the server requires; this device omitted), envelope
+ *     type `ciphertext`, registration ids from the held session (else the device's bundle). Only a member device that
+ *     processed the hand-off can open it. 409 (missing added, extra dropped; an aci with every device extra leaves the
+ *     roster) / 410 (stale: re-handed-off) correct it with the same bounded re-send; offline it is retained like a 1:1 text.
+ *     Named gaps: no sentSync (the published MSGR-7.3-IOS inventory has no group destination), and this account's other
+ *     devices get no hand-off of this device's sender key (no own-device kind carries one), so the phone receives the copy
+ *     the server requires but cannot open it; sender-key rotation on a member's removal is the group-management ticket's.
+ *   - receive: every pushed envelope of type prekey / ciphertext the delivery session persisted (the encrypted inbox is
+ *     the durable source; own replay cursor + bounded guid window, as sync.ts) is authorized BEFORE decryption: never from
+ *     this account's own aci (own devices use `sync`, sync.ts), never from a blocked peer, and only from a peer this
+ *     computer knows (a direct conversation, a pending request's peer, or an active member of a synced, unblocked group: the
+ *     1:1 sender-key hand-off); a group envelope only from an active member of that synced, unblocked group. A refusal
+ *     before decryption writes nothing. Then libsignal decrypts it (`identity` vs `decrypt`, distinct; a group message whose
+ *     sender-key distribution id is not its group tag is `decrypt`); a text lands in the history of ITS chat
+ *     (id <sender aci>:<timestamp>, so a redelivery under a new guid, a replay or a resent entry renders once) and the
+ *     chat's activity (unread + 1); a senderKeyDistribution is stored only for a synced, unblocked group the sender is an
+ *     active member of (else `unknown-sender`); anything else is `unsupported`.
+ *   - drafts: per chat in outbox.ts msgr-drafts/1, by row ref, on every save; the chat's latest draft also leaves as ONE
+ *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
+ *     draftSyncIdleMs (injected timer), at once on a switch to another chat or a clear, stamped past the stored version.
+ * All session use runs on the initial sync's serial queue (`exclusive`), never nested in an emit. Nothing logs.
+ */
+export const messagesRecordId = 'messages', messagesFormat = 'msgr-messages/1';
+/** Every message outbox entry id starts with this; answered() acts only on such entries. */
+export const messageIdPrefix = 'message-';
+export const maxImmediateResends = 4, rememberedSends = 64, maxRetained = 256, rememberedEnvelopes = 256, maxPeers = 5000;
+export const messageRefusals = Object.freeze(['foreign-sender', 'unknown-sender', 'blocked', 'identity', 'decrypt', 'malformed', 'unsupported',
+  'session-failed', 'foreign-identity', 'network', 'unavailable'] as const);
+export type MessageRefusal = (typeof messageRefusals)[number];
+export type SendState = 'queued' | 'waiting' | 'unsupported' | 'unavailable';
+export type SendResult = Readonly<{ state: SendState; messageRef: string }>;
+type Retained = { peerAci: string; timestamp: number; doc: string };
+type RetainedGroup = { groupId: string; timestamp: number; doc: string };
+type Outbound = Retained | RetainedGroup;
+type Progress = { format: typeof messagesFormat; devices: Record<string, number[]>; refresh: Record<string, number[]>; sends: number;
+  outbound: Outbound[]; processed: string[]; cursor: string | null; absent: Record<string, string[]>; distributed: Record<string, string[]> };
+export const maxGroups = 1000, maxRoster = 1000;
+/** At most this many GET /v1/keys bundle fetches of one group send are in flight (a failure wastes at most one window). */
+export const bundleConcurrency = 8;
+/** A retained text that last failed offline is not re-tried by a 200-triggered drain for this long (doubling to the cap); a reconnect retries it once. */
+export const offlineRetryMs = 30_000, maxOfflineRetryMs = 600_000;
+/** `fn` over `items`, at most `limit` at a time (one slice after another), results in order; stops after a slice with a `failed` result. */
+async function windowed<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>, failed: (r: R) => boolean): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length && !out.some(failed); i += limit) out.push(...await Promise.all(items.slice(i, i + limit).map(fn)));
+  return out;
+}
+/** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
+export const draftSyncIdleMs = 3000;
+export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
+  /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
+  peers(ready: Ready): PeerSessions | null;
+  history(): Pick<MessageSearch, 'recordMessageHistory'> | null;
+  chats(): Pick<Chats, 'members' | 'recordConversationActivity' | 'activity'> | null;
+  mailbox(): Pick<Mailbox, 'saveDraft' | 'drafts'> | null;
+  /** account-sync.ts emit: a change made here, applied locally then sent to this account's other devices. */
+  emit(event: LinkedEvent): Promise<EmitResult>;
+  /** The initial sync's serial queue (sync.ts exclusive). */
+  exclusive<T>(work: () => Promise<T>): Promise<T>;
+}
+export interface Messages {
+  /** Sends `text` to the listed chat `rowRef`; throws on an unknown ref or an empty/oversized text (refused whole). */
+  send(rowRef: string, text: string): Promise<SendResult>;
+  /** The chat's saved draft ('' when none); null when `rowRef` is not a chat listed now. */
+  draft(rowRef: string): string | null;
+  /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */
+  saveDraft(rowRef: string, text: string): Promise<boolean>;
+  /** Where an applied draftSync lands (account-sync.ts drafts port). */
+  draftPort(): DraftPort;
+  /** Replays every not-yet-handled message envelope of the inbox (after the persisted cursor). */
+  start(): Promise<void>;
+  /** The delivery session's hook: one envelope persisted to the inbox. */
+  received(envelope: DeliveredEnvelope): void;
+  /** The delivery session's hook: the server's answer to one flushed entry (only our message- entries count; `group` = a group batch). */
+  answered(entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer): void;
+  /** Re-sends retained texts (main.ts: on every authenticated (re)connect). */
+  resume(): Promise<void>;
+  refusals(): Readonly<Record<MessageRefusal, number>>;
+  settled(): Promise<void>;
+  stop(): void;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const device = (d: unknown): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= maxDeviceId;
+const deviceList = (v: unknown): v is number[] => Array.isArray(v) && v.length <= maxBatchMessages && v.every(device);
+const perPeer = (v: unknown): v is Record<string, number[]> => isObject(v) && Object.keys(v).length <= maxPeers && Object.values(v).every(deviceList);
+const retained = (v: unknown): v is Outbound => isObject(v) && Number.isSafeInteger(v.timestamp) && typeof v.doc === 'string'
+  && ((Object.keys(v).join() === 'peerAci,timestamp,doc' && typeof v.peerAci === 'string')
+    || (Object.keys(v).join() === 'groupId,timestamp,doc' && typeof v.groupId === 'string'));
+const isGroupItem = (o: Outbound): o is RetainedGroup => 'groupId' in o;
+const sameItem = (a: Outbound, b: Outbound) => a.timestamp === b.timestamp
+  && (isGroupItem(a) ? isGroupItem(b) && a.groupId === b.groupId : !isGroupItem(b) && a.peerAci === b.peerAci);
+const perGroup = (v: unknown): v is Record<string, string[]> => isObject(v) && Object.keys(v).length <= maxGroups
+  && Object.values(v).every((l) => Array.isArray(l) && l.length <= maxRoster * 8 && l.every((s) => typeof s === 'string'));
+const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
+const empty = (): Progress => ({ format: messagesFormat, devices: {}, refresh: {}, sends: 0, outbound: [], processed: [], cursor: null, absent: {}, distributed: {} });
+/** missing -> empty; off-schema -> throws (fail closed, never overwritten). */
+export function readMessagesProgress(store: Pick<Ready['store'], 'get'>): Progress {
+  const v = store.get(syncNamespace, messagesRecordId);
+  if (v === undefined) return empty();
+  if (!isObject(v) || Object.keys(v).join() !== 'format,devices,refresh,sends,outbound,processed,cursor,absent,distributed' || v.format !== messagesFormat
+    || !perPeer(v.devices) || !perPeer(v.refresh) || !Number.isSafeInteger(v.sends) || !Array.isArray(v.outbound) || v.outbound.length > maxRetained
+    || !v.outbound.every(retained) || !Array.isArray(v.processed) || !v.processed.every((g) => typeof g === 'string')
+    || !(v.cursor === null || typeof v.cursor === 'string') || !perGroup(v.absent) || !perGroup(v.distributed)) throw new Error('message state unreadable');
+  return structuredClone(v) as unknown as Progress;
+}
+type Applied = ReturnType<typeof readApplied>;
+/** `aci` is an active (not pending) member of the synced group `groupId`, whose conversation is not blocked. */
+const activeIn = (applied: Applied, groupId: string | null | undefined, aci: string): boolean => {
+  const group = applied?.groups.find((g) => g.groupId === groupId), conv = applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId);
+  return !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
+};
+
+export function createMessages(ports: MessagePorts): Messages {
+  let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null;
+  const inFlight = new Set<Promise<unknown>>();
+  const counts = Object.fromEntries(messageRefusals.map((r) => [r, 0])) as Record<MessageRefusal, number>;
+  const sent = new Map<string, Outbound>();
+  const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
+  const lane = <T>(work: () => Promise<T>): Promise<T> => (stopped ? Promise.reject(new Error('messages stopped')) : track(ports.exclusive(work)));
+  const ready = (): Ready | null => {
+    const ctx = ports.context(), store = ports.store();
+    return ctx.state === 'ready-for-initial-sync' && store ? { ctx, store } : null;
+  };
+  const members = (): readonly ChatMember[] => { try { return ports.chats()?.members() ?? []; } catch { return []; } };
+  const member = (rowRef: string) => (typeof rowRef === 'string' && /^[0-9a-f]{32}$/.test(rowRef) ? members().find((m) => m.row.ref === rowRef) ?? null : null);
+  const scopeOf = (m: ChatMember, own: string): [DraftScope, string] | null => (m.row.kind === 'group' ? (m.groupId ? ['group', m.groupId] : null)
+    : m.row.kind === 'noteToSelf' ? ['noteToSelf', own] : m.aci ? ['direct', m.aci] : null);
+  const save = (r: Ready, progress: Progress) => r.store.put(syncNamespace, messagesRecordId, progress);
+
+  // Why the last deliver/deliverGroup returned false: a refused install never succeeds later (retired), offline stops a drain.
+  let failure: 'retire' | 'offline' | 'other' = 'other';
+  const fail = (reason: MessageRefusal, kind: typeof failure = 'other') => { counts[reason]++; failure = kind; return false; };
+  type Bundles = Map<string, Promise<WireBundle | null>>;
+  const fetchOnce = (r: Ready, bundles: Bundles, aci: string, d: number) => {
+    const key = `${aci}.${d}`;
+    if (!bundles.has(key)) bundles.set(key, ports.fetchBundle(r.ctx.deviceAuth(), aci, d).catch(() => null));
+    return bundles.get(key) as Promise<WireBundle | null>;
+  };
+  /** The devices of `aci` whose session must be (re)installed from a bundle before sealing. */
+  async function needInstall(peers: PeerSessions, progress: Progress, aci: string): Promise<number[]> {
+    const refresh = progress.refresh[aci] ?? [], out: number[] = [];
+    for (const d of progress.devices[aci] ?? [1]) if (refresh.includes(d) || !(await peers.hasSession(aci, d))) out.push(d);
+    return out;
+  }
+  /** Seals `item` to every device of its peer and queues ONE outbox entry; false when nothing could be queued. Runs on the lane. */
+  async function deliver(r: Ready, item: Retained, bundles: Bundles = new Map()): Promise<boolean> {
+    const peers = ports.peers(r);
+    if (!peers) return fail('session-failed');
+    const before = readMessagesProgress(r.store), aci = item.peerAci, devices = before.devices[aci] ?? [1];
+    for (const d of await needInstall(peers, before, aci)) {
+      const bundle = await fetchOnce(r, bundles, aci, d);
+      if (!bundle) return fail('network', 'offline');
+      const installed = await peers.install(aci, bundle);
+      if (installed !== 'installed') return fail(installed === 'foreign-identity' ? 'foreign-identity' : 'session-failed', 'retire');
+    }
+    const doc = Buffer.from(item.doc, 'base64'), messages: OutgoingMessage[] = [];
+    for (const d of devices) {
+      const sealed = await peers.seal(aci, d, doc);
+      if (!sealed) return fail('session-failed');
+      messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: sealed.type, content: sealed.content });
+    }
+    doc.fill(0);
+    const id = `${messageIdPrefix}${item.timestamp}-${before.sends + 1}`;
+    try { await ports.enqueue({ id, destinationAci: aci, timestamp: item.timestamp, messages }); } catch { return fail('network', 'offline'); }
+    sent.set(id, item);
+    for (const old of [...sent.keys()].slice(0, Math.max(0, sent.size - rememberedSends))) sent.delete(old);
+    const progress = readMessagesProgress(r.store);
+    progress.sends++;
+    progress.refresh[aci] = (progress.refresh[aci] ?? []).filter((d) => !devices.includes(d));
+    if (progress.refresh[aci].length === 0) delete progress.refresh[aci];
+    progress.outbound = progress.outbound.filter((o) => !sameItem(o, item));
+    await save(r, progress);
+    return true;
+  }
+  /** The synced group's active member acis (always the synced membership, so a later sync's removal counts); null when unknown. */
+  function membersOf(r: Ready, groupId: string): string[] | null {
+    let group: NonNullable<Applied>['groups'][number] | undefined;
+    try { group = readApplied(r.store)?.groups.find((g) => g.groupId === groupId); } catch { return null; }
+    return group ? group.members.filter((m) => m.role !== 'pending').map((m) => m.aci) : null;
+  }
+  /** The acis addressed: the synced active members, less those a 409 said have no device left (`absent`); never anyone else. */
+  const rosterOf = (r: Ready, progress: Progress, groupId: string) => membersOf(r, groupId)?.filter((a) => !(progress.absent[groupId] ?? []).includes(a)) ?? null;
+  const devicesOf = (progress: Progress, aci: string) => progress.devices[aci] ?? [1];
+  /** A group this computer may send to: synced, its conversation unblocked, this account an active (not pending) member. */
+  function sendableGroup(r: Ready, groupId: string | null | undefined): boolean {
+    try { return activeIn(readApplied(r.store), groupId, r.ctx.aci); } catch { return false; }
+  }
+  /** A direct peer this computer must not send to, by the same two signals authorize() refuses on (fails closed: blocked). */
+  function blockedDirect(r: Ready, aci: string): boolean {
+    try {
+      if (readAccountState(r.store).versions[`block:${aci}`]?.[1] === '1') return true;
+      return (readApplied(r.store)?.conversations ?? []).some((c) => c.kind === 'direct' && c.recipientAci === aci && c.blocked);
+    } catch { return true; }
+  }
+  /**
+   * Hands this device's sender key to every member device lacking it (1:1), then queues ONE group entry of the text
+   * groupEncrypt-ed once; false when nothing could be queued yet (retained). Runs on the lane.
+   */
+  async function deliverGroup(r: Ready, item: RetainedGroup): Promise<boolean> {
+    const peers = ports.peers(r);
+    if (!peers) return fail('session-failed');
+    const own = r.ctx.aci, groupId = item.groupId, before = readMessagesProgress(r.store), roster = rosterOf(r, before, groupId);
+    const drop = async () => { counts.unsupported++; const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); return true; };
+    if (!roster || roster.length > maxRoster) return drop();
+    // One progress read for the whole roster; the members still lacking this device's sender key get it 1:1. Their bundles
+    // are prefetched in a sliding window of bundleConcurrency ahead of the member being handed off (installs and seals stay
+    // serial: they rewrite the shared session records), so a member that fails wastes at most one window of fetched bundles.
+    const held = new Set(before.distributed[groupId] ?? []), bundles: Bundles = new Map();
+    const lacking = roster.filter((aci) => aci !== own && !devicesOf(before, aci).every((d) => held.has(`${aci}.${d}`)));
+    const installs: [string, number][] = [], owned = new Map<string, number>();
+    for (const aci of lacking) { const ds = await needInstall(peers, before, aci); owned.set(aci, ds.length); for (const d of ds) installs.push([aci, d]); }
+    let ahead = 0, handed = 0;
+    const skdm = lacking.length > 0 ? await peers.ownDistribution(groupId) : null;
+    if (lacking.length > 0 && !skdm) return fail('session-failed');
+    for (const aci of lacking) {
+      const mine = owned.get(aci) ?? 0;
+      for (const end = Math.min(installs.length, handed + Math.max(mine, bundleConcurrency)); ahead < end; ahead++) void fetchOnce(r, bundles, ...(installs[ahead] as [string, number]));
+      handed += mine;
+      const doc = encodeDistribution(groupId, skdm as string), handoff: Retained = { peerAci: aci, timestamp: item.timestamp, doc: doc.toString('base64') };
+      doc.fill(0);
+      if (!(await deliver(r, handoff, bundles))) return false;
+      const p = readMessagesProgress(r.store), reached = devicesOf(p, aci).map((d) => `${aci}.${d}`);
+      p.distributed[groupId] = [...new Set([...(p.distributed[groupId] ?? []), ...reached])].sort();
+      await save(r, p);
+    }
+    const padded = Buffer.from(item.doc, 'base64'), content = await peers.groupSeal(groupId, padded);
+    padded.fill(0);
+    if (!content) return fail('session-failed');
+    const latest = readMessagesProgress(r.store), targets: { aci: string; d: number; registrationId: number | null }[] = [];
+    for (const aci of roster) {
+      const stale = latest.refresh[aci] ?? [];
+      for (const d of devicesOf(latest, aci)) {
+        if (aci !== own || d !== r.ctx.deviceId) targets.push({ aci, d, registrationId: stale.includes(d) ? null : await peers.registration(aci, d) });
+      }
+    }
+    // Devices without a held session: their registration ids from bundles fetched bundleConcurrency at a time, not one round trip each.
+    const missing = targets.filter((t) => t.registrationId === null);
+    const fetched = await windowed(missing, bundleConcurrency, (t) => ports.fetchBundle(r.ctx.deviceAuth(), t.aci, t.d).catch(() => null), (b) => !b);
+    if (fetched.length < missing.length || fetched.some((b) => !b)) return fail('network', 'offline');
+    missing.forEach((t, i) => { t.registrationId = (fetched[i] as WireBundle).registrationId; });
+    const messages: GroupOutgoingMessage[] = targets.map((t) => ({ destinationAci: t.aci, destinationDeviceId: t.d, destinationRegistrationId: t.registrationId as number, type: 'ciphertext', content }));
+    if (messages.length > maxGroupMessages) return drop();
+    const id = `${messageIdPrefix}group-${item.timestamp}-${latest.sends + 1}`;
+    if (messages.length > 0) {
+      try { await ports.enqueue({ id, destinationAci: groupId, timestamp: item.timestamp, messages, group: true }); } catch { return fail('network', 'offline'); }
+      sent.set(id, item);
+      for (const old of [...sent.keys()].slice(0, Math.max(0, sent.size - rememberedSends))) sent.delete(old);
+    }
+    const progress = readMessagesProgress(r.store);
+    progress.sends++;
+    progress.outbound = progress.outbound.filter((o) => !sameItem(o, item));
+    await save(r, progress);
+    return true;
+  }
+  async function retain(r: Ready, item: Outbound) {
+    const progress = readMessagesProgress(r.store);
+    if (progress.outbound.some((o) => sameItem(o, item))) return;
+    if (progress.outbound.length >= maxRetained) { counts.unavailable++; progress.outbound.shift(); }
+    progress.outbound.push(item);
+    await save(r, progress);
+  }
+  // In memory: an item that last failed offline waits until `at` (backoff doubling to maxOfflineRetryMs) before a
+  // 200-triggered drain tries it again, so one unreachable device never turns every 200 into a refetch burst.
+  const retryAfter = new Map<string, { at: number; wait: number }>();
+  const itemKey = (o: Outbound) => (isGroupItem(o) ? `g:${o.groupId}:${o.timestamp}` : `p:${o.peerAci}:${o.timestamp}`);
+  async function deliverAny(r: Ready, item: Outbound): Promise<boolean> {
+    failure = 'other' as typeof failure;
+    const ok = await (isGroupItem(item) ? deliverGroup(r, item) : deliver(r, item)), key = itemKey(item);
+    if (ok || failure !== 'offline') { retryAfter.delete(key); return ok; }
+    const wait = Math.min(retryAfter.has(key) ? (retryAfter.get(key) as { wait: number }).wait * 2 : offlineRetryMs, maxOfflineRetryMs);
+    retryAfter.delete(key); retryAfter.set(key, { at: ports.now() + wait, wait });
+    for (const old of [...retryAfter.keys()].slice(0, Math.max(0, retryAfter.size - maxRetained))) retryAfter.delete(old);
+    return false;
+  }
+  /**
+   * Re-sends retained texts oldest first. One that can never go (its peer's bundle is refused: a changed identity or an
+   * uninstallable bundle) is retired, so it neither blocks the texts behind it nor costs a fetch on every 200 / reconnect;
+   * one that failed for another reason is skipped; one still cooling down after an offline failure is skipped; offline
+   * stops the pass. Runs on the lane.
+   */
+  async function drain(r: Ready) {
+    for (const item of readMessagesProgress(r.store).outbound) {
+      if ((retryAfter.get(itemKey(item))?.at ?? 0) > ports.now()) continue;
+      if (await deliverAny(r, item)) continue;
+      if (failure === 'offline') return;
+      if (failure === 'retire') { const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); }
+    }
+  }
+  /** The bounded immediate re-send of a refused entry's item (it reached no device), else it is retained. */
+  async function resend(r: Ready, id: string) {
+    const item = sent.get(id);
+    if (!item) return;
+    if (immediate >= maxImmediateResends) { await retain(r, item); return; }
+    immediate++;
+    if (!(await deliverAny(r, item))) await retain(r, item);
+  }
+  /**
+   * A group entry's 409/410: the per-account device sets corrected from the {aci, deviceId} lists, ONLY for acis of the
+   * synced group's active membership. The relay cannot add a reader: an aci the synced group lacks is ignored (never
+   * fetched, handed this device's sender key or addressed); membership changes only through a group sync.
+   */
+  async function correctGroup(r: Ready, entry: Readonly<{ id: string; destinationAci: string }>, answer: SendAnswer) {
+    const progress = readMessagesProgress(r.store), groupId = entry.destinationAci, own = r.ctx.aci, members = new Set(membersOf(r, groupId) ?? []);
+    const ours = (a: { aci: string; deviceId: number }) => device(a.deviceId) && members.has(a.aci);
+    const held = new Set(progress.distributed[groupId] ?? []), absent = new Set(progress.absent[groupId] ?? []);
+    let relevant = false;
+    if (answer.kind === 'mismatched-devices') {
+      for (const a of (answer.missingAddresses ?? []).filter(ours)) {
+        // A member a 409 left with no device starts from the devices the server names, never the default device 1.
+        const known = progress.devices[a.aci] ?? (absent.has(a.aci) ? [] : [1]);
+        absent.delete(a.aci); relevant = true;
+        progress.devices[a.aci] = sortedSet([...known, a.deviceId]).slice(0, maxBatchMessages);
+      }
+      const extra = new Map<string, number[]>();
+      for (const a of (answer.extraAddresses ?? []).filter(ours)) extra.set(a.aci, [...(extra.get(a.aci) ?? []), a.deviceId]);
+      for (const [aci, ids] of extra) {
+        const kept = devicesOf(progress, aci).filter((d) => !ids.includes(d));
+        relevant = true;
+        if (kept.length === 0 && aci !== own) absent.add(aci);
+        else progress.devices[aci] = kept;
+      }
+    } else if (answer.kind === 'stale-devices') {
+      for (const a of (answer.staleAddresses ?? []).filter(ours)) {
+        progress.refresh[a.aci] = sortedSet([...(progress.refresh[a.aci] ?? []), a.deviceId]);
+        held.delete(`${a.aci}.${a.deviceId}`); relevant = true;
+      }
+    }
+    // Nothing about a member: nothing to correct, and no re-send a relay could loop on.
+    if (!relevant) return;
+    progress.distributed[groupId] = [...held].sort();
+    if (absent.size > 0) progress.absent[groupId] = [...absent].sort(); else delete progress.absent[groupId];
+    await save(r, progress);
+    await resend(r, entry.id);
+  }
+  async function correct(entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer) {
+    const r = ready();
+    if (!r) return;
+    if (answer.kind === 'sent') { immediate = 0; await drain(r); return; }
+    if (entry.group === true) { await correctGroup(r, entry, answer); return; }
+    if (answer.kind !== 'mismatched-devices' && answer.kind !== 'stale-devices') return;
+    const progress = readMessagesProgress(r.store), aci = entry.destinationAci, valid = (ids: readonly number[]) => ids.filter(device);
+    const devices = progress.devices[aci] ?? [1], refresh = progress.refresh[aci] ?? [];
+    let nextDevices = devices, nextRefresh = refresh;
+    if (answer.kind === 'mismatched-devices') {
+      const extra = new Set(valid(answer.extraDevices)), missing = valid(answer.missingDevices);
+      nextDevices = sortedSet([...devices.filter((d) => !extra.has(d)), ...missing]).slice(0, maxBatchMessages);
+      nextRefresh = sortedSet([...refresh.filter((d) => !extra.has(d)), ...missing]);
+    } else nextRefresh = sortedSet([...refresh, ...valid(answer.staleDevices).filter((d) => devices.includes(d))]);
+    if (nextDevices.length === 0) return;
+    if (nextDevices.join() === devices.join() && nextRefresh.join() === refresh.join()) return;
+    progress.devices[aci] = nextDevices; progress.refresh[aci] = nextRefresh;
+    await save(r, progress);
+    // The refused entry stays parked, so the text reached no device: re-sent at once (bounded), else retained.
+    await resend(r, entry.id);
+  }
+
+  /** The chat an authorized sender's 1:1 text belongs to, or a refusal reason (decided BEFORE anything is decrypted). */
+  function authorize(r: Ready, e: DeliveredEnvelope): { conversation: string | null; group: string | null; timer: number } | MessageRefusal {
+    if (e.sourceAci === null || e.sourceDeviceId === null || e.sourceAci === r.ctx.aci) return 'foreign-sender';
+    let applied: ReturnType<typeof readApplied>, account: ReturnType<typeof readAccountState>;
+    try { applied = readApplied(r.store); account = readAccountState(r.store); } catch { return 'unavailable'; }
+    const aci = e.sourceAci, convs = applied?.conversations ?? [];
+    if (account.versions[`block:${aci}`]?.[1] === '1') return 'blocked';
+    // Both block signals refuse every envelope, group ones included: a peer blocked by its direct conversation's flag alone.
+    const direct = convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
+    if (direct?.blocked) return 'blocked';
+    if (e.groupId !== undefined) {
+      const conv = convs.find((c) => c.kind === 'group' && c.groupId === e.groupId);
+      if (!conv || !activeIn(applied, e.groupId, aci)) return 'unknown-sender';
+      return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds };
+    }
+    const local = direct ? null : members().find((m) => m.row.kind === 'direct' && m.aci === aci) ?? null;
+    const conversation = direct?.id ?? local?.id ?? null;
+    // Without a chat, only an active member of a synced, unblocked group (its sender-key hand-off) is known.
+    if (conversation === null && !(applied?.groups ?? []).some((g) => activeIn(applied, g.groupId, aci))) return 'unknown-sender';
+    return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0 };
+  }
+  async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number) {
+    const history = ports.history(), chats = ports.chats();
+    if (!history || !chats) { counts.unavailable++; return; }
+    const fresh = await history.recordMessageHistory([{ conversationId, id: messageKey(author, timestamp), at: timestamp, outgoing: false,
+      text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null }]);
+    if (fresh === 0) return;
+    const before = chats.activity(conversationId);
+    await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false });
+  }
+  async function process(e: DeliveredEnvelope): Promise<void> {
+    const r = ready();
+    if (!r || (e.type !== 'prekey' && e.type !== 'ciphertext')) { gap = true; return; }
+    let progress: Progress;
+    try { progress = readMessagesProgress(r.store); } catch { counts.unavailable++; gap = true; return; }
+    if (progress.processed.includes(e.guid)) { if (!gap) handled = e.guid; return; }
+    const verdict = authorize(r, e);
+    // Refused before decryption: nothing written; only the in-memory cursor passes it (it lands with the next write).
+    if (typeof verdict === 'string') { counts[verdict]++; if (!gap) handled = e.guid; return; }
+    const peers = ports.peers(r);
+    if (!peers) { counts['session-failed']++; gap = true; return; }
+    const aci = e.sourceAci as string, from = e.sourceDeviceId as number;
+    const opened = verdict.group !== null ? await peers.groupOpen(aci, from, verdict.group, e.content) : await peers.open(aci, from, e.content);
+    let refusal: MessageRefusal | null = opened.ok ? null : opened.reason;
+    if (opened.ok) {
+      const doc = decodePeerDocument(opened.plaintext);
+      opened.plaintext.fill(0);
+      try {
+        if (doc?.kind === 'text' && verdict.conversation !== null) await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer);
+        else if (doc?.kind === 'senderKeyDistribution' && verdict.group === null) {
+          // Stored only for a synced, unblocked group the sender is an active member of (bounded by the synced groups).
+          refusal = !activeIn(readApplied(r.store), doc.groupId, aci) ? 'unknown-sender'
+            : await peers.distribution(aci, from, doc.groupId, doc.distributionMessage) ? null : 'malformed';
+        } else refusal = doc === null ? 'malformed' : doc.kind === 'text' ? 'unknown-sender' : 'unsupported';
+      } catch { refusal = 'unavailable'; }
+    }
+    if (refusal) counts[refusal]++;
+    const latest = readMessagesProgress(r.store);
+    latest.processed = [...latest.processed, e.guid].slice(-rememberedEnvelopes);
+    if (!gap) { latest.cursor = e.guid; handled = e.guid; }
+    await save(r, latest);
+  }
+
+  const draftEmits = new Map<string, { scope: DraftScope; target: string; text: string }>();
+  let emitting: Promise<void> | null = null;
+  /** Emits the latest pending draft of each chat as ONE draftSync, stamped past its stored version (coalesced, never nested in the lane). */
+  const flushDrafts = (): Promise<void> => (emitting ??= (async () => {
+    try {
+      for (let next = draftEmits.entries().next(); !next.done && !stopped; next = draftEmits.entries().next()) {
+        const [key, d] = next.value;
+        draftEmits.delete(key);
+        const r = ready();
+        if (!r) return;
+        let stored = 0;
+        try { stored = readAccountState(r.store).versions[draftKey(d.scope, d.target)]?.[0] ?? 0; } catch { counts.unavailable++; continue; }
+        await ports.emit({ v: 1, kind: 'draftSync', timestamp: Math.max(ports.now(), stored + 1), scope: d.scope, target: d.target, text: d.text }).catch(() => 'refused');
+      }
+    } finally { emitting = null; }
+  })());
+  // The chat being typed in: its latest draft waits for a pause of draftSyncIdleMs (one draftSync per pause, not per
+  // keystroke save); a switch to another chat or a clear (a send) moves it on at once.
+  let typing: { key: string; scope: DraftScope; target: string; text: string } | null = null, cancelIdle: (() => void) | null = null;
+  const settleTyping = () => { cancelIdle?.(); cancelIdle = null; if (typing) { draftEmits.set(typing.key, typing); typing = null; } };
+  const queueDraft = (m: ChatMember, own: string, text: string) => {
+    const scope = scopeOf(m, own);
+    if (!scope) return;
+    const key = scope.join(':'), next = { key, scope: scope[0], target: scope[1], text };
+    if (typing?.key !== key) settleTyping();
+    cancelIdle?.(); cancelIdle = null;
+    if (text === '') { typing = null; draftEmits.set(key, next); } else {
+      typing = next;
+      cancelIdle = ports.timer(() => { cancelIdle = null; settleTyping(); if (!stopped) void track(flushDrafts()); }, draftSyncIdleMs);
+    }
+    if (draftEmits.size > 0) void track(flushDrafts());
+  };
+
+  return Object.freeze({
+    async send(rowRef: string, text: string): Promise<SendResult> {
+      const m = member(rowRef);
+      if (!m || typeof text !== 'string' || text.trim() === '' || text.length > maxSendLength) throw new Error('send refused');
+      const r = ready(), history = ports.history(), chats = ports.chats();
+      if (!r || !history || !chats || stopped) return Object.freeze({ state: 'unavailable', messageRef: '' });
+      if ((m.row.kind === 'group' && !sendableGroup(r, m.groupId)) || (m.row.kind === 'direct' && (!m.aci || blockedDirect(r, m.aci)))) {
+        counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' });
+      }
+      const own = r.ctx.aci, timestamp = Math.max(ports.now(), lastSent + 1), timer = m.timerSeconds;
+      lastSent = timestamp;
+      const doc = encodeText(timestamp, text, timer), id = messageKey(own, timestamp);
+      await history.recordMessageHistory([{ conversationId: m.id, id, at: timestamp, outgoing: true, text, expiresAt: timer > 0 ? timestamp + timer * 1000 : null }]);
+      await chats.recordConversationActivity(m.id, { at: timestamp, unreadCount: 0, mentioned: false });
+      const mailbox = ports.mailbox();
+      if (mailbox?.drafts().some((d) => d.conversationId === m.id)) { await mailbox.saveDraft(m.id, '', timestamp); queueDraft(m, own, ''); }
+      let state: SendState = 'queued';
+      if (m.row.kind === 'direct' && m.aci) {
+        const item: Retained = { peerAci: m.aci, timestamp, doc: doc.toString('base64') };
+        state = await lane(async () => { if (await deliverAny(r, item)) return 'queued' as const; await retain(r, item); return 'waiting' as const; }).catch(() => 'waiting' as const);
+      } else if (m.row.kind === 'group' && m.groupId) {
+        const item: RetainedGroup = { groupId: m.groupId, timestamp, doc: doc.toString('base64') };
+        state = await lane(async () => { if (await deliverAny(r, item)) return 'queued' as const; await retain(r, item); return 'waiting' as const; }).catch(() => 'waiting' as const);
+      }
+      doc.fill(0);
+      // Named gap: the published sentSync has no group destination, so a group send leaves no own copy for the phone.
+      if (m.row.kind === 'group') return Object.freeze({ state, messageRef: messageRef(m.id, id) });
+      // The account's other devices get this account's own copy (the published MSGR-7.3-IOS sentSync), never nested in the lane.
+      const content = { v: 1 as const, kind: 'text' as const, timestamp, body: text, ...(timer > 0 ? { expireTimerSeconds: timer } : {}) };
+      void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
+      return Object.freeze({ state, messageRef: messageRef(m.id, id) });
+    },
+    draft(rowRef: string): string | null {
+      const m = member(rowRef);
+      if (!m) return null;
+      try { return ports.mailbox()?.drafts().find((d) => d.conversationId === m.id)?.text ?? ''; } catch { return ''; }
+    },
+    async saveDraft(rowRef: string, text: string): Promise<boolean> {
+      const m = member(rowRef);
+      if (!m || typeof text !== 'string' || text.length > maxDraftLength) throw new Error('draft refused');
+      const r = ready(), mailbox = ports.mailbox();
+      if (!r || !mailbox || stopped) return false;
+      const current = mailbox.drafts().find((d) => d.conversationId === m.id)?.text ?? '';
+      if (current === text) return true;
+      await mailbox.saveDraft(m.id, text, ports.now());
+      queueDraft(m, r.ctx.aci, text);
+      return true;
+    },
+    draftPort: (): DraftPort => Object.freeze({
+      conversationFor: (scope: DraftScope, target: string) => {
+        const own = ready()?.ctx.aci ?? null;
+        return members().find((m) => (scope === 'group' ? m.row.kind === 'group' && m.groupId === target
+          : scope === 'noteToSelf' ? m.row.kind === 'noteToSelf' && target === own : m.row.kind === 'direct' && m.aci === target))?.id ?? null;
+      },
+      saveDraft: async (id: string, text: string, at: number) => { await ports.mailbox()?.saveDraft(id, text, at); },
+    }),
+    start: () => lane(async () => {
+      const r = ready();
+      if (!r) return;
+      const progress = readMessagesProgress(r.store), all = ports.received(), cursor = progress.cursor;
+      gap = false; handled = cursor;
+      for (const e of all.slice(cursor ? all.findIndex((x) => x.guid === cursor) + 1 : 0)) if (e.type === 'prekey' || e.type === 'ciphertext') await process(e);
+      if (handled !== null && handled !== cursor) { const latest = readMessagesProgress(r.store); if (latest.cursor !== handled) await save(r, { ...latest, cursor: handled }); }
+    }).catch(() => undefined),
+    received: (e: DeliveredEnvelope) => { if (e.type === 'prekey' || e.type === 'ciphertext') void lane(() => process(e)).catch(() => undefined); },
+    answered: (entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer) => {
+      if (typeof entry?.id === 'string' && entry.id.startsWith(messageIdPrefix)) void lane(() => correct(entry, answer)).catch(() => undefined);
+    },
+    // A real (re)connect retries every retained text once, cooling down or not.
+    resume: () => lane(async () => { retryAfter.clear(); const r = ready(); if (r) await drain(r); }).catch(() => undefined),
+    refusals: () => Object.freeze({ ...counts }),
+    settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
+    stop: () => { stopped = true; cancelIdle?.(); cancelIdle = null; typing = null; sent.clear(); draftEmits.clear(); retryAfter.clear(); },
+  });
+}

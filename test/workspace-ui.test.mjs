@@ -173,12 +173,17 @@ test('the conversation header exposes avatar, name, verified state, timer, call,
   const order = ['data-region="conversation-header"', 'data-region="pinned"', 'data-region="transcript"', 'data-region="composer"'].map((s) => html.indexOf(s));
   assert.deepEqual([...order].sort((a, b) => a - b), order); assert.ok(order[0] > 0);
 });
-test('compose is not built yet: it renders as a disabled placeholder; the only text inputs are the picker filter and the two search fields', async () => {
+test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields and the folder names', async () => {
   const html = await read('src/renderer/index.html');
-  assert.match(html, /id="composer-field" class="composer-field" role="textbox" aria-disabled="true"/);
+  // MSGR-14.1-DESKTOP: the composer is a real field (compose.js), the design's 48 px field as a textarea; Send is enabled by
+  // compose.js once there is text; Add attachment stays disabled (MSGR-14.10).
+  assert.deepEqual([...html.matchAll(/<textarea\b[^>]*>/gi)].map((m) => m[0]),
+    ['<textarea id="composer-field" class="composer-field" rows="1" maxlength="4096" placeholder="Message" aria-label="Message" autocomplete="off">']);
+  assert.match(html, /<button id="composer-send" class="button-accent" type="button" disabled>Send<\/button>/);
+  assert.match(html, /aria-label="Add attachment" disabled/);
   // MSGR-13.2-DESKTOP adds the New message picker's local contact filter (chats.js; never sent); MSGR-13.3-DESKTOP the
-  // on-device search fields (search.js; answered in the main process over the encrypted store, never sent). The composer
-  // stays a disabled placeholder. MSGR-13.4-DESKTOP adds Settings > Chat folders' rename and new-folder name fields
+  // on-device search fields (search.js; answered in the main process over the encrypted store, never sent).
+  // MSGR-13.4-DESKTOP adds Settings > Chat folders' rename and new-folder name fields
   // (folders.js; the name leaves only inside the sealed own-device folderSync).
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">',
     '<input id="search-field" class="list-search-field" type="search" placeholder="Search on this device" aria-label="Search on this device" autocomplete="off" spellcheck="false" aria-controls="search-results">',

@@ -60,7 +60,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-13.4-DESKTOP: the chat-folder service and boundary main.ts composes at launch, and the folder tabs / settings script.
   'src/main/chat-folders.ts', 'src/main/chat-folders-boundary.ts', 'src/renderer/folders.js',
   // MSGR-13.6-DESKTOP: the message-request service and boundary main.ts composes at launch, and the requests list script.
-  'src/main/chat-requests.ts', 'src/main/chat-requests-boundary.ts', 'src/renderer/requests.js']);
+  'src/main/chat-requests.ts', 'src/main/chat-requests-boundary.ts', 'src/renderer/requests.js',
+  // MSGR-14.1-DESKTOP: the message coordinator, its codec and boundary main.ts composes at launch, and the composer script.
+  'src/main/messages.ts', 'src/main/messages-codec.ts', 'src/main/messages-boundary.ts', 'src/renderer/compose.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

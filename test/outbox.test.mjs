@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { openDeviceStore } from '../dist/main/device-store.js';
 import { createMailbox, draftsFormat, inboxFormat, inboxNamespace, inboxSegmentChars, inboxSegmentEnvelopes, inboxSegmentId, mailboxNamespace, outboxFormat,
   outboxRecordId, parkReasons } from '../dist/main/outbox.js';
-import { maxContentBytes } from '../dist/main/delivery-codec.js';
+import { decodeGroupSendAnswer, maxContentBytes } from '../dist/main/delivery-codec.js';
+import { httpsSendMessages } from '../dist/main/delivery-ports.js';
 import { freshStore } from './fixtures/provisioning/flow.mjs';
 import { batch, frame, guid, recipient } from './fixtures/delivery/harness.mjs';
 
@@ -38,6 +39,32 @@ test('enqueue persists a pending entry oldest last, is idempotent on its id and 
       await assert.rejects(m.enqueue(bad), /outbox entry refused/);
     }
     assert.equal(m.outbox().length, 2, 'nothing refused was written');
+  } finally { await f.cleanup(); }
+});
+test('MSGR-14.1 group entries: per-item destinationAci + trailing group flag survive a restart, flush to PUT /v1/groups/<id>/messages, and malformed ones are refused', async () => {
+  const f = await fixture();
+  try {
+    const m = f.mailbox(), group = '44444444-4444-4444-8444-444444444444', other = '22222222-2222-4222-8222-222222222222';
+    const items = [{ destinationAci: recipient, ...batch(1)[0] }, { destinationAci: other, ...batch(1)[0] }];
+    const entry = await m.enqueue({ id: 'g', destinationAci: group, timestamp: 5, messages: items, group: true });
+    assert.deepEqual(entry, { id: 'g', destinationAci: group, timestamp: 5, messages: items, state: 'pending', reason: null, group: true });
+    for (const bad of [{ messages: [items[0], items[0]] }, { messages: [{ ...items[0], destinationAci: 'nope' }] }, { messages: batch(1) }]) {
+      await assert.rejects(m.enqueue({ destinationAci: group, timestamp: 5, group: true, ...bad }), /outbox entry refused/);
+    }
+    const reopened = await f.restart();
+    assert.deepEqual(reopened.outbox(), [entry], 'the group flag and per-item acis are read back');
+    const requests = [];
+    const send = httpsSendMessages(async (method, path, _auth, body) => { requests.push({ method, path, body: JSON.parse(body) });
+      return { status: 409, body: new Uint8Array(Buffer.from(JSON.stringify({ error: { code: 'MISMATCHED_DEVICES', message: 'm', requestId: 'r' },
+        missingDevices: [{ aci: other.toUpperCase(), deviceId: 2 }], extraDevices: [] }))) }; });
+    const answers = [];
+    await reopened.flush(async (e) => { const a = await send({ username: 'u', password: 'p' }, e); answers.push(a); return a; });
+    assert.deepEqual(requests.map((r) => [r.method, r.path, r.body.messages.map((x) => [x.destinationAci, x.destinationDeviceId])]),
+      [['PUT', `/v1/groups/${group}/messages`, [[recipient, 1], [other, 1]]]]);
+    assert.deepEqual(answers, [{ kind: 'mismatched-devices', missingDevices: [], extraDevices: [], missingAddresses: [{ aci: other, deviceId: 2 }], extraAddresses: [] }]);
+    assert.deepEqual(reopened.outbox().map((e) => [e.state, e.reason]), [['parked', 'mismatched-devices']]);
+    assert.deepEqual([403, 404].map((s) => decodeGroupSendAnswer(s, '{}').kind), ['refused', 'unknown-recipient']);
+    assert.equal(decodeGroupSendAnswer(409, JSON.stringify({ error: {}, missingDevices: [1], extraDevices: [] })).kind, 'retry', 'a 1:1-shaped 409 body is off-schema here');
   } finally { await f.cleanup(); }
 });
 test('flush idempotence: the sent marker is persisted on 200, so a restart flushes nothing twice (RED against an in-memory-only marker)', async () => {
@@ -171,6 +198,30 @@ test('per-frame write cost is bounded: a received envelope re-seals only its inb
     assert.equal(await restarted.receive(envelope(1)), 'duplicate', 'the dedup spans every segment across a restart');
     assert.equal(await restarted.receive(envelope(total + 1)), 'stored');
     assert.deepEqual(restarted.drafts().map((d) => d.text), ['draft']);
+  } finally { await f.cleanup(); }
+});
+test('sent history is bounded: a long run of sends keeps only the newest sent entries, so each session-namespace write stays flat; pending and parked are never dropped (RED against an outbox that keeps every sent entry)', async () => {
+  const f = await fixture();
+  try {
+    const store = f.store(), sizes = [];
+    const recorded = { get: (ns, id) => store.get(ns, id),
+      put: (ns, id, v) => { if (ns === mailboxNamespace && id === outboxRecordId) sizes.push(v.entries.length); return store.put(ns, id, v); } };
+    const m = createMailbox(() => recorded), cap = 64, total = 3 * cap;
+    await m.enqueue({ id: 'parked', destinationAci: recipient, timestamp: 1, messages: batch(1) });
+    await m.flush(async () => ({ kind: 'refused' }));
+    for (let n = 1; n <= total; n++) {
+      await m.enqueue({ id: `s${n}`, destinationAci: recipient, timestamp: n, messages: batch(n) });
+      await m.flush(f.recording());
+    }
+    await m.enqueue({ id: 'waiting', destinationAci: recipient, timestamp: total + 1, messages: batch(1) });
+    assert.ok(Math.max(...sizes) <= cap + 2, `every outbox write holds at most ${cap} sent entries plus the unsent ones (largest: ${Math.max(...sizes)})`);
+    assert.equal((await import('../dist/main/outbox.js')).maxSentHistory, cap);
+    const restarted = await f.restart();
+    assert.deepEqual(restarted.history().sent.map((e) => e.id), Array.from({ length: cap }, (_, i) => `s${total - cap + i + 1}`), 'the newest sent entries are kept, in order');
+    assert.deepEqual(restarted.outbox().filter((e) => e.state !== 'sent').map((e) => [e.id, e.state, e.reason]), [['parked', 'parked', 'refused'], ['waiting', 'pending', null]],
+      'a parked and a pending entry are never dropped');
+    assert.equal(new Set(f.sends).size, f.sends.length, 'no entry was ever PUT twice');
+    assert.deepEqual(await restarted.flush(f.recording()), { sent: 1, parked: 0, stopped: null, advice: null }, 'only the pending entry goes');
   } finally { await f.cleanup(); }
 });
 test('an inbound envelope larger than the server\'s MAX_CONTENT_BYTES is refused before it is stored', async () => {

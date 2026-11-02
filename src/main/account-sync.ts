@@ -1,6 +1,6 @@
 import { maxBatchMessages, maxDeviceId, type DeliveredEnvelope, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
 import { accountFamilies, decodeAccountDocument, encodeAccountDocument, familyOf, refusalOf, type AccountFamily, type LinkedEvent } from './account-sync-codec.js';
-import { applyAccountEvent, type ActivityPort, type HistoryPort } from './account-sync-reducers.js';
+import { applyAccountEvent, type ActivityPort, type DraftPort, type HistoryPort } from './account-sync-reducers.js';
 import { primaryDeviceId, syncNamespace, type Ready, type SyncPorts, type SyncStore } from './sync.js';
 
 /**
@@ -54,6 +54,8 @@ export interface AccountSyncPorts extends Pick<SyncPorts, 'context' | 'store' | 
   history(): HistoryPort | null;
   /** The chat activity writer (chats.ts), or null. */
   activity(): ActivityPort | null;
+  /** MSGR-14.1-DESKTOP: where an applied draftSync lands (messages.ts draftPort over chats.ts + outbox.ts); absent, drafts are only recorded. */
+  drafts?(): DraftPort | null;
   /** Runs work on the initial sync's serial queue (sync.ts exclusive); absent, a queue of this module's own. */
   exclusive?<T>(work: () => Promise<T>): Promise<T>;
 }
@@ -69,7 +71,7 @@ export interface AccountSync {
   refusals(): Readonly<Record<AccountRefusal, number>>;
   /** Applied (state-changing) events per published family, and no-ops; `extensions` counts the applied MSGR-13.6-DESKTOP
    * acceptSync documents apart, so the published inventory's counters stay exactly its ten families. Counts only, payload-free. */
-  stats(): Readonly<{ applied: Readonly<Record<AccountFamily, number>>; unchanged: number; extensions: Readonly<{ acceptSync: number }> }>;
+  stats(): Readonly<{ applied: Readonly<Record<AccountFamily, number>>; unchanged: number; extensions: Readonly<{ acceptSync: number; draftSync: number }> }>;
   settled(): Promise<void>;
   stop(): void;
 }
@@ -95,7 +97,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
   const counts = Object.fromEntries(accountRefusals.map((r) => [r, 0])) as Record<AccountRefusal, number>;
   const applied = Object.fromEntries(accountFamilies.map((f) => [f, 0])) as Record<AccountFamily, number>;
   let unchanged = 0;
-  const extensions = { acceptSync: 0 };
+  const extensions = { acceptSync: 0, draftSync: 0 };
   /** Sent documents by outbox entry id (bounded), for a corrected re-send after 409/410. */
   const sent = new Map<string, Buffer>();
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
@@ -110,12 +112,12 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
     const ctx = ports.context(), store = ports.store();
     return ctx.state === 'ready-for-initial-sync' && store ? { ctx, store } : null;
   };
-  const reducerPorts = (r: Ready) => ({ store: r.store, ownAci: r.ctx.aci, history: ports.history(), activity: ports.activity() });
+  const reducerPorts = (r: Ready) => ({ store: r.store, ownAci: r.ctx.aci, history: ports.history(), activity: ports.activity(), drafts: ports.drafts?.() ?? null });
   async function reduce(r: Ready, event: LinkedEvent): Promise<'applied' | 'unchanged' | null> {
     try {
       const outcome = await applyAccountEvent(reducerPorts(r), event), family = familyOf(event);
       if (outcome === 'unchanged') unchanged++;
-      else if (family === 'acceptSync') extensions.acceptSync++;
+      else if (family === 'acceptSync' || family === 'draftSync') extensions[family]++;
       else applied[family]++;
       return outcome;
     } catch { counts.unavailable++; return null; }
