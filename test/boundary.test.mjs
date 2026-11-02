@@ -23,6 +23,8 @@ import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { syncBoundary } from '../dist/main/sync-boundary.js';
+import { createTyping } from '../dist/main/typing.js';
+import { typingBoundary } from '../dist/main/typing-boundary.js';
 import { createUnlinkService } from '../dist/main/unlink.js';
 import { unlinkBoundary } from '../dist/main/unlink-boundary.js';
 import { updateBoundary } from '../dist/main/update-boundary.js';
@@ -47,14 +49,16 @@ const foldersHandlers = chatFoldersBoundary(() => createChatFolders({ store: () 
   emit: refused, now: () => 0 }));
 const requestsHandlers = chatRequestsBoundary(() => createChatRequests({ store: () => null, linked: () => false, pending: () => [], emit: refused, now: () => 0 }));
 // MSGR-14.1-DESKTOP: the composer channels over an unlinked message path (nothing to resolve, nothing to send).
-const messagesHandlers = messagesBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused,
-  received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work() }));
+const messagesHandlers = messagesBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
+  received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
 // MSGR-14.10-DESKTOP: the attachment channels over an unlinked attachment path (no store, no auth: nothing to stage or send).
 const attachmentsHandlers = attachmentsBoundary(() => createAttachments({ store: () => null, auth: () => null, routes: { uploadTicket: refused, downloadUrl: refused },
   transfer: { put: refused, get: refused }, messages: () => null, chats: () => null, live: () => false, dialogs: { pick: async () => null, saveTo: async () => null },
   readPicked: async () => null, writeChosen: refused }));
 // MSGR-14.15-DESKTOP: messages.openUrl over no listed chat and an opener that must never run.
 const linksHandlers = linksBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), refused, () => 0);
+// MSGR-14.3-DESKTOP: the typing pair over no listed chat, typing off and a sender that must never run.
+const typingHandlers = typingBoundary(() => createTyping({ now: () => 0, timer: () => () => {}, enabled: () => false, online: () => false, send: refused, members: () => [] }));
 
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
@@ -66,19 +70,19 @@ test('the native boundary module exports only its capability handler table, hold
   // seam, nor is the chat list (MSGR-13.2-DESKTOP, src/main/chats-boundary.ts) or on-device search (MSGR-13.3-DESKTOP,
   // src/main/search-boundary.ts) or the multi-chat layout (MSGR-13.8-DESKTOP, src/main/chat-layout-boundary.ts) or the chat
   // folders (MSGR-13.4-DESKTOP, src/main/chat-folders-boundary.ts) or the message requests (MSGR-13.6-DESKTOP,
-  // src/main/chat-requests-boundary.ts) or the composer (MSGR-14.1-DESKTOP, src/main/messages-boundary.ts) or the attachments
-  // (MSGR-14.10-DESKTOP, src/main/attachments-boundary.ts) or message links
-  // (MSGR-14.15-DESKTOP, src/main/links-boundary.ts); main.ts composes all sixteen tables.
+  // src/main/chat-requests-boundary.ts) or the composer (MSGR-14.1-DESKTOP, src/main/messages-boundary.ts) or message links
+  // (MSGR-14.15-DESKTOP, src/main/links-boundary.ts) or typing indicators (MSGR-14.3-DESKTOP, src/main/typing-boundary.ts) or
+  // the attachments (MSGR-14.10-DESKTOP, src/main/attachments-boundary.ts); main.ts composes all seventeen tables.
   assert.deepEqual(Object.keys(boundaryModule.nativeBoundary), ['boundary.status']);
   assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
     && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
-    && !c.startsWith('attachments.')), ['boundary.status']);
+    && !c.startsWith('typing.') && !c.startsWith('attachments.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
-test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer and message-link handler tables main.ts composes are disjoint and cover exactly the registry', () => {
+test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
-    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, attachmentsHandlers, linksHandlers]
+    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers]
     .map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
@@ -91,4 +95,11 @@ test('boundary.status answers through the production dispatcher with the exact r
     { senderUrl: entry, entrypoint: entry, channel: 'boundary.status', payload: {} });
   assert.deepEqual(response, { schemaVersion: 1, boundary: 'native-stub' });
   assert.deepEqual(Object.keys(response), Object.keys(capabilities['boundary.status'].response));
+});
+test('MSGR-14.3-DESKTOP: typing.status over no listed chat answers inactive; typing.set with an unlisted ref is refused whole and sends nothing', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
+  const call = (channel, payload) => dispatchCapability(typingHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('typing.status', { ref }), { schemaVersion: 1, active: false, phrase: '' });
+  await assert.rejects(call('typing.set', { ref, active: true }), /capability refused/);
+  await assert.rejects(call('typing.set', { ref, active: 'yes' }), /capability refused/, 'a non-boolean is malformed');
 });

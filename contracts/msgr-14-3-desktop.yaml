@@ -1,0 +1,38 @@
+# Blackboard contract record for MSGR-14.3-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/typing-capability.test.mjs pins the
+# schema and test/message-contract.test.mjs pins the consumed typing document to src/main/messages-codec.ts.
+key: MSGR-14.3-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). A chat crosses only as
+# the chat list's opaque 32-hex row ref, re-derived in the main process against the chats listed now.
+#   typing.set {ref, active} -> {signalled}: the composer of that chat changed (active) or was emptied, sent or left; an
+#     unknown or malformed ref refuses the whole call. typing.ts alone decides whether a sealed typing document leaves.
+#   typing.status {ref} -> {active, phrase}: whether someone is typing in that chat now and the one phrase the indicator shows
+#     and announces ("<Name> is typing"); a ref no chat is listed under answers inactive.
+# No aci, number, hash, conversation id, typed text or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - typing.set
+    - typing.status
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Transcribed, not proposed: the peer wire this ticket produces and consumes is msgr-ios docs/content-schema.md `typing`
+# (MSGR-4.6-IOS; its vectors "Typing started" / "Typing stopped"), sealed 1:1 over the MSGR-14.1-DESKTOP peer sessions and
+# carried by the MSGR-12.12-DESKTOP delivery wire (PUT /v1/messages/:aci, pushed envelopes). No field is added to it.
+consumes:
+  typing: 'v1 {v, kind, action, timestamp}, action started | stopped, written canonical and padded to 160 as a text is; read with the producer reading rules (unknown fields ignored, any other action or a non-integer timestamp refused as malformed); envelope type prekey / ciphertext from the CiphertextMessage type, one ephemeral batch per signal (delivery.ts sendNow, never the persisted outbox) addressed to every device of the direct peer only'
+  rhythm: 'as the phone: started at most every 10 s while the composer changes, stopped on send, an emptied field, a chat switch or 5 s idle; a receiver shows started for 15 s, then clears it; a stopped or the sender''s text clears it at once'
+  privacy: 'nothing is sealed or queued unless the account''s synced settings.typingIndicators (msgr-linked-initial-state-v1 / privacySync) is true and delivery is online; never to a message request (only listed, accepted rows), a blocked peer, a group (named gap) or Note to Self; never written to the persisted outbox (session/outbox msgr-outbox/1) or retained: a 409/410 gets only the bounded immediate re-send, and a failed, refused or offline signal is gone, so no later reconnect or flush sends it'
+
+localState:
+  stored: 'nothing: typing state is in memory only (typing.ts), cleared on every authenticated (re)connect, a wipe and quit'
+  authorization: 'received typing documents ride messages.ts receive(): refused BEFORE decryption from this account own aci, a blocked peer, an unknown sender or a non-member of the tagged group, exactly as texts'
+  noLog: 'nothing in typing.ts, typing-boundary.ts, compose.js or typing.js logs'
+
+prerequisites:
+  groupTyping: 'the content schema (Group messages) makes anything but a text in a group envelope Unsupported, so this computer sends no typing to groups and a typing document received under a sender key is counted unsupported and never shown'
+  memberNames: 'the synced state carries no member names, so typing.ts would name a group typer without a direct chat Someone; unreachable while group typing is unsupported'
+  chatListPreview: 'named gap: the design''s chat-list row preview "<Name> is typing" (design/exports/Desktop.dc.html) is not built; the indicator shows only under the active conversation''s transcript'
+  phoneConvergence: 'the phone behavior is transcribed from msgr-ios docs/content-schema.md; a live phone seeing this computer''s indicator (and MSGR-4.17-IOS''s animation) is a deferred cross-device observation, not established here'

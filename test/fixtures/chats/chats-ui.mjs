@@ -45,12 +45,12 @@ const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size:
 export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
-  composer: withComposer = false } = {}) {
+  composer: withComposer = false, typing: withTyping = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
-  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
+  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
     multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '', folders ? read('folders.js').catch(() => '') : '',
-    withRequests ? read('requests.js').catch(() => '') : '', withComposer ? read('compose.js').catch(() => '') : '']);
+    withRequests ? read('requests.js').catch(() => '') : '', withComposer ? read('compose.js').catch(() => '') : '', withTyping ? read('typing.js').catch(() => '') : '']);
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -65,6 +65,18 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     for (const o of observers) if (o.target === node && o.filter.includes(name) && !o.queued) { o.queued = true; queueMicrotask(() => { o.queued = false; o.fn([{ type: 'attributes', attributeName: name }]); notify(); }); }
   };
   const L = transcriptLayout;
+  // MSGR-14.3-DESKTOP: a minimal model of what a screen reader ANNOUNCES. A live region (aria-live polite/assertive, or the
+  // implicit role=status/alert/log) announces a change to its CONTENT, and only when the written node is in the document's
+  // accessibility tree at that moment (attached, with no hidden or aria-hidden="true" node on its path to the document).
+  // Attribute changes (an aria-label) are never announced, and neither is emptying a region. Each announcement is
+  // {region: the region's id, text: the region's whole text (aria-atomic)}, in `announced`; every one wakes until().
+  const announced = [];
+  const liveOf = (n) => { for (let e = n; e; e = e.parentNode) { const live = e.attrs?.['aria-live'], role = e.attrs?.role;
+    if (live === 'off') return null; if (live === 'polite' || live === 'assertive' || role === 'status' || role === 'alert' || role === 'log') return e; } return null; };
+  const inTree = (n) => { let e = n; for (; e.parentNode; e = e.parentNode) if (e._hidden || e.attrs?.['aria-hidden'] === 'true') return false;
+    return e.tagName === '#DOCUMENT'; };
+  const spoken = (n) => { const region = n.textValue === '' ? null : liveOf(n);
+    if (region && inTree(n)) { announced.push({ region: region.id, text: region.textContent }); notify(); } };
   const element = (tag, id = null) => {
     const node = { tagName: tag.toUpperCase(), attrs: {}, dataset: {}, textValue: '', className: '', children: [], parentNode: null, listeners: {},
       _hidden: false, _id: null, disabled: false, value: '', type: '', tabIndex: 0, title: '', height: 40, _client: null, _top: 0,
@@ -84,7 +96,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
         return { top, bottom: top + h, height: h, left: 0, right: 0, width: 0 }; },
       get id() { return this._id; }, set id(v) { this._id = v; byId.set(v, this); },
       get textContent() { return this.children.length ? this.children.map((c) => c.textContent).join('') : this.textValue; },
-      set textContent(v) { for (const c of this.children) c.parentNode = null; this.children = []; this.textValue = String(v); },
+      set textContent(v) { for (const c of this.children) c.parentNode = null; this.children = []; this.textValue = String(v); spoken(this); },
       get hidden() { return this._hidden; },
       set hidden(value) { const changed = this._hidden !== Boolean(value); this._hidden = Boolean(value);
         if (changed) for (const o of observers) if (o.target === this && o.filter.includes('hidden')) o.fn([{ attributeName: 'hidden' }]); },
@@ -115,6 +127,17 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const detach = (child) => { const parent = child.parentNode; if (parent) { parent.children.splice(parent.children.indexOf(child), 1); mutated(parent); reset(child); } child.parentNode = null; };
   const tree = (parent, ...kids) => { parent.append(...kids); return parent; };
   const ids = (...list) => list.map((id) => element('div', id));
+  /** index.html's #typing-live + #typing (MSGR-14.3-DESKTOP; typing-ui.test.mjs pins the markup): the always-present polite
+   * status region, then the hidden, aria-hidden visual row with its aria-hidden text + dots. */
+  const typingRow = () => {
+    const live = element('p', 'typing-live'); live.className = 'typing-live';
+    live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+    const dots = element('span'); dots.className = 'typing-dots'; dots.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) { const d = element('span'); d.className = 'typing-dot'; dots.appendChild(d); }
+    const text = element('span', 'typing-text'); text.className = 'typing-text'; text.setAttribute('aria-hidden', 'true');
+    const node = tree(element('div', 'typing'), text, dots); node.className = 'typing'; node.setAttribute('aria-hidden', 'true'); node._hidden = true;
+    return [live, node];
+  };
 
   const root = element('#document'), html = element('html'), body = element('body'); body.dataset.view = 'link'; tree(root, html); tree(html, body);
   const rail = tree(element('nav', 'rail'), ...ids('rail-chats', 'rail-calls', 'rail-stories', 'rail-theme', 'rail-settings'));
@@ -158,6 +181,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'), toggleSearch, ...ids('details-toggle'),
   ...(multichat ? [columnClose] : []),
   chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript'), element('button', 'transcript-jump'),
+  // MSGR-14.3-DESKTOP: index.html's typing live region and row (aria-hidden, the text and three dots), after the pill.
+  ...(withTyping ? typingRow() : []),
   // index.html's composer (MSGR-14.1-DESKTOP): the send note (a hidden polite live region), then Add attachment (disabled),
   // the field, Send (disabled until compose.js enables it).
   element('p', 'composer-note'),
@@ -263,6 +288,19 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const composerNode = byId.get('composer'), composerData = composerNode.dataset;
   composerNode.dataset = new Proxy(composerData, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
   if (withComposer && composeSource !== '') vm.runInContext(composeSource, context);
+  // MSGR-14.3-DESKTOP: with `typing: true` the production typing-indicator script (src/renderer/typing.js) runs after
+  // compose.js, as in index.html; every #typing data-* write (state, ref, polls, phrases) wakes until(), and each one with
+  // what the row then SHOWS is logged in signals.typing. MSGR_RENDERER_SRC without a typing.js runs nothing.
+  signals.typing = [];
+  const typingNode = byId.get('typing') ?? null;
+  // `live` is the phrase screen readers have (#typing-live's text), null when empty.
+  const showTyping = () => (typingNode ? { hidden: typingNode.hidden, text: byId.get('typing-text').textContent, live: byId.get('typing-live').textContent || null,
+    state: typingNode.dataset.state, ref: typingNode.dataset.ref } : null);
+  if (typingNode) {
+    const plain = typingNode.dataset;
+    typingNode.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); signals.typing.push({ key: k, ...showTyping() }); notify(); return true; } });
+  }
+  if (withTyping && typingSource !== '') vm.runInContext(typingSource, context);
 
   const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
   /** The n-th list render (1-based) / picker step. */
@@ -277,7 +315,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
-    showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', reads,
+    showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

@@ -15,15 +15,21 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     timestamp and a string body; a present expireTimerSeconds must be a non-negative integer (else Unsupported).
  *   - senderKeyDistribution {v, kind, groupId, distributionMessage}: always 1:1, the sender's SenderKeyDistributionMessage
  *     for distribution id = groupId (link-native.ts peerSessions distribution()).
+ *   - typing {v, kind, action, timestamp} (MSGR-14.3-DESKTOP, content-schema.md "Typing started" / "Typing stopped"): action
+ *     `started` | `stopped`; written canonical/padded like a text and read with the same rules (unknown fields ignored; any
+ *     other action or a non-integer timestamp makes it null, which the caller counts `malformed`).
  *   - attachment (MSGR-14.10-DESKTOP): read by attachments-codec.ts decodeAttachmentValue (the MSGR-5.5-IOS file pointers);
  *     an off-shape one is null (Unsupported); written by attachments-codec.ts encodeAttachment.
  *   - receipt {v, kind, type, timestamps} (MSGR-14.2-DESKTOP, MSGR-4.6-IOS): `type` is "delivery" | "read" and `timestamps`
  *     names the RECEIVER's messages (their text timestamps) delivered to / read on the sending device; one read receipt
  *     lists every unread timestamp. Written by encodeReceipt(); read strictly: a mistyped type, a non-array, an empty list,
  *     more than maxReceiptTimestamps entries or a non-integer timestamp is null (malformed), never guessed.
- * Every other kind is `other` (typing, reactions, calls ...: their tickets apply them); nothing here logs.
+ * Every other kind is `other` (reactions, calls ...: their tickets apply them); nothing here logs.
  */
-export const textKind = 'text', distributionKind = 'senderKeyDistribution', receiptKind = 'receipt';
+export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt';
+/** The two typing actions, as the producer spells them. */
+export const typingActions = Object.freeze(['started', 'stopped'] as const);
+export type TypingAction = (typeof typingActions)[number];
 /** The receipt types of the published content schema, exact spellings. */
 export const receiptTypes = Object.freeze(['delivery', 'read'] as const);
 export type ReceiptType = (typeof receiptTypes)[number];
@@ -40,8 +46,9 @@ export const textWire = Object.freeze({ v: 'v', 'text.kind': 'kind', 'text.times
 export const textOptional = Object.freeze(['text.expireTimerSeconds'] as const);
 
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null }>;
+export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
-export type PeerDocument = PeerText | PeerAttachment | PeerReceipt | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -57,6 +64,12 @@ export function encodeText(timestamp: number, body: string, expireTimerSeconds =
 export function encodeDistribution(groupId: string, distributionMessage: string): Buffer {
   if (!isLowerUuid(groupId) || typeof distributionMessage !== 'string' || distributionMessage === '') throw new Error('distribution refused');
   return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: distributionKind, groupId, distributionMessage }), 'utf8'));
+}
+
+/** The padded canonical bytes of one typing indicator (MSGR-14.3-DESKTOP); throws on an unknown action or a bad timestamp. */
+export function encodeTyping(action: TypingAction, timestamp: number): Buffer {
+  if (!(typingActions as readonly unknown[]).includes(action) || !count(timestamp)) throw new Error('typing refused');
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: typingKind, action, timestamp }), 'utf8'));
 }
 
 const receiptList = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= maxReceiptTimestamps && v.every(count);
@@ -75,6 +88,10 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     const timer = value.expireTimerSeconds;
     if (!count(value.timestamp) || typeof value.body !== 'string' || !(timer === undefined || count(timer))) return null;
     return Object.freeze({ kind: 'text', timestamp: value.timestamp, body: value.body, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer });
+  }
+  if (value.kind === typingKind) {
+    if (!(typingActions as readonly unknown[]).includes(value.action) || !count(value.timestamp)) return null;
+    return Object.freeze({ kind: 'typing', action: value.action as TypingAction, timestamp: value.timestamp });
   }
   if (value.kind === distributionKind) {
     if (!isLowerUuid(value.groupId) || typeof value.distributionMessage !== 'string' || value.distributionMessage === '') return null;

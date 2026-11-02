@@ -16,8 +16,8 @@ const channels = ['attachments.begin', 'attachments.append', 'attachments.send',
 const sent = { schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' };
 
 test('the six reviewed schemas: opaque refs, a declared name/type/size and bounded base64 bytes in; states, flags and opaque refs out', () => {
-  // Followed by MSGR-14.15-DESKTOP's messages.openUrl and MSGR-14.2-DESKTOP's messages.read.
-  assert.deepEqual(Object.keys(capabilities).slice(-8, -2), channels);
+  // Followed by MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read and the MSGR-14.3-DESKTOP typing pair.
+  assert.deepEqual(Object.keys(capabilities).slice(-10, -4), channels);
   assert.deepEqual(capabilities['attachments.begin'], { request: { name: 'string', type: 'string', size: 'number' }, response: { schemaVersion: 'number', state: 'string', ref: 'string' } });
   assert.deepEqual(capabilities['attachments.append'], { request: { ref: 'string', bytes: 'string' }, response: { schemaVersion: 'number', ok: 'boolean' } });
   assert.deepEqual(capabilities['attachments.send'], { request: { ref: 'string', chatRef: 'string', caption: 'string' }, response: sent });
@@ -31,7 +31,7 @@ test('the six reviewed schemas: opaque refs, a declared name/type/size and bound
 
 test('the preload bridges exactly the six channels (with the registry), and compose.js holds no storage, network or logging call', async () => {
   const preload = await readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8');
-  assert.match(preload, /'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry',\n {2}'messages\.openUrl', 'messages\.read'\]\);/);
+  assert.match(preload, /'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry',\n {2}'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status'\]\);/);
   const compose = await readFile(new URL('../src/renderer/compose.js', import.meta.url), 'utf8');
   assert.doesNotMatch(compose, /console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML|createObjectURL|require\(/);
 });

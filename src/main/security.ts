@@ -91,6 +91,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * receipts.ts records its unread incoming messages read (one own-device readSync) and only with the synced readReceipts
  * setting on, in an accepted, unblocked direct chat, sends the peer one sealed read receipt. It returns only a done flag;
  * messages.list rows also carry an outgoing message's receipt `state` (sent | delivered | read, '' for incoming).
+ * typing.set and typing.status (MSGR-14.3-DESKTOP) are served by typing-boundary.ts: the
+ * composer's typing state by the chat list's opaque row ref (a boolean in; whether a signal was queued out) and whether
+ * someone is typing in that chat (a flag and the one display phrase out). typing.ts alone decides whether a sealed typing
+ * document leaves (the synced Typing indicators switch, online, a listed unblocked direct chat); neither carries an aci,
+ * conversation id, typed text or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -177,6 +182,10 @@ export const capabilities = Object.freeze({
   'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
   'messages.read': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: folderDone }),
+  'typing.set': Object.freeze({ request: Object.freeze({ ref: 'string', active: 'boolean' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', signalled: 'boolean' }) as FieldSpec }),
+  'typing.status': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', active: 'boolean', phrase: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -238,6 +247,8 @@ export interface CapabilityContract {
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
   'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
   'messages.read': { request: { chatRef: string }; response: FolderDone };
+  'typing.set': { request: { ref: string; active: boolean }; response: { schemaVersion: number; signalled: boolean } };
+  'typing.status': { request: { ref: string }; response: { schemaVersion: number; active: boolean; phrase: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

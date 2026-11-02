@@ -50,6 +50,19 @@
   --ws-composer-line: 22px;              /* MSGR-14.1: one composer line; 22 + 2 x 13 = the reference 48 px field */
   --ws-composer-pad: 13px;
   --ws-composer-max: 144px;              /* MSGR-14.1: the field grows to three control heights, then scrolls (no reference artboard) */
+  --ws-typing-height: 18px;              /* MSGR-14.3: reference typing row (Desktop.dc.html: height 18px, gap 3px) */
+  --ws-typing-gap: 3px;
+  --ws-typing-dot: 4px;                  /* reference .typing-dot: 4 x 4 px, radius 2 px */
+  --ws-typing-dot-radius: 2px;
+  --ws-typing-dots-pad: 0 0 4px 1px;     /* reference dots wrapper padding */
+  --ws-typing-bounce: -4px;              /* reference typing-bounce: translateY(-4px) at 30% */
+  --ws-typing-shimmer-time: 1.8s;        /* reference typing-shimmer 1.8s linear infinite */
+  --ws-typing-bounce-time: 1.2s;         /* reference typing-bounce 1.2s ease-in-out infinite, dots 2 / 3 delayed .15s / .3s */
+  --ws-typing-delay: 0.15s;
+  --ws-typing-shimmer-size: 250% 100%;   /* reference background-size */
+  --ws-typing-dim: 0.5;                  /* reference dot opacity at rest; 1 at the top of the bounce */
+  --ws-typing-still: 0.8;                /* reference reduced-motion dot opacity */
+  --ws-clip: 1px;                        /* MSGR-14.3: the visually hidden live phrase's box (not a visual value) */
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -301,6 +314,35 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 /* MSGR-14.1-DESKTOP: the composer's send note (no reference artboard, named gap): the muted meta line above the field, in
    the composer's own side inset; hidden (no box) unless a send did not go. */
 .composer-note { margin: var(--space-2) var(--space-6) 0; color: var(--color-muted); font-size: var(--ws-meta-size); }
+/* MSGR-14.3-DESKTOP: the Desktop.dc.html / DesignSystem.dc.html typing row: muted 13 px "<Name> is typing" with a text
+   shimmer (a muted-text-muted gradient sweeping across the clipped text) and three 4 px dots bouncing in turn. It is the
+   transcript's last row in the reference; here it follows the transcript (transcript.js owns its children) in its own box
+   below the scroller, in the same side inset, so it never paints over a message. Hidden it keeps that box (only
+   invisible), so showing or hiding it never changes the transcript's height: its override beats `.workspace [hidden]`
+   (display: none !important) by specificity among !important rules, only while a chat is open (with none, no box pushes the
+   "Select a chat" prompt off centre), and the hidden row runs no unseen animation. With
+   reduced motion the animation stops, as the reference does: plain muted text and still dots; the row and its phrase stay. */
+.typing { flex-shrink: 0; display: flex; align-items: flex-end; gap: var(--ws-typing-gap); height: var(--ws-typing-height);
+  margin: 0 var(--space-6); font-size: var(--ws-meta-size); color: var(--color-muted); }
+.workspace[data-selected] .typing[hidden] { display: flex !important; visibility: hidden; }
+.typing[hidden] .typing-text, .typing[hidden] .typing-dot { animation: none; }
+/* The phrase for screen readers (#typing-live, typing.js): always in the tree, never hidden, visually clipped to nothing. */
+.typing-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.typing-text { background: linear-gradient(90deg, var(--color-muted) 0%, var(--color-muted) 35%, var(--color-text) 50%, var(--color-muted) 65%,
+  var(--color-muted) 100%); background-size: var(--ws-typing-shimmer-size); -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: typing-shimmer var(--ws-typing-shimmer-time) linear infinite; }
+.typing-dots { display: flex; align-items: flex-end; gap: var(--ws-typing-gap); padding: var(--ws-typing-dots-pad); }
+.typing-dot { width: var(--ws-typing-dot); height: var(--ws-typing-dot); border-radius: var(--ws-typing-dot-radius); background: var(--color-muted);
+  animation: typing-bounce var(--ws-typing-bounce-time) ease-in-out infinite; }
+.typing-dot:nth-child(2) { animation-delay: var(--ws-typing-delay); }
+.typing-dot:nth-child(3) { animation-delay: calc(2 * var(--ws-typing-delay)); }
+@keyframes typing-shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@keyframes typing-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: var(--ws-typing-dim); } 30% { transform: translateY(var(--ws-typing-bounce)); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .typing-text { animation: none; color: var(--color-muted); background: none; }
+  .typing-dot { animation: none; opacity: var(--ws-typing-still); }
+}
 /* MSGR-14.10-DESKTOP: an attachment message's file block inside its bubble (no reference artboard, named gap): the chat
    row's name (600) and muted meta line, then the explicit Save / Try again as 44 px quiet buttons in the bubble's own ink.
    No preview, thumbnail or player: nothing is decoded in the renderer. Every value is an existing token or --ws- name. */

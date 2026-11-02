@@ -1,0 +1,283 @@
+// MSGR-14.3-DESKTOP AC1 / AC2 through the production path: typing.ts composed as main.ts composes it over the REAL message path
+// (fixtures/messages/harness.mjs `typing: true`: messages.ts over the encrypted store, real libsignal peers, the real outbox and
+// delivery session, the synced Typing indicators switch), every call through the production dispatcher. Time is ONLY the
+// harness clock: advance() moves it and fires each due typing timer through its own callback (the production expiry path).
+// Every wait is on a production settled() signal, bounded and named.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { accountNamespace, accountStateFormat, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
+import { mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
+import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
+import { typingIdleMs, typingResendMs, typingShowMs } from '../dist/main/typing.js';
+import { canonical, events } from './fixtures/account-sync/phone.mjs';
+import { alice, bob, cara, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
+import { messageFrame, peerDevice, strangerAci, textDoc } from './fixtures/messages/peers.mjs';
+
+const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club';
+const typingDoc = (action, timestamp) => ({ v: 1, kind: 'typing', action, timestamp });
+const status = async (f, title) => f.call('typing.status', { ref: await f.ref(title) });
+const set = async (f, title, active) => f.call('typing.set', { ref: await f.ref(title), active });
+/** The sealed session/outbox record as the store holds it (JSON), so any write to it shows. */
+const outboxRecord = (f) => JSON.stringify(f.h.store().get(mailboxNamespace, outboxRecordId) ?? null);
+/** Alice's first device, paired so its envelopes decrypt here. */
+async function withAlice() {
+  const f = await messagesFixture({ typing: true }), a1 = f.device(alice, 1);
+  await f.pairWith(a1);
+  return { f, a1, T: f.h.clock.now };
+}
+/** What Alice's devices decrypt of everything this computer sent them since the last read (each read once). */
+const aliceReads = async (f) => [...await f.reads(f.device(alice, 1)), ...await f.reads(f.device(alice, 2))].map((d) => d.text);
+
+test('AC1 a peer\'s typing start shows only in ITS chat: typing.status answers that chat active with one phrase, every other chat idle', async () => {
+  const { f, a1, T } = await withAlice();
+  try {
+    assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: false, phrase: '' }, 'pre-fix red anchor: nothing before the start');
+    await f.deliver([await f.frame(a1, typingDoc('started', T))]);
+    assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: true, phrase: `${ALICE} is typing` });
+    for (const other of [SELF, GROUP]) assert.deepEqual(await status(f, other), { schemaVersion: 1, active: false, phrase: '' }, `${other} shows nothing`);
+    assert.equal(f.typing.stats().shown, 1);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 expiry: with no stop, the indicator clears only when the clock passes 15 s, through the service\'s own timer callback', async () => {
+  const { f, a1, T } = await withAlice();
+  try {
+    await f.deliver([await f.frame(a1, typingDoc('started', T))]);
+    assert.equal(f.typingTimers().length, 1, 'one expiry timer armed by the production service');
+    assert.equal(f.advance(typingShowMs - 1), 0);
+    assert.equal((await status(f, ALICE)).active, true, 'still shown just before 15 s');
+    assert.equal(f.advance(1), 1, 'the expiry timer fired');
+    assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: false, phrase: '' });
+    assert.deepEqual([f.typing.stats().expired, f.typingTimers().length], [1, 0]);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 explicit stop (distinct from expiry): a stopped clears at once and cancels the expiry timer, which then never fires', async () => {
+  const { f, a1, T } = await withAlice();
+  try {
+    await f.deliver([await f.frame(a1, typingDoc('started', T))]);
+    f.advance(5000);
+    await f.deliver([await f.frame(a1, typingDoc('stopped', T + 5000))]);
+    assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: false, phrase: '' }, 'cleared before any expiry');
+    assert.equal(f.typingTimers().length, 0, 'the expiry timer was cancelled');
+    assert.equal(f.advance(typingShowMs), 0);
+    assert.equal(f.typing.stats().expired, 0, 'it was the stop, not the timer');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 the sender\'s text ends its typing; a replayed start older than 15 s is never shown', async () => {
+  const { f, a1, T } = await withAlice();
+  try {
+    await f.deliver([await f.frame(a1, typingDoc('started', T))]);
+    await f.deliver([await f.frame(a1, textDoc(T + 1, 'here it is'))]);
+    assert.equal((await status(f, ALICE)).active, false, 'the text ended it');
+    await f.deliver([await f.frame(a1, typingDoc('started', T - typingShowMs), { timestamp: T - typingShowMs })]);
+    assert.equal((await status(f, ALICE)).active, false, 'a stale start is ignored');
+    // The positive control: 1 ms inside the 15 s window, the same replayed start shows, so it was the age that hid it.
+    const fresh = f.h.clock.now - typingShowMs + 1;
+    await f.deliver([await f.frame(a1, typingDoc('started', fresh), { timestamp: fresh })]);
+    assert.deepEqual([(await status(f, ALICE)).active, f.typing.stats().shown], [true, 2], 'a start just inside 15 s shows');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 reconnect: an indicator seen before a disconnect is gone after the reconnect; only a fresh start shows it again', async () => {
+  const { f, a1, T } = await withAlice();
+  try {
+    await f.deliver([await f.frame(a1, typingDoc('started', T))]);
+    assert.equal((await status(f, ALICE)).active, true);
+    f.h.disconnect();
+    await f.h.reconnect(); await f.settled('reconnected');
+    assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: false, phrase: '' }, 'no stale indicator survives the reconnect');
+    assert.equal(f.typingTimers().length, 0, 'its timer went with it');
+    await f.deliver([await f.frame(a1, typingDoc('started', T + 1))]);
+    assert.equal((await status(f, ALICE)).active, true, 'a post-reconnect start shows');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a blocked requester, a stranger and this account\'s own aci are refused before decryption: no indicator anywhere', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const caraDevice = peerDevice({ aci: cara }), stranger = peerDevice({ aci: strangerAci() }), T = f.h.clock.now;
+    for (const d of [caraDevice, stranger]) await f.pairWith(d);
+    await f.deliver([await f.frame(caraDevice, typingDoc('started', T)), await f.frame(stranger, typingDoc('started', T)),
+      await f.frame(stranger, typingDoc('started', T), { sourceAci: f.h.ctx.aci, sourceDeviceId: 1 })]);
+    assert.deepEqual(f.decrypts, [], 'nothing was decrypted');
+    assert.equal(f.typing.stats().shown, 0);
+    const r = f.messages.refusals();
+    assert.deepEqual([r.blocked, r['unknown-sender'], r['foreign-sender']], [1, 1, 1]);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a typing document under a group sender key is unsupported (content-schema: only text in a group envelope) and never shown', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const b1 = f.device(bob, 1), T = f.h.clock.now;
+    const groupFrame = async (doc) => messageFrame({ type: 'ciphertext', sourceAci: bob, sourceDeviceId: 1, timestamp: T, content: await b1.groupSeal(groupId, doc), groupId });
+    await f.pairWith(b1);
+    await f.deliver([await f.frame(b1, await b1.distribution(groupId))]);
+    const before = f.messages.refusals().unsupported;
+    await f.deliver([await groupFrame(typingDoc('started', T))]);
+    assert.ok(f.decrypts.some((d) => d.group), 'decrypted under the sender key');
+    assert.deepEqual(await status(f, GROUP), { schemaVersion: 1, active: false, phrase: '' }, 'pre-fix red anchor: the group typing was shown');
+    assert.deepEqual([f.typing.stats().shown, f.messages.refusals().unsupported - before], [0, 1], 'counted unsupported');
+    // The positive sibling: the same sender key carries a text that IS recorded, so it was the kind that was refused.
+    await f.deliver([await groupFrame(textDoc(T + 1, 'group hello'))]);
+    assert.ok((await f.transcript(GROUP)).some((r) => r.text === 'group hello'));
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 outbound: typing in Alice\'s chat seals ONE started to Alice\'s devices only (no other peer, no own-device copy), then the phone\'s rhythm', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const T = f.h.clock.now, delivered = () => f.puts(alice).filter((p) => p.status === 200), outboxBefore = outboxRecord(f);
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true }, 'pre-fix red anchor: a signal leaves');
+    await f.settled('started sent');
+    // The first send learns Alice's second device from the server's 409 and is re-sent at once, as a text would be.
+    assert.deepEqual(f.puts(alice).map((p) => [p.status, p.body.messages.map((m) => m.destinationDeviceId)]), [[409, [1]], [200, [1, 2]]]);
+    assert.deepEqual(await aliceReads(f), [canonical(typingDoc('started', T)), canonical(typingDoc('started', T))], 'each device decrypts the content-schema typing document');
+    // More changes inside 10 s send nothing; each one re-arms the 5 s idle stop.
+    for (let i = 1; i <= 4; i++) { f.advance(1000); assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: false }); }
+    await f.settled('throttled');
+    assert.equal(delivered().length, 1, 'at most one started per 10 s');
+    // Emptying the field stops it at once.
+    assert.deepEqual(await set(f, ALICE, false), { schemaVersion: 1, signalled: true });
+    await f.settled('stopped sent');
+    assert.deepEqual(await aliceReads(f), [canonical(typingDoc('stopped', T + 4000)), canonical(typingDoc('stopped', T + 4000))]);
+    assert.deepEqual(f.puts(bob), [], 'nothing to any other peer');
+    assert.deepEqual(await f.h.phoneReads(), [], 'typing is never copied to this account\'s other devices');
+    assert.equal(delivered().length, 2, 'exactly two delivered sends in all');
+    for (const p of f.puts(alice)) assert.doesNotMatch(JSON.stringify(p.body), /typing|started|stopped/, 'only ciphertext on the wire');
+    // Ephemeral: the 409 got its bounded immediate re-send, yet nothing about typing was written to the persisted outbox.
+    assert.equal(outboxRecord(f), outboxBefore, 'the sealed session/outbox record is byte-identical: no typing entry, sent or parked');
+    assert.deepEqual(f.h.mailbox.counts(), { pending: 0, parked: 0 });
+  } finally { await f.cleanup(); }
+});
+
+/** `promise`, or a named failure once `ms` pass first (a bound on a production signal, never a sleep before an assertion). */
+async function within(promise, name, ms = 10000) {
+  let timer;
+  const bound = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out: ${name}`)), ms); });
+  try { return await Promise.race([promise, bound]); } finally { clearTimeout(timer); }
+}
+
+test('AC1 a typing send in flight never holds the message lane: the user\'s text is queued while its round trip is still pending', async () => {
+  const f = await messagesFixture({ typing: true });
+  const gate = f.holdSendNow();
+  try {
+    const typed = set(f, ALICE, true);
+    await within(gate.entered, 'the typing send reached the relay edge');
+    const sent = await within(f.call('messages.send', { ref: await f.ref(ALICE), text: 'not behind typing' }),
+      'pre-fix red anchor: messages.send waited behind the held typing round trip');
+    assert.deepEqual([sent.sent, sent.state], [true, 'queued'], 'the text was queued while the typing PUT was unanswered');
+    gate.release();
+    assert.deepEqual(await within(typed, 'the released typing send answered'), { schemaVersion: 1, signalled: true });
+    await f.settled('released');
+    assert.equal(f.puts(alice).filter((p) => p.status === 200).length, 2, 'the text and the typing signal both reached Alice');
+  } finally { gate.release(); await f.cleanup(); }
+});
+
+test('AC2 a typing signal whose send failed is never persisted: a later reconnect (after the switch was turned off) sends nothing', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const T = f.h.clock.now;
+    // The positive sibling first: online, the started is delivered (and Alice's device set and sessions are learned).
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true });
+    await f.settled('started delivered');
+    assert.deepEqual(f.puts(alice).map((p) => p.status), [409, 200]);
+    await aliceReads(f);
+    const outboxBefore = outboxRecord(f);
+    // Still online (the socket stays attached), but the relay never answers this PUT: the send throws.
+    f.advance(typingResendMs); f.h.network.down = true;
+    await set(f, ALICE, true); await f.settled('send failed');
+    assert.equal(outboxRecord(f), outboxBefore, 'pre-fix red anchor: the failed typing send left a pending session/outbox entry');
+    assert.deepEqual(f.h.mailbox.counts(), { pending: 0, parked: 0 });
+    // The user turns Typing indicators off; then the socket drops and an authenticated reconnect flushes the outbox.
+    await f.h.phoneSends([events.privacySync(T + typingResendMs + 1, { typingIndicators: false })]); await f.settled('typing off');
+    f.h.network.down = false;
+    const sentBefore = f.puts(alice).length;
+    f.h.disconnect(); await f.h.reconnect(); await f.settled('reconnected');
+    assert.deepEqual(f.puts(alice).slice(sentBefore), [], 'nothing about the earlier typing leaves after the reconnect');
+    assert.deepEqual(await aliceReads(f), [], 'Alice decrypts nothing more');
+    assert.equal(outboxRecord(f), outboxBefore);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 outbound: 5 s without a change sends stopped through the idle timer; a chat switch stops the previous chat; 10 s later started again', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const T = f.h.clock.now, own = () => f.puts(f.h.ctx.aci).length, ownBefore = own();
+    await set(f, ALICE, true); await f.settled('started');
+    assert.equal(f.advance(typingIdleMs), 1, 'the idle stop fired'); await f.settled('idle stop');
+    assert.deepEqual((await aliceReads(f)).sort(), [canonical(typingDoc('started', T)), canonical(typingDoc('stopped', T + typingIdleMs))].flatMap((d) => [d, d]).sort());
+    f.advance(typingResendMs);
+    await set(f, ALICE, true); await f.settled('started again');
+    await set(f, SELF, true); await f.settled('switched');
+    const docs = (await aliceReads(f)).map((d) => JSON.parse(d).action).sort();
+    assert.deepEqual(docs, ['started', 'started', 'stopped', 'stopped'], 'a new start, then the switch stopped it');
+    assert.equal(own(), ownBefore, 'Note to Self sends nothing');
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 typing disabled: NO signal leaves (no seal, no bundle fetch, no outbox entry); enabled again the same calls send (positive sibling)', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const T = f.h.clock.now;
+    await f.h.phoneSends([events.privacySync(T + 1, { typingIndicators: false })]); await f.settled('typing off');
+    assert.equal(readApplied(f.h.store()).settings.typingIndicators, false, 'the synced switch is off');
+    const before = { requests: f.h.requests.length, outbox: JSON.stringify(f.h.mailbox.counts()) };
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: false });
+    f.advance(typingIdleMs); await set(f, ALICE, false); await f.settled('nothing sent');
+    assert.deepEqual([f.h.requests.length, JSON.stringify(f.h.mailbox.counts())], [before.requests, before.outbox], 'no request and no outbox entry');
+    assert.deepEqual(f.puts(alice), []);
+    assert.equal(f.typing.stats().sent, 0);
+    // Incoming typing is still shown with the switch off (as the phone).
+    const a1 = f.device(alice, 1); await f.pairWith(a1);
+    await f.deliver([await f.frame(a1, typingDoc('started', f.h.clock.now))]);
+    assert.equal((await status(f, ALICE)).active, true);
+    // The positive sibling: switched back on, the very same call sends.
+    await f.h.phoneSends([events.privacySync(T + 2, { typingIndicators: true })]); await f.settled('typing on');
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true });
+    await f.settled('sent');
+    assert.deepEqual(f.puts(alice).map((p) => p.status), [409, 200], 'sent (the 409 teaches Alice\'s second device, then it is delivered)');
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 no typing signal before Accept, to a blocked peer, to a group, or while offline (never queued for later)', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    // Cara's request, unblocked so it is listed as a pending request: its ref is no chat row, so typing.set is refused whole.
+    const applied = readApplied(f.h.store()), outboxBefore = outboxRecord(f);
+    await f.h.store().put(syncNamespace, linkedStateRecordId, { ...applied, conversations: applied.conversations.map((c) => (c.recipientAci === cara ? { ...c, blocked: false } : c)) });
+    const request = f.h.chats.pending().find((r) => r.aci === cara);
+    assert.ok(request, 'cara is a pending request');
+    await assert.rejects(f.call('typing.set', { ref: request.ref, active: true }), /capability refused/);
+    // A group chat: listed, but no group typing is sent.
+    assert.deepEqual(await set(f, GROUP, true), { schemaVersion: 1, signalled: false });
+    // Offline: nothing is sealed or queued, and the reconnect flushes nothing for it.
+    f.h.disconnect();
+    f.advance(typingResendMs);
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: false });
+    await f.h.reconnect(); await f.settled('reconnected');
+    // A blocked direct peer (block:<aci> account state): nothing either.
+    const state = f.h.store().get(accountNamespace, accountStateRecordId) ?? { format: accountStateFormat, versions: {} };
+    await f.h.store().put(accountNamespace, accountStateRecordId, { ...state, versions: { ...state.versions, [`block:${alice}`]: [1, '1'] } });
+    f.advance(typingResendMs);
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: false });
+    await f.settled('nothing sent');
+    assert.deepEqual([f.puts(alice), f.puts(cara), f.groupPuts()], [[], [], []]);
+    assert.equal(outboxRecord(f), outboxBefore, 'nothing was stored in the session/outbox for later');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a start suppressed offline opens no 10 s window: the first change after the reconnect sends started at once', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    f.h.disconnect();
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: false }, 'offline: suppressed');
+    await f.h.reconnect(); await f.settled('reconnected');
+    f.advance(1000);
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true }, 'pre-fix red anchor: the suppressed start held the next one back for 10 s');
+    await f.settled('started sent');
+    assert.equal(f.puts(alice).filter((p) => p.status === 200).length, 1);
+  } finally { await f.cleanup(); }
+});

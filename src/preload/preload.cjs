@@ -16,7 +16,9 @@
 // drafts.get and drafts.set are the composer's send and the per-chat draft by opaque row ref (MSGR-14.1-DESKTOP);
 // attachments.begin/append/send/pick/save/retry are the encrypted attachments by opaque refs (MSGR-14.10-DESKTOP).
 // messages.openUrl asks the main process to open a message's link (by opaque refs + index, never a URL) in the OS default
-// browser (MSGR-14.15-DESKTOP); messages.read marks the ACTIVE chat read by its opaque chat ref (MSGR-14.2-DESKTOP).
+// browser (MSGR-14.15-DESKTOP); messages.read marks the ACTIVE chat read by its opaque chat ref (MSGR-14.2-DESKTOP);
+// typing.set and typing.status report the composer's typing and read whether someone is typing in a chat, by opaque row
+// ref (MSGR-14.3-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -26,6 +28,6 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
   'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
   'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry',
-  'messages.openUrl', 'messages.read']);
+  'messages.openUrl', 'messages.read', 'typing.set', 'typing.status']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
