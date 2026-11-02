@@ -116,7 +116,7 @@ export async function attachmentsFixture(options) {
     readPicked, writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)) });
   h.hooks.attachments = () => attachments.sink();
   h.hooks.settled.push(() => attachments.settled());
-  const handlers = Object.freeze({ ...f.handlers, ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => attachments), ...attachmentsBoundary(() => attachments) });
+  const handlers = Object.freeze({ ...f.handlers, ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => f.receipts, () => attachments), ...attachmentsBoundary(() => attachments) });
   const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
   const a = {
     f, h, attachments, store, routeCalls, dialogs, writes, files, handlers, call,

@@ -122,7 +122,9 @@
     try { answer = await run(); } catch { answer = null; } finally { attaching = false; }
     const state = answer && typeof answer.state === 'string' ? answer.state : 'other';
     if (state === 'failed' && answer.staged) retries.push({ ref: answer.staged, chat });
-    if (ref === chat) say(answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[state] ?? toldFile.other);
+    // A failed upload with no staged ref (the picker's) left nothing for Send to retry, so it is not told to select Send.
+    const told = state === 'failed' && !answer.staged ? 'other' : state;
+    if (ref === chat) say(answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[told] ?? toldFile.other);
     composer.dataset.attachState = state; composer.dataset.attachments = String(++attachments);
     update();
     const next = queue.shift();

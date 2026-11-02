@@ -104,6 +104,20 @@ test('a file over the sealed 100 MiB cap is refused cleanly: said in the compose
   } finally { await a.cleanup(); }
 });
 
+test('a failed picker upload is said without the Send retry hint: nothing staged is left to retry, so Send stays disabled', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const c = await ui(a);
+    await c.open(ALICE);
+    const path = a.userFile('p.png'); await writeFile(path, plaintextOf(2048)); a.dialogs.pickPath = path;
+    a.store.faults.put.push('refuse');
+    c.attach.click();
+    await c.answered(1);
+    assert.deepEqual([c.node.dataset.attachState, c.note.textContent], ['failed', "Couldn't send the attachment. Try again."]);
+    assert.equal(c.view.by('composer-send').disabled, true, 'no retry is offered for the dropped picker upload');
+  } finally { await a.cleanup(); }
+});
+
 test('a failed upload is said and Send retries exactly that staged file over the network', async () => {
   const a = await attachmentsFixture();
   try {

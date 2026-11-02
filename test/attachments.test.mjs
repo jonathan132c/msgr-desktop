@@ -460,7 +460,7 @@ test('messages.open: an attachment written in ANOTHER chat leaves this chat\'s r
   const attachments = bare(async () => { throw new Error('fixture: offline'); }), chatRef = newRef(), mine = newRef();
   await attachments.sink().received(mine, pointer(10), true); await attachments.settled();
   const transcript = { revision: 7, focus: -1, messages: [{ messageRef: mine, text: '', at: 0, outgoing: false }] };
-  const handlers = searchBoundary(() => ({ transcript: () => transcript }), () => ({ rows: () => [{ ref: chatRef, title: 'A' }] }), () => 0, () => attachments);
+  const handlers = searchBoundary(() => ({ transcript: () => transcript }), () => ({ rows: () => [{ ref: chatRef, title: 'A' }] }), () => 0, () => null, () => attachments);
   const open = () => handlers['messages.open']({ chatRef, messageRef: '' }).revision, before = open();
   await attachments.sink().received(newRef(), pointer(10), true); await attachments.settled();
   assert.equal(open(), before, 'another chat\'s attachment write');
