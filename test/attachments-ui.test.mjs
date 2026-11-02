@@ -83,7 +83,10 @@ test('paste: a pasted image is sent the same way; a paste without a file is left
     assert.equal(c.view.paste([]).defaultPrevented, false, 'text paste untouched');
     const plain = plaintextOf(4000), pasted = c.view.paste([c.view.file('image.png', 'image/png', plain)]);
     assert.equal(pasted.defaultPrevented, true);
+    // Taken at once, visibly: while it relays and uploads the note says so (Send and Add attachment are disabled meanwhile).
+    assert.deepEqual([c.node.dataset.attachState, c.note.hidden, c.note.textContent, c.attach.disabled], ['sending', false, 'Sending the attachment…', true]);
     await c.answered(1); await a.settled('pasted');
+    assert.deepEqual([c.node.dataset.attachState, c.note.hidden], ['queued', true], 'the note clears once it was sent');
     const [got] = await a.peerReceives(a.f.device(alice, 1));
     assert.deepEqual([got.plaintext.equals(plain), got.doc.attachments[0].contentType], [true, 'image/png']);
   } finally { await a.cleanup(); }

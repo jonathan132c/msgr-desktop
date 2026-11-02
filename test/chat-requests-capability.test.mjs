@@ -24,7 +24,7 @@ test('the registry gains exactly chats.requests, chats.request and chats.accept:
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|receipt|typing/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderMove',\n {2}'chats\.requests', 'chats\.request', 'chats\.accept', 'messages\.send', 'drafts\.get', 'drafts\.set',\n/);
+  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderMove',\n {2}'chats\.requests', 'chats\.request', 'chats\.accept', 'messages\.send', 'drafts\.get', 'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry',\n {2}'messages\.openUrl'\]\);/);
   assert.match(await read('src/main/main.ts'), /\.\.\.chatRequestsBoundary\(\(\) => chatRequests\),/, 'main.ts serves the request table');
   assert.match(await read('src/main/main.ts'), /createChatRequests\(\{ store: \(\) => openStore, linked: [^\n]*pending: \(\) => chats\.pending\(\),\n {2}emit: \(event\) => accountSync\.emit\(event\)/,
     'composed over the chat list and the account sync emit, as the tests compose it');

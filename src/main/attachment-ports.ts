@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import type { ClientRequest, IncomingMessage, RequestOptions } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { open, stat, unlink, writeFile } from 'node:fs/promises';
+import { open, stat, unlink } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { decodeDownloadUrl, decodeUploadTicket, downloadUrlPath, signedUrl, uploadUrlPath, uploadUrlRequest, type UploadTicket } from './attachments-codec.js';
 import type { DeviceAuth } from './unlink.js';
@@ -138,7 +138,13 @@ export type ChosenFileDeps = Readonly<{
 export const markTimeoutMs = 10_000;
 export const chosenFileDeps: ChosenFileDeps = Object.freeze({
   platform: process.platform,
-  write: (path: string, data: Uint8Array | string, mode: number) => writeFile(path, data, { mode }),
+  // `mode` applies only when the file is created: a chosen path that already exists (an overwrite the dialog confirmed) is
+  // narrowed to `mode` BEFORE any byte is written, so plaintext never lands under its older, wider permissions. Windows has
+  // no POSIX modes (and the Zone.Identifier stream is no file of its own), so the narrowing is POSIX only.
+  write: async (path: string, data: Uint8Array | string, mode: number) => {
+    const handle = await open(path, 'w', mode);
+    try { if (process.platform !== 'win32') await handle.chmod(mode); await handle.writeFile(data); } finally { await handle.close(); }
+  },
   remove: (path: string) => unlink(path),
   run: (file: string, args: readonly string[]) => new Promise<void>((resolve, reject) => {
     execFile(file, [...args], { timeout: markTimeoutMs, windowsHide: true }, (error) => { if (error) reject(new Error('attachment save failed')); else resolve(); });
@@ -146,7 +152,7 @@ export const chosenFileDeps: ChosenFileDeps = Object.freeze({
   now: () => Date.now(),
 });
 /**
- * Writes decrypted bytes to the user-chosen path (owner read/write only), then marks the file as downloaded content, so the
+ * Writes decrypted bytes to the user-chosen path (owner read/write only, an overwritten file included), then marks the file as downloaded content, so the
  * OS checks a peer-named x.exe or .app (Gatekeeper / SmartScreen) before it opens: macOS the com.apple.quarantine xattr
  * (/usr/bin/xattr, Node has no xattr API), Windows the Zone.Identifier stream (ZoneId=3, Internet). Linux has no equivalent:
  * a named gap, nothing marked. A marking failure removes the just-written file and rejects, never an unmarked file left.

@@ -5,11 +5,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { chmod, mkdtemp, readdir, readFile, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chosenFileDeps, writeChosenFile } from '../dist/main/attachment-ports.js';
+import { sealChunked, sealedLength } from '../dist/main/attachments-codec.js';
 import { createAttachments, storedAttachmentId } from '../dist/main/attachments.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
@@ -159,6 +160,15 @@ test('the production marker really runs on this host: darwin reads back the quar
   try {
     await writeChosenFile(path, Buffer.from('bytes'));
     assert.match(execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', path], { encoding: 'utf8' }), /^0083;[0-9a-f]+;Messenger Desktop;/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('Save over an EXISTING file leaves it owner read/write only (0o600), whatever mode it had before', { skip: process.platform === 'win32' && 'POSIX modes' }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'msgr-chosen-')), path = join(dir, 'kept.bin');
+  try {
+    await writeFile(path, 'older'); await chmod(path, 0o644);
+    await writeChosenFile(path, Buffer.from('bytes'), { ...chosenFileDeps, platform: 'linux' });
+    assert.deepEqual([(await stat(path)).mode & 0o777, await readFile(path, 'utf8')], [0o600, 'bytes']);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -343,13 +353,13 @@ test('AC1 a group chat is unsupported for attachments: nothing is uploaded or wr
 // fake resolves; the one network-shaped wait is bounded and named.
 const bounded = (promise, name, ms = 5000) => { let timer;
   return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${name}: not within ${ms} ms`)), ms); })]).finally(() => clearTimeout(timer)); };
-function bare(get) {
+function bare(get, extra = {}) {
   const records = new Map(), blobs = new Map(), unused = () => { throw new Error('fixture: unused port'); };
   const store = { get: (ns, id) => (records.has(`${ns}/${id}`) ? structuredClone(records.get(`${ns}/${id}`)) : undefined),
     put: async (ns, id, v) => { records.set(`${ns}/${id}`, structuredClone(v)); }, putAttachment: async (id, b) => { blobs.set(id, Buffer.from(b)); },
     getAttachment: async (id) => blobs.get(id) ?? null };
   return createAttachments({ store: () => store, auth: () => ({}), routes: { uploadTicket: unused, downloadUrl: async (_auth, id) => `https://objects.test/${id}` },
-    transfer: { put: unused, get }, messages: () => null, chats: () => null, dialogs: { pick: unused, saveTo: unused }, readPicked: unused, writeChosen: unused });
+    transfer: { put: unused, get }, messages: () => null, chats: () => null, dialogs: { pick: unused, saveTo: unused }, readPicked: unused, writeChosen: unused, ...extra });
 }
 const pointer = (size, files = 1) => ({ kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: Array.from({ length: files }, () => ({
   attachmentId: randomUUID(), contentType: 'application/pdf', digest: randomBytes(32), key: randomBytes(32), nonce: randomBytes(12), size, viewOnce: false,
@@ -372,6 +382,20 @@ test('receive: incoming downloads run through a bounded queue (2 at once), never
   await attachments.settled();
   assert.deepEqual([calls, peak], [6, 2], 'every message fetched, at most maxConcurrentDownloads at a time');
   assert.deepEqual(refs.map((r) => attachments.row(r).state), Array(6).fill('transport'));
+});
+
+test('receive: one message\'s AUTOMATIC download is bounded (autoDownloadBytes sealed); the rest waits for an explicit Try again', async () => {
+  const files = [4096, 4096, 4096].map((n) => { const plain = plaintextOf(n), key = randomBytes(32), nonce = randomBytes(12), sealed = sealChunked(key, nonce, plain);
+    return { sealed, file: { attachmentId: randomUUID(), contentType: 'application/pdf', digest: createHash('sha256').update(sealed).digest(), key, nonce, size: n, viewOnce: false,
+      fileName: 'f.pdf', width: null, height: null, duration: null } }; });
+  const byUrl = new Map(files.map((f) => [`https://objects.test/${f.file.attachmentId}`, f.sealed])), urls = [];
+  const attachments = bare(async (url) => { urls.push(url); return Buffer.from(byUrl.get(url)); }, { autoDownloadBytes: 2 * sealedLength(4096) });
+  const ref = newRef();
+  await attachments.sink().received(ref, { kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: files.map((f) => f.file) });
+  await attachments.settled();
+  assert.deepEqual([urls.length, attachments.row(ref).state], [2, 'transport'], 'two files fit the automatic budget; the third is not fetched unasked');
+  assert.equal(await attachments.retry(ref), 'ready', 'an explicit Try again fetches the rest');
+  assert.deepEqual(urls.slice(2), [`https://objects.test/${files[2].file.attachmentId}`], 'only the file not yet stored was fetched');
 });
 
 test('stop(): the in-flight GET is aborted and the message\'s other files are never fetched, so settled() does not wait on the network', async () => {
