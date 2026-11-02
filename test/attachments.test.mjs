@@ -191,7 +191,7 @@ test('AC2 a Save whose write fails part way leaves no partial plaintext at the c
     assert.deepEqual(await readdir(dir), [], 'the truncated file was removed');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
-test('AC2 a Save whose file cannot even be opened leaves an existing file at the chosen path alone', async () => {
+test('AC2 a Save whose file cannot even be opened leaves an existing file at the chosen path alone', { skip: process.getuid?.() === 0 && 'root bypasses file modes' }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'msgr-save-')), path = join(dir, 'x.pdf');
   try {
     await writeFile(path, 'the user\'s own file'); await chmod(path, 0o444);
