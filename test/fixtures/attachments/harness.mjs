@@ -3,7 +3,7 @@
 // session / message path / search + chat writers, the production dispatcher). PRODUCTION parts added here: attachments.ts,
 // attachments-boundary.ts, attachment-ports.ts attachmentRoutes (over the harness's device-auth HTTPS edge), signedTransfer
 // (over a fake node:https requester, so the header discipline is the production one), readPicked and writeChosenFile (the
-// real filesystem), the attachment rows in search-boundary.ts. FAKES, only at the edges: msgr-server's MSGR-5.1-SERVER routes
+// real filesystem and this host's downloaded-content marker; `options.writeChosen` replaces it), the attachment rows in search-boundary.ts. FAKES, only at the edges: msgr-server's MSGR-5.1-SERVER routes
 // (POST /v1/attachments/upload-url: a fresh UUID, 400 outside 1..100 MiB; GET download-url: 404 for an unknown id) and the
 // object store behind the signed URLs (counted; injectable faults: a refused or dropped PUT/GET, a truncated GET, a tampered
 // object), the OS dialogs (a scripted pick / save path or a cancel). The peer's side of the chunked AEAD is written HERE with
@@ -113,7 +113,7 @@ export async function attachmentsFixture(options) {
   const attachments = createAttachments({ store: spied, auth: () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), messages: () => f.messages, chats: () => h.chats,
     dialogs: { pick: async () => { dialogs.picks++; return dialogs.pickPath; }, saveTo: async (name) => { dialogs.saves.push(name); return dialogs.savePath; } },
-    readPicked, writeChosen: writeChosenFile });
+    readPicked, writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)) });
   h.hooks.attachments = () => attachments.sink();
   h.hooks.settled.push(() => attachments.settled());
   const handlers = Object.freeze({ ...f.handlers, ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => attachments), ...attachmentsBoundary(() => attachments) });

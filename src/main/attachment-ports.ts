@@ -1,6 +1,7 @@
+import { execFile } from 'node:child_process';
 import type { ClientRequest, IncomingMessage, RequestOptions } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { open, stat, writeFile } from 'node:fs/promises';
+import { open, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { decodeDownloadUrl, decodeUploadTicket, downloadUrlPath, signedUrl, uploadUrlPath, uploadUrlRequest, type UploadTicket } from './attachments-codec.js';
 import type { DeviceAuth } from './unlink.js';
@@ -14,7 +15,8 @@ import type { DeviceAuth } from './unlink.js';
  *     headers, and a GET bounded by the expected sealed length. NEVER an Authorization header, a cookie or the device
  *     credential: the URL's own signature is the only authority (msgr-ios AttachmentObjectTransport does the same).
  * The OS dialogs are main-process Electron dialogs passed in structurally (no electron import here), so the renderer never
- * names a path: a picked file is read here, and decrypted bytes are written ONLY to the path the user chose in Save.
+ * names a path: a picked file is read here, and decrypted bytes are written ONLY to the path the user chose in Save, then
+ * marked as downloaded content (macOS quarantine xattr, Windows Zone.Identifier; Linux a named gap).
  */
 export const routeResponseLimit = 16_384, signedResponseLimit = 65_536, transferTimeoutMs = 120_000;
 /** One file read from disk for sending: at most this many bytes per chunk. */
@@ -125,8 +127,41 @@ export async function readPicked(path: string): Promise<PickedFile | null> {
   }
   return Object.freeze({ name: basename(path), type: contentTypeFor(path), size, chunks });
 }
-/** Writes decrypted bytes to the user-chosen path (owner read/write only). The ONLY plaintext write of the feature. */
-export const writeChosenFile = (path: string, bytes: Uint8Array) => writeFile(path, bytes, { mode: 0o600 });
+/** The ports writeChosenFile uses, injectable so each OS branch is provable on any host. `run` is execFile: no shell. */
+export type ChosenFileDeps = Readonly<{
+  platform: NodeJS.Platform;
+  write: (path: string, data: Uint8Array | string, mode: number) => Promise<void>;
+  remove: (path: string) => Promise<void>;
+  run: (file: string, args: readonly string[]) => Promise<void>;
+  now: () => number;
+}>;
+export const markTimeoutMs = 10_000;
+export const chosenFileDeps: ChosenFileDeps = Object.freeze({
+  platform: process.platform,
+  write: (path: string, data: Uint8Array | string, mode: number) => writeFile(path, data, { mode }),
+  remove: (path: string) => unlink(path),
+  run: (file: string, args: readonly string[]) => new Promise<void>((resolve, reject) => {
+    execFile(file, [...args], { timeout: markTimeoutMs, windowsHide: true }, (error) => { if (error) reject(new Error('attachment save failed')); else resolve(); });
+  }),
+  now: () => Date.now(),
+});
+/**
+ * Writes decrypted bytes to the user-chosen path (owner read/write only), then marks the file as downloaded content, so the
+ * OS checks a peer-named x.exe or .app (Gatekeeper / SmartScreen) before it opens: macOS the com.apple.quarantine xattr
+ * (/usr/bin/xattr, Node has no xattr API), Windows the Zone.Identifier stream (ZoneId=3, Internet). Linux has no equivalent:
+ * a named gap, nothing marked. A marking failure removes the just-written file and rejects, never an unmarked file left.
+ * The ONLY plaintext write of the feature.
+ */
+export async function writeChosenFile(path: string, bytes: Uint8Array, deps: ChosenFileDeps = chosenFileDeps): Promise<void> {
+  await deps.write(path, bytes, 0o600);
+  try {
+    if (deps.platform === 'win32') await deps.write(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n', 0o600);
+    else if (deps.platform === 'darwin') await deps.run('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0083;${Math.floor(deps.now() / 1000).toString(16)};Messenger Desktop;`, path]);
+  } catch {
+    await deps.remove(path).catch(() => undefined);
+    throw new Error('attachment save failed');
+  }
+}
 
 export interface AttachmentDialogs {
   /** The OS open dialog: one file path, or null when cancelled. */

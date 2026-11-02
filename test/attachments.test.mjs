@@ -4,8 +4,12 @@
 // signed URLs with injectable faults, the OS dialogs, the clock). Every wait is a production settled() signal.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readdir, readFile, truncate, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chosenFileDeps, writeChosenFile } from '../dist/main/attachment-ports.js';
 import { createAttachments, storedAttachmentId } from '../dist/main/attachments.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
@@ -101,6 +105,61 @@ test('AC2 explicit Save writes ONLY the user-chosen file, byte-identical; Cancel
     assert.ok((await readFile(a.dialogs.savePath)).equals(plain));
     assert.deepEqual(await onDisk(a), [], 'the store still holds no plaintext');
   } finally { await a.cleanup(); }
+});
+
+// Saved plaintext is marked as downloaded content, so Gatekeeper / SmartScreen check a peer's x.exe or .app before it opens.
+// The platform and the fs / xattr ports are injected, so each OS branch runs on any host; `calls` records every port call.
+const savedAt = 1_700_000_000_000, quarantine = `0083;${Math.floor(savedAt / 1000).toString(16)};Messenger Desktop;`;
+function chosenPorts(platform, fail = null) {
+  const calls = [], files = new Map();
+  const deps = { platform, now: () => savedAt,
+    write: async (path, data, mode) => { calls.push(['write', path, mode]); if (fail === 'write' && path.endsWith(':Zone.Identifier')) throw new Error('fixture: no stream'); files.set(path, Buffer.from(data)); },
+    remove: async (path) => { calls.push(['remove', path]); files.delete(path); },
+    run: async (file, args) => { calls.push(['run', file, args]); if (fail === 'run') throw new Error('fixture: xattr failed'); } };
+  return { calls, files, deps };
+}
+test('Save marks the file as downloaded content: win32 writes the Zone.Identifier stream (ZoneId=3) after the file', async () => {
+  const p = chosenPorts('win32'), path = 'C:\\Users\\u\\Downloads\\x.exe';
+  await writeChosenFile(path, Buffer.from('MZ'), p.deps);
+  assert.deepEqual(p.calls, [['write', path, 0o600], ['write', `${path}:Zone.Identifier`, 0o600]]);
+  assert.match(p.files.get(`${path}:Zone.Identifier`).toString(), /^\[ZoneTransfer\]\r\nZoneId=3\r\n/);
+});
+test('Save marks the file as downloaded content: darwin sets com.apple.quarantine on exactly the chosen path (no shell)', async () => {
+  const p = chosenPorts('darwin'), path = '/Users/u/Downloads/x.app.zip';
+  await writeChosenFile(path, Buffer.from('PK'), p.deps);
+  assert.deepEqual(p.calls, [['write', path, 0o600], ['run', '/usr/bin/xattr', ['-w', 'com.apple.quarantine', quarantine, path]]]);
+});
+test('Save on linux writes the file only (no downloaded-content marker exists there: a named gap)', async () => {
+  const p = chosenPorts('linux'), path = '/home/u/x.bin';
+  await writeChosenFile(path, Buffer.from('ELF'), p.deps);
+  assert.deepEqual(p.calls, [['write', path, 0o600]]);
+});
+test('a marker failure removes the just-written file and rejects (never an unmarked plaintext left behind)', async () => {
+  for (const [platform, fail] of [['darwin', 'run'], ['win32', 'write']]) {
+    const p = chosenPorts(platform, fail), path = '/chosen/x.exe';
+    await assert.rejects(writeChosenFile(path, Buffer.from('MZ'), p.deps), platform);
+    assert.deepEqual([p.calls.at(-1), [...p.files.keys()]], [['remove', path], []], platform);
+  }
+});
+test('AC2 a Save whose quarantine marking fails is refused and leaves no file at the chosen path', async () => {
+  const failing = (path, bytes) => writeChosenFile(path, bytes, { ...chosenFileDeps, platform: 'darwin', run: async () => { throw new Error('fixture: xattr failed'); } });
+  const a = await attachmentsFixture({ writeChosen: failing });
+  try {
+    const a1 = a.f.device(alice, 1);
+    await a.f.pairWith(a1);
+    await a.f.deliver([await a.f.frame(a1, a.peerUpload(plaintextOf(4096), { fileName: 'x.exe' }))]);
+    const [row] = await a.transcript(ALICE);
+    a.dialogs.savePath = a.userFile('x.exe');
+    await assert.rejects(a.call('attachments.save', { messageRef: row.messageRef }));
+    assert.deepEqual(await readdir(a.files), [], 'the unmarked file was removed');
+  } finally { await a.cleanup(); }
+});
+test('the production marker really runs on this host: darwin reads back the quarantine xattr it wrote', { skip: process.platform !== 'darwin' && 'darwin only' }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'msgr-quarantine-')), path = join(dir, 'x.bin');
+  try {
+    await writeChosenFile(path, Buffer.from('bytes'));
+    assert.match(execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', path], { encoding: 'utf8' }), /^0083;[0-9a-f]+;Messenger Desktop;/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
 test('AC1 the 100 MiB cap is on the SEALED size: exactly the cap is sent; one byte more is refused before any write or request', async () => {
