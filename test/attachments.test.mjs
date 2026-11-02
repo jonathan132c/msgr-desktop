@@ -12,9 +12,14 @@ import { join } from 'node:path';
 import { chosenFileDeps, writeChosenFile } from '../dist/main/attachment-ports.js';
 import { sealChunked, sealedLength } from '../dist/main/attachments-codec.js';
 import { createAttachments, storedAttachmentId } from '../dist/main/attachments.js';
+import { messageKey } from '../dist/main/account-sync-reducers.js';
+import { messageRef } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
+import { readApplied } from '../dist/main/sync.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
-import { alice } from './fixtures/messages/harness.mjs';
+import { alice, cara } from './fixtures/messages/harness.mjs';
+import { peerDevice } from './fixtures/messages/peers.mjs';
+import { chunkSnapshot, vector } from './fixtures/sync/phone.mjs';
 import { attachmentsFixture, cap, marker, plaintextOf } from './fixtures/attachments/harness.mjs';
 
 const ALICE = 'Alice Liddell', GROUP = 'Book club', size = 2 * 1_048_576 + 512 * 1024;
@@ -369,7 +374,7 @@ const newRef = () => randomBytes(16).toString('hex');
 test('receive: a pointer declaring more than the sealed 100 MiB cap is refused as "decrypt" before any GET (the read limit stays bounded)', async () => {
   const limits = [], attachments = bare(async (_url, limit) => { limits.push(limit); throw new Error('fixture: offline'); });
   const ref = newRef();
-  await attachments.sink().received(ref, pointer(cap));
+  await attachments.sink().received(ref, pointer(cap), true);
   await attachments.settled();
   assert.deepEqual([limits, attachments.row(ref).state], [[], 'decrypt']);
 });
@@ -378,7 +383,7 @@ test('receive: incoming downloads run through a bounded queue (2 at once), never
   let active = 0, peak = 0, calls = 0;
   const attachments = bare(async () => { calls++; active++; peak = Math.max(peak, active); await new Promise((r) => setImmediate(r)); active--; throw new Error('fixture: dropped'); });
   const refs = Array.from({ length: 6 }, newRef);
-  for (const ref of refs) await attachments.sink().received(ref, pointer(4096));
+  for (const ref of refs) await attachments.sink().received(ref, pointer(4096), true);
   await attachments.settled();
   assert.deepEqual([calls, peak], [6, 2], 'every message fetched, at most maxConcurrentDownloads at a time');
   assert.deepEqual(refs.map((r) => attachments.row(r).state), Array(6).fill('transport'));
@@ -391,7 +396,7 @@ test('receive: one message\'s AUTOMATIC download is bounded (autoDownloadBytes s
   const byUrl = new Map(files.map((f) => [`https://objects.test/${f.file.attachmentId}`, f.sealed])), urls = [];
   const attachments = bare(async (url) => { urls.push(url); return Buffer.from(byUrl.get(url)); }, { autoDownloadBytes: 2 * sealedLength(4096) });
   const ref = newRef();
-  await attachments.sink().received(ref, { kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: files.map((f) => f.file) });
+  await attachments.sink().received(ref, { kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: files.map((f) => f.file) }, true);
   await attachments.settled();
   assert.deepEqual([urls.length, attachments.row(ref).state], [2, 'transport'], 'two files fit the automatic budget; the third is not fetched unasked');
   assert.equal(await attachments.retry(ref), 'ready', 'an explicit Try again fetches the rest');
@@ -403,20 +408,61 @@ test('stop(): the in-flight GET is aborted and the message\'s other files are ne
   const first = new Promise((resolve) => { started = resolve; });
   const attachments = bare((url, _limit, signal) => { urls.push(url); started();
     return new Promise((_, reject) => signal?.addEventListener('abort', () => reject(new Error('fixture: aborted')), { once: true })); });
-  await attachments.sink().received(newRef(), pointer(4096, 3));
+  await attachments.sink().received(newRef(), pointer(4096, 3), true);
   await first;
   attachments.stop();
   await bounded(attachments.settled(), 'settled() after stop()');
   assert.equal(urls.length, 1, 'no further file of the message was requested after stop()');
 });
 
+test('receive: a message from a chat that is not accepted (auto = false) fetches NOTHING unasked; it is "transport" until an explicit Try again', async () => {
+  const plain = plaintextOf(4096), key = randomBytes(32), nonce = randomBytes(12), sealed = sealChunked(key, nonce, plain);
+  const file = { attachmentId: randomUUID(), contentType: 'application/pdf', digest: createHash('sha256').update(sealed).digest(), key, nonce, size: 4096, viewOnce: false,
+    fileName: 'f.pdf', width: null, height: null, duration: null };
+  const urls = [], attachments = bare(async (url) => { urls.push(url); return Buffer.from(sealed); }), ref = newRef();
+  await attachments.sink().received(ref, { kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: [file] }, false);
+  await attachments.settled();
+  assert.deepEqual([urls, attachments.row(ref).state], [[], 'transport'], 'the row and its pointers landed; no download-url or object GET');
+  assert.equal(await attachments.retry(ref), 'ready', 'the user\'s Try again fetches it');
+  assert.equal(urls.length, 1);
+});
+
+test('receive: a pending message request\'s attachment is recorded but never downloaded automatically (no download-url, no GET, nothing stored)', async () => {
+  const a = await attachmentsFixture();
+  try {
+    // The vector's Cara is a BLOCKED request; a newer phone snapshot (the production initial-sync path, as fixtures/requests
+    // does) unblocks her, so she is an authorized but NOT accepted sender.
+    const state = JSON.parse(vector.snapshot);
+    for (const g of state.groups) for (const m of g.members) if (m.aci === vector.ownAci) m.aci = a.h.ctx.aci;
+    for (const c of state.conversations) if (c.recipientAci === cara) c.blocked = false;
+    await a.h.deliver(await a.h.frames(chunkSnapshot(Buffer.from(JSON.stringify(state), 'utf8'), { timestamp: vector.timestamp + 2 })));
+    const c1 = peerDevice({ aci: cara });
+    a.f.accounts.set(cara, [c1]);
+    await a.f.pairWith(c1);
+    const conv = readApplied(a.h.store()).conversations.find((c) => c.kind === 'direct' && c.recipientAci === cara);
+    assert.deepEqual([conv.requestState, conv.blocked], ['pending', false], 'fixture: Cara is an unblocked message request');
+    const doc = a.peerUpload(plaintextOf(4096), { timestamp: a.h.clock.now - 1000 });
+    await a.f.deliver([await a.f.frame(c1, doc)]);
+    const ref = messageRef(conv.id, messageKey(cara, doc.timestamp));
+    assert.equal(a.attachments.row(ref)?.state, 'transport', 'the pointer landed, waiting for the user');
+    assert.deepEqual([a.routeCalls.filter((c) => c.method === 'GET').length, objectCalls(a, 'GET'), a.writes.filter((w) => w.kind === 'blob').length], [0, 0, 0]);
+    // Once accepted (the accept: key, applied locally first as chat-requests.ts emits it), a new file downloads unasked.
+    await a.h.account.emit({ v: 1, kind: 'acceptSync', timestamp: a.h.clock.now, peerAci: cara });
+    await a.settled('accepted');
+    const next = a.peerUpload(plaintextOf(4096), { timestamp: a.h.clock.now - 500 });
+    await a.f.deliver([await a.f.frame(c1, next)]);
+    assert.equal(a.attachments.row(messageRef(conv.id, messageKey(cara, next.timestamp)))?.state, 'ready');
+    assert.equal(a.attachments.row(ref)?.state, 'transport', 'the earlier request-time file still waits for Try again');
+  } finally { await a.cleanup(); }
+});
+
 test('messages.open: an attachment written in ANOTHER chat leaves this chat\'s revision alone; its own attachment\'s change still moves it', async () => {
   const attachments = bare(async () => { throw new Error('fixture: offline'); }), chatRef = newRef(), mine = newRef();
-  await attachments.sink().received(mine, pointer(10)); await attachments.settled();
+  await attachments.sink().received(mine, pointer(10), true); await attachments.settled();
   const transcript = { revision: 7, focus: -1, messages: [{ messageRef: mine, text: '', at: 0, outgoing: false }] };
   const handlers = searchBoundary(() => ({ transcript: () => transcript }), () => ({ rows: () => [{ ref: chatRef, title: 'A' }] }), () => 0, () => attachments);
   const open = () => handlers['messages.open']({ chatRef, messageRef: '' }).revision, before = open();
-  await attachments.sink().received(newRef(), pointer(10)); await attachments.settled();
+  await attachments.sink().received(newRef(), pointer(10), true); await attachments.settled();
   assert.equal(open(), before, 'another chat\'s attachment write');
   assert.equal(await attachments.retry(mine), 'transport');
   assert.notEqual(open(), before, 'this chat\'s attachment state change');

@@ -24,7 +24,8 @@ import type { DeviceAuth } from './unlink.js';
  *     retained and re-sealed on reconnect). The ciphertext is kept in the encrypted device store (putAttachment, under its
  *     own store seal) and the pointers in one sealed record per message (inbox/attachment/<messageRef>, msgr-attachment/1).
  *   - receive: messages.ts hands each authorized, decrypted 1:1 attachment document to sink() BEFORE its row is written;
- *     the record is written once (`downloading`), then the download runs off the message lane through a bounded queue
+ *     the record is written once; only for an accepted or locally started chat (messages.ts `auto`) is it `downloading`,
+ *     a message request's is `transport` and nothing is fetched until Try again. The download runs off the message lane through a bounded queue
  *     (maxConcurrentDownloads at once, the rest wait): a file whose declared size passes the sealed cap is `decrypt` with no
  *     request; one message fetches at most maxAutoDownloadBytes sealed unasked (the rest waits for Try again); else GET download-url, GET the ciphertext (bounded by its sealed length), its SHA-256 VERIFIED against the
  *     pointer BEFORE anything is decrypted, every chunk opened one at a time (tag and final flag checked, each zeroed) and the
@@ -50,7 +51,8 @@ export const maxConcurrentDownloads = 2;
 /**
  * Sealed bytes one received message may fetch WITHOUT a user action (one file at the cap): a message of 32 files x 100 MiB
  * cannot make the desktop fetch and keep 3.2 GiB unasked. Files past it are not requested; the message shows `transport`
- * (Try again), and that explicit retry fetches the rest with no such budget.
+ * (Try again), and that explicit retry fetches the rest with no such budget. Only an accepted or locally started chat
+ * downloads unasked at all (messages.ts `auto`), so a message request cannot multiply this budget by sending more messages.
  */
 export const maxAutoDownloadBytes = attachmentMaxBytes;
 export type BeginState = 'open' | 'too-large' | 'unavailable';
@@ -329,14 +331,15 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     },
     revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
     sink: (): AttachmentSink => Object.freeze({
-      async received(messageRef: string, doc: PeerAttachment) {
+      async received(messageRef: string, doc: PeerAttachment, auto: boolean) {
         const store = ports.store();
-        if (!store || stopped) throw new Error('attachments unavailable');
+        if (!store || stopped || typeof auto !== 'boolean') throw new Error('attachments unavailable');
         if (readRecord(store, messageRef)) return;
         const files = doc.attachments.map((f): StoredFile => ({ attachmentId: f.attachmentId, contentType: cleanType(f.contentType), key: f.key.toString('base64'),
           nonce: f.nonce.toString('base64'), digest: f.digest.toString('base64'), size: f.size, fileName: f.fileName === null ? null : cleanName(f.fileName), stored: false }));
-        await write(store, messageRef, { format: attachmentFormat, outgoing: false, state: 'downloading', files });
-        void startDownload(messageRef, autoBudget);
+        // Not an accepted (or locally started) chat: the row and pointers land, nothing is fetched until the user's Try again.
+        await write(store, messageRef, { format: attachmentFormat, outgoing: false, state: auto ? 'downloading' : 'transport', files });
+        if (auto) void startDownload(messageRef, autoBudget);
       },
     }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },

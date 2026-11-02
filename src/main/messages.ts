@@ -2,7 +2,7 @@ import { maxBatchMessages, maxDeviceId, maxGroupMessages, type DeliveredEnvelope
   type SendAnswer } from './delivery-codec.js';
 import type { DraftScope, LinkedEvent } from './account-sync-codec.js';
 import type { EmitResult } from './account-sync.js';
-import { draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
+import { acceptedPeers, draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
@@ -52,7 +52,8 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     (id <sender aci>:<timestamp>, so a redelivery under a new guid, a replay or a resent entry renders once) and the
  *     chat's activity (unread + 1); a senderKeyDistribution is stored only for a synced, unblocked group the sender is an
  *     active member of (else `unknown-sender`); anything else is `unsupported`. MSGR-14.10-DESKTOP: a 1:1 attachment document
- *     (never a group one) goes to the `attachments` sink (its pointers, sealed) before its row; sendAttachment() sends one
+ *     (never a group one) goes to the `attachments` sink (its pointers, sealed) before its row, downloading unasked only for
+ *     an accepted or locally started chat (a pending request's file waits for an explicit Try again); sendAttachment() sends one
  *     1:1 through the same sealed path as a text (no sentSync: no published own-device kind carries an attachment).
  *   - drafts: per chat in outbox.ts msgr-drafts/1, by row ref, on every save; the chat's latest draft also leaves as ONE
  *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
@@ -99,8 +100,11 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   /** MSGR-14.10-DESKTOP: where a received 1:1 attachment pointer lands (attachments.ts), before its history row; null = refused. */
   attachments?(): AttachmentSink | null;
 }
-/** Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing). */
-export interface AttachmentSink { received(messageRef: string, doc: PeerAttachment): Promise<void> }
+/**
+ * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).
+ * `auto` (required): the chat is accepted or locally started, so the download may start unasked; false = recorded only.
+ */
+export interface AttachmentSink { received(messageRef: string, doc: PeerAttachment, auto: boolean): Promise<void> }
 export interface Messages {
   /** Sends `text` to the listed chat `rowRef`; throws on an unknown ref or an empty/oversized text (refused whole). */
   send(rowRef: string, text: string): Promise<SendResult>;
@@ -409,8 +413,12 @@ export function createMessages(ports: MessagePorts): Messages {
     await resend(r, entry.id);
   }
 
-  /** The chat an authorized sender's 1:1 text belongs to, or a refusal reason (decided BEFORE anything is decrypted). */
-  function authorize(r: Ready, e: DeliveredEnvelope): { conversation: string | null; group: string | null; timer: number } | MessageRefusal {
+  /**
+   * The chat an authorized sender's 1:1 text belongs to, or a refusal reason (decided BEFORE anything is decrypted).
+   * `trusted`: the chat is accepted (synced requestState 'accepted' or this account's accept: key, as chats.ts derives it) or
+   * was started locally; a pending request's peer is authorized but never trusted (fails closed on an unreadable state).
+   */
+  function authorize(r: Ready, e: DeliveredEnvelope): { conversation: string | null; group: string | null; timer: number; trusted: boolean } | MessageRefusal {
     if (e.sourceAci === null || e.sourceDeviceId === null || e.sourceAci === r.ctx.aci) return 'foreign-sender';
     let applied: ReturnType<typeof readApplied>, account: ReturnType<typeof readAccountState>;
     try { applied = readApplied(r.store); account = readAccountState(r.store); } catch { return 'unavailable'; }
@@ -422,13 +430,14 @@ export function createMessages(ports: MessagePorts): Messages {
     if (e.groupId !== undefined) {
       const conv = convs.find((c) => c.kind === 'group' && c.groupId === e.groupId);
       if (!conv || !activeIn(applied, e.groupId, aci)) return 'unknown-sender';
-      return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds };
+      return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds, trusted: false };
     }
     const local = direct ? null : members().find((m) => m.row.kind === 'direct' && m.aci === aci) ?? null;
     const conversation = direct?.id ?? local?.id ?? null;
     // Without a chat, only an active member of a synced, unblocked group (its sender-key hand-off) is known.
     if (conversation === null && !(applied?.groups ?? []).some((g) => activeIn(applied, g.groupId, aci))) return 'unknown-sender';
-    return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0 };
+    const trusted = direct ? direct.requestState === 'accepted' || acceptedPeers(r.store).has(aci) : local !== null;
+    return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0, trusted };
   }
   async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number) {
     const history = ports.history(), chats = ports.chats();
@@ -462,7 +471,8 @@ export function createMessages(ports: MessagePorts): Messages {
           // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
           const sink = ports.attachments?.() ?? null;
           if (!sink) refusal = 'unavailable';
-          else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc);
+          // Only an accepted (or locally started) chat downloads unasked; a request's file waits for the user's Try again.
+          else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
             await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer); }
         } else if (doc?.kind === 'senderKeyDistribution' && verdict.group === null) {
           // Stored only for a synced, unblocked group the sender is an active member of (bounded by the synced groups).
