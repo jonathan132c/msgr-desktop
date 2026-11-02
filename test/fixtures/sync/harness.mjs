@@ -108,9 +108,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   let sink = connect();
   // Each settled() wait stays bounded and named; the bound (`settleMs`, default 20 s) has headroom for the full `npm test` run,
   // where every suite's real libsignal + sealed-store work shares the host (there, drafts.test.mjs's first 1:1 send to a two-device
-  // peer outran a 5 s bound). A scenario whose ONE settled stage is much larger asks for its own bound (fixtures/messages/harness.mjs
-  // `extraMembers`: messages.test.mjs's 61-member group reconnect, a sender-key hand-off per member, outran 20 s on a loaded host).
-  // It is a stall detector on the services' own settled() signals, never a sleep: a healthy run returns as soon as they resolve.
+  // peer outran a 5 s bound). It is a stall detector on the services' own settled() signals, never a sleep: a healthy run returns as soon as they resolve.
   const settled = async (name = 'delivery + sync settled') => {
     const w = (p) => within(p, name, settleMs);
     await w(session.settled()); await w(sync.settled());

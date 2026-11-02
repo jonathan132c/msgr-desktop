@@ -206,7 +206,7 @@ export function createMessages(ports: MessagePorts): Messages {
     for (const d of progress.devices[aci] ?? [1]) if (refresh.includes(d) || !(await peers.hasSession(aci, d))) out.push(d);
     return out;
   }
-  type Sealed = { devices: readonly number[]; messages: OutgoingMessage[] };
+  type Sealed = { devices: readonly number[]; messages: OutgoingMessage[]; sends: number };
   const none = (reason: MessageRefusal, kind: typeof failure = 'other'): null => { fail(reason, kind); return null; };
   /** Seals `item` to every device of its peer (installing sessions first); null (with `failure` set) when it cannot. Runs on the lane. */
   async function seal(r: Ready, item: Retained, bundles: Bundles): Promise<Sealed | null> {
@@ -226,7 +226,7 @@ export function createMessages(ports: MessagePorts): Messages {
       messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: sealed.type, content: sealed.content });
     }
     doc.fill(0);
-    return { devices, messages };
+    return { devices, messages, sends: before.sends };
   }
   /** Seals `item` to every device of its peer and queues ONE outbox entry; false when nothing could be queued. Runs on the lane. */
   async function deliver(r: Ready, item: Retained, bundles: Bundles = new Map()): Promise<boolean> {
@@ -235,7 +235,7 @@ export function createMessages(ports: MessagePorts): Messages {
     const aci = item.peerAci, { devices, messages } = s;
     // A typing item's 409/410 re-send (resend, on the lane): staged here, its network wait never holds the lane.
     if (transient.has(item)) { await stageNow(r, item, devices); void sendStaged(item, messages); return true; }
-    const id = `${messageIdPrefix}${item.timestamp}-${readMessagesProgress(r.store).sends + 1}`;
+    const id = `${messageIdPrefix}${item.timestamp}-${s.sends + 1}`;
     try { await ports.enqueue({ id, destinationAci: aci, timestamp: item.timestamp, messages }); } catch { return fail('network', 'offline'); }
     remember(id, item);
     const progress = readMessagesProgress(r.store);
@@ -534,7 +534,8 @@ export function createMessages(ports: MessagePorts): Messages {
           await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer);
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
-        } else if (doc?.kind === 'typing' && verdict.conversation !== null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
+          // Typing, like a receipt, only outside a group envelope: content-schema.md makes a group non-`text` doc Unsupported.
+        } else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
         else if (doc?.kind === 'receipt' && verdict.group === null) {
           const receipts = ports.receipts?.() ?? null;
           if (receipts) await receipts.applyPeer(aci, doc); else refusal = 'unavailable';
@@ -542,7 +543,7 @@ export function createMessages(ports: MessagePorts): Messages {
           // Stored only for a synced, unblocked group the sender is an active member of (bounded by the synced groups).
           refusal = !activeIn(readApplied(r.store), doc.groupId, aci) ? 'unknown-sender'
             : await peers.distribution(aci, from, doc.groupId, doc.distributionMessage) ? null : 'malformed';
-        } else refusal = doc === null ? 'malformed' : doc.kind === 'text' || doc.kind === 'typing' ? 'unknown-sender' : 'unsupported';
+        } else refusal = doc === null ? 'malformed' : doc.kind === 'text' || (doc.kind === 'typing' && verdict.group === null) ? 'unknown-sender' : 'unsupported';
       } catch { refusal = 'unavailable'; }
     }
     if (refusal) counts[refusal]++;

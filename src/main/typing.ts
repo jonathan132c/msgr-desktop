@@ -103,8 +103,10 @@ export function createTyping(ports: TypingPorts): Typing {
       await switched;
       const now = ports.now();
       if (out && out.ref === rowRef && now - out.startedAt < typingResendMs) return false;
-      out = { ref: rowRef, startedAt: now };
-      return signal(rowRef, 'started');
+      // Only a start that actually left opens the 10 s window (a suppressed one must not delay the next real start).
+      const suppressed = stats.suppressed, sent = signal(rowRef, 'started');
+      if (stats.suppressed === suppressed) out = { ref: rowRef, startedAt: now };
+      return sent;
     },
     received(conversationId: string, senderAci: string, action: TypingAction, sentAt: number): void {
       if (stopped || typeof conversationId !== 'string' || typeof senderAci !== 'string') return;

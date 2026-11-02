@@ -32,7 +32,7 @@ localState:
   noLog: 'nothing in typing.ts, typing-boundary.ts, compose.js or typing.js logs'
 
 prerequisites:
-  groupTyping: 'the content schema publishes no group typing rule, so this computer sends none to groups; a group member''s typing received under the sender key is shown'
-  memberNames: 'the synced state carries no member names, so a group typer without a direct chat is shown as Someone'
+  groupTyping: 'the content schema (Group messages) makes anything but a text in a group envelope Unsupported, so this computer sends no typing to groups and a typing document received under a sender key is counted unsupported and never shown'
+  memberNames: 'the synced state carries no member names, so typing.ts would name a group typer without a direct chat Someone; unreachable while group typing is unsupported'
   chatListPreview: 'named gap: the design''s chat-list row preview "<Name> is typing" (design/exports/Desktop.dc.html) is not built; the indicator shows only under the active conversation''s transcript'
   phoneConvergence: 'the phone behavior is transcribed from msgr-ios docs/content-schema.md; a live phone seeing this computer''s indicator (and MSGR-4.17-IOS''s animation) is a deferred cross-device observation, not established here'

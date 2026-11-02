@@ -43,8 +43,8 @@
     arm();
   };
   // After ui.js (and search.js, multichat.js) handled the click, the selected row names the open chat: the previous chat's
-  // indicator goes at once, then this chat's is asked.
-  rows.addEventListener('click', () => { paint('', ''); if (timer !== null) { clearTimeout(timer); timer = null; } void ask(); });
+  // indicator goes at once, then this chat's is asked. A click on the chat already shown keeps its phrase (never re-announced).
+  rows.addEventListener('click', () => { if (selectedRef() !== row.dataset.ref) paint('', ''); if (timer !== null) { clearTimeout(timer); timer = null; } void ask(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && timer === null) void ask(); });
   void ask();
 })();

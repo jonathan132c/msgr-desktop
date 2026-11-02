@@ -41,9 +41,7 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
  * `extraMembers` adds that many active members (one device each) to the synced group and the server's roster.
  */
 export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false } = {}) {
-  // A large group's reconnect hands this device's sender key to every member in ONE settled stage: it gets a 60 s stall bound.
-  const options = extraMembers > 0 ? { settleMs: 60000 } : {};
-  const h = paired ? await pairedHarness(options) : await unpairedHarness(options);
+  const h = paired ? await pairedHarness() : await unpairedHarness();
   const extra = extraMemberAcis(extraMembers);
   // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone
   // re-sends the same state, newer, naming THIS account as the admin member (as a real phone of this account does), through

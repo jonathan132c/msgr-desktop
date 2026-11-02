@@ -10,8 +10,8 @@ import { mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { typingIdleMs, typingResendMs, typingShowMs } from '../dist/main/typing.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
-import { alice, bob, cara, messagesFixture } from './fixtures/messages/harness.mjs';
-import { peerDevice, strangerAci, textDoc } from './fixtures/messages/peers.mjs';
+import { alice, bob, cara, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
+import { messageFrame, peerDevice, strangerAci, textDoc } from './fixtures/messages/peers.mjs';
 
 const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club';
 const typingDoc = (action, timestamp) => ({ v: 1, kind: 'typing', action, timestamp });
@@ -73,6 +73,10 @@ test('AC1 the sender\'s text ends its typing; a replayed start older than 15 s i
     assert.equal((await status(f, ALICE)).active, false, 'the text ended it');
     await f.deliver([await f.frame(a1, typingDoc('started', T - typingShowMs), { timestamp: T - typingShowMs })]);
     assert.equal((await status(f, ALICE)).active, false, 'a stale start is ignored');
+    // The positive control: 1 ms inside the 15 s window, the same replayed start shows, so it was the age that hid it.
+    const fresh = f.h.clock.now - typingShowMs + 1;
+    await f.deliver([await f.frame(a1, typingDoc('started', fresh), { timestamp: fresh })]);
+    assert.deepEqual([(await status(f, ALICE)).active, f.typing.stats().shown], [true, 2], 'a start just inside 15 s shows');
   } finally { await f.cleanup(); }
 });
 
@@ -101,6 +105,24 @@ test('AC1 a blocked requester, a stranger and this account\'s own aci are refuse
     assert.equal(f.typing.stats().shown, 0);
     const r = f.messages.refusals();
     assert.deepEqual([r.blocked, r['unknown-sender'], r['foreign-sender']], [1, 1, 1]);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a typing document under a group sender key is unsupported (content-schema: only text in a group envelope) and never shown', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const b1 = f.device(bob, 1), T = f.h.clock.now;
+    const groupFrame = async (doc) => messageFrame({ type: 'ciphertext', sourceAci: bob, sourceDeviceId: 1, timestamp: T, content: await b1.groupSeal(groupId, doc), groupId });
+    await f.pairWith(b1);
+    await f.deliver([await f.frame(b1, await b1.distribution(groupId))]);
+    const before = f.messages.refusals().unsupported;
+    await f.deliver([await groupFrame(typingDoc('started', T))]);
+    assert.ok(f.decrypts.some((d) => d.group), 'decrypted under the sender key');
+    assert.deepEqual(await status(f, GROUP), { schemaVersion: 1, active: false, phrase: '' }, 'pre-fix red anchor: the group typing was shown');
+    assert.deepEqual([f.typing.stats().shown, f.messages.refusals().unsupported - before], [0, 1], 'counted unsupported');
+    // The positive sibling: the same sender key carries a text that IS recorded, so it was the kind that was refused.
+    await f.deliver([await groupFrame(textDoc(T + 1, 'group hello'))]);
+    assert.ok((await f.transcript(GROUP)).some((r) => r.text === 'group hello'));
   } finally { await f.cleanup(); }
 });
 
@@ -244,5 +266,18 @@ test('AC2 no typing signal before Accept, to a blocked peer, to a group, or whil
     await f.settled('nothing sent');
     assert.deepEqual([f.puts(alice), f.puts(cara), f.groupPuts()], [[], [], []]);
     assert.equal(outboxRecord(f), outboxBefore, 'nothing was stored in the session/outbox for later');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a start suppressed offline opens no 10 s window: the first change after the reconnect sends started at once', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    f.h.disconnect();
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: false }, 'offline: suppressed');
+    await f.h.reconnect(); await f.settled('reconnected');
+    f.advance(1000);
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true }, 'pre-fix red anchor: the suppressed start held the next one back for 10 s');
+    await f.settled('started sent');
+    assert.equal(f.puts(alice).filter((p) => p.status === 200).length, 1);
   } finally { await f.cleanup(); }
 });

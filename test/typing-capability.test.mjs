@@ -29,6 +29,16 @@ test('the preload bridges both channels; compose.js reports typing only over typ
   assert.doesNotMatch(typing, /\b(fetch|XMLHttpRequest|WebSocket|localStorage|indexedDB|console\.)/, 'no other authority, nothing logged');
 });
 
+test('the production composition root (main.ts) gates typing on the synced switch and delivery being online, over the real unref\'d timer', async () => {
+  const main = await read('src/main/main.ts');
+  // The harness composes its own createTyping, so only this pins what the app ships.
+  assert.match(main, /import \{ createTyping, typingIndicatorsOn \} from '\.\/typing\.js';/);
+  assert.match(main, /const typing = createTyping\(\{ now: Date\.now, timer: \(fn, ms\) => \{ const t = setTimeout\(fn, ms\); t\.unref\(\); return \(\) => clearTimeout\(t\); \},\n {2}enabled: \(\) => typingIndicatorsOn\(openStore\), online: \(\) => delivery\.status\(\)\.state === 'online',\n {2}send: \(ref, action\) => messages\.typing\(ref, action\), members: \(\) => chats\.members\(\) \}\);/,
+    'the privacy gate, the online check and the real timer');
+  assert.match(main, /typing: \(conversationId, aci, action, sentAt\) => typing\.received\(conversationId, aci, action, sentAt\)/, 'received typing reaches the service');
+  assert.match(main, /sendNow: \(input\) => delivery\.sendNow\(input\)/, 'the ephemeral send port');
+});
+
 test('malformed, foreign-sender and unlisted requests are refused whole and send nothing; an unlisted ref reads inactive', async () => {
   const f = await messagesFixture({ typing: true });
   try {
