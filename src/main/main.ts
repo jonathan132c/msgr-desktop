@@ -24,6 +24,7 @@ import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from 
 import { idleBoundary } from './idle-boundary.js';
 import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';
 import { linkBoundary } from './link-boundary.js';
+import { linksBoundary } from './links-boundary.js';
 import { linkNative } from './link-native.js';
 import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';
 import { nativeBoundary } from './native-boundary.js';
@@ -297,7 +298,9 @@ void app.whenReady().then(async () => {
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
     ...searchBoundary(() => search, () => chats, Date.now, () => attachments), ...chatLayoutBoundary(() => chatLayout), ...chatRequestsBoundary(() => chatRequests),
-    ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages), ...attachmentsBoundary(() => attachments) }));
+    ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages), ...attachmentsBoundary(() => attachments),
+    // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
+    ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());

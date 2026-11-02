@@ -82,6 +82,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * opaque staging and row refs, the main-process OS picker (no path crosses), the explicit Save through the main-process save
  * dialog (plaintext written only to the chosen path) and a failed download's re-fetch by opaque message ref; messages.list
  * rows gain kind / fileLabel / sizeLabel / attachmentState. None carries a path, URL, attachment id, aci or key.
+ * messages.openUrl (MSGR-14.15-DESKTOP) is served by links-boundary.ts: a user-activated message link, named only by the
+ * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
+ * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
+ * default browser; the app window never navigates and no other scheme, file or command is reachable. It returns only
+ * whether the link was opened.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -165,6 +170,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
   'attachments.retry': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', state: 'string' }) as FieldSpec }),
+  'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -224,6 +231,7 @@ export interface CapabilityContract {
   'attachments.pick': { request: { chatRef: string; caption: string }; response: AttachmentSent };
   'attachments.save': { request: { messageRef: string }; response: { schemaVersion: number; saved: boolean } };
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
+  'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

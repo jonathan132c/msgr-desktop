@@ -13,8 +13,8 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const requestChannels = Object.freeze(['chats.requests', 'chats.request', 'chats.accept']);
 
 test('the registry gains exactly chats.requests, chats.request and chats.accept: typed, flat, no id, aci, hash, number or key field', async () => {
-  // MSGR-14.1-DESKTOP's three composer channels follow them.
-  assert.deepEqual(Object.keys(capabilities).slice(-12, -9), requestChannels);
+  // MSGR-14.1-DESKTOP's three composer channels follow them, then MSGR-14.10-DESKTOP's six attachments and MSGR-14.15-DESKTOP's messages.openUrl.
+  assert.deepEqual(Object.keys(capabilities).slice(-13, -10), requestChannels);
   assert.deepEqual(Object.fromEntries(requestChannels.map((c) => [c, capabilities[c]])), {
     'chats.requests': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', count: 'number', revision: 'number' } },
     'chats.request': { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', acceptable: 'boolean' } },

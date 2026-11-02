@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "739b09ec4ba861a381c9d221654e02fd14d79f56408e3c677060ae91ef180696",
-  "startedAt": "2026-11-02T06:29:46.071Z",
+  "sourceDigest": "f1bc88dd343380efba4beaef12174f9dbc336b90f35180d3641ab9057275da1b",
+  "startedAt": "2026-11-02T09:06:14.583Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -152,6 +152,20 @@
       "name": "canary: reviewed capability round-trips the exact schema",
       "pass": true,
       "observed": "resolved:{\"schemaVersion\":1,\"boundary\":\"native-stub\"}"
+    },
+    {
+      "name": "forged messages.openUrl requests fail closed and never reach the OS opener",
+      "pass": true,
+      "observed": {
+        "spied": true,
+        "forged": [
+          "rejected:Error",
+          "rejected:Error",
+          "rejected:Error",
+          "rejected:Error"
+        ],
+        "externals": []
+      }
     },
     {
       "name": "diagnostics consent defaults to opted out with no crash collection",
@@ -650,6 +664,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-02T06:29:50.419Z",
+  "finishedAt": "2026-11-02T09:06:17.935Z",
   "result": "pass"
 }
