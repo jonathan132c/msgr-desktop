@@ -1,0 +1,797 @@
+{
+  "ticket": "MSGR-14.10-DESKTOP",
+  "generatedBy": "scripts/attachment-contract-receipts.mjs",
+  "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> MSGR-5.5-IOS --worktree <upstream|mutant>",
+  "engine": [
+    {
+      "file": "contract_gate.py",
+      "sha256": "df177c4fd92b1963c4855bd2432b9665368aae2a6fe7ac4b1516a0db16ab4355"
+    },
+    {
+      "file": "contract_checkers.py",
+      "sha256": "b971ed91cd3618b713a200e89133c28833afef0e5e2287d22d105f7fa7d87b2f"
+    },
+    {
+      "file": "lane_contracts.py",
+      "sha256": "6a288beff9609f71b5c15ad1c1d22e525b0e892613f4aa44c378eb49993b686c"
+    }
+  ],
+  "assignedNames": {
+    "exposes": [],
+    "dependsOn": [
+      "chunked-aead-v1",
+      "upload-url-request"
+    ]
+  },
+  "consumerProposal": {
+    "record": "contracts/msgr-14-10-desktop.yaml",
+    "sha256": "fb6aed8124abe135ee5e68f203a197c68911fb973924b5bde93f39b2da320279"
+  },
+  "upstreamProducers": [
+    {
+      "key": "MSGR-5.5-IOS",
+      "record": "contracts/msgr-5-5-ios.yaml",
+      "names": [
+        "chunked-aead-v1",
+        "upload-url-request"
+      ],
+      "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+    }
+  ],
+  "isolatedStore": {
+    "publishedRecords": [
+      {
+        "file": "contracts/msgr-1-10-server.yaml",
+        "key": "MSGR-1.10-SERVER",
+        "sha256": "a098f10c04f2218a5df53967f3c3505e01d9f1ed9cccc50eee12fd768f4876c2"
+      },
+      {
+        "file": "contracts/msgr-1-11-server.yaml",
+        "key": "MSGR-1.11-SERVER",
+        "sha256": "92e661d0f58802e0343706c3edb7da67afb32ada65a4d908534163eac0376ea6"
+      },
+      {
+        "file": "contracts/msgr-1-12-server.yaml",
+        "key": "MSGR-1.12-SERVER",
+        "sha256": "74373822bfdedcbe93527e1a515bbc70f65a5881bf4bc5ae0946d81da91c6ffc"
+      },
+      {
+        "file": "contracts/msgr-1-13-server.yaml",
+        "key": "MSGR-1.13-SERVER",
+        "sha256": "14889947af353971d34a7e489eee0366a8610a566bc5c3201a59b02fb635b01e"
+      },
+      {
+        "file": "contracts/msgr-1-14-server.yaml",
+        "key": "MSGR-1.14-SERVER",
+        "sha256": "7a4b113d59537de5f652ac5e0261e08330cd1ae307f0f85f1302865a4eb3b6fe"
+      },
+      {
+        "file": "contracts/msgr-1-15-server.yaml",
+        "key": "MSGR-1.15-SERVER",
+        "sha256": "6fedbea3332f8b2d82e5a087c843749a2cfccf71ae7fdf1cf4db1a25990ceff8"
+      },
+      {
+        "file": "contracts/msgr-12-1-desktop.yaml",
+        "key": "MSGR-12.1-DESKTOP",
+        "sha256": "c21d461685d66a846e4f33f12b69d2b7ebacda0085d8382f9ffa8b3ae9cb0018"
+      },
+      {
+        "file": "contracts/msgr-12-10-desktop.yaml",
+        "key": "MSGR-12.10-DESKTOP",
+        "sha256": "0fa42c493aaacf7f89708ffcbfb8ef5ca835e04c853f2c50db9520094163309c"
+      },
+      {
+        "file": "contracts/msgr-12-11-desktop.yaml",
+        "key": "MSGR-12.11-DESKTOP",
+        "sha256": "4ba20ff2fba74b69a8d73032d42d05b1a8bd995de28d4df54f3ca56cdf29a16d"
+      },
+      {
+        "file": "contracts/msgr-12-12-desktop.yaml",
+        "key": "MSGR-12.12-DESKTOP",
+        "sha256": "c6e53b968d34ffb6d7598422e324a6735bf8fb9d7f4ad83e556be17f4c877e41"
+      },
+      {
+        "file": "contracts/msgr-12-3-desktop.yaml",
+        "key": "MSGR-12.3-DESKTOP",
+        "sha256": "dac4e5e22efc47cf66303798ea1e299ca428f08db212cdd4f595ad6a63107907"
+      },
+      {
+        "file": "contracts/msgr-12-5-desktop.yaml",
+        "key": "MSGR-12.5-DESKTOP",
+        "sha256": "7e023f8f83fba39de1a228304fecdbe2c94e073be91fab50820843b1b92f6622"
+      },
+      {
+        "file": "contracts/msgr-12-6-desktop.yaml",
+        "key": "MSGR-12.6-DESKTOP",
+        "sha256": "5eabcea16d52defbd913ddba73fcea9e89c8dfb344ab13ec6fdea2531281b396"
+      },
+      {
+        "file": "contracts/msgr-12-7-desktop.yaml",
+        "key": "MSGR-12.7-DESKTOP",
+        "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
+      },
+      {
+        "file": "contracts/msgr-12-9-desktop.yaml",
+        "key": "MSGR-12.9-DESKTOP",
+        "sha256": "826cef48624d51c0d3ad7b7325179b29173eae1ecf7b9223653223c7e105fcee"
+      },
+      {
+        "file": "contracts/msgr-13-2-desktop.yaml",
+        "key": "MSGR-13.2-DESKTOP",
+        "sha256": "65d7b28268dd6dbc140d7a8d93690b3447111b5c462f9ca403c06988021f9d62"
+      },
+      {
+        "file": "contracts/msgr-13-3-desktop.yaml",
+        "key": "MSGR-13.3-DESKTOP",
+        "sha256": "e935746383e55ac41794ebada6f1d61e6d771ba45cac786c8dc2930360856aff"
+      },
+      {
+        "file": "contracts/msgr-13-4-desktop.yaml",
+        "key": "MSGR-13.4-DESKTOP",
+        "sha256": "7a99d62d9d21932199eeb142ebd8ef911dbda579f143ec7000a5f5acba38cb76"
+      },
+      {
+        "file": "contracts/msgr-13-6-desktop.yaml",
+        "key": "MSGR-13.6-DESKTOP",
+        "sha256": "b530403b028ea976a84d2b6eeed98b6bb744b40495c68c225e69e52990d5edf9"
+      },
+      {
+        "file": "contracts/msgr-13-8-desktop.yaml",
+        "key": "MSGR-13.8-DESKTOP",
+        "sha256": "f4ef8740c130e6780a84e5d40120bcca7c800218e415d1838f0e9bf41277ac83"
+      },
+      {
+        "file": "contracts/msgr-14-1-desktop.yaml",
+        "key": "MSGR-14.1-DESKTOP",
+        "sha256": "72c46b3296cc30e3b270b56c418f1fd39e5c66f54df00a6dab6551679d27153f"
+      },
+      {
+        "file": "contracts/msgr-15-9-desktop.yaml",
+        "key": "MSGR-15.9-DESKTOP",
+        "sha256": "58de2de69188aeacdeb2ba4f4e7fc89c8e317d75d0c5404718665bc0a43dd0ab"
+      },
+      {
+        "file": "contracts/msgr-16-13-desktop.yaml",
+        "key": "MSGR-16.13-DESKTOP",
+        "sha256": "752c9ea9e7598a5992b7b476ba6288c3871f16d3c452545051699febaf60a493"
+      },
+      {
+        "file": "contracts/msgr-16-15-desktop.yaml",
+        "key": "MSGR-16.15-DESKTOP",
+        "sha256": "4714fa4c44c7f18e267b9f9ad9a1af69016367c00c25611dba1c7571a0336f11"
+      },
+      {
+        "file": "contracts/msgr-16-17-desktop.yaml",
+        "key": "MSGR-16.17-DESKTOP",
+        "sha256": "da82ca00f21de08fc29dad99beb6058898429f00910b8873f1633c1dbe431ece"
+      },
+      {
+        "file": "contracts/msgr-2-12-ios.yaml",
+        "key": "MSGR-2.12-IOS",
+        "sha256": "647c91263bc7be3e9bef7679813139821a75f72751f0473409d5630dd0111dff"
+      },
+      {
+        "file": "contracts/msgr-2-15-ios.yaml",
+        "key": "MSGR-2.15-IOS",
+        "sha256": "a47b56f5afbf3b4d43a6c80c955c4f129c094ef70a7f550a1e1342a82eb59aaa"
+      },
+      {
+        "file": "contracts/msgr-2-8-android.yaml",
+        "key": "MSGR-2.8-ANDROID",
+        "sha256": "9b8fc085d5a55d1289b11b74ae2e61688735def49c44315188f76df099c94d57"
+      },
+      {
+        "file": "contracts/msgr-2-9-ios.yaml",
+        "key": "MSGR-2.9-IOS",
+        "sha256": "bd102798197ba01f7b87e5486ca0bb0606136dab4bfa2ae11511cf30a1f170d4"
+      },
+      {
+        "file": "contracts/msgr-3-4-android.yaml",
+        "key": "MSGR-3.4-ANDROID",
+        "sha256": "e1a2cbdffc21a0673adb64d9f2c99286239aefeaacffe09eddef5d1aa49b612d"
+      },
+      {
+        "file": "contracts/msgr-3-6-android.yaml",
+        "key": "MSGR-3.6-ANDROID",
+        "sha256": "55b5d7f3d91db63cdb9bece725b876e194913609fc5e215dd02d9d5f0dd9f186"
+      },
+      {
+        "file": "contracts/msgr-3-7-android.yaml",
+        "key": "MSGR-3.7-ANDROID",
+        "sha256": "86d4109f8fa098a754a876555f0770339c8af9956897738b159a10152da0fa87"
+      },
+      {
+        "file": "contracts/msgr-5-12-android.yaml",
+        "key": "MSGR-5.12-ANDROID",
+        "sha256": "5b68097899ddb81f7d715791a5691fef872102ec9b7dc0833054c64b96f7a414"
+      },
+      {
+        "file": "contracts/msgr-5-13-ios.yaml",
+        "key": "MSGR-5.13-IOS",
+        "sha256": "af8f1ee0b2748e7fb2fdfb35914004428e1e49ce336b8a37ff46724a17c80c6b"
+      },
+      {
+        "file": "contracts/msgr-5-14-android.yaml",
+        "key": "MSGR-5.14-ANDROID",
+        "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+      },
+      {
+        "file": "contracts/msgr-5-4-android.yaml",
+        "key": "MSGR-5.4-ANDROID",
+        "sha256": "c7b55edf82850347452af6dc0faa1c41677c4c80545d319ce6db35a6cbae9738"
+      },
+      {
+        "file": "contracts/msgr-5-5-ios.yaml",
+        "key": "MSGR-5.5-IOS",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      {
+        "file": "contracts/msgr-5-6-android.yaml",
+        "key": "MSGR-5.6-ANDROID",
+        "sha256": "1fdac270f269f595c4ae7f33aba51b5fdb6112346b13a237255e55e99ed508e9"
+      },
+      {
+        "file": "contracts/msgr-6-2-android.yaml",
+        "key": "MSGR-6.2-ANDROID",
+        "sha256": "35d0d36b1dd92fde26acbb3e9ccca592e1dacbcbc7395835e4cc3f30bf6fa98e"
+      },
+      {
+        "file": "contracts/msgr-6-4-android.yaml",
+        "key": "MSGR-6.4-ANDROID",
+        "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+      },
+      {
+        "file": "contracts/msgr-7-2-android.yaml",
+        "key": "MSGR-7.2-ANDROID",
+        "sha256": "44dbd3e1b3c44518d0283c80df88736b7a3767769d58ca99adfd8a43ff3b7498"
+      },
+      {
+        "file": "contracts/msgr-7-4-ios.yaml",
+        "key": "MSGR-7.4-IOS",
+        "sha256": "8bfc00b5fcc94a24b7028d27c35e1a940cfdfed14d3c78d67f362522a2c733e3"
+      },
+      {
+        "file": "contracts/msgr-7-5-ios.yaml",
+        "key": "MSGR-7.5-IOS",
+        "sha256": "c2a9d914431ca6db4d8eadcc983e10cf93dc43b54c709b1c69f79d653a3b4cbe"
+      },
+      {
+        "file": "contracts/msgr-7-6-ios.yaml",
+        "key": "MSGR-7.6-IOS",
+        "sha256": "a2f2ccdc5705573e8e84b5efe43a8388e781eedbb831771582288c46a55f66bf"
+      },
+      {
+        "file": "contracts/msgr-8-2-android.yaml",
+        "key": "MSGR-8.2-ANDROID",
+        "sha256": "59e6b2f57898830d6b3e9538c25210a3eaa783cd676577c959866d2a15e48c72"
+      },
+      {
+        "file": "contracts/msgr-9-2-android.yaml",
+        "key": "MSGR-9.2-ANDROID",
+        "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      }
+    ],
+    "candidates": [
+      {
+        "record": "contracts/msgr-14-10-desktop.yaml",
+        "as": "contracts/msgr-14-10-desktop.yaml"
+      }
+    ]
+  },
+  "resolved": {
+    "MSGR-5.5-IOS": {
+      "chunked-aead-v1": {
+        "consumers": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "requires": {
+              "fields": [
+                "algorithm",
+                "keyBytes",
+                "baseNonceBytes",
+                "tagBytes",
+                "chunkPlaintextBytes",
+                "chunkNonce",
+                "associatedData",
+                "output",
+                "vector"
+              ]
+            }
+          },
+          {
+            "key": "MSGR-5.14-ANDROID",
+            "requires": {
+              "fields": [
+                "algorithm",
+                "keyBytes",
+                "baseNonceBytes",
+                "tagBytes",
+                "chunkPlaintextBytes",
+                "chunkNonce",
+                "associatedData",
+                "output",
+                "vector"
+              ],
+              "wire": {}
+            }
+          }
+        ],
+        "producers": [
+          "MSGR-5.5-IOS"
+        ]
+      },
+      "upload-url-request": {
+        "consumers": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "requires": {
+              "fields": [
+                "contentLength"
+              ],
+              "wire": {
+                "contentLength": {
+                  "name": "contentLength",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          }
+        ],
+        "producers": [
+          "MSGR-5.4-ANDROID",
+          "MSGR-5.5-IOS"
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenario": "consumed: compatible pair (published MSGR-5.5-IOS vs candidate consumer)",
+      "direction": "consumed",
+      "names": [
+        "chunked-aead-v1",
+        "upload-url-request"
+      ],
+      "expectedExit": 0,
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "source": "published-record",
+        "record": "contracts/msgr-5-5-ios.yaml",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      "consumers": {
+        "chunked-aead-v1": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-14-10-desktop.yaml",
+            "sha256": "fb6aed8124abe135ee5e68f203a197c68911fb973924b5bde93f39b2da320279"
+          },
+          {
+            "key": "MSGR-5.14-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-5-14-android.yaml",
+            "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+          }
+        ],
+        "upload-url-request": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-14-10-desktop.yaml",
+            "sha256": "fb6aed8124abe135ee5e68f203a197c68911fb973924b5bde93f39b2da320279"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "chunked AEAD required-field removal (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "chunked-aead-v1"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "    - chunkNonce\n",
+          "to": ""
+        },
+        "sha256": "e7d403beafc98cadca743d68dd388f5ddc61896690b81b74bdce00e4573f29ec"
+      },
+      "consumers": {
+        "chunked-aead-v1": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-14-10-desktop.yaml",
+            "sha256": "fb6aed8124abe135ee5e68f203a197c68911fb973924b5bde93f39b2da320279"
+          },
+          {
+            "key": "MSGR-5.14-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-5-14-android.yaml",
+            "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-14.10-DESKTOP",
+          "MSGR-5.14-ANDROID"
+        ],
+        "details": [
+          "MSGR-14.10-DESKTOP requires field(s) ['chunkNonce'] absent from the proposed contract",
+          "MSGR-5.14-ANDROID requires field(s) ['chunkNonce'] absent from the proposed contract"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "upload-url wire-name mismatch (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "upload-url-request"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      contentLength:\n        name: contentLength\n",
+          "to": "      contentLength:\n        name: size\n"
+        },
+        "sha256": "5083998f12c7c238cdcab4dae929dc79059bd816ce7fb1b9353ca7db42e11bd0"
+      },
+      "consumers": {
+        "upload-url-request": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-14-10-desktop.yaml",
+            "sha256": "fb6aed8124abe135ee5e68f203a197c68911fb973924b5bde93f39b2da320279"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-14.10-DESKTOP"
+        ],
+        "details": [
+          "MSGR-14.10-DESKTOP: field 'contentLength': producer serializes it as 'size' but the consumer decodes 'contentLength'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "upload-url nullable boundary (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "upload-url-request"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "      contentLength:\n        name: contentLength\n        nullable: false\n",
+          "to": "      contentLength:\n        name: contentLength\n        nullable: true\n"
+        },
+        "sha256": "7bfcaad6f7be8269ae4a42c4529bd7edd92ff6e253ca00dc2a3cb430b71b03d6"
+      },
+      "consumers": {
+        "upload-url-request": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-14-10-desktop.yaml",
+            "sha256": "fb6aed8124abe135ee5e68f203a197c68911fb973924b5bde93f39b2da320279"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-14.10-DESKTOP"
+        ],
+        "details": [
+          "MSGR-14.10-DESKTOP: field 'contentLength': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "upload-url optional boundary (upstream producer)",
+      "direction": "consumed",
+      "names": [
+        "upload-url-request"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "source": "mutant-of-published-record",
+        "mutation": {
+          "from": "        nullable: false\n        optional: false\n",
+          "to": "        nullable: false\n        optional: true\n"
+        },
+        "sha256": "332d68f9a3800155d79a498b5e9deb08b399fe478cac0b6e05bb3ae3e089c4b5"
+      },
+      "consumers": {
+        "upload-url-request": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-14-10-desktop.yaml",
+            "sha256": "fb6aed8124abe135ee5e68f203a197c68911fb973924b5bde93f39b2da320279"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-14.10-DESKTOP"
+        ],
+        "details": [
+          "MSGR-14.10-DESKTOP: field 'contentLength': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumer renames the field it writes (candidate consumer change)",
+      "direction": "consumed",
+      "names": [
+        "upload-url-request"
+      ],
+      "expectedExit": 1,
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "source": "published-record",
+        "record": "contracts/msgr-5-5-ios.yaml",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      "consumers": {
+        "upload-url-request": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "source": "mutant-of-candidate-proposal",
+            "mutation": {
+              "from": "      contentLength:\n        name: contentLength\n",
+              "to": "      contentLength:\n        name: length\n"
+            },
+            "sha256": "633ef1afd9f0edafe685d5f1a72693db372bce9210467cac0ea0525218bd4d6d"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-14.10-DESKTOP"
+        ],
+        "details": [
+          "MSGR-14.10-DESKTOP: field 'contentLength': producer serializes it as 'contentLength' but the consumer decodes 'length'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumer asserts a field the producer never publishes (unverifiable)",
+      "direction": "consumed",
+      "names": [
+        "upload-url-request"
+      ],
+      "expectedExit": 2,
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "source": "published-record",
+        "record": "contracts/msgr-5-5-ios.yaml",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      "consumers": {
+        "upload-url-request": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "implemented-candidate-proposal",
+            "source": "mutant-of-candidate-proposal",
+            "mutation": {
+              "from": "      contentLength:\n        name: contentLength\n        nullable: false\n        optional: false",
+              "to": "      contentLength:\n        name: contentLength\n        nullable: false\n        optional: false\n      maxBytes:\n        name: maxBytes\n        nullable: false\n        optional: false"
+            },
+            "sha256": "b8c21a37161f1bd5c3f079ff43944084ab0616a84e44eff40f90463ad2b8c048"
+          }
+        ]
+      },
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "upload-url-request: could not run — unverifiable wire assertion(s) — publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-14.10-DESKTOP: field 'maxBytes': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "consumed: store without this consumer (rejected as a no-op, never compatibility evidence)",
+      "direction": "consumed",
+      "names": [
+        "chunked-aead-v1",
+        "upload-url-request"
+      ],
+      "expectedExit": 0,
+      "countsAsEvidence": false,
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "source": "published-record",
+        "record": "contracts/msgr-5-5-ios.yaml",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      "consumers": {
+        "chunked-aead-v1": [
+          {
+            "key": "MSGR-5.14-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-5-14-android.yaml",
+            "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+          }
+        ],
+        "upload-url-request": []
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "upload-url-request: no consumers in the store — nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    }
+  ],
+  "allPass": true
+}

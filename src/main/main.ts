@@ -1,7 +1,10 @@
-import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } from 'electron';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
+import { createAttachments, type Attachments } from './attachments.js';
+import { attachmentsBoundary } from './attachments-boundary.js';
 import { createChatFolders } from './chat-folders.js';
 import { chatFoldersBoundary } from './chat-folders-boundary.js';
 import { createChatLayout } from './chat-layout.js';
@@ -169,11 +172,22 @@ function composeMessages(): Messages {
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
-    chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work) });
+    chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
+    attachments: () => attachments.sink() });
+}
+// Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
+// uploaded as ciphertext to the relay-minted signed URL (POST /v1/attachments/upload-url over device auth, then a bare PUT,
+// never an Authorization header), the pointer sent 1:1 through the message path; received pointers download, digest-verified
+// before decrypt, into the encrypted store. The OS open/save dialogs run here; plaintext is written only to the Save path.
+function composeAttachments(): Attachments {
+  return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
+    routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+    transfer: signedTransfer(), messages: () => messages, chats: () => chats, dialogs: electronDialogs(dialog), readPicked, writeChosen: writeChosenFile });
 }
 let initialSync = composeSync();
 let accountSync = composeAccountSync();
 let messages = composeMessages();
+let attachments = composeAttachments();
 // The chat list and New message (MSGR-13.2-DESKTOP): main-process only, over the same store (the applied snapshot, the
 // mailbox's drafts and the local activity/started records). Starting a conversation resolves the picked contact here and
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
@@ -208,7 +222,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.5-DESKTOP: prekey maintenance stops before the store closes (no new tick can find a store, and an in-flight
     // one finishes first), so nothing reopens the store or authenticates during the wipe; relink composes a fresh scheduler.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
-    closeStore: async () => { openStore = null; await prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { openStore = null; await prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -282,8 +296,8 @@ void app.whenReady().then(async () => {
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
-    ...searchBoundary(() => search, () => chats, Date.now), ...chatLayoutBoundary(() => chatLayout), ...chatRequestsBoundary(() => chatRequests),
-    ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages) }));
+    ...searchBoundary(() => search, () => chats, Date.now, () => attachments), ...chatLayoutBoundary(() => chatLayout), ...chatRequestsBoundary(() => chatRequests),
+    ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages), ...attachmentsBoundary(() => attachments) }));
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
@@ -305,4 +319,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null, pruneTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

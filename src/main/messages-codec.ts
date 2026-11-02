@@ -1,3 +1,4 @@
+import { attachmentKind, decodeAttachmentValue, type PeerAttachment } from './attachments-codec.js';
 import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './sync-codec.js';
 
 /**
@@ -14,6 +15,8 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     timestamp and a string body; a present expireTimerSeconds must be a non-negative integer (else Unsupported).
  *   - senderKeyDistribution {v, kind, groupId, distributionMessage}: always 1:1, the sender's SenderKeyDistributionMessage
  *     for distribution id = groupId (link-native.ts peerSessions distribution()).
+ *   - attachment (MSGR-14.10-DESKTOP): read by attachments-codec.ts decodeAttachmentValue (the MSGR-5.5-IOS file pointers);
+ *     an off-shape one is null (Unsupported); written by attachments-codec.ts encodeAttachment.
  * Every other kind is `other` (receipts, typing, reactions, calls ...: their tickets apply them); nothing here logs.
  */
 export const textKind = 'text', distributionKind = 'senderKeyDistribution';
@@ -25,7 +28,7 @@ export const textWire = Object.freeze({ v: 'v', 'text.kind': 'kind', 'text.times
 export const textOptional = Object.freeze(['text.expireTimerSeconds'] as const);
 
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null }>;
-export type PeerDocument = PeerText | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerDocument = PeerText | PeerAttachment | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -57,5 +60,6 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     if (!isLowerUuid(value.groupId) || typeof value.distributionMessage !== 'string' || value.distributionMessage === '') return null;
     return Object.freeze({ kind: 'senderKeyDistribution', groupId: value.groupId, distributionMessage: value.distributionMessage });
   }
+  if (value.kind === attachmentKind) return decodeAttachmentValue(value);
   return Object.freeze({ kind: 'other' });
 }

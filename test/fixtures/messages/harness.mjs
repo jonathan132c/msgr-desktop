@@ -105,7 +105,9 @@ function compose(h, state) {
   const timer = (fn, ms) => { const t = { ms, fn, cancelled: false }; draftTimers.push(t); return () => { t.cancelled = true; }; };
   const messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
     enqueue: (input) => h.session.enqueue(input), received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
-    history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work) });
+    history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
+    // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
+    attachments: () => h.hooks.attachments?.() ?? null });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
   h.hooks.connected.push(() => { void messages.resume(); }); h.hooks.drafts = () => messages.draftPort(); h.hooks.settled.push(() => messages.settled());
   const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now),

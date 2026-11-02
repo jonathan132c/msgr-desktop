@@ -176,11 +176,12 @@ test('the conversation header exposes avatar, name, verified state, timer, call,
 test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields and the folder names', async () => {
   const html = await read('src/renderer/index.html');
   // MSGR-14.1-DESKTOP: the composer is a real field (compose.js), the design's 48 px field as a textarea; Send is enabled by
-  // compose.js once there is text; Add attachment stays disabled (MSGR-14.10).
+  // compose.js once there is text; Add attachment is disabled in the markup and enabled by compose.js once a chat is open
+  // (MSGR-14.10-DESKTOP: attachments-ui.test.mjs), so without the bridge it stays inert.
   assert.deepEqual([...html.matchAll(/<textarea\b[^>]*>/gi)].map((m) => m[0]),
     ['<textarea id="composer-field" class="composer-field" rows="1" maxlength="4096" placeholder="Message" aria-label="Message" autocomplete="off">']);
   assert.match(html, /<button id="composer-send" class="button-accent" type="button" disabled>Send<\/button>/);
-  assert.match(html, /aria-label="Add attachment" disabled/);
+  assert.match(html, /<button id="composer-attach" class="button-icon" type="button" aria-label="Add attachment" disabled>/);
   // MSGR-13.2-DESKTOP adds the New message picker's local contact filter (chats.js; never sent); MSGR-13.3-DESKTOP the
   // on-device search fields (search.js; answered in the main process over the encrypted store, never sent).
   // MSGR-13.4-DESKTOP adds Settings > Chat folders' rename and new-folder name fields

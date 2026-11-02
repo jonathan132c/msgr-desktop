@@ -1,0 +1,79 @@
+# Blackboard contract record for MSGR-14.10-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/attachments-capability.test.mjs pins
+# the schemas, and test/attachment-contract.test.mjs pins every consumed fact below to the production codec
+# (src/main/attachments-codec.ts) and to the retained gate receipts (test/fixtures/contracts/attachment-receipts.json,
+# `npm run contract:attachment-receipts`).
+key: MSGR-14.10-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). Chats and messages
+# cross only as opaque 32-hex refs re-derived in the main process; a staged file only as an opaque per-launch ref.
+#   attachments.begin {name, type, size} -> {state (open | too-large | unavailable), ref}: the cap is checked on the SEALED
+#     size first; too-large writes and requests nothing.
+#   attachments.append {ref, bytes} -> {ok}: <= 3 MiB of the file as standard base64, sealed at once in memory.
+#   attachments.send {ref, chatRef, caption} / attachments.pick {chatRef, caption} -> {sent, state, messageRef}: upload of the
+#     ciphertext, then the pointer 1:1 through the message path (queued | waiting | unsupported | unavailable | too-large |
+#     failed | incomplete | cancelled); the picker runs in the main process and no path crosses.
+#   attachments.save {messageRef} -> {saved}: the main-process save dialog; plaintext only at the chosen path.
+#   attachments.retry {messageRef} -> {found, state}: a failed download fetched again over the network.
+# messages.list rows (MSGR-13.3-DESKTOP's channel) gain kind / fileLabel / sizeLabel / attachmentState.
+# No path, URL, attachment id, aci, conversation id, message id or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - attachments.begin
+    - attachments.append
+    - attachments.send
+    - attachments.pick
+    - attachments.save
+    - attachments.retry
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Desktop is a CONSUMER only: it exposes no new wire.
+exposes: []
+
+# Transcribed, not proposed: the published MSGR-5.5-IOS record (contracts/msgr-5-5-ios.yaml + schemas/chunked-aead-v1.json,
+# shared with MSGR-5.4-ANDROID) and its docs/content-schema.md attachment kind, over msgr-server's MSGR-5.1-SERVER routes.
+dependsOn:
+- name: chunked-aead-v1
+  requires:
+    fields:
+    - algorithm
+    - keyBytes
+    - baseNonceBytes
+    - tagBytes
+    - chunkPlaintextBytes
+    - chunkNonce
+    - associatedData
+    - output
+    - vector
+- name: upload-url-request
+  requires:
+    fields:
+    - contentLength
+    wire:
+      contentLength:
+        name: contentLength
+        nullable: false
+        optional: false
+
+consumes:
+  attachmentDocument: 'docs/content-schema.md v1 attachment {v, kind, timestamp, attachments[], body?, expireTimerSeconds?}; each file {attachmentId, contentType, digest (SHA-256 of the ciphertext), key (32), nonce (12), size (plaintext), viewOnce, fileName?, width?, height?, duration?}, binary fields standard padded base64; written canonical and padded to 160 (viewOnce false, fileName from the picked/dropped name), read with the producer reading rules (off-shape = Unsupported); 1:1 only, inside the peer libsignal envelope (MSGR-14.1-DESKTOP path)'
+  chunkedAead: 'AES-256-GCM, fresh random 32-byte key + 12-byte base nonce per attachment, 1 MiB chunks, nonce = base XOR big-endian index in its last 4 bytes, AAD = index BE uint32 || final flag; output size + 16 * max(1, ceil(size / 1 MiB)); pinned by the published vector (sha256 2692b291...)'
+  uploadUrl: 'MSGR-5.1-SERVER POST /v1/attachments/upload-url {contentLength = the SEALED length, 1..104857600} -> {attachmentId, uploadUrl, uploadHeaders{content-length}}, device Basic auth to the server origin; then a PUT of the ciphertext to uploadUrl with exactly uploadHeaders (never an Authorization header), https only'
+  downloadUrl: 'MSGR-5.1-SERVER GET /v1/attachments/:attachmentId/download-url -> {downloadUrl}; a GET of the ciphertext bounded by its sealed length, the digest verified BEFORE decrypting'
+  cap: 'msgr-server ATTACHMENT_MAX_BYTES = 104857600 on the sealed length, checked before any store write or request'
+
+localState:
+  staging: 'in memory only: a staged file is sealed chunk by chunk as it arrives (one plaintext chunk held, zeroed once sealed); no plaintext temp file exists; at most maxStaged staged at once'
+  blobs: 'device-store putAttachment under msgr-attachment/<attachmentId>: the chunked-AEAD ciphertext, sealed again by the store (attachments/<hmac>.att)'
+  records: 'inbox/attachment/<messageRef> msgr-attachment/1: direction, state (sent | downloading | ready | transport | decrypt) and per file the pointer (key, nonce, digest, size, type, name) inside the encrypted store'
+  noLog: 'attachment bytes, names and keys are content: nothing in attachments.ts, attachments-codec.ts, attachment-ports.ts, attachments-boundary.ts or compose.js logs'
+
+prerequisites:
+  design: 'Desktop.dc.html has the composer Add attachment button only; there is NO attachment-row, progress or save artboard: the transcript row reuses the bubble + chat-row vocabulary (workspace.css .msg-file, named gap)'
+  ownDeviceCopy: 'no published own-device kind carries an attachment (MSGR-7.3-IOS sentSync carries text; iOS treats any other sync as processed only), so the phone gets no copy of a desktop attachment send; phone convergence is a deferred observation'
+  groups: 'MSGR-6.3-IOS group messages carry only text, so attachments go to direct chats only'
+  imageMetadata: 'images are sent as files (not re-encoded / stripped of metadata as MSGR-5.5-IOS does): an isolated image decoder is not part of this ticket'
+  expiry: 'a disappearing attachment message drops its row on expiry, but its stored ciphertext stays until the wipe'
+  liveInterop: 'a live MSGR-5.5-IOS phone and a real S3 presigned PUT are not exercised here (controlled object-store fake); a live canary after landing is the real-data check'

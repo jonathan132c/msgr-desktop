@@ -57,13 +57,32 @@
   // `applied`: the "<count> <revision>" of what shows for shownRef, set only once a load or re-derive applied; '' = unknown.
   let loads = 0, picking = false, busy = 0, refreshes = 0, shownRef = '', live = false, applied = '';
   const refreshMs = 1000;
+  // MSGR-14.10-DESKTOP: an attachment message's bubble also carries its file block (no reference artboard: the chat-row
+  // name/preview vocabulary inside the bubble) with the file label, size, state and the explicit Save / Try again buttons
+  // compose.js handles; nothing is downloaded, decoded or shown from here (the file stays in the main process's store).
+  const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment" });
+  const paintFile = (box, m) => {
+    const state = str(m.attachmentState), [name, size, said, save, retry] = box.children;
+    const put = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+    put(name, str(m.fileLabel)); put(size, str(m.sizeLabel)); put(said, fileStates[state] ?? '');
+    if (box.dataset.state !== state) { save.disabled = false; retry.disabled = false; box.dataset.state = state; }
+    save.hidden = !(state === 'ready' || state === 'sent'); retry.hidden = !(state === 'transport' || state === 'decrypt');
+  };
+  const fileBlock = (m) => {
+    const box = el('span', 'msg-file'), button = (action, label) => { const b = el('button', 'msg-file-action', label); b.type = 'button'; b.dataset.action = action; return b; };
+    box.append(el('span', 'msg-file-name'), el('span', 'msg-file-size'), el('span', 'msg-file-state'), button('save', 'Save'), button('retry', 'Try again'));
+    paintFile(box, m);
+    return box;
+  };
   const bubble = (m) => {
     const text = el('span', '', str(m.text)), meta = el('span', 'msg-meta', str(m.timeLabel));
+    const parts = m.kind === 'attachment' ? [text, meta, fileBlock(m)] : [text, meta];
     let node;
-    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(text, meta); } else {
-      node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(text, meta); node.append(b);
+    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); } else {
+      node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(...parts); node.append(b);
     }
     node.dataset.messageRef = str(m.messageRef);
+    if (m.kind === 'attachment') node.dataset.kind = 'attachment';
     return node;
   };
   /** The re-derived window over the bubbles shown: kept nodes stay (text/time rewritten only when changed), order follows the
@@ -74,9 +93,10 @@
     const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n]));
     const nodes = answers.map((m) => {
       const n = known.get(str(m.messageRef));
-      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true)) return bubble(m);
+      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')) return bubble(m);
       const box = n.className === 'msg-own' ? n : n.children[0];
       put(box.children[0], str(m.text)); put(box.children[1], str(m.timeLabel));
+      if (m.kind === 'attachment') { const file = box.children[2], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
       return n;
     });
     const wanted = new Set(nodes);

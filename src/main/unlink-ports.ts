@@ -95,10 +95,10 @@ export function authedHeaders(auth: DeviceAuth, payload: Buffer | null, extra: R
  * One main-process HTTPS request with this device's auth: https only, no redirects, bounded body, timeout. A JSON
  * `body` (MSGR-12.5-DESKTOP's PUT /v1/keys) is sent with its exact byte length; it is never logged or echoed. `extra`
  * headers (MSGR-12.12-DESKTOP: the x-msgr-protocol/x-msgr-client pair) are sent as given and can never replace the
- * authorization, accept or content headers.
+ * authorization, accept or content headers. MSGR-14.10-DESKTOP adds POST for /v1/attachments/upload-url (same origin, auth, bounds).
  */
 export function httpsAuthed(origin: string, timeoutMs = 20000, limit = 4096, extra: Readonly<Record<string, string>> = {}):
-  (method: 'GET' | 'DELETE' | 'PUT', path: string, auth: DeviceAuth, body?: string) => Promise<{ status: number; body: Uint8Array }> {
+  (method: 'GET' | 'DELETE' | 'PUT' | 'POST', path: string, auth: DeviceAuth, body?: string) => Promise<{ status: number; body: Uint8Array }> {
   return (method, path, auth, body) => new Promise((resolve, reject) => {
     const checked = httpsOrigin(origin);
     if (!checked) { reject(new Error('request refused')); return; }

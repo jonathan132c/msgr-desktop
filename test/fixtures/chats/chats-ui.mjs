@@ -38,6 +38,9 @@ import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { within } from '../unlink/harness.mjs';
 
+/** MSGR-14.10-DESKTOP: the platform File/Blob a drop or paste hands the page: name, type, size and byte-range slice(). */
+const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size: bytes.length, bytes, start,
+  slice: (a = 0, b = bytes.length) => fakeFile(name, type, bytes.subarray(a, Math.min(b, bytes.length)), start + a) });
 /** The modeled transcript layout (workspace.css .transcript: padding var(--space-6), gap var(--space-3)). */
 export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
 
@@ -94,8 +97,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       replaceChildren(...kids) { for (const c of this.children) c.parentNode = null; this.children = []; mutated(this); this.append(...kids); },
       remove() { detach(this); },
       get nextSibling() { const s = this.parentNode?.children; return s ? s[s.indexOf(this) + 1] ?? null : null; },
-      closest(selector) { if (selector !== '[role="option"]') throw new Error(`unsupported selector ${selector}`);
-        for (let e = this; e; e = e.parentNode) if (e.attrs?.role === 'option') return e; return null; },
+      // '[role="option"]', and (MSGR-14.10-DESKTOP, compose.js) a bare data-attribute selector such as '[data-action]'.
+      closest(selector) {
+        const data = /^\[data-([a-z-]+)\]$/.exec(selector), key = data ? data[1].replace(/-([a-z])/g, (_m, c) => c.toUpperCase()) : null;
+        if (selector !== '[role="option"]' && !data) throw new Error(`unsupported selector ${selector}`);
+        for (let e = this; e; e = e.parentNode) if (data ? e.dataset?.[key] !== undefined : e.attrs?.role === 'option') return e; return null; },
+      contains(node) { for (let e = node; e; e = e.parentNode) if (e === this) return true; return false; },
       focus() { focused = this; }, scrollIntoView(options) { scrolls.push({ node: this, options }); notify(); },
       dispatch(type, init = {}) { const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
         for (let e = this; e; e = e.parentNode) for (const fn of e.listeners[type] ?? []) fn(event); return event; },
@@ -237,7 +244,13 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     get hidden() { return pageHidden; }, get visibilityState() { return pageHidden ? 'hidden' : 'visible'; } };
   /** The page is hidden (minimized, another tab/space) or shown again: document.hidden, then one visibilitychange. */
   const setHidden = (value) => { pageHidden = Boolean(value); root.dispatch('visibilitychange'); notify(); };
-  const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout });
+  // MSGR-14.10-DESKTOP: the platform's FileReader over the fake File below (readAsDataURL answers in a later microtask, as the
+  // platform answers asynchronously; every read is recorded in `reads`, its slice range and size).
+  const reads = [];
+  class FileReader {
+    readAsDataURL(blob) { reads.push({ start: blob.start, size: blob.size }); queueMicrotask(() => { this.result = `data:${blob.type || 'application/octet-stream'};base64,${blob.bytes.toString('base64')}`; this.onload?.(); notify(); }); }
+  }
+  const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search) vm.runInContext(searchSource, context);
@@ -264,7 +277,13 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
-    showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '',
+    showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', reads,
+    /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
+    file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
+    /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */
+    drop(target, files) { const dataTransfer = { types: ['Files'], files, dropEffect: 'none' }; target.dispatch('dragover', { dataTransfer }); return target.dispatch('drop', { dataTransfer }); },
+    /** A paste of `files` into the composer field (clipboardData.files); the paste event. */
+    paste: (files) => byId.get('composer-field').dispatch('paste', { clipboardData: { files } }),
     /** The n-th requests panel step (1-based). */
     requestStep: async (n) => { await until(() => signals.requests.length >= n, `requests step ${n}`); return signals.requests[n - 1]; } };
 }

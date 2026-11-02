@@ -14,7 +14,7 @@ const requestChannels = Object.freeze(['chats.requests', 'chats.request', 'chats
 
 test('the registry gains exactly chats.requests, chats.request and chats.accept: typed, flat, no id, aci, hash, number or key field', async () => {
   // MSGR-14.1-DESKTOP's three composer channels follow them.
-  assert.deepEqual(Object.keys(capabilities).slice(-6, -3), requestChannels);
+  assert.deepEqual(Object.keys(capabilities).slice(-12, -9), requestChannels);
   assert.deepEqual(Object.fromEntries(requestChannels.map((c) => [c, capabilities[c]])), {
     'chats.requests': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', count: 'number', revision: 'number' } },
     'chats.request': { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', acceptable: 'boolean' } },
@@ -24,7 +24,7 @@ test('the registry gains exactly chats.requests, chats.request and chats.accept:
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|receipt|typing/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderMove',\n {2}'chats\.requests', 'chats\.request', 'chats\.accept', 'messages\.send', 'drafts\.get', 'drafts\.set'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderMove',\n {2}'chats\.requests', 'chats\.request', 'chats\.accept', 'messages\.send', 'drafts\.get', 'drafts\.set',\n/);
   assert.match(await read('src/main/main.ts'), /\.\.\.chatRequestsBoundary\(\(\) => chatRequests\),/, 'main.ts serves the request table');
   assert.match(await read('src/main/main.ts'), /createChatRequests\(\{ store: \(\) => openStore, linked: [^\n]*pending: \(\) => chats\.pending\(\),\n {2}emit: \(event\) => accountSync\.emit\(event\)/,
     'composed over the chat list and the account sync emit, as the tests compose it');

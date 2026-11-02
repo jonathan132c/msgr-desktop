@@ -17,20 +17,37 @@
 //     when another chat opens.
 // Signals (attributes only): #composer data-state idle | sending | sent | failed | unsupported, data-sends (answered
 // sends), data-draft (the ref whose draft was restored) and data-saves (answered draft saves).
+// MSGR-14.10-DESKTOP attachments (attachments.* channels): Add attachment (#composer-attach, the artboard's 48 px button)
+// asks the MAIN process to show the OS picker (attachments.pick: no path ever reaches this page); a file dropped on the
+// conversation or pasted into the field is read here with FileReader only (the renderer has no file or network authority)
+// and relayed in 3 MiB base64 chunks (attachments.begin / append, sealed at once in the main process), then sent
+// (attachments.send) to the open chat. One file at a time, in order. A refused or failed one is said in #composer-note
+// (too large, can't send here, couldn't send); a failed upload keeps its staged ref, and Send retries exactly that upload.
+// The transcript row's Save (attachments.save: the OS save dialog in the main process) and Try again (attachments.retry)
+// are handled here by delegation on #transcript. Signals: #composer data-attach-state (the last answered attachment state)
+// and data-attachments (answered attachment sends); #transcript data-saves-files (answered Saves).
 (() => {
   const by = (id) => document.getElementById(id);
   const composer = by('composer'), field = by('composer-field'), sendButton = by('composer-send'), rows = by('chat-rows'), note = by('composer-note');
+  const attachButton = by('composer-attach'), conversation = by('conversation'), transcript = by('transcript');
   if (!composer || !field || !sendButton || !rows) return;
   const say = (text) => { if (note) { note.hidden = text === ''; note.textContent = text; } };
   const told = Object.freeze({ unsupported: "Can't send to this chat.", failed: "Couldn't send. Your message is still here. Try again.", sent: '' });
+  const toldFile = Object.freeze({ 'too-large': 'This file is too large. Attachments can be up to 100 MB.', unsupported: "Can't send attachments to this chat.",
+    failed: "Couldn't send the attachment. Select Send to try again.", other: "Couldn't send the attachment. Try again." });
   const grow = () => { if (field.style) { field.style.height = ''; if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight}px`; } };
   // Without the bridge nothing can be sent or saved: the field only grows with its lines and Send stays disabled.
   const bridge = window.msgr;
   if (!bridge) { field.addEventListener('input', grow); return; }
-  const saveAfterMs = 400;
+  const saveAfterMs = 400, chunkBytes = 3 * 1024 * 1024;
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
   let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, loads = 0;
-  const update = () => { sendButton.disabled = sending || ref === '' || field.value.trim() === ''; };
+  // Attachments: the files waiting their turn, whether one is in flight, and the staged ref of a failed upload (per chat).
+  let queue = [], attaching = false, retry = null, attachments = 0, fileSaves = 0;
+  const update = () => {
+    sendButton.disabled = sending || attaching || ref === '' || (field.value.trim() === '' && !(retry !== null && retry.chat === ref));
+    if (attachButton) attachButton.disabled = ref === '' || attaching;
+  };
   /** Saves the pending draft now (a chat switch, a send) or after the pause. */
   const save = () => {
     if (timer !== null) { clearTimeout(timer); timer = null; }
@@ -58,6 +75,7 @@
     });
   };
   const send = async () => {
+    if (field.value.trim() === '' && retry !== null && retry.chat === ref) { const r = retry; retry = null; void attach(r.chat, () => sendStaged(r.ref, r.chat)); return; }
     const text = field.value, to = ref, typed = edits;
     if (sending || to === '' || text.trim() === '') return;
     sending = true; update(); say(''); composer.dataset.state = 'sending';
@@ -81,6 +99,65 @@
     composer.dataset.sends = String(++sends);
     update();
   };
+  // Attachments. Each runs alone (attaching), its answer said only while its chat is still open.
+  const sendStaged = (staged, chat) => bridge.invoke('attachments.send', { ref: staged, chatRef: chat, caption: '' }).then((a) => ({ ...a, staged })).catch(() => null);
+  const attach = async (chat, run) => {
+    attaching = true; update(); say('');
+    let answer = null;
+    try { answer = await run(); } catch { answer = null; } finally { attaching = false; }
+    const state = answer && typeof answer.state === 'string' ? answer.state : 'other';
+    if (state === 'failed' && answer.staged) retry = { ref: answer.staged, chat };
+    if (ref === chat) say(answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[state] ?? toldFile.other);
+    composer.dataset.attachState = state; composer.dataset.attachments = String(++attachments);
+    update();
+    const next = queue.shift();
+    if (next) void next();
+  };
+  /** FileReader (the renderer's only file access): one slice as standard base64. */
+  const slice = (blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => { const url = String(reader.result); resolve(url.slice(url.indexOf(',') + 1)); };
+    reader.onerror = () => reject(new Error('read failed'));
+    reader.readAsDataURL(blob);
+  });
+  const relay = async (file, chat) => {
+    const begun = await bridge.invoke('attachments.begin', { name: String(file.name ?? ''), type: String(file.type ?? ''), size: Number(file.size) });
+    if (!begun || begun.state !== 'open') return begun;
+    for (let at = 0; at < file.size; at += chunkBytes) await bridge.invoke('attachments.append', { ref: begun.ref, bytes: await slice(file.slice(at, at + chunkBytes)) });
+    return sendStaged(begun.ref, chat);
+  };
+  const enqueue = (files) => {
+    const chat = ref;
+    if (chat === '') return;
+    for (const file of files) {
+      const job = () => attach(chat, () => relay(file, chat));
+      if (attaching) queue.push(job); else void job();
+    }
+  };
+  if (attachButton) attachButton.addEventListener('click', () => { const chat = ref; if (chat !== '' && !attaching) void attach(chat, () => bridge.invoke('attachments.pick', { chatRef: chat, caption: '' })); });
+  const hasFiles = (event) => Array.from(event.dataTransfer?.types ?? []).includes('Files');
+  // A file dragged anywhere never navigates the window; one dropped on the open conversation is sent to it.
+  document.addEventListener('dragover', (event) => { if (hasFiles(event)) { event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = ref !== '' && conversation?.contains(event.target) ? 'copy' : 'none'; } });
+  document.addEventListener('drop', (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    if (conversation && conversation.contains(event.target)) enqueue(Array.from(event.dataTransfer.files ?? []));
+  });
+  field.addEventListener('paste', (event) => {
+    const files = Array.from(event.clipboardData?.files ?? []);
+    if (files.length === 0) return;
+    event.preventDefault(); enqueue(files);
+  });
+  // The transcript row's explicit Save and Try again (search.js renders them; the message is named by its opaque ref).
+  if (transcript) transcript.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action]'), row = button?.closest('[data-message-ref]');
+    if (!button || !row || button.disabled) return;
+    const messageRef = row.dataset.messageRef;
+    if (button.dataset.action === 'save') {
+      button.disabled = true;
+      void bridge.invoke('attachments.save', { messageRef }).catch(() => null).then(() => { button.disabled = false; transcript.dataset.savesFiles = String(++fileSaves); });
+    } else if (button.dataset.action === 'retry') { button.disabled = true; void bridge.invoke('attachments.retry', { messageRef }).catch(() => null); }
+  });
   field.addEventListener('compositionstart', () => { composing = true; });
   field.addEventListener('compositionend', () => { composing = false; });
   field.addEventListener('keydown', (event) => {

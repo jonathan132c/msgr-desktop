@@ -340,9 +340,11 @@ test('AC1 no request: the scan catches a planted network or upload call (not vac
 // call anywhere in the main process still fails, and no diagnostics module may reach it. The second reviewed path is
 // MSGR-12.6-DESKTOP's device link: link-ports' main-process https PUT /v1/devices/link to the server origin from
 // dist/server-config.json only (unconfigured by default: no request). The third is MSGR-12.9-DESKTOP's unlink-ports
-// (DELETE /v1/devices/:id and the 401 probe, same origin, only while linked). All are pinned to exactly their known hits.
+// (DELETE /v1/devices/:id and the 401 probe, same origin, only while linked). The fourth is MSGR-14.10-DESKTOP's
+// attachment-ports signedTransfer (a bare https PUT/GET of ciphertext to the server-minted signed URL, no credential).
+// All are pinned to exactly their known hits.
 const updateNetwork = Object.freeze({ updater: [String(networkPatterns[1])], 'update-ports': [String(networkPatterns[3])],
-  'link-ports': [String(networkPatterns[3])], 'unlink-ports': [String(networkPatterns[3])] });
+  'link-ports': [String(networkPatterns[3])], 'unlink-ports': [String(networkPatterns[3])], 'attachment-ports': [String(networkPatterns[3])] });
 test('AC1 no request: the compiled main process and its sources contain no network, upload or analytics call', async () => {
   const files = [];
   for (const [dir, ext] of [['src/main/', '.ts'], ['dist/main/', '.js']]) {
@@ -437,8 +439,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const requestsList = [...(requests.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const messages = await readFile(new URL('contracts/msgr-14-1-desktop.yaml', root), 'utf8');
   const messagesList = [...(messages.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const attachments = await readFile(new URL('contracts/msgr-14-10-desktop.yaml', root), 'utf8');
+  const attachmentsList = [...(attachments.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
-    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList], Object.keys(capabilities));
+    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList, ...attachmentsList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

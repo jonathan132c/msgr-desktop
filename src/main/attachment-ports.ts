@@ -1,0 +1,145 @@
+import type { ClientRequest, IncomingMessage, RequestOptions } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { open, stat, writeFile } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
+import { decodeDownloadUrl, decodeUploadTicket, downloadUrlPath, signedUrl, uploadUrlPath, uploadUrlRequest, type UploadTicket } from './attachments-codec.js';
+import type { DeviceAuth } from './unlink.js';
+
+/**
+ * Production ports for attachments (MSGR-14.10-DESKTOP), main process only; the renderer keeps connect-src 'none' and has
+ * no file authority. Two network paths, both https only, no redirects followed, bounded, nothing logged:
+ *   - the relay's MSGR-5.1-SERVER routes over unlink-ports httpsAuthed (device Basic auth, the validated server origin only):
+ *     POST /v1/attachments/upload-url {contentLength = the SEALED size} and GET /v1/attachments/:id/download-url;
+ *   - the object store's SIGNED URLs those routes mint (another origin): a bare PUT of the ciphertext with exactly the signed
+ *     headers, and a GET bounded by the expected sealed length. NEVER an Authorization header, a cookie or the device
+ *     credential: the URL's own signature is the only authority (msgr-ios AttachmentObjectTransport does the same).
+ * The OS dialogs are main-process Electron dialogs passed in structurally (no electron import here), so the renderer never
+ * names a path: a picked file is read here, and decrypted bytes are written ONLY to the path the user chose in Save.
+ */
+export const routeResponseLimit = 16_384, signedResponseLimit = 65_536, transferTimeoutMs = 120_000;
+/** One file read from disk for sending: at most this many bytes per chunk. */
+export const readChunkBytes = 1_048_576;
+
+type Authed = (method: 'GET' | 'DELETE' | 'PUT' | 'POST', path: string, auth: DeviceAuth, body?: string) => Promise<{ status: number; body: Uint8Array }>;
+export interface AttachmentRoutes {
+  /** A server-minted upload slot for `contentLength` sealed bytes; throws on any non-200 or off-shape answer. */
+  uploadTicket(auth: DeviceAuth, contentLength: number): Promise<UploadTicket>;
+  /** The signed GET URL of `attachmentId`; throws on any non-200 or off-shape answer. */
+  downloadUrl(auth: DeviceAuth, attachmentId: string): Promise<string>;
+}
+export interface SignedTransfer {
+  /** PUTs `body` to the signed URL with exactly `headers`; throws unless the store answered 2xx. */
+  put(url: string, headers: Readonly<Record<string, string>>, body: Uint8Array): Promise<void>;
+  /** GETs the signed URL; throws unless 200 with at most `limit` bytes. */
+  get(url: string, limit: number): Promise<Buffer>;
+}
+const transportFailed = () => new Error('attachment transport failed');
+
+export function attachmentRoutes(send: Authed): AttachmentRoutes {
+  return Object.freeze({
+    async uploadTicket(auth: DeviceAuth, contentLength: number): Promise<UploadTicket> {
+      const answer = await send('POST', uploadUrlPath, auth, uploadUrlRequest(contentLength)).catch(() => { throw transportFailed(); });
+      const ticket = answer.status === 200 ? decodeUploadTicket(answer.body, contentLength) : null;
+      if (!ticket) throw transportFailed();
+      return ticket;
+    },
+    async downloadUrl(auth: DeviceAuth, attachmentId: string): Promise<string> {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(attachmentId)) throw transportFailed();
+      const answer = await send('GET', downloadUrlPath(attachmentId), auth).catch(() => { throw transportFailed(); });
+      const url = answer.status === 200 ? decodeDownloadUrl(answer.body) : null;
+      if (!url) throw transportFailed();
+      return url;
+    },
+  });
+}
+
+/** node:https request's shape (injectable so the header discipline is provable without a network). */
+export type Requester = (url: URL, options: RequestOptions, callback: (res: IncomingMessage) => void) => ClientRequest;
+/** The headers a signed PUT sends: exactly the signed ones (lowercased, string-valued); never authorization or cookie. */
+export function signedHeaders(headers: Readonly<Record<string, string>>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(headers)) {
+    const name = k.toLowerCase();
+    if (typeof v !== 'string' || name === 'authorization' || name === 'cookie' || name === 'proxy-authorization' || !/^[a-z0-9-]+$/.test(name)) throw transportFailed();
+    out[name] = v;
+  }
+  return out;
+}
+export function signedTransfer(requester: Requester = httpsRequest as unknown as Requester, timeoutMs = transferTimeoutMs): SignedTransfer {
+  const exchange = (method: 'PUT' | 'GET', url: string, headers: Record<string, string>, body: Uint8Array | null, limit: number) =>
+    new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
+      const target = signedUrl(url);
+      if (!target) { reject(transportFailed()); return; }
+      let req: ClientRequest;
+      try {
+        req = requester(target, { method, headers, timeout: timeoutMs }, (res) => {
+          const chunks: Buffer[] = []; let total = 0, over = false;
+          res.on('data', (chunk: Buffer) => { total += chunk.length; if (total > limit) { over = true; req.destroy(transportFailed()); return; } if (!over) chunks.push(chunk); });
+          res.on('end', () => { if (res.complete && !over) resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) }); else reject(transportFailed()); });
+          res.on('error', () => reject(transportFailed()));
+        });
+      } catch { reject(transportFailed()); return; }
+      req.on('timeout', () => req.destroy(transportFailed()));
+      req.on('error', () => reject(transportFailed()));
+      req.end(body ?? undefined);
+    });
+  return Object.freeze({
+    async put(url: string, headers: Readonly<Record<string, string>>, body: Uint8Array): Promise<void> {
+      const sent = signedHeaders(headers);
+      if (sent['content-length'] !== String(body.length)) throw transportFailed();
+      const answer = await exchange('PUT', url, sent, body, signedResponseLimit);
+      if (answer.status < 200 || answer.status > 299) throw transportFailed();
+    },
+    async get(url: string, limit: number): Promise<Buffer> {
+      const answer = await exchange('GET', url, {}, null, limit);
+      if (answer.status !== 200) { answer.body.fill(0); throw transportFailed(); }
+      return answer.body;
+    },
+  });
+}
+
+/** The MIME type a picked file is labelled with (by extension; anything else is a generic file). */
+const types: Readonly<Record<string, string>> = Object.freeze({ '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif',
+  '.webp': 'image/webp', '.heic': 'image/heic', '.pdf': 'application/pdf', '.txt': 'text/plain', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime', '.zip': 'application/zip' });
+export const contentTypeFor = (name: string) => types[extname(name).toLowerCase()] ?? 'application/octet-stream';
+export type PickedFile = Readonly<{ name: string; type: string; size: number; chunks: () => AsyncGenerator<Buffer> }>;
+/** The file at `path` (the OS picker's answer, never the renderer's): its name, type, size and a bounded chunk reader. */
+export async function readPicked(path: string): Promise<PickedFile | null> {
+  const info = await stat(path).catch(() => null);
+  if (!info?.isFile()) return null;
+  const size = info.size;
+  async function* chunks(): AsyncGenerator<Buffer> {
+    const handle = await open(path, 'r');
+    try {
+      for (let at = 0; at < size;) {
+        const buffer = Buffer.alloc(Math.min(readChunkBytes, size - at)), { bytesRead } = await handle.read(buffer, 0, buffer.length, at);
+        if (bytesRead === 0) throw transportFailed();
+        at += bytesRead; yield buffer.subarray(0, bytesRead);
+      }
+    } finally { await handle.close(); }
+  }
+  return Object.freeze({ name: basename(path), type: contentTypeFor(path), size, chunks });
+}
+/** Writes decrypted bytes to the user-chosen path (owner read/write only). The ONLY plaintext write of the feature. */
+export const writeChosenFile = (path: string, bytes: Uint8Array) => writeFile(path, bytes, { mode: 0o600 });
+
+export interface AttachmentDialogs {
+  /** The OS open dialog: one file path, or null when cancelled. */
+  pick(): Promise<string | null>;
+  /** The OS save dialog prefilled with `defaultName`: the chosen path, or null when cancelled. */
+  saveTo(defaultName: string): Promise<string | null>;
+}
+type OpenResult = { canceled: boolean; filePaths: string[] };
+type SaveResult = { canceled: boolean; filePath?: string };
+/** Electron's dialog module, structurally (main.ts passes it): modal to the window when there is one. */
+export interface DialogModule {
+  showOpenDialog(options: { properties: ['openFile'] }): Promise<OpenResult>;
+  showSaveDialog(options: { defaultPath: string }): Promise<SaveResult>;
+}
+export function electronDialogs(dialog: DialogModule): AttachmentDialogs {
+  return Object.freeze({
+    pick: async () => { const r = await dialog.showOpenDialog({ properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0] ?? null; },
+    saveTo: async (defaultName: string) => { const r = await dialog.showSaveDialog({ defaultPath: defaultName }); return r.canceled || !r.filePath ? null : r.filePath; },
+  });
+}
