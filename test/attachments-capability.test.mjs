@@ -87,3 +87,16 @@ test('the signed-URL port sends exactly the signed headers, never a credential, 
   await assert.rejects(t.get('https://objects.example/b', 63), /transport failed/, 'a body over its sealed length is refused');
   assert.deepEqual(seen.at(-1).headers, {}, 'a GET carries no header of its own');
 });
+
+test('the signed-URL port destroys a request whose signal aborts (stop()), rejecting at once instead of waiting on the store', async () => {
+  let destroyed = 0, timer;
+  const requester = () => { const req = new EventEmitter(); req.destroy = (e) => { destroyed++; queueMicrotask(() => req.emit('error', e)); }; req.end = () => undefined; return req; };
+  const controller = new AbortController(), t = signedTransfer(requester);
+  const pending = t.get('https://objects.example/held', 100, controller.signal);
+  controller.abort();
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('aborted GET: not settled within 5000 ms')), 5000); });
+  await assert.rejects(Promise.race([pending, late]).finally(() => clearTimeout(timer)), /attachment transport failed/);
+  assert.equal(destroyed, 1, 'the request was destroyed');
+  await assert.rejects(t.get('https://objects.example/b', 100, controller.signal), /transport failed/, 'an already-aborted signal never reaches the network');
+  assert.equal(destroyed, 1);
+});

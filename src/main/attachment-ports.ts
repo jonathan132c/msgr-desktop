@@ -27,11 +27,12 @@ export interface AttachmentRoutes {
   /** The signed GET URL of `attachmentId`; throws on any non-200 or off-shape answer. */
   downloadUrl(auth: DeviceAuth, attachmentId: string): Promise<string>;
 }
+/** Both calls take the service's stop signal: an abort destroys the request at once (it rejects), so stop() never waits on a transfer. */
 export interface SignedTransfer {
   /** PUTs `body` to the signed URL with exactly `headers`; throws unless the store answered 2xx. */
-  put(url: string, headers: Readonly<Record<string, string>>, body: Uint8Array): Promise<void>;
+  put(url: string, headers: Readonly<Record<string, string>>, body: Uint8Array, signal?: AbortSignal): Promise<void>;
   /** GETs the signed URL; throws unless 200 with at most `limit` bytes. */
-  get(url: string, limit: number): Promise<Buffer>;
+  get(url: string, limit: number, signal?: AbortSignal): Promise<Buffer>;
 }
 const transportFailed = () => new Error('attachment transport failed');
 
@@ -66,32 +67,35 @@ export function signedHeaders(headers: Readonly<Record<string, string>>): Record
   return out;
 }
 export function signedTransfer(requester: Requester = httpsRequest as unknown as Requester, timeoutMs = transferTimeoutMs): SignedTransfer {
-  const exchange = (method: 'PUT' | 'GET', url: string, headers: Record<string, string>, body: Uint8Array | null, limit: number) =>
+  const exchange = (method: 'PUT' | 'GET', url: string, headers: Record<string, string>, body: Uint8Array | null, limit: number, signal?: AbortSignal) =>
     new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
       const target = signedUrl(url);
-      if (!target) { reject(transportFailed()); return; }
+      if (!target || signal?.aborted) { reject(transportFailed()); return; }
       let req: ClientRequest;
+      const onAbort = () => req.destroy(transportFailed());
+      const done = () => signal?.removeEventListener('abort', onAbort);
       try {
         req = requester(target, { method, headers, timeout: timeoutMs }, (res) => {
           const chunks: Buffer[] = []; let total = 0, over = false;
           res.on('data', (chunk: Buffer) => { total += chunk.length; if (total > limit) { over = true; req.destroy(transportFailed()); return; } if (!over) chunks.push(chunk); });
-          res.on('end', () => { if (res.complete && !over) resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) }); else reject(transportFailed()); });
-          res.on('error', () => reject(transportFailed()));
+          res.on('end', () => { done(); if (res.complete && !over) resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) }); else reject(transportFailed()); });
+          res.on('error', () => { done(); reject(transportFailed()); });
         });
       } catch { reject(transportFailed()); return; }
+      signal?.addEventListener('abort', onAbort, { once: true });
       req.on('timeout', () => req.destroy(transportFailed()));
-      req.on('error', () => reject(transportFailed()));
+      req.on('error', () => { done(); reject(transportFailed()); });
       req.end(body ?? undefined);
     });
   return Object.freeze({
-    async put(url: string, headers: Readonly<Record<string, string>>, body: Uint8Array): Promise<void> {
+    async put(url: string, headers: Readonly<Record<string, string>>, body: Uint8Array, signal?: AbortSignal): Promise<void> {
       const sent = signedHeaders(headers);
       if (sent['content-length'] !== String(body.length)) throw transportFailed();
-      const answer = await exchange('PUT', url, sent, body, signedResponseLimit);
+      const answer = await exchange('PUT', url, sent, body, signedResponseLimit, signal);
       if (answer.status < 200 || answer.status > 299) throw transportFailed();
     },
-    async get(url: string, limit: number): Promise<Buffer> {
-      const answer = await exchange('GET', url, {}, null, limit);
+    async get(url: string, limit: number, signal?: AbortSignal): Promise<Buffer> {
+      const answer = await exchange('GET', url, {}, null, limit, signal);
       if (answer.status !== 200) { answer.body.fill(0); throw transportFailed(); }
       return answer.body;
     },

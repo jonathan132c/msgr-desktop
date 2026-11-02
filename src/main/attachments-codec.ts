@@ -124,13 +124,24 @@ export function sealChunked(key: Uint8Array, nonce: Uint8Array, plain: Uint8Arra
   const sealer = createChunkSealer(key, nonce, plain.length);
   return Buffer.concat([...sealer.push(plain), ...sealer.finish()]);
 }
+/**
+ * Opens a sealed output ONE chunk at a time, in order: each chunk's plaintext (the caller zeroes it) before the next is
+ * opened, so a caller can verify or write a 100 MiB file without holding its whole plaintext; throws (no detail) at the
+ * first reordered, dropped, truncated, appended or tampered chunk.
+ */
+export function* openChunks(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Array): Generator<Buffer, void, undefined> {
+  if (key.length !== keyBytes || nonce.length !== nonceBytes || sealed.length < tagBytes) throw refused();
+  const step = chunkPlaintextBytes + tagBytes, chunks = Math.ceil(sealed.length / step);
+  for (let i = 0; i < chunks; i++) {
+    let plain: Buffer;
+    try { plain = openChunk(key, nonce, i, i === chunks - 1, sealed.subarray(i * step, Math.min(sealed.length, (i + 1) * step))); } catch { throw refused(); }
+    yield plain;
+  }
+}
 /** Opens a whole sealed output; throws (no detail) on any reordered, dropped, truncated, appended or tampered chunk. */
 export function openChunked(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Array): Buffer {
-  if (key.length !== keyBytes || nonce.length !== nonceBytes || sealed.length < tagBytes) throw refused();
-  const step = chunkPlaintextBytes + tagBytes, chunks = Math.ceil(sealed.length / step), out: Buffer[] = [];
-  try {
-    for (let i = 0; i < chunks; i++) out.push(openChunk(key, nonce, i, i === chunks - 1, sealed.subarray(i * step, Math.min(sealed.length, (i + 1) * step))));
-  } catch { for (const b of out) b.fill(0); throw refused(); }
+  const out: Buffer[] = [];
+  try { for (const plain of openChunks(key, nonce, sealed)) out.push(plain); } catch { for (const b of out) b.fill(0); throw refused(); }
   const plain = Buffer.concat(out);
   for (const b of out) b.fill(0);
   return plain;

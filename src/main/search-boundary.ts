@@ -32,7 +32,11 @@ const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false
 const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false, kind: '', fileLabel: '',
   sizeLabel: '', attachmentState: '' });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
-export interface AttachmentRows { row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string }> | null; revision(): number }
+export interface AttachmentRows {
+  row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string }> | null;
+  /** Moves only when the attachment state of one of `messageRefs` changed. */
+  revision(messageRefs: readonly string[]): number;
+}
 const isRef = (v: string) => /^[0-9a-f]{32}$/.test(v);
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
 const refused = () => new Error('search refused');
@@ -74,8 +78,10 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const listed = chats().rows().some((r) => r.ref === chatRef);
       const t = listed ? search().transcript(chatRef, messageRef === '' ? null : messageRef) : null;
       if (!t) return { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '' };
-      // MSGR-14.10-DESKTOP: an attachment state change (downloaded, failed, retried) moves the revision too.
-      const files = attachments(), at = now(), revision = `${t.revision}.${localDay(at)}${files ? `.${files.revision()}` : ''}`, key = `${chatRef} ${messageRef} ${revision}`;
+      // MSGR-14.10-DESKTOP: an attachment state change (downloaded, failed, retried) of a message in THIS window moves the
+      // revision too; another chat's attachment activity does not, so an unchanged chat still fetches no rows.
+      const files = attachments(), at = now(), refs = t.messages.map((m) => m.messageRef);
+      const revision = `${t.revision}.${localDay(at)}${files ? `.${files.revision(refs)}` : ''}`, key = `${chatRef} ${messageRef} ${revision}`;
       if (built === null || built.key !== key) {
         built = { key, rows: Object.freeze(t.messages.map((m): MessageView => {
           const file = files?.row(m.messageRef) ?? null;

@@ -119,6 +119,63 @@ test('a failed upload is said and Send retries exactly that staged file over the
   } finally { await a.cleanup(); }
 });
 
+test('Send with text in the field still retries the failed upload (and sends the text): the attachment is never silently left unsent', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const c = await ui(a);
+    await c.open(ALICE);
+    a.store.faults.put.push('refuse');
+    c.view.paste([c.view.file('r.png', 'image/png', plaintextOf(2048))]);
+    await c.answered(1);
+    const field = c.view.by('composer-field');
+    field.value = 'and the photo'; field.dispatch('input');
+    c.view.by('composer-send').click();
+    await c.answered(2);
+    await c.view.until(() => c.node.dataset.sends === '1', 'text send answered');
+    await a.settled('retried with text');
+    assert.deepEqual([c.used('attachments.send').length, c.used('messages.send').length, c.node.dataset.attachState], [2, 1, 'queued']);
+    assert.equal(a.store.calls.filter((x) => x.method === 'PUT').length, 2, 'the upload went out again');
+  } finally { await a.cleanup(); }
+});
+
+test('two failed uploads both stay retryable: Send retries each of them', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const c = await ui(a);
+    await c.open(ALICE);
+    a.store.faults.put.push('refuse', 'refuse');
+    c.view.paste([c.view.file('one.png', 'image/png', plaintextOf(2048)), c.view.file('two.png', 'image/png', plaintextOf(3000))]);
+    await c.answered(2);
+    assert.equal(c.node.dataset.attachState, 'failed');
+    c.view.by('composer-send').click();
+    await c.answered(4); await a.settled('both retried');
+    assert.deepEqual([c.used('attachments.send').length, a.store.calls.filter((x) => x.method === 'PUT').length, c.note.hidden], [4, 4, true]);
+    const got = await a.peerReceives(a.f.device(alice, 1));
+    assert.deepEqual(got.map((g) => g.doc.attachments[0].fileName).sort(), ['one.png', 'two.png']);
+  } finally { await a.cleanup(); }
+});
+
+test('Try again is usable again once a retry that failed straight back into the same state is answered', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const c = await ui(a), a1 = a.f.device(alice, 1);
+    await a.f.pairWith(a1);
+    await c.open(ALICE);
+    a.store.faults.get.push('drop', 'drop');
+    await a.f.deliver([await a.f.frame(a1, a.peerUpload(plaintextOf(5000), { fileName: 'scan.pdf', timestamp: a.h.clock.now - 500 }))]);
+    await c.refreshed('received row');
+    let row = c.fileRow(c.t.children.at(-1));
+    row.retryButton.click();
+    await c.view.until(() => c.t.dataset.retriesFiles === '1', 'retry answered');
+    row = c.fileRow(c.t.children.at(-1));
+    assert.deepEqual([row.state, row.retry, row.retryButton.disabled], ["Couldn't download", true, false], 'still failed, and Try again works again');
+    row.retryButton.click();
+    await c.view.until(() => c.t.dataset.retriesFiles === '2', 'second retry answered');
+    await c.refreshed('ready row');
+    assert.deepEqual([c.fileRow(c.t.children.at(-1)).state, c.used('attachments.retry').length], ['', 2]);
+  } finally { await a.cleanup(); }
+});
+
 test('a received file: Try again after a failed download, then the explicit Save writes only the chosen file', async () => {
   const a = await attachmentsFixture();
   try {

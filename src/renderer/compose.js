@@ -22,10 +22,13 @@
 // conversation or pasted into the field is read here with FileReader only (the renderer has no file or network authority)
 // and relayed in 3 MiB base64 chunks (attachments.begin / append, sealed at once in the main process), then sent
 // (attachments.send) to the open chat. One file at a time, in order. A refused or failed one is said in #composer-note
-// (too large, can't send here, couldn't send); a failed upload keeps its staged ref, and Send retries exactly that upload.
+// (too large, can't send here, couldn't send); every failed upload keeps its staged ref (per chat), and Send retries each of
+// that chat's failed uploads, also when the field holds text (which is then sent as well), so none is left silently unsent.
 // The transcript row's Save (attachments.save: the OS save dialog in the main process) and Try again (attachments.retry)
-// are handled here by delegation on #transcript. Signals: #composer data-attach-state (the last answered attachment state)
-// and data-attachments (answered attachment sends); #transcript data-saves-files (answered Saves).
+// are handled here by delegation on #transcript; each button is usable again once its call is answered (a retry that fails
+// straight back into the same state keeps a working Try again). Signals: #composer data-attach-state (the last answered
+// attachment state) and data-attachments (answered attachment sends); #transcript data-saves-files (answered Saves) and
+// data-retries-files (answered Try again).
 (() => {
   const by = (id) => document.getElementById(id);
   const composer = by('composer'), field = by('composer-field'), sendButton = by('composer-send'), rows = by('chat-rows'), note = by('composer-note');
@@ -42,10 +45,11 @@
   const saveAfterMs = 400, chunkBytes = 3 * 1024 * 1024;
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
   let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, loads = 0;
-  // Attachments: the files waiting their turn, whether one is in flight, and the staged ref of a failed upload (per chat).
-  let queue = [], attaching = false, retry = null, attachments = 0, fileSaves = 0;
+  // Attachments: the files waiting their turn, whether one is in flight, and the staged refs of failed uploads ({ref, chat}).
+  let queue = [], attaching = false, retries = [], attachments = 0, fileSaves = 0, fileRetries = 0;
+  const retryable = () => retries.some((r) => r.chat === ref);
   const update = () => {
-    sendButton.disabled = sending || attaching || ref === '' || (field.value.trim() === '' && !(retry !== null && retry.chat === ref));
+    sendButton.disabled = sending || attaching || ref === '' || (field.value.trim() === '' && !retryable());
     if (attachButton) attachButton.disabled = ref === '' || attaching;
   };
   /** Saves the pending draft now (a chat switch, a send) or after the pause. */
@@ -75,7 +79,12 @@
     });
   };
   const send = async () => {
-    if (field.value.trim() === '' && retry !== null && retry.chat === ref) { const r = retry; retry = null; void attach(r.chat, () => sendStaged(r.ref, r.chat)); return; }
+    // Every failed upload of this chat is retried first (one at a time, queued); text in the field is then sent as well.
+    if (!sending && ref !== '' && retryable()) {
+      const chat = ref, mine = retries.filter((r) => r.chat === chat);
+      retries = retries.filter((r) => r.chat !== chat);
+      for (const r of mine) run(() => attach(chat, () => sendStaged(r.ref, chat)));
+    }
     const text = field.value, to = ref, typed = edits;
     if (sending || to === '' || text.trim() === '') return;
     sending = true; update(); say(''); composer.dataset.state = 'sending';
@@ -100,13 +109,15 @@
     update();
   };
   // Attachments. Each runs alone (attaching), its answer said only while its chat is still open.
+  /** Runs an attachment job now, or after the one in flight (in order). */
+  const run = (job) => { if (attaching) queue.push(job); else void job(); };
   const sendStaged = (staged, chat) => bridge.invoke('attachments.send', { ref: staged, chatRef: chat, caption: '' }).then((a) => ({ ...a, staged })).catch(() => null);
   const attach = async (chat, run) => {
     attaching = true; update(); say('');
     let answer = null;
     try { answer = await run(); } catch { answer = null; } finally { attaching = false; }
     const state = answer && typeof answer.state === 'string' ? answer.state : 'other';
-    if (state === 'failed' && answer.staged) retry = { ref: answer.staged, chat };
+    if (state === 'failed' && answer.staged) retries.push({ ref: answer.staged, chat });
     if (ref === chat) say(answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[state] ?? toldFile.other);
     composer.dataset.attachState = state; composer.dataset.attachments = String(++attachments);
     update();
@@ -129,10 +140,7 @@
   const enqueue = (files) => {
     const chat = ref;
     if (chat === '') return;
-    for (const file of files) {
-      const job = () => attach(chat, () => relay(file, chat));
-      if (attaching) queue.push(job); else void job();
-    }
+    for (const file of files) run(() => attach(chat, () => relay(file, chat)));
   };
   if (attachButton) attachButton.addEventListener('click', () => { const chat = ref; if (chat !== '' && !attaching) void attach(chat, () => bridge.invoke('attachments.pick', { chatRef: chat, caption: '' })); });
   const hasFiles = (event) => Array.from(event.dataTransfer?.types ?? []).includes('Files');
@@ -156,7 +164,10 @@
     if (button.dataset.action === 'save') {
       button.disabled = true;
       void bridge.invoke('attachments.save', { messageRef }).catch(() => null).then(() => { button.disabled = false; transcript.dataset.savesFiles = String(++fileSaves); });
-    } else if (button.dataset.action === 'retry') { button.disabled = true; void bridge.invoke('attachments.retry', { messageRef }).catch(() => null); }
+    } else if (button.dataset.action === 'retry') {
+      button.disabled = true;
+      void bridge.invoke('attachments.retry', { messageRef }).catch(() => null).then(() => { button.disabled = false; transcript.dataset.retriesFiles = String(++fileRetries); });
+    }
   });
   field.addEventListener('compositionstart', () => { composing = true; });
   field.addEventListener('compositionend', () => { composing = false; });

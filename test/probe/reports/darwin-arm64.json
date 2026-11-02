@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "be023584178b5283dd565c58fd8cf1911503b0974eeb967fd7084355e8448482",
-  "startedAt": "2026-11-02T02:34:15.031Z",
+  "sourceDigest": "680de995045269f73a386279aff0b2838b73c64acfb5bcb009fd479b34f63111",
+  "startedAt": "2026-11-02T03:25:24.334Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -650,6 +650,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-02T02:34:18.445Z",
+  "finishedAt": "2026-11-02T03:25:27.479Z",
   "result": "pass"
 }

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { AttachmentDialogs, AttachmentRoutes, PickedFile, SignedTransfer } from './attachment-ports.js';
-import { createChunkSealer, encodeAttachment, fitsCap, keyBytes, maxContentType, maxFileName, nonceBytes, openChunked, sealedLength,
+import { chunkPlaintextBytes, createChunkSealer, encodeAttachment, fitsCap, keyBytes, maxContentType, maxFileName, nonceBytes, openChunks, sealedLength,
   type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
 import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
@@ -23,13 +23,16 @@ import type { DeviceAuth } from './unlink.js';
  *     retained and re-sealed on reconnect). The ciphertext is kept in the encrypted device store (putAttachment, under its
  *     own store seal) and the pointers in one sealed record per message (inbox/attachment/<messageRef>, msgr-attachment/1).
  *   - receive: messages.ts hands each authorized, decrypted 1:1 attachment document to sink() BEFORE its row is written;
- *     the record is written once (`downloading`), then the download runs off the message lane: GET download-url, GET the
- *     ciphertext (bounded by its sealed length), its SHA-256 VERIFIED against the pointer BEFORE anything is decrypted, every
- *     chunk opened (tag and final flag checked) and the plaintext length checked, then the ciphertext is stored. A transport
- *     failure is `transport`, a digest/tag/length failure `decrypt`: distinct, and neither stores anything that could open.
- *     retry() re-fetches the URL and the ciphertext (a fresh transport round), never serving a failed transfer locally.
- *   - save: ONLY on an explicit Save, through the main-process save dialog; the stored ciphertext is opened in memory and
- *     written ONLY to the chosen path. Cancel writes nothing. Receiving never writes plaintext anywhere.
+ *     the record is written once (`downloading`), then the download runs off the message lane through a bounded queue
+ *     (maxConcurrentDownloads at once, the rest wait): a file whose declared size passes the sealed cap is `decrypt` with no
+ *     request; else GET download-url, GET the ciphertext (bounded by its sealed length), its SHA-256 VERIFIED against the
+ *     pointer BEFORE anything is decrypted, every chunk opened one at a time (tag and final flag checked, each zeroed) and the
+ *     plaintext length checked, yielding between chunks so the main process keeps answering IPC; then the ciphertext is
+ *     stored. A transport failure is `transport`, a digest/tag/length failure `decrypt`: distinct, and neither stores anything
+ *     that could open. retry() re-fetches the URL and the ciphertext (a fresh transport round), never serving a failed transfer
+ *     locally. stop() aborts every in-flight signed transfer and nothing further is fetched, so a wipe never waits on one.
+ *   - save: ONLY on an explicit Save, through the main-process save dialog; the stored ciphertext is opened in memory (chunk by
+ *     chunk, yielding) and written ONLY to the chosen path. Cancel writes nothing. Receiving never writes plaintext anywhere.
  * Named gaps: attachments go to direct chats only (a group message carries only text, MSGR-6.3-IOS) and leave no own-device
  * copy (no published sentSync carries one); images are sent as files, not re-encoded (no isolated image decoder here yet);
  * a disappearing attachment message's stored ciphertext stays until the wipe. Nothing here logs.
@@ -41,6 +44,8 @@ export const storedAttachmentId = (attachmentId: string) => `msgr-attachment/${a
 export const maxStaged = 2;
 /** The most plaintext one append() takes (the renderer relays bytes in chunks of this size, base64 over IPC). */
 export const maxAppendBytes = 3 * 1_048_576;
+/** Incoming downloads running at once (each holds one whole sealed file in memory); the rest wait their turn in order. */
+export const maxConcurrentDownloads = 2;
 export type BeginState = 'open' | 'too-large' | 'unavailable';
 export type AttachmentSendState = SendState | 'too-large' | 'failed' | 'incomplete' | 'cancelled';
 export type AttachmentState = 'sent' | 'downloading' | 'ready' | 'transport' | 'decrypt';
@@ -79,8 +84,11 @@ export interface Attachments {
   retry(messageRef: string): Promise<AttachmentState | null>;
   /** The transcript row's attachment view, or null when `messageRef` is not an attachment message. */
   row(messageRef: string): AttachmentRow | null;
-  /** Moves whenever any attachment state changed (folded into messages.open's revision). */
-  revision(): number;
+  /**
+   * Moves whenever the attachment state of one of `messageRefs` changed (messages.open folds in the open window's, so another
+   * chat's attachment activity never re-derives this one); without refs, whenever any changed.
+   */
+  revision(messageRefs?: readonly string[]): number;
   sink(): AttachmentSink;
   settled(): Promise<void>;
   stop(): void;
@@ -110,14 +118,34 @@ export function sizeLabel(bytes: number): string {
   return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
 const digestOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest();
+/** One turn of the event loop: long work over a 100 MiB file yields between 1 MiB steps, so IPC keeps being answered. */
+const yieldTurn = () => new Promise<void>((resolve) => { setImmediate(resolve); });
+/** The digest, then every chunk opened (and zeroed) one at a time, yielding between steps; true when it opens to exactly `file.size` bytes. */
+async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
+  const hash = createHash('sha256');
+  for (let at = 0; at < sealed.length; at += chunkPlaintextBytes) { hash.update(sealed.subarray(at, at + chunkPlaintextBytes)); await yieldTurn(); }
+  if (!hash.digest().equals(Buffer.from(file.digest, 'base64'))) return false;
+  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
+  let total = 0;
+  try {
+    for (const plain of openChunks(key, nonce, sealed)) { total += plain.length; plain.fill(0); await yieldTurn(); }
+    return total === file.size;
+  } catch { return false; } finally { key.fill(0); nonce.fill(0); }
+}
 
 export function createAttachments(ports: AttachmentPorts): Attachments {
   const random = ports.random ?? randomBytes;
-  const staged = new Map<string, Staged>(), inFlight = new Set<Promise<unknown>>(), downloading = new Set<string>();
-  let stopped = false, rev = 0;
+  const staged = new Map<string, Staged>(), inFlight = new Set<Promise<unknown>>(), downloading = new Set<string>(), revs = new Map<string, number>();
+  const aborts = new AbortController(), waiting: Array<() => void> = [];
+  let stopped = false, rev = 0, running = 0;
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const drop = (ref: string) => { const s = staged.get(ref); if (!s) return; staged.delete(ref); s.key.fill(0); s.nonce.fill(0); };
-  const write = async (store: Pick<DeviceStore, 'put'>, messageRef: string, record: Record_) => { await store.put(attachmentNamespace, attachmentRecordId(messageRef), record); rev++; };
+  const write = async (store: Pick<DeviceStore, 'put'>, messageRef: string, record: Record_) => {
+    await store.put(attachmentNamespace, attachmentRecordId(messageRef), record); rev++; revs.set(messageRef, (revs.get(messageRef) ?? 0) + 1);
+  };
+  /** The download queue: a turn is taken (at most maxConcurrentDownloads at once) and always released, in order. */
+  const turn = () => new Promise<void>((resolve) => { if (running < maxConcurrentDownloads) { running++; resolve(); } else waiting.push(resolve); });
+  const release = () => { const next = waiting.shift(); if (next) next(); else running--; };
   const label = (r: Record_) => {
     const first = r.files[0] as StoredFile, name = first.fileName !== null ? cleanName(first.fileName) : '';
     return `${name || kindLabel(first.contentType)}${r.files.length > 1 ? ` and ${r.files.length - 1} more` : ''}`;
@@ -133,16 +161,14 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (!auth) { await write(store, messageRef, { ...record, state: 'transport' }); return 'transport'; }
     let state: AttachmentState = 'ready';
     for (const file of record.files) {
+      if (stopped) return null;
       if (file.stored) continue;
+      // The peer's declared size bounds the GET: one past the sealed cap is refused before any request (nothing could open).
+      if (!fitsCap(file.size)) { state = 'decrypt'; break; }
       let sealed: Buffer;
-      try { sealed = await ports.transfer.get(await ports.routes.downloadUrl(auth, file.attachmentId), sealedLength(file.size)); } catch { state = 'transport'; break; }
-      const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
-      let opens = false;
-      if (digestOf(sealed).equals(Buffer.from(file.digest, 'base64'))) {
-        try { const plain = openChunked(key, nonce, sealed); opens = plain.length === file.size; plain.fill(0); } catch { opens = false; }
-      }
-      key.fill(0); nonce.fill(0);
-      if (!opens) { state = 'decrypt'; break; }
+      try { sealed = await ports.transfer.get(await ports.routes.downloadUrl(auth, file.attachmentId), sealedLength(file.size), aborts.signal); } catch { state = 'transport'; break; }
+      if (stopped) return null;
+      if (!(await verifies(sealed, file))) { state = 'decrypt'; break; }
       await store.putAttachment(storedAttachmentId(file.attachmentId), sealed);
       file.stored = true;
     }
@@ -150,10 +176,14 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     await write(store, messageRef, { ...record, state });
     return state;
   }
+  /** One message's download, queued behind at most maxConcurrentDownloads others; nothing starts once stopped. */
   const startDownload = (messageRef: string) => {
     if (downloading.has(messageRef)) return Promise.resolve(null);
     downloading.add(messageRef);
-    return track(download(messageRef).catch(() => null).finally(() => downloading.delete(messageRef)));
+    return track((async () => {
+      await turn();
+      try { return stopped ? null : await download(messageRef); } finally { release(); }
+    })().catch(() => null).finally(() => downloading.delete(messageRef)));
   };
 
   async function sendStaged(ref: string, chatRef: string, caption: string) {
@@ -173,7 +203,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     // Every attempt is a fresh slot and a fresh PUT of the same ciphertext: a retry always re-issues the encrypted transport.
     try {
       const ticket = await ports.routes.uploadTicket(auth, ciphertext.length);
-      await ports.transfer.put(ticket.uploadUrl, ticket.uploadHeaders, ciphertext);
+      await ports.transfer.put(ticket.uploadUrl, ticket.uploadHeaders, ciphertext, aborts.signal);
       attachmentId = ticket.attachmentId;
     } catch { return Object.freeze({ state: 'failed' as const, messageRef: '' }); }
     const digest = digestOf(ciphertext), file = { attachmentId, contentType: s.type, digest, key: s.key, nonce: s.nonce, size: s.size, viewOnce: false,
@@ -227,9 +257,11 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (!sealed) return false;
       const path = await ports.dialogs.saveTo(label({ ...record, files: [file] }));
       if (path === null) return false;
-      const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
-      const plain = openChunked(key, nonce, sealed);
-      key.fill(0); nonce.fill(0);
+      // Opened chunk by chunk, yielding between chunks, so a 100 MiB Save never holds the main process for the whole file.
+      const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64'), parts: Buffer[] = [];
+      try { for (const part of openChunks(key, nonce, sealed)) { parts.push(part); await yieldTurn(); } } catch (error) { for (const p of parts) p.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); }
+      const plain = Buffer.concat(parts);
+      for (const p of parts) p.fill(0);
       try { await ports.writeChosen(path, plain); } finally { plain.fill(0); }
       return true;
     },
@@ -248,7 +280,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       try { record = store ? readRecord(store, messageRef) : null; } catch { return Object.freeze({ fileLabel: 'File', sizeLabel: '', state: 'decrypt' }); }
       return record && Object.freeze({ fileLabel: label(record), sizeLabel: sizeLabel(record.files.reduce((n, f) => n + f.size, 0)), state: record.state });
     },
-    revision: () => rev,
+    revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
     sink: (): AttachmentSink => Object.freeze({
       async received(messageRef: string, doc: PeerAttachment) {
         const store = ports.store();
@@ -261,7 +293,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       },
     }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
-    stop: () => { stopped = true; for (const ref of [...staged.keys()]) drop(ref); },
+    stop: () => { stopped = true; aborts.abort(); for (const ref of [...staged.keys()]) drop(ref); },
   });
   return self;
 }

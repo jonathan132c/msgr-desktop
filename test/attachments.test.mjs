@@ -4,8 +4,10 @@
 // signed URLs with injectable faults, the OS dialogs, the clock). Every wait is a production settled() signal.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readdir, readFile, truncate, writeFile } from 'node:fs/promises';
-import { storedAttachmentId } from '../dist/main/attachments.js';
+import { createAttachments, storedAttachmentId } from '../dist/main/attachments.js';
+import { searchBoundary } from '../dist/main/search-boundary.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { alice } from './fixtures/messages/harness.mjs';
 import { attachmentsFixture, cap, marker, plaintextOf } from './fixtures/attachments/harness.mjs';
@@ -217,4 +219,64 @@ test('AC1 a group chat is unsupported for attachments: nothing is uploaded or wr
     assert.deepEqual([answer.sent, answer.state], [false, 'unsupported']);
     assert.deepEqual([posts(a), a.store.calls.length, a.writes.length], [0, 0, 0]);
   } finally { await a.cleanup(); }
+});
+
+// The receive path's bounds, over the production createAttachments with in-memory fakes at its ports: a Map store, a fixed
+// auth, download-url = the attachment id, and the signed GET as each test scripts it. Every wait is settled() or a promise the
+// fake resolves; the one network-shaped wait is bounded and named.
+const bounded = (promise, name, ms = 5000) => { let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${name}: not within ${ms} ms`)), ms); })]).finally(() => clearTimeout(timer)); };
+function bare(get) {
+  const records = new Map(), blobs = new Map(), unused = () => { throw new Error('fixture: unused port'); };
+  const store = { get: (ns, id) => (records.has(`${ns}/${id}`) ? structuredClone(records.get(`${ns}/${id}`)) : undefined),
+    put: async (ns, id, v) => { records.set(`${ns}/${id}`, structuredClone(v)); }, putAttachment: async (id, b) => { blobs.set(id, Buffer.from(b)); },
+    getAttachment: async (id) => blobs.get(id) ?? null };
+  return createAttachments({ store: () => store, auth: () => ({}), routes: { uploadTicket: unused, downloadUrl: async (_auth, id) => `https://objects.test/${id}` },
+    transfer: { put: unused, get }, messages: () => null, chats: () => null, dialogs: { pick: unused, saveTo: unused }, readPicked: unused, writeChosen: unused });
+}
+const pointer = (size, files = 1) => ({ kind: 'attachment', timestamp: 1, body: null, expireTimerSeconds: null, attachments: Array.from({ length: files }, () => ({
+  attachmentId: randomUUID(), contentType: 'application/pdf', digest: randomBytes(32), key: randomBytes(32), nonce: randomBytes(12), size, viewOnce: false,
+  fileName: 'f.pdf', width: null, height: null, duration: null })) });
+const newRef = () => randomBytes(16).toString('hex');
+
+test('receive: a pointer declaring more than the sealed 100 MiB cap is refused as "decrypt" before any GET (the read limit stays bounded)', async () => {
+  const limits = [], attachments = bare(async (_url, limit) => { limits.push(limit); throw new Error('fixture: offline'); });
+  const ref = newRef();
+  await attachments.sink().received(ref, pointer(cap));
+  await attachments.settled();
+  assert.deepEqual([limits, attachments.row(ref).state], [[], 'decrypt']);
+});
+
+test('receive: incoming downloads run through a bounded queue (2 at once), never one per message all together', async () => {
+  let active = 0, peak = 0, calls = 0;
+  const attachments = bare(async () => { calls++; active++; peak = Math.max(peak, active); await new Promise((r) => setImmediate(r)); active--; throw new Error('fixture: dropped'); });
+  const refs = Array.from({ length: 6 }, newRef);
+  for (const ref of refs) await attachments.sink().received(ref, pointer(4096));
+  await attachments.settled();
+  assert.deepEqual([calls, peak], [6, 2], 'every message fetched, at most maxConcurrentDownloads at a time');
+  assert.deepEqual(refs.map((r) => attachments.row(r).state), Array(6).fill('transport'));
+});
+
+test('stop(): the in-flight GET is aborted and the message\'s other files are never fetched, so settled() does not wait on the network', async () => {
+  const urls = []; let started;
+  const first = new Promise((resolve) => { started = resolve; });
+  const attachments = bare((url, _limit, signal) => { urls.push(url); started();
+    return new Promise((_, reject) => signal?.addEventListener('abort', () => reject(new Error('fixture: aborted')), { once: true })); });
+  await attachments.sink().received(newRef(), pointer(4096, 3));
+  await first;
+  attachments.stop();
+  await bounded(attachments.settled(), 'settled() after stop()');
+  assert.equal(urls.length, 1, 'no further file of the message was requested after stop()');
+});
+
+test('messages.open: an attachment written in ANOTHER chat leaves this chat\'s revision alone; its own attachment\'s change still moves it', async () => {
+  const attachments = bare(async () => { throw new Error('fixture: offline'); }), chatRef = newRef(), mine = newRef();
+  await attachments.sink().received(mine, pointer(10)); await attachments.settled();
+  const transcript = { revision: 7, focus: -1, messages: [{ messageRef: mine, text: '', at: 0, outgoing: false }] };
+  const handlers = searchBoundary(() => ({ transcript: () => transcript }), () => ({ rows: () => [{ ref: chatRef, title: 'A' }] }), () => 0, () => attachments);
+  const open = () => handlers['messages.open']({ chatRef, messageRef: '' }).revision, before = open();
+  await attachments.sink().received(newRef(), pointer(10)); await attachments.settled();
+  assert.equal(open(), before, 'another chat\'s attachment write');
+  assert.equal(await attachments.retry(mine), 'transport');
+  assert.notEqual(open(), before, 'this chat\'s attachment state change');
 });
