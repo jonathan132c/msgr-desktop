@@ -16,16 +16,16 @@ const channels = ['search.run', 'search.result', 'messages.open', 'messages.list
 test('the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field', async () => {
   // Followed only by MSGR-13.8-DESKTOP's layout pair (test/chat-layout-capability.test.mjs pins it) and MSGR-13.4-DESKTOP's
   // seven folder channels (test/chat-folders-capability.test.mjs), then MSGR-13.6-DESKTOP's three request channels
-  // (test/chat-requests-capability.test.mjs), MSGR-14.1-DESKTOP's composer three, MSGR-14.15-DESKTOP's messages.openUrl and
-  // MSGR-14.3-DESKTOP's typing pair.
-  assert.deepEqual(Object.keys(capabilities).slice(-22, -16), [...channels, 'chats.layout', 'chats.setLayout']);
+  // (test/chat-requests-capability.test.mjs), MSGR-14.1-DESKTOP's composer three, MSGR-14.15-DESKTOP's messages.openUrl,
+  // MSGR-14.2-DESKTOP's messages.read (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair.
+  assert.deepEqual(Object.keys(capabilities).slice(-23, -17), [...channels, 'chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
   assert.deepEqual(capabilities['messages.open'], { request: { chatRef: 'string', messageRef: 'string' },
     response: { schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' } });
   assert.deepEqual(capabilities['messages.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', messageRef: 'string',
-    text: 'string', timeLabel: 'string', outgoing: 'boolean' } });
+    text: 'string', timeLabel: 'string', outgoing: 'boolean', state: 'string' } });
   for (const channel of channels) {
     for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
@@ -68,7 +68,7 @@ test('search.run derives ONE snapshot that search.result indexes; outside it (or
     for (const index of [-1, 1.5, 100, 1e9]) assert.equal((await f.call('search.result', { index })).found, false, String(index));
     assert.equal((await f.call('search.run', { text: 'lantern', chatRef: '' })).count, 4);
     assert.equal((await f.call('search.result', { index: 0 })).snippet, 'my lantern broke');
-    assert.deepEqual(await f.call('messages.list', { index: 0 }), { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false });
+    assert.deepEqual(await f.call('messages.list', { index: 0 }), { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false, state: '' });
   } finally { await f.cleanup(); }
 });
 
@@ -99,8 +99,9 @@ test('nothing identifying crosses IPC: every response string is a 32-hex ref, a 
     }
     const texts = new Set(history.map((m) => m.text)), titles = new Set(f.chats.rows().map((r) => r.title));
     const strings = answers.flatMap((a) => Object.values(a).filter((v) => typeof v === 'string'));
-    // A messages.open revision is two counters ("<derive>.<local day>"), never an id.
-    for (const s of strings) assert.ok(s === '' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s) || /^\d+\.\d+$/.test(s)
+    // A messages.open revision is two counters ("<derive>.<local day>"), never an id; an outgoing row's receipt state
+    // (MSGR-14.2-DESKTOP) is one of three words.
+    for (const s of strings) assert.ok(s === '' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s) || /^\d+\.\d+$/.test(s) || /^(sent|delivered|read)$/.test(s)
       || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s), s);
     const joined = JSON.stringify(answers);
     for (const id of [...history.flatMap((m) => [m.conversationId, `"${m.id}"`]), ...Object.values(acis), ...hashes]) assert.ok(!joined.includes(id), id);

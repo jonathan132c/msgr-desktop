@@ -13,6 +13,7 @@
 import { chatsBoundary } from '../../../dist/main/chats-boundary.js';
 import { createMessages } from '../../../dist/main/messages.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
+import { createReceipts } from '../../../dist/main/receipts.js';
 import { createTyping, typingIndicatorsOn } from '../../../dist/main/typing.js';
 import { typingBoundary } from '../../../dist/main/typing-boundary.js';
 import { searchBoundary } from '../../../dist/main/search-boundary.js';
@@ -112,17 +113,20 @@ function compose(h, state) {
   let messages = null;
   const typing = createTyping({ now: () => h.clock.now, timer: typingTimer, enabled: () => typingIndicatorsOn(h.store()),
     online: () => h.session.status().state === 'online', send: (ref, action) => messages.typing(ref, action), members: () => h.chats.members() });
+  // MSGR-14.2-DESKTOP: receipts composed as main.ts composes them (the message path's sendReceipt, the account sync's emit).
+  const receipts = createReceipts({ context: () => h.context(), store: () => h.store(), now: () => h.clock.now, chats: () => h.chats, search: () => h.search,
+    history: () => h.search, emit: (event) => h.account.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
   messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
     enqueue: (input) => h.session.enqueue(input), received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
-    typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
+    receipts: () => receipts, typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
   h.hooks.connected.push(() => { typing.reset(); void messages.resume(); }); h.hooks.drafts = () => messages.draftPort();
   h.hooks.settled.push(() => messages.settled()); h.hooks.settled.push(() => typing.settled());
   // The typing pair is served only when a scenario asks (`typing: true`): without it compose.js's typing.set is refused, as
   // before this ticket, so the composer suites' exact wire stays theirs.
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now),
-    ...messagesBoundary(() => messages), ...(state.typing ? typingBoundary(() => typing) : {}) });
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts),
+    ...messagesBoundary(() => messages, () => receipts), ...(state.typing ? typingBoundary(() => typing) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
@@ -139,7 +143,7 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, typing, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches,
+    h, messages, receipts, typing, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches,
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
     typingTimers: () => typingTimers.filter((t) => !t.cancelled),
     /** Moves the controlled clock by `ms` and fires every typing timer now due through its OWN callback (the production expiry path). */

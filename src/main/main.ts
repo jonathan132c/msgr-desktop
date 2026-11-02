@@ -31,6 +31,7 @@ import { createTyping, typingIndicatorsOn } from './typing.js';
 import { typingBoundary } from './typing-boundary.js';
 import { createMailbox } from './outbox.js';
 import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';
+import { createReceipts } from './receipts.js';
 import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
 import { prekeyProvisioning } from './prekey-ports.js';
 import { maintainPrekeys, schedulePrekeys } from './prekeys.js';
@@ -173,7 +174,7 @@ function composeMessages(): Messages {
     enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
-    typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
+    receipts: () => receipts, typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
 }
 let initialSync = composeSync();
 let accountSync = composeAccountSync();
@@ -209,6 +210,12 @@ const search = createMessageSearch({ store: () => openStore, linked: () => link.
 const typing = createTyping({ now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
   enabled: () => typingIndicatorsOn(openStore), online: () => delivery.status().state === 'online',
   send: (ref, action) => messages.typing(ref, action), members: () => chats.members() });
+// Delivery and read receipts (MSGR-14.2-DESKTOP): one forward-only state per message in the account state. A peer's receipt
+// (decrypted by messages.ts) moves our message's state; reading the ACTIVE chat (messages.read) records its messages read in
+// one own-device readSync and, only with read receipts on in an accepted, unblocked direct chat, seals the peer one read
+// receipt through the message path's outbox. The renderer sees only an outgoing row's state (messages.list).
+const receipts = createReceipts({ context: () => link.context(), store: () => openStore, now: Date.now, chats: () => chats, search: () => search,
+  history: () => search, emit: (event) => accountSync.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
@@ -292,8 +299,8 @@ void app.whenReady().then(async () => {
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
-    ...searchBoundary(() => search, () => chats, Date.now), ...chatLayoutBoundary(() => chatLayout), ...chatRequestsBoundary(() => chatRequests),
-    ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages), ...typingBoundary(() => typing),
+    ...searchBoundary(() => search, () => chats, Date.now, () => receipts), ...chatLayoutBoundary(() => chatLayout), ...chatRequestsBoundary(() => chatRequests),
+    ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts), ...typingBoundary(() => typing),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()) }));
 
