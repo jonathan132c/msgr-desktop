@@ -11,6 +11,8 @@ import { chatsBoundary } from '../dist/main/chats-boundary.js';
 import { createDiagnosticsHandlers } from '../dist/main/diagnostics.js';
 import { deliveryBoundary } from '../dist/main/delivery-boundary.js';
 import { idleBoundary } from '../dist/main/idle-boundary.js';
+import { createAttachments } from '../dist/main/attachments.js';
+import { attachmentsBoundary } from '../dist/main/attachments-boundary.js';
 import { createMessages } from '../dist/main/messages.js';
 import { messagesBoundary } from '../dist/main/messages-boundary.js';
 import { createIdleExpiry } from '../dist/main/idle-expiry.js';
@@ -49,6 +51,10 @@ const requestsHandlers = chatRequestsBoundary(() => createChatRequests({ store: 
 // MSGR-14.1-DESKTOP: the composer channels over an unlinked message path (nothing to resolve, nothing to send).
 const messagesHandlers = messagesBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
   received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
+// MSGR-14.10-DESKTOP: the attachment channels over an unlinked attachment path (no store, no auth: nothing to stage or send).
+const attachmentsHandlers = attachmentsBoundary(() => createAttachments({ store: () => null, auth: () => null, routes: { uploadTicket: refused, downloadUrl: refused },
+  transfer: { put: refused, get: refused }, messages: () => null, chats: () => null, live: () => false, dialogs: { pick: async () => null, saveTo: async () => null },
+  readPicked: async () => null, writeChosen: refused }));
 // MSGR-14.15-DESKTOP: messages.openUrl over no listed chat and an opener that must never run.
 const linksHandlers = linksBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), refused, () => 0);
 // MSGR-14.3-DESKTOP: the typing pair over no listed chat, typing off and a sender that must never run.
@@ -65,18 +71,18 @@ test('the native boundary module exports only its capability handler table, hold
   // src/main/search-boundary.ts) or the multi-chat layout (MSGR-13.8-DESKTOP, src/main/chat-layout-boundary.ts) or the chat
   // folders (MSGR-13.4-DESKTOP, src/main/chat-folders-boundary.ts) or the message requests (MSGR-13.6-DESKTOP,
   // src/main/chat-requests-boundary.ts) or the composer (MSGR-14.1-DESKTOP, src/main/messages-boundary.ts) or message links
-  // (MSGR-14.15-DESKTOP, src/main/links-boundary.ts) or typing indicators (MSGR-14.3-DESKTOP, src/main/typing-boundary.ts);
-  // main.ts composes all sixteen tables.
+  // (MSGR-14.15-DESKTOP, src/main/links-boundary.ts) or typing indicators (MSGR-14.3-DESKTOP, src/main/typing-boundary.ts) or
+  // the attachments (MSGR-14.10-DESKTOP, src/main/attachments-boundary.ts); main.ts composes all seventeen tables.
   assert.deepEqual(Object.keys(boundaryModule.nativeBoundary), ['boundary.status']);
   assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
     && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
-    && !c.startsWith('typing.')), ['boundary.status']);
+    && !c.startsWith('typing.') && !c.startsWith('attachments.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
-    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers]
+    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers]
     .map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');

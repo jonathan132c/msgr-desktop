@@ -122,7 +122,9 @@ function compose(h, state) {
   messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
     enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
-    receipts: () => receipts, typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
+    // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
+    attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts,
+    typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
   h.hooks.connected.push(() => { typing.reset(); void messages.resume(); }); h.hooks.drafts = () => messages.draftPort();
   h.hooks.settled.push(() => messages.settled()); h.hooks.settled.push(() => typing.settled());

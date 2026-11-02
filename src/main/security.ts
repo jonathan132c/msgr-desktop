@@ -76,6 +76,12 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * served by messages-boundary.ts: the composer's send (an opaque row ref and the text in; a state and the opaque message ref
  * out) and the chat's draft read/write by the same row ref, each re-derived against the chats listed now and refused whole
  * on any doubt; the text leaves the main process only as libsignal ciphertext, and none carries an aci, conversation id or key.
+ * attachments.begin, attachments.append, attachments.send, attachments.pick, attachments.save and attachments.retry
+ * (MSGR-14.10-DESKTOP) are served by attachments-boundary.ts: a dropped/pasted file's declaration and its bytes as bounded
+ * base64 chunks (sealed at once in the main process, the cap checked on the sealed size first), the upload + 1:1 send by
+ * opaque staging and row refs, the main-process OS picker (no path crosses), the explicit Save through the main-process save
+ * dialog (plaintext written only to the chosen path) and a failed download's re-fetch by opaque message ref; messages.list
+ * rows gain kind / fileLabel / sizeLabel / attachmentState. None carries a path, URL, attachment id, aci or key.
  * messages.openUrl (MSGR-14.15-DESKTOP) is served by links-boundary.ts: a user-activated message link, named only by the
  * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
  * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
@@ -94,6 +100,7 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
 const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) as FieldSpec;
+const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -136,7 +143,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' }) as FieldSpec }),
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean',
-      state: 'string' }) as FieldSpec }),
+      state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
   'chats.setLayout': Object.freeze({ request: Object.freeze({ multi: 'boolean', activeIndex: 'number', refs: 'string' }) as FieldSpec,
@@ -162,6 +169,16 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', text: 'string' }) as FieldSpec }),
   'drafts.set': Object.freeze({ request: Object.freeze({ ref: 'string', text: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
+  'attachments.begin': Object.freeze({ request: Object.freeze({ name: 'string', type: 'string', size: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', ref: 'string' }) as FieldSpec }),
+  'attachments.append': Object.freeze({ request: Object.freeze({ ref: 'string', bytes: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', ok: 'boolean' }) as FieldSpec }),
+  'attachments.send': Object.freeze({ request: Object.freeze({ ref: 'string', chatRef: 'string', caption: 'string' }) as FieldSpec, response: attachmentSent }),
+  'attachments.pick': Object.freeze({ request: Object.freeze({ chatRef: 'string', caption: 'string' }) as FieldSpec, response: attachmentSent }),
+  'attachments.save': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
+  'attachments.retry': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', state: 'string' }) as FieldSpec }),
   'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
   'messages.read': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: folderDone }),
@@ -174,6 +191,7 @@ export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
 type LinkView = { schemaVersion: number; state: string; reason: string; qr: string };
 type FolderDone = { schemaVersion: number; done: boolean };
+type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
@@ -203,7 +221,7 @@ export interface CapabilityContract {
   'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number;
     revision: string } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
-    outgoing: boolean; state: string } };
+    outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
   'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
   'chats.folders': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; tabs: number; revision: number } };
@@ -221,6 +239,12 @@ export interface CapabilityContract {
   'messages.send': { request: { ref: string; text: string }; response: { schemaVersion: number; sent: boolean; state: string; messageRef: string } };
   'drafts.get': { request: { ref: string }; response: { schemaVersion: number; found: boolean; text: string } };
   'drafts.set': { request: { ref: string; text: string }; response: { schemaVersion: number; saved: boolean } };
+  'attachments.begin': { request: { name: string; type: string; size: number }; response: { schemaVersion: number; state: string; ref: string } };
+  'attachments.append': { request: { ref: string; bytes: string }; response: { schemaVersion: number; ok: boolean } };
+  'attachments.send': { request: { ref: string; chatRef: string; caption: string }; response: AttachmentSent };
+  'attachments.pick': { request: { chatRef: string; caption: string }; response: AttachmentSent };
+  'attachments.save': { request: { messageRef: string }; response: { schemaVersion: number; saved: boolean } };
+  'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
   'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
   'messages.read': { request: { chatRef: string }; response: FolderDone };
   'typing.set': { request: { ref: string; active: boolean }; response: { schemaVersion: number; signalled: boolean } };

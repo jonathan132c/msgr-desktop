@@ -24,7 +24,9 @@ test('the preload bridges both channels; compose.js reports typing only over typ
   const preload = await read('src/preload/preload.cjs'), compose = await read('src/renderer/compose.js'), typing = await read('src/renderer/typing.js');
   for (const channel of ['typing.set', 'typing.status']) assert.match(preload, new RegExp(`'${channel.replace('.', '\\.')}'`));
   const invoked = (source) => [...new Set([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort();
-  assert.deepEqual(invoked(compose), ['drafts.get', 'drafts.set', 'messages.send', 'typing.set']);
+  // MSGR-14.10-DESKTOP: plus the attachment channels (attachments-capability.test.mjs pins them).
+  assert.deepEqual(invoked(compose), ['attachments.append', 'attachments.begin', 'attachments.pick', 'attachments.retry', 'attachments.save', 'attachments.send',
+    'drafts.get', 'drafts.set', 'messages.send', 'typing.set']);
   assert.deepEqual(invoked(typing), ['typing.status']);
   assert.doesNotMatch(typing, /\b(fetch|XMLHttpRequest|WebSocket|localStorage|indexedDB|console\.)/, 'no other authority, nothing logged');
 });

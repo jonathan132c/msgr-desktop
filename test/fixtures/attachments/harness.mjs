@@ -1,0 +1,164 @@
+// TEST BUILD ONLY (MSGR-14.10-DESKTOP): the attachment path composed exactly as main.ts composeAttachments() composes it, over
+// the message harness (fixtures/messages/harness.mjs: real encrypted store, real libsignal peers, the real outbox / delivery
+// session / message path / search + chat writers, the production dispatcher). PRODUCTION parts added here: attachments.ts,
+// attachments-boundary.ts, attachment-ports.ts attachmentRoutes (over the harness's device-auth HTTPS edge), signedTransfer
+// (over a fake node:https requester, so the header discipline is the production one), readPicked and writeChosenFile (the
+// real filesystem and this host's downloaded-content marker; `options.writeChosen` replaces it), the attachment rows in search-boundary.ts. FAKES, only at the edges: msgr-server's MSGR-5.1-SERVER routes
+// (POST /v1/attachments/upload-url: a fresh UUID, 400 outside 1..100 MiB; GET download-url: 404 for an unknown id) and the
+// object store behind the signed URLs (counted; injectable faults: a refused or dropped PUT/GET, a truncated GET, a tampered
+// object), the OS dialogs (a scripted pick / save path or a cancel). The peer's side of the chunked AEAD is written HERE with
+// node:crypto, independently of attachments-codec.ts (the published vector pins both). Every wait is a settled() signal.
+import { EventEmitter } from 'node:events';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { attachmentRoutes, readPicked, signedTransfer, writeChosenFile } from '../../../dist/main/attachment-ports.js';
+import { createAttachments, liveMessage } from '../../../dist/main/attachments.js';
+import { attachmentsBoundary } from '../../../dist/main/attachments-boundary.js';
+import { searchBoundary } from '../../../dist/main/search-boundary.js';
+import { dispatchCapability } from '../../../dist/main/security.js';
+import { entrypoint, messagesFixture } from '../messages/harness.mjs';
+
+export const cap = 104_857_600, chunk = 1_048_576;
+/** A plaintext marker no relay body, object, store file or log may ever carry in the clear. */
+export const marker = 'garnet-attachment-marker';
+/** `size` bytes of a recognisable plaintext: the marker repeated (so any 1 KiB window of it contains one). */
+export const plaintextOf = (size) => { const b = Buffer.alloc(size); for (let at = 0; at < size; at += marker.length) b.write(marker, at, 'latin1'); return b; };
+const sha = (b) => createHash('sha256').update(b).digest();
+const nonceAt = (base, i) => { const n = Buffer.from(base); n.writeUInt32BE((n.readUInt32BE(8) ^ i) >>> 0, 8); return n; };
+const aadAt = (i, final) => { const a = Buffer.alloc(5); a.writeUInt32BE(i, 0); a[4] = final ? 1 : 0; return a; };
+/** The producer's chunked AEAD (docs/content-schema.md), written independently of the production codec. */
+export function peerSeal(key, nonce, plain) {
+  const n = Math.max(1, Math.ceil(plain.length / chunk)), out = [];
+  for (let i = 0; i < n; i++) {
+    const c = createCipheriv('aes-256-gcm', key, nonceAt(nonce, i)); c.setAAD(aadAt(i, i === n - 1));
+    out.push(c.update(plain.subarray(i * chunk, (i + 1) * chunk)), c.final(), c.getAuthTag());
+  }
+  return Buffer.concat(out);
+}
+export function peerOpen(key, nonce, sealed) {
+  const step = chunk + 16, n = Math.ceil(sealed.length / step), out = [];
+  for (let i = 0; i < n; i++) {
+    const part = sealed.subarray(i * step, (i + 1) * step), d = createDecipheriv('aes-256-gcm', key, nonceAt(nonce, i));
+    d.setAAD(aadAt(i, i === n - 1)); d.setAuthTag(part.subarray(part.length - 16));
+    out.push(d.update(part.subarray(0, part.length - 16)), d.final());
+  }
+  return Buffer.concat(out);
+}
+
+/** The object store behind the signed URLs + a node:https-shaped requester for the production signedTransfer. */
+function objectStore() {
+  const objects = new Map(), calls = [], faults = { put: [], get: [], tamper: false };
+  const serve = (method, url, headers, body) => {
+    calls.push({ method, host: url.host, path: url.pathname, headers: { ...headers }, body });
+    const id = url.pathname.replace('/attachments/', ''), fault = (method === 'PUT' ? faults.put : faults.get).shift();
+    if (fault === 'drop') return { error: true };
+    if (fault === 'refuse') return { status: 503, body: Buffer.from('unavailable') };
+    if (method === 'PUT') {
+      if (url.searchParams.get('X-Amz-Signature') !== 'put' || headers['content-length'] !== String(body?.length ?? -1)) return { status: 403, body: Buffer.alloc(0) };
+      objects.set(id, Buffer.from(body)); return { status: 200, body: Buffer.alloc(0) };
+    }
+    const stored = objects.get(id);
+    if (!stored || url.searchParams.get('X-Amz-Signature') !== 'get') return { status: 404, body: Buffer.alloc(0) };
+    const served = Buffer.from(stored);
+    if (faults.tamper) served[served.length - 1] ^= 1;
+    return fault === 'truncate' ? { status: 200, body: served.subarray(0, served.length >> 1), partial: true } : { status: 200, body: served };
+  };
+  const requester = (url, options, callback) => {
+    const req = new EventEmitter();
+    req.destroy = (error) => { if (!req.destroyed) { req.destroyed = true; queueMicrotask(() => req.emit('error', error ?? new Error('destroyed'))); } };
+    req.end = (body) => queueMicrotask(() => {
+      const answer = serve(options.method, url, options.headers ?? {}, body ? Buffer.from(body) : null);
+      if (answer.error) { req.emit('error', new Error('socket hang up')); return; }
+      const res = new EventEmitter(); res.statusCode = answer.status; res.complete = false;
+      callback(res);
+      for (let at = 0; at < answer.body.length && !req.destroyed; at += 65_536) res.emit('data', answer.body.subarray(at, at + 65_536));
+      res.complete = !answer.partial && !req.destroyed; res.emit('end');
+    });
+    return req;
+  };
+  return { objects, calls, faults, requester };
+}
+
+/** The message fixture + the production attachment path; `dialogs` answers are set per scenario (pickPath, savePath). */
+export async function attachmentsFixture(options) {
+  const f = await messagesFixture(options), h = f.h, store = objectStore(), files = await mkdtemp(join(tmpdir(), 'msgr-attachment-user-'));
+  const routeCalls = [];
+  const json = (status, value) => ({ status, body: new Uint8Array(Buffer.from(JSON.stringify(value))) });
+  const relayed = h.hooks.route;
+  // msgr-server MSGR-5.1-SERVER: the two routes, minting signed URLs of the fake object store (a different origin).
+  h.hooks.route = (method, path, body) => {
+    if (method === 'POST' && path === '/v1/attachments/upload-url') {
+      routeCalls.push({ method, path, body });
+      const n = JSON.parse(body).contentLength;
+      if (!Number.isInteger(n) || n < 1 || n > cap) return json(400, { error: { code: 'BAD_REQUEST', message: 'bad', requestId: 'r' } });
+      const attachmentId = randomUUID();
+      return json(200, { attachmentId, uploadUrl: `https://objects.test/attachments/${attachmentId}?X-Amz-Signature=put`, uploadHeaders: { 'content-length': String(n) } });
+    }
+    const m = /^\/v1\/attachments\/([0-9a-f-]{36})\/download-url$/.exec(path);
+    if (method === 'GET' && m) {
+      routeCalls.push({ method, path, body: null });
+      return store.objects.has(m[1]) ? json(200, { downloadUrl: `https://objects.test/attachments/${m[1]}?X-Amz-Signature=get` }) : json(404, { error: { code: 'NOT_FOUND', message: 'no', requestId: 'r' } });
+    }
+    return relayed(method, path, body);
+  };
+  const dialogs = { pickPath: null, savePath: null, picks: 0, saves: [], onSave: null };
+  const writes = [];
+  const raw = () => h.store();
+  // The store the service gets: the real one, every attachment write recorded (namespace/id or the blob id + its length).
+  const spied = () => { const s = raw(); return s && Object.freeze({ get: (ns, id) => s.get(ns, id), getAttachment: (id) => s.getAttachment(id),
+    put: (ns, id, v) => { writes.push({ kind: 'record', ns, id }); return s.put(ns, id, v); },
+    putAttachment: (id, bytes) => { writes.push({ kind: 'blob', id, size: bytes.length }); return s.putAttachment(id, bytes); } }); };
+  const attachments = createAttachments({ store: spied, auth: () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
+    routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), messages: () => f.messages, chats: () => h.chats, live: (ref) => liveMessage(h.search, h.chats, ref),
+    dialogs: { pick: async () => { dialogs.picks++; return dialogs.pickPath; }, saveTo: async (name) => { dialogs.saves.push(name); await dialogs.onSave?.(); return dialogs.savePath; } },
+    readPicked, writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)) });
+  h.hooks.attachments = () => attachments.sink();
+  h.hooks.settled.push(() => attachments.settled());
+  const handlers = Object.freeze({ ...f.handlers, ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => f.receipts, () => attachments), ...attachmentsBoundary(() => attachments) });
+  const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
+  const a = {
+    f, h, attachments, store, routeCalls, dialogs, writes, files, handlers, call,
+    /** The user's own file on disk (what the OS picker names). */
+    userFile: (name) => join(files, name),
+    /** The transcript rows of `title` through the production dispatcher (with the attachment fields). */
+    async transcript(title) { const o = await call('messages.open', { chatRef: await f.ref(title), messageRef: '' });
+      const rows = []; for (let index = 0; index < o.count; index++) rows.push(await call('messages.list', { index })); return rows; },
+    /** The renderer's drop/paste relay through the dispatcher: begin, 3 MiB base64 appends, send. */
+    async relay(chatRef, name, type, bytes) {
+      const begun = await call('attachments.begin', { name, type, size: bytes.length });
+      if (begun.state !== 'open') return begun;
+      for (let at = 0; at < bytes.length; at += 3 * chunk) await call('attachments.append', { ref: begun.ref, bytes: bytes.subarray(at, at + 3 * chunk).toString('base64') });
+      return { ...(await call('attachments.send', { ref: begun.ref, chatRef, caption: '' })), staged: begun.ref };
+    },
+    /**
+     * `device` (Alice) reads what this computer sent it: each attachment document's first file fetched from the object store,
+     * its digest checked, then opened with the producer-side AEAD; returns [{doc, plaintext}].
+     */
+    async peerReceives(device) {
+      const out = [];
+      for (const d of await f.reads(device)) {
+        const doc = JSON.parse(d.text);
+        if (doc.kind !== 'attachment') continue;
+        const file = doc.attachments[0], sealed = store.objects.get(file.attachmentId);
+        if (!sealed || !sha(sealed).equals(Buffer.from(file.digest, 'base64'))) throw new Error('fixture: digest mismatch at the peer');
+        out.push({ doc, plaintext: peerOpen(Buffer.from(file.key, 'base64'), Buffer.from(file.nonce, 'base64'), sealed) });
+      }
+      return out;
+    },
+    /** `device` uploads `plaintext` as a sender does (its own key + nonce) and returns the attachment document to send. */
+    peerUpload(plaintext, { timestamp = h.clock.now, fileName = 'notes.pdf', contentType = 'application/pdf' } = {}) {
+      const key = randomBytes(32), nonce = randomBytes(12), sealed = peerSeal(key, nonce, plaintext), attachmentId = randomUUID();
+      store.objects.set(attachmentId, sealed);
+      return { v: 1, kind: 'attachment', timestamp, attachments: [{ attachmentId, contentType, digest: sha(sealed).toString('base64'), fileName, key: key.toString('base64'),
+        nonce: nonce.toString('base64'), size: plaintext.length, viewOnce: false }] };
+    },
+    /** Every byte that left this computer: relay request paths + bodies, socket frames, object-store request bodies. */
+    egress: () => Buffer.concat([Buffer.from([...h.requests.map((r) => `${r.path} ${r.body ?? ''}`), ...h.acks].join('\n')), ...store.calls.map((c) => c.body ?? Buffer.alloc(0))]),
+    settled: (name) => f.settled(name),
+    // In-flight attachment work settles before the store directory goes (a late write raced the rm: ENOTEMPTY).
+    async cleanup() { attachments.stop(); await attachments.settled(); await f.messages.settled(); await f.cleanup(); await rm(files, { recursive: true, force: true }); },
+  };
+  return a;
+}

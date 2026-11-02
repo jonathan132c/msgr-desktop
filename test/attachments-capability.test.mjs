@@ -1,0 +1,103 @@
+// MSGR-14.10-DESKTOP: the attachment capabilities through the PRODUCTION dispatcher and attachments-boundary.ts over the real
+// attachment + message path (fixtures/attachments/harness.mjs): the reviewed schemas, whole-call refusals of malformed,
+// unknown or oversized requests (nothing staged, stored or sent), opaque-ref-only answers, and the signed-URL port's header
+// discipline (production signedTransfer over a recording requester).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { signedHeaders, signedTransfer } from '../dist/main/attachment-ports.js';
+import { maxAppendChars } from '../dist/main/attachments-boundary.js';
+import { capabilities } from '../dist/main/security.js';
+import { alice } from './fixtures/messages/harness.mjs';
+import { attachmentsFixture, plaintextOf } from './fixtures/attachments/harness.mjs';
+
+const channels = ['attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry'];
+const sent = { schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' };
+
+test('the six reviewed schemas: opaque refs, a declared name/type/size and bounded base64 bytes in; states, flags and opaque refs out', () => {
+  // Followed by MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read and the MSGR-14.3-DESKTOP typing pair.
+  assert.deepEqual(Object.keys(capabilities).slice(-10, -4), channels);
+  assert.deepEqual(capabilities['attachments.begin'], { request: { name: 'string', type: 'string', size: 'number' }, response: { schemaVersion: 'number', state: 'string', ref: 'string' } });
+  assert.deepEqual(capabilities['attachments.append'], { request: { ref: 'string', bytes: 'string' }, response: { schemaVersion: 'number', ok: 'boolean' } });
+  assert.deepEqual(capabilities['attachments.send'], { request: { ref: 'string', chatRef: 'string', caption: 'string' }, response: sent });
+  assert.deepEqual(capabilities['attachments.pick'], { request: { chatRef: 'string', caption: 'string' }, response: sent });
+  assert.deepEqual(capabilities['attachments.save'], { request: { messageRef: 'string' }, response: { schemaVersion: 'number', saved: 'boolean' } });
+  assert.deepEqual(capabilities['attachments.retry'], { request: { messageRef: 'string' }, response: { schemaVersion: 'number', found: 'boolean', state: 'string' } });
+  for (const channel of channels) for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {
+    assert.doesNotMatch(field, /aci|path|url|uuid|key|nonce|digest|^id$|attachmentId|conversation/i, `${channel}.${field}`);
+  }
+});
+
+test('the preload bridges exactly the six channels (with the registry), and compose.js holds no storage, network or logging call', async () => {
+  const preload = await readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8');
+  assert.match(preload, /'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry',\n {2}'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status'\]\);/);
+  const compose = await readFile(new URL('../src/renderer/compose.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(compose, /console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML|createObjectURL|require\(/);
+});
+
+test('malformed, unknown, oversized or extended requests are refused whole: nothing staged, stored, uploaded or sent', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const ref = await a.f.ref('Alice Liddell'), open = await a.call('attachments.begin', { name: 'x.pdf', type: 'application/pdf', size: 8 });
+    assert.equal(open.state, 'open'); assert.match(open.ref, /^[0-9a-f]{32}$/);
+    const refused = [['attachments.begin', { name: 'x', type: 'y', size: -1 }], ['attachments.begin', { name: 'x', type: 'y', size: 1.5 }], ['attachments.begin', { name: 'x', type: 'y' }],
+      ['attachments.begin', { name: 'x', type: 'y', size: 1, path: '/etc/passwd' }], ['attachments.append', { ref: open.ref, bytes: 'not base64!' }],
+      ['attachments.append', { ref: open.ref, bytes: 'AAA' }], ['attachments.append', { ref: open.ref, bytes: Buffer.alloc(9).toString('base64') }],
+      ['attachments.append', { ref: 'f'.repeat(32), bytes: 'AAAA' }], ['attachments.append', { ref: open.ref, bytes: 'A'.repeat(maxAppendChars + 4) }],
+      ['attachments.send', { ref: 'f'.repeat(32), chatRef: ref, caption: '' }], ['attachments.send', { ref: open.ref, chatRef: alice, caption: '' }],
+      ['attachments.pick', { chatRef: 'f'.repeat(32), caption: '' }], ['attachments.save', { messageRef: '../../etc' }], ['attachments.retry', { messageRef: 1 }]];
+    for (const [channel, payload] of refused) await assert.rejects(a.call(channel, payload), /capability refused/, `${channel} ${JSON.stringify(payload).slice(0, 70)}`);
+    assert.deepEqual([a.routeCalls.length, a.store.calls.length, a.writes.length, a.dialogs.picks], [0, 0, 0, 0]);
+  } finally { await a.cleanup(); }
+});
+
+test('answers carry only opaque refs, states and labels: no aci, path, URL, attachment id or key in any response', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const answers = [], call = async (c, p) => { const r = await a.call(c, p); answers.push(JSON.stringify(r)); return r; };
+    const ref = await a.f.ref('Alice Liddell'), begun = await call('attachments.begin', { name: 'q.pdf', type: 'application/pdf', size: 32 });
+    await call('attachments.append', { ref: begun.ref, bytes: plaintextOf(32).toString('base64') });
+    const out = await call('attachments.send', { ref: begun.ref, chatRef: ref, caption: '' });
+    await a.settled('sent');
+    for (const row of await a.transcript('Alice Liddell')) answers.push(JSON.stringify(row));
+    await call('attachments.retry', { messageRef: out.messageRef });
+    const all = answers.join('\n'), [id] = [...a.store.objects.keys()];
+    for (const needle of [alice, a.h.ctx.aci, id, 'objects.test', a.files, '/']) assert.equal(all.includes(needle), false, needle);
+  } finally { await a.cleanup(); }
+});
+
+test('the signed-URL port sends exactly the signed headers, never a credential, https only, and refuses an over-limit body', async () => {
+  const seen = [];
+  const requester = (url, options, callback) => {
+    seen.push({ href: url.href, method: options.method, headers: options.headers });
+    const req = new EventEmitter();
+    req.destroy = (e) => { req.destroyed = true; queueMicrotask(() => req.emit('error', e)); };
+    req.end = () => queueMicrotask(() => { const res = new EventEmitter(); res.statusCode = 200; callback(res); res.emit('data', Buffer.alloc(64)); res.complete = !req.destroyed; res.emit('end'); });
+    return req;
+  };
+  const t = signedTransfer(requester);
+  await t.put('https://objects.example/a?sig=1', { 'content-length': '3' }, Buffer.from('abc'));
+  assert.deepEqual(seen.map((s) => [s.method, s.headers]), [['PUT', { 'content-length': '3' }]]);
+  for (const bad of [{ authorization: 'Basic x', 'content-length': '3' }, { Cookie: 'a', 'content-length': '3' }]) assert.throws(() => signedHeaders(bad), /transport failed/);
+  await assert.rejects(t.put('https://objects.example/a', { 'content-length': '4' }, Buffer.from('abc')), /transport failed/, 'the signed length must be the body');
+  await assert.rejects(t.put('http://objects.example/a', { 'content-length': '3' }, Buffer.from('abc')), /transport failed/);
+  await assert.rejects(t.get('https://user:pw@objects.example/a', 100), /transport failed/);
+  assert.equal(seen.length, 1, 'refused URLs never reached the network');
+  assert.equal((await t.get('https://objects.example/b', 64)).length, 64);
+  await assert.rejects(t.get('https://objects.example/b', 63), /transport failed/, 'a body over its sealed length is refused');
+  assert.deepEqual(seen.at(-1).headers, {}, 'a GET carries no header of its own');
+});
+
+test('the signed-URL port destroys a request whose signal aborts (stop()), rejecting at once instead of waiting on the store', async () => {
+  let destroyed = 0, timer;
+  const requester = () => { const req = new EventEmitter(); req.destroy = (e) => { destroyed++; queueMicrotask(() => req.emit('error', e)); }; req.end = () => undefined; return req; };
+  const controller = new AbortController(), t = signedTransfer(requester);
+  const pending = t.get('https://objects.example/held', 100, controller.signal);
+  controller.abort();
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('aborted GET: not settled within 5000 ms')), 5000); });
+  await assert.rejects(Promise.race([pending, late]).finally(() => clearTimeout(timer)), /attachment transport failed/);
+  assert.equal(destroyed, 1, 'the request was destroyed');
+  await assert.rejects(t.get('https://objects.example/b', 100, controller.signal), /transport failed/, 'an already-aborted signal never reaches the network');
+  assert.equal(destroyed, 1);
+});

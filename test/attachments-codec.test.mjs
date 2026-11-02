@@ -1,0 +1,111 @@
+// MSGR-14.10-DESKTOP: the attachment codec against the PUBLISHED producer (msgr-ios docs/content-schema.md + the board's
+// contracts/schemas/chunked-aead-v1.json, transcribed verbatim below): the chunked-AEAD vector, the nonce/AAD vectors, every
+// opening refusal (reorder, drop, truncate, append, tamper), the attachment document's reading rules and the two route bodies.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { attachmentMaxBytes, chunkAad, chunkNonce, chunkPlaintextBytes, createChunkSealer, decodeDownloadUrl, decodeUploadTicket, encodeAttachment, fitsCap,
+  openChunked, sealChunked, sealedLength, uploadUrlRequest } from '../dist/main/attachments-codec.js';
+import { decodePeerDocument } from '../dist/main/messages-codec.js';
+
+// contracts/schemas/chunked-aead-v1.json (MSGR-5.5-IOS, shared with MSGR-5.4-ANDROID), the fields this consumer reads.
+const vector = { keyHex: '44'.repeat(32), baseNonceHex: '55'.repeat(12), plaintextBytes: 1048676, outputBytes: 1048708,
+  outputSha256: '2692b291c6c5b0079c360ea89925b29d1f16a6d56a636b93fd013b72dc0ddefa' };
+const key = Buffer.from(vector.keyHex, 'hex'), nonce = Buffer.from(vector.baseNonceHex, 'hex');
+const plaintext = Buffer.from(Array.from({ length: vector.plaintextBytes }, (_, n) => n % 251));
+const sha = (b) => createHash('sha256').update(b).digest('hex');
+const step = chunkPlaintextBytes + 16;
+
+test('the published chunked-AEAD vector: 1,048,676 bytes of n mod 251 seal to 1,048,708 bytes with the pinned SHA-256, and open back', () => {
+  const sealed = sealChunked(key, nonce, plaintext);
+  assert.equal(sealed.length, vector.outputBytes);
+  assert.equal(sha(sealed), vector.outputSha256);
+  assert.ok(openChunked(key, nonce, sealed).equals(plaintext));
+});
+
+test('the streaming sealer fed in uneven pieces yields the same bytes as one pass', () => {
+  const sealer = createChunkSealer(key, nonce, plaintext.length), out = [];
+  for (let at = 0; at < plaintext.length; at += 333_333) out.push(...sealer.push(plaintext.subarray(at, at + 333_333)));
+  out.push(...sealer.finish());
+  assert.equal(sha(Buffer.concat(out)), vector.outputSha256);
+});
+
+test('nonce and AAD vectors of the schema: index 16909060 XORs the last 4 bytes; AAD is BE index + final flag', () => {
+  assert.equal(chunkNonce(nonce, 16909060).toString('hex'), '555555555555555554575651');
+  assert.equal(chunkAad(1, false).toString('hex'), '0000000100');
+  assert.equal(chunkAad(2, true).toString('hex'), '0000000201');
+});
+
+test('the sealed length is size + 16 per chunk (an empty input is one empty final chunk); the 100 MiB cap applies to it', () => {
+  assert.equal(sealedLength(0), 16);
+  assert.equal(sealChunked(key, nonce, Buffer.alloc(0)).length, 16);
+  assert.equal(openChunked(key, nonce, sealChunked(key, nonce, Buffer.alloc(0))).length, 0);
+  assert.equal(sealedLength(chunkPlaintextBytes), chunkPlaintextBytes + 16);
+  assert.equal(sealedLength(chunkPlaintextBytes + 1), chunkPlaintextBytes + 1 + 32);
+  const largest = attachmentMaxBytes - 16 * 100;
+  assert.equal(sealedLength(largest), attachmentMaxBytes);
+  assert.equal(fitsCap(largest), true);
+  assert.equal(fitsCap(largest + 1), false, 'one more plaintext byte passes the sealed cap');
+});
+
+test('opening fails closed on reordered, dropped, truncated, appended or tampered chunks', () => {
+  const plain = Buffer.from(Array.from({ length: 2 * chunkPlaintextBytes + 10 }, (_, n) => n % 7));
+  const sealed = sealChunked(key, nonce, plain), c0 = sealed.subarray(0, step), c1 = sealed.subarray(step, 2 * step), c2 = sealed.subarray(2 * step);
+  const cases = { reordered: Buffer.concat([c1, c0, c2]), 'final dropped': Buffer.concat([c0, c1]), truncated: sealed.subarray(0, sealed.length - 1),
+    appended: Buffer.concat([sealed, Buffer.alloc(16)]), tampered: Buffer.from(sealed).fill(1, 100, 101), 'wrong key': null };
+  for (const [name, bytes] of Object.entries(cases)) {
+    assert.throws(() => openChunked(name === 'wrong key' ? Buffer.alloc(32, 9) : key, nonce, bytes ?? sealed), /attachment refused/, name);
+  }
+});
+
+test('the sealer refuses bytes past the declared size and a finish short of it', () => {
+  const s = createChunkSealer(key, nonce, 4);
+  assert.throws(() => s.push(Buffer.alloc(5)), /attachment refused/);
+  const t = createChunkSealer(key, nonce, 4); t.push(Buffer.alloc(3));
+  assert.throws(() => t.finish(), /attachment refused/);
+});
+
+// docs/content-schema.md "Photo attachment (view once)" and "Voice message" vectors, verbatim.
+const photo = '{"attachments":[{"attachmentId":"0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35","contentType":"image/jpeg","digest":"IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=","height":1536,"key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"MzMzMzMzMzMzMzMz","size":412337,"viewOnce":true,"width":2048}],"kind":"attachment","timestamp":1800000420000,"v":1}';
+const voice = '{"attachments":[{"attachmentId":"7d2c9b10-3e4f-4a5b-8c6d-9e0f1a2b3c4d","contentType":"audio/mp4","digest":"q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s=","duration":42000,"key":"ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY=","nonce":"d3d3d3d3d3d3d3d3","size":168902,"viewOnce":false}],"body":"Listen to this","kind":"attachment","timestamp":1800000480000,"v":1}';
+const padded = (text) => { const b = Buffer.from(text, 'utf8'); return Buffer.concat([b, Buffer.alloc((Math.floor(b.length / 160) + 1) * 160 - b.length)]); };
+
+test('the producer\'s photo and voice vectors decode, and re-encode to exactly their bytes at their padded lengths (480)', () => {
+  for (const text of [photo, voice]) {
+    const doc = decodePeerDocument(padded(text));
+    assert.equal(doc.kind, 'attachment');
+    const again = encodeAttachment(doc);
+    assert.equal(again.length, 480);
+    assert.ok(again.equals(padded(text)));
+  }
+  const v = decodePeerDocument(padded(voice));
+  assert.deepEqual([v.body, v.attachments[0].duration, v.attachments[0].size, v.attachments[0].fileName], ['Listen to this', 42000, 168902, null]);
+});
+
+test('reading rules: an empty/missing attachments list, a mistyped or missing field, a non-UUID id or a wrong key/nonce/digest length is Unsupported', () => {
+  const base = JSON.parse(voice), file = base.attachments[0];
+  const variants = { 'no attachments': { ...base, attachments: undefined }, 'empty attachments': { ...base, attachments: [] },
+    'no key': { ...base, attachments: [{ ...file, key: undefined }] }, 'short key': { ...base, attachments: [{ ...file, key: Buffer.alloc(31).toString('base64') }] },
+    'long nonce': { ...base, attachments: [{ ...file, nonce: Buffer.alloc(13).toString('base64') }] }, 'short digest': { ...base, attachments: [{ ...file, digest: 'AAAA' }] },
+    'id not a uuid': { ...base, attachments: [{ ...file, attachmentId: 'abc' }] }, 'negative size': { ...base, attachments: [{ ...file, size: -1 }] },
+    'negative duration': { ...base, attachments: [{ ...file, duration: -5 }] }, 'viewOnce missing': { ...base, attachments: [{ ...file, viewOnce: undefined }] },
+    'size a string': { ...base, attachments: [{ ...file, size: '1' }] }, 'negative timer': { ...base, expireTimerSeconds: -1 } };
+  for (const [name, doc] of Object.entries(variants)) assert.equal(decodePeerDocument(padded(JSON.stringify(doc))), null, name);
+  const extra = decodePeerDocument(padded(JSON.stringify({ ...base, future: 1, attachments: [{ ...file, later: true }] })));
+  assert.equal(extra.kind, 'attachment', 'unknown fields are ignored');
+});
+
+test('route bodies: upload-url carries the sealed length; its answer must be a UUID, an https URL and exactly that signed content-length', () => {
+  assert.equal(uploadUrlRequest(1048708), '{"contentLength":1048708}');
+  assert.throws(() => uploadUrlRequest(attachmentMaxBytes + 1));
+  const ok = { attachmentId: '0F8E2A64-5B3C-4D1E-9A7F-2C6B8D4E1A35', uploadUrl: 'https://objects.example/a?sig=1', uploadHeaders: { 'content-length': '1048708' } };
+  const body = (v) => new Uint8Array(Buffer.from(JSON.stringify(v)));
+  assert.deepEqual({ ...decodeUploadTicket(body(ok), 1048708) }, { attachmentId: '0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35', uploadUrl: ok.uploadUrl,
+    uploadHeaders: { 'content-length': '1048708' } });
+  for (const bad of [{ ...ok, uploadUrl: 'http://objects.example/a' }, { ...ok, uploadUrl: 'https://u:p@objects.example/a' }, { ...ok, attachmentId: 'x' },
+    { ...ok, uploadHeaders: { 'content-length': '5' } }, { ...ok, uploadHeaders: { 'content-length': '1048708', authorization: 'x' } }]) {
+    assert.equal(decodeUploadTicket(body(bad), 1048708), null);
+  }
+  assert.equal(decodeDownloadUrl(body({ downloadUrl: 'https://objects.example/b?sig=2' })), 'https://objects.example/b?sig=2');
+  assert.equal(decodeDownloadUrl(body({ downloadUrl: 'file:///etc/passwd' })), null);
+});

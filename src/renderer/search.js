@@ -65,6 +65,23 @@
   // `applied`: the "<count> <revision>" of what shows for shownRef, set only once a load or re-derive applied; '' = unknown.
   let loads = 0, picking = false, busy = 0, refreshes = 0, shownRef = '', live = false, applied = '';
   const refreshMs = 1000;
+  // MSGR-14.10-DESKTOP: an attachment message's bubble also carries its file block (no reference artboard: the chat-row
+  // name/preview vocabulary inside the bubble) with the file label, size, state and the explicit Save / Try again buttons
+  // compose.js handles; nothing is downloaded, decoded or shown from here (the file stays in the main process's store).
+  const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment" });
+  const paintFile = (box, m) => {
+    const state = str(m.attachmentState), [name, size, said, save, retry] = box.children;
+    const put = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+    put(name, str(m.fileLabel)); put(size, str(m.sizeLabel)); put(said, fileStates[state] ?? '');
+    if (box.dataset.state !== state) { save.disabled = false; retry.disabled = false; box.dataset.state = state; }
+    save.hidden = !(state === 'ready' || state === 'sent'); retry.hidden = !(state === 'transport' || state === 'decrypt');
+  };
+  const fileBlock = (m) => {
+    const box = el('span', 'msg-file'), button = (action, label) => { const b = el('button', 'msg-file-action', label); b.type = 'button'; b.dataset.action = action; return b; };
+    box.append(el('span', 'msg-file-name'), el('span', 'msg-file-size'), el('span', 'msg-file-state'), button('save', 'Save'), button('retry', 'Try again'));
+    paintFile(box, m);
+    return box;
+  };
   // MSGR-14.15-DESKTOP: a message's links, by the SAME grammar as src/main/links.ts messageLinks() (kept verbatim; the
   // shared corpus test/fixtures/links/corpus.mjs pins both). For display only: the main process re-derives and validates the
   // link itself, so nothing here is trusted. Every other character (javascript:, file:, custom schemes, credentials, IPv4 or
@@ -117,11 +134,13 @@
   const bubble = (m, newest = false) => {
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
+    const parts = m.kind === 'attachment' ? [text, meta, fileBlock(m)] : [text, meta];
     let node;
-    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(text, meta); node.dataset.state = ownState(m); } else {
-      node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(text, meta); node.append(b);
+    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); node.dataset.state = ownState(m); } else {
+      node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(...parts); node.append(b);
     }
     node.dataset.messageRef = str(m.messageRef);
+    if (m.kind === 'attachment') node.dataset.kind = 'attachment';
     return node;
   };
   /** MSGR-14.2-DESKTOP: the user sees the ACTIVE chat's newest messages (selected, visible page, an incoming one shown): its
@@ -139,12 +158,13 @@
     const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n])), newest = newestOwn(answers);
     const nodes = answers.map((m, i) => {
       const n = known.get(str(m.messageRef));
-      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true)) return bubble(m, i === newest);
+      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')) return bubble(m, i === newest);
       const box = n.className === 'msg-own' ? n : n.children[0];
       // A changed text is rendered again (links rebuilt), never flattened into one text run.
       if (box.children[0].textContent !== str(m.text)) { renderText(box.children[0], str(m.text)); changed = true; }
       put(box.children[1], metaText(m, i === newest));
       if (n.className === 'msg-own' && n.dataset.state !== ownState(m)) { n.dataset.state = ownState(m); changed = true; }
+      if (m.kind === 'attachment') { const file = box.children[2], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
       return n;
     });
     const wanted = new Set(nodes);

@@ -1,3 +1,4 @@
+import { attachmentKind, decodeAttachmentValue, type PeerAttachment } from './attachments-codec.js';
 import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './sync-codec.js';
 
 /**
@@ -17,6 +18,8 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *   - typing {v, kind, action, timestamp} (MSGR-14.3-DESKTOP, content-schema.md "Typing started" / "Typing stopped"): action
  *     `started` | `stopped`; written canonical/padded like a text and read with the same rules (unknown fields ignored; any
  *     other action or a non-integer timestamp makes it null, which the caller counts `malformed`).
+ *   - attachment (MSGR-14.10-DESKTOP): read by attachments-codec.ts decodeAttachmentValue (the MSGR-5.5-IOS file pointers);
+ *     an off-shape one is null (Unsupported); written by attachments-codec.ts encodeAttachment.
  *   - receipt {v, kind, type, timestamps} (MSGR-14.2-DESKTOP, MSGR-4.6-IOS): `type` is "delivery" | "read" and `timestamps`
  *     names the RECEIVER's messages (their text timestamps) delivered to / read on the sending device; one read receipt
  *     lists every unread timestamp. Written by encodeReceipt(); read strictly: a mistyped type, a non-array, an empty list,
@@ -45,7 +48,7 @@ export const textOptional = Object.freeze(['text.expireTimerSeconds'] as const);
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null }>;
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
-export type PeerDocument = PeerText | PeerTyping | PeerReceipt | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -94,6 +97,7 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     if (!isLowerUuid(value.groupId) || typeof value.distributionMessage !== 'string' || value.distributionMessage === '') return null;
     return Object.freeze({ kind: 'senderKeyDistribution', groupId: value.groupId, distributionMessage: value.distributionMessage });
   }
+  if (value.kind === attachmentKind) return decodeAttachmentValue(value);
   if (value.kind === receiptKind) {
     if (!(receiptTypes as readonly unknown[]).includes(value.type) || !receiptList(value.timestamps)) return null;
     return Object.freeze({ kind: 'receipt', type: value.type as ReceiptType, timestamps: Object.freeze([...value.timestamps]) });

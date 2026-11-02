@@ -343,6 +343,17 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
   .typing-text { animation: none; color: var(--color-muted); background: none; }
   .typing-dot { animation: none; opacity: var(--ws-typing-still); }
 }
+/* MSGR-14.10-DESKTOP: an attachment message's file block inside its bubble (no reference artboard, named gap): the chat
+   row's name (600) and muted meta line, then the explicit Save / Try again as 44 px quiet buttons in the bubble's own ink.
+   No preview, thumbnail or player: nothing is decoded in the renderer. Every value is an existing token or --ws- name. */
+.msg-file { order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--ws-gap); }
+.msg-file-name { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
+.msg-file-size, .msg-file-state { font-size: var(--ws-meta-size); color: var(--color-muted); }
+.msg-own .msg-file-size, .msg-own .msg-file-state { color: var(--color-on-accent-muted); }
+.msg-file-action { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid currentColor;
+  border-radius: var(--ws-control-radius); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.msg-file-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.msg-own .msg-file-action:focus-visible { outline-color: var(--color-on-accent); }
 button:disabled { cursor: default; }
 
 /* MSGR-13.8-DESKTOP multi-chat, as design/exports/DesktopMultiChat.dc.html: the Multi toggle beside New message (accent

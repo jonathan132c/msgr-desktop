@@ -2,9 +2,10 @@ import { maxBatchMessages, maxDeviceId, maxGroupMessages, type DeliveredEnvelope
   type SendAnswer } from './delivery-codec.js';
 import type { DraftScope, LinkedEvent } from './account-sync-codec.js';
 import type { EmitResult } from './account-sync.js';
-import { draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
+import { acceptedPeers, draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
+import type { PeerAttachment } from './attachments-codec.js';
 import { decodePeerDocument, encodeDistribution, encodeReceipt, encodeText, encodeTyping, maxReceiptTimestamps, maxSendLength, type ReceiptType,
   type TypingAction } from './messages-codec.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
@@ -52,7 +53,10 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     sender-key distribution id is not its group tag is `decrypt`); a text lands in the history of ITS chat
  *     (id <sender aci>:<timestamp>, so a redelivery under a new guid, a replay or a resent entry renders once) and the
  *     chat's activity (unread + 1); a senderKeyDistribution is stored only for a synced, unblocked group the sender is an
- *     active member of (else `unknown-sender`); anything else is `unsupported`.
+ *     active member of (else `unknown-sender`); anything else is `unsupported`. MSGR-14.10-DESKTOP: a 1:1 attachment document
+ *     (never a group one) goes to the `attachments` sink (its pointers, sealed) before its row, downloading unasked only for
+ *     an accepted or locally started chat (a pending request's file waits for an explicit Try again); sendAttachment() sends one
+ *     1:1 through the same sealed path as a text (no sentSync: no published own-device kind carries an attachment).
  *   - drafts: per chat in outbox.ts msgr-drafts/1, by row ref, on every save; the chat's latest draft also leaves as ONE
  *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
  *     draftSyncIdleMs (injected timer), at once on a switch to another chat or a clear, stamped past the stored version.
@@ -105,6 +109,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   emit(event: LinkedEvent): Promise<EmitResult>;
   /** The initial sync's serial queue (sync.ts exclusive). */
   exclusive<T>(work: () => Promise<T>): Promise<T>;
+  /** MSGR-14.10-DESKTOP: where a received 1:1 attachment pointer lands (attachments.ts), before its history row; null = refused. */
+  attachments?(): AttachmentSink | null;
   /**
    * MSGR-14.3-DESKTOP delivery.ts sendNow: one EPHEMERAL sealed batch sent once, now, never written to the persisted outbox; the
    * server's answer, or null when nothing was sent. REQUIRED: a typing document has no other way out (never `enqueue`).
@@ -115,9 +121,20 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   /** MSGR-14.2-DESKTOP: where a peer's decrypted receipt is applied (receipts.ts); absent, a receipt is `unavailable`. */
   receipts?(): Pick<Receipts, 'applyPeer'> | null;
 }
+/**
+ * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).
+ * `auto` (required): the chat is accepted or locally started, so the download may start unasked; false = recorded only.
+ */
+export interface AttachmentSink { received(messageRef: string, doc: PeerAttachment, auto: boolean): Promise<void> }
 export interface Messages {
   /** Sends `text` to the listed chat `rowRef`; throws on an unknown ref or an empty/oversized text (refused whole). */
   send(rowRef: string, text: string): Promise<SendResult>;
+  /**
+   * MSGR-14.10-DESKTOP: sends the attachment document `encode` builds for the message's (timestamp, timer) to the listed DIRECT
+   * chat `rowRef` through the same sealed outbox path as a text (409/410-corrected, retained offline); `recorded` runs with
+   * the message ref before the history row is written. A group or Note to Self is `unsupported` (named gaps).
+   */
+  sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>): Promise<SendResult>;
   /** The chat's saved draft ('' when none); null when `rowRef` is not a chat listed now. */
   draft(rowRef: string): string | null;
   /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */
@@ -356,6 +373,11 @@ export function createMessages(ports: MessagePorts): Messages {
     await save(r, progress);
     return true;
   }
+  /** Seals and queues `item` on the lane, else retains it (re-sent on reconnect / 200): queued or waiting. */
+  const queue = (r: Ready, item: Outbound): Promise<SendState> => lane(async () => {
+    if (await deliverAny(r, item)) return 'queued' as const;
+    await retain(r, item); return 'waiting' as const;
+  }).catch(() => 'waiting' as const);
   async function retain(r: Ready, item: Outbound) {
     const progress = readMessagesProgress(r.store);
     if (progress.outbound.some((o) => sameItem(o, item))) return;
@@ -458,8 +480,12 @@ export function createMessages(ports: MessagePorts): Messages {
     await resend(r, entry.id);
   }
 
-  /** The chat an authorized sender's 1:1 text belongs to, or a refusal reason (decided BEFORE anything is decrypted). */
-  function authorize(r: Ready, e: DeliveredEnvelope): { conversation: string | null; group: string | null; timer: number } | MessageRefusal {
+  /**
+   * The chat an authorized sender's 1:1 text belongs to, or a refusal reason (decided BEFORE anything is decrypted).
+   * `trusted`: the chat is accepted (synced requestState 'accepted' or this account's accept: key, as chats.ts derives it) or
+   * was started locally; a pending request's peer is authorized but never trusted (fails closed on an unreadable state).
+   */
+  function authorize(r: Ready, e: DeliveredEnvelope): { conversation: string | null; group: string | null; timer: number; trusted: boolean } | MessageRefusal {
     if (e.sourceAci === null || e.sourceDeviceId === null || e.sourceAci === r.ctx.aci) return 'foreign-sender';
     let applied: ReturnType<typeof readApplied>, account: ReturnType<typeof readAccountState>;
     try { applied = readApplied(r.store); account = readAccountState(r.store); } catch { return 'unavailable'; }
@@ -471,13 +497,14 @@ export function createMessages(ports: MessagePorts): Messages {
     if (e.groupId !== undefined) {
       const conv = convs.find((c) => c.kind === 'group' && c.groupId === e.groupId);
       if (!conv || !activeIn(applied, e.groupId, aci)) return 'unknown-sender';
-      return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds };
+      return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds, trusted: false };
     }
     const local = direct ? null : members().find((m) => m.row.kind === 'direct' && m.aci === aci) ?? null;
     const conversation = direct?.id ?? local?.id ?? null;
     // Without a chat, only an active member of a synced, unblocked group (its sender-key hand-off) is known.
     if (conversation === null && !(applied?.groups ?? []).some((g) => activeIn(applied, g.groupId, aci))) return 'unknown-sender';
-    return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0 };
+    const trusted = direct ? direct.requestState === 'accepted' || acceptedPeers(r.store).has(aci) : local !== null;
+    return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0, trusted };
   }
   async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number) {
     const history = ports.history(), chats = ports.chats();
@@ -536,7 +563,14 @@ export function createMessages(ports: MessagePorts): Messages {
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
           // Typing, like a receipt, only outside a group envelope: content-schema.md makes a group non-`text` doc Unsupported.
         } else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
-        else if (doc?.kind === 'receipt' && verdict.group === null) {
+        else if (doc?.kind === 'attachment' && verdict.conversation !== null && verdict.group === null) {
+          // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
+          const sink = ports.attachments?.() ?? null;
+          if (!sink) refusal = 'unavailable';
+          // Only an accepted (or locally started) chat downloads unasked; a request's file waits for the user's Try again.
+          else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
+            await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer); }
+        } else if (doc?.kind === 'receipt' && verdict.group === null) {
           const receipts = ports.receipts?.() ?? null;
           if (receipts) await receipts.applyPeer(aci, doc); else refusal = 'unavailable';
         } else if (doc?.kind === 'senderKeyDistribution' && verdict.group === null) {
@@ -602,13 +636,8 @@ export function createMessages(ports: MessagePorts): Messages {
       const mailbox = ports.mailbox();
       if (mailbox?.drafts().some((d) => d.conversationId === m.id)) { await mailbox.saveDraft(m.id, '', timestamp); queueDraft(m, own, ''); }
       let state: SendState = 'queued';
-      if (m.row.kind === 'direct' && m.aci) {
-        const item: Retained = { peerAci: m.aci, timestamp, doc: doc.toString('base64') };
-        state = await lane(async () => { if (await deliverAny(r, item)) return 'queued' as const; await retain(r, item); return 'waiting' as const; }).catch(() => 'waiting' as const);
-      } else if (m.row.kind === 'group' && m.groupId) {
-        const item: RetainedGroup = { groupId: m.groupId, timestamp, doc: doc.toString('base64') };
-        state = await lane(async () => { if (await deliverAny(r, item)) return 'queued' as const; await retain(r, item); return 'waiting' as const; }).catch(() => 'waiting' as const);
-      }
+      if (m.row.kind === 'direct' && m.aci) state = await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') });
+      else if (m.row.kind === 'group' && m.groupId) state = await queue(r, { groupId: m.groupId, timestamp, doc: doc.toString('base64') });
       doc.fill(0);
       // Named gap: the published sentSync has no group destination, so a group send leaves no own copy for the phone.
       if (m.row.kind === 'group') return Object.freeze({ state, messageRef: messageRef(m.id, id) });
@@ -616,6 +645,23 @@ export function createMessages(ports: MessagePorts): Messages {
       const content = { v: 1 as const, kind: 'text' as const, timestamp, body: text, ...(timer > 0 ? { expireTimerSeconds: timer } : {}) };
       void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
       return Object.freeze({ state, messageRef: messageRef(m.id, id) });
+    },
+    async sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>): Promise<SendResult> {
+      const m = member(rowRef);
+      if (!m || typeof caption !== 'string' || caption.length > maxSendLength || typeof encode !== 'function') throw new Error('send refused');
+      const r = ready(), history = ports.history(), chats = ports.chats();
+      if (!r || !history || !chats || stopped) return Object.freeze({ state: 'unavailable', messageRef: '' });
+      // Named gaps: a group message carries only text (MSGR-6.3-IOS) and no published own-device kind carries an attachment.
+      if (m.row.kind !== 'direct' || !m.aci || blockedDirect(r, m.aci)) { counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' }); }
+      const timestamp = Math.max(ports.now(), lastSent + 1), timer = m.timerSeconds, id = messageKey(r.ctx.aci, timestamp), ref = messageRef(m.id, id);
+      lastSent = timestamp;
+      const doc = encode(timestamp, timer);
+      await recorded(ref);
+      await history.recordMessageHistory([{ conversationId: m.id, id, at: timestamp, outgoing: true, text: caption, expiresAt: timer > 0 ? timestamp + timer * 1000 : null }]);
+      await chats.recordConversationActivity(m.id, { at: timestamp, unreadCount: 0, mentioned: false });
+      const state = await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') });
+      doc.fill(0);
+      return Object.freeze({ state, messageRef: ref });
     },
     draft(rowRef: string): string | null {
       const m = member(rowRef);
