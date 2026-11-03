@@ -30,7 +30,8 @@
 //     visible and its newest window (with an incoming message) shows: after a load, a re-derive that changed what shows, a
 //     hand-back from a multi-chat column and the page showing again. Preview columns and hidden pages mark nothing.
 //   - MSGR-14.6-DESKTOP: an edited message's meta line says "Edited"; an own text message still editable carries
-//     data-editable (focusable, role=button, aria-haspopup=menu, aria-label naming the message) for compose.js's Edit. An edit keeps the message ref, so the re-derive
+//     data-editable and a trailing button.msg-actions (aria-haspopup=menu, "Message actions") for compose.js's Edit; the
+//     bubble's own content semantics are untouched. An edit keeps the message ref, so the re-derive
 //     rewrites the kept bubble's text in place (never a second node).
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
@@ -138,16 +139,19 @@
   const ownState = (m) => (m.outgoing === true && Object.hasOwn(stateNames, str(m.state)) ? str(m.state) : m.outgoing === true ? 'sent' : '');
   const metaText = (m, newest) => [str(m.timeLabel), m.edited === true ? 'Edited' : '', newest && ownState(m) !== 'sent' && ownState(m) !== '' ? stateNames[ownState(m)] : '']
     .filter((s) => s !== '').join(' · ');
-  // MSGR-14.6-DESKTOP: an own text message the main process says is still editable (under 24 h) carries data-editable and is
-  // focusable with a menu (compose.js opens it and asks for the edit; the main process re-checks everything then). As a tab
-  // stop it is a menu button (role=button, which supports compose.js's aria-expanded) named for the message it acts on.
+  // MSGR-14.6-DESKTOP: an own text message the main process says is still editable (under 24 h) carries data-editable and a
+  // trailing button.msg-actions, the menu trigger (compose.js opens the menu from it and asks for the edit; the main process
+  // re-checks everything then). The bubble itself stays plain content (its text, links and meta line are read as they are,
+  // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta.
+  const actionsOf = (node) => Array.from(node.children).find((c) => c.className === 'msg-actions') ?? null;
   const markEditable = (node, m) => {
-    const on = m.outgoing === true && m.editable === true && m.kind !== 'attachment';
-    if (on) node.setAttribute('aria-label', `Your message: ${str(m.text)}`);
-    if ((node.dataset.editable === 'true') === on) return;
-    if (on) { node.dataset.editable = 'true'; node.tabIndex = 0; node.setAttribute('role', 'button'); node.setAttribute('aria-haspopup', 'menu'); } else {
-      delete node.dataset.editable; node.tabIndex = -1; for (const a of ['role', 'aria-haspopup', 'aria-label']) node.removeAttribute(a);
-    }
+    const on = m.outgoing === true && m.editable === true && m.kind !== 'attachment', button = actionsOf(node);
+    if (!on) { delete node.dataset.editable; if (button !== null) button.remove(); return; }
+    node.dataset.editable = 'true';
+    if (button !== null) return;
+    const b = el('button', 'msg-actions'); b.type = 'button'; b.tabIndex = 0;
+    b.setAttribute('aria-label', 'Message actions'); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+    node.appendChild(b);
   };
   const newestOwn = (answers) => { for (let i = answers.length - 1; i >= 0; i--) if (answers[i]?.outgoing === true) return i; return -1; };
   const bubble = (m, newest = false) => {

@@ -30,7 +30,7 @@
 // kept returns at that column's last position (and newest-window flag), and moving a column within #columns re-applies its
 // position (a moved scroll container is reset by the platform). transcript.js then measures the handed-back position.
 // MSGR-14.15-DESKTOP: message links moved into a preview are inert there (tabIndex -1, aria-disabled) and live again on hand-back;
-// MSGR-14.11-DESKTOP: so are the inline thumbnails that open the image viewer.
+// MSGR-14.11-DESKTOP: so are the inline thumbnails that open the image viewer; MSGR-14.6-DESKTOP: and own bubbles' menu triggers.
 // Signals: #columns data-state once restore settled (restored | default | unavailable), data-saved once per answered save.
 (() => {
   const by = (id) => document.getElementById(id);
@@ -90,8 +90,9 @@
    * column hands its transcript back. A click in a preview only activates the column, as before. */
   const inert = (log, on) => {
     const walk = (n) => {
-      // MSGR-14.11-DESKTOP: an inline thumbnail (it opens the image viewer from #transcript only) is made inert the same way.
-      if (n.className === 'msg-link' || n.className === 'msg-thumb') {
+      // MSGR-14.11-DESKTOP: an inline thumbnail (it opens the image viewer from #transcript only) is made inert the same way;
+      // MSGR-14.6-DESKTOP: so is an own bubble's message-menu trigger (compose.js opens the menu from #transcript only).
+      if (n.className === 'msg-link' || n.className === 'msg-thumb' || n.className === 'msg-actions') {
         n.tabIndex = on ? -1 : 0;
         if (on) n.setAttribute('aria-disabled', 'true'); else n.removeAttribute('aria-disabled');
       } else Array.from(n.children).forEach(walk);

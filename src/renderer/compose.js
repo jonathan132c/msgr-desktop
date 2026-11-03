@@ -38,15 +38,16 @@
 // data-retries-files (answered Try again). MSGR-14.20-DESKTOP: an image the main process refused to send unsanitized
 // (image-unsupported | image-malformed | image-too-large) is said in #composer-note too; nothing about it is retried.
 // MSGR-14.6-DESKTOP edit (messages.edit): an own bubble search.js marks data-editable (own, under 24 h) opens #message-menu
-// (Edit) by a trusted right-click, a press-and-hold or Shift+F10 / ContextMenu on the focused bubble (Escape / Tab close it,
-// focus back on the bubble); ArrowUp in an EMPTY field edits the newest editable own message (never a peer's: only own
+// (Edit) by a trusted right-click or press-and-hold on the bubble, or from its separate menu trigger (button.msg-actions:
+// a trusted click, Enter / Space or Shift+F10 / ContextMenu; its aria-expanded follows the menu; Escape / Tab close it,
+// Escape with focus back on the trigger); the bubble itself stays plain content; ArrowUp in an EMPTY field edits the newest editable own message (never a peer's: only own
 // bubbles carry the flag). Edit mode puts the message's text in the field, Send reads Save, Cancel shows: Enter / Save
 // invokes messages.edit ONCE by the open chat's row ref and the bubble's opaque message ref (the main process re-derives
 // both and refuses another sender's message), and only a taken edit (queued / waiting) leaves edit mode; Escape / Cancel
 // or opening another chat invokes NOTHING and puts the prior draft back. While editing nothing is saved as the draft and no
 // typing is reported. A refused edit is said in #composer-note (too old: the 24 h window; can't edit here; couldn't save).
 // Signals: #composer data-mode compose | edit, data-state edited | expired | unsupported | failed and data-edits (answered
-// edits); #message-menu data-state open-context | open-hold | open-key | closed.
+// edits); #message-menu data-state open-context | open-hold | open-key | open-click | closed.
 (() => {
   const by = (id) => document.getElementById(id);
   const composer = by('composer'), field = by('composer-field'), sendButton = by('composer-send'), rows = by('chat-rows'), note = by('composer-note');
@@ -263,17 +264,21 @@
   let menuRow = null, hold = null, held = false;
   const holdMs = 500;
   const cancelHold = () => { if (hold !== null) { clearTimeout(hold); hold = null; } };
+  /** The bubble's menu trigger (search.js's trailing button.msg-actions), or null. */
+  const actionsOf = (row) => (row ? Array.from(row.children).find((c) => c.className === 'msg-actions') ?? null : null);
   const closeMenu = (restore) => {
     if (!menu || menu.hidden) return;
     menu.hidden = true; menu.dataset.state = 'closed';
-    const row = menuRow; menuRow = null;
-    if (row) { row.setAttribute('aria-expanded', 'false'); if (restore) row.focus(); }
+    const trigger = actionsOf(menuRow); menuRow = null;
+    if (trigger) { trigger.setAttribute('aria-expanded', 'false'); if (restore) trigger.focus(); }
   };
   const openMenu = (row, how) => {
     if (!menu || !menuEdit || !editable(row) || ref === '') return;
-    if (menuRow && menuRow !== row) menuRow.setAttribute('aria-expanded', 'false');
-    menuRow = row; menu.hidden = false; menu.dataset.state = `open-${how}`; row.setAttribute('aria-expanded', 'true'); menuEdit.focus();
+    if (menuRow && menuRow !== row) actionsOf(menuRow)?.setAttribute('aria-expanded', 'false');
+    menuRow = row; menu.hidden = false; menu.dataset.state = `open-${how}`; actionsOf(row)?.setAttribute('aria-expanded', 'true'); menuEdit.focus();
   };
+  /** The own bubble whose menu trigger `node` is, or null. */
+  const triggerRow = (node) => { const row = ownBubble(node); return row !== null && actionsOf(row) === node ? row : null; };
   if (transcript && menu && menuEdit) {
     transcript.addEventListener('contextmenu', (event) => {
       const row = ownBubble(event.target);
@@ -287,11 +292,19 @@
       hold = setTimeout(() => { hold = null; held = true; openMenu(row, 'hold'); }, holdMs);
     });
     for (const type of ['pointerup', 'pointerleave', 'pointercancel']) transcript.addEventListener(type, cancelHold);
+    // The keyboard path is the trigger button's: Shift+F10 / ContextMenu, or Enter / Space (no held-key repeat); a trusted
+    // click on it opens the menu too (the bubble's contextmenu and hold above stay the pointer paths).
     transcript.addEventListener('keydown', (event) => {
-      if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey === true)) return;
-      const row = ownBubble(event.target);
-      if (event.isTrusted !== true || row === null || row !== event.target || !editable(row)) return;
+      const menuKey = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey === true), press = (event.key === 'Enter' || event.key === ' ') && event.repeat !== true;
+      if (!menuKey && !press) return;
+      const row = triggerRow(event.target);
+      if (event.isTrusted !== true || row === null || !editable(row)) return;
       event.preventDefault(); openMenu(row, 'key');
+    });
+    transcript.addEventListener('click', (event) => {
+      const row = triggerRow(event.target);
+      if (event.isTrusted !== true || row === null || !editable(row)) return;
+      openMenu(row, 'click');
     });
     menu.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); return; }
@@ -299,10 +312,11 @@
       if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) { event.preventDefault(); menuEdit.focus(); }
     });
     menuEdit.addEventListener('click', () => { const row = menuRow; closeMenu(false); if (row && row.parentNode === transcript) beginEdit(row); });
-    // A press anywhere outside the open menu closes it; the release of a hold that opened it does not.
+    // A press anywhere outside the open menu closes it; the release of a hold that opened it, and the click on the trigger
+    // that opened it, do not.
     document.addEventListener('click', (event) => {
       if (held) { held = false; return; }
-      if (menu.hidden) return;
+      if (menu.hidden || (menuRow !== null && event.target === actionsOf(menuRow))) return;
       for (let n = event.target; n; n = n.parentNode) if (n === menu) return;
       closeMenu(false);
     });
