@@ -33,6 +33,10 @@
 // MSGR-13.6-DESKTOP: with `requests: true` the production message-requests script (src/renderer/requests.js) runs last (as in
 // index.html) over the summary row (#chat-requests, a button) and index.html's requests panel; its data-state writes are the
 // `requests` signals (fixtures/requests/requests-ui.mjs reads them). MSGR_RENDERER_SRC without a requests.js runs nothing for it.
+// MSGR-14.11-DESKTOP: with `viewer: true` the production image viewer script (src/renderer/viewer.js) runs last (as in
+// index.html) over index.html's #viewer dialog (head: title, count, Previous, Next, Close; the stage and its canvas; the note);
+// every element also carries a `style` object (the viewer's zoom is its canvas's style.width / height), and each #viewer data-state
+// write is logged with what the dialog then SHOWS in signals.viewer. MSGR_RENDERER_SRC without a viewer.js runs nothing for it.
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -45,12 +49,13 @@ const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size:
 export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
-  composer: withComposer = false, typing: withTyping = false } = {}) {
+  composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
     multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '', folders ? read('folders.js').catch(() => '') : '',
     withRequests ? read('requests.js').catch(() => '') : '', withComposer ? read('compose.js').catch(() => '') : '', withTyping ? read('typing.js').catch(() => '') : '']);
+  const viewerSource = withViewer ? await read('viewer.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -79,7 +84,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     if (region && inTree(n)) { announced.push({ region: region.id, text: region.textContent }); notify(); } };
   const element = (tag, id = null) => {
     const node = { tagName: tag.toUpperCase(), attrs: {}, dataset: {}, textValue: '', className: '', children: [], parentNode: null, listeners: {},
-      _hidden: false, _id: null, disabled: false, value: '', type: '', tabIndex: 0, title: '', height: 40, _client: null, _top: 0,
+      _hidden: false, _id: null, disabled: false, value: '', type: '', tabIndex: 0, title: '', height: 40, _client: null, _top: 0, style: {},
       get scroller() { return this._id === 'transcript' || this.className === 'transcript'; },
       get clientHeight() { return this._client ?? (this.scroller ? L.client : this.height); }, set clientHeight(v) { this._client = v; },
       get contentHeight() { const k = this.children; return 2 * L.pad + k.reduce((s, c) => s + c.height, 0) + L.gap * Math.max(0, k.length - 1); },
@@ -209,7 +214,16 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const columns = multichat ? tree(element('div', 'columns'), conversation) : conversation;
   // #columns data-state (restore) and data-saved (each answered save) are signals: every write wakes until().
   if (multichat) columns.dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; notify(); return true; } });
-  tree(workspace, list, columns, tree(element('aside', 'details'), ...ids('details-title', 'details-close')));
+  // MSGR-14.11-DESKTOP: index.html's #viewer dialog, after the columns (hidden; Previous / Next disabled; canvas hidden).
+  const viewerNodes = [];
+  if (withViewer) {
+    const dialog = tree(element('div', 'viewer'), tree(element('div'), element('h2', 'viewer-title'), element('span', 'viewer-count'), element('button', 'viewer-prev'),
+      element('button', 'viewer-next'), element('button', 'viewer-close')), tree(element('div', 'viewer-stage'), element('canvas', 'viewer-canvas')), element('p', 'viewer-note'));
+    dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true'); dialog._hidden = true;
+    byId.get('viewer-prev').disabled = true; byId.get('viewer-next').disabled = true; byId.get('viewer-canvas')._hidden = true; byId.get('viewer-note')._hidden = true;
+    viewerNodes.push(dialog);
+  }
+  tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...ids('details-title', 'details-close')));
   // index.html's Settings > Chat folders section (MSGR-13.4-DESKTOP), hidden until linked.
   const settingsNodes = folders ? [tree(element('section', 'folders'), element('ul', 'folders-list'),
     tree(element('div', 'folders-rename'), element('input', 'folders-rename-name'), element('button', 'folders-rename-save'), element('button', 'folders-rename-cancel')),
@@ -272,8 +286,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     observe(target) { this.targets.add(target); } unobserve(target) { this.targets.delete(target); } disconnect() { this.targets.clear(); } }
   /** The platform's resize step after a layout change: every ResizeObserver with targets gets one callback. */
   const relayout = () => { for (const r of resizers) if (r.targets.size > 0) r.fn([...r.targets].map((target) => ({ target }))); notify(); };
-  const calls = [];
-  const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); notify(); return answer(channel, structuredClone(payload)); };
+  const calls = []; let inflight = 0;
+  // `inflight` counts bridge calls not yet answered (idle() waits on it), so a test can let the dispatcher's writes land first.
+  const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); inflight++; notify();
+    try { return await answer(channel, structuredClone(payload)); } finally { inflight--; notify(); } };
   window.msgr = Object.freeze({ invoke });
   const timers = []; let armedTotal = 0;
   const setTimeout = (fn, ms) => { armedTotal++; timers.push({ fn, ms, id: armedTotal }); notify(); return armedTotal; };
@@ -316,14 +332,25 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     typingNode.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); signals.typing.push({ key: k, ...showTyping() }); notify(); return true; } });
   }
   if (withTyping && typingSource !== '') vm.runInContext(typingSource, context);
+  // MSGR-14.11-DESKTOP: with `viewer: true` the production viewer script runs last, as in index.html.
+  signals.viewer = [];
+  const viewerNode = byId.get('viewer') ?? null;
+  const showViewer = () => (viewerNode ? { state: viewerNode.dataset.state, open: !viewerNode.hidden, note: byId.get('viewer-note').hidden ? null : byId.get('viewer-note').textContent,
+    count: byId.get('viewer-count').textContent, prev: !byId.get('viewer-prev').disabled, next: !byId.get('viewer-next').disabled } : null);
+  if (viewerNode) watch(viewerNode, signals.viewer, showViewer);
+  if (withViewer && viewerSource !== '') vm.runInContext(viewerSource, context);
 
-  const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
+  // Bounded and named (a stall detector, never a sleep): 20 s (was the shared 5 s within() default), because an answer behind a wait
+  // here can be real libsignal + sealed-store work (an attachment upload) sharing the host with every suite of `npm run check`.
+  const until = (ok, name, ms = 20000) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name, ms);
   /** The n-th list render (1-based) / picker step. */
   const rendered = async (n) => { await until(() => signals.rows.length >= n, `chat list render ${n}`); return signals.rows[n - 1]; };
   const pickerStep = async (n) => { await until(() => signals.picker.length >= n, `picker step ${n}`); return signals.picker[n - 1]; };
   /** The n-th poll timer (counted over the whole run) has been armed. */
   const armed = (n) => until(() => armedTotal >= n, `chat list poll ${n} armed`);
   const tick = () => { const due = timers.splice(0); for (const t of due) t.fn(); return due.length; };
+  /** Every bridge call answered, and still none after the answers' continuations ran (a follow-up call they make counts). */
+  const idle = async () => { do { await until(() => inflight === 0, 'every bridge call answered'); await new Promise(setImmediate); } while (inflight !== 0); };
   const key = (node, k) => node.dispatch('keydown', { key: k });
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
@@ -331,6 +358,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
+    viewerLoaded: viewerSource !== '', showViewer, idle,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

@@ -13,18 +13,27 @@
  *   - bounds every request (timeoutMs: a hang is killed and fails) and restarts the worker lazily after it exits.
  * A failure (exit, crash, timeout, off-shape reply) rejects prepare(): the caller treats it as transient, never as "send the
  * original". Nothing here logs.
+ * MSGR-14.11-DESKTOP: a request with purpose 'view' asks for the image viewer's rendition instead: the worker sanitizes the
+ * bytes and decodes them box-filtered to a long edge of at most viewEdge, answering {view} (null when this build does not
+ * decode that kind) and NO bytes; checkViewReply() re-derives that reply's shape the same way (view() rejects otherwise).
  */
 export const mediaProtocol = 'msgr-media-decode/1';
 /** The thumbnail long edge (mirrors image-decode.ts thumbEdge, which the worker owns; a test pins the two equal). */
 export const thumbEdge = 160;
+/** The viewer rendition's long edge (MSGR-14.11-DESKTOP; mirrors image-decode.ts viewEdge, pinned equal by a test). */
+export const viewEdge = 1600;
 /** One request's bound: a decode that takes longer is killed. */
 export const mediaTimeoutMs = 15_000;
-export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array }>;
+export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' }>;
 export type MediaThumb = Readonly<{ width: number; height: number; rgba: Uint8Array }>;
+type Refusal = Readonly<{ v: typeof mediaProtocol; id: number; ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
 export type MediaReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; format: 'jpeg' | 'png'; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
-  | Readonly<{ v: typeof mediaProtocol; id: number; ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
+  | Refusal;
+/** The worker's answer to a purpose 'view' request (MSGR-14.11-DESKTOP): the rendition only, never the image bytes. */
+export type MediaViewReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; view: MediaThumb | null }> | Refusal;
 export type MediaResult = Readonly<{ ok: true; format: 'jpeg' | 'png'; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
   | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
+export type MediaViewResult = Readonly<{ ok: true; view: MediaThumb | null }> | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
 /** A live connection to one worker process: post a request, hear replies and its exit, kill it. */
 export interface MediaChannel {
   post(request: MediaRequest): void;
@@ -51,6 +60,8 @@ export function utilityChannel(child: UtilityChild): MediaChannel {
 export interface MediaDecoder {
   /** The sanitized image + its dimensions and thumbnail, or why the worker refused it; rejects on any transport failure. */
   prepare(bytes: Uint8Array): Promise<MediaResult>;
+  /** MSGR-14.11-DESKTOP: the viewer rendition (long edge <= viewEdge) of the SANITIZED image, or why the worker refused it; rejects like prepare(). */
+  view(bytes: Uint8Array): Promise<MediaViewResult>;
   stop(): void;
 }
 
@@ -88,6 +99,17 @@ export function checkReply(reply: unknown, id: number, input: Uint8Array): Media
   }
   return { ok: true, format, bytes, width: width as number, height: height as number, thumb: checked };
 }
+/** MSGR-14.11-DESKTOP: a purpose 'view' reply re-derived: the right id/protocol, no image bytes, a rendition within viewEdge whose RGBA length matches. */
+export function checkViewReply(reply: unknown, id: number): MediaViewResult | null {
+  if (!isObject(reply) || reply.v !== mediaProtocol || reply.id !== id || typeof reply.ok !== 'boolean') return null;
+  if (!reply.ok) return reply.reason === 'not-image' || reply.reason === 'unsupported' || reply.reason === 'malformed' ? { ok: false, reason: reply.reason } : null;
+  const view = reply.view;
+  if ('bytes' in reply || view === undefined) return null;
+  if (view === null) return { ok: true, view: null };
+  if (!isObject(view) || !dim(view.width, viewEdge) || !dim(view.height, viewEdge) || !(view.rgba instanceof Uint8Array)
+    || view.rgba.length !== (view.width as number) * (view.height as number) * 4) return null;
+  return { ok: true, view: { width: view.width as number, height: view.height as number, rgba: view.rgba as Uint8Array } };
+}
 
 /**
  * The decoder over `spawn` (a fresh channel to a new worker process, called lazily and again after an exit). Requests are
@@ -97,7 +119,8 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
   const timeoutMs = options.timeoutMs ?? mediaTimeoutMs;
   const timer = options.timer ?? ((fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); });
   let channel: MediaChannel | null = null, next = 1, stopped = false, queue: Promise<unknown> = Promise.resolve();
-  let pending: { id: number; input: Uint8Array; resolve: (r: MediaResult) => void; reject: (e: Error) => void; cancel: () => void } | null = null;
+  // `check` re-derives the reply for its request's purpose (checkReply, or checkViewReply for a viewer rendition).
+  let pending: { id: number; check: (reply: unknown) => unknown; resolve: (r: unknown) => void; reject: (e: Error) => void; cancel: () => void } | null = null;
   const fail = (error: Error) => { const p = pending; pending = null; if (p) { p.cancel(); p.reject(error); } };
   const open = (): MediaChannel => {
     if (channel) return channel;
@@ -105,28 +128,30 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
     c.onMessage((message) => {
       const p = pending;
       if (!p || channel !== c) return;
-      const result = checkReply(message, p.id, p.input);
+      const result = p.check(message);
       pending = null; p.cancel();
-      if (result) p.resolve(result); else { p.reject(new Error('media reply refused')); c.kill(); if (channel === c) channel = null; }
+      if (result !== null) p.resolve(result); else { p.reject(new Error('media reply refused')); c.kill(); if (channel === c) channel = null; }
     });
     c.onExit(() => { if (channel === c) { channel = null; fail(new Error('media worker exited')); } });
     channel = c;
     return c;
   };
-  const once = (bytes: Uint8Array) => new Promise<MediaResult>((resolve, reject) => {
+  const once = (bytes: Uint8Array, view: boolean) => new Promise<unknown>((resolve, reject) => {
     if (stopped) { reject(new Error('media decoder stopped')); return; }
     const c = open(), id = next++;
     const cancel = timer(() => { if (pending?.id === id) { fail(new Error('media worker timed out')); c.kill(); if (channel === c) channel = null; } }, timeoutMs);
-    pending = { id, input: bytes, resolve, reject, cancel };
-    try { c.post({ v: mediaProtocol, id, bytes }); } catch { fail(new Error('media worker unavailable')); if (channel === c) channel = null; }
+    pending = { id, check: view ? (reply) => checkViewReply(reply, id) : (reply) => checkReply(reply, id, bytes), resolve, reject, cancel };
+    try { c.post(view ? { v: mediaProtocol, id, bytes, purpose: 'view' } : { v: mediaProtocol, id, bytes }); } catch { fail(new Error('media worker unavailable')); if (channel === c) channel = null; }
   });
+  const enqueue = (bytes: Uint8Array, view: boolean) => {
+    if (!(bytes instanceof Uint8Array)) return Promise.reject(new Error('media refused'));
+    const run = queue.then(() => once(bytes, view), () => once(bytes, view));
+    queue = run.catch(() => undefined);
+    return run;
+  };
   return Object.freeze({
-    prepare(bytes: Uint8Array) {
-      if (!(bytes instanceof Uint8Array)) return Promise.reject(new Error('media refused'));
-      const run = queue.then(() => once(bytes), () => once(bytes));
-      queue = run.catch(() => undefined);
-      return run;
-    },
+    prepare: (bytes: Uint8Array) => enqueue(bytes, false) as Promise<MediaResult>,
+    view: (bytes: Uint8Array) => enqueue(bytes, true) as Promise<MediaViewResult>,
     stop() { stopped = true; fail(new Error('media decoder stopped')); channel?.kill(); channel = null; },
   });
 }

@@ -6,6 +6,7 @@ import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaResult } from './media-decoder.js';
 import { maxImageBytes, readThumb, thumbRecordId, writeThumb, type ImageRefusal, type ThumbRecord } from './attachment-thumbs.js';
+import { viewImage, type ViewImage } from './attachment-viewer.js';
 import type { AttachmentSink, Messages, SendState } from './messages.js';
 import type { DeviceAuth } from './unlink.js';
 import type { MessageSearch } from './search.js';
@@ -107,8 +108,8 @@ export interface AttachmentPorts {
   random?(bytes: number): Buffer;
   /** The automatic per-message download budget in sealed bytes (default maxAutoDownloadBytes). */
   autoDownloadBytes?: number;
-  /** MSGR-14.20-DESKTOP: the isolated media worker (media-decoder.ts): sanitize + dimensions + thumbnail of an image. */
-  media: Pick<MediaDecoder, 'prepare'>;
+  /** MSGR-14.20-DESKTOP: the isolated media worker (media-decoder.ts): sanitize + dimensions + thumbnail; MSGR-14.11-DESKTOP the viewer rendition. */
+  media: Pick<MediaDecoder, 'prepare' | 'view'>;
 }
 /**
  * The production `live` port: `messageRef` is the focused message of one chat the list shows now, in its live history
@@ -139,6 +140,8 @@ export interface Attachments {
    * window media protection BEFORE asking.
    */
   thumbnail(messageRef: string): ThumbRecord | null;
+  /** MSGR-14.11-DESKTOP: the viewer rendition of a live message's image, derived on demand (attachment-viewer.ts); throws like thumbnail(). */
+  image(messageRef: string): Promise<ViewImage>;
   /**
    * Moves whenever the attachment state of one of `messageRefs` changed (messages.open folds in the open window's, so another
    * chat's attachment activity never re-derives this one); without refs, whenever any changed.
@@ -472,6 +475,9 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (!isRef(messageRef) || !store || !ports.live(messageRef)) throw new Error('attachment refused');
       return readThumb(store, messageRef);
     },
+    image: (messageRef: string) => viewImage(messageRef, { live: ports.live, media: ports.media, record: (ref) => {
+      const store = ports.store(), r = store ? readRecord(store, ref) : null; return r && { state: shown(ref, r), file: r.files[0] as StoredFile }; },
+    open: async (file) => { const s = ports.store(), f = file as StoredFile, sealed = s ? await s.getAttachment(storedAttachmentId(f.attachmentId)) : null; return sealed ? openWhole(sealed, f) : null; } }),
     revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
     sink: (): AttachmentSink => Object.freeze({
       async received(messageRef: string, doc: PeerAttachment, auto: boolean) {

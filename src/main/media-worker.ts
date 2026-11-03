@@ -1,6 +1,6 @@
-import { decodeThumbnail } from './image-decode.js';
+import { decodeRendition, decodeThumbnail, viewEdge } from './image-decode.js';
 import { sanitizeImage } from './image-metadata.js';
-import { mediaProtocol, type MediaReply } from './media-decoder.js';
+import { mediaProtocol, type MediaReply, type MediaViewReply } from './media-decoder.js';
 
 /**
  * The isolated media decoder (MSGR-14.20-DESKTOP): the entry main.ts forks as an Electron utilityProcess (a separate OS
@@ -12,13 +12,23 @@ import { mediaProtocol, type MediaReply } from './media-decoder.js';
  * ONLY module that imports the sanitizer or the decoder (test/media-protection.test.mjs pins it; test/media-isolation.test.mjs runs
  * this file in a separate process with that environment, and the probe forks it as the real utilityProcess). A crash or hang here costs
  * one request (media-decoder.ts kills and restarts it); it can never reach the main process's memory or keys. Nothing logs.
+ * MSGR-14.11-DESKTOP: a request with purpose 'view' (the image viewer) is sanitized the same way and answered with ONLY the
+ * rendition decoded from the sanitized bytes, box-filtered to a long edge of at most viewEdge ({view}, null when this build
+ * does not decode that kind); the sanitized bytes are never returned.
  */
-export function prepareMedia(request: unknown): MediaReply {
+export function prepareMedia(request: unknown): MediaReply | MediaViewReply {
   const id = typeof request === 'object' && request !== null && Number.isSafeInteger((request as { id?: unknown }).id) ? (request as { id: number }).id : 0;
-  const bytes = (request as { bytes?: unknown } | null)?.bytes;
-  if ((request as { v?: unknown } | null)?.v !== mediaProtocol || !(bytes instanceof Uint8Array)) return { v: mediaProtocol, id, ok: false, reason: 'malformed' };
+  const bytes = (request as { bytes?: unknown } | null)?.bytes, purpose = (request as { purpose?: unknown } | null)?.purpose;
+  if ((request as { v?: unknown } | null)?.v !== mediaProtocol || !(bytes instanceof Uint8Array) || (purpose !== undefined && purpose !== 'view')) {
+    return { v: mediaProtocol, id, ok: false, reason: 'malformed' };
+  }
   const s = sanitizeImage(bytes);
   if (!s.ok) return { v: mediaProtocol, id, ok: false, reason: s.reason };
+  if (purpose === 'view') {
+    let view: ReturnType<typeof decodeRendition> = null;
+    try { view = decodeRendition(s.format, s.bytes, viewEdge); } catch { view = null; }
+    return { v: mediaProtocol, id, ok: true, view };
+  }
   let thumb: ReturnType<typeof decodeThumbnail> = null;
   try { thumb = decodeThumbnail(s.format, s.bytes); } catch { thumb = null; }
   return { v: mediaProtocol, id, ok: true, format: s.format, bytes: s.bytes, width: s.width, height: s.height, thumb };

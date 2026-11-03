@@ -1,0 +1,97 @@
+{
+  "schema": "msgr-viewer-cases/1",
+  "ticket": "MSGR-14.11-DESKTOP",
+  "sourceDigest": "790d45acc98105e9e7bf82da2d3472ed35de05fd58a61993d0b6e413e820d01a",
+  "generated": "npm run viewer:evidence (plain node, the production worker code and reply check over the controlled fixtures)",
+  "cases": [
+    {
+      "case": "png-8x4",
+      "input": {
+        "bytes": 524,
+        "sha256": "fadfcaf37ebbccbd542390cd679d69e35b1c7483267832dcd5c64d1abb2ebeb4"
+      },
+      "accepted": true,
+      "carriesBytes": false,
+      "outcome": "rendition",
+      "view": {
+        "width": 8,
+        "height": 4,
+        "sha256": "fb9b4839e1476ec071e914f56b7014f6ff13b25d53770c46b309521b41c497cb"
+      }
+    },
+    {
+      "case": "jpeg-16x16",
+      "input": {
+        "bytes": 610,
+        "sha256": "42d2e19277905a310594b386a26b8e20ed80136fab2b727f2044be2dd46b179e"
+      },
+      "accepted": true,
+      "carriesBytes": false,
+      "outcome": "rendition",
+      "view": {
+        "width": 16,
+        "height": 16,
+        "sha256": "f70d3a1f8cb3c12ce3b98e10844746565146845ae1df5497211bd5781c175181"
+      }
+    },
+    {
+      "case": "png-2000x10-past-view-edge",
+      "input": {
+        "bytes": 5665,
+        "sha256": "857e18d49d1ab16cb6ef6b65e236b307030d127a14d518b0bf3b7bdb8ca75587"
+      },
+      "accepted": true,
+      "carriesBytes": false,
+      "outcome": "rendition",
+      "view": {
+        "width": 1600,
+        "height": 8,
+        "sha256": "148e47df421c5ad88e955b54e44560da5cbf9d24325d30b4997881cf2751235a"
+      }
+    },
+    {
+      "case": "png-interlaced-named-gap",
+      "input": {
+        "bytes": 524,
+        "sha256": "b9f3957b25c4040d82298d7a61091fce1aa4db8fb28edd949ca9ff75b8f36239"
+      },
+      "accepted": true,
+      "carriesBytes": false,
+      "outcome": "none",
+      "view": null
+    },
+    {
+      "case": "jpeg-truncated",
+      "input": {
+        "bytes": 574,
+        "sha256": "1b31ed3312e0ba00d2bcececfe768defcce438d30c68f92f0c15fd71a97acdaa"
+      },
+      "accepted": true,
+      "carriesBytes": false,
+      "outcome": "refused",
+      "reason": "malformed"
+    },
+    {
+      "case": "tiff-unsupported",
+      "input": {
+        "bytes": 158,
+        "sha256": "a12fa2781bf1025ea91dda64a5c892cde66897ba672351b869a0972b556a31ab"
+      },
+      "accepted": true,
+      "carriesBytes": false,
+      "outcome": "refused",
+      "reason": "unsupported"
+    },
+    {
+      "case": "not-an-image",
+      "input": {
+        "bytes": 23,
+        "sha256": "54aa19e81c473dea22bd53a353ddf67fe4db0543030443660f9a96b5312e2c9b"
+      },
+      "accepted": true,
+      "carriesBytes": false,
+      "outcome": "refused",
+      "reason": "not-image"
+    }
+  ]
+}

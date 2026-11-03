@@ -12,6 +12,8 @@
 //     the production bridge answers `protected` only while the window is minimized (a linked-true protection bound to the
 //     same window with the same bindWindow, because the probe profile is never linked, so the production one is always
 //     `unlinked` too).
+// MSGR-14.11-DESKTOP: also the image viewer's rendition through the same real worker, and attachments.image through the
+// production bridge under the same protection (protected only while minimized).
 // Every wait is bounded and named on the effect's own event (no fixed sleeps).
 import { execFileSync } from 'node:child_process';
 import { BrowserWindow, powerMonitor } from 'electron';
@@ -59,6 +61,11 @@ export async function mediaProbe({ check, within }) {
   }
   check('media: a killed worker is re-forked on the next request (new pid) and answers', sanitized(second, input) && Number.isInteger(pid2) && pid2 !== pid && pid2 !== process.pid,
     { answered: second?.ok, newPid: Number.isInteger(pid2) && pid2 !== pid });
+  // MSGR-14.11-DESKTOP: the image viewer's rendition of the same JPEG through the same real worker (16 x 16, within viewEdge).
+  const view = await within(media.view(input), 20000, 'viewer rendition from the forked media worker');
+  check('media: the viewer rendition of the same JPEG crosses the real utilityProcess port (decoded only in the worker, within viewEdge, no image bytes back)',
+    view?.ok === true && view.view !== null && view.view.width === 16 && view.view.height === 16 && view.view.rgba.length === 16 * 16 * 4 && !('bytes' in view),
+    { ok: view?.ok, size: view?.ok && view.view ? [view.view.width, view.view.height] : null, bytesBack: view ? 'bytes' in view : null });
 
   const win = BrowserWindow.getAllWindows()[0];
   const wc = win.webContents;
@@ -87,21 +94,26 @@ export async function mediaProbe({ check, within }) {
 
   const probeProtection = createMediaProtection({ linked: () => true }, { hidden: !win.isVisible() || win.isMinimized() });
   bindWindow(win, probeProtection);
-  const ask = async (name) => {
-    const raw = await within(wc.executeJavaScript(`window.msgr.invoke('attachments.thumbnail', { messageRef: '' }).then((v) => JSON.stringify(v), (e) => 'rejected:' + (e && e.name))`), 10000, name);
+  const ask = async (name, channel = 'attachments.thumbnail') => {
+    const raw = await within(wc.executeJavaScript(`window.msgr.invoke('${channel}', { messageRef: '' }).then((v) => JSON.stringify(v), (e) => 'rejected:' + (e && e.name))`), 10000, name);
     return raw.startsWith('rejected:') ? { state: raw } : JSON.parse(raw);
   };
+  const noPixels = (a) => a.width === 0 && a.height === 0 && a.rgba === '';
   try {
     serveCapabilities({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
       ...attachmentsBoundary(() => { throw new Error('probe: no attachment store'); }, () => probeProtection) });
-    const shownAnswer = await ask('thumbnail answer while shown');
+    const shownAnswer = await ask('thumbnail answer while shown'), shownImage = await ask('viewer answer while shown', 'attachments.image');
     next = event('minimize'); win.minimize(); await next;
-    const minimizedAnswer = await ask('thumbnail answer while minimized');
+    const minimizedAnswer = await ask('thumbnail answer while minimized'), minimizedImage = await ask('viewer answer while minimized', 'attachments.image');
     next = event('restore'); win.restore(); await next;
-    const restoredAnswer = await ask('thumbnail answer after restore');
+    const restoredAnswer = await ask('thumbnail answer after restore'), restoredImage = await ask('viewer answer after restore', 'attachments.image');
     check('protection: attachments.thumbnail answers protected through the production bridge only while the window is minimized',
       shownAnswer.state === 'none' && minimizedAnswer.state === 'protected' && minimizedAnswer.width === 0 && minimizedAnswer.height === 0 && minimizedAnswer.rgba === ''
       && restoredAnswer.state === 'none', { shown: shownAnswer.state, minimized: minimizedAnswer.state, restored: restoredAnswer.state });
+    // MSGR-14.11-DESKTOP: the image viewer's capability under the SAME protection object (reused unchanged).
+    check('protection: attachments.image (the image viewer) answers protected through the production bridge only while the window is minimized',
+      shownImage.state === 'none' && minimizedImage.state === 'protected' && noPixels(minimizedImage) && restoredImage.state === 'none',
+      { shown: shownImage.state, minimized: minimizedImage.state, restored: restoredImage.state });
   } finally {
     serveCapabilities({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow) });
   }

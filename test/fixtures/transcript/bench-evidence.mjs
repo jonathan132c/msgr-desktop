@@ -27,7 +27,9 @@ export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/searc
   // MSGR-14.1-DESKTOP: the composer script the entrypoint now loads beside the transcript.
   'src/renderer/compose.js',
   // MSGR-14.3-DESKTOP: the typing indicator script the entrypoint loads beside the composer.
-  'src/renderer/typing.js']);
+  'src/renderer/typing.js',
+  // MSGR-14.11-DESKTOP: the image viewer script the entrypoint loads last.
+  'src/renderer/viewer.js']);
 
 export async function benchDigest(root = repoRoot) {
   const hash = createHash('sha256');

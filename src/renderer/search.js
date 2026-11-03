@@ -173,7 +173,8 @@
     let bytes = null;
     try { const bin = atob(b64); bytes = new Uint8ClampedArray(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch { bytes = null; }
     if (w < 1 || h < 1 || bytes === null || bytes.length !== w * h * 4) return false;
-    const c = document.createElement('canvas'); c.className = 'msg-thumb'; c.width = w; c.height = h; c.setAttribute('aria-hidden', 'true');
+    // MSGR-14.11-DESKTOP: the thumbnail opens the image viewer (viewer.js), so it is a focusable, labelled button.
+    const c = document.createElement('canvas'); c.className = 'msg-thumb'; c.width = w; c.height = h; c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Open image');
     const ctx = c.getContext('2d'), img = ctx?.createImageData(w, h);
     if (!ctx || !img) return false;
     img.data.set(bytes); ctx.putImageData(img, 0, 0); bytes.fill(0);
