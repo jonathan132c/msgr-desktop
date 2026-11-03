@@ -442,6 +442,8 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const messagesList = [...(messages.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const attachments = await readFile(new URL('contracts/msgr-14-10-desktop.yaml', root), 'utf8');
   const attachmentsList = [...(attachments.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const thumbs = await readFile(new URL('contracts/msgr-14-20-desktop.yaml', root), 'utf8');
+  const thumbsList = [...(thumbs.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const links = await readFile(new URL('contracts/msgr-14-15-desktop.yaml', root), 'utf8');
   const linksList = [...(links.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const typing = await readFile(new URL('contracts/msgr-14-3-desktop.yaml', root), 'utf8');
@@ -449,7 +451,7 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const receipts = await readFile(new URL('contracts/msgr-14-2-desktop.yaml', root), 'utf8');
   const receiptsList = [...(receipts.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
-    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList, ...attachmentsList, ...linksList, ...receiptsList,
+    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...linksList, ...receiptsList,
     ...typingList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });

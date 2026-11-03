@@ -1,0 +1,132 @@
+/**
+ * The isolated media decoder's main-process side (MSGR-14.20-DESKTOP): the typed msgr-media-decode/1 protocol over a channel
+ * to ONE separate process (main.ts forks dist/main/media-worker.js as an Electron utilityProcess; the tests drive the same worker
+ * code, media-worker.ts prepareMedia(), through an in-process MediaChannel with structured-cloned messages). Image bytes are parsed, sanitized (image-metadata.ts) and decoded
+ * (image-decode.ts) ONLY there: the main process, which holds the device store and every key, never parses or decodes an
+ * image, and the worker is handed nothing but the image bytes (no key, store, path, network port or credential; main.ts forks
+ * it with an environment of one marker variable and nothing inherited: mediaWorkerEnv). The main process only:
+ *   - decides by the first bytes' signature (imageKind, no parsing) whether an attachment is an image that must go through
+ *     the worker;
+ *   - re-checks every reply's SHAPE before using it (the right id and protocol version, a known format, sanitized bytes no
+ *     longer than the input that start with that format's signature, positive dimensions, a thumbnail within thumbEdge whose
+ *     RGBA length matches); anything else is a failure, never trusted;
+ *   - bounds every request (timeoutMs: a hang is killed and fails) and restarts the worker lazily after it exits.
+ * A failure (exit, crash, timeout, off-shape reply) rejects prepare(): the caller treats it as transient, never as "send the
+ * original". Nothing here logs.
+ */
+export const mediaProtocol = 'msgr-media-decode/1';
+/** The thumbnail long edge (mirrors image-decode.ts thumbEdge, which the worker owns; a test pins the two equal). */
+export const thumbEdge = 160;
+/** One request's bound: a decode that takes longer is killed. */
+export const mediaTimeoutMs = 15_000;
+export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array }>;
+export type MediaThumb = Readonly<{ width: number; height: number; rgba: Uint8Array }>;
+export type MediaReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; format: 'jpeg' | 'png'; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
+  | Readonly<{ v: typeof mediaProtocol; id: number; ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
+export type MediaResult = Readonly<{ ok: true; format: 'jpeg' | 'png'; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
+  | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
+/** A live connection to one worker process: post a request, hear replies and its exit, kill it. */
+export interface MediaChannel {
+  post(request: MediaRequest): void;
+  onMessage(fn: (message: unknown) => void): void;
+  onExit(fn: () => void): void;
+  kill(): void;
+}
+/** The part of an Electron UtilityProcess the channel uses (structural: this module imports nothing). */
+export interface UtilityChild {
+  postMessage(message: unknown): void;
+  on(event: 'message', listener: (message: unknown) => void): unknown;
+  on(event: 'exit', listener: (code: number) => void): unknown;
+  kill(): boolean;
+}
+/** The worker's whole environment: one non-secret marker. NEVER `{}`: Electron 45 treats an empty env as "inherit the main process's" (the probe measured every parent variable, tokens included, in a worker forked with env {}). */
+export const mediaWorkerEnv = Object.freeze({ MSGR_MEDIA_WORKER: '1' });
+/** main.ts's fork options: the worker's own service name, no stdio and an environment of only mediaWorkerEnv (a fresh object per fork). */
+export const mediaWorkerForkOptions = () => ({ serviceName: 'msgr-media-decoder', stdio: 'ignore' as const, env: { ...mediaWorkerEnv } });
+/** The MediaChannel over one forked utility process (main.ts spawnMediaWorker; test/media-isolation.test.mjs drives it). */
+export function utilityChannel(child: UtilityChild): MediaChannel {
+  return { post: (request) => { child.postMessage(request); }, onMessage: (fn) => { child.on('message', fn); }, onExit: (fn) => { child.on('exit', () => fn()); },
+    kill: () => { child.kill(); } };
+}
+export interface MediaDecoder {
+  /** The sanitized image + its dimensions and thumbnail, or why the worker refused it; rejects on any transport failure. */
+  prepare(bytes: Uint8Array): Promise<MediaResult>;
+  stop(): void;
+}
+
+const jpegSig = [0xff, 0xd8, 0xff], pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const has = (b: Uint8Array, sig: readonly number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v);
+const text = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
+/** Bytes needed to tell: imageKind() of fewer is only final when the whole file is that short. */
+export const kindPrefix = 16;
+/**
+ * The attachment's kind by its signature only: `jpeg` / `png` go through the worker; `other` is an image container that can
+ * carry Exif/XMP with no sanitizer in this build (TIFF, WebP, HEIF/AVIF: refused, never sent unchanged); null is not an image.
+ */
+export function imageKind(prefix: Uint8Array): 'jpeg' | 'png' | 'other' | null {
+  if (has(prefix, jpegSig)) return 'jpeg';
+  if (has(prefix, pngSig)) return 'png';
+  if (has(prefix, [0x49, 0x49, 0x2a, 0x00]) || has(prefix, [0x4d, 0x4d, 0x00, 0x2a])) return 'other';
+  if (prefix.length >= 12 && text(prefix, 0, 4) === 'RIFF' && text(prefix, 8, 4) === 'WEBP') return 'other';
+  if (prefix.length >= 12 && text(prefix, 4, 4) === 'ftyp' && ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis'].includes(text(prefix, 8, 4))) return 'other';
+  return null;
+}
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const dim = (v: unknown, max: number) => Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= max;
+/** The reply's shape re-derived against the request; null when anything does not fit (the reply is then not used). */
+export function checkReply(reply: unknown, id: number, input: Uint8Array): MediaResult | null {
+  if (!isObject(reply) || reply.v !== mediaProtocol || reply.id !== id || typeof reply.ok !== 'boolean') return null;
+  if (!reply.ok) return reply.reason === 'not-image' || reply.reason === 'unsupported' || reply.reason === 'malformed' ? { ok: false, reason: reply.reason } : null;
+  const { format, bytes, width, height, thumb } = reply;
+  if ((format !== 'jpeg' && format !== 'png') || !(bytes instanceof Uint8Array) || bytes.length > input.length || !has(bytes, format === 'jpeg' ? jpegSig : pngSig)) return null;
+  if (!dim(width, 0x7fffffff) || !dim(height, 0x7fffffff)) return null;
+  let checked: MediaThumb | null = null;
+  if (thumb !== null) {
+    if (!isObject(thumb) || !dim(thumb.width, thumbEdge) || !dim(thumb.height, thumbEdge) || !(thumb.rgba instanceof Uint8Array)
+      || thumb.rgba.length !== (thumb.width as number) * (thumb.height as number) * 4) return null;
+    checked = { width: thumb.width as number, height: thumb.height as number, rgba: thumb.rgba as Uint8Array };
+  }
+  return { ok: true, format, bytes, width: width as number, height: height as number, thumb: checked };
+}
+
+/**
+ * The decoder over `spawn` (a fresh channel to a new worker process, called lazily and again after an exit). Requests are
+ * answered in order, one at a time, each bounded by timeoutMs on `timer` (default: an unref'd setTimeout).
+ */
+export function createMediaDecoder(spawn: () => MediaChannel, options: { timeoutMs?: number; timer?: (fn: () => void, ms: number) => () => void } = {}): MediaDecoder {
+  const timeoutMs = options.timeoutMs ?? mediaTimeoutMs;
+  const timer = options.timer ?? ((fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); });
+  let channel: MediaChannel | null = null, next = 1, stopped = false, queue: Promise<unknown> = Promise.resolve();
+  let pending: { id: number; input: Uint8Array; resolve: (r: MediaResult) => void; reject: (e: Error) => void; cancel: () => void } | null = null;
+  const fail = (error: Error) => { const p = pending; pending = null; if (p) { p.cancel(); p.reject(error); } };
+  const open = (): MediaChannel => {
+    if (channel) return channel;
+    const c = spawn();
+    c.onMessage((message) => {
+      const p = pending;
+      if (!p || channel !== c) return;
+      const result = checkReply(message, p.id, p.input);
+      pending = null; p.cancel();
+      if (result) p.resolve(result); else { p.reject(new Error('media reply refused')); c.kill(); if (channel === c) channel = null; }
+    });
+    c.onExit(() => { if (channel === c) { channel = null; fail(new Error('media worker exited')); } });
+    channel = c;
+    return c;
+  };
+  const once = (bytes: Uint8Array) => new Promise<MediaResult>((resolve, reject) => {
+    if (stopped) { reject(new Error('media decoder stopped')); return; }
+    const c = open(), id = next++;
+    const cancel = timer(() => { if (pending?.id === id) { fail(new Error('media worker timed out')); c.kill(); if (channel === c) channel = null; } }, timeoutMs);
+    pending = { id, input: bytes, resolve, reject, cancel };
+    try { c.post({ v: mediaProtocol, id, bytes }); } catch { fail(new Error('media worker unavailable')); if (channel === c) channel = null; }
+  });
+  return Object.freeze({
+    prepare(bytes: Uint8Array) {
+      if (!(bytes instanceof Uint8Array)) return Promise.reject(new Error('media refused'));
+      const run = queue.then(() => once(bytes), () => once(bytes));
+      queue = run.catch(() => undefined);
+      return run;
+    },
+    stop() { stopped = true; fail(new Error('media decoder stopped')); channel?.kill(); channel = null; },
+  });
+}

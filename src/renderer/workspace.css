@@ -50,6 +50,7 @@
   --ws-composer-line: 22px;              /* MSGR-14.1: one composer line; 22 + 2 x 13 = the reference 48 px field */
   --ws-composer-pad: 13px;
   --ws-composer-max: 144px;              /* MSGR-14.1: the field grows to three control heights, then scrolls (no reference artboard) */
+  --ws-thumb-edge: 160px;                /* MSGR-14.20: the worker's thumbnail long edge (media-decoder.ts thumbEdge), shown 1:1 */
   --ws-typing-height: 18px;              /* MSGR-14.3: reference typing row (Desktop.dc.html: height 18px, gap 3px) */
   --ws-typing-gap: 3px;
   --ws-typing-dot: 4px;                  /* reference .typing-dot: 4 x 4 px, radius 2 px */
@@ -345,7 +346,13 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 }
 /* MSGR-14.10-DESKTOP: an attachment message's file block inside its bubble (no reference artboard, named gap): the chat
    row's name (600) and muted meta line, then the explicit Save / Try again as 44 px quiet buttons in the bubble's own ink.
-   No preview, thumbnail or player: nothing is decoded in the renderer. Every value is an existing token or --ws- name. */
+   No preview or player, and nothing is decoded in the renderer. Every value is an existing token or --ws- name.
+   MSGR-14.20-DESKTOP, deliberately revised: a ready/sent image's block also shows its thumbnail, canvas.msg-thumb above the
+   name, painted from RGBA pixels the main process derived in its isolated worker (still no decoding here, and no image URL:
+   the CSP is unchanged). Still no image-bubble artboard (named gap): the thumbnail takes the design's only image-tile
+   vocabulary, Desktop.dc.html's "Shared media" tile (radius 12 px = --radius-1, the raised surface), at most --ws-thumb-edge. */
+.msg-thumb { order: -1; flex: 0 0 auto; display: block; max-width: min(100%, var(--ws-thumb-edge)); height: auto; border-radius: var(--radius-1);
+  background: var(--color-raised); }
 .msg-file { order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--ws-gap); }
 .msg-file-name { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
 .msg-file-size, .msg-file-state { font-size: var(--ws-meta-size); color: var(--color-muted); }

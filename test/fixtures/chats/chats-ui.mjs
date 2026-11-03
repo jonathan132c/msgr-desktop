@@ -120,7 +120,22 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
         for (let e = this; e; e = e.parentNode) for (const fn of e.listeners[type] ?? []) fn(event); return event; },
       click() { if (!this.disabled) this.dispatch('click'); } };
     if (id !== null) node.id = id;
+    if (node.tagName === 'CANVAS') canvasOf(node);
     return node;
+  };
+  // MSGR-14.20-DESKTOP: the platform canvas as far as search.js paints thumbnails: getContext('2d') with createImageData /
+  // putImageData / clearRect over ONE bitmap (`bitmap`, a copy of what was painted; null before the first paint), which a
+  // width or height assignment resets to transparent as the platform does. `paints` counts putImageData calls.
+  const canvasOf = (node) => {
+    let width = 300, height = 150;
+    const reset = () => { if (node.bitmap) node.bitmap.fill(0); };
+    Object.defineProperty(node, 'width', { get: () => width, set: (v) => { width = Number(v); reset(); }, enumerable: true });
+    Object.defineProperty(node, 'height', { get: () => height, set: (v) => { height = Number(v); reset(); }, enumerable: true });
+    node.bitmap = null; node.paints = 0;
+    const ctx = { createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: (img) => { node.bitmap = Uint8ClampedArray.from(img.data); node.paints++; notify(); },
+      clearRect: () => reset() };
+    node.getContext = (kind) => (kind === '2d' ? ctx : null);
   };
   // A node leaving its parent loses its layout box, so every scroll container in it is back at the top (the platform's reset).
   const reset = (n) => { n._top = 0; for (const c of n.children) reset(c); };
@@ -275,7 +290,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   class FileReader {
     readAsDataURL(blob) { reads.push({ start: blob.start, size: blob.size }); queueMicrotask(() => { this.result = `data:${blob.type || 'application/octet-stream'};base64,${blob.bytes.toString('base64')}`; this.onload?.(); notify(); }); }
   }
-  const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader });
+  const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader, atob: globalThis.atob });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search) vm.runInContext(searchSource, context);

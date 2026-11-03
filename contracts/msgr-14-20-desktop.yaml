@@ -1,0 +1,28 @@
+# Blackboard contract record for MSGR-14.20-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs and test/diagnostics.test.mjs keep
+# the capability list below, the other tickets' lists and the registry in src/main/security.ts in agreement;
+# test/attachments-thumbs.test.mjs pins the schema. No wire format is produced or consumed: images are sanitized BEFORE the
+# published MSGR-5.5-IOS chunked AEAD seals them, and the attachment document stays byte-identical (width/height stay null,
+# no field added; thumbnails and dimensions are derived locally on both sides), so there is no exposes or dependsOn entry and
+# the MSGR-14.10-DESKTOP consumer record and its receipts are unchanged.
+key: MSGR-14.20-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   attachments.thumbnail {messageRef} -> {state ready | none | protected, width, height, rgba}: the window media protection
+#     (src/main/media-protection.ts, the ONE hidden/locked/unlinked implementation) is consulted first; while the window is
+#     hidden/minimized, the screen locked or the computer unlinked the answer is `protected` with width 0, height 0, rgba ''.
+#     Otherwise a live message's sealed thumbnail (decoded in the isolated media worker from the SANITIZED image only) as its
+#     size (<= 160 px long edge) and raw RGBA (standard base64), painted with putImageData (no image URL; the CSP is
+#     unchanged), or `none`. messageRef '' is the protection-only form; a ref that is not a live message of a listed chat
+#     refuses the whole call.
+# No aci, number, hash, conversation id, message id, path, URL, attachment id, key or image metadata is accepted or returned.
+exposedSurface:
+  capabilities:
+    - attachments.thumbnail
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  stored: 'inbox/attachment-thumb/<messageRef> msgr-attachment-thumb/1 (sealed record of the encrypted device store; gone with the one wipe)'
+  noNetwork: 'deriving, storing and reading a thumbnail makes no request; the sanitized image is what the existing MSGR-14.10-DESKTOP send path seals and uploads'
+  isolatedDecoding: 'src/main/media-worker.ts (an Electron utilityProcess, nothing of the main process environment, only a marker variable, image bytes only) is the only module importing the sanitizer and the pixel decoder'

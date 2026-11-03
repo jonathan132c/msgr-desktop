@@ -82,6 +82,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * opaque staging and row refs, the main-process OS picker (no path crosses), the explicit Save through the main-process save
  * dialog (plaintext written only to the chosen path) and a failed download's re-fetch by opaque message ref; messages.list
  * rows gain kind / fileLabel / sizeLabel / attachmentState. None carries a path, URL, attachment id, aci or key.
+ * attachments.thumbnail (MSGR-14.20-DESKTOP, attachments-boundary.ts): an image message's thumbnail by its opaque message
+ * ref, as a state, a size and raw RGBA bytes (standard base64) derived in the isolated media worker from the SANITIZED image
+ * only; the window media protection (media-protection.ts) is consulted first, so while the window is hidden, the screen
+ * locked or the computer unlinked the answer is `protected` with no pixels. Raw pixels, never a URL: the renderer paints
+ * them with putImageData, so the CSP stays default-src 'none' with no img-src. No path, URL, id, key or metadata crosses.
  * messages.openUrl (MSGR-14.15-DESKTOP) is served by links-boundary.ts: a user-activated message link, named only by the
  * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
  * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
@@ -179,6 +184,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
   'attachments.retry': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', state: 'string' }) as FieldSpec }),
+  'attachments.thumbnail': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec }),
   'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
   'messages.read': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: folderDone }),
@@ -245,6 +252,7 @@ export interface CapabilityContract {
   'attachments.pick': { request: { chatRef: string; caption: string }; response: AttachmentSent };
   'attachments.save': { request: { messageRef: string }; response: { schemaVersion: number; saved: boolean } };
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
+  'attachments.thumbnail': { request: { messageRef: string }; response: { schemaVersion: number; state: string; width: number; height: number; rgba: string } };
   'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
   'messages.read': { request: { chatRef: string }; response: FolderDone };
   'typing.set': { request: { ref: string; active: boolean }; response: { schemaVersion: number; signalled: boolean } };

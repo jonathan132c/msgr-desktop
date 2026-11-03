@@ -68,7 +68,11 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-14.2-DESKTOP: the receipts service main.ts composes at launch (messages.read, the messages.list state).
   'src/main/receipts.ts',
   // MSGR-14.3-DESKTOP: the typing service and boundary main.ts composes at launch, and the typing indicator script.
-  'src/main/typing.ts', 'src/main/typing-boundary.ts', 'src/renderer/typing.js']);
+  'src/main/typing.ts', 'src/main/typing-boundary.ts', 'src/renderer/typing.js',
+  // MSGR-14.20-DESKTOP: the window media protection main.ts wires at launch and the media decoder client it composes; the
+  // worker it forks (and the sanitizer/decoder only the worker loads), the thumbnail boundary and the probe's media phase.
+  'src/main/media-protection.ts', 'src/main/media-decoder.ts', 'src/main/media-worker.ts', 'src/main/image-metadata.ts', 'src/main/image-decode.ts',
+  'src/main/attachments-boundary.ts', 'test/fixtures/attachments/exif-fixtures.mjs', 'test/probe/media.mjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -154,6 +158,16 @@ export const requiredChecks = Object.freeze([
   // MSGR-12.10-DESKTOP: the linked-state footer and the launch idle warning, measured in the production window.
   'idle UI shows the normal footer before day 38 (measured: displayed, no warning, no launch banner)',
   'idle UI at day 38 shows the warning footer and the launch banner (measured: warn background, banner displayed with height)',
+  // MSGR-14.20-DESKTOP: the REAL utilityProcess media worker and the window media protection (test/probe/media.mjs).
+  'media: the production decoder forks the media worker as a separate utility process (own pid)',
+  'canary: ps -E reads the launch environment of the probe process',
+  'media: the forked worker inherits no environment variable from the main process (only its marker)',
+  'media: an Exif/GPS JPEG crosses the real utilityProcess port and returns sanitized with a thumbnail',
+  'media: a killed worker is re-forked on the next request (new pid) and answers',
+  'protection: minimize / restore of the production window drive the production protection',
+  'protection: hide / show of the production window drive the production protection',
+  'protection: lock-screen / unlock-screen on the real powerMonitor drive the production protection (emitted in-process)',
+  'protection: attachments.thumbnail answers protected through the production bridge only while the window is minimized',
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

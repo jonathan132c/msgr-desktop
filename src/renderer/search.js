@@ -67,7 +67,9 @@
   const refreshMs = 1000;
   // MSGR-14.10-DESKTOP: an attachment message's bubble also carries its file block (no reference artboard: the chat-row
   // name/preview vocabulary inside the bubble) with the file label, size, state and the explicit Save / Try again buttons
-  // compose.js handles; nothing is downloaded, decoded or shown from here (the file stays in the main process's store).
+  // compose.js handles; nothing is downloaded or decoded here (the file stays in the main process's store). MSGR-14.20-DESKTOP:
+  // a ready/sent image's block also shows its THUMBNAIL (see paintThumbs below), pixels the main process derived from the
+  // sanitized image in its isolated worker.
   const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment" });
   const paintFile = (box, m) => {
     const state = str(m.attachmentState), [name, size, said, save, retry] = box.children;
@@ -143,6 +145,68 @@
     if (m.kind === 'attachment') node.dataset.kind = 'attachment';
     return node;
   };
+  // MSGR-14.20-DESKTOP inline thumbnails, under the main process's window media protection (media-protection.ts, the ONE
+  // owner of hidden / locked / unlinked). attachments.thumbnail answers raw RGBA (never a URL, so the CSP keeps default-src
+  // 'none' and img-src unset) and is painted with putImageData into a canvas.msg-thumb in the file block; the main process
+  // answers `protected` (no pixels) while the window is hidden, the screen locked or the computer unlinked. Here every painted
+  // canvas is CLEARED (bitmap zeroed, then removed) the moment the page is hidden (visibilitychange), and at once when any
+  // answer says protected: the once-a-second tick asks the protection-only form (messageRef '') while a thumbnail shows or
+  // protection holds, and repaints once it lifts. Nothing is painted while document.hidden. Signal: #transcript data-thumbs,
+  // once per paint / clear pass that changed what shows.
+  const thumbs = new Set();
+  let protectedNow = false, thumbPasses = 0, painting = false;
+  const thumbEdge = 160;
+  const fileBox = (n) => (n.dataset.kind === 'attachment' ? (n.className === 'msg-own' ? n : n.children[0])?.children[2] ?? null : null);
+  const signalThumbs = () => { transcript.dataset.thumbs = String(++thumbPasses); };
+  const clearThumbs = () => {
+    if (thumbs.size === 0) return;
+    for (const c of Array.from(thumbs)) {
+      const box = c.parentNode;
+      c.getContext('2d')?.clearRect(0, 0, c.width, c.height); c.width = 0; c.height = 0; c.remove(); thumbs.delete(c);
+      if (box && box.dataset) box.dataset.thumb = '';
+    }
+    signalThumbs();
+  };
+  const protect = () => { protectedNow = true; clearThumbs(); };
+  const draw = (box, t) => {
+    const w = clamp(t.width, thumbEdge), h = clamp(t.height, thumbEdge), b64 = str(t.rgba);
+    let bytes = null;
+    try { const bin = atob(b64); bytes = new Uint8ClampedArray(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch { bytes = null; }
+    if (w < 1 || h < 1 || bytes === null || bytes.length !== w * h * 4) return false;
+    const c = document.createElement('canvas'); c.className = 'msg-thumb'; c.width = w; c.height = h; c.setAttribute('aria-hidden', 'true');
+    const ctx = c.getContext('2d'), img = ctx?.createImageData(w, h);
+    if (!ctx || !img) return false;
+    img.data.set(bytes); ctx.putImageData(img, 0, 0); bytes.fill(0);
+    box.appendChild(c); thumbs.add(c);
+    return true;
+  };
+  /** Asks each shown ready/sent attachment block once for its thumbnail (one at a time), unless hidden or protected. */
+  const paintThumbs = async () => {
+    if (painting || document.hidden || protectedNow) return;
+    painting = true;
+    let changed = false;
+    try {
+      for (const n of Array.from(transcript.children)) {
+        const box = fileBox(n);
+        if (!box || (box.dataset.state !== 'ready' && box.dataset.state !== 'sent') || (box.dataset.thumb ?? '') !== '') continue;
+        box.dataset.thumb = 'asking';
+        const t = await bridge.invoke('attachments.thumbnail', { messageRef: str(n.dataset.messageRef) }).catch(() => null);
+        if (t !== null && t.state === 'protected') { box.dataset.thumb = ''; protect(); return; }
+        if (document.hidden || protectedNow || n.parentNode !== transcript) { box.dataset.thumb = ''; continue; }
+        const shown = t !== null && t.state === 'ready' && draw(box, t);
+        box.dataset.thumb = shown ? 'shown' : 'none';
+        if (shown) changed = true;
+      }
+    } finally { painting = false; if (changed) signalThumbs(); }
+  };
+  /** The tick's protection check (the protection-only form), only while a thumbnail shows or protection holds; a failed
+   * answer counts as protected. */
+  const guardThumbs = async () => {
+    if (document.hidden || (thumbs.size === 0 && !protectedNow)) return;
+    const t = await bridge.invoke('attachments.thumbnail', { messageRef: '' }).catch(() => null);
+    if (t === null || t.state === 'protected') { protect(); return; }
+    if (protectedNow) { protectedNow = false; await paintThumbs(); }
+  };
   /** MSGR-14.2-DESKTOP: the user sees the ACTIVE chat's newest messages (selected, visible page, an incoming one shown): its
    * unread messages are marked read in the main process. A preview column (multichat.js) never calls this, nor does a hidden page. */
   const markRead = () => {
@@ -192,7 +256,7 @@
     if (refresh) {
       if (failed || o.found !== true) return;
       if (reconcile(answers)) { transcript.dataset.refreshed = String(++refreshes); markRead(); }
-      applied = seen; return;
+      applied = seen; void paintThumbs(); return;
     }
     delete transcript.dataset.target;
     shownRef = chatRef; live = false;
@@ -211,16 +275,21 @@
     transcript.dataset.live = String(live);
     transcript.dataset.load = String(mine);
     markRead();
+    void paintThumbs();
   };
   // The newest window of the chat shown is re-derived on this cadence (never while a load is in flight, never for a
   // navigated window around an older message, never for a chat no longer selected, never while the page is hidden).
   const due = () => busy === 0 && live && !document.hidden && shownRef !== '' && shownRef === selectedRef();
   const poll = () => {
-    setTimeout(() => { void (due() ? show(shownRef, '', true) : Promise.resolve()).then(poll, poll); }, refreshMs);
+    // MSGR-14.20-DESKTOP: then the protection check and any block still waiting for its thumbnail (both cost nothing while
+    // no image shows).
+    setTimeout(() => { void (due() ? show(shownRef, '', true) : Promise.resolve()).then(guardThumbs).then(paintThumbs).then(poll, poll); }, refreshMs);
   };
   poll();
   // Shown again (restored, unminimized, back from another space): catch up at once instead of on the next tick.
   // MSGR-14.2-DESKTOP: what arrived while hidden is read only once the page shows again.
+  // MSGR-14.20-DESKTOP: hidden clears every painted thumbnail at once (before anything else runs); shown asks again.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearThumbs(); else void guardThumbs().then(paintThumbs); });
   document.addEventListener('visibilitychange', () => { if (due()) { markRead(); void show(shownRef, '', true); } });
   /** Selects the result's chat through ui.js (its row's click), then opens the transcript at the message. */
   const open = async (r) => {
