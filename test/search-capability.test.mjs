@@ -18,15 +18,17 @@ test('the registry gains exactly search.run, search.result, messages.open and me
   // seven folder channels (test/chat-folders-capability.test.mjs), then MSGR-13.6-DESKTOP's three request channels
   // (test/chat-requests-capability.test.mjs), MSGR-14.1-DESKTOP's composer three, MSGR-14.10-DESKTOP's six attachments,
   // MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's attachments.image, MSGR-14.15-DESKTOP's messages.openUrl,
-  // MSGR-14.2-DESKTOP's messages.read (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair.
-  assert.deepEqual(Object.keys(capabilities).slice(-31, -25), [...channels, 'chats.layout', 'chats.setLayout']);
+  // MSGR-14.2-DESKTOP's messages.read (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair; MSGR-14.6-DESKTOP's
+  // messages.edit (test/message-edit-capability.test.mjs), last.
+  assert.deepEqual(Object.keys(capabilities).slice(-32, -26), [...channels, 'chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
   assert.deepEqual(capabilities['messages.open'], { request: { chatRef: 'string', messageRef: 'string' },
     response: { schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' } });
   assert.deepEqual(capabilities['messages.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', messageRef: 'string',
-    text: 'string', timeLabel: 'string', outgoing: 'boolean', state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string' } });
+    text: 'string', timeLabel: 'string', outgoing: 'boolean', state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string',
+    editable: 'boolean', edited: 'boolean' } });
   for (const channel of channels) {
     for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
@@ -70,7 +72,7 @@ test('search.run derives ONE snapshot that search.result indexes; outside it (or
     assert.equal((await f.call('search.run', { text: 'lantern', chatRef: '' })).count, 4);
     assert.equal((await f.call('search.result', { index: 0 })).snippet, 'my lantern broke');
     assert.deepEqual(await f.call('messages.list', { index: 0 }), { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false,
-      state: '', kind: '', fileLabel: '', sizeLabel: '', attachmentState: '' });
+      state: '', kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false });
   } finally { await f.cleanup(); }
 });
 

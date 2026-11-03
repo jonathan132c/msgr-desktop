@@ -37,6 +37,16 @@
 // attachment state) and data-attachments (answered attachment sends); #transcript data-saves-files (answered Saves) and
 // data-retries-files (answered Try again). MSGR-14.20-DESKTOP: an image the main process refused to send unsanitized
 // (image-unsupported | image-malformed | image-too-large) is said in #composer-note too; nothing about it is retried.
+// MSGR-14.6-DESKTOP edit (messages.edit): an own bubble search.js marks data-editable (own, under 24 h) opens #message-menu
+// (Edit) by a trusted right-click, a press-and-hold or Shift+F10 / ContextMenu on the focused bubble (Escape / Tab close it,
+// focus back on the bubble); ArrowUp in an EMPTY field edits the newest editable own message (never a peer's: only own
+// bubbles carry the flag). Edit mode puts the message's text in the field, Send reads Save, Cancel shows: Enter / Save
+// invokes messages.edit ONCE by the open chat's row ref and the bubble's opaque message ref (the main process re-derives
+// both and refuses another sender's message), and only a taken edit (queued / waiting) leaves edit mode; Escape / Cancel
+// or opening another chat invokes NOTHING and puts the prior draft back. While editing nothing is saved as the draft and no
+// typing is reported. A refused edit is said in #composer-note (too old: the 24 h window; can't edit here; couldn't save).
+// Signals: #composer data-mode compose | edit, data-state edited | expired | unsupported | failed and data-edits (answered
+// edits); #message-menu data-state open-context | open-hold | open-key | closed.
 (() => {
   const by = (id) => document.getElementById(id);
   const composer = by('composer'), field = by('composer-field'), sendButton = by('composer-send'), rows = by('chat-rows'), note = by('composer-note');
@@ -60,10 +70,13 @@
   let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, loads = 0, typingIn = '';
   // Attachments: the files waiting their turn, whether one is in flight, and the staged refs of failed uploads ({ref, chat}).
   let queue = [], attaching = false, retries = [], attachments = 0, fileSaves = 0, fileRetries = 0;
+  // MSGR-14.6-DESKTOP: the edit in progress ({chat, messageRef, draft: the field's text before editing}), or null.
+  let editing = null, editAnswers = 0;
+  const cancelButton = by('composer-cancel');
   const retryable = () => retries.some((r) => r.chat === ref);
   const update = () => {
-    sendButton.disabled = sending || attaching || ref === '' || (field.value.trim() === '' && !retryable());
-    if (attachButton) attachButton.disabled = ref === '' || attaching;
+    sendButton.disabled = editing !== null ? sending || field.value.trim() === '' : sending || attaching || ref === '' || (field.value.trim() === '' && !retryable());
+    if (attachButton) attachButton.disabled = ref === '' || attaching || editing !== null;
   };
   // Repeated active reports for the same chat are coalesced: at most one per typingReportMs, the last change in a window
   // reported when it closes, so the main process's 5 s idle stop is still re-armed by continued typing (at most this late)
@@ -96,6 +109,8 @@
   /** Opens `next` in the composer: the previous chat's draft is saved first, then this chat's is restored. */
   const open = (next) => {
     if (next === ref) return;
+    // An edit is dropped with its chat (nothing sent); the chat's draft was saved when the edit began.
+    if (editing !== null) { editing = null; leaveEditMode(); }
     void save();
     reportTyping(ref, false);
     ref = next; field.value = ''; grow(); update(); say(''); composer.dataset.state = 'idle';
@@ -108,6 +123,7 @@
     });
   };
   const send = async () => {
+    if (editing !== null) { await saveEdit(); return; }
     // Every failed upload of this chat is retried first (one at a time, queued); text in the field is then sent as well.
     if (!sending && ref !== '' && retryable()) {
       const chat = ref, mine = retries.filter((r) => r.chat === chat);
@@ -172,7 +188,7 @@
   };
   const enqueue = (files) => {
     const chat = ref;
-    if (chat === '') return;
+    if (chat === '' || editing !== null) return;
     for (const file of files) run(() => attach(chat, () => relay(file, chat)));
   };
   if (attachButton) attachButton.addEventListener('click', () => { const chat = ref; if (chat !== '' && !attaching) void attach(chat, () => bridge.invoke('attachments.pick', { chatRef: chat, caption: '' })); });
@@ -205,15 +221,112 @@
       void bridge.invoke('attachments.retry', { messageRef }).catch(() => null).then(() => { button.disabled = false; transcript.dataset.retriesFiles = String(++fileRetries); });
     }
   });
+  // MSGR-14.6-DESKTOP: editing an own message.
+  const toldEdit = Object.freeze({ expired: "This message can't be edited any more. Messages can be edited for 24 hours.", unsupported: "Can't edit messages in this chat.",
+    failed: "Couldn't save the edit. Your text is still here. Try again.", editing: 'Editing your message. Press Escape to cancel.' });
+  const menu = by('message-menu'), menuEdit = by('message-menu-edit');
+  /** The own bubble (a direct child of #transcript) `node` is in, or null. */
+  const ownBubble = (node) => { const row = node?.closest?.('[data-message-ref]') ?? null; return row && transcript && row.parentNode === transcript && row.className === 'msg-own' ? row : null; };
+  const editable = (row) => row !== null && row.dataset.editable === 'true';
+  function leaveEditMode() { composer.dataset.mode = 'compose'; sendButton.textContent = 'Send'; if (cancelButton) cancelButton.hidden = true; update(); }
+  /** Starts (or re-targets) an edit of `row` in the open chat: its text in the field; the draft kept to come back to. */
+  const beginEdit = (row) => {
+    if (!editable(row) || ref === '' || sending) return false;
+    if (editing === null) { void save(); reportTyping(ref, false); editing = { chat: ref, messageRef: row.dataset.messageRef, draft: field.value }; }
+    else editing.messageRef = row.dataset.messageRef;
+    field.value = row.children[0]?.textContent ?? ''; grow();
+    composer.dataset.mode = 'edit'; sendButton.textContent = 'Save'; if (cancelButton) cancelButton.hidden = false;
+    say(toldEdit.editing); field.focus(); update();
+    return true;
+  };
+  /** Cancel: nothing is invoked; the field gets the draft back. */
+  const cancelEdit = () => {
+    if (editing === null) return;
+    const draft = editing.draft; editing = null;
+    field.value = draft; grow(); say(''); leaveEditMode(); field.focus();
+  };
+  async function saveEdit() {
+    const e = editing, text = field.value;
+    if (e === null || sending || text.trim() === '') return;
+    sending = true; update(); composer.dataset.state = 'sending';
+    const answer = await bridge.invoke('messages.edit', { ref: e.chat, messageRef: e.messageRef, text }).catch(() => null);
+    sending = false;
+    const state = answer && answer.edited === true ? 'edited' : answer && (answer.state === 'expired' || answer.state === 'unsupported') ? answer.state : 'failed';
+    // Only the edit still in progress in the chat still open is finished or told (a late answer never speaks over another chat).
+    if (editing === e && ref === e.chat) {
+      if (state === 'edited') { editing = null; field.value = e.draft; grow(); say(''); leaveEditMode(); } else say(toldEdit[state]);
+    }
+    composer.dataset.state = state; composer.dataset.edits = String(++editAnswers);
+    update();
+  }
+  // The message menu: one item (Edit), opened only by the user's own action on an editable own bubble.
+  let menuRow = null, hold = null, held = false;
+  const holdMs = 500;
+  const cancelHold = () => { if (hold !== null) { clearTimeout(hold); hold = null; } };
+  const closeMenu = (restore) => {
+    if (!menu || menu.hidden) return;
+    menu.hidden = true; menu.dataset.state = 'closed';
+    const row = menuRow; menuRow = null;
+    if (row) { row.setAttribute('aria-expanded', 'false'); if (restore) row.focus(); }
+  };
+  const openMenu = (row, how) => {
+    if (!menu || !menuEdit || !editable(row) || ref === '') return;
+    if (menuRow && menuRow !== row) menuRow.setAttribute('aria-expanded', 'false');
+    menuRow = row; menu.hidden = false; menu.dataset.state = `open-${how}`; row.setAttribute('aria-expanded', 'true'); menuEdit.focus();
+  };
+  if (transcript && menu && menuEdit) {
+    transcript.addEventListener('contextmenu', (event) => {
+      const row = ownBubble(event.target);
+      if (event.isTrusted !== true || !editable(row)) return;
+      event.preventDefault(); cancelHold(); openMenu(row, 'context');
+    });
+    transcript.addEventListener('pointerdown', (event) => {
+      cancelHold(); held = false;
+      const row = ownBubble(event.target);
+      if (event.isTrusted !== true || !editable(row) || (event.button !== undefined && event.button !== 0)) return;
+      hold = setTimeout(() => { hold = null; held = true; openMenu(row, 'hold'); }, holdMs);
+    });
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) transcript.addEventListener(type, cancelHold);
+    transcript.addEventListener('keydown', (event) => {
+      if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey === true)) return;
+      const row = ownBubble(event.target);
+      if (event.isTrusted !== true || row === null || row !== event.target || !editable(row)) return;
+      event.preventDefault(); openMenu(row, 'key');
+    });
+    menu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); return; }
+      if (event.key === 'Tab') { closeMenu(false); return; }
+      if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) { event.preventDefault(); menuEdit.focus(); }
+    });
+    menuEdit.addEventListener('click', () => { const row = menuRow; closeMenu(false); if (row && row.parentNode === transcript) beginEdit(row); });
+    // A press anywhere outside the open menu closes it; the release of a hold that opened it does not.
+    document.addEventListener('click', (event) => {
+      if (held) { held = false; return; }
+      if (menu.hidden) return;
+      for (let n = event.target; n; n = n.parentNode) if (n === menu) return;
+      closeMenu(false);
+    });
+  }
+  if (cancelButton) cancelButton.addEventListener('click', () => cancelEdit());
   field.addEventListener('compositionstart', () => { composing = true; });
   field.addEventListener('compositionend', () => { composing = false; });
   field.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     if (composing || event.isComposing === true || event.keyCode === 229) return;
+    if (event.key === 'Escape' && editing !== null) { event.preventDefault(); cancelEdit(); return; }
+    // Up in an empty field: edit the newest message this account can still edit in the open chat (none: the key is the field's).
+    if (event.key === 'ArrowUp' && editing === null && field.value === '' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && transcript) {
+      const newest = Array.from(transcript.children).reverse().find((n) => n.className === 'msg-own' && n.dataset.editable === 'true');
+      if (newest && beginEdit(newest)) event.preventDefault();
+      return;
+    }
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     void send();
   });
-  field.addEventListener('input', () => { edits++; grow(); update(); schedule(); reportTyping(ref, field.value.trim() !== ''); });
+  field.addEventListener('input', () => {
+    edits++; grow(); update();
+    if (editing === null) { schedule(); reportTyping(ref, field.value.trim() !== ''); }
+  });
   sendButton.addEventListener('click', () => { void send(); });
   // After ui.js (and search.js) handled the click, the selected row names the open chat.
   rows.addEventListener('click', () => open(selectedRef()));

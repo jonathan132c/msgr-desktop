@@ -19,8 +19,8 @@ const [mara, self, jonas, priya, quiet] = ['conv-mara', 'conv-self', 'conv-jonas
 test('the registry gains exactly chats.layout and chats.setLayout: typed, flat, no id, aci, hash or key field', async () => {
   // MSGR-13.4-DESKTOP's seven chats.folder* channels and MSGR-13.6-DESKTOP's three request channels follow them.
   // (Then the composer three, the six attachments, MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's
-  // attachments.image, messages.openUrl, MSGR-14.2-DESKTOP's messages.read and the MSGR-14.3 typing pair.)
-  assert.deepEqual(Object.keys(capabilities).slice(-27, -25), ['chats.layout', 'chats.setLayout']);
+  // attachments.image, messages.openUrl, MSGR-14.2-DESKTOP's messages.read, the MSGR-14.3 typing pair and MSGR-14.6's messages.edit.)
+  assert.deepEqual(Object.keys(capabilities).slice(-28, -26), ['chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['chats.layout'], { request: {}, response: { schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' } });
   assert.deepEqual(capabilities['chats.setLayout'], { request: { multi: 'boolean', activeIndex: 'number', refs: 'string' },
     response: { schemaVersion: 'number', saved: 'boolean' } });

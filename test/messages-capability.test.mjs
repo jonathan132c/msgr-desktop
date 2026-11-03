@@ -46,8 +46,8 @@ test('the preload bridges the three channels and the composer script reaches not
   for (const channel of ['messages.send', 'drafts.get', 'drafts.set']) assert.match(preload, new RegExp(`'${channel.replace('.', '\\.')}'`));
   const compose = await readFile(new URL('../src/renderer/compose.js', import.meta.url), 'utf8');
   // MSGR-14.3-DESKTOP adds the composer's typing report (test/typing-capability.test.mjs); MSGR-14.10-DESKTOP the attachment
-  // channels (attachments-capability.test.mjs pins them); nothing else.
+  // channels (attachments-capability.test.mjs pins them); MSGR-14.6-DESKTOP messages.edit (message-edit-capability.test.mjs); nothing else.
   assert.deepEqual([...new Set([...compose.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort(), ['attachments.append', 'attachments.begin', 'attachments.pick',
-    'attachments.retry', 'attachments.save', 'attachments.send', 'drafts.get', 'drafts.set', 'messages.send', 'typing.set']);
+    'attachments.retry', 'attachments.save', 'attachments.send', 'drafts.get', 'drafts.set', 'messages.edit', 'messages.send', 'typing.set']);
   assert.doesNotMatch(compose, /console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML/);
 });

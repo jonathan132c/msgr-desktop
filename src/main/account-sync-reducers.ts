@@ -2,6 +2,7 @@ import { canonicalJson } from './sync-codec.js';
 import { familyOf, type DraftScope, type Folder, type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
 import type { MessageSearch } from './search.js';
 import type { Chats } from './chats.js';
+import { editInWindow } from './message-edit.js';
 import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
 
 /**
@@ -33,7 +34,8 @@ export const accountStateRecordId = 'account-state', accountStateFormat = 'msgr-
 export const maxVersions = 50_000;
 export type Version = readonly [timestamp: number, value: string];
 export type AccountState = Readonly<{ format: typeof accountStateFormat; versions: Readonly<Record<string, Version>> }>;
-export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage'>;
+/** MSGR-14.6-DESKTOP: `editMessage` (when given) lets a synced edit replace the text shown. */
+export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage'> & Partial<Pick<MessageSearch, 'editMessage'>>;
 /** MSGR-14.2-DESKTOP: `activity` (when given) lets a readSync clear the read chat's unread count without moving its time. */
 export type ActivityPort = Pick<Chats, 'recordConversationActivity'> & Partial<Pick<Chats, 'activity'>>;
 /** MSGR-14.1-DESKTOP: where a draftSync lands: the listed chat it names (chats.ts members(), local starts included) and outbox.ts drafts. */
@@ -107,6 +109,9 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
       if (!conversation) return;
       const expiresAt = content.expireTimerSeconds ? timestamp + content.expireTimerSeconds * 1000 : null;
       await ports.history?.recordMessageHistory([{ conversationId: conversation.id, id: msg, at: timestamp, outgoing: true, text: content.body.slice(0, 4096), expiresAt }]);
+      // MSGR-14.6-DESKTOP: an edit that arrived before its text (an out-of-order backlog) is applied once the text lands.
+      const edit = state.versions[`edit:${msg}`];
+      if (edit && editInWindow(edit[0], timestamp) && edit[1].trim() !== '') await ports.history?.editMessage?.(conversation.id, msg, edit[1].slice(0, 4096), edit[0], true);
       await ports.activity?.recordConversationActivity(conversation.id, { at: timestamp, unreadCount: 0, mentioned: false });
     } };
   },
@@ -115,10 +120,22 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     const msg = messageKey(e.content.targetAuthorAci, e.content.targetTimestamp);
     return deleted(state, msg) ? null : lww(state, `reaction:${msg}`, [e.content.timestamp, e.content.remove ? '' : e.content.emoji]);
   },
+  // MSGR-14.6-DESKTOP: a winning edit of THIS account's message (the key is always <own aci>:<target>, so no sentSync can reach a
+  // peer's message) also replaces the text shown, in place, when the edit is within the producer's 24 h of its target (document
+  // timestamps, so a late but legitimate edit still converges) and this computer holds the chat: the synced direct chat or a
+  // listed one (Note to Self: the destination is the own aci). A deleted message keeps no edit (its key was dropped).
   edit: (state, e, own) => {
     if (e.kind !== 'sentSync' || e.content.kind !== 'edit') return null;
-    const msg = messageKey(own, e.content.targetTimestamp);
-    return deleted(state, msg) ? null : lww(state, `edit:${msg}`, [e.content.timestamp, e.content.body]);
+    const content = e.content, destination = e.destinationAci, msg = messageKey(own, content.targetTimestamp);
+    // Outside the producer's window an edit is not this account's change at all (docs/linked-account-state.md: "within 24 h of
+    // it"): nothing is recorded, so it can never out-rank a legitimate edit.
+    if (deleted(state, msg) || !editInWindow(content.timestamp, content.targetTimestamp)) return null;
+    const effect = content.body.trim() === '' ? null : async (ports: ReducerPorts) => {
+      const id = (destination === own ? null : directWith(appliedOrNull(ports.store), destination)?.id)
+        ?? ports.drafts?.conversationFor(destination === own ? 'noteToSelf' : 'direct', destination) ?? null;
+      if (id !== null) await ports.history?.editMessage?.(id, msg, content.body.slice(0, 4096), content.timestamp, true);
+    };
+    return lww(state, `edit:${msg}`, [content.timestamp, content.body], effect);
   },
   pin: (state, e) => {
     if (e.kind !== 'sentSync' || e.content.kind !== 'pin') return null;

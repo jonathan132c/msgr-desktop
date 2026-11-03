@@ -16,14 +16,24 @@ import type { CapabilityHandlersFor } from './security.js';
  *     selected chat); the ref is re-derived against the chats listed now (receipts.ts markRead) and an unknown or malformed
  *     one refuses the whole call. Its unread incoming messages are recorded read (one own-device readSync) and, only with read
  *     receipts on in an accepted, unblocked direct chat, the peer gets ONE sealed read receipt; `done` false when unlinked.
+ *   - messages.edit {ref, messageRef, text} (MSGR-14.6-DESKTOP): replaces the text of THIS account's message `messageRef` (the
+ *     opaque ref messages.list shows) in the chat listed under `ref`. Both refs are re-derived in the main process from the
+ *     chat list and the encrypted history (messages.ts edit, message-edit.ts): an unknown or malformed ref, another sender's
+ *     message, an empty or oversized text refuses the whole call. `state` is queued / waiting (as a send), expired (an own
+ *     message at/after 24 h: nothing written or sent), unsupported (a group, a blocked peer) or unavailable; `edited` is
+ *     true for queued / waiting.
  * None returns or accepts an aci, number, hash, conversation id, message id or key; the text is the user's own.
  */
 export function messagesBoundary(messages: () => Messages, receipts: () => Pick<Receipts, 'markRead'> | null = () => null)
-  : CapabilityHandlersFor<'messages.send' | 'drafts.get' | 'drafts.set' | 'messages.read'> {
+  : CapabilityHandlersFor<'messages.send' | 'messages.edit' | 'drafts.get' | 'drafts.set' | 'messages.read'> {
   return Object.freeze({
     'messages.send': async ({ ref, text }: { ref: string; text: string }) => {
       const result = await messages().send(ref, text);
       return { schemaVersion: 1, sent: result.state === 'queued' || result.state === 'waiting', state: result.state, messageRef: result.messageRef };
+    },
+    'messages.edit': async ({ ref, messageRef, text }: { ref: string; messageRef: string; text: string }) => {
+      const result = await messages().edit(ref, messageRef, text);
+      return { schemaVersion: 1, edited: result.state === 'queued' || result.state === 'waiting', state: result.state };
     },
     'drafts.get': ({ ref }: { ref: string }) => {
       const text = messages().draft(ref);
