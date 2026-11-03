@@ -24,9 +24,17 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     names the RECEIVER's messages (their text timestamps) delivered to / read on the sending device; one read receipt
  *     lists every unread timestamp. Written by encodeReceipt(); read strictly: a mistyped type, a non-array, an empty list,
  *     more than maxReceiptTimestamps entries or a non-integer timestamp is null (malformed), never guessed.
+ *   - edit {v, kind, timestamp, targetTimestamp, body} (MSGR-14.6-DESKTOP, content-schema.md `edit`, MSGR-5.7-IOS; the same
+ *     nested document MSGR-7.5-IOS sentSync carries): the sender replaced the body of ITS OWN message at `targetTimestamp`;
+ *     `timestamp` is the edit's own send time. Written by encodeEdit() canonical/padded; read strictly: a non-integer
+ *     timestamp / targetTimestamp or a non-string / empty body is null (malformed), never guessed. Who may edit and the
+ *     24 h window are the receiver's rules (message-edit.ts), not the codec's.
  * Every other kind is `other` (reactions, calls ...: their tickets apply them); nothing here logs.
  */
-export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt';
+export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt', editKind = 'edit';
+/** MSGR-14.6-DESKTOP: the edit document's fields (contract field -> serialized name); it has no optional field. */
+export const editWire = Object.freeze({ v: 'v', 'edit.kind': 'kind', 'edit.timestamp': 'timestamp', 'edit.targetTimestamp': 'targetTimestamp', 'edit.body': 'body' } as const);
+export const editOptional = Object.freeze([] as const);
 /** The two typing actions, as the producer spells them. */
 export const typingActions = Object.freeze(['started', 'stopped'] as const);
 export type TypingAction = (typeof typingActions)[number];
@@ -48,7 +56,8 @@ export const textOptional = Object.freeze(['text.expireTimerSeconds'] as const);
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null }>;
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
-export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
+export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit |Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -79,6 +88,12 @@ export function encodeReceipt(type: ReceiptType, timestamps: readonly number[]):
   return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: receiptKind, type, timestamps: [...timestamps] }), 'utf8'));
 }
 
+/** MSGR-14.6-DESKTOP: the padded canonical bytes of one edit of this account's message `targetTimestamp`; throws on an empty or oversized body. */
+export function encodeEdit(timestamp: number, targetTimestamp: number, body: string): Buffer {
+  if (!count(timestamp) || !count(targetTimestamp) || typeof body !== 'string' || body.trim() === '' || body.length > maxSendLength) throw new Error('edit refused');
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: editKind, timestamp, targetTimestamp, body }), 'utf8'));
+}
+
 /** One decrypted, padded peer document, or null when it is not a v1 document at all (or a text / distribution that mistypes a field). */
 export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   let value: unknown;
@@ -101,6 +116,10 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   if (value.kind === receiptKind) {
     if (!(receiptTypes as readonly unknown[]).includes(value.type) || !receiptList(value.timestamps)) return null;
     return Object.freeze({ kind: 'receipt', type: value.type as ReceiptType, timestamps: Object.freeze([...value.timestamps]) });
+  }
+  if (value.kind === editKind) {
+    if (!count(value.timestamp) || !count(value.targetTimestamp) || typeof value.body !== 'string' || value.body === '') return null;
+    return Object.freeze({ kind: 'edit', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, body: value.body });
   }
   return Object.freeze({ kind: 'other' });
 }

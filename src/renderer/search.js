@@ -29,6 +29,10 @@
 //     revision, so the re-derive repaints it in place. messages.read marks the ACTIVE chat read, only while the page is
 //     visible and its newest window (with an incoming message) shows: after a load, a re-derive that changed what shows, a
 //     hand-back from a multi-chat column and the page showing again. Preview columns and hidden pages mark nothing.
+//   - MSGR-14.6-DESKTOP: an edited message's meta line says "Edited"; an own text message still editable carries
+//     data-editable and a trailing button.msg-actions (aria-haspopup=menu, "Message actions") for compose.js's Edit; the
+//     bubble's own content semantics are untouched. An edit keeps the message ref, so the re-derive
+//     rewrites the kept bubble's text in place (never a second node).
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
@@ -129,16 +133,33 @@
   // MSGR-14.2-DESKTOP: an outgoing row's receipt state (messages.list `state`) as data-state on every own bubble, and, as the
   // design of record draws it ("13:44 · Delivered" in the own bubble's meta line), the state named after the time on the
   // NEWEST own bubble only. 'sent' (or anything unknown) adds nothing.
+  // MSGR-14.6-DESKTOP: an edited message says so after its time ("13:44 · Edited", the same meta line; iOS's word), before
+  // the newest own bubble's receipt state.
   const stateNames = Object.freeze({ delivered: 'Delivered', read: 'Read' });
   const ownState = (m) => (m.outgoing === true && Object.hasOwn(stateNames, str(m.state)) ? str(m.state) : m.outgoing === true ? 'sent' : '');
-  const metaText = (m, newest) => (newest && ownState(m) !== 'sent' && ownState(m) !== '' ? `${str(m.timeLabel)} · ${stateNames[ownState(m)]}` : str(m.timeLabel));
+  const metaText = (m, newest) => [str(m.timeLabel), m.edited === true ? 'Edited' : '', newest && ownState(m) !== 'sent' && ownState(m) !== '' ? stateNames[ownState(m)] : '']
+    .filter((s) => s !== '').join(' · ');
+  // MSGR-14.6-DESKTOP: an own text message the main process says is still editable (under 24 h) carries data-editable and a
+  // trailing button.msg-actions, the menu trigger (compose.js opens the menu from it and asks for the edit; the main process
+  // re-checks everything then). The bubble itself stays plain content (its text, links and meta line are read as they are,
+  // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta.
+  const actionsOf = (node) => Array.from(node.children).find((c) => c.className === 'msg-actions') ?? null;
+  const markEditable = (node, m) => {
+    const on = m.outgoing === true && m.editable === true && m.kind !== 'attachment', button = actionsOf(node);
+    if (!on) { delete node.dataset.editable; if (button !== null) button.remove(); return; }
+    node.dataset.editable = 'true';
+    if (button !== null) return;
+    const b = el('button', 'msg-actions'); b.type = 'button'; b.tabIndex = 0;
+    b.setAttribute('aria-label', 'Message actions'); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+    node.appendChild(b);
+  };
   const newestOwn = (answers) => { for (let i = answers.length - 1; i >= 0; i--) if (answers[i]?.outgoing === true) return i; return -1; };
   const bubble = (m, newest = false) => {
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
     const parts = m.kind === 'attachment' ? [text, meta, fileBlock(m)] : [text, meta];
     let node;
-    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); node.dataset.state = ownState(m); } else {
+    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); node.dataset.state = ownState(m); markEditable(node, m); } else {
       node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(...parts); node.append(b);
     }
     node.dataset.messageRef = str(m.messageRef);
@@ -229,6 +250,7 @@
       if (box.children[0].textContent !== str(m.text)) { renderText(box.children[0], str(m.text)); changed = true; }
       put(box.children[1], metaText(m, i === newest));
       if (n.className === 'msg-own' && n.dataset.state !== ownState(m)) { n.dataset.state = ownState(m); changed = true; }
+      if (n.className === 'msg-own') markEditable(n, m);
       if (m.kind === 'attachment') { const file = box.children[2], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
       return n;
     });

@@ -6,8 +6,9 @@ import { acceptedPeers, draftKey, messageKey, readAccountState, type DraftPort }
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import { decodePeerDocument, encodeDistribution, encodeReceipt, encodeText, encodeTyping, maxReceiptTimestamps, maxSendLength, type ReceiptType,
+import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, encodeText, encodeTyping, maxReceiptTimestamps, maxSendLength, type ReceiptType,
   type TypingAction } from './messages-codec.js';
+import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
 import type { Receipts } from './receipts.js';
 import { messageRef, type MessageSearch } from './search.js';
@@ -70,6 +71,10 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
  *     a pending request) is acknowledged with ONE `delivery` receipt per peer per handled batch (not preference gated, as
  *     iOS); sendReceipt() is the one way a receipt leaves: the 1:1 path above under its own unique stamp, retained offline.
+ *   - edits (MSGR-14.6-DESKTOP; the rules are message-edit.ts's): edit() re-derives the target from the encrypted history (own,
+ *     live, under 24 h on the injected clock; else refused whole or `expired`), replaces its text in place (search.ts
+ *     editMessage), seals the content-schema `edit` document through the same 1:1 outbox path as a text (Note to Self: none),
+ *     then emits the published sentSync edit; a received 1:1 edit applies only to the envelope sender's own message.
  * All session use runs on the initial sync's serial queue (`exclusive`), never nested in an emit. Nothing logs.
  */
 export const messagesRecordId = 'messages', messagesFormat = 'msgr-messages/1';
@@ -81,6 +86,8 @@ export const messageRefusals = Object.freeze(['foreign-sender', 'unknown-sender'
 export type MessageRefusal = (typeof messageRefusals)[number];
 export type SendState = 'queued' | 'waiting' | 'unsupported' | 'unavailable';
 export type SendResult = Readonly<{ state: SendState; messageRef: string }>;
+/** MSGR-14.6-DESKTOP: `expired` = an own message at/after its 24 h edit window (nothing written or sent). */
+export type EditResult = Readonly<{ state: SendState | 'expired' }>;
 type Retained = { peerAci: string; timestamp: number; doc: string };
 type RetainedGroup = { groupId: string; timestamp: number; doc: string };
 type Outbound = Retained | RetainedGroup;
@@ -102,7 +109,8 @@ export const draftSyncIdleMs = 3000;
 export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
   /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
   peers(ready: Ready): PeerSessions | null;
-  history(): Pick<MessageSearch, 'recordMessageHistory'> | null;
+  /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */
+  history(): (Pick<MessageSearch, 'recordMessageHistory'> & Partial<Pick<MessageSearch, 'editMessage' | 'transcript'>>) | null;
   chats(): Pick<Chats, 'members' | 'recordConversationActivity' | 'activity'> | null;
   mailbox(): Pick<Mailbox, 'saveDraft' | 'drafts'> | null;
   /** account-sync.ts emit: a change made here, applied locally then sent to this account's other devices. */
@@ -125,7 +133,11 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).
  * `auto` (required): the chat is accepted or locally started, so the download may start unasked; false = recorded only.
  */
-export interface AttachmentSink { received(messageRef: string, doc: PeerAttachment, auto: boolean): Promise<void> }
+export interface AttachmentSink {
+  received(messageRef: string, doc: PeerAttachment, auto: boolean): Promise<void>;
+  /** MSGR-14.6-DESKTOP: the message holds an attachment record (sent or received); true on any doubt, so an edit fails closed. */
+  holds(messageRef: string): boolean;
+}
 export interface Messages {
   /** Sends `text` to the listed chat `rowRef`; throws on an unknown ref or an empty/oversized text (refused whole). */
   send(rowRef: string, text: string): Promise<SendResult>;
@@ -135,6 +147,8 @@ export interface Messages {
    * the message ref before the history row is written. A group or Note to Self is `unsupported` (named gaps).
    */
   sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>): Promise<SendResult>;
+  /** MSGR-14.6-DESKTOP: replaces the text of this account's message `messageRef` in the listed chat `rowRef`; throws on any doubt. */
+  edit(rowRef: string, messageRef: string, text: string): Promise<EditResult>;
   /** The chat's saved draft ('' when none); null when `rowRef` is not a chat listed now. */
   draft(rowRef: string): string | null;
   /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */
@@ -570,6 +584,9 @@ export function createMessages(ports: MessagePorts): Messages {
           // Only an accepted (or locally started) chat downloads unasked; a request's file waits for the user's Try again.
           else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
             await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer); }
+        } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
+          // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
+          if (await applyPeerEdit(ports.history(), verdict.conversation, aci, doc) === 'dropped') refusal = 'unsupported';
         } else if (doc?.kind === 'receipt' && verdict.group === null) {
           const receipts = ports.receipts?.() ?? null;
           if (receipts) await receipts.applyPeer(aci, doc); else refusal = 'unavailable';
@@ -662,6 +679,29 @@ export function createMessages(ports: MessagePorts): Messages {
       const state = await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') });
       doc.fill(0);
       return Object.freeze({ state, messageRef: ref });
+    },
+    async edit(rowRef: string, ref: string, text: string): Promise<EditResult> {
+      const m = member(rowRef);
+      if (!m || typeof ref !== 'string' || !/^[0-9a-f]{32}$/.test(ref) || !validEditText(text)) throw new Error('edit refused');
+      const r = ready(), history = ports.history();
+      if (!r || !history?.transcript || !history.editMessage || stopped) return Object.freeze({ state: 'unavailable' });
+      // Named gap: a group envelope carries only text (content-schema.md), so a group message is not edited; never a blocked peer.
+      if (m.row.kind === 'group' || (m.row.kind === 'direct' && (!m.aci || blockedDirect(r, m.aci)))) { counts.unsupported++; return Object.freeze({ state: 'unsupported' }); }
+      // An attachment message is never edited: the attachment service says whether the target holds a record (true on any
+      // doubt). No service composed (main.ts always composes one) means none was ever recorded through it.
+      const files = ports.attachments?.() ?? null, attachment = (target: string) => files?.holds(target) ?? false;
+      const own = r.ctx.aci, target = findEditTarget(history as Pick<MessageSearch, 'transcript'>, m.row.ref, ref, own, ports.now(), attachment);
+      if (target === null) throw new Error('edit refused');
+      if (target === 'expired') return Object.freeze({ state: 'expired' });
+      // Never before its target (a receiver drops an edit older than what it edits).
+      const timestamp = Math.max(stamp(), target.at), doc = encodeEdit(timestamp, target.at, text);
+      await history.editMessage(m.id, target.id, text, timestamp, true);
+      const state = m.row.kind === 'direct' && m.aci ? await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') }) : 'queued';
+      doc.fill(0);
+      // This account's other devices get the published sentSync edit (applied locally first: the same edit, a no-op here).
+      const content = { v: 1 as const, kind: 'edit' as const, timestamp, targetTimestamp: target.at, body: text };
+      void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
+      return Object.freeze({ state });
     },
     draft(rowRef: string): string | null {
       const m = member(rowRef);

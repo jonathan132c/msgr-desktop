@@ -106,6 +106,12 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * someone is typing in that chat (a flag and the one display phrase out). typing.ts alone decides whether a sealed typing
  * document leaves (the synced Typing indicators switch, online, a listed unblocked direct chat); neither carries an aci,
  * conversation id, typed text or key.
+ * messages.edit (MSGR-14.6-DESKTOP, messages-boundary.ts): replaces the text of one of THIS account's messages, named only by
+ * the chat list's opaque row ref and the transcript's opaque message ref (+ the new text); the main process re-derives the
+ * target from the encrypted history (own, live, under 24 h on its own clock) and refuses the whole call on any doubt (an
+ * unknown ref or another sender's message); a too-old one is the state `expired`. The edit leaves only as libsignal
+ * ciphertext (the content-schema `edit` document to the peer, the published sentSync edit to this account's other devices).
+ * messages.list rows also carry `editable` (own, under 24 h now) and `edited`. No aci, conversation id, message id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -154,7 +160,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' }) as FieldSpec }),
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean',
-      state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string' }) as FieldSpec }),
+      state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
   'chats.setLayout': Object.freeze({ request: Object.freeze({ multi: 'boolean', activeIndex: 'number', refs: 'string' }) as FieldSpec,
@@ -199,6 +205,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', signalled: 'boolean' }) as FieldSpec }),
   'typing.status': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', active: 'boolean', phrase: 'string' }) as FieldSpec }),
+  'messages.edit': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string', text: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', edited: 'boolean', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -235,7 +243,7 @@ export interface CapabilityContract {
   'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number;
     revision: string } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
-    outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string } };
+    outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string; editable: boolean; edited: boolean } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
   'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
   'chats.folders': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; tabs: number; revision: number } };
@@ -265,6 +273,7 @@ export interface CapabilityContract {
   'messages.read': { request: { chatRef: string }; response: FolderDone };
   'typing.set': { request: { ref: string; active: boolean }; response: { schemaVersion: number; signalled: boolean } };
   'typing.status': { request: { ref: string }; response: { schemaVersion: number; active: boolean; phrase: string } };
+  'messages.edit': { request: { ref: string; messageRef: string; text: string }; response: { schemaVersion: number; edited: boolean; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

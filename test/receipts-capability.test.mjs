@@ -13,14 +13,14 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const ALICE = 'Alice Liddell';
 
 test('the registry gains exactly messages.read {chatRef} -> {done}, after messages.openUrl, typed, no id, aci, hash or key field; the preload lists it', async () => {
-  // Followed only by the MSGR-14.3-DESKTOP typing pair (test/typing-capability.test.mjs).
-  assert.deepEqual(Object.keys(capabilities).slice(-4, -2), ['messages.openUrl', 'messages.read']);
+  // Followed only by the MSGR-14.3-DESKTOP typing pair (test/typing-capability.test.mjs) and MSGR-14.6-DESKTOP's messages.edit.
+  assert.deepEqual(Object.keys(capabilities).slice(-5, -3), ['messages.openUrl', 'messages.read']);
   assert.deepEqual(capabilities['messages.read'], { request: { chatRef: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
   assert.equal(capabilities['messages.list'].response.state, 'string', 'messages.list rows carry an outgoing row\'s receipt state');
   for (const field of [...Object.keys(capabilities['messages.read'].request), ...Object.keys(capabilities['messages.read'].response)]) {
     assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|timestamp/i, field);
   }
-  assert.match(await read('src/preload/preload.cjs'), /'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit'\]\);/);
 });
 
 test('messages.read refuses malformed, foreign, unlisted and request refs whole: nothing marked, written or sent', async () => {

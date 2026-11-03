@@ -10,7 +10,8 @@ import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('the registry gains exactly typing.set and typing.status: an opaque row ref + a flag in; a flag and one phrase out; no id, aci, text or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-2), ['typing.set', 'typing.status']);
+  // Followed only by MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs).
+  assert.deepEqual(Object.keys(capabilities).slice(-3, -1), ['typing.set', 'typing.status']);
   assert.deepEqual(capabilities['typing.set'], { request: { ref: 'string', active: 'boolean' }, response: { schemaVersion: 'number', signalled: 'boolean' } });
   assert.deepEqual(capabilities['typing.status'], { request: { ref: 'string' }, response: { schemaVersion: 'number', active: 'boolean', phrase: 'string' } });
   for (const c of ['typing.set', 'typing.status']) {
@@ -24,9 +25,9 @@ test('the preload bridges both channels; compose.js reports typing only over typ
   const preload = await read('src/preload/preload.cjs'), compose = await read('src/renderer/compose.js'), typing = await read('src/renderer/typing.js');
   for (const channel of ['typing.set', 'typing.status']) assert.match(preload, new RegExp(`'${channel.replace('.', '\\.')}'`));
   const invoked = (source) => [...new Set([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort();
-  // MSGR-14.10-DESKTOP: plus the attachment channels (attachments-capability.test.mjs pins them).
+  // MSGR-14.10-DESKTOP: plus the attachment channels (attachments-capability.test.mjs pins them); MSGR-14.6-DESKTOP messages.edit.
   assert.deepEqual(invoked(compose), ['attachments.append', 'attachments.begin', 'attachments.pick', 'attachments.retry', 'attachments.save', 'attachments.send',
-    'drafts.get', 'drafts.set', 'messages.send', 'typing.set']);
+    'drafts.get', 'drafts.set', 'messages.edit', 'messages.send', 'typing.set']);
   assert.deepEqual(invoked(typing), ['typing.status']);
   assert.doesNotMatch(typing, /\b(fetch|XMLHttpRequest|WebSocket|localStorage|indexedDB|console\.)/, 'no other authority, nothing logged');
 });

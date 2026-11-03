@@ -37,6 +37,8 @@
 // index.html) over index.html's #viewer dialog (head: title, count, Previous, Next, Close; the stage and its canvas; the note);
 // every element also carries a `style` object (the viewer's zoom is its canvas's style.width / height), and each #viewer data-state
 // write is logged with what the dialog then SHOWS in signals.viewer. MSGR_RENDERER_SRC without a viewer.js runs nothing for it.
+// MSGR-14.6-DESKTOP: the conversation also holds index.html's #message-menu (Edit; its data-* writes wake until()) and the
+// composer's hidden #composer-cancel; a test passes `isTrusted: true` in dispatch() for the user's own contextmenu / keys.
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -203,11 +205,16 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript'), element('button', 'transcript-jump'),
   // MSGR-14.3-DESKTOP: index.html's typing live region and row (aria-hidden, the text and three dots), after the pill.
   ...(withTyping ? typingRow() : []),
+  // MSGR-14.6-DESKTOP: index.html's message menu (hidden; one Edit item) before the note.
+  tree(element('div', 'message-menu'), menuItem('message-menu-edit', 'Edit')),
   // index.html's composer (MSGR-14.1-DESKTOP): the send note (a hidden polite live region), then Add attachment (disabled),
-  // the field, Send (disabled until compose.js enables it).
+  // the field, Send (disabled until compose.js enables it) and (MSGR-14.6-DESKTOP) the hidden edit-mode Cancel.
   element('p', 'composer-note'),
-  tree(element('div', 'composer'), element('button', 'composer-attach'), element('textarea', 'composer-field'), element('button', 'composer-send')));
+  tree(element('div', 'composer'), element('button', 'composer-attach'), element('textarea', 'composer-field'), element('button', 'composer-send'), element('button', 'composer-cancel')));
   byId.get('composer-attach').disabled = true; byId.get('composer-send').disabled = true;
+  byId.get('message-menu')._hidden = true; byId.get('composer-cancel')._hidden = true;
+  byId.get('composer-send').textContent = 'Send'; byId.get('composer-cancel').textContent = 'Cancel';
+  { const node = byId.get('message-menu'), plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
   byId.get('composer-note')._hidden = true; byId.get('composer-note').setAttribute('role', 'status'); byId.get('composer-note').setAttribute('aria-live', 'polite');
   for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned', 'transcript-jump']) byId.get(id)._hidden = true;
   byId.get('transcript-jump').textContent = 'New messages'; // index.html's pill label (transcript-ui.test.mjs pins the markup)

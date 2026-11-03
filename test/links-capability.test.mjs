@@ -35,14 +35,14 @@ async function linksFixture(messages = [], { fail = false } = {}) {
 
 test('the registry gains exactly messages.openUrl: opaque refs + an index in, an opened flag out, NO url field', async () => {
   // Followed only by MSGR-14.2-DESKTOP's messages.read (test/receipts-capability.test.mjs) and the MSGR-14.3-DESKTOP typing
-  // pair (test/typing-capability.test.mjs).
-  assert.deepEqual(Object.keys(capabilities).slice(-4), ['messages.openUrl', 'messages.read', 'typing.set', 'typing.status']);
+  // pair (test/typing-capability.test.mjs), then MSGR-14.6-DESKTOP's messages.edit.
+  assert.deepEqual(Object.keys(capabilities).slice(-5), ['messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit']);
   assert.deepEqual(capabilities['messages.openUrl'], { request: { chatRef: 'string', messageRef: 'string', index: 'number' },
     response: { schemaVersion: 'number', opened: 'boolean' } });
   for (const field of [...Object.keys(capabilities['messages.openUrl'].request), ...Object.keys(capabilities['messages.openUrl'].response)]) {
     assert.doesNotMatch(field, /url|href|link|scheme|path|command|aci|hash|key|^id$|conversation/i, field);
   }
-  assert.match(await read('src/preload/preload.cjs'), /'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit'\]\);/);
   // main.ts binds the opener port to the OS default browser, and nothing else in the main process opens a message link.
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.linksBoundary\(\(\) => search, \(\) => chats, \(url\) => shell\.openExternal\(url\), \(\) => performance\.now\(\)\)/);
