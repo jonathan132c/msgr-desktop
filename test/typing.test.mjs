@@ -12,6 +12,8 @@ import { typingIdleMs, typingResendMs, typingShowMs } from '../dist/main/typing.
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
 import { alice, bob, cara, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
 import { messageFrame, peerDevice, strangerAci, textDoc } from './fixtures/messages/peers.mjs';
+import { readMessagesProgress } from '../dist/main/messages.js';
+import { PreKeySignalMessage } from '@signalapp/libsignal-client';
 
 const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club';
 const typingDoc = (action, timestamp) => ({ v: 1, kind: 'typing', action, timestamp });
@@ -146,7 +148,12 @@ test('AC1 outbound: typing in Alice\'s chat seals ONE started to Alice\'s device
     assert.deepEqual(f.puts(bob), [], 'nothing to any other peer');
     assert.deepEqual(await f.h.phoneReads(), [], 'typing is never copied to this account\'s other devices');
     assert.equal(delivered().length, 2, 'exactly two delivered sends in all');
-    for (const p of f.puts(alice)) assert.doesNotMatch(JSON.stringify(p.body), /typing|started|stopped/, 'only ciphertext on the wire');
+    // MSGR-14.23-DESKTOP: each item's envelope `type` is now the relay's routing tag `typing`, so that one expected field is
+    // checked on its own and removed before the plaintext scan, which still reads every other batch and item field.
+    for (const p of f.puts(alice)) {
+      assert.ok(p.body.messages.every((m) => m.type === 'typing'), 'every typing item carries the relay tag');
+      assert.doesNotMatch(JSON.stringify({ ...p.body, messages: p.body.messages.map(({ type, ...m }) => m) }), /typing|started|stopped/, 'only ciphertext on the wire');
+    }
     // Ephemeral: the 409 got its bounded immediate re-send, yet nothing about typing was written to the persisted outbox.
     assert.equal(outboxRecord(f), outboxBefore, 'the sealed session/outbox record is byte-identical: no typing entry, sent or parked');
     assert.deepEqual(f.h.mailbox.counts(), { pending: 0, parked: 0 });
@@ -280,4 +287,91 @@ test('AC1 a start suppressed offline opens no 10 s window: the first change afte
     await f.settled('started sent');
     assert.equal(f.puts(alice).filter((p) => p.status === 200).length, 1);
   } finally { await f.cleanup(); }
+});
+
+// MSGR-14.23-DESKTOP: the relay decides "no alert push" from the envelope TYPE TAG alone (msgr-server wakeKindOf /
+// WAKEABLE_TYPE_CODES), so a typing batch must say `typing` on every item and a received `typing`-tagged envelope must be
+// decrypted (its bytes are a PreKeySignalMessage or a SignalMessage either way). The relay's wake decision itself is the
+// server's; here the tag on the wire and the receive path are what is established.
+/** What one sealed item's bytes are: 'prekey' when they parse as a PreKeySignalMessage, else 'ciphertext' (a SignalMessage). */
+const formOf = (content) => { try { PreKeySignalMessage.deserialize(new Uint8Array(Buffer.from(content, 'base64'))); return 'prekey'; } catch { return 'ciphertext'; } };
+const guidOf = (frame) => JSON.parse(frame).guid;
+
+test('MSGR-14.23 AC1/AC2 every item of every typing batch is tagged `typing` (409 batch, its corrected re-send, PreKey and Signal bytes); texts and receipts never are', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const a1 = f.device(alice, 1), a2 = f.device(alice, 2);
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true });
+    await f.settled('started sent');
+    const first = f.puts(alice);
+    assert.deepEqual(first.map((p) => [p.status, p.body.messages.map((m) => [m.destinationDeviceId, m.type])]),
+      [[409, [[1, 'typing']]], [200, [[1, 'typing'], [2, 'typing']]]], 'pre-fix red anchor: the typing batch was tagged prekey');
+    assert.ok(first.flatMap((p) => p.body.messages).every((m) => formOf(m.content) === 'prekey'), 'a first send: PreKeySignalMessage bytes, still tagged typing');
+    // Alice's device opens it, then replies with a text: the session is confirmed, so the next seal to her is a SignalMessage.
+    assert.deepEqual((await f.reads(a1)).map((d) => [d.type, JSON.parse(d.text).kind]), [['typing', 'typing']]);
+    await f.reads(a2);
+    await f.deliver([await f.frame(a1, textDoc(f.h.clock.now, 'a reply'))]);
+    f.advance(typingResendMs);
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true });
+    await f.settled('started again');
+    // AC2 sibling: a text right after typing, to the same peer over the same sessions.
+    assert.equal((await f.call('messages.send', { ref: await f.ref(ALICE), text: 'sent after typing' })).state, 'queued');
+    await f.settled('text sent');
+    const later = f.puts(alice).slice(first.length);
+    assert.ok(later.length > 0 && later.every((p) => p.status === 200), 'every later batch delivered');
+    // Every item Alice decrypts is tagged `typing` exactly when it carries a typing document; a receipt or a text stays wakeable.
+    const reads = [...await f.reads(a1), ...await f.reads(a2)].map((d) => [d.type, JSON.parse(d.text).kind]);
+    for (const [type, kind] of reads) assert.ok(kind === 'typing' ? type === 'typing' : type === 'prekey' || type === 'ciphertext', `a ${kind} document tagged ${type}`);
+    assert.deepEqual([...new Set(reads.map(([, kind]) => kind))].sort(), ['receipt', 'text', 'typing'], 'all three kinds were sent');
+    const signalTyping = later.flatMap((p) => p.body.messages).filter((m) => m.type === 'typing' && m.destinationDeviceId === 1 && formOf(m.content) === 'ciphertext');
+    assert.ok(signalTyping.length > 0, 'a typing batch carrying SignalMessage bytes is tagged typing too');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.23 AC3 a `typing`-tagged envelope renders the indicator in BOTH byte forms (PreKeySignalMessage, then SignalMessage)', async () => {
+  const { f, a1, T } = await withAlice();
+  try {
+    const forms = [], form = (t) => forms.push(t);
+    await f.deliver([await f.frame(a1, typingDoc('started', T), { type: 'typing', form })]);
+    assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: true, phrase: `${ALICE} is typing` }, 'pre-fix red anchor: a typing-tagged envelope was never decrypted');
+    await f.deliver([await f.frame(a1, typingDoc('stopped', T + 1), { type: 'typing', form })]);
+    assert.equal((await status(f, ALICE)).active, false, 'a typing-tagged stopped clears it');
+    // Confirm Alice's session: this computer sends her a text she opens, so her next seal is a SignalMessage.
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'confirm the session' }); await f.settled('text sent');
+    await f.reads(a1);
+    await f.deliver([await f.frame(a1, typingDoc('started', f.h.clock.now), { type: 'typing', form })]);
+    assert.deepEqual(forms, ['prekey', 'prekey', 'ciphertext'], 'both byte forms were delivered under the typing tag');
+    assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: true, phrase: `${ALICE} is typing` }, 'the SignalMessage form renders it');
+    assert.equal(f.typing.stats().shown, 2);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.23 AC3 a text document under the `typing` tag is refused unsupported: no history row, no indicator (the no-wake tag carries only typing)', async () => {
+  const { f, a1, T } = await withAlice();
+  try {
+    const before = f.messages.refusals().unsupported;
+    await f.deliver([await f.frame(a1, textDoc(T, 'silent text'), { type: 'typing' })]);
+    assert.equal(f.messages.refusals().unsupported - before, 1, 'pre-fix red anchor: the typing-tagged envelope was never handled');
+    assert.equal(f.decrypts.length, 1, 'decrypted once (the kind is inside the ciphertext)');
+    assert.ok(!(await f.transcript(ALICE)).some((r) => r.text === 'silent text'), 'nothing recorded');
+    assert.equal(f.typing.stats().shown, 0);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.23 AC3 a `typing`-tagged envelope between two texts: shown, the replay cursor passes it, each text recorded once across a relaunch', async () => {
+  const { f, a1, T } = await withAlice();
+  let g = null;
+  try {
+    const frames = [await f.frame(a1, textDoc(T, 'before typing')), await f.frame(a1, typingDoc('started', T + 1), { type: 'typing' }),
+      await f.frame(a1, textDoc(T + 2, 'after typing'))];
+    await f.deliver(frames);
+    assert.equal(f.typing.stats().shown, 1, 'pre-fix red anchor: the typing-tagged envelope was skipped');
+    const progress = readMessagesProgress(f.h.store());
+    assert.equal(progress.cursor, guidOf(frames[2]), 'the cursor passed the typing envelope');
+    assert.ok(progress.processed.includes(guidOf(frames[1])), 'the typing envelope was handled');
+    g = await f.relaunch();
+    const texts = (await g.transcript(ALICE)).map((r) => r.text).filter((t) => t.endsWith(' typing')).sort();
+    assert.deepEqual(texts, ['after typing', 'before typing'], 'each text once after the relaunch replay');
+    assert.equal(g.typing.stats().shown, 0, 'nothing replayed after the cursor');
+  } finally { if (g) await g.cleanup(); else await f.cleanup(); }
 });

@@ -45,7 +45,7 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     Named gaps: no sentSync (the published MSGR-7.3-IOS inventory has no group destination), and this account's other
  *     devices get no hand-off of this device's sender key (no own-device kind carries one), so the phone receives the copy
  *     the server requires but cannot open it; sender-key rotation on a member's removal is the group-management ticket's.
- *   - receive: every pushed envelope of type prekey / ciphertext the delivery session persisted (the encrypted inbox is
+ *   - receive: every pushed envelope of type prekey / ciphertext (or typing: MSGR-14.23-DESKTOP) the delivery session persisted (the encrypted inbox is
  *     the durable source; own replay cursor + bounded guid window, as sync.ts) is authorized BEFORE decryption: never from
  *     this account's own aci (own devices use `sync`, sync.ts), never from a blocked peer, and only from a peer this
  *     computer knows (a direct conversation, a pending request's peer, or an active member of a synced, unblocked group: the
@@ -62,10 +62,11 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
  *     draftSyncIdleMs (injected timer), at once on a switch to another chat or a clear, stamped past the stored version.
  *   - typing (MSGR-14.3-DESKTOP; when and whether to signal is typing.ts's): typing() seals one content-schema.md typing
- *     document to a listed, unblocked DIRECT chat's peer devices as ONE batch sealed exactly as a text (accepted rows only, so
+ *     document to a listed, unblocked DIRECT chat's peer devices as ONE batch sealed as a text, every item (re-sends too) tagged
+ *     envelope type `typing`, never prekey/ciphertext, so the relay never wakes the peer for it (MSGR-14.23-DESKTOP) (accepted rows only, so
  *     never to a message request), but EPHEMERAL: it leaves only through the delivery session's sendNow (never the persisted
  *     outbox, never `sends`/`outbound`; sealed on the lane, its round trip awaited only after the lane is released), a 409/410 corrects the device set with the same bounded immediate re-send, and a
- *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. A received typing document, authorized before decryption like a text, goes to the `typing` port with its chat;
+ *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. A received typing document (a typing-tagged envelope of either byte form, or an older peer's prekey/ciphertext one; a typing tag on any other document is `unsupported`), authorized before decryption like a text, goes to the `typing` port with its chat;
  *     a received text from that sender ends it (`stopped`). Named gap: no group typing is sent (none is published for groups).
  *   - receipts (MSGR-14.2-DESKTOP): a decrypted `receipt` from an authorized 1:1 sender goes to receipts.ts applyPeer (in a
  *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
@@ -173,6 +174,8 @@ export interface Messages {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** A peer envelope this module decrypts: prekey / ciphertext, or (MSGR-14.23-DESKTOP) `typing`, whose bytes are either form. */
+const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing';
 const device = (d: unknown): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= maxDeviceId;
 const deviceList = (v: unknown): v is number[] => Array.isArray(v) && v.length <= maxBatchMessages && v.every(device);
 const perPeer = (v: unknown): v is Record<string, number[]> => isObject(v) && Object.keys(v).length <= maxPeers && Object.values(v).every(deviceList);
@@ -254,7 +257,8 @@ export function createMessages(ports: MessagePorts): Messages {
     for (const d of devices) {
       const sealed = await peers.seal(aci, d, doc);
       if (!sealed) return none('session-failed');
-      messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: sealed.type, content: sealed.content });
+      // MSGR-14.23-DESKTOP: a typing item is tagged `typing` whatever its bytes are (the relay wakes on prekey/ciphertext only).
+      messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: transient.has(item) ? 'typing' : sealed.type, content: sealed.content });
     }
     doc.fill(0);
     return { devices, messages, sends: before.sends };
@@ -555,7 +559,7 @@ export function createMessages(ports: MessagePorts): Messages {
   }
   async function process(e: DeliveredEnvelope): Promise<void> {
     const r = ready();
-    if (!r || (e.type !== 'prekey' && e.type !== 'ciphertext')) { gap = true; return; }
+    if (!r || !peerEnvelope(e)) { gap = true; return; }
     let progress: Progress;
     try { progress = readMessagesProgress(r.store); } catch { counts.unavailable++; gap = true; return; }
     if (progress.processed.includes(e.guid)) { if (!gap) handled = e.guid; return; }
@@ -570,7 +574,9 @@ export function createMessages(ports: MessagePorts): Messages {
     if (opened.ok) {
       const doc = decodePeerDocument(opened.plaintext);
       opened.plaintext.fill(0);
-      try {
+      // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it).
+      if (e.type === 'typing' && doc?.kind !== 'typing') refusal = doc === null ? 'malformed' : 'unsupported';
+      else try {
         if (doc?.kind === 'text' && verdict.conversation !== null) {
           await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer);
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
@@ -750,12 +756,12 @@ export function createMessages(ports: MessagePorts): Messages {
       if (!r) return;
       const progress = readMessagesProgress(r.store), all = ports.received(), cursor = progress.cursor;
       gap = false; handled = cursor;
-      for (const e of all.slice(cursor ? all.findIndex((x) => x.guid === cursor) + 1 : 0)) if (e.type === 'prekey' || e.type === 'ciphertext') await process(e);
+      for (const e of all.slice(cursor ? all.findIndex((x) => x.guid === cursor) + 1 : 0)) if (peerEnvelope(e)) await process(e);
       if (handled !== null && handled !== cursor) { const latest = readMessagesProgress(r.store); if (latest.cursor !== handled) await save(r, { ...latest, cursor: handled }); }
       await flushDeliveries();
     }).catch(() => undefined),
     received: (e: DeliveredEnvelope) => {
-      if (e.type === 'prekey' || e.type === 'ciphertext') void lane(async () => { try { await process(e); } finally { await flushDeliveries(); } }).catch(() => undefined);
+      if (peerEnvelope(e)) void lane(async () => { try { await process(e); } finally { await flushDeliveries(); } }).catch(() => undefined);
     },
     answered: (entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer) => {
       if (typeof entry?.id === 'string' && entry.id.startsWith(messageIdPrefix)) void lane(() => correct(entry, answer)).catch(() => undefined);

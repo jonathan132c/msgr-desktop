@@ -1,0 +1,55 @@
+# Blackboard contract record for MSGR-14.23-DESKTOP (proposed copy; the lane gates and publishes it to the MSGR board).
+#
+# Cross-repo hand-off. This ticket changes one wire fact of the MSGR-12.12-DESKTOP delivery wire (PUT /v1/messages/:aci,
+# and the pushed-envelope frame it receives): every item of a typing-indicator batch is submitted with envelope `type`
+# `typing` (src/main/messages.ts: the item is `transient`, so its first send and its 409/410 re-send are both tagged),
+# never `prekey` / `ciphertext`. Texts, receipts, edits, attachments and own-device sync keep the CiphertextMessage type
+# (`prekey` / `ciphertext`). The tag is the ONLY thing the relay can see about the item: its `content` is libsignal
+# ciphertext (a PreKeySignalMessage or a SignalMessage), so a `typing` item may carry either byte form.
+#
+# What this ticket does NOT establish: the relay's wake decision. The obligation "an item tagged `typing` gets no alert
+# wake / push" belongs to the relay (msgr-server wakeKindOf in src/messages/notifier.ts, WAKEABLE_TYPE_CODES in
+# src/push/wake.ts; MSGR-5.16-SERVER, msgr-server PR #49). That ticket has published no contract record, so this one
+# cannot name it under dependsOn (preflight refuses a dependsOn no ticket has published). It is handed over here instead:
+# the relay is the expected consumer of msgr-typing-envelope-tag-v1 and declares its own dependsOn on it. Until a relay
+# record or a receipt drives that wake decision, "a backgrounded or closed recipient receives no alert push" (AC1, second
+# half) is a deferred cross-repo observation, not proven in this repository.
+#   Expected consumer (declares its own dependsOn): MSGR-5.16-SERVER (msgr-server), the push-wake decision.
+#   Receiving peers: an updated desktop accepts a `typing`-tagged envelope in either byte form (src/main/messages.ts
+#   peerEnvelope + receive); an older peer records it as unsupported and shows no indicator (no message is lost).
+#
+# What the `mock` checker proves: field names and wire name/nullable/optional/enum facts only. The tag on every item
+# (the 409 batch and its re-send, PreKey and Signal bytes), texts and receipts staying prekey/ciphertext, and both
+# receive forms are proven by the production-path tests in test/typing.test.mjs (MSGR-14.23 AC1/AC2, AC3).
+key: MSGR-14.23-DESKTOP
+
+exposes:
+- name: msgr-typing-envelope-tag-v1
+  type: mock
+  spec:
+    fields:
+    - type
+    - destinationDeviceId
+    - destinationRegistrationId
+    - content
+    wire:
+      type:
+        name: type
+        nullable: false
+        optional: false
+        enum:
+        - typing
+      destinationDeviceId:
+        name: destinationDeviceId
+        nullable: false
+        optional: false
+      destinationRegistrationId:
+        name: destinationRegistrationId
+        nullable: false
+        optional: false
+      content:
+        name: content
+        nullable: false
+        optional: false
+
+dependsOn: []
