@@ -11,11 +11,11 @@ import type { Namespace } from './device-store.js';
  *   - search-manifest            msgr-search-manifest/1: the indexed conversations in index order {id, segments}; a
  *                                conversation's number is its position (append-only);
  *   - search-history-<n>-<s>     msgr-message-history/1: segment s of conversation n, at most segmentSize slots, each a
- *                                message {id, at, outgoing, text, expiresAt[, quote][, viewOnce]} or a tombstone {id} (deleted
- *                                or pruned, so a re-delivered id is never stored again); MSGR-14.4-DESKTOP `quote` is the
- *                                quoted message's id only (never its text), resolved against the live history at read time,
- *                                and `viewOnce` (true only) marks a view-once message, which is never quotable and never
- *                                resolves through a quote;
+ *                                message {id, at, outgoing, text, expiresAt[, quote][, viewOnce][, editedAt]} or a tombstone
+ *                                {id} (deleted or pruned, so a re-delivered id is never stored again); MSGR-14.4-DESKTOP
+ *                                `quote` is the quoted message's id only (never its text), resolved against the live history
+ *                                at read time, and `viewOnce` (true only) marks a view-once message, which is never quotable
+ *                                and never resolves through a quote; MSGR-14.6-DESKTOP `editedAt` is the last edit's timestamp;
  *   - search-index-<shard>       msgr-search-index/1: the inverted index, [token, locators] pairs; a token's shard is a
  *                                hash of its first two code points, so every token sharing a prefix sits in ONE shard and a
  *                                prefix query reads one shard per term. A locator is `<at, 11-digit base36>.<n>.<s>.<slot>`.
@@ -25,7 +25,9 @@ import type { Namespace } from './device-store.js';
  * Writers (all serialized): recordMessageHistory() is the typed production writer of history + index (fed by the
  * account-state reducers, MSGR-12.11-DESKTOP, and by messages.ts, MSGR-14.1-DESKTOP: every text sent or received
  * here, under <author aci>:<timestamp>), deleteMessage() (explicit delete: tombstone + postings
- * removed) and pruneExpired() (disappearing-message timer: tombstones every message whose expiresAt has passed). Timer
+ * removed), editMessage() (MSGR-14.6-DESKTOP: a live message's text replaced IN PLACE, the same slot, id and ref, its old
+ * text's postings dropped and the new text's added, `editedAt` recorded; a newer edit wins, an older or equal one is a no-op)
+ * and pruneExpired() (disappearing-message timer: tombstones every message whose expiresAt has passed). Timer
  * expiry needs no write to take effect: a message whose expiresAt is not after now() is excluded from every query and
  * transcript at once; pruneExpired() then removes its text and postings. Write order is segments, then index, then the
  * manifest, and every read happens before the first write. Records are validated on every read and fail closed: an
@@ -62,7 +64,7 @@ export type SearchHit = Readonly<{ chatRef: string; messageRef: string; at: numb
  */
 export type TranscriptQuote = Readonly<{ id: string; messageRef: string | null; text: string }>;
 /** `id` (MSGR-14.2-DESKTOP) is the message id <author aci>:<timestamp> receipts key on: MAIN PROCESS ONLY, no boundary returns it. */
-export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: number; text: string; outgoing: boolean; quote: TranscriptQuote | null;
+export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: number; text: string; outgoing: boolean; edited: boolean; quote: TranscriptQuote | null;
   /** MSGR-14.4-DESKTOP: false for a view-once message (never quotable). */
   quotable: boolean }>;
 /** `focus` is the index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
@@ -85,6 +87,12 @@ export interface MessageSearch {
   quotable(chatRef: string, messageRef: string): TranscriptMessage | null;
   /** The typed production writer of message history and its index; resolves to how many messages were new. */
   recordMessageHistory(messages: readonly MessageInput[]): Promise<number>;
+  /**
+   * MSGR-14.6-DESKTOP: replaces the text of the live, unexpired message `messageId` of `conversationId` in place (same slot,
+   * id and ref; its postings rewritten) when its direction is `outgoing` and `editedAt` is newer than its last edit (equal:
+   * the text sorting later by UTF-8 bytes wins, as the account-state edit order does). True when the text changed.
+   */
+  editMessage(conversationId: string, messageId: string, text: string, editedAt: number, outgoing: boolean): Promise<boolean>;
   /** Explicit delete: true when a live message was removed (its text and postings). */
   deleteMessage(conversationId: string, messageId: string): Promise<boolean>;
   /** Removes every message whose disappearing timer has passed; resolves to how many. */
@@ -93,7 +101,7 @@ export interface MessageSearch {
   settled(): Promise<void>;
 }
 
-type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true };
+type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; editedAt?: number };
 type Tombstone = { id: string };
 type Slot = Stored | Tombstone;
 type Segment = { format: string; conversationId: string; messages: Slot[] };
@@ -108,10 +116,13 @@ const refused = () => new Error('search state refused');
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const isLive = (m: Slot): m is Stored => 'text' in m;
 // MSGR-14.4-DESKTOP: a message may carry `quote` (the quoted id) and then `viewOnce` (true only), in that order, after the
-// five base keys; every other shape stays refused.
-const storedShapes = [[], ['quote'], ['viewOnce'], ['quote', 'viewOnce']].map((tail) => ['id', 'at', 'outgoing', 'text', 'expiresAt', ...tail]);
+// five base keys; MSGR-14.6-DESKTOP: an edited message carries a trailing editedAt (the edit's own timestamp), after those.
+// Every earlier record stays readable; every other shape stays refused.
+const storedShapes = [[], ['quote'], ['viewOnce'], ['quote', 'viewOnce']].flatMap((tail) => [tail, [...tail, 'editedAt']])
+  .map((tail) => ['id', 'at', 'outgoing', 'text', 'expiresAt', ...tail]);
 const validStored = (v: unknown): v is Stored => isObject(v) && storedShapes.some((shape) => keysAre(v, shape))
-  && (v.quote === undefined || ident(v.quote)) && (v.viewOnce === undefined || v.viewOnce === true) && ident(v.id) && time(v.at)
+  && (v.quote === undefined || ident(v.quote)) && (v.viewOnce === undefined || v.viewOnce === true) && (v.editedAt === undefined || time(v.editedAt))
+  && ident(v.id) && time(v.at)
   && typeof v.outgoing === 'boolean' && typeof v.text === 'string' && v.text.length <= maxTextLength && (v.expiresAt === null || time(v.expiresAt));
 const validSlot = (v: unknown): v is Slot => validStored(v) || (isObject(v) && keysAre(v, ['id']) && ident(v.id));
 const locatorList = /^[0-9a-z]{11}\.\d{1,5}\.\d{1,4}\.\d{1,3}(?: [0-9a-z]{11}\.\d{1,5}\.\d{1,4}\.\d{1,3})*$/;
@@ -204,7 +215,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   let located: { store: SearchStore; generation: number; ref: string; n: number; c: Conversation } | null = null;
   let framed: { revision: number; focusRef: string | null; result: Transcript } | null = null;
   const same = (a: readonly Stored[], b: readonly Stored[]) => a.length === b.length
-    && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing; });
+    && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing && m.editedAt === o.editedAt; });
   const readable = () => (ports.linked() ? ports.store() : null);
   const writable = () => { const store = ports.store(); if (!store) throw new Error('device store closed'); return store; };
   /** Reads every shard a postings change touches, applies it, and returns the records to write (nothing written yet). */
@@ -287,7 +298,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       quote = Object.freeze(original && original.viewOnce !== true ? { id: m.quote, messageRef: d.refs[i as number] as string, text: original.text }
         : { id: m.quote, messageRef: null, text: '' });
     }
-    return Object.freeze({ messageRef: ref, id: m.id, at: m.at, text: m.text, outgoing: m.outgoing, quote, quotable: m.viewOnce !== true });
+    return Object.freeze({ messageRef: ref, id: m.id, at: m.at, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote, quotable: m.viewOnce !== true });
   };
 
   return Object.freeze({
@@ -396,6 +407,31 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       if (added === 0) return 0;
       await writeAll(store, segments, reindex(store, changes), manifest);
       return added;
+    }),
+    editMessage: (conversationId: string, id: string, text: string, editedAt: number, outgoing: boolean) => serial(async () => {
+      if (!ident(conversationId) || !ident(id) || typeof text !== 'string' || text.trim() === '' || text.length > maxTextLength || !time(editedAt)
+        || typeof outgoing !== 'boolean') throw new Error('edit refused');
+      const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], now = ports.now();
+      if (!c) return false;
+      // Newest segment first: every edit path is bounded to a target under 24 h old, so it is almost always in the last one or two.
+      for (let s = c.segments - 1; s >= 0; s--) {
+        const segment = readSegment(store, n, s, c.id), slot = segment.messages.findIndex((m) => m.id === id), m = segment.messages[slot];
+        if (m === undefined) continue;
+        // A tombstoned, expired, other-direction or not-newer target changes nothing (a replayed or older edit converges).
+        if (!isLive(m) || expired(m, now) || m.outgoing !== outgoing || m.text === text) return false;
+        if (m.editedAt !== undefined && !(editedAt > m.editedAt
+          || (editedAt === m.editedAt && Buffer.compare(Buffer.from(text, 'utf8'), Buffer.from(m.text, 'utf8')) > 0))) return false;
+        const changes = new Map<number, Map<string, { add: string[]; drop: Set<string> }>>(), loc = locator(m.at, n, s, slot);
+        for (const token of tokenize(m.text)) change(changes, token).drop.add(loc);
+        for (const token of tokenize(text)) change(changes, token).add.push(loc);
+        // MSGR-14.4-DESKTOP: an edit keeps the message's quote reference and view-once mark (key order: quote, viewOnce, editedAt).
+        segment.messages[slot] = { id: m.id, at: m.at, outgoing: m.outgoing, text, expiresAt: m.expiresAt, ...(m.quote !== undefined ? { quote: m.quote } : {}),
+          ...(m.viewOnce === true ? { viewOnce: true as const } : {}), editedAt };
+        // The segment lands before the index: a query re-verifies the slot's text, so a failed index write never surfaces the old text.
+        await writeAll(store, new Map([[historyRecordId(n, s), segment]]), reindex(store, changes), null);
+        return true;
+      }
+      return false;
     }),
     deleteMessage: (conversationId: string, id: string) => serial(async () => {
       if (!ident(conversationId) || !ident(id)) throw new Error('delete refused');

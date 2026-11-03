@@ -82,6 +82,16 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * opaque staging and row refs, the main-process OS picker (no path crosses), the explicit Save through the main-process save
  * dialog (plaintext written only to the chosen path) and a failed download's re-fetch by opaque message ref; messages.list
  * rows gain kind / fileLabel / sizeLabel / attachmentState. None carries a path, URL, attachment id, aci or key.
+ * attachments.thumbnail (MSGR-14.20-DESKTOP, attachments-boundary.ts): an image message's thumbnail by its opaque message
+ * ref, as a state, a size and raw RGBA bytes (standard base64) derived in the isolated media worker from the SANITIZED image
+ * only; the window media protection (media-protection.ts) is consulted first, so while the window is hidden, the screen
+ * locked or the computer unlinked the answer is `protected` with no pixels. Raw pixels, never a URL: the renderer paints
+ * them with putImageData, so the CSP stays default-src 'none' with no img-src. No path, URL, id, key or metadata crosses.
+ * attachments.image (MSGR-14.11-DESKTOP, attachments-boundary.ts): the image viewer's picture of a live image message by the
+ * same opaque message ref and in the same shape (state, size, raw RGBA as standard base64), decoded on demand in the isolated
+ * media worker from the SANITIZED image and bounded to a long edge of viewEdge (1600 px); the same window media protection,
+ * unchanged, is consulted before and after the decode (`protected`, no pixels). Nothing is stored and no URL, path, id, key or
+ * metadata crosses; download and decrypt failures stay the distinct `transport` / `decrypt` states.
  * messages.openUrl (MSGR-14.15-DESKTOP) is served by links-boundary.ts: a user-activated message link, named only by the
  * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
  * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
@@ -102,11 +112,18 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * quoteText (the live original's text) and quoteRef (the original's opaque message ref, for the existing messages.open
  * focus), all resolved at read time, plus author (the row's SENDER display name by the same attribution rule, for the
  * composer's quote chip) and quotable (false for a view-once message); never an aci, message id or key.
+ * messages.edit (MSGR-14.6-DESKTOP, messages-boundary.ts): replaces the text of one of THIS account's messages, named only by
+ * the chat list's opaque row ref and the transcript's opaque message ref (+ the new text); the main process re-derives the
+ * target from the encrypted history (own, live, under 24 h on its own clock) and refuses the whole call on any doubt (an
+ * unknown ref or another sender's message); a too-old one is the state `expired`. The edit leaves only as libsignal
+ * ciphertext (the content-schema `edit` document to the peer, the published sentSync edit to this account's other devices).
+ * messages.list rows also carry `editable` (own, under 24 h now) and `edited`. No aci, conversation id, message id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
 const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) as FieldSpec;
 const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec;
+const imagePixels = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -149,7 +166,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' }) as FieldSpec }),
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean',
-      state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string',
+      state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean',
       quoteState: 'string', quoteAuthor: 'string', quoteText: 'string', quoteRef: 'string', author: 'string', quotable: 'boolean' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
@@ -186,6 +203,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
   'attachments.retry': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', state: 'string' }) as FieldSpec }),
+  'attachments.thumbnail': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
+  'attachments.image': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
   'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
   'messages.read': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: folderDone }),
@@ -193,12 +212,15 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', signalled: 'boolean' }) as FieldSpec }),
   'typing.status': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', active: 'boolean', phrase: 'string' }) as FieldSpec }),
+  'messages.edit': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string', text: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', edited: 'boolean', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
 type LinkView = { schemaVersion: number; state: string; reason: string; qr: string };
 type FolderDone = { schemaVersion: number; done: boolean };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
+type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
@@ -228,7 +250,7 @@ export interface CapabilityContract {
   'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number;
     revision: string } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
-    outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string;
+    outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string; editable: boolean; edited: boolean;
     quoteState: string; quoteAuthor: string; quoteText: string; quoteRef: string; author: string; quotable: boolean } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
   'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
@@ -253,10 +275,13 @@ export interface CapabilityContract {
   'attachments.pick': { request: { chatRef: string; caption: string }; response: AttachmentSent };
   'attachments.save': { request: { messageRef: string }; response: { schemaVersion: number; saved: boolean } };
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
+  'attachments.thumbnail': { request: { messageRef: string }; response: ImagePixels };
+  'attachments.image': { request: { messageRef: string }; response: ImagePixels };
   'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
   'messages.read': { request: { chatRef: string }; response: FolderDone };
   'typing.set': { request: { ref: string; active: boolean }; response: { schemaVersion: number; signalled: boolean } };
   'typing.status': { request: { ref: string }; response: { schemaVersion: number; active: boolean; phrase: string } };
+  'messages.edit': { request: { ref: string; messageRef: string; text: string }; response: { schemaVersion: number; edited: boolean; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

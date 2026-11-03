@@ -34,6 +34,10 @@
 //     available one opens the original by the same navigation as a search result; every quotable row carries the Reply
 //     action (button.msg-reply, data-action reply) that quote.js handles (a view-once row, quotable false, gets none and
 //     data-quotable="false"), and data-author, its sender's name as messages.list attributes it (the quote chip's author).
+//   - MSGR-14.6-DESKTOP: an edited message's meta line says "Edited"; an own text message still editable carries
+//     data-editable and a trailing button.msg-actions (aria-haspopup=menu, "Message actions") for compose.js's Edit; the
+//     bubble's own content semantics are untouched. An edit keeps the message ref, so the re-derive
+//     rewrites the kept bubble's text in place (never a second node).
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
@@ -72,7 +76,9 @@
   const refreshMs = 1000;
   // MSGR-14.10-DESKTOP: an attachment message's bubble also carries its file block (no reference artboard: the chat-row
   // name/preview vocabulary inside the bubble) with the file label, size, state and the explicit Save / Try again buttons
-  // compose.js handles; nothing is downloaded, decoded or shown from here (the file stays in the main process's store).
+  // compose.js handles; nothing is downloaded or decoded here (the file stays in the main process's store). MSGR-14.20-DESKTOP:
+  // a ready/sent image's block also shows its THUMBNAIL (see paintThumbs below), pixels the main process derived from the
+  // sanitized image in its isolated worker.
   const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment" });
   const paintFile = (box, m) => {
     const state = str(m.attachmentState), [name, size, said, save, retry] = box.children;
@@ -132,9 +138,26 @@
   // MSGR-14.2-DESKTOP: an outgoing row's receipt state (messages.list `state`) as data-state on every own bubble, and, as the
   // design of record draws it ("13:44 · Delivered" in the own bubble's meta line), the state named after the time on the
   // NEWEST own bubble only. 'sent' (or anything unknown) adds nothing.
+  // MSGR-14.6-DESKTOP: an edited message says so after its time ("13:44 · Edited", the same meta line; iOS's word), before
+  // the newest own bubble's receipt state.
   const stateNames = Object.freeze({ delivered: 'Delivered', read: 'Read' });
   const ownState = (m) => (m.outgoing === true && Object.hasOwn(stateNames, str(m.state)) ? str(m.state) : m.outgoing === true ? 'sent' : '');
-  const metaText = (m, newest) => (newest && ownState(m) !== 'sent' && ownState(m) !== '' ? `${str(m.timeLabel)} · ${stateNames[ownState(m)]}` : str(m.timeLabel));
+  const metaText = (m, newest) => [str(m.timeLabel), m.edited === true ? 'Edited' : '', newest && ownState(m) !== 'sent' && ownState(m) !== '' ? stateNames[ownState(m)] : '']
+    .filter((s) => s !== '').join(' · ');
+  // MSGR-14.6-DESKTOP: an own text message the main process says is still editable (under 24 h) carries data-editable and a
+  // trailing button.msg-actions, the menu trigger (compose.js opens the menu from it and asks for the edit; the main process
+  // re-checks everything then). The bubble itself stays plain content (its text, links and meta line are read as they are,
+  // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta.
+  const actionsOf = (node) => Array.from(node.children).find((c) => c.className === 'msg-actions') ?? null;
+  const markEditable = (node, m) => {
+    const on = m.outgoing === true && m.editable === true && m.kind !== 'attachment', button = actionsOf(node);
+    if (!on) { delete node.dataset.editable; if (button !== null) button.remove(); return; }
+    node.dataset.editable = 'true';
+    if (button !== null) return;
+    const b = el('button', 'msg-actions'); b.type = 'button'; b.tabIndex = 0;
+    b.setAttribute('aria-label', 'Message actions'); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+    node.appendChild(b);
+  };
   const newestOwn = (answers) => { for (let i = answers.length - 1; i >= 0; i--) if (answers[i]?.outgoing === true) return i; return -1; };
   // MSGR-14.4-DESKTOP quoted replies: a quoting row's bubble carries the quote block (after its other parts; workspace.css
   // orders it first) with the QUOTED author and the live original's text as the main process resolved them, or the
@@ -167,9 +190,74 @@
     }
     // A view-once message (quotable false) gets no Reply action and is marked so quote.js never picks it.
     if (m.quotable !== false) node.append(replyAction()); else node.dataset.quotable = 'false';
+    // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply action).
+    if (m.outgoing === true) markEditable(node, m);
     node.dataset.messageRef = str(m.messageRef); node.dataset.quote = str(m.quoteState); node.dataset.author = str(m.author);
     if (m.kind === 'attachment') node.dataset.kind = 'attachment';
     return node;
+  };
+  // MSGR-14.20-DESKTOP inline thumbnails, under the main process's window media protection (media-protection.ts, the ONE
+  // owner of hidden / locked / unlinked). attachments.thumbnail answers raw RGBA (never a URL, so the CSP keeps default-src
+  // 'none' and img-src unset) and is painted with putImageData into a canvas.msg-thumb in the file block; the main process
+  // answers `protected` (no pixels) while the window is hidden, the screen locked or the computer unlinked. Here every painted
+  // canvas is CLEARED (bitmap zeroed, then removed) the moment the page is hidden (visibilitychange), and at once when any
+  // answer says protected: the once-a-second tick asks the protection-only form (messageRef '') while a thumbnail shows or
+  // protection holds, and repaints once it lifts. Nothing is painted while document.hidden. Signal: #transcript data-thumbs,
+  // once per paint / clear pass that changed what shows.
+  const thumbs = new Set();
+  let protectedNow = false, thumbPasses = 0, painting = false;
+  const thumbEdge = 160;
+  const fileBox = (n) => (n.dataset.kind === 'attachment' ? (n.className === 'msg-own' ? n : n.children[0])?.children[2] ?? null : null);
+  const signalThumbs = () => { transcript.dataset.thumbs = String(++thumbPasses); };
+  const clearThumbs = () => {
+    if (thumbs.size === 0) return;
+    for (const c of Array.from(thumbs)) {
+      const box = c.parentNode;
+      c.getContext('2d')?.clearRect(0, 0, c.width, c.height); c.width = 0; c.height = 0; c.remove(); thumbs.delete(c);
+      if (box && box.dataset) box.dataset.thumb = '';
+    }
+    signalThumbs();
+  };
+  const protect = () => { protectedNow = true; clearThumbs(); };
+  const draw = (box, t) => {
+    const w = clamp(t.width, thumbEdge), h = clamp(t.height, thumbEdge), b64 = str(t.rgba);
+    let bytes = null;
+    try { const bin = atob(b64); bytes = new Uint8ClampedArray(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch { bytes = null; }
+    if (w < 1 || h < 1 || bytes === null || bytes.length !== w * h * 4) return false;
+    // MSGR-14.11-DESKTOP: the thumbnail opens the image viewer (viewer.js), so it is a focusable, labelled button.
+    const c = document.createElement('canvas'); c.className = 'msg-thumb'; c.width = w; c.height = h; c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Open image');
+    const ctx = c.getContext('2d'), img = ctx?.createImageData(w, h);
+    if (!ctx || !img) return false;
+    img.data.set(bytes); ctx.putImageData(img, 0, 0); bytes.fill(0);
+    box.appendChild(c); thumbs.add(c);
+    return true;
+  };
+  /** Asks each shown ready/sent attachment block once for its thumbnail (one at a time), unless hidden or protected. */
+  const paintThumbs = async () => {
+    if (painting || document.hidden || protectedNow) return;
+    painting = true;
+    let changed = false;
+    try {
+      for (const n of Array.from(transcript.children)) {
+        const box = fileBox(n);
+        if (!box || (box.dataset.state !== 'ready' && box.dataset.state !== 'sent') || (box.dataset.thumb ?? '') !== '') continue;
+        box.dataset.thumb = 'asking';
+        const t = await bridge.invoke('attachments.thumbnail', { messageRef: str(n.dataset.messageRef) }).catch(() => null);
+        if (t !== null && t.state === 'protected') { box.dataset.thumb = ''; protect(); return; }
+        if (document.hidden || protectedNow || n.parentNode !== transcript) { box.dataset.thumb = ''; continue; }
+        const shown = t !== null && t.state === 'ready' && draw(box, t);
+        box.dataset.thumb = shown ? 'shown' : 'none';
+        if (shown) changed = true;
+      }
+    } finally { painting = false; if (changed) signalThumbs(); }
+  };
+  /** The tick's protection check (the protection-only form), only while a thumbnail shows or protection holds; a failed
+   * answer counts as protected. */
+  const guardThumbs = async () => {
+    if (document.hidden || (thumbs.size === 0 && !protectedNow)) return;
+    const t = await bridge.invoke('attachments.thumbnail', { messageRef: '' }).catch(() => null);
+    if (t === null || t.state === 'protected') { protect(); return; }
+    if (protectedNow) { protectedNow = false; await paintThumbs(); }
   };
   /** MSGR-14.2-DESKTOP: the user sees the ACTIVE chat's newest messages (selected, visible page, an incoming one shown): its
    * unread messages are marked read in the main process. A preview column (multichat.js) never calls this, nor does a hidden page. */
@@ -193,6 +281,7 @@
       if (box.children[0].textContent !== str(m.text)) { renderText(box.children[0], str(m.text)); changed = true; }
       put(box.children[1], metaText(m, i === newest));
       if (n.className === 'msg-own' && n.dataset.state !== ownState(m)) { n.dataset.state = ownState(m); changed = true; }
+      if (n.className === 'msg-own') markEditable(n, m);
       if (m.kind === 'attachment') { const file = box.children[2], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
       // MSGR-14.4-DESKTOP: a quote whose original went away (or came back into reach) repaints in place.
       const q = Array.from(box.children).find((c) => c.className === 'msg-quote');
@@ -226,7 +315,7 @@
     if (refresh) {
       if (failed || o.found !== true) return;
       if (reconcile(answers)) { transcript.dataset.refreshed = String(++refreshes); markRead(); }
-      applied = seen; return;
+      applied = seen; void paintThumbs(); return;
     }
     delete transcript.dataset.target;
     shownRef = chatRef; live = false;
@@ -245,16 +334,21 @@
     transcript.dataset.live = String(live);
     transcript.dataset.load = String(mine);
     markRead();
+    void paintThumbs();
   };
   // The newest window of the chat shown is re-derived on this cadence (never while a load is in flight, never for a
   // navigated window around an older message, never for a chat no longer selected, never while the page is hidden).
   const due = () => busy === 0 && live && !document.hidden && shownRef !== '' && shownRef === selectedRef();
   const poll = () => {
-    setTimeout(() => { void (due() ? show(shownRef, '', true) : Promise.resolve()).then(poll, poll); }, refreshMs);
+    // MSGR-14.20-DESKTOP: then the protection check and any block still waiting for its thumbnail (both cost nothing while
+    // no image shows).
+    setTimeout(() => { void (due() ? show(shownRef, '', true) : Promise.resolve()).then(guardThumbs).then(paintThumbs).then(poll, poll); }, refreshMs);
   };
   poll();
   // Shown again (restored, unminimized, back from another space): catch up at once instead of on the next tick.
   // MSGR-14.2-DESKTOP: what arrived while hidden is read only once the page shows again.
+  // MSGR-14.20-DESKTOP: hidden clears every painted thumbnail at once (before anything else runs); shown asks again.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearThumbs(); else void guardThumbs().then(paintThumbs); });
   document.addEventListener('visibilitychange', () => { if (due()) { markRead(); void show(shownRef, '', true); } });
   /** Selects the result's chat through ui.js (its row's click), then opens the transcript at the message. */
   const open = async (r) => {

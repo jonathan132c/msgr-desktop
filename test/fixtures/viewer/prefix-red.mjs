@@ -1,0 +1,39 @@
+// TEST BUILD ONLY (MSGR-14.11-DESKTOP AC4): the retained PRE-FIX red run, recorded AFTER the suites were written but against
+// the base production code (the suites predate the fix in substance; this run is how the lane shows they go red without it): (the fix-cause rubric: the signal before the diff).
+// `node test/fixtures/viewer/prefix-red.mjs <base-commit>` exports the base tree (git archive) into ./.prefix-red inside this
+// checkout, overlays ONLY the new viewer suites and test fixtures (no production file), builds it with the base sources, runs
+// the two new suites there and writes retained/prefix-red-viewer.log (the command, the base, the host, and the node:test
+// output, absolute paths redacted), then removes ./.prefix-red. Nothing here is part of `npm run check`; the log is retained once.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { arch, platform } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
+const base = process.argv[2];
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '')) { process.stderr.write('usage: node test/fixtures/viewer/prefix-red.mjs <base-commit>\n'); process.exit(2); }
+export const suites = ['test/media-viewer-ui.test.mjs', 'test/attachments-image.test.mjs'];
+/** The test-only files overlaid on the base (the suites, the viewer images and the chats-ui fixture's `viewer` option). */
+const overlay = [...suites, 'test/fixtures/viewer/images.mjs', 'test/fixtures/viewer/write-retained.mjs', 'test/fixtures/chats/chats-ui.mjs'];
+
+await rm(work, { recursive: true, force: true });
+await mkdir(work, { recursive: true });
+try {
+  execFileSync('git', ['archive', '--format=tar', '-o', `${work}base.tar`, base], { cwd: root });
+  execFileSync('tar', ['-xf', `${work}base.tar`, '-C', work]);
+  await rm(`${work}base.tar`);
+  await symlink(`${root}node_modules`, `${work}node_modules`, 'dir');
+  for (const file of overlay) { await mkdir(new URL('.', `file://${work}${file}`), { recursive: true }); await cp(`${root}${file}`, `${work}${file}`); }
+  const build = spawnSync('npm', ['run', 'build'], { cwd: work, encoding: 'utf8' });
+  if (build.status !== 0) throw new Error(`base build failed:\n${build.stdout}${build.stderr}`);
+  const run = spawnSync(process.execPath, ['--test', ...suites], { cwd: work, encoding: 'utf8', timeout: 900_000 });
+  const redact = (s) => s.split(work).join('<base>/').split(root).join('<repo>/');
+  const header = ['# MSGR-14.11-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).',
+    `# Base: ${base} (git archive), overlaid with ONLY these test files: ${overlay.join(', ')}; built with the base sources.`,
+    `# Command: node --test ${suites.join(' ')}   (exit ${run.status}${run.signal ? `, signal ${run.signal}` : ''})`,
+    `# Host: ${platform()}-${arch()}, node ${process.version}. Absolute paths redacted. Written by test/fixtures/viewer/prefix-red.mjs.`, ''];
+  await writeFile(new URL('retained/prefix-red-viewer.log', import.meta.url), `${header.join('\n')}${redact(run.stdout)}${redact(run.stderr)}`);
+  process.stdout.write(`pre-fix run exit ${run.status}; wrote test/fixtures/viewer/retained/prefix-red-viewer.log\n`);
+} finally {
+  await rm(work, { recursive: true, force: true });
+}

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,6 +27,8 @@ import { linkBoundary } from './link-boundary.js';
 import { linksBoundary } from './links-boundary.js';
 import { linkNative } from './link-native.js';
 import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';
+import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';
+import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';
 import { nativeBoundary } from './native-boundary.js';
 import { createMessages, type Messages } from './messages.js';
 import { messagesBoundary } from './messages-boundary.js';
@@ -185,11 +187,30 @@ function composeMessages(): Messages {
 // uploaded as ciphertext to the relay-minted signed URL (POST /v1/attachments/upload-url over device auth, then a bare PUT,
 // never an Authorization header), the pointer sent 1:1 through the message path; received pointers download, digest-verified
 // before decrypt, into the encrypted store. The OS open/save dialogs run here; plaintext is written only to the Save path.
+// MSGR-14.20-DESKTOP: images are sanitized (Exif/GPS stripped) and thumbnailed ONLY in the isolated media worker: a separate
+// utilityProcess forked lazily (on the first image, after app ready) from dist/main/media-worker.js with NOTHING of this
+// process's environment (only the mediaWorkerEnv marker: Electron inherits everything for env {}) and no store, key, path or network port; it is handed image bytes only, each request bounded, and a crashed or hung worker
+// is killed and re-forked on the next request. The main process never parses or decodes an image.
+const mediaWorkerPath = fileURLToPath(new URL('./media-worker.js', import.meta.url));
+let mediaChild: ReturnType<typeof utilityProcess.fork> | null = null;
+/** The live media worker process, null before the first image or once it exited (the probe measures its pid, env and a kill). */
+export const mediaWorkerProcess = () => mediaChild;
+function spawnMediaWorker(): MediaChannel {
+  const child = utilityProcess.fork(mediaWorkerPath, [], mediaWorkerForkOptions());
+  mediaChild = child;
+  child.on('exit', () => { if (mediaChild === child) mediaChild = null; });
+  return utilityChannel(child);
+}
+export const media = createMediaDecoder(spawnMediaWorker);
+// The ONE window media protection (MSGR-14.20-DESKTOP): no image-derived pixels while the window is hidden or minimized, the
+// screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
+// the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
+export const protection = createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' });
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     transfer: signedTransfer(), messages: () => messages, chats: () => chats, live: (ref) => liveMessage(search, chats, ref), dialogs: electronDialogs(dialog), readPicked,
-    writeChosen: writeChosenFile });
+    writeChosen: writeChosenFile, media });
 }
 let initialSync = composeSync();
 let accountSync = composeAccountSync();
@@ -291,6 +312,8 @@ function openWindow(): void {
   });
   mainWindow.webContents.on('did-fail-load', () => diagnostics.log('window.load-failed'));
   mainWindow.once('ready-to-show', () => mainWindow?.show());
+  // MSGR-14.20-DESKTOP: the window's visibility drives the media protection (hidden until it shows).
+  bindWindow(mainWindow, protection);
   mainWindow.on('closed', () => { mainWindow = null; });
   void mainWindow.loadURL(entrypoint);
 }
@@ -321,10 +344,12 @@ void app.whenReady().then(async () => {
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
-    ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments),
+    ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()) }));
 
+  // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
+  bindScreenLock(powerMonitor, protection);
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
@@ -345,4 +370,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null, pruneTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); attachments.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); attachments.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

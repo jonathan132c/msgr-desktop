@@ -1,5 +1,7 @@
 import { maxAppendBytes, type Attachments } from './attachments.js';
 import { base64Bytes } from './attachments-codec.js';
+import { viewEdge } from './media-decoder.js';
+import type { MediaProtection } from './media-protection.js';
 import type { CapabilityHandlersFor } from './security.js';
 
 /**
@@ -16,14 +18,31 @@ import type { CapabilityHandlersFor } from './security.js';
  *   - attachments.pick {chatRef, caption} -> the same answer (`cancelled` when the picker was dismissed);
  *   - attachments.save {messageRef} -> {saved}: the OS save dialog, then the decrypted file ONLY at the chosen path;
  *   - attachments.retry {messageRef} -> {found, state}: a failed download fetched again over the network.
+ *   - MSGR-14.20-DESKTOP attachments.thumbnail {messageRef} -> {state ready | none | protected, width, height, rgba}: the
+ *     window media protection (media-protection.ts, the ONE implementation) is consulted FIRST, after only the ref's shape:
+ *     while the window is hidden, the screen locked or the computer unlinked the answer is `protected` with width 0, height 0
+ *     and rgba '' (no pixel ever crosses). Otherwise a live message's stored thumbnail (decoded from the sanitized image in
+ *     the isolated worker) as its size and raw RGBA (standard base64; the renderer paints it with putImageData, so no image
+ *     URL exists and the CSP is unchanged), or `none`. messageRef '' is the protection-only form (protected | none). A ref
+ *     that is not a live message of a listed chat is refused whole. send/pick also answer image-too-large | image-unsupported
+ *     | image-malformed for an image the worker would not sanitize (never sent).
+ *   - MSGR-14.11-DESKTOP attachments.image {messageRef} -> {state ready | none | protected | transport | decrypt | failed, width,
+ *     height, rgba}: the image viewer's picture, under the SAME protection, unchanged (media-protection.ts is consulted FIRST,
+ *     after only the ref's shape, and AGAIN once the decode returned, so a window hidden, a screen locked or an unlink while
+ *     it ran still crosses no pixel). `ready` carries the viewer rendition (long edge <= viewEdge, so one answer is bounded:
+ *     at most 1600 x 1600 x 4 bytes of RGBA) decoded in the isolated worker from the sanitized image; every other state
+ *     carries width 0, height 0 and rgba ''. messageRef '' is the protection-only form (protected | none). Nothing is stored.
  * None returns or accepts a path, URL, attachment id, aci, conversation id, message id or key.
  */
 export const maxAppendChars = Math.ceil(maxAppendBytes / 3) * 4;
 const refused = () => new Error('attachment refused');
 const answer = (state: string, messageRef: string) => ({ schemaVersion: 1, sent: state === 'queued' || state === 'waiting', state, messageRef });
+const noPixels = (state: string) => ({ schemaVersion: 1, state, width: 0, height: 0, rgba: '' });
+const pixels = (rgba: Uint8Array) => Buffer.from(rgba.buffer, rgba.byteOffset, rgba.length).toString('base64');
 
-export function attachmentsBoundary(attachments: () => Attachments)
-  : CapabilityHandlersFor<'attachments.begin' | 'attachments.append' | 'attachments.send' | 'attachments.pick' | 'attachments.save' | 'attachments.retry'> {
+export function attachmentsBoundary(attachments: () => Attachments, protection: () => Pick<MediaProtection, 'revealAllowed'>)
+  : CapabilityHandlersFor<'attachments.begin' | 'attachments.append' | 'attachments.send' | 'attachments.pick' | 'attachments.save' | 'attachments.retry'
+    | 'attachments.thumbnail' | 'attachments.image'> {
   return Object.freeze({
     'attachments.begin': ({ name, type, size }: { name: string; type: string; size: number }) => {
       const r = attachments().begin({ name, type, size });
@@ -47,6 +66,24 @@ export function attachmentsBoundary(attachments: () => Attachments)
     'attachments.retry': async ({ messageRef }: { messageRef: string }) => {
       const state = await attachments().retry(messageRef);
       return { schemaVersion: 1, found: state !== null, state: state ?? '' };
+    },
+    'attachments.thumbnail': ({ messageRef }: { messageRef: string }) => {
+      if (messageRef !== '' && !/^[0-9a-f]{32}$/.test(messageRef)) throw refused();
+      if (!protection().revealAllowed()) return noPixels('protected');
+      if (messageRef === '') return noPixels('none');
+      const t = attachments().thumbnail(messageRef);
+      if (!t) return noPixels('none');
+      return { schemaVersion: 1, state: 'ready', width: t.thumb.width, height: t.thumb.height, rgba: pixels(t.thumb.rgba) };
+    },
+    'attachments.image': async ({ messageRef }: { messageRef: string }) => {
+      if (messageRef !== '' && !/^[0-9a-f]{32}$/.test(messageRef)) throw refused();
+      if (!protection().revealAllowed()) return noPixels('protected');
+      if (messageRef === '') return noPixels('none');
+      const v = await attachments().image(messageRef);
+      if (!protection().revealAllowed()) return noPixels('protected');
+      if (v.state !== 'ready' || !v.view) return noPixels(v.state === 'ready' ? 'none' : v.state);
+      if (v.view.width > viewEdge || v.view.height > viewEdge || v.view.rgba.length !== v.view.width * v.view.height * 4) throw refused();
+      return { schemaVersion: 1, state: 'ready', width: v.view.width, height: v.view.height, rgba: pixels(v.view.rgba) };
     },
   });
 }

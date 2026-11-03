@@ -4,6 +4,9 @@ import { attachmentMaxBytes, chunkPlaintextBytes, createChunkSealer, encodeAttac
   type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
 import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
+import { imageKind, kindPrefix, type MediaDecoder, type MediaResult } from './media-decoder.js';
+import { maxImageBytes, readThumb, thumbRecordId, writeThumb, type ImageRefusal, type ThumbRecord } from './attachment-thumbs.js';
+import { viewImage, type ViewImage } from './attachment-viewer.js';
 import type { AttachmentSink, Messages, SendState } from './messages.js';
 import type { DeviceAuth } from './unlink.js';
 import type { MessageSearch } from './search.js';
@@ -36,9 +39,19 @@ import type { MessageSearch } from './search.js';
  *     locally. stop() aborts every in-flight signed transfer and nothing further is fetched, so a wipe never waits on one.
  *   - save: ONLY on an explicit Save, through the main-process save dialog; the stored ciphertext is opened in memory (chunk by
  *     chunk, yielding) and written ONLY to the chosen path. Cancel writes nothing. Receiving never writes plaintext anywhere.
+ * MSGR-14.20-DESKTOP images: a file whose first bytes are a JPEG or PNG signature (media-decoder.ts imageKind, whatever its
+ * declared type) is NOT sealed as it arrives: it is buffered whole in memory (bounded by maxImageBytes, refused past it before
+ * anything is stored or requested; never a temp file), and at send handed to the isolated media worker, which returns it
+ * SANITIZED (Exif/GPS, XMP, comments, text chunks dropped), with its dimensions and a thumbnail decoded from the sanitized
+ * bytes; only then is it sealed (the original buffer zeroed). The worker refusing it is `image-malformed` / `image-unsupported`
+ * (never the original sent instead); the worker failing (exit, hang, off-shape reply) is `failed`, staged for Send like a
+ * failed upload. TIFF/WebP/HEIF/AVIF (Exif-capable, no sanitizer here) are `image-unsupported`. The thumbnail is one sealed
+ * record per message, inbox/attachment-thumb/<messageRef> (msgr-attachment-thumb/1); a received image's is derived only after
+ * its download verified AND opened (`ready`), from a sanitized copy of the plaintext (the stored file stays the peer's).
+ * The published attachment document is unchanged (width/height stay null): thumbnails are local derivations on each side.
  * Named gaps: attachments go to direct chats only (a group message carries only text, MSGR-6.3-IOS) and leave no own-device
- * copy (no published sentSync carries one); images are sent as files, not re-encoded (no isolated image decoder here yet);
- * a disappearing attachment message's stored ciphertext stays until the wipe. Nothing here logs.
+ * copy (no published sentSync carries one); images are not re-encoded (a sanitized JPEG/PNG keeps its stored pixels and
+ * orientation); a disappearing attachment message's stored ciphertext stays until the wipe. Nothing here logs.
  */
 export const attachmentNamespace = 'inbox' as const, attachmentFormat = 'msgr-attachment/1';
 export const attachmentRecordId = (messageRef: string) => `attachment/${messageRef}`;
@@ -56,16 +69,22 @@ export const maxConcurrentDownloads = 2;
  * downloads unasked at all (messages.ts `auto`), so a message request cannot multiply this budget by sending more messages.
  */
 export const maxAutoDownloadBytes = attachmentMaxBytes;
+export { maxImageBytes, thumbRecordId };
 export type BeginState = 'open' | 'too-large' | 'unavailable';
-export type AttachmentSendState = SendState | 'too-large' | 'failed' | 'incomplete' | 'cancelled';
+export type AttachmentSendState = SendState | 'too-large' | 'failed' | 'incomplete' | 'cancelled' | ImageRefusal;
 export type AttachmentState = 'sent' | 'downloading' | 'ready' | 'transport' | 'decrypt';
 export type AttachmentRow = Readonly<{ fileLabel: string; sizeLabel: string; state: AttachmentState }>;
 type StoredFile = { attachmentId: string; contentType: string; key: string; nonce: string; digest: string; size: number; fileName: string | null; stored: boolean };
 type Record_ = { format: typeof attachmentFormat; outgoing: boolean; state: AttachmentState; files: StoredFile[] };
-type Staged = { name: string; type: string; size: number; key: Buffer; nonce: Buffer; sealer: ChunkSealer; sealed: Buffer[]; ciphertext: Buffer | null;
+type Staged = { name: string; type: string; size: number; key: Buffer; nonce: Buffer; sealer: ChunkSealer | null; sealed: Buffer[]; ciphertext: Buffer | null;
   /** SHA-256 over the ciphertext, fed chunk by chunk as each is sealed (never one call over the whole file); `digest` once finished. */
   hash: Hash; digest: Buffer | null;
-  /** In flight, or a failed upload the renderer holds a retry ref for: never evicted. */ held: boolean };
+  /** In flight, or a failed upload the renderer holds a retry ref for: never evicted. */ held: boolean;
+  /**
+   * MSGR-14.20-DESKTOP: decided by the first kindPrefix bytes (held in `head` until then): `stream` seals as before, `image`
+   * buffers into `image` for the worker, `refused` discards the bytes and send() answers `refusal`.
+   */
+  mode: 'pending' | 'stream' | 'image' | 'refused'; head: Buffer[]; received: number; image: Buffer | null; refusal: ImageRefusal | null; thumb: ThumbRecord | null };
 
 export interface AttachmentPorts {
   store(): Pick<DeviceStore, 'get' | 'put' | 'putAttachment' | 'getAttachment'> | null;
@@ -89,6 +108,8 @@ export interface AttachmentPorts {
   random?(bytes: number): Buffer;
   /** The automatic per-message download budget in sealed bytes (default maxAutoDownloadBytes). */
   autoDownloadBytes?: number;
+  /** MSGR-14.20-DESKTOP: the isolated media worker (media-decoder.ts): sanitize + dimensions + thumbnail; MSGR-14.11-DESKTOP the viewer rendition. */
+  media: Pick<MediaDecoder, 'prepare' | 'view'>;
 }
 /**
  * The production `live` port: `messageRef` is the focused message of one chat the list shows now, in its live history
@@ -113,6 +134,14 @@ export interface Attachments {
   retry(messageRef: string): Promise<AttachmentState | null>;
   /** The transcript row's attachment view, or null when `messageRef` is not an attachment message. */
   row(messageRef: string): AttachmentRow | null;
+  /**
+   * MSGR-14.20-DESKTOP: the stored thumbnail of a live message of a listed chat (the `live` port), null when it has none;
+   * throws (refused) on a malformed ref or one that is not such a message. The caller (attachments-boundary.ts) consults the
+   * window media protection BEFORE asking.
+   */
+  thumbnail(messageRef: string): ThumbRecord | null;
+  /** MSGR-14.11-DESKTOP: the viewer rendition of a live message's image, derived on demand (attachment-viewer.ts); throws like thumbnail(). */
+  image(messageRef: string): Promise<ViewImage>;
   /**
    * Moves whenever the attachment state of one of `messageRefs` changed (messages.open folds in the open window's, so another
    * chat's attachment activity never re-derives this one); without refs, whenever any changed.
@@ -162,6 +191,26 @@ async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
     return total === file.size;
   } catch { return false; } finally { key.fill(0); nonce.fill(0); }
 }
+/**
+ * A stored file's whole plaintext, opened chunk by chunk, yielding between chunks (a 100 MiB Save never holds the main
+ * process for the whole file); each opened chunk is copied into ONE buffer of the declared size and zeroed at once, so the
+ * plaintext is held once, not twice. Throws (that buffer zeroed) unless it opens to exactly `file.size` bytes.
+ */
+async function openWhole(sealed: Buffer, file: StoredFile): Promise<Buffer> {
+  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64'), plain = Buffer.alloc(file.size);
+  let at = 0;
+  try {
+    for (const part of openChunks(key, nonce, sealed)) {
+      const fits = at + part.length <= plain.length;
+      if (fits) part.copy(plain, at);
+      at += part.length; part.fill(0);
+      if (!fits) throw new Error('attachment unreadable');
+      await yieldTurn();
+    }
+    if (at !== plain.length) throw new Error('attachment unreadable');
+  } catch (error) { plain.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); }
+  return plain;
+}
 
 export function createAttachments(ports: AttachmentPorts): Attachments {
   const random = ports.random ?? randomBytes, autoBudget = ports.autoDownloadBytes ?? maxAutoDownloadBytes;
@@ -169,10 +218,64 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
   const aborts = new AbortController(), waiting: Array<() => void> = [];
   let stopped = false, rev = 0, running = 0;
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
-  const drop = (ref: string) => { const s = staged.get(ref); if (!s) return; staged.delete(ref); s.key.fill(0); s.nonce.fill(0); };
-  const write = async (store: Pick<DeviceStore, 'put'>, messageRef: string, record: Record_) => {
-    await store.put(attachmentNamespace, attachmentRecordId(messageRef), record); rev++; revs.set(messageRef, (revs.get(messageRef) ?? 0) + 1);
+  const drop = (ref: string) => {
+    const s = staged.get(ref); if (!s) return;
+    staged.delete(ref); s.key.fill(0); s.nonce.fill(0); s.image?.fill(0); s.image = null; for (const h of s.head) h.fill(0); s.head = [];
   };
+  const moved = (messageRef: string) => { rev++; revs.set(messageRef, (revs.get(messageRef) ?? 0) + 1); };
+  const write = async (store: Pick<DeviceStore, 'put'>, messageRef: string, record: Record_) => {
+    await store.put(attachmentNamespace, attachmentRecordId(messageRef), record); moved(messageRef);
+  };
+  /**
+   * MSGR-14.20-DESKTOP: a received image's thumbnail, only once its first file is stored (digest verified AND opened): its
+   * plaintext opened in memory, handed to the isolated worker, and only the thumbnail of the SANITIZED copy kept (the
+   * sanitized bytes and the plaintext are zeroed). Not a JPEG/PNG, past maxImageBytes, a worker refusal or failure: no
+   * thumbnail, and the attachment's own state is unaffected.
+   */
+  async function deriveThumb(store: Pick<DeviceStore, 'get' | 'put' | 'getAttachment'>, messageRef: string, file: StoredFile) {
+    if (!file.stored || file.size > maxImageBytes || readThumb(store, messageRef) !== null) return;
+    const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
+    if (!sealed) return;
+    const plain = await openWhole(sealed, file);
+    try {
+      const kind = imageKind(plain.subarray(0, kindPrefix));
+      if (kind !== 'jpeg' && kind !== 'png') return;
+      const r = await ports.media.prepare(plain);
+      if (!r.ok) return;
+      r.bytes.fill(0);
+      if (r.thumb && !stopped) { await writeThumb(store, messageRef, { width: r.width, height: r.height, thumb: r.thumb }); moved(messageRef); }
+    } finally { plain.fill(0); }
+  }
+  /** Decides a staged file's mode from its first bytes (the whole file when shorter than kindPrefix), then feeds what was held. */
+  const decide = (s: Staged) => {
+    const head = Buffer.concat(s.head); s.head = [];
+    const kind = imageKind(head.subarray(0, kindPrefix));
+    if (kind === 'other') { s.mode = 'refused'; s.refusal = 'image-unsupported'; }
+    else if ((kind === 'jpeg' || kind === 'png') && s.size > maxImageBytes) { s.mode = 'refused'; s.refusal = 'image-too-large'; }
+    else if (kind === 'jpeg' || kind === 'png') { s.mode = 'image'; s.image = Buffer.alloc(s.size); }
+    else { s.mode = 'stream'; s.sealer = createChunkSealer(s.key, s.nonce, s.size); }
+    try { feed(s, head, 0); } finally { head.fill(0); }
+  };
+  /** Stream: sealed as it arrives; image: copied into the one buffer; refused: discarded. `at` is where `bytes` start in the file. */
+  const feed = (s: Staged, bytes: Uint8Array, at: number) => {
+    if (s.mode === 'stream') keep(s, (s.sealer as ChunkSealer).push(bytes));
+    else if (s.mode === 'image') (s.image as Buffer).set(bytes, at);
+  };
+  /** Sanitizes a fully buffered image in the worker and seals ONLY the result; a refusal/failure state, or null once sealed. */
+  async function sealImage(ref: string, s: Staged): Promise<AttachmentSendState | null> {
+    let r: MediaResult;
+    try { r = await ports.media.prepare(s.image as Buffer); } catch { return 'failed'; }
+    if (!r.ok) { drop(ref); return r.reason === 'malformed' ? 'image-malformed' : 'image-unsupported'; }
+    if (!staged.has(ref)) return 'unavailable';
+    const plain = Buffer.from(r.bytes.buffer, r.bytes.byteOffset, r.bytes.length);
+    try {
+      const sealer = createChunkSealer(s.key, s.nonce, plain.length);
+      keep(s, [...sealer.push(plain), ...sealer.finish()]);
+    } finally { plain.fill(0); s.image?.fill(0); s.image = null; }
+    s.size = plain.length; s.type = `image/${r.format}`; s.thumb = r.thumb ? { width: r.width, height: r.height, thumb: r.thumb } : null;
+    s.digest = s.hash.digest(); s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
+    return null;
+  }
   /** The download queue: a turn is taken (at most maxConcurrentDownloads at once) and always released, in order. */
   const turn = () => new Promise<void>((resolve) => { if (running < maxConcurrentDownloads) { running++; resolve(); } else waiting.push(resolve); });
   const release = () => { const next = waiting.shift(); if (next) next(); else running--; };
@@ -207,6 +310,9 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       await store.putAttachment(storedAttachmentId(file.attachmentId), sealed);
       file.stored = true;
     }
+    if (stopped) return null;
+    // MSGR-14.20-DESKTOP: a thumbnail only for a download that verified and opened (never after transport / decrypt).
+    if (state === 'ready') { try { await deriveThumb(store, messageRef, record.files[0] as StoredFile); } catch { /* no thumbnail */ } }
     if (stopped) return null;
     await write(store, messageRef, { ...record, state });
     return state;
@@ -245,14 +351,25 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     const member = ports.chats()?.members().find((m) => m.row.ref === chatRef);
     if (!member) throw new Error('attachment refused');
     if (member.row.kind !== 'direct') { drop(ref); return Object.freeze({ state: 'unsupported' as const, messageRef: '' }); }
+    const answer = (state: AttachmentSendState) => Object.freeze({ state, messageRef: '' });
     if (!s.ciphertext) {
-      try { keep(s, s.sealer.finish()); } catch { drop(ref); return Object.freeze({ state: 'incomplete' as const, messageRef: '' }); }
-      s.digest = s.hash.digest();
-      s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
+      if (s.received !== s.size) { drop(ref); return answer('incomplete'); }
+      if (s.mode === 'pending') decide(s);
+      if (s.mode === 'refused') { const refusal = s.refusal as ImageRefusal; drop(ref); return answer(refusal); }
+      if (s.mode === 'image') {
+        const refusal = await sealImage(ref, s);
+        if (refusal !== null) return answer(refusal);
+      } else {
+        try { keep(s, (s.sealer as ChunkSealer).finish()); } catch { drop(ref); return answer('incomplete'); }
+        s.digest = s.hash.digest();
+        s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
+      }
     }
+    const thumb = s.thumb;
     const store = ports.store(), auth = ports.auth(), messages = ports.messages();
     if (!store || !auth || !messages || stopped) return Object.freeze({ state: 'unavailable' as const, messageRef: '' });
-    const ciphertext = s.ciphertext, digest = s.digest as Buffer;
+    // Sealed above (sealImage sets both for an image), so neither is null here.
+    const ciphertext = s.ciphertext as Buffer, digest = s.digest as Buffer;
     let attachmentId: string;
     // Every attempt is a fresh slot and a fresh PUT of the same ciphertext: a retry always re-issues the encrypted transport.
     try {
@@ -267,6 +384,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     const result = await messages.sendAttachment(chatRef, caption, (timestamp, timer) => encodeAttachment({ timestamp, attachments: [file], body: caption === '' ? null : caption,
       expireTimerSeconds: timer > 0 ? timer : null }), async (messageRef) => {
       await store.putAttachment(storedAttachmentId(attachmentId), ciphertext);
+      // MSGR-14.20-DESKTOP: the sender's thumbnail, decoded from the same sanitized bytes that were sealed.
+      if (thumb) { await writeThumb(store, messageRef, thumb); moved(messageRef); }
       await write(store, messageRef, { format: attachmentFormat, outgoing: true, state: 'sent', files: [stored] });
     });
     drop(ref);
@@ -286,14 +405,21 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         drop(free);
       }
       const ref = random(16).toString('hex'), key = random(keyBytes), nonce = random(nonceBytes);
-      staged.set(ref, { name: cleanName(file.name), type: cleanType(file.type), size: file.size, key, nonce, sealer: createChunkSealer(key, nonce, file.size), sealed: [], ciphertext: null,
-        hash: createHash('sha256'), digest: null, held: false });
+      staged.set(ref, { name: cleanName(file.name), type: cleanType(file.type), size: file.size, key, nonce, sealer: null, sealed: [], ciphertext: null,
+        hash: createHash('sha256'), digest: null, held: false, mode: 'pending', head: [], received: 0, image: null, refusal: null, thumb: null });
       return Object.freeze({ state: 'open' as const, ref });
     },
     append(ref: string, bytes: Uint8Array) {
       const s = isRef(ref) ? staged.get(ref) : undefined;
       if (!s || s.ciphertext || !(bytes instanceof Uint8Array) || bytes.length > maxAppendBytes) throw new Error('attachment refused');
-      try { keep(s, s.sealer.push(bytes)); } catch { drop(ref); throw new Error('attachment refused'); }
+      if (s.received + bytes.length > s.size) { drop(ref); throw new Error('attachment refused'); }
+      const at = s.received;
+      s.received += bytes.length;
+      try {
+        // MSGR-14.20-DESKTOP: nothing is sealed or buffered until the first kindPrefix bytes tell an image from a plain file.
+        if (s.mode !== 'pending') feed(s, bytes, at);
+        else { s.head.push(Buffer.from(bytes)); if (s.received >= kindPrefix || s.received === s.size) decide(s); }
+      } catch { drop(ref); throw new Error('attachment refused'); }
     },
     send: (ref: string, chatRef: string, caption: string) => track(sendStaged(ref, chatRef, caption)),
     async pick(chatRef: string, caption: string) {
@@ -322,20 +448,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       const path = await ports.dialogs.saveTo(label({ ...record, files: [file] }));
       // Re-checked once the dialog returns: the message may have expired or been deleted while it was open.
       if (path === null || !ports.live(messageRef)) return false;
-      // Opened chunk by chunk, yielding between chunks, so a 100 MiB Save never holds the main process for the whole file; each
-      // opened chunk is copied into ONE buffer of the declared size and zeroed at once, so the plaintext is held once, not twice.
-      const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64'), plain = Buffer.alloc(file.size);
-      let at = 0;
-      try {
-        for (const part of openChunks(key, nonce, sealed)) {
-          const fits = at + part.length <= plain.length;
-          if (fits) part.copy(plain, at);
-          at += part.length; part.fill(0);
-          if (!fits) throw new Error('attachment unreadable');
-          await yieldTurn();
-        }
-        if (at !== plain.length) throw new Error('attachment unreadable');
-      } catch (error) { plain.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); }
+      const plain = await openWhole(sealed, file);
       try { await ports.writeChosen(path, plain); } finally { plain.fill(0); }
       return true;
     },
@@ -357,6 +470,14 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       try { record = store ? readRecord(store, messageRef) : null; } catch { return Object.freeze({ fileLabel: 'File', sizeLabel: '', state: 'decrypt' }); }
       return record && Object.freeze({ fileLabel: label(record), sizeLabel: sizeLabel(record.files.reduce((n, f) => n + f.size, 0)), state: shown(messageRef, record) });
     },
+    thumbnail(messageRef: string): ThumbRecord | null {
+      const store = ports.store();
+      if (!isRef(messageRef) || !store || !ports.live(messageRef)) throw new Error('attachment refused');
+      return readThumb(store, messageRef);
+    },
+    image: (messageRef: string) => viewImage(messageRef, { live: ports.live, media: ports.media, record: (ref) => {
+      const store = ports.store(), r = store ? readRecord(store, ref) : null; return r && { state: shown(ref, r), file: r.files[0] as StoredFile }; },
+    open: async (file) => { const s = ports.store(), f = file as StoredFile, sealed = s ? await s.getAttachment(storedAttachmentId(f.attachmentId)) : null; return sealed ? openWhole(sealed, f) : null; } }),
     revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
     sink: (): AttachmentSink => Object.freeze({
       async received(messageRef: string, doc: PeerAttachment, auto: boolean) {
@@ -369,6 +490,10 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         if (auto) downloading.add(messageRef);
         try { await write(store, messageRef, { format: attachmentFormat, outgoing: false, state: auto ? 'downloading' : 'transport', files }); } catch (error) { downloading.delete(messageRef); throw error; }
         if (auto) void startDownload(messageRef, autoBudget);
+      },
+      holds(messageRef: string): boolean {
+        const store = ports.store();
+        try { return !store || readRecord(store, messageRef) !== null; } catch { return true; }
       },
     }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },

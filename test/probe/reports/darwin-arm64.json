@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "44140eef25ef40d93ff71b2fcc4eb6e7dfdc62f1e8e44c8933ecc591aceec432",
-  "startedAt": "2026-11-03T02:01:27.520Z",
+  "sourceDigest": "f95f980f13b2aeefebff22f1069c197662f80b881dc0fd06efaa405d3d9d3dc1",
+  "startedAt": "2026-11-03T16:59:25.674Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -662,8 +662,109 @@
         "bannerDisplay": "flex",
         "bannerHeight": 42
       }
+    },
+    {
+      "name": "media: the production decoder forks the media worker as a separate utility process (own pid)",
+      "pass": true,
+      "observed": {
+        "separatePid": true
+      }
+    },
+    {
+      "name": "canary: ps -E reads the launch environment of the probe process",
+      "pass": true,
+      "observed": {
+        "home": true,
+        "path": true
+      }
+    },
+    {
+      "name": "media: the forked worker inherits no environment variable from the main process (only its marker)",
+      "pass": true,
+      "observed": {
+        "read": true,
+        "inherited": [],
+        "marker": true
+      }
+    },
+    {
+      "name": "media: an Exif/GPS JPEG crosses the real utilityProcess port and returns sanitized with a thumbnail",
+      "pass": true,
+      "observed": {
+        "ok": true,
+        "metadataIn": 9,
+        "metadataOut": 0,
+        "thumb": [
+          16,
+          16
+        ]
+      }
+    },
+    {
+      "name": "media: a killed worker is re-forked on the next request (new pid) and answers",
+      "pass": true,
+      "observed": {
+        "answered": true,
+        "newPid": true
+      }
+    },
+    {
+      "name": "media: the viewer rendition of the same JPEG crosses the real utilityProcess port (decoded only in the worker, within viewEdge, no image bytes back)",
+      "pass": true,
+      "observed": {
+        "ok": true,
+        "size": [
+          16,
+          16
+        ],
+        "bytesBack": false
+      }
+    },
+    {
+      "name": "protection: minimize / restore of the production window drive the production protection",
+      "pass": true,
+      "observed": {
+        "atStart": false,
+        "minimized": true,
+        "restored": false
+      }
+    },
+    {
+      "name": "protection: hide / show of the production window drive the production protection",
+      "pass": true,
+      "observed": {
+        "hid": true,
+        "showed": false
+      }
+    },
+    {
+      "name": "protection: lock-screen / unlock-screen on the real powerMonitor drive the production protection (emitted in-process)",
+      "pass": true,
+      "observed": {
+        "before": false,
+        "lockedNow": true,
+        "unlockedNow": false
+      }
+    },
+    {
+      "name": "protection: attachments.thumbnail answers protected through the production bridge only while the window is minimized",
+      "pass": true,
+      "observed": {
+        "shown": "none",
+        "minimized": "protected",
+        "restored": "none"
+      }
+    },
+    {
+      "name": "protection: attachments.image (the image viewer) answers protected through the production bridge only while the window is minimized",
+      "pass": true,
+      "observed": {
+        "shown": "none",
+        "minimized": "protected",
+        "restored": "none"
+      }
     }
   ],
-  "finishedAt": "2026-11-03T02:01:31.183Z",
+  "finishedAt": "2026-11-03T16:59:35.072Z",
   "result": "pass"
 }

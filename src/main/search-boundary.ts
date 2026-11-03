@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Chats } from './chats.js';
 import { timeLabel } from './chats-boundary.js';
 import { noQuote, unavailable, type QuoteAuthors } from './quotes.js';
+import { editWindowMs } from './message-edit.js';
 import { maxQueryLength, maxResults, maxTranscript, type MessageSearch, type SearchHit } from './search.js';
 import type { Receipts } from './receipts.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
@@ -37,7 +38,10 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     moved the derive's revision. Every row also carries `author`, its SENDER's name by the same rule a quote of it is
  *     attributed with ('You', the direct peer's title, a group member's name, else Someone; '' for a sender who is no
  *     participant), so the composer chip names a group member as the sent quote will (a group's names join that digest),
- *     and `quotable` (false for a view-once message, which messages.send refuses as a quote).
+ *     and `quotable` (false for a view-once message, which messages.send refuses as a quote). MSGR-14.6-DESKTOP: `editable` (a
+ *     text message this account sent, under 24 h old by now(): the renderer offers Edit, the main process re-checks on
+ *     messages.edit) and `edited`; the revision also carries how many shown messages are still editable, so a row crossing
+ *     its 24 h repaints without the Edit offer.
  * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
  */
 export const maxSnippet = 120;
@@ -45,7 +49,7 @@ type ResultView = CapabilityContract['search.result']['response'];
 type MessageView = CapabilityContract['messages.list']['response'];
 const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
 const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false, state: '',
-  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', ...noQuote, author: '', quotable: false });
+  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, author: '', quotable: false });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
   row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string }> | null;
@@ -75,7 +79,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
   quotes: () => QuoteAuthors | null = () => null)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
-  let built: { key: string; rows: readonly MessageView[] } | null = null;
+  let built: { key: string; rows: readonly MessageView[] } | null = null, attached: { key: string; refs: ReadonlySet<string> } | null = null;
   const view = (hit: SearchHit, title: string, query: string, at: number): ResultView => ({ schemaVersion: 1, found: true, chatRef: hit.chatRef,
     messageRef: hit.messageRef, title, snippet: snippet(hit.text, query), timeLabel: timeLabel(hit.at, at) });
   return Object.freeze({
@@ -98,6 +102,16 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       // MSGR-14.10-DESKTOP: an attachment state change (downloaded, failed, retried) of a message in THIS window moves the
       // revision too; another chat's attachment activity does not, so an unchanged chat still fetches no rows.
       const r = receipts(), files = attachments(), at = now(), refs = t.messages.map((m) => m.messageRef);
+      // MSGR-14.6-DESKTOP: own text messages still inside their 24 h edit window. Like the label day, how many there are is a
+      // function of now, so it joins the clock part (day * 1000 + count, at most maxTranscript): a row leaving its window repaints.
+      // The own attachment rows (never editable) are looked up only when the history or this window's attachments changed, so
+      // the steady once-a-second poll reads no attachment record; it only compares each row's age against the window.
+      const filesRevision = files ? `.${files.revision(refs)}` : '', attachedKey = `${chatRef} ${messageRef} ${t.revision}${filesRevision}`;
+      if (attached === null || attached.key !== attachedKey) {
+        attached = { key: attachedKey, refs: new Set(t.messages.filter((m) => m.outgoing && files?.row(m.messageRef)).map((m) => m.messageRef)) };
+      }
+      const attachedRefs = attached.refs;
+      const editable = new Set(t.messages.filter((m) => m.outgoing && at - m.at < editWindowMs && !attachedRefs.has(m.messageRef)).map((m) => m.messageRef));
       // MSGR-14.4-DESKTOP: the window's quote views (only rows that quote); their attribution digest joins the revision.
       // Each row's `author` (its SENDER, named by the same rule as a quote of it: the composer chip's attribution) too; in a
       // group the members' names can change with a sync, so their digest joins the revision as well.
@@ -107,7 +121,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const authors = q && member ? q.authors(member, t.messages.map((m) => m.id)) : null, group = member?.row.kind === 'group';
       const said = views || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteAuthor}`),
         ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
-      const revision = `${t.revision}.${localDay(at)}${r ? `.${r.revision()}` : ''}${files ? `.${files.revision(refs)}` : ''}${said}`;
+      const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${r ? `.${r.revision()}` : ''}${filesRevision}${said}`;
       const key = `${chatRef} ${messageRef} ${revision}`;
       if (built === null || built.key !== key) {
         // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.
@@ -118,7 +132,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
             state: m.outgoing ? stateOf.get(m.messageRef) ?? 'sent' : '',
             kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
-            ...(views?.[i] ?? noQuote), author: authors?.[i] ?? '', quotable: m.quotable });
+            editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), author: authors?.[i] ?? '', quotable: m.quotable });
         })) };
       }
       transcript = built.rows;

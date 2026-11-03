@@ -12,12 +12,16 @@ import { capabilities } from '../dist/main/security.js';
 import { alice } from './fixtures/messages/harness.mjs';
 import { attachmentsFixture, plaintextOf } from './fixtures/attachments/harness.mjs';
 
-const channels = ['attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry'];
+// MSGR-14.20-DESKTOP added attachments.thumbnail (its schema and protection: test/attachments-thumbs.test.mjs); MSGR-14.11-DESKTOP
+// attachments.image (test/attachments-image.test.mjs).
+const channels = ['attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail',
+  'attachments.image'];
 const sent = { schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' };
 
-test('the six reviewed schemas: opaque refs, a declared name/type/size and bounded base64 bytes in; states, flags and opaque refs out', () => {
-  // Followed by MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read and the MSGR-14.3-DESKTOP typing pair.
-  assert.deepEqual(Object.keys(capabilities).slice(-10, -4), channels);
+test('the eight reviewed schemas: opaque refs, a declared name/type/size and bounded base64 bytes in; states, flags, thumbnail/viewer pixels and opaque refs out', () => {
+  // Followed by MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read, the MSGR-14.3-DESKTOP typing pair and
+  // MSGR-14.6-DESKTOP's messages.edit.
+  assert.deepEqual(Object.keys(capabilities).slice(-13, -5), channels);
   assert.deepEqual(capabilities['attachments.begin'], { request: { name: 'string', type: 'string', size: 'number' }, response: { schemaVersion: 'number', state: 'string', ref: 'string' } });
   assert.deepEqual(capabilities['attachments.append'], { request: { ref: 'string', bytes: 'string' }, response: { schemaVersion: 'number', ok: 'boolean' } });
   assert.deepEqual(capabilities['attachments.send'], { request: { ref: 'string', chatRef: 'string', caption: 'string' }, response: sent });
@@ -29,9 +33,9 @@ test('the six reviewed schemas: opaque refs, a declared name/type/size and bound
   }
 });
 
-test('the preload bridges exactly the six channels (with the registry), and compose.js holds no storage, network or logging call', async () => {
+test('the preload bridges exactly the eight channels (with the registry), and compose.js holds no storage, network or logging call', async () => {
   const preload = await readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8');
-  assert.match(preload, /'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry',\n {2}'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status'\]\);/);
+  assert.match(preload, /'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit'\]\);/);
   const compose = await readFile(new URL('../src/renderer/compose.js', import.meta.url), 'utf8');
   assert.doesNotMatch(compose, /console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML|createObjectURL|require\(/);
 });

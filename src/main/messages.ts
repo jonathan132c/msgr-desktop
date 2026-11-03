@@ -6,8 +6,9 @@ import { acceptedPeers, draftKey, messageKey, readAccountState, type DraftPort }
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import { decodePeerDocument, encodeDistribution, encodeReceipt, encodeText, encodeTyping, maxReceiptTimestamps, maxSendLength, type ReceiptType,
+import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, encodeText, encodeTyping, maxReceiptTimestamps, maxSendLength, type ReceiptType,
   type TypingAction } from './messages-codec.js';
+import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
 import { quoteOf } from './quotes.js';
 import type { Receipts } from './receipts.js';
@@ -45,7 +46,7 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     Named gaps: no sentSync (the published MSGR-7.3-IOS inventory has no group destination), and this account's other
  *     devices get no hand-off of this device's sender key (no own-device kind carries one), so the phone receives the copy
  *     the server requires but cannot open it; sender-key rotation on a member's removal is the group-management ticket's.
- *   - receive: every pushed envelope of type prekey / ciphertext the delivery session persisted (the encrypted inbox is
+ *   - receive: every pushed envelope of type prekey / ciphertext (or typing: MSGR-14.23-DESKTOP) the delivery session persisted (the encrypted inbox is
  *     the durable source; own replay cursor + bounded guid window, as sync.ts) is authorized BEFORE decryption: never from
  *     this account's own aci (own devices use `sync`, sync.ts), never from a blocked peer, and only from a peer this
  *     computer knows (a direct conversation, a pending request's peer, or an active member of a synced, unblocked group: the
@@ -62,10 +63,11 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
  *     draftSyncIdleMs (injected timer), at once on a switch to another chat or a clear, stamped past the stored version.
  *   - typing (MSGR-14.3-DESKTOP; when and whether to signal is typing.ts's): typing() seals one content-schema.md typing
- *     document to a listed, unblocked DIRECT chat's peer devices as ONE batch sealed exactly as a text (accepted rows only, so
+ *     document to a listed, unblocked DIRECT chat's peer devices as ONE batch sealed as a text, every item (re-sends too) tagged
+ *     envelope type `typing`, never prekey/ciphertext, so the relay never wakes the peer for it (MSGR-14.23-DESKTOP) (accepted rows only, so
  *     never to a message request), but EPHEMERAL: it leaves only through the delivery session's sendNow (never the persisted
  *     outbox, never `sends`/`outbound`; sealed on the lane, its round trip awaited only after the lane is released), a 409/410 corrects the device set with the same bounded immediate re-send, and a
- *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. A received typing document, authorized before decryption like a text, goes to the `typing` port with its chat;
+ *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. A received typing document (a typing-tagged envelope of either byte form, or an older peer's prekey/ciphertext one; a typing tag on any other document is `unsupported`), authorized before decryption like a text, goes to the `typing` port with its chat;
  *     a received text from that sender ends it (`stopped`). Named gap: no group typing is sent (none is published for groups).
  *   - receipts (MSGR-14.2-DESKTOP): a decrypted `receipt` from an authorized 1:1 sender goes to receipts.ts applyPeer (in a
  *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
@@ -75,6 +77,10 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     live history (search.ts quotable() -> quotes.ts quoteOf(); none = refused whole, nothing written or sent); the quote's
  *     text is taken from the history here, written into the sealed text (1:1 and group) and the sentSync content alike; a
  *     received text's quote is recorded as the quoted id only (search.ts `quote`), never its repeated text.
+ *   - edits (MSGR-14.6-DESKTOP; the rules are message-edit.ts's): edit() re-derives the target from the encrypted history (own,
+ *     live, under 24 h on the injected clock; else refused whole or `expired`), replaces its text in place (search.ts
+ *     editMessage), seals the content-schema `edit` document through the same 1:1 outbox path as a text (Note to Self: none),
+ *     then emits the published sentSync edit; a received 1:1 edit applies only to the envelope sender's own message.
  * All session use runs on the initial sync's serial queue (`exclusive`), never nested in an emit. Nothing logs.
  */
 export const messagesRecordId = 'messages', messagesFormat = 'msgr-messages/1';
@@ -86,6 +92,8 @@ export const messageRefusals = Object.freeze(['foreign-sender', 'unknown-sender'
 export type MessageRefusal = (typeof messageRefusals)[number];
 export type SendState = 'queued' | 'waiting' | 'unsupported' | 'unavailable';
 export type SendResult = Readonly<{ state: SendState; messageRef: string }>;
+/** MSGR-14.6-DESKTOP: `expired` = an own message at/after its 24 h edit window (nothing written or sent). */
+export type EditResult = Readonly<{ state: SendState | 'expired' }>;
 type Retained = { peerAci: string; timestamp: number; doc: string };
 type RetainedGroup = { groupId: string; timestamp: number; doc: string };
 type Outbound = Retained | RetainedGroup;
@@ -107,7 +115,8 @@ export const draftSyncIdleMs = 3000;
 export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
   /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
   peers(ready: Ready): PeerSessions | null;
-  history(): Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> | null;
+  /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */
+  history(): (Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> & Partial<Pick<MessageSearch, 'editMessage' | 'transcript'>>) | null;
   chats(): Pick<Chats, 'members' | 'recordConversationActivity' | 'activity'> | null;
   mailbox(): Pick<Mailbox, 'saveDraft' | 'drafts'> | null;
   /** account-sync.ts emit: a change made here, applied locally then sent to this account's other devices. */
@@ -130,7 +139,11 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).
  * `auto` (required): the chat is accepted or locally started, so the download may start unasked; false = recorded only.
  */
-export interface AttachmentSink { received(messageRef: string, doc: PeerAttachment, auto: boolean): Promise<void> }
+export interface AttachmentSink {
+  received(messageRef: string, doc: PeerAttachment, auto: boolean): Promise<void>;
+  /** MSGR-14.6-DESKTOP: the message holds an attachment record (sent or received); true on any doubt, so an edit fails closed. */
+  holds(messageRef: string): boolean;
+}
 export interface Messages {
   /** Sends `text` to the listed chat `rowRef` (MSGR-14.4-DESKTOP: quoting its live message `quoteRef`, '' = none); throws on an unknown ref or quote, an empty/oversized text (refused whole). */
   send(rowRef: string, text: string, quoteRef?: string): Promise<SendResult>;
@@ -140,6 +153,8 @@ export interface Messages {
    * the message ref before the history row is written. A group or Note to Self is `unsupported` (named gaps).
    */
   sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>): Promise<SendResult>;
+  /** MSGR-14.6-DESKTOP: replaces the text of this account's message `messageRef` in the listed chat `rowRef`; throws on any doubt. */
+  edit(rowRef: string, messageRef: string, text: string): Promise<EditResult>;
   /** The chat's saved draft ('' when none); null when `rowRef` is not a chat listed now. */
   draft(rowRef: string): string | null;
   /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */
@@ -164,6 +179,8 @@ export interface Messages {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** A peer envelope this module decrypts: prekey / ciphertext, or (MSGR-14.23-DESKTOP) `typing`, whose bytes are either form. */
+const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing';
 const device = (d: unknown): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= maxDeviceId;
 const deviceList = (v: unknown): v is number[] => Array.isArray(v) && v.length <= maxBatchMessages && v.every(device);
 const perPeer = (v: unknown): v is Record<string, number[]> => isObject(v) && Object.keys(v).length <= maxPeers && Object.values(v).every(deviceList);
@@ -245,7 +262,8 @@ export function createMessages(ports: MessagePorts): Messages {
     for (const d of devices) {
       const sealed = await peers.seal(aci, d, doc);
       if (!sealed) return none('session-failed');
-      messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: sealed.type, content: sealed.content });
+      // MSGR-14.23-DESKTOP: a typing item is tagged `typing` whatever its bytes are (the relay wakes on prekey/ciphertext only).
+      messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: transient.has(item) ? 'typing' : sealed.type, content: sealed.content });
     }
     doc.fill(0);
     return { devices, messages, sends: before.sends };
@@ -546,7 +564,7 @@ export function createMessages(ports: MessagePorts): Messages {
   }
   async function process(e: DeliveredEnvelope): Promise<void> {
     const r = ready();
-    if (!r || (e.type !== 'prekey' && e.type !== 'ciphertext')) { gap = true; return; }
+    if (!r || !peerEnvelope(e)) { gap = true; return; }
     let progress: Progress;
     try { progress = readMessagesProgress(r.store); } catch { counts.unavailable++; gap = true; return; }
     if (progress.processed.includes(e.guid)) { if (!gap) handled = e.guid; return; }
@@ -561,7 +579,9 @@ export function createMessages(ports: MessagePorts): Messages {
     if (opened.ok) {
       const doc = decodePeerDocument(opened.plaintext);
       opened.plaintext.fill(0);
-      try {
+      // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it).
+      if (e.type === 'typing' && doc?.kind !== 'typing') refusal = doc === null ? 'malformed' : 'unsupported';
+      else try {
         if (doc?.kind === 'text' && verdict.conversation !== null) {
           // MSGR-14.4-DESKTOP: a quote is kept as the quoted id only; its repeated text is never stored.
           await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null);
@@ -577,6 +597,9 @@ export function createMessages(ports: MessagePorts): Messages {
           else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
             // MSGR-14.4-DESKTOP: a view-once file marks its row view-once: never quotable, never resolved through a quote.
             await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer, null, doc.attachments.some((a) => a.viewOnce)); }
+        } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
+          // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
+          if (await applyPeerEdit(ports.history(), verdict.conversation, aci, doc) === 'dropped') refusal = 'unsupported';
         } else if (doc?.kind === 'receipt' && verdict.group === null) {
           const receipts = ports.receipts?.() ?? null;
           if (receipts) await receipts.applyPeer(aci, doc); else refusal = 'unavailable';
@@ -673,6 +696,29 @@ export function createMessages(ports: MessagePorts): Messages {
       doc.fill(0);
       return Object.freeze({ state, messageRef: ref });
     },
+    async edit(rowRef: string, ref: string, text: string): Promise<EditResult> {
+      const m = member(rowRef);
+      if (!m || typeof ref !== 'string' || !/^[0-9a-f]{32}$/.test(ref) || !validEditText(text)) throw new Error('edit refused');
+      const r = ready(), history = ports.history();
+      if (!r || !history?.transcript || !history.editMessage || stopped) return Object.freeze({ state: 'unavailable' });
+      // Named gap: a group envelope carries only text (content-schema.md), so a group message is not edited; never a blocked peer.
+      if (m.row.kind === 'group' || (m.row.kind === 'direct' && (!m.aci || blockedDirect(r, m.aci)))) { counts.unsupported++; return Object.freeze({ state: 'unsupported' }); }
+      // An attachment message is never edited: the attachment service says whether the target holds a record (true on any
+      // doubt). No service composed (main.ts always composes one) means none was ever recorded through it.
+      const files = ports.attachments?.() ?? null, attachment = (target: string) => files?.holds(target) ?? false;
+      const own = r.ctx.aci, target = findEditTarget(history as Pick<MessageSearch, 'transcript'>, m.row.ref, ref, own, ports.now(), attachment);
+      if (target === null) throw new Error('edit refused');
+      if (target === 'expired') return Object.freeze({ state: 'expired' });
+      // Never before its target (a receiver drops an edit older than what it edits).
+      const timestamp = Math.max(stamp(), target.at), doc = encodeEdit(timestamp, target.at, text);
+      await history.editMessage(m.id, target.id, text, timestamp, true);
+      const state = m.row.kind === 'direct' && m.aci ? await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') }) : 'queued';
+      doc.fill(0);
+      // This account's other devices get the published sentSync edit (applied locally first: the same edit, a no-op here).
+      const content = { v: 1 as const, kind: 'edit' as const, timestamp, targetTimestamp: target.at, body: text };
+      void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
+      return Object.freeze({ state });
+    },
     draft(rowRef: string): string | null {
       const m = member(rowRef);
       if (!m) return null;
@@ -720,12 +766,12 @@ export function createMessages(ports: MessagePorts): Messages {
       if (!r) return;
       const progress = readMessagesProgress(r.store), all = ports.received(), cursor = progress.cursor;
       gap = false; handled = cursor;
-      for (const e of all.slice(cursor ? all.findIndex((x) => x.guid === cursor) + 1 : 0)) if (e.type === 'prekey' || e.type === 'ciphertext') await process(e);
+      for (const e of all.slice(cursor ? all.findIndex((x) => x.guid === cursor) + 1 : 0)) if (peerEnvelope(e)) await process(e);
       if (handled !== null && handled !== cursor) { const latest = readMessagesProgress(r.store); if (latest.cursor !== handled) await save(r, { ...latest, cursor: handled }); }
       await flushDeliveries();
     }).catch(() => undefined),
     received: (e: DeliveredEnvelope) => {
-      if (e.type === 'prekey' || e.type === 'ciphertext') void lane(async () => { try { await process(e); } finally { await flushDeliveries(); } }).catch(() => undefined);
+      if (peerEnvelope(e)) void lane(async () => { try { await process(e); } finally { await flushDeliveries(); } }).catch(() => undefined);
     },
     answered: (entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer) => {
       if (typeof entry?.id === 'string' && entry.id.startsWith(messageIdPrefix)) void lane(() => correct(entry, answer)).catch(() => undefined);

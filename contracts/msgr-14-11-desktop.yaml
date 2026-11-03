@@ -1,0 +1,29 @@
+# Blackboard contract record for MSGR-14.11-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs and test/diagnostics.test.mjs keep
+# the capability list below, the other tickets' lists and the registry in src/main/security.ts in agreement;
+# test/attachments-image.test.mjs pins the schema. No wire format is produced or consumed: the viewer opens the attachment
+# ciphertext already stored by MSGR-14.10-DESKTOP and decodes it locally, so there is no exposes or dependsOn entry and the
+# MSGR-14.10-DESKTOP consumer record and its receipts are unchanged.
+key: MSGR-14.11-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   attachments.image {messageRef} -> {state ready | none | protected | transport | decrypt | failed, width, height, rgba}:
+#     the window media protection (src/main/media-protection.ts, the ONE hidden/locked/unlinked implementation, reused
+#     unchanged) is consulted before AND after the decode; while the window is hidden/minimized, the screen locked or the
+#     computer unlinked the answer is `protected` with width 0, height 0, rgba ''. Otherwise a live message's stored image,
+#     opened in main-process memory and decoded in the isolated media worker from the SANITIZED bytes only, as its rendition
+#     (<= 1600 px long edge, so one answer is at most 1600 x 1600 x 4 bytes of RGBA, standard base64), painted with
+#     putImageData (no image URL; the CSP is unchanged); `none` for anything this build does not decode; the attachment's
+#     distinct download failures stay `transport` / `decrypt`; `failed` when the worker failed. messageRef '' is the
+#     protection-only form; a ref that is not a live message of a listed chat refuses the whole call.
+# No aci, number, hash, conversation id, message id, path, URL, attachment id, key or image metadata is accepted or returned.
+exposedSurface:
+  capabilities:
+    - attachments.image
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  stored: 'nothing: the viewer rendition is derived on demand and never written (no record, no file, no cache)'
+  noNetwork: 'opening an image makes no request; it reads only the ciphertext MSGR-14.10-DESKTOP already stored'
+  isolatedDecoding: 'src/main/media-worker.ts (an Electron utilityProcess, nothing of the main process environment, only a marker variable, image bytes only) sanitizes and decodes; the main process only opens the stored ciphertext and re-checks the reply shape'

@@ -1,0 +1,40 @@
+# Blackboard contract record for MSGR-14.6-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/message-edit-capability.test.mjs pins
+# the schema and the consumed edit document to src/main/messages-codec.ts.
+key: MSGR-14.6-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated). A chat crosses only as
+# the chat list's opaque 32-hex row ref and a message only as the transcript's opaque 32-hex message ref; both are
+# re-derived in the main process (the chats listed now; the encrypted history).
+#   messages.edit {ref, messageRef, text} -> {edited, state}: replaces the text of one of THIS account's messages. Another
+#     sender's message, an unknown or malformed ref, an empty or oversized text refuse the whole call; state queued | waiting
+#     (edited true), expired (an own message at/after 24 h on the main process clock: nothing written or sent), unsupported (a
+#     group, a blocked peer) or unavailable.
+#   messages.list rows gain editable (own text message under 24 h old now) and edited.
+# No aci, number, hash, conversation id, message id or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - messages.edit
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Transcribed, not proposed: the peer wire is msgr-ios docs/content-schema.md `edit` (MSGR-5.7-IOS; its vector "Edit"), the
+# same nested document the published MSGR-7.5-IOS sentSync carries to this account's other devices. No field is added.
+consumes:
+  edit: 'v1 {v, kind, timestamp, targetTimestamp, body}, written canonical and padded to 160 as a text is (the vector "Edit" is 129 bytes, padded 160); read strictly (a non-integer timestamp / targetTimestamp or a non-string / empty body refused as malformed); sealed 1:1 over the MSGR-14.1-DESKTOP peer sessions into ONE message- outbox entry to every device of the direct peer (409/410 corrected, retained offline)'
+  sentSync: 'msgr-linked-account-state-v1 sentSync {destinationAci, timestamp, content: the edit document} through account-sync.ts emit (applied locally first, retained offline); applied from the phone by the edit reducer as last-writer-wins per <own aci>:<targetTimestamp>'
+  window: 'sender: editable only while now - target < 24 h (86 400 000 ms) on the injected clock, exactly 24 h refused; receivers (peer and own devices): the producer rule, edit timestamp no more than 24 h after the target by the DOCUMENT timestamps, else dropped and nothing written'
+  authorship: 'a peer edit applies only to the message <envelope source aci>:<targetTimestamp> (never a payload-named author), after authorize-before-decrypt; a sentSync edit only to <own aci>:<targetTimestamp>'
+
+localState:
+  stored: 'the edited text replaces the message text IN PLACE in its msgr-message-history/1 slot (same id, same opaque message ref, a trailing editedAt), the old text''s msgr-search-index/1 postings dropped and the new text''s added; no edit history is kept (the prior text is not retained anywhere)'
+  noLog: 'nothing in message-edit.ts, messages.ts, search.ts, compose.js or search.js logs'
+
+prerequisites:
+  groupEdit: 'named gap: the content schema (Group messages) makes anything but a text in a group envelope Unsupported, so a group message is not edited (unsupported) and a received group-envelope edit is counted unsupported'
+  editArrivalSlack: 'named gap: iOS also drops an edit arriving more than 24 h + editArrivalSlack after the original''s local receipt; this store keeps no per-message arrival time'
+  editHistory: 'named gap: "Edited" is shown, the prior texts are not (keeping them would retain the plaintext the edit replaces)'
+  replyIdentity: 'the 14.1 history carries no quote/reply field; reply identity is the retained message identity (same id and opaque ref)'
+  artboard: 'named gap: no message-menu or edit-mode artboard; the menu reuses the folder menu surface, Cancel the composer surface'
+  phoneConvergence: 'the peer and sentSync wire is transcribed from msgr-ios; a live phone applying this computer''s edit (MSGR-5.7-IOS) is a deferred cross-device observation, not established here'

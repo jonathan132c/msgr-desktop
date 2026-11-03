@@ -18,7 +18,9 @@ export async function freshStore() {
   const opened = await openDeviceStore(dir, secret.store);
   if (!opened.ok) throw new Error(`store did not open: ${opened.reason}`);
   return { dir, secret, store: opened.store, reopen: () => openDeviceStore(dir, secret.store),
-    cleanup: async () => { opened.store.close(); await rm(dir, { recursive: true, force: true }); } };
+    // close() refuses every write not yet started, but one already inside its atomic write still lands its temp file; rm's own
+    // ENOTEMPTY retry re-lists the directory, so such a late file cannot fail the cleanup (seen under load in npm run check).
+    cleanup: async () => { opened.store.close(); await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 }); } };
 }
 /** The production native adapter with a spy on every ephemeral key it hands out. */
 export function spyNative(base = linkNative) {
