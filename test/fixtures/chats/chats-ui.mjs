@@ -35,7 +35,7 @@
 // `requests` signals (fixtures/requests/requests-ui.mjs reads them). MSGR_RENDERER_SRC without a requests.js runs nothing for it.
 // MSGR-14.11-DESKTOP: with `viewer: true` the production image viewer script (src/renderer/viewer.js) runs last (as in
 // index.html) over index.html's #viewer dialog (head: title, count, Previous, Next, Close; the stage and its canvas; the note);
-// every element also carries a `style` object (the viewer's zoom is its canvas's style.transform), and each #viewer data-state
+// every element also carries a `style` object (the viewer's zoom is its canvas's style.width / height), and each #viewer data-state
 // write is logged with what the dialog then SHOWS in signals.viewer. MSGR_RENDERER_SRC without a viewer.js runs nothing for it.
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -286,8 +286,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     observe(target) { this.targets.add(target); } unobserve(target) { this.targets.delete(target); } disconnect() { this.targets.clear(); } }
   /** The platform's resize step after a layout change: every ResizeObserver with targets gets one callback. */
   const relayout = () => { for (const r of resizers) if (r.targets.size > 0) r.fn([...r.targets].map((target) => ({ target }))); notify(); };
-  const calls = [];
-  const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); notify(); return answer(channel, structuredClone(payload)); };
+  const calls = []; let inflight = 0;
+  // `inflight` counts bridge calls not yet answered (idle() waits on it), so a test can let the dispatcher's writes land first.
+  const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); inflight++; notify();
+    try { return await answer(channel, structuredClone(payload)); } finally { inflight--; notify(); } };
   window.msgr = Object.freeze({ invoke });
   const timers = []; let armedTotal = 0;
   const setTimeout = (fn, ms) => { armedTotal++; timers.push({ fn, ms, id: armedTotal }); notify(); return armedTotal; };
@@ -345,6 +347,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   /** The n-th poll timer (counted over the whole run) has been armed. */
   const armed = (n) => until(() => armedTotal >= n, `chat list poll ${n} armed`);
   const tick = () => { const due = timers.splice(0); for (const t of due) t.fn(); return due.length; };
+  /** Every bridge call answered, and still none after the answers' continuations ran (a follow-up call they make counts). */
+  const idle = async () => { do { await until(() => inflight === 0, 'every bridge call answered'); await new Promise(setImmediate); } while (inflight !== 0); };
   const key = (node, k) => node.dispatch('keydown', { key: k });
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
@@ -352,7 +356,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', showViewer,
+    viewerLoaded: viewerSource !== '', showViewer, idle,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

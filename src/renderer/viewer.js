@@ -8,9 +8,15 @@
 //     ACTIVE transcript (#transcript) opens #viewer (role=dialog, aria-modal) and asks attachments.image by that message's
 //     opaque ref. A thumbnail kept in a multi-chat preview column is inert there (multichat.js) and opens nothing.
 //   - Zoom: the mouse wheel and the trackpad pinch (Chromium encodes a pinch as a wheel event with ctrlKey) scale the picture
-//     between minZoom and maxZoom (also + / - / 0 on the keyboard); the scale is the canvas's CSS transform and data-zoom.
+//     between minZoom and maxZoom (also + / - / 0 on the keyboard). The scale is the canvas's LAYOUT size (the fitted size
+//     times the zoom, re-fitted when the stage resizes) and data-zoom, never a transform: the stage centres it with auto
+//     margins (workspace.css), so a zoomed picture overflows only toward the scrollable end edges and every edge is reachable.
 //   - Previous / next: ArrowLeft / ArrowRight (and the two header buttons) step through the transcript's images in order (the
 //     messages whose thumbnail shows), each by a FRESH attachments.image ask (no pixels are kept between images); the ends stay.
+//     A held arrow's repeats step nothing, and at most ONE ask is in flight: steps taken meanwhile only move the position, and
+//     when the answer comes the newest image alone is asked (a superseded image is never opened or decoded in main).
+//   - Keys: the listener is the document's while the viewer is open, so a click on the picture or stage (focus on the
+//     tabindex=-1 dialog, or body) never cuts the keyboard off; Tab from outside comes back to the dialog's controls.
 //   - Close: Escape or Close hides the viewer, zeroes and drops its pixels, and returns focus to the thumbnail of the image it
 //     showed (the one that opened it, unless the arrows moved on), when that thumbnail is still in the transcript.
 //   - Protection: the moment the page is hidden (visibilitychange) the pixels are zeroed and the viewer closes; while open, a
@@ -31,7 +37,7 @@
   const notes = Object.freeze({ none: "This image can't be shown.", transport: "Couldn't download", decrypt: "Couldn't open attachment", failed: "Couldn't show the image. Open it again to retry." });
   const str = (v) => (typeof v === 'string' ? v : '');
   const clamp = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
-  let current = null, asks = 0, steps = 0, zoom = minZoom, guard = null;
+  let current = null, asks = 0, steps = 0, zoom = minZoom, guard = null, fetching = false;
   const signal = (state) => { dialog.dataset.state = state; dialog.dataset.step = String(++steps); };
   const say = (text) => { note.hidden = text === ''; if (note.textContent !== text) note.textContent = text; };
 
@@ -45,9 +51,18 @@
   };
   /** The transcript's images in order: every message whose thumbnail shows. */
   const images = () => Array.from(transcript.children).filter((m) => thumbOf(m) !== null);
+  /** The stage's content box (its client size less padding); NaN when the platform reports no layout. */
+  const room = () => {
+    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(stage) : null, px = (v) => Number.parseFloat(v) || 0;
+    return { w: Number(stage.clientWidth) - (cs ? px(cs.paddingLeft) + px(cs.paddingRight) : 0), h: Number(stage.clientHeight) - (cs ? px(cs.paddingTop) + px(cs.paddingBottom) : 0) };
+  };
+  /** Zoom as layout size: 1x leaves the stylesheet's fit (max 100% of the stage); above it, the fitted size times the zoom. */
   const setZoom = (z) => {
-    zoom = Math.max(minZoom, Math.min(maxZoom, z));
-    canvas.style.transform = zoom === minZoom ? '' : `scale(${zoom})`; canvas.dataset.zoom = String(zoom);
+    zoom = Math.max(minZoom, Math.min(maxZoom, z)); canvas.dataset.zoom = String(zoom);
+    const s = canvas.style;
+    if (zoom === minZoom || canvas.width < 1 || canvas.height < 1) { s.width = ''; s.height = ''; s.maxWidth = ''; s.maxHeight = ''; return; }
+    const { w, h } = room(), fit = w > 0 && h > 0 ? Math.min(1, w / canvas.width, h / canvas.height) : 1;
+    s.maxWidth = 'none'; s.maxHeight = 'none'; s.width = `${canvas.width * fit * zoom}px`; s.height = `${canvas.height * fit * zoom}px`;
   };
   /** Zeroes and drops the painted pixels (the bitmap first, then its size). */
   const clearPixels = () => { canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height); canvas.width = 0; canvas.height = 0; canvas.hidden = true; setZoom(minZoom); };
@@ -90,18 +105,31 @@
       arm();
     }, guardMs);
   };
-  /** Shows message `m`'s image: a fresh ask by its opaque ref (a later ask supersedes it). */
-  const show = async (m) => {
-    const mine = ++asks;
+  /** Asks for the current image, one ask at a time: an answer superseded while in flight is dropped and only the newest
+   * image is asked next, so steps taken meanwhile never queue a decrypt + decode each in the main process. */
+  const fetchCurrent = async () => {
+    fetching = true;
+    try {
+      for (;;) {
+        const mine = asks, m = current;
+        if (m === null || dialog.hidden) return;
+        const t = await bridge.invoke('attachments.image', { messageRef: str(m.dataset.messageRef) }).catch(() => null);
+        if (dialog.hidden) return;
+        if (mine !== asks) continue;
+        if (document.hidden || t === null || t.state === 'protected') { protect(); return; }
+        if (t.state === 'ready' && paint(t)) { signal('shown'); return; }
+        const state = Object.hasOwn(notes, str(t.state)) ? str(t.state) : 'none';
+        say(notes[state]); signal(state); return;
+      }
+    } finally { fetching = false; }
+  };
+  /** Shows message `m`'s image: a fresh ask by its opaque ref (a later step supersedes it). */
+  const show = (m) => {
+    ++asks;
     current = m; clearPixels(); say('');
     if (dialog.hidden) { dialog.hidden = false; closer.focus(); }
     paintNav(); arm();
-    const t = await bridge.invoke('attachments.image', { messageRef: str(m.dataset.messageRef) }).catch(() => null);
-    if (mine !== asks || dialog.hidden) return;
-    if (document.hidden || t === null || t.state === 'protected') { protect(); return; }
-    if (t.state === 'ready' && paint(t)) { signal('shown'); return; }
-    const state = Object.hasOwn(notes, str(t.state)) ? str(t.state) : 'none';
-    say(notes[state]); signal(state);
+    if (!fetching) void fetchCurrent();
   };
   const step = (d) => {
     const list = images(), i = list.indexOf(current), j = i + d;
@@ -128,12 +156,17 @@
     if (dy === 0) return;
     setZoom(event.ctrlKey === true ? zoom * Math.exp(-dy / 100) : dy < 0 ? zoom * wheelStep : zoom / wheelStep);
   }, { passive: false });
-  dialog.addEventListener('keydown', (event) => {
+  // A resized stage re-fits a zoomed picture (1x is the stylesheet's own fit).
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!dialog.hidden && zoom !== minZoom) setZoom(zoom); }).observe(stage);
+  // The document's keydown, not the dialog's: a click on the picture, stage or note must not cut the keyboard off.
+  document.addEventListener('keydown', (event) => {
     if (dialog.hidden) return;
     const keys = { Escape: () => close('closed', true), ArrowLeft: () => step(-1), ArrowRight: () => step(1),
       '+': () => setZoom(zoom * wheelStep), '=': () => setZoom(zoom * wheelStep), '-': () => setZoom(zoom / wheelStep), '0': () => setZoom(minZoom) };
+    // A held arrow's repeats step nothing (each step would be another ask).
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event.repeat === true) { event.preventDefault(); return; }
     if (event.key === 'Tab') {
-      // aria-modal: Tab stays among the viewer's own enabled controls.
+      // aria-modal: Tab stays among the viewer's own enabled controls (from outside them, it comes back to the first).
       const stops = [prev, next, closer].filter((b) => !b.disabled);
       const i = stops.indexOf(event.target), to = stops[(i + (event.shiftKey ? stops.length - 1 : 1)) % stops.length] ?? closer;
       event.preventDefault(); to.focus(); return;

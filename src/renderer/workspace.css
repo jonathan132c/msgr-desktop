@@ -366,15 +366,19 @@ button:disabled { cursor: default; }
    gap): it takes the window's own background (opaque, so nothing behind it shows through), the conversation header's row
    (gap, padding and line), the picker's uppercase title, the transcript's muted meta line and the 44 px icon buttons with the
    X / chevron glyphs; the picture is the canvas centered in the stage at its rendition size, shrunk to fit, scaled by zoom
-   (its CSS transform; the stage clips and scrolls a zoomed picture). Every value is an existing token or --ws- name. */
+   (viewer.js sets its layout width/height, never a transform). The stage centres it with auto margins, not flex alignment:
+   a zoomed canvas then overflows only toward the right and bottom, which the stage scrolls, so every edge stays reachable.
+   The dialog itself takes focus (tabindex=-1) from a click on the picture; it draws no ring of its own.
+   Every value is an existing token or --ws- name. */
 .viewer { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
+.viewer:focus { outline: none; }
 .viewer-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6); border-bottom: var(--ws-line) solid var(--color-raised); }
 .viewer-title { flex: 1 1 auto; margin: 0; font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking); text-transform: uppercase; color: var(--color-muted); }
 .viewer-count { font-size: var(--ws-meta-size); color: var(--color-muted); white-space: nowrap; }
 .viewer-head .button-icon:disabled { color: var(--color-muted); }
 .viewer-head .button-icon:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-.viewer-stage { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: var(--space-6); }
-.viewer-canvas { display: block; max-width: 100%; max-height: 100%; border-radius: var(--radius-1); background: var(--color-raised); transform-origin: center; }
+.viewer-stage { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; padding: var(--space-6); }
+.viewer-canvas { display: block; flex: none; margin: auto; max-width: 100%; max-height: 100%; border-radius: var(--radius-1); background: var(--color-raised); }
 .viewer-note { margin: 0 var(--space-6) var(--space-6); text-align: center; color: var(--color-muted); font-size: var(--ws-meta-size); }
 /* The inline thumbnail is the viewer's opener: a pointer and the workspace focus ring (inert in a preview, multichat.js). */
 .msg-thumb { cursor: zoom-in; }

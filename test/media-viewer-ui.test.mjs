@@ -2,7 +2,7 @@
 // compose.js + viewer.js (fixtures/chats/chats-ui.mjs `viewer: true`, whose canvas models one bitmap per canvas that a width or
 // height write resets), answered through the production dispatcher by the REAL attachment path, media worker code and media
 // protection (fixtures/attachments/harness.mjs). Assertions are MEASURED: the painted bitmap byte for byte against the fixtures'
-// own pixel functions (never the production decoder), the canvas size, the numeric zoom of its CSS transform, the focused node,
+// own pixel functions (never the production decoder), the canvas size, the numeric zoom of its layout size, the focused node,
 // and which attachments.image asks were made with which opaque ref. Every wait is on a named signal (#viewer data-state per
 // step, the thumbnails' paints, the poll timer); time only moves on tick().
 import test from 'node:test';
@@ -16,11 +16,25 @@ import { loadSearchUi } from './fixtures/search/search-ui.mjs';
 const ALICE = 'Alice Liddell';
 const painted = (c) => c !== null && c.parentNode !== null && c.bitmap !== null && c.bitmap.some((v) => v !== 0);
 const pngBytes = () => Buffer.from(Array.from({ length: pngSize.height }, (_, y) => Array.from({ length: pngSize.width }, (_, x) => pngPixel(x, y))).flat(2));
-const zoomOf = (c) => { const m = /^scale\(([0-9.]+)\)$/.exec(c.style.transform ?? ''); return c.style.transform ? (m ? Number(m[1]) : NaN) : 1; };
+/** The zoom as LAYOUT size (style width/height over the fitted size `base`), so a zoomed picture's every edge scrolls into view;
+ * never a transform (a centre-origin scale spills past the top/left edges, which no scrolling reaches). */
+const zoomOf = (c, base = { width: c.width, height: c.height }) => {
+  assert.equal(c.style.transform ?? '', '', 'zoom is never a CSS transform');
+  if (!c.style.width && !c.style.height) return 1;
+  const zw = parseFloat(c.style.width) / base.width, zh = parseFloat(c.style.height) / base.height;
+  assert.ok(Math.abs(zw - zh) < 1e-9, `the aspect ratio holds: ${c.style.width} x ${c.style.height}`);
+  return zw;
+};
+
+/** Teardown waits on the renderer's own signal first: every bridge call it made has been answered (view.idle(), bounded and
+ * named), so no dispatcher write is still landing in the store directory while cleanup closes and removes it (the ENOTEMPTY
+ * the verification lane saw on rmdir of device-store under load). */
+async function teardown(a) { try { await a.view?.idle(); } finally { await a.cleanup(); } }
 
 /** Alice's chat open with `files` received (PNG, then a PDF, then a JPEG by default) and every image's thumbnail painted. */
 async function viewer(a, files = [[pngFixture(), 'one.png', 'image/png'], [Buffer.from('%PDF-1.7 text'), 'doc.pdf', 'application/pdf'], [jpegFixture(), 'two.jpg', 'image/jpeg']]) {
   const view = await loadSearchUi(a, { composer: true, viewer: true });
+  a.view = view;
   await view.rendered(1);
   const t = view.by('transcript'), a1 = a.f.device(alice, 1);
   await a.f.pairWith(a1);
@@ -68,7 +82,7 @@ test('AC1: a trusted click on an inline thumbnail opens the viewer dialog and pa
     const source = await readFile(new URL('../src/renderer/viewer.js', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /createObjectURL|data:image|\.src\s*=|innerHTML|fetch\(|localStorage/, 'no image URL, network or storage in the viewer');
     assert.deepEqual([...new Set([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))], ['attachments.image'], 'its one channel');
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
 });
 
 test('AC1: only a user\'s own activation opens it: untrusted clicks/keys, a held-key repeat and clicks beside the thumbnail ask nothing; Enter and Space do', async () => {
@@ -88,10 +102,10 @@ test('AC1: only a user\'s own activation opens it: untrusted clicks/keys, a held
     png.dispatch('keydown', { key: ' ', isTrusted: true });
     assert.equal((await u.stepAfter(n, 'opened by Space')).state, 'shown');
     assert.equal(u.asks().length, 2);
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
 });
 
-test('AC1: scroll and pinch zoom MEASURABLY scale the picture (the canvas transform), within the 1x..8x bounds; 0 resets', async () => {
+test('AC1: scroll and pinch zoom MEASURABLY scale the picture (the canvas layout size), within the 1x..8x bounds; 0 resets', async () => {
   const a = await attachmentsFixture();
   try {
     const u = await viewer(a), [png] = u.thumbs();
@@ -107,14 +121,83 @@ test('AC1: scroll and pinch zoom MEASURABLY scale the picture (the canvas transf
     for (let i = 0; i < 30; i++) stage.dispatch('wheel', { deltaY: -100 });
     assert.deepEqual([zoomOf(u.canvas), u.canvas.dataset.zoom], [8, '8'], 'clamped at 8x');
     for (let i = 0; i < 30; i++) stage.dispatch('wheel', { deltaY: 100 });
-    assert.deepEqual([zoomOf(u.canvas), u.canvas.style.transform], [1, ''], 'clamped at 1x (fit)');
+    assert.deepEqual([zoomOf(u.canvas), u.canvas.style.width, u.canvas.style.height], [1, '', ''], 'clamped at 1x (fit: the stylesheet sizes it)');
     u.dialog.dispatch('keydown', { key: '+' }); u.dialog.dispatch('keydown', { key: '+' });
     assert.equal(zoomOf(u.canvas), 1.5625);
     u.dialog.dispatch('keydown', { key: '0' });
     assert.equal(zoomOf(u.canvas), 1);
     assert.deepEqual([u.canvas.width, u.canvas.height], [pngSize.width, pngSize.height], 'zoom never re-asks or repaints: the bitmap stays');
     assert.equal(u.asks().length, 1);
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
+});
+
+test('AC1: a zoomed picture is reachable to every edge: zoom grows the fitted LAYOUT size (no transform) and the stage centres by auto margins, not flex alignment', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await viewer(a), [png] = u.thumbs();
+    await open(u, png);
+    const stage = u.view.by('viewer-stage');
+    // A stage half the picture's width: the fitted (1x) size is 4 x 2, so 2x lays the canvas out at 8 x 4 px.
+    stage.clientWidth = pngSize.width / 2; stage.clientHeight = 100;
+    u.dialog.dispatch('keydown', { key: '+' });
+    const fit = { width: pngSize.width / 2, height: pngSize.height / 2 };
+    assert.ok(Math.abs(zoomOf(u.canvas, fit) - 1.25) < 1e-9, `${u.canvas.style.width} x ${u.canvas.style.height}`);
+    for (let i = 0; i < 3; i++) u.dialog.dispatch('keydown', { key: '-' });
+    for (let i = 0; i < 30; i++) stage.dispatch('wheel', { deltaY: -100 });
+    assert.deepEqual([u.canvas.style.width, u.canvas.style.height, u.canvas.style.maxWidth, u.canvas.style.maxHeight], ['32px', '16px', 'none', 'none'], '8x of the fitted 4 x 2');
+    // A resized stage re-fits the zoomed size (the platform's resize step).
+    stage.clientWidth = pngSize.width; u.view.relayout();
+    assert.deepEqual([u.canvas.style.width, u.canvas.style.height], ['64px', '32px']);
+    u.dialog.dispatch('keydown', { key: '0' });
+    assert.deepEqual([u.canvas.style.width, u.canvas.style.maxWidth, u.canvas.dataset.zoom], ['', '', '1']);
+    const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+    const rule = (sel) => new RegExp(`^\\${sel} \\{([^}]*)\\}`, 'm').exec(css)?.[1] ?? '';
+    assert.doesNotMatch(rule('.viewer-stage'), /align-items:\s*center|justify-content:\s*center/, 'flex centring would clip the overflow past the top/left edges');
+    assert.match(rule('.viewer-stage'), /overflow: auto/);
+    assert.match(rule('.viewer-canvas'), /margin: auto/, 'auto margins centre a small picture and fall to 0 for an overflowing one');
+    assert.doesNotMatch(rule('.viewer-canvas'), /transform/);
+  } finally { await teardown(a); }
+});
+
+test('AC1: a held arrow key (repeat) steps nothing, and arrows pressed while an ask is in flight coalesce: ONE further ask, for the newest image', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const four = [[pngFixture(), '1.png', 'image/png'], [jpegFixture(), '2.jpg', 'image/jpeg'], [pngFixture(), '3.png', 'image/png'], [jpegFixture(), '4.jpg', 'image/jpeg']];
+    const u = await viewer(a, four), thumbs = u.thumbs();
+    await open(u, thumbs[0]);
+    u.dialog.dispatch('keydown', { key: 'ArrowRight', repeat: true }); u.dialog.dispatch('keydown', { key: 'ArrowLeft', repeat: true });
+    assert.deepEqual([u.asks().length, u.view.showViewer().count], [1, '1 of 4'], 'a held-key repeat asks nothing and moves nothing');
+    const n = u.steps();
+    // Three presses in one turn: the first asks image 2; 3 and 4 arrive while it is in flight, so only image 4 is asked next.
+    for (let i = 0; i < 3; i++) u.dialog.dispatch('keydown', { key: 'ArrowRight' });
+    assert.equal(u.view.showViewer().count, '4 of 4', 'the position follows every press at once');
+    await u.view.until(() => u.view.signals.viewer.slice(n).some((s) => s.state === 'shown'), 'the newest image shown');
+    assert.deepEqual(u.asks(), [thumbs[0], thumbs[1], thumbs[3]].map(u.refOf), 'image 3 (superseded while queued) was never asked');
+    assert.deepEqual([u.view.signals.viewer.slice(n).map((s) => s.state), u.canvas.width], [['shown'], 16], 'one step, the last JPEG');
+  } finally { await teardown(a); }
+});
+
+test('AC1: the keyboard still drives the viewer after a click on the picture moved focus out of the buttons (focus on body): Escape, arrows, Tab', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await viewer(a), [png, jpg] = u.thumbs(), body = u.view.body;
+    await open(u, png);
+    // A click on the picture blurs the focused header button; in the platform focus then lands on body (or the tabindex=-1 dialog).
+    u.canvas.dispatch('click', { isTrusted: true }); body.focus();
+    let n = u.steps();
+    body.dispatch('keydown', { key: 'ArrowRight' });
+    assert.equal((await u.stepAfter(n, 'next image from body')).count, '2 of 2');
+    body.focus();
+    assert.equal(body.dispatch('keydown', { key: 'Tab' }).defaultPrevented, true);
+    assert.equal(u.view.focused(), u.view.by('viewer-prev'), 'Tab from outside comes back into the dialog');
+    body.focus();
+    n = u.steps();
+    assert.equal(body.dispatch('keydown', { key: 'Escape' }).defaultPrevented, true);
+    assert.deepEqual([u.view.signals.viewer[n]?.state, u.dialog.hidden, u.view.focused()], ['closed', true, jpg], 'Escape closes and returns focus');
+    // Closed, the same keys on body do nothing to it.
+    body.dispatch('keydown', { key: 'ArrowLeft' }); body.dispatch('keydown', { key: 'Escape' });
+    assert.equal(u.steps(), n + 1);
+  } finally { await teardown(a); }
 });
 
 test('AC1: ArrowRight / ArrowLeft step through the chat\'s images by opaque ref (a non-image message is skipped), each a FRESH ask; the ends stay', async () => {
@@ -142,7 +225,7 @@ test('AC1: ArrowRight / ArrowLeft step through the chat\'s images by opaque ref 
     assert.deepEqual([u.steps(), u.asks().length], [n, 3], 'the first image stays');
     u.view.by('viewer-next').click();
     assert.equal((await u.stepAfter(n, 'Next button')).count, '2 of 2', 'the header buttons step the same way');
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
 });
 
 test('AC1: Escape closes the viewer, zeroes and drops its pixels, and returns focus to the thumbnail of the image it showed', async () => {
@@ -162,7 +245,7 @@ test('AC1: Escape closes the viewer, zeroes and drops its pixels, and returns fo
     await u.stepAfter(n, 'next image');
     u.view.by('viewer-close').click();
     assert.deepEqual([u.dialog.hidden, u.view.focused(), u.canvas.width], [true, jpg, 0]);
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
 });
 
 test('AC1: the dialog keeps Tab inside it (aria-modal): focus cycles over its enabled controls', async () => {
@@ -176,7 +259,7 @@ test('AC1: the dialog keeps Tab inside it (aria-modal): focus cycles over its en
     assert.equal(u.view.focused(), close);
     close.dispatch('keydown', { key: 'Tab', shiftKey: true });
     assert.equal(u.view.focused(), next);
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
 });
 
 test('AC2: a hidden page clears the viewer AT ONCE (bitmap zeroed, size 0, closed) and nothing is asked while hidden; showing it again re-opens nothing', async () => {
@@ -193,7 +276,7 @@ test('AC2: a hidden page clears the viewer AT ONCE (bitmap zeroed, size 0, close
     assert.deepEqual([u.asks().length, u.dialog.hidden, u.canvas.paints], [asked, true, 1], 'no viewer ask or paint until the user opens it again');
     await open(u, u.thumbs()[0]);
     assert.deepEqual([u.asks().length, u.canvas.paints], [asked + 1, 2], 'a reveal is a fresh ask');
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
 });
 
 for (const [condition, apply, lift] of [
@@ -213,7 +296,7 @@ for (const [condition, apply, lift] of [
       lift(a);
       await u.tickUntil(() => u.thumbs().some(painted), 'thumbnails back after protection lifted');
       assert.deepEqual([u.dialog.hidden, u.canvas.paints], [true, paints], 'the viewer stays closed, nothing repainted by itself');
-    } finally { await a.cleanup(); }
+    } finally { await teardown(a); }
   });
 }
 
@@ -224,7 +307,7 @@ test('AC2: opened while protection already holds (locked before the click), the 
     a.protection.screenLocked(true);
     const step = await open(u, png);
     assert.deepEqual([step.state, step.open, u.canvas.paints, u.canvas.width], ['protected', false, 0, 0]);
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
 });
 
 test('AC3: a decoder failure shows no picture, says so, and never falls back to other bytes; opening again retries with a fresh worker', async () => {
@@ -236,7 +319,7 @@ test('AC3: a decoder failure shows no picture, says so, and never falls back to 
     assert.deepEqual([step.state, step.open, step.note, u.canvas.paints, u.canvas.hidden], ['failed', true, "Couldn't show the image. Open it again to retry.", 0, true]);
     u.dialog.dispatch('keydown', { key: 'Escape' });
     assert.equal((await open(u, png)).state, 'shown');
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
 });
 
 test('AC1: a thumbnail outside the ACTIVE transcript (moved into a multi-chat preview log) opens nothing; multichat.js makes it inert there', async () => {
@@ -253,13 +336,14 @@ test('AC1: a thumbnail outside the ACTIVE transcript (moved into a multi-chat pr
     assert.equal((await open(u, u.thumbs()[0])).state, 'shown');
     const multichat = await readFile(new URL('../src/renderer/multichat.js', import.meta.url), 'utf8');
     assert.match(multichat, /n\.className === 'msg-link' \|\| n\.className === 'msg-thumb'/, 'inert(): the thumbnail joins the links (tabIndex -1, aria-disabled) in a preview');
-  } finally { await a.cleanup(); }
+  } finally { await teardown(a); }
 });
 
 test('AC1/AC4: the markup and theme: a labelled modal dialog after the columns, viewer.js loaded last, every visual value a token or --ws- name', async () => {
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
-  assert.match(html, /<div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-title" hidden>/);
+  // tabindex=-1: a click on the picture, stage or note focuses the dialog itself, so focus never falls to body behind it.
+  assert.match(html, /<div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-title" tabindex="-1" hidden>/);
   for (const [id, label] of [['viewer-prev', 'Previous image'], ['viewer-next', 'Next image'], ['viewer-close', 'Close viewer']]) assert.match(html, new RegExp(`id="${id}" class="button-icon" type="button" aria-label="${label}"`));
   assert.match(html, /<canvas id="viewer-canvas" class="viewer-canvas" role="img" aria-label="Image" hidden><\/canvas>/);
   assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><\/head>/);
