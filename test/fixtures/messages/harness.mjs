@@ -201,10 +201,14 @@ function compose(h, state) {
     },
     /** `device` installs a session to this computer from its published prekeys (a first message is then a PreKeySignalMessage). */
     async pairWith(device) { const upload = state.upload ??= await h.publishPrekeys(); await device.installFromUpload(me(), upload, h.ctx.registrationId); },
-    /** One 1:1 envelope frame from `device` carrying `doc`. */
-    async frame(device, doc, { sourceAci = device.aci, sourceDeviceId = device.deviceId, timestamp = h.clock.now } = {}) {
+    /**
+     * One 1:1 envelope frame from `device` carrying `doc`. `type` overrides the envelope tag (MSGR-14.23-DESKTOP: an updated
+     * peer tags typing `typing` whatever the bytes are); `form` reports what the sealed bytes are ('prekey' | 'ciphertext').
+     */
+    async frame(device, doc, { sourceAci = device.aci, sourceDeviceId = device.deviceId, timestamp = h.clock.now, type, form } = {}) {
       const sealed = await device.seal(me(), doc);
-      return messageFrame({ type: sealed.type, sourceAci, sourceDeviceId, timestamp, content: sealed.content });
+      if (form) form(sealed.type);
+      return messageFrame({ type: type ?? sealed.type, sourceAci, sourceDeviceId, timestamp, content: sealed.content });
     },
     /** Pushes frames, then waits for persistence, ack and every consumer. */
     async deliver(frames) { await h.deliver(frames); await f.settled(`delivered ${frames.length} frame(s)`); },
