@@ -1,0 +1,291 @@
+// MSGR-14.4-DESKTOP AC1 through the production UI: the verbatim ui.js + chats.js + search.js + transcript.js + compose.js +
+// quote.js in one vm context (fixtures/chats/chats-ui.mjs `composer: true, quotes: true` via fixtures/search/search-ui.mjs),
+// answered through the production dispatcher by the REAL message path (fixtures/messages/harness.mjs). Each of the four
+// interactions (right-click menu, hover Reply action, trackpad swipe, Cmd/Ctrl+R) quotes the intended row into the composer's
+// chip; Cancel (and a chat switch, and a taken send) drops it; the send carries its opaque ref and the main process re-derives
+// the quote; a click on an AVAILABLE received quote navigates to the original (measured: scrolled into view + highlighted),
+// an unavailable one invokes nothing. Waits are on each effect's own signal (#composer-quote data-quotes / data-state,
+// #composer data-sends, #transcript data-state). The trackpad swipe is modelled as the WheelEvents a two-finger horizontal
+// swipe delivers (deltaX dominating deltaY); real macOS gesture recognition is not exercised here.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { aliceConversation } from './fixtures/account-sync/phone.mjs';
+import { attachmentsFixture } from './fixtures/attachments/harness.mjs';
+import { alice, bob, extraMemberAcis, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
+import { messageFrame, textDoc } from './fixtures/messages/peers.mjs';
+import { loadSearchUi } from './fixtures/search/search-ui.mjs';
+import { ids, loadMultiTranscriptUi, multiTranscriptFixture } from './fixtures/transcript/transcript-ui.mjs';
+import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
+
+const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club';
+// Stall bound for waits behind a real main-process round trip (messages.open / messages.send: real libsignal + sealed store),
+// the same headroom as the harness's settled() (fixtures/sync/harness.mjs settleMs) for the loaded `npm test` run, where a
+// send outran the 5 s default. A stall detector on the effect's own signal, never a sleep: a healthy run returns at once.
+const STALL_MS = 20_000;
+/** Drains in-flight service work before the store directory is removed, so a failed wait reports its own cause, never ENOTEMPTY. */
+const finish = async (f) => { await f.settled('drained before cleanup').catch(() => {}); await f.cleanup(); };
+async function quoting(f, bridge = f) {
+  const view = await loadSearchUi(bridge, { composer: true, quotes: true });
+  assert.ok(view.quoteLoaded, 'quote.js ran');
+  await view.rendered(1);
+  const chip = view.by('composer-quote'), transcript = view.by('transcript'), field = view.by('composer-field'), node = view.by('composer');
+  const open = async (title) => { const loads = view.signals.transcript.length; view.row(title).click(); await view.until(() => view.signals.transcript.length > loads, `${title} opened`, STALL_MS); };
+  const row = (text) => transcript.children.find((n) => (n.className === 'msg-own' ? n : n.children[0]).children[0].textContent === text);
+  const picked = (n) => view.until(() => chip.dataset.quotes === String(n), `quote ${n} picked`, STALL_MS);
+  const shown = () => ({ hidden: chip.hidden, author: view.by('composer-quote-author').textContent, text: view.by('composer-quote-text').textContent,
+    ref: chip.dataset.quoteRef ?? '', via: chip.dataset.via ?? '' });
+  const sendNow = (text) => { field.value = text; field.dispatch('input'); field.dispatch('keydown', { key: 'Enter', keyCode: 13 }); };
+  const answered = (n) => view.until(() => node.dataset.sends === String(n), `send ${n} answered`, STALL_MS);
+  const sends = () => view.calls.filter((c) => c.channel === 'messages.send').map((c) => JSON.parse(c.payload));
+  return { view, chip, transcript, field, open, row, picked, shown, sendNow, answered, sends };
+}
+/** Alice's two texts, received before the UI loads. */
+async function seeded() {
+  const f = await messagesFixture(), a1 = f.device(alice, 1), T = f.h.clock.now - 60_000;
+  await f.pairWith(a1);
+  for (const [i, text] of ['first from Alice', 'second from Alice'].entries()) await f.deliver([await f.frame(a1, textDoc(T + i, text))]);
+  return f;
+}
+
+test('AC1 right-click: the menu\'s Reply quotes exactly that row into the composer; the send carries its ref and the main process quotes it', async () => {
+  const f = await seeded();
+  try {
+    const c = await quoting(f);
+    await c.open(ALICE);
+    // A right-click outside a message row (the transcript itself) offers nothing.
+    const outside = c.transcript.dispatch('contextmenu', { clientX: 1, clientY: 1 });
+    assert.deepEqual([outside.defaultPrevented, c.view.by('quote-menu').hidden], [false, true]);
+    const target = c.row('first from Alice');
+    const opened = target.children[0].children[0].dispatch('contextmenu', { clientX: 40, clientY: 80 });
+    assert.deepEqual([opened.defaultPrevented, c.view.by('quote-menu').hidden], [true, false], 'the menu opens instead of the platform menu');
+    c.view.by('quote-menu-reply').click();
+    await c.picked(1);
+    assert.deepEqual(c.shown(), { hidden: false, author: ALICE, text: 'first from Alice', ref: target.dataset.messageRef, via: 'menu' });
+    assert.equal(c.view.by('quote-menu').hidden, true);
+    c.sendNow('replying to the first'); await c.answered(1);
+    assert.deepEqual(c.sends().map((s) => s.quoteRef), [target.dataset.messageRef], 'the opaque ref of the quoted row went with the send');
+    assert.equal(c.chip.hidden, true, 'a taken send drops the quote');
+    await f.settled('sent');
+    const reply = (await f.transcript(ALICE)).find((r) => r.text === 'replying to the first');
+    assert.deepEqual([reply.quoteState, reply.quoteAuthor, reply.quoteText], ['available', ALICE, 'first from Alice']);
+  } finally { await finish(f); }
+});
+
+test('AC1 hover action: the row\'s Reply button (outside the text, keyboard-reachable) quotes that row', async () => {
+  const f = await seeded();
+  try {
+    const c = await quoting(f);
+    await c.open(ALICE);
+    const target = c.row('second from Alice'), reply = target.children.find((n) => n.className === 'msg-reply');
+    assert.ok(reply, 'every row carries the Reply action');
+    assert.deepEqual([reply.dataset.action, reply.getAttribute('aria-label'), reply.tabIndex, reply.textContent], ['reply', 'Reply', 0, ''], 'labelled, in the Tab order, no text added to the row');
+    assert.notEqual(reply.parentNode, target.children[0], 'outside the bubble text');
+    reply.click();
+    await c.picked(1);
+    assert.deepEqual([c.shown().text, c.shown().ref, c.shown().via], ['second from Alice', target.dataset.messageRef, 'action']);
+  } finally { await finish(f); }
+});
+
+test('AC1 trackpad swipe: a horizontal two-finger swipe over a row quotes it; a vertical scroll never does', async () => {
+  const f = await seeded();
+  try {
+    const c = await quoting(f);
+    await c.open(ALICE);
+    const target = c.row('first from Alice'), text = target.children[0].children[0];
+    for (let i = 0; i < 10; i++) text.dispatch('wheel', { deltaX: 2, deltaY: 30, timeStamp: i * 16 });
+    assert.equal(c.chip.dataset.quotes, undefined, 'scrolling (deltaY dominant) quotes nothing');
+    for (let i = 0; i < 3; i++) text.dispatch('wheel', { deltaX: 20, deltaY: 1, timeStamp: 1000 + i * 16 });
+    assert.equal(c.chip.dataset.quotes, undefined, 'a short horizontal nudge (below the swipe distance) quotes nothing');
+    text.dispatch('wheel', { deltaX: 30, deltaY: 2, timeStamp: 1048 });
+    await c.picked(1);
+    assert.deepEqual([c.shown().text, c.shown().ref, c.shown().via], ['first from Alice', target.dataset.messageRef, 'swipe']);
+  } finally { await finish(f); }
+});
+
+test('AC1 keyboard: Cmd+R / Ctrl+R quotes the newest message; ignored in another text field; nothing with an empty chat', async () => {
+  const f = await seeded();
+  try {
+    const c = await quoting(f);
+    // Linked: the Conversations region shows, so ui.js switches the page to the workspace view the shortcut lives in.
+    c.view.by('sync').hidden = false;
+    assert.equal(c.view.body.dataset.view, 'workspace');
+    await c.open(SELF);
+    c.view.press('r', { ctrlKey: true, target: c.field });
+    assert.equal(c.chip.dataset.quotes, undefined, 'an empty transcript quotes nothing');
+    await c.open(ALICE);
+    const search = c.view.by('search-field');
+    search.dispatch('keydown', { key: 'r', metaKey: true });
+    assert.equal(c.chip.dataset.quotes, undefined, 'never taken over while typing in the search field');
+    const pressed = c.field.dispatch('keydown', { key: 'R', metaKey: true });
+    await c.picked(1);
+    assert.equal(pressed.defaultPrevented, true);
+    assert.deepEqual([c.shown().text, c.shown().via], ['second from Alice', 'keyboard']);
+  } finally { await finish(f); }
+});
+
+test('AC1 Cancel drops the quote (button and Escape); a chat switch drops it; the next send carries none', async () => {
+  const f = await seeded();
+  try {
+    const c = await quoting(f);
+    await c.open(ALICE);
+    const reply = (text) => c.row(text).children.find((n) => n.className === 'msg-reply').click();
+    reply('first from Alice'); await c.picked(1);
+    c.view.by('composer-quote-cancel').click();
+    assert.deepEqual([c.chip.hidden, c.chip.dataset.state, c.shown().text, c.shown().ref], [true, 'cancelled', '', '']);
+    reply('first from Alice'); await c.picked(2);
+    const esc = c.field.dispatch('keydown', { key: 'Escape' });
+    assert.deepEqual([esc.defaultPrevented, c.chip.hidden], [true, true], 'Escape in the composer cancels');
+    reply('second from Alice'); await c.picked(3);
+    await c.open(SELF);
+    assert.deepEqual([c.chip.hidden, c.chip.dataset.state], [true, 'cleared'], 'another chat drops it');
+    await c.open(ALICE);
+    c.sendNow('no quote now'); await c.answered(1);
+    assert.deepEqual(c.sends().map((s) => s.quoteRef), ['']);
+  } finally { await finish(f); }
+});
+
+test('AC1 Cancel while the send is in flight never strips the quote from the send already taken', async () => {
+  const f = await seeded();
+  try {
+    let release = null;
+    const c = await quoting(f, { call: (channel, payload) => (channel === 'messages.send' && release === null
+      ? new Promise((resolve) => { release = () => resolve(f.call(channel, payload)); }) : f.call(channel, payload)) });
+    await c.open(ALICE);
+    const target = c.row('first from Alice');
+    target.children.find((n) => n.className === 'msg-reply').click(); await c.picked(1);
+    c.sendNow('quoted and cancelled late');
+    await c.view.until(() => release !== null, 'the send is in flight', STALL_MS);
+    c.view.by('composer-quote-cancel').click();
+    release(); await c.answered(1);
+    assert.deepEqual(c.sends().map((s) => s.quoteRef), [target.dataset.messageRef]);
+    await f.settled('sent');
+    assert.equal((await f.transcript(ALICE)).find((r) => r.text === 'quoted and cancelled late').quoteState, 'available');
+  } finally { await finish(f); }
+});
+
+test('AC1 clicking an available received quote locates the original (scrolled into view, highlighted); an unavailable one invokes nothing', async () => {
+  const f = await messagesFixture();
+  try {
+    const a1 = f.device(alice, 1), T = f.h.clock.now - 60_000;
+    await f.pairWith(a1);
+    await f.deliver([await f.frame(a1, textDoc(T, 'the original question'))]);
+    await f.deliver([await f.frame(a1, textDoc(T + 1, 'my own answer', { quote: { timestamp: T, authorAci: alice, text: 'ignored copy' } }))]);
+    const c = await quoting(f);
+    await c.open(ALICE);
+    const original = c.row('the original question'), quote = () => c.row('my own answer').children[0].children.find((n) => n.className === 'msg-quote');
+    assert.deepEqual([quote().dataset.state, quote().children[0].textContent, quote().children[1].textContent, quote().tabIndex], ['available', ALICE, 'the original question', 0]);
+    const loads = c.view.signals.transcript.length;
+    quote().dispatch('click', { isTrusted: false });
+    assert.equal(c.view.signals.transcript.length, loads, 'an untrusted (scripted) click navigates nothing');
+    quote().dispatch('click', { isTrusted: true });
+    const step = await c.view.loaded(loads + 1);
+    assert.deepEqual([step.state, step.target], ['navigated', original.dataset.messageRef]);
+    const target = c.transcript.children.find((n) => n.dataset.messageRef === original.dataset.messageRef);
+    assert.equal(target.dataset.highlighted, 'true');
+    assert.ok(c.view.scrolls.some((s) => s.node === target && s.options.block === 'center'), 'the original was scrolled into view');
+    // The original is deleted in the main process: the quote turns unavailable, and a click asks nothing.
+    await f.h.search.deleteMessage(aliceConversation, `${alice}:${T}`);
+    await c.open(SELF); await c.open(ALICE);
+    assert.deepEqual([quote().dataset.state, quote().children[1].textContent, quote().getAttribute('aria-disabled'), quote().tabIndex], ['unavailable', 'Original message not available', 'true', -1]);
+    const calls = c.view.calls.length;
+    quote().dispatch('click', { isTrusted: true }); quote().dispatch('keydown', { key: 'Enter', isTrusted: true });
+    assert.equal(c.view.calls.length, calls, 'no bridge call at all for an unavailable quote');
+  } finally { await finish(f); }
+});
+
+test('AC1 in a multi-chat preview column the Reply action and the quote block are inert (no quoting there), live again once handed back', async () => {
+  const f = await multiTranscriptFixture({ long: 0 });
+  try {
+    await f.write(ids.mara, 'mara original');
+    await f.write(ids.mara, 'mara reply', false, 'x1');
+    const view = await loadMultiTranscriptUi(f, { quotes: true });
+    await view.open('Mara Okafor');
+    const all = (node) => [node, ...node.children.flatMap(all)];
+    const of = (cls) => all(view.t).filter((n) => n.className === cls);
+    const [reply] = of('msg-reply'), [quote] = of('msg-quote');
+    assert.deepEqual([reply.tabIndex, reply.getAttribute('aria-disabled')], [0, null], 'live in the active transcript');
+    // This fixture composes search-boundary.ts without the quote attribution port: the quote shows unavailable (never named).
+    assert.equal(quote.dataset.state, 'unavailable');
+    view.toggle();
+    const n = view.signals.transcript.length;
+    view.add('Priya Lal');
+    await view.until(() => view.signals.transcript.length > n, 'Priya loaded'); await view.settled('Priya load');
+    assert.ok(all(view.column('Mara Okafor')).includes(reply), 'the row now sits in the preview column');
+    assert.deepEqual([reply.tabIndex, reply.getAttribute('aria-disabled'), quote.tabIndex, quote.getAttribute('aria-disabled')], [-1, 'true', -1, 'true']);
+    // (A click in a preview only activates its column, multichat.js; quote.js listens on #transcript only.)
+    assert.equal(view.by('composer-quote').dataset.quotes, undefined, 'nothing quoted from a preview');
+    const m = view.signals.transcript.length;
+    view.column('Mara Okafor').click();
+    await view.until(() => view.signals.transcript.length > m, 'Mara handed back'); await view.settled('kept hand-back');
+    assert.deepEqual([reply.tabIndex, reply.getAttribute('aria-disabled')], [0, null], 'live again');
+    assert.equal(quote.tabIndex, -1, 'an unavailable quote stays out of the Tab order');
+    reply.click();
+    await view.until(() => view.by('composer-quote').dataset.quotes === '1', 'quoted after the hand-back');
+  } finally { await f.cleanup(); }
+});
+
+test('AC2 group attribution in the composer: the chip names the quoted MEMBER exactly as the sent quote does (never "Someone" for a named member)', async () => {
+  const f = await messagesFixture({ extraMembers: 1 });
+  try {
+    const [x] = extraMemberAcis(1), b = f.device(bob), xd = f.device(x), T0 = f.h.clock.now - 60_000;
+    // As test/quotes.test.mjs: this computer's sender key reaches Bob and X first, then each member hands off its own.
+    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'hello group', quoteRef: '' }); await f.settled('group hello');
+    for (const d of [b, xd]) { await f.groupReads(d); await f.deliver([await f.frame(d, await d.distribution(groupId))]); }
+    const group = async (d, doc) => f.deliver([messageFrame({ type: 'ciphertext', sourceAci: d.aci, sourceDeviceId: 1, timestamp: doc.timestamp, groupId, content: await d.groupSeal(groupId, doc) })]);
+    await group(b, textDoc(T0, 'bob asks'));
+    await group(xd, textDoc(T0 + 1, 'x answers'));
+    // Bob has a synced username (the snapshot's name source for a member without a listed direct chat); X has none.
+    const synced = readApplied(f.h.store()), bobName = 'bob.42';
+    await f.h.store().put(syncNamespace, linkedStateRecordId, { ...synced, contacts: synced.contacts.some((c) => c.aci === bob)
+      ? synced.contacts.map((c) => (c.aci === bob ? { ...c, username: bobName } : c)) : [...synced.contacts, { ...synced.contacts[0], aci: bob, username: bobName }] });
+    const c = await quoting(f);
+    await c.open(GROUP);
+    const reply = (text) => c.row(text).children.find((n) => n.className === 'msg-reply').click();
+    reply('bob asks'); await c.picked(1);
+    assert.deepEqual([c.shown().author, c.shown().text], [bobName, 'bob asks'], 'the chip names Bob, not "Someone"');
+    c.sendNow('answering bob'); await c.answered(1); await f.settled('group reply');
+    const sent = (await f.transcript(GROUP)).find((r) => r.text === 'answering bob');
+    assert.deepEqual([sent.quoteState, sent.quoteAuthor], ['available', bobName], 'the chip named exactly who the sent quote names');
+    reply('x answers'); await c.picked(2);
+    assert.equal(c.shown().author, 'Someone', 'a member with no synced name: the same named gap the quote itself shows');
+    reply('hello group'); await c.picked(3);
+    assert.equal(c.shown().author, 'You');
+  } finally { await finish(f); }
+});
+
+test('AC2 a view-once row offers no Reply: no hover action, no menu, and Cmd/Ctrl+R skips it to the newest quotable row', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const a1 = a.f.device(alice, 1), T = a.h.clock.now - 60_000;
+    await a.f.pairWith(a1);
+    await a.f.deliver([await a.f.frame(a1, textDoc(T, 'before the photo'))]);
+    const once = a.peerUpload(Buffer.from('view once photo bytes'), { timestamp: T + 1, fileName: 'photo.jpg', contentType: 'image/jpeg' });
+    once.attachments[0].viewOnce = true; once.body = 'a view-once caption';
+    await a.f.deliver([await a.f.frame(a1, once)]); await a.settled('view-once received');
+    const c = await quoting(a);
+    c.view.by('sync').hidden = false;
+    await c.open(ALICE);
+    const photo = c.row('a view-once caption'), before = c.row('before the photo');
+    assert.deepEqual([photo.dataset.quotable, before.dataset.quotable], ['false', undefined]);
+    assert.equal(photo.children.find((n) => n.className === 'msg-reply'), undefined, 'no Reply action on the view-once row');
+    assert.ok(before.children.find((n) => n.className === 'msg-reply'), 'control: the ordinary row keeps it');
+    const menu = photo.children[0].children[0].dispatch('contextmenu', { clientX: 1, clientY: 1 });
+    assert.deepEqual([menu.defaultPrevented, c.view.by('quote-menu').hidden], [false, true], 'no Reply menu over it');
+    c.field.dispatch('keydown', { key: 'r', ctrlKey: true });
+    await c.picked(1);
+    assert.deepEqual([c.shown().text, c.shown().ref], ['before the photo', before.dataset.messageRef], 'Ctrl+R skipped the newer view-once row');
+  } finally { await finish(a); }
+});
+
+test('index.html: the quote chip, its Cancel and the menu are in the markup, quote.js loads last and reaches no channel', async () => {
+  const read = (p) => readFile(new URL(`../src/renderer/${p}`, import.meta.url), 'utf8');
+  const [html, quote, css] = await Promise.all([read('index.html'), read('quote.js'), read('workspace.css')]);
+  assert.match(html, /<div id="composer-quote" class="composer-quote" role="group" aria-label="Reply" hidden>/);
+  assert.match(html, /<button id="composer-quote-cancel" class="button-icon composer-quote-cancel" type="button" aria-label="Cancel reply">/);
+  assert.match(html, /<div id="quote-menu" class="folder-menu quote-menu" role="menu" aria-label="Message" hidden><button id="quote-menu-reply" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Reply<\/button><\/div>/);
+  assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><\/head>/);
+  assert.match(html, /Named gap: the design of record has no reply artboard/);
+  assert.doesNotMatch(quote, /invoke\(|console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML/);
+  assert.match(css, /\.msg-quote \{[^}]*order: -2;/); assert.match(css, /\.msg-reply \{[^}]*width: var\(--size-control\);[^}]*height: var\(--size-control\);/);
+});

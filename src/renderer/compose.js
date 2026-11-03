@@ -20,6 +20,9 @@
 //     when it closes), inactive once it is emptied, its text was sent or another chat opens. The main process
 //     (typing.ts) alone decides whether anything leaves (the synced Typing indicators switch, the phone's rhythm); the text
 //     itself never crosses.
+//   - MSGR-14.4-DESKTOP: the quote chip quote.js fills (#composer-quote, for the chat it was picked in) goes with the send as
+//     messages.send `quoteRef` (its opaque message ref, '' without one); once that send was taken the chip is cancelled
+//     (a quote picked while it was in flight stays for the next one). The main process re-derives the quote.
 // Signals (attributes only): #composer data-state idle | sending | sent | failed | unsupported, data-sends (answered
 // sends), data-draft (the ref whose draft was restored) and data-saves (answered draft saves).
 // MSGR-14.10-DESKTOP attachments (attachments.* channels): Add attachment (#composer-attach, the artboard's 48 px button)
@@ -52,6 +55,8 @@
   if (!bridge) { field.addEventListener('input', grow); return; }
   const saveAfterMs = 400, chunkBytes = 3 * 1024 * 1024;
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
+  const chip = by('composer-quote');
+  const quoteFor = (to) => (chip && !chip.hidden && chip.dataset.quoteChat === to ? String(chip.dataset.quoteRef ?? '') : '');
   let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, loads = 0, typingIn = '';
   // Attachments: the files waiting their turn, whether one is in flight, and the staged refs of failed uploads ({ref, chat}).
   let queue = [], attaching = false, retries = [], attachments = 0, fileSaves = 0, fileRetries = 0;
@@ -114,10 +119,14 @@
     sending = true; update(); say(''); composer.dataset.state = 'sending';
     // The draft is cleared by the send in the main process: a pending save must not write it back.
     if (timer !== null) { clearTimeout(timer); timer = null; } pending = null;
-    const answer = await bridge.invoke('messages.send', { ref: to, text }).catch(() => null);
+    // MSGR-14.4-DESKTOP: the quote quote.js shows for THIS chat (its opaque message ref; '' = none) goes with the send.
+    const quoteRef = quoteFor(to);
+    const answer = await bridge.invoke('messages.send', { ref: to, text, quoteRef }).catch(() => null);
     sending = false;
     const taken = answer !== null && answer.sent === true;
     if (taken) reportTyping(to, false);
+    // A taken send used its quote: the chip is cancelled, unless another quote was picked meanwhile (that one stays).
+    if (taken && quoteRef !== '' && quoteFor(to) === quoteRef) by('composer-quote-cancel')?.click();
     // Typing may have gone on while the send was in flight: only the sent prefix is removed (an edit that was not a pure
     // append is left as it is), and the pending draft is re-saved as what remains, never the sent text.
     if (taken && ref === to) {

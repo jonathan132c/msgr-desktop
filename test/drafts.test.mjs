@@ -53,7 +53,7 @@ test('AC2 drafts survive account sync: one sealed draftSync per typing pause, a 
     // A local edit after it is stamped past the stored version, so it supersedes; a send clears it everywhere.
     await f.call('drafts.set', { ref: a, text: 'edited here' });
     await f.settled('edited'); f.fireDraftTimers();
-    await f.call('messages.send', { ref: a, text: 'edited here' });
+    await f.call('messages.send', { ref: a, text: 'edited here', quoteRef: '' });
     await f.settled('sent');
     assert.equal((await f.call('drafts.get', { ref: a })).text, '');
     const docs = (await f.h.phoneReads()).map((d) => JSON.parse(d));

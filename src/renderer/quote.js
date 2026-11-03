@@ -1,0 +1,94 @@
+'use strict';
+// Quoted replies (MSGR-14.4-DESKTOP): a classic deferred script (CSP script-src 'self') wrapped so it adds no global. It
+// has NO bridge authority of its own: it only picks which message of the open #transcript the next send quotes and shows
+// it in the composer's quote chip (#composer-quote); compose.js sends the chip's opaque message ref as messages.send
+// `quoteRef`, and the main process re-derives it from the encrypted history (the quoted text there, never from here).
+// The four ways to quote a message, as desktop-spec.md names them ("reply from right-click or swipe on trackpad", "hover
+// actions on bubbles", Reply to last message Cmd/Ctrl+R):
+//   - right-click on a message row opens the one-item #quote-menu (Reply; Escape or a click elsewhere closes it);
+//   - the row's hover Reply action (button.msg-reply, search.js renders it outside the text; keyboard-reachable);
+//   - a horizontal two-finger trackpad swipe over a row (wheel events whose |deltaX| exceeds |deltaY|, summed per row to
+//     swipePx within swipeGapMs of each other; any vertical step ends it, so scrolling never quotes);
+//   - Cmd+R (macOS) / Ctrl+R: the newest quotable row of the open chat; never while focus is in another text field (the
+//     search or rename inputs), where the key is left alone.
+// Only a row with text can be quoted (iOS: texts and captioned attachments), never a view-once one (data-quotable="false";
+// the main process refuses it too). The chip names the row's sender as messages.list attributes it (search.js
+// data-author: "You", the direct chat's peer, a group member by the very name a quote of that row will carry, "Someone"
+// only for a member with no synced name), falling back to You / the chat's title / Someone. Cancel (the chip's 44 px button, or Escape
+// in the composer) drops the quote; opening another chat drops it too, and compose.js clicks Cancel once a send that
+// carried the quote was taken. Text is written with textContent only; nothing is stored or logged.
+// Signals (attributes only): #composer-quote data-state quoting | cancelled | cleared, data-quotes (quotes picked),
+// data-via (menu | action | swipe | keyboard), data-quote-ref / data-quote-chat (what compose.js sends).
+(() => {
+  const by = (id) => document.getElementById(id);
+  const transcript = by('transcript'), rows = by('chat-rows'), chip = by('composer-quote'), author = by('composer-quote-author'), said = by('composer-quote-text');
+  const cancel = by('composer-quote-cancel'), menu = by('quote-menu'), menuReply = by('quote-menu-reply'), field = by('composer-field');
+  if (!transcript || !rows || !chip || !author || !said || !cancel) return;
+  const swipePx = 64, swipeGapMs = 300;
+  let picked = 0, menuRow = null, swipe = { row: null, dx: 0, at: 0 };
+  const selected = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null;
+  /** The message row (a direct child of #transcript with an opaque message ref) `node` is in, or null. */
+  const rowOf = (node) => {
+    for (let n = node; n && n !== transcript; n = n.parentNode) if (n.parentNode === transcript) return n.dataset?.messageRef ? n : null;
+    return null;
+  };
+  const textOf = (row) => ((row.className === 'msg-own' ? row : row.children[0])?.children[0]?.textContent ?? '');
+  const quotable = (row) => row !== null && row.parentNode === transcript && row.dataset.quotable !== 'false' && textOf(row).trim() !== '';
+  /** The chip's author: the row's sender exactly as messages.list attributes it (search.js data-author), so a group member is
+   * named as the sent quote will name them; only a row without that name falls back (You / the direct chat's title / Someone). */
+  const authorOf = (row, chat) => (row.className === 'msg-own' ? 'You' : row.dataset.author
+    || (chat.dataset.kind === 'direct' ? chat.dataset.title || 'Unknown' : 'Someone'));
+  const closeMenu = () => { if (menu && !menu.hidden) menu.hidden = true; menuRow = null; };
+  const drop = (state) => {
+    chip.hidden = true; author.textContent = ''; said.textContent = '';
+    chip.dataset.quoteRef = ''; chip.dataset.quoteChat = ''; chip.dataset.state = state;
+  };
+  /** Shows `row` as the quote of the next send in the open chat; false when it cannot be quoted. */
+  const quote = (row, via) => {
+    const chat = selected();
+    closeMenu();
+    if (!quotable(row) || chat === null || !chat.dataset.ref) return false;
+    author.textContent = authorOf(row, chat);
+    said.textContent = textOf(row);
+    chip.dataset.quoteRef = row.dataset.messageRef; chip.dataset.quoteChat = chat.dataset.ref; chip.dataset.via = via;
+    chip.hidden = false; chip.dataset.state = 'quoting'; chip.dataset.quotes = String(++picked);
+    field?.focus();
+    return true;
+  };
+  // Right-click: the menu over the row (its one item quotes it).
+  transcript.addEventListener('contextmenu', (event) => {
+    const row = rowOf(event.target);
+    if (!menu || !menuReply || !quotable(row)) return;
+    event.preventDefault();
+    menuRow = row; menu.hidden = false;
+    if (menu.style) { menu.style.left = `${Number(event.clientX) || 0}px`; menu.style.top = `${Number(event.clientY) || 0}px`; }
+    menuReply.focus();
+  });
+  if (menuReply) menuReply.addEventListener('click', () => { quote(menuRow, 'menu'); });
+  document.addEventListener('click', (event) => { if (menu && !menu.hidden && !menu.contains(event.target)) closeMenu(); });
+  // The hover action (search.js's button.msg-reply, data-action reply; compose.js ignores that action).
+  transcript.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action]');
+    if (button && button.dataset.action === 'reply') quote(rowOf(button), 'action');
+  });
+  // The trackpad swipe: horizontal wheel steps over ONE row, close together, past swipePx (either direction).
+  transcript.addEventListener('wheel', (event) => {
+    const row = rowOf(event.target), dx = Number(event.deltaX) || 0, dy = Number(event.deltaY) || 0, at = Number(event.timeStamp) || 0;
+    if (row === null || Math.abs(dx) <= Math.abs(dy)) { swipe = { row: null, dx: 0, at }; return; }
+    if (swipe.row !== row || at - swipe.at > swipeGapMs) swipe = { row, dx: 0, at };
+    swipe.dx += dx; swipe.at = at;
+    if (Math.abs(swipe.dx) >= swipePx) { swipe = { row: null, dx: 0, at }; quote(row, 'swipe'); }
+  }, { passive: true });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menu && !menu.hidden) { event.preventDefault(); closeMenu(); return; }
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'r') return;
+    if (document.body.dataset.view !== 'workspace' || event.target?.tagName === 'INPUT') return;
+    event.preventDefault();
+    const last = Array.from(transcript.children).filter(quotable).pop();
+    if (last) quote(last, 'keyboard');
+  });
+  cancel.addEventListener('click', () => { drop('cancelled'); field?.focus(); });
+  if (field) field.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !chip.hidden) { event.preventDefault(); drop('cancelled'); } });
+  // Another chat opened (after ui.js selected it): the quote belonged to the previous one.
+  rows.addEventListener('click', () => { if (!chip.hidden && selected()?.dataset.ref !== chip.dataset.quoteChat) drop('cleared'); });
+})();

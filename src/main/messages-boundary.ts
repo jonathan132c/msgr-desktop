@@ -8,7 +8,9 @@ import type { CapabilityHandlersFor } from './security.js';
  *     main process, messages.ts); an unknown or malformed ref, or an empty or oversized text, refuses the whole call. `state`
  *     is queued (sealed into the encrypted outbox), waiting (kept until the relay is reachable), unsupported (a group this
  *     account is not an active member of, or a blocked one) or unavailable (unlinked, store closed); `messageRef` is the opaque ref messages.list shows it under ('' when
- *     nothing was written);
+ *     nothing was written); MSGR-14.4-DESKTOP `quoteRef`: '' sends no quote, else the opaque message ref (messages.list) of a
+ *     LIVE message of the same chat, re-derived from the encrypted history (search.ts quotable, quotes.ts quoteOf): an unknown,
+ *     foreign-chat, deleted or disappeared one refuses the whole call before anything is written or sent;
  *   - drafts.get {ref}: the chat's saved draft (`found` false for a ref no chat is listed under);
  *   - drafts.set {ref, text}: saves ('' clears) the chat's draft in the encrypted store and syncs it to this account's other
  *     computers; refused whole on an unknown ref or an oversized text; `saved` false when unlinked or the store is closed.
@@ -21,8 +23,8 @@ import type { CapabilityHandlersFor } from './security.js';
 export function messagesBoundary(messages: () => Messages, receipts: () => Pick<Receipts, 'markRead'> | null = () => null)
   : CapabilityHandlersFor<'messages.send' | 'drafts.get' | 'drafts.set' | 'messages.read'> {
   return Object.freeze({
-    'messages.send': async ({ ref, text }: { ref: string; text: string }) => {
-      const result = await messages().send(ref, text);
+    'messages.send': async ({ ref, text, quoteRef }: { ref: string; text: string; quoteRef: string }) => {
+      const result = await messages().send(ref, text, quoteRef);
       return { schemaVersion: 1, sent: result.state === 'queued' || result.state === 'waiting', state: result.state, messageRef: result.messageRef };
     },
     'drafts.get': ({ ref }: { ref: string }) => {

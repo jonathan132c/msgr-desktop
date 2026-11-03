@@ -19,7 +19,7 @@ try {
   const ref = await f.ref('Alice Liddell'), send = [], receive = [];
   for (let i = 0; i <= runs; i++) {
     const start = performance.now();
-    await f.call('messages.send', { ref, text: `latency probe ${i}` });
+    await f.call('messages.send', { ref, text: `latency probe ${i}`, quoteRef: '' });
     const end = await sentAnswer(i + 1);
     send.push({ run: i, start: round(start), end: round(end) });
     await f.settled(`send ${i}`);

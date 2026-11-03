@@ -166,7 +166,7 @@ test('AC1 a typing send in flight never holds the message lane: the user\'s text
   try {
     const typed = set(f, ALICE, true);
     await within(gate.entered, 'the typing send reached the relay edge');
-    const sent = await within(f.call('messages.send', { ref: await f.ref(ALICE), text: 'not behind typing' }),
+    const sent = await within(f.call('messages.send', { ref: await f.ref(ALICE), text: 'not behind typing', quoteRef: '' }),
       'pre-fix red anchor: messages.send waited behind the held typing round trip');
     assert.deepEqual([sent.sent, sent.state], [true, 'queued'], 'the text was queued while the typing PUT was unanswered');
     gate.release();

@@ -37,7 +37,7 @@ const unread = async (f, title) => {
 /** This computer sends `texts` to Alice; Alice device 1 then reads them (its session to this computer exists). */
 async function sendToAlice(f, texts) {
   const stamps = [];
-  for (const text of texts) { stamps.push(f.h.clock.now + stamps.length); await f.call('messages.send', { ref: await f.ref(ALICE), text }); }
+  for (const text of texts) { stamps.push(f.h.clock.now + stamps.length); await f.call('messages.send', { ref: await f.ref(ALICE), text, quoteRef: '' }); }
   await f.settled('sent to Alice');
   await f.reads(f.device(alice, 1)); await f.reads(f.device(alice, 2));
   return stamps;

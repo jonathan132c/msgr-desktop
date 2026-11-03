@@ -68,7 +68,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-14.2-DESKTOP: the receipts service main.ts composes at launch (messages.read, the messages.list state).
   'src/main/receipts.ts',
   // MSGR-14.3-DESKTOP: the typing service and boundary main.ts composes at launch, and the typing indicator script.
-  'src/main/typing.ts', 'src/main/typing-boundary.ts', 'src/renderer/typing.js']);
+  'src/main/typing.ts', 'src/main/typing-boundary.ts', 'src/renderer/typing.js',
+  // MSGR-14.4-DESKTOP: the quote attribution main.ts composes at launch (messages.list) and the quote script.
+  'src/main/quotes.ts', 'src/renderer/quote.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

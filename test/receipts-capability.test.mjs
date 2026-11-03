@@ -44,7 +44,7 @@ test('nothing identifying crosses IPC: messages.read answers a done flag only; m
   try {
     const a1 = f.device(alice, 1), T = f.h.clock.now - 60_000;
     await f.pairWith(a1);
-    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'outgoing words' });
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'outgoing words', quoteRef: '' });
     await f.deliver([await f.frame(a1, textDoc(T, 'incoming words'))]);
     const answers = [await f.call('messages.read', { chatRef: await f.ref(ALICE) }), ...await f.transcript(ALICE)];
     assert.deepEqual(answers[0], { schemaVersion: 1, done: true });

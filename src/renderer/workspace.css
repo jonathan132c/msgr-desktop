@@ -355,6 +355,41 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .msg-file-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-own .msg-file-action:focus-visible { outline-color: var(--color-on-accent); }
 button:disabled { cursor: default; }
+/* MSGR-14.4-DESKTOP quoted replies (no reference artboard, named gap; every value an existing token or --ws- name). The quote
+   block sits first in its bubble (search.js appends it after the other parts): the bubble's author line (.msg-author: 13 px
+   600 ink blue; the bubble's own ink on an own bubble) over the quoted text in the 13 px meta size, on the surface fill
+   inside an incoming bubble and behind the accent line inside an own one (no on-accent fill token exists), at the pinned
+   banner's 14 px radius. Clickable only while its original is available (it then shows the pointer and the focus ring).
+   The hover Reply action is a 44 px quiet icon button beside the bubble, outside its text: shown on the row's hover or
+   keyboard focus, always in the Tab order. The composer's quote chip reuses the pinned banner's 44 px surface row in the
+   composer's side inset with its own 44 px Cancel; the right-click menu is the folder menu's surface panel at the pointer. */
+.msg-own { position: relative; }
+.msg-quote { order: -2; display: flex; flex-direction: column; gap: var(--ws-gap-xs); padding: var(--space-2) var(--space-3);
+  border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface);
+  font-size: var(--ws-meta-size); color: var(--color-text); }
+.msg-own .msg-quote { border-left-color: var(--color-on-accent); background: none; color: inherit; }
+.msg-quote-author { font-weight: 600; color: var(--color-ink-blue); }
+.msg-own .msg-quote-author { color: inherit; }
+.msg-quote-text { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.msg-quote[data-state="available"] { cursor: pointer; }
+.msg-quote[data-state="unavailable"] .msg-quote-text { color: var(--color-muted); font-style: italic; }
+.msg-own .msg-quote[data-state="unavailable"] .msg-quote-text { color: var(--color-on-accent-muted); }
+.msg-quote:focus-visible, .msg-reply:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.msg-reply { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
+  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
+.msg .msg-reply { align-self: flex-start; }
+.msg-own .msg-reply { position: absolute; top: 0; right: 100%; }
+.msg:hover .msg-reply, .msg-own:hover .msg-reply, .msg-reply:focus-visible { opacity: 1; }
+.msg-reply:hover { background: var(--color-surface); color: var(--color-text); }
+.composer-quote { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;
+  padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
+.composer-quote-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ws-gap-xs); padding: var(--space-2) 0; font-size: var(--ws-meta-size); }
+.composer-quote-author { font-weight: 600; color: var(--color-ink-blue); }
+.composer-quote-text { color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer-quote-cancel { background: none; }
+.quote-menu { position: fixed; z-index: 3; margin: 0; }
+.column-preview .msg-reply { display: none; }
+.column-preview .msg-quote { cursor: inherit; }
 
 /* MSGR-13.8-DESKTOP multi-chat, as design/exports/DesktopMultiChat.dc.html: the Multi toggle beside New message (accent
    border/ink on the accent-soft surface while pressed), the hint under the search field, the dashed +N button and the filled

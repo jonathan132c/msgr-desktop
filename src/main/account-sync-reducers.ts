@@ -106,7 +106,9 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
       const conversation = directWith(appliedOrNull(ports.store), destinationAci);
       if (!conversation) return;
       const expiresAt = content.expireTimerSeconds ? timestamp + content.expireTimerSeconds * 1000 : null;
-      await ports.history?.recordMessageHistory([{ conversationId: conversation.id, id: msg, at: timestamp, outgoing: true, text: content.body.slice(0, 4096), expiresAt }]);
+      // MSGR-14.4-DESKTOP: a quote the phone sent is kept as the quoted id only (never its repeated text), as a received one.
+      await ports.history?.recordMessageHistory([{ conversationId: conversation.id, id: msg, at: timestamp, outgoing: true, text: content.body.slice(0, 4096), expiresAt,
+        quote: content.quote ? messageKey(content.quote.authorAci, content.quote.timestamp) : null }]);
       await ports.activity?.recordConversationActivity(conversation.id, { at: timestamp, unreadCount: 0, mentioned: false });
     } };
   },

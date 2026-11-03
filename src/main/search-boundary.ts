@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import type { Chats } from './chats.js';
 import { timeLabel } from './chats-boundary.js';
+import { noQuote, unavailable, type QuoteAuthors } from './quotes.js';
 import { maxQueryLength, maxResults, maxTranscript, type MessageSearch, type SearchHit } from './search.js';
 import type { Receipts } from './receipts.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
@@ -27,7 +29,15 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *   - messages.list {index}: one transcript row of that snapshot, found: false outside it; `state` is an outgoing row's
  *     receipt state (sent | delivered | read, MSGR-14.2-DESKTOP), '' for an incoming one. MSGR-14.10-DESKTOP: `kind` text |
  *     attachment, and for an attachment message its file label, size label and state (sent | downloading | ready | transport
- *     | decrypt), from the sealed attachment record; never a path, URL, attachment id or key.
+ *     | decrypt), from the sealed attachment record; never a path, URL, attachment id or key. MSGR-14.4-DESKTOP: a quoting
+ *     row's quoteState (available | unavailable; '' when it quotes nothing), the QUOTED author's name, the live original's
+ *     text and opaque ref, resolved at read time (search.ts + quotes.ts views: no snapshot; a gone original or an author
+ *     who is no participant of the chat is `unavailable`). messages.open's `revision` also carries a digest of the window's
+ *     quote attributions (only when it has quoting rows), so a renamed quoted author repaints; a gone original already
+ *     moved the derive's revision. Every row also carries `author`, its SENDER's name by the same rule a quote of it is
+ *     attributed with ('You', the direct peer's title, a group member's name, else Someone; '' for a sender who is no
+ *     participant), so the composer chip names a group member as the sent quote will (a group's names join that digest),
+ *     and `quotable` (false for a view-once message, which messages.send refuses as a quote).
  * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
  */
 export const maxSnippet = 120;
@@ -35,7 +45,7 @@ type ResultView = CapabilityContract['search.result']['response'];
 type MessageView = CapabilityContract['messages.list']['response'];
 const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
 const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false, state: '',
-  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '' });
+  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', ...noQuote, author: '', quotable: false });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
   row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string }> | null;
@@ -61,7 +71,8 @@ export function snippet(text: string, query: string): string {
 }
 
 export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number,
-  receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null)
+  receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null,
+  quotes: () => QuoteAuthors | null = () => null)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
   let built: { key: string; rows: readonly MessageView[] } | null = null;
@@ -87,17 +98,27 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       // MSGR-14.10-DESKTOP: an attachment state change (downloaded, failed, retried) of a message in THIS window moves the
       // revision too; another chat's attachment activity does not, so an unchanged chat still fetches no rows.
       const r = receipts(), files = attachments(), at = now(), refs = t.messages.map((m) => m.messageRef);
-      const revision = `${t.revision}.${localDay(at)}${r ? `.${r.revision()}` : ''}${files ? `.${files.revision(refs)}` : ''}`;
+      // MSGR-14.4-DESKTOP: the window's quote views (only rows that quote); their attribution digest joins the revision.
+      // Each row's `author` (its SENDER, named by the same rule as a quote of it: the composer chip's attribution) too; in a
+      // group the members' names can change with a sync, so their digest joins the revision as well.
+      const q = quotes(), quoted = t.messages.some((m) => !!m.quote);
+      const member = q ? chats().members().find((m) => m.row.ref === chatRef) : undefined;
+      const views = !quoted ? null : q && member ? q.views(member, t.messages.map((m) => m.quote ?? null)) : t.messages.map((m) => (m.quote ? unavailable : noQuote));
+      const authors = q && member ? q.authors(member, t.messages.map((m) => m.id)) : null, group = member?.row.kind === 'group';
+      const said = views || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteAuthor}`),
+        ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
+      const revision = `${t.revision}.${localDay(at)}${r ? `.${r.revision()}` : ''}${files ? `.${files.revision(refs)}` : ''}${said}`;
       const key = `${chatRef} ${messageRef} ${revision}`;
       if (built === null || built.key !== key) {
         // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.
         const own = t.messages.filter((m) => m.outgoing), states = r?.states(own.map((m) => m.id)) ?? own.map(() => 'sent' as const);
         const stateOf = new Map(own.map((m, i) => [m.messageRef, states[i] ?? 'sent']));
-        built = { key, rows: Object.freeze(t.messages.map((m): MessageView => {
+        built = { key, rows: Object.freeze(t.messages.map((m, i): MessageView => {
           const file = files?.row(m.messageRef) ?? null;
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
             state: m.outgoing ? stateOf.get(m.messageRef) ?? 'sent' : '',
-            kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '' });
+            kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
+            ...(views?.[i] ?? noQuote), author: authors?.[i] ?? '', quotable: m.quotable });
         })) };
       }
       transcript = built.rows;
