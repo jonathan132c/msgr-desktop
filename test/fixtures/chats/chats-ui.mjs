@@ -340,7 +340,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (viewerNode) watch(viewerNode, signals.viewer, showViewer);
   if (withViewer && viewerSource !== '') vm.runInContext(viewerSource, context);
 
-  const until = (ok, name) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name);
+  // Bounded and named (a stall detector, never a sleep): 20 s (was the shared 5 s within() default), because an answer behind a wait
+  // here can be real libsignal + sealed-store work (an attachment upload) sharing the host with every suite of `npm run check`.
+  const until = (ok, name, ms = 20000) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name, ms);
   /** The n-th list render (1-based) / picker step. */
   const rendered = async (n) => { await until(() => signals.rows.length >= n, `chat list render ${n}`); return signals.rows[n - 1]; };
   const pickerStep = async (n) => { await until(() => signals.picker.length >= n, `picker step ${n}`); return signals.picker[n - 1]; };

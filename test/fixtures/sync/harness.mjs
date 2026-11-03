@@ -33,7 +33,7 @@ const bytes = (text) => new Uint8Array(Buffer.from(text));
  * start; `devices` carries them across a restart), each a real libsignal device under the account identity.
  */
 export async function syncHarness({ device = null, store: reopened = null, phone = null, bundle = null, now = 1800000900000, others = 0,
-  devices = null, account = false, settleMs = 20000 } = {}) {
+  devices = null, account = false, settleMs = 60000 } = {}) {
   const linked = device ?? await linkedDevice();
   let store = reopened ?? linked.s.store;
   const context = () => readLinkedDevice(store, linkNative);
@@ -106,9 +106,11 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   }
   const connect = () => session.attach({ send: (text) => { acks.push(text); return true; } });
   let sink = connect();
-  // Each settled() wait stays bounded and named; the bound (`settleMs`, default 20 s) has headroom for the full `npm test` run,
+  // Each settled() wait stays bounded and named; the bound (`settleMs`, default 60 s) has headroom for the full `npm test` run,
   // where every suite's real libsignal + sealed-store work shares the host (there, drafts.test.mjs's first 1:1 send to a two-device
-  // peer outran a 5 s bound). It is a stall detector on the services' own settled() signals, never a sleep: a healthy run returns as soon as they resolve.
+  // peer outran a 5 s bound, and messages.test.mjs's 60-member group send, ~120 devices of real work running alongside the
+  // viewer and attachment suites, outran 20 s on its reconnect). It is a stall detector on the services' own settled() signals,
+  // never a sleep: a healthy run returns as soon as they resolve.
   const settled = async (name = 'delivery + sync settled') => {
     const w = (p) => within(p, name, settleMs);
     await w(session.settled()); await w(sync.settled());
