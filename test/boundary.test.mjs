@@ -16,6 +16,7 @@ import { attachmentsBoundary } from '../dist/main/attachments-boundary.js';
 import { createMessages } from '../dist/main/messages.js';
 import { messagesBoundary } from '../dist/main/messages-boundary.js';
 import { createIdleExpiry } from '../dist/main/idle-expiry.js';
+import { createMediaProtection } from '../dist/main/media-protection.js';
 import { linkBoundary } from '../dist/main/link-boundary.js';
 import { linksBoundary } from '../dist/main/links-boundary.js';
 import { staticLinkFlow } from '../dist/main/provisioning.js';
@@ -51,10 +52,11 @@ const requestsHandlers = chatRequestsBoundary(() => createChatRequests({ store: 
 // MSGR-14.1-DESKTOP: the composer channels over an unlinked message path (nothing to resolve, nothing to send).
 const messagesHandlers = messagesBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
   received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
-// MSGR-14.10-DESKTOP: the attachment channels over an unlinked attachment path (no store, no auth: nothing to stage or send).
+// MSGR-14.10-DESKTOP: the attachment channels over an unlinked attachment path (no store, no auth: nothing to stage or send);
+// MSGR-14.20-DESKTOP: attachments.thumbnail behind the media protection (unlinked: protected), a decoder that must never run.
 const attachmentsHandlers = attachmentsBoundary(() => createAttachments({ store: () => null, auth: () => null, routes: { uploadTicket: refused, downloadUrl: refused },
   transfer: { put: refused, get: refused }, messages: () => null, chats: () => null, live: () => false, dialogs: { pick: async () => null, saveTo: async () => null },
-  readPicked: async () => null, writeChosen: refused }));
+  readPicked: async () => null, writeChosen: refused, media: { prepare: refused, stop: () => {} } }), () => createMediaProtection({ linked: () => false }));
 // MSGR-14.15-DESKTOP: messages.openUrl over no listed chat and an opener that must never run.
 const linksHandlers = linksBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), refused, () => 0);
 // MSGR-14.3-DESKTOP: the typing pair over no listed chat, typing off and a sender that must never run.
@@ -102,4 +104,10 @@ test('MSGR-14.3-DESKTOP: typing.status over no listed chat answers inactive; typ
   assert.deepEqual(await call('typing.status', { ref }), { schemaVersion: 1, active: false, phrase: '' });
   await assert.rejects(call('typing.set', { ref, active: true }), /capability refused/);
   await assert.rejects(call('typing.set', { ref, active: 'yes' }), /capability refused/, 'a non-boolean is malformed');
+});
+test('MSGR-14.20-DESKTOP: attachments.thumbnail on an unlinked computer answers protected with no pixels, for any well-formed ref, and reads nothing', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  const call = (payload) => dispatchCapability(attachmentsHandlers, { senderUrl: entry, entrypoint: entry, channel: 'attachments.thumbnail', payload });
+  for (const messageRef of ['', 'a'.repeat(32)]) assert.deepEqual(await call({ messageRef }), { schemaVersion: 1, state: 'protected', width: 0, height: 0, rgba: '' });
+  await assert.rejects(call({ messageRef: 'nope' }), /capability refused/, 'a malformed ref is refused before anything');
 });

@@ -42,6 +42,7 @@ import { currentVersion, feedUrl, platform, trusted, updateCases } from '../fixt
 import { fakeTimer, fixtureFetch } from '../fixtures/update/run-case.mjs';
 import { filesUnder, scanForSecrets, snapshotTree } from '../fixtures/fake-secret-store.mjs';
 import { launchDigest, redact, reportName, reportsDir, ticket } from './evidence.mjs';
+import { mediaProbe } from './media.mjs';
 
 // The production window and device store open inside app.whenReady(), which settles after this module body runs.
 const created = new Promise((resolve) => app.once('browser-window-created', (_event, win) => resolve(win)));
@@ -594,7 +595,7 @@ async function idleProbe() {
 }
 
 async function main() {
-  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); await unlinkProbe(); await idleProbe(); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
+  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); await unlinkProbe(); await idleProbe(); await mediaProbe({ check, within }); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
   await rm(userData, { recursive: true, force: true }).catch(() => undefined);
   const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
   report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';

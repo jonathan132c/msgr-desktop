@@ -15,8 +15,9 @@ const folderChannels = Object.freeze(['chats.folders', 'chats.folder', 'chats.fo
 
 test('the registry gains exactly the seven chats.folder* channels: typed, flat, no id, aci, group, hash or key field', async () => {
   // Followed only by the three MSGR-13.6-DESKTOP request channels (test/chat-requests-capability.test.mjs pins them).
-  // (Then the composer three, the six attachments, messages.openUrl, MSGR-14.2-DESKTOP's messages.read and the MSGR-14.3-DESKTOP typing pair.)
-  assert.deepEqual(Object.keys(capabilities).slice(-23, -16), folderChannels);
+  // (Then the composer three, the six attachments, MSGR-14.20-DESKTOP's attachments.thumbnail, messages.openUrl,
+  // MSGR-14.2-DESKTOP's messages.read and the MSGR-14.3-DESKTOP typing pair.)
+  assert.deepEqual(Object.keys(capabilities).slice(-24, -17), folderChannels);
   const done = { schemaVersion: 'number', done: 'boolean' };
   assert.deepEqual(Object.fromEntries(folderChannels.map((c) => [c, capabilities[c]])), {
     'chats.folders': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', tabs: 'number', revision: 'number' } },

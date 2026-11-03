@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "1b796977a34d420eae2c0982d5fe0d7bb737c413f8fc5c17668a4d1c9e62dfda",
-  "startedAt": "2026-11-02T17:47:03.917Z",
+  "sourceDigest": "40da7d783314f991a240de4098f11ba58d05682ade11f634a3882dad3615e7dc",
+  "startedAt": "2026-11-02T21:52:54.163Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -662,8 +662,88 @@
         "bannerDisplay": "flex",
         "bannerHeight": 42
       }
+    },
+    {
+      "name": "media: the production decoder forks the media worker as a separate utility process (own pid)",
+      "pass": true,
+      "observed": {
+        "separatePid": true
+      }
+    },
+    {
+      "name": "canary: ps -E reads the launch environment of the probe process",
+      "pass": true,
+      "observed": {
+        "home": true,
+        "path": true
+      }
+    },
+    {
+      "name": "media: the forked worker inherits no environment variable from the main process (only its marker)",
+      "pass": true,
+      "observed": {
+        "read": true,
+        "inherited": [],
+        "marker": true
+      }
+    },
+    {
+      "name": "media: an Exif/GPS JPEG crosses the real utilityProcess port and returns sanitized with a thumbnail",
+      "pass": true,
+      "observed": {
+        "ok": true,
+        "metadataIn": 9,
+        "metadataOut": 0,
+        "thumb": [
+          16,
+          16
+        ]
+      }
+    },
+    {
+      "name": "media: a killed worker is re-forked on the next request (new pid) and answers",
+      "pass": true,
+      "observed": {
+        "answered": true,
+        "newPid": true
+      }
+    },
+    {
+      "name": "protection: minimize / restore of the production window drive the production protection",
+      "pass": true,
+      "observed": {
+        "atStart": false,
+        "minimized": true,
+        "restored": false
+      }
+    },
+    {
+      "name": "protection: hide / show of the production window drive the production protection",
+      "pass": true,
+      "observed": {
+        "hid": true,
+        "showed": false
+      }
+    },
+    {
+      "name": "protection: lock-screen / unlock-screen on the real powerMonitor drive the production protection (emitted in-process)",
+      "pass": true,
+      "observed": {
+        "before": false,
+        "lockedNow": true,
+        "unlockedNow": false
+      }
+    },
+    {
+      "name": "protection: attachments.thumbnail answers protected through the production bridge only while the window is minimized",
+      "pass": true,
+      "observed": {
+        "shown": "none",
+        "minimized": "protected",
+        "restored": "none"
+      }
     }
   ],
-  "finishedAt": "2026-11-02T17:47:08.204Z",
+  "finishedAt": "2026-11-02T21:53:01.359Z",
   "result": "pass"
 }

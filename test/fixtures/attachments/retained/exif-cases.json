@@ -1,0 +1,139 @@
+{
+  "schema": "msgr-exif-cases/1",
+  "ticket": "MSGR-14.20-DESKTOP",
+  "sourceDigest": "2d77dfc95d68e30eb649e952c87b83dfeeb9c726d2b0ce3b0e49e187c6326562",
+  "generated": "npm run attachments:evidence (plain node, the production worker code over the controlled fixtures)",
+  "cases": [
+    {
+      "case": "jpeg-exif-gps-xmp-iptc-icc-comment-trailer",
+      "input": {
+        "bytes": 610,
+        "sha256": "42d2e19277905a310594b386a26b8e20ed80136fab2b727f2044be2dd46b179e",
+        "metadata": [
+          "Exif\u0000\u0000",
+          "GarnetFixtureCam",
+          "h$W\u0013",
+          "W\u0013h$",
+          "gps-canary 51.5007N 0.1246W",
+          "exif:GPSLatitude=\"51,30.042N\"",
+          "ICC_PROFILE",
+          "Photoshop 3.0",
+          "motion-photo-trailer"
+        ]
+      },
+      "outcome": "sanitized",
+      "format": "jpeg",
+      "output": {
+        "bytes": 171,
+        "sha256": "1a3f2e1d696df3f87ad9050c6c0c2b7826c4ee83d3141153bc01b955af5c1acf",
+        "metadata": []
+      },
+      "width": 16,
+      "height": 16,
+      "thumb": {
+        "width": 16,
+        "height": 16,
+        "sha256": "f70d3a1f8cb3c12ce3b98e10844746565146845ae1df5497211bd5781c175181",
+        "metadata": []
+      }
+    },
+    {
+      "case": "png-exif-text-ztxt-itxt-time",
+      "input": {
+        "bytes": 524,
+        "sha256": "fadfcaf37ebbccbd542390cd679d69e35b1c7483267832dcd5c64d1abb2ebeb4",
+        "metadata": [
+          "GarnetFixtureCam",
+          "h$W\u0013",
+          "W\u0013h$",
+          "gps-canary 51.5007N 0.1246W",
+          "exif:GPSLatitude=\"51,30.042N\"",
+          "eXIf",
+          "tEXt",
+          "iTXt",
+          "zTXt",
+          "tIME"
+        ]
+      },
+      "outcome": "sanitized",
+      "format": "png",
+      "output": {
+        "bytes": 168,
+        "sha256": "558630f4601baf43aaa924b86d3245b4e1528395009801b816a9a0d6c8a2b48e",
+        "metadata": []
+      },
+      "width": 8,
+      "height": 4,
+      "thumb": {
+        "width": 8,
+        "height": 4,
+        "sha256": "fb9b4839e1476ec071e914f56b7014f6ff13b25d53770c46b309521b41c497cb",
+        "metadata": []
+      }
+    },
+    {
+      "case": "jpeg-truncated",
+      "input": {
+        "bytes": 574,
+        "sha256": "1b31ed3312e0ba00d2bcececfe768defcce438d30c68f92f0c15fd71a97acdaa",
+        "metadata": [
+          "Exif\u0000\u0000",
+          "GarnetFixtureCam",
+          "h$W\u0013",
+          "W\u0013h$",
+          "gps-canary 51.5007N 0.1246W",
+          "exif:GPSLatitude=\"51,30.042N\"",
+          "ICC_PROFILE",
+          "Photoshop 3.0"
+        ]
+      },
+      "outcome": "refused",
+      "reason": "malformed"
+    },
+    {
+      "case": "png-bad-crc",
+      "input": {
+        "bytes": 524,
+        "sha256": "306d4d97523981c6b50ca10c974bc61fa538af269c3fb284f77825cfb30a237f",
+        "metadata": [
+          "GarnetFixtureCam",
+          "h$W\u0013",
+          "W\u0013h$",
+          "gps-canary 51.5007N 0.1246W",
+          "exif:GPSLatitude=\"51,30.042N\"",
+          "eXIf",
+          "tEXt",
+          "iTXt",
+          "zTXt",
+          "tIME"
+        ]
+      },
+      "outcome": "refused",
+      "reason": "malformed"
+    },
+    {
+      "case": "tiff-unsupported",
+      "input": {
+        "bytes": 158,
+        "sha256": "a12fa2781bf1025ea91dda64a5c892cde66897ba672351b869a0972b556a31ab",
+        "metadata": [
+          "GarnetFixtureCam",
+          "h$W\u0013",
+          "W\u0013h$"
+        ]
+      },
+      "outcome": "refused",
+      "reason": "unsupported"
+    },
+    {
+      "case": "not-an-image",
+      "input": {
+        "bytes": 23,
+        "sha256": "54aa19e81c473dea22bd53a353ddf67fe4db0543030443660f9a96b5312e2c9b",
+        "metadata": []
+      },
+      "outcome": "refused",
+      "reason": "not-image"
+    }
+  ]
+}

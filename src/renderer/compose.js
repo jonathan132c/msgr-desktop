@@ -35,7 +35,8 @@
 // straight back into the same state keeps a working Try again); a Save that fails (rejected in the main process) is said in
 // #composer-note, a Cancel or a saved file says nothing. Signals: #composer data-attach-state (the last answered
 // attachment state) and data-attachments (answered attachment sends); #transcript data-saves-files (answered Saves) and
-// data-retries-files (answered Try again).
+// data-retries-files (answered Try again). MSGR-14.20-DESKTOP: an image the main process refused to send unsanitized
+// (image-unsupported | image-malformed | image-too-large) is said in #composer-note too; nothing about it is retried.
 (() => {
   const by = (id) => document.getElementById(id);
   const composer = by('composer'), field = by('composer-field'), sendButton = by('composer-send'), rows = by('chat-rows'), note = by('composer-note');
@@ -44,7 +45,11 @@
   const say = (text) => { if (note) { note.hidden = text === ''; note.textContent = text; } };
   const told = Object.freeze({ unsupported: "Can't send to this chat.", failed: "Couldn't send. Your message is still here. Try again.", sent: '' });
   const toldFile = Object.freeze({ 'too-large': 'This file is too large. Attachments can be up to 100 MB.', unsupported: "Can't send attachments to this chat.",
-    failed: "Couldn't send the attachment. Select Send to try again.", unavailable: "Couldn't add the file now. If attachments are waiting, select Send to retry them first.", other: "Couldn't send the attachment. Try again." });
+    failed: "Couldn't send the attachment. Select Send to try again.", unavailable: "Couldn't add the file now. If attachments are waiting, select Send to retry them first.", other: "Couldn't send the attachment. Try again.",
+    // MSGR-14.20-DESKTOP: an image is sent only once its hidden details (location, camera) were removed; these never went.
+    'image-unsupported': "This image type can't be sent yet: its hidden details (like location) can't be removed. Send a JPEG or PNG instead.",
+    'image-malformed': "This image couldn't be checked for hidden details (like location), so it wasn't sent.",
+    'image-too-large': "This image is too large to remove its hidden details (like location). Images can be up to 32 MB." });
   const toldSave = "Couldn't save the file. Try again.", toldSending = 'Sending the attachment…';
   const grow = () => { if (field.style) { field.style.height = ''; if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight}px`; } };
   // Without the bridge nothing can be sent or saved: the field only grows with its lines and Send stays disabled.

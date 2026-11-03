@@ -1,0 +1,63 @@
+# MSGR-14.20-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Command (one wrapped call, cwd = the ticket worktree, after `npm run build` of the tree with the NEW test/fixture/worker
+# files but the UNMODIFIED base src/main/attachments.ts, attachments-boundary.ts, security.ts, preload.cjs and main.ts):
+#   node --test test/attachments-exif.test.mjs
+# Host: darwin-arm64, 2026-11-02. Absolute paths redacted to <repo>. Excerpt: the summary and the two decisive AC1 failures
+# verbatim (the base sealed and uploaded the image bytes exactly as given, so the peer-side AEAD opened every canary), then
+# the remaining failures' one-line causes.
+✖ AC1 drop/paste: a JPEG carrying Exif GPS, XMP, IPTC, ICC, a comment and a trailer is sanitized BEFORE sealing; Alice opens a JPEG with none of it (2475.842958ms)
+✖ AC1 picker: a PNG carrying eXIf, tEXt, zTXt, iTXt and tIME is sanitized BEFORE sealing; Alice opens a PNG with none of them (433.713417ms)
+✖ AC1 received file + thumbnail: the file this computer sent comes back (as Alice re-sends it) with no metadata; Save writes exactly it; the thumbnail and dimensions come from the sanitized bytes after digest + decrypt (545.627167ms)
+✖ a received image from a peer that did NOT strip its metadata: the thumbnail and dimensions still come only from a sanitized copy; the stored file is the peer's, untouched (432.561583ms)
+✖ download vs decrypt stay distinct: a transport failure and a tampered object each derive NO thumbnail (the worker is never asked) (444.092708ms)
+✖ refused whole, nothing uploaded and nothing stored: a truncated JPEG and a bad-CRC PNG (image-malformed), a TIFF (image-unsupported) (388.911417ms)
+✖ an image past maxImageBytes is refused ("image-too-large") before any request or write, and its bytes are never buffered (184.643791ms)
+✖ a worker that exits mid-request fails the send ("failed", staged for Send) and never sends the original; the retry sanitizes in a fresh worker (371.527167ms)
+✔ at rest: after sending and receiving images (incl. an interrupted image ingest and an interrupted download), the data directory holds no metadata canary and no thumbnail pixels (703.195958ms)
+ℹ tests 9
+ℹ pass 1
+ℹ fail 8
+
+test at test/attachments-exif.test.mjs:20:1
+✖ AC1 drop/paste: a JPEG carrying Exif GPS, XMP, IPTC, ICC, a comment and a trailer is sanitized BEFORE sealing; Alice opens a JPEG with none of it (2475.842958ms)
+  AssertionError [ERR_ASSERTION]: the received file carries no Exif/GPS/XMP/IPTC/ICC/comment/trailer byte
+  + actual - expected
+  + [
+  +   'Exif\x00\x00',
+  +   'GarnetFixtureCam',
+  +   'h$W\x13',
+  +   'W\x13h$',
+  +   'gps-canary 51.5007N 0.1246W',
+  +   'exif:GPSLatitude="51,30.042N"',
+  +   'ICC_PROFILE',
+  +   'Photoshop 3.0',
+  +   'motion-photo-trailer'
+  + ]
+  - []
+      at TestContext.<anonymous> (file:///<repo>/test/attachments-exif.test.mjs:29:12)
+
+test at test/attachments-exif.test.mjs:35:1
+✖ AC1 picker: a PNG carrying eXIf, tEXt, zTXt, iTXt and tIME is sanitized BEFORE sealing; Alice opens a PNG with none of them (433.713417ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + [
+  +   'GarnetFixtureCam',
+  +   'h$W\x13',
+  +   'W\x13h$',
+  +   'gps-canary 51.5007N 0.1246W',
+  +   'exif:GPSLatitude="51,30.042N"',
+  +   'eXIf',
+  +   'tEXt',
+  +   'iTXt',
+  +   'zTXt',
+  +   'tIME'
+  + ]
+  - []
+      at TestContext.<anonymous> (file:///<repo>/test/attachments-exif.test.mjs:47:12)
+
+# The rest, one line each:
+#   received file + thumbnail: "one worker request, after the download verified and opened" 0 !== 1 (no worker on the base path)
+#   unstripped peer / download vs decrypt: attachments.thumbnail -> "capability refused" (no such channel on the base registry)
+#   refused whole: cut.jpg answered [true, 'queued', <messageRef>] (a truncated JPEG was sent as it came)
+#   past maxImageBytes: maxImageBytes undefined on the base module (Buffer.alloc(NaN))
+#   worker exit: answered [true, 'queued', 1 POST, 1 PUT] (the original went out; no worker existed to fail)
+# exited with code 1

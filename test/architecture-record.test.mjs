@@ -115,6 +115,8 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const attachmentsOwned = await owned('msgr-14-10-desktop.yaml');
   assert.deepEqual(attachmentsOwned, ['attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry'],
     'MSGR-14.10-DESKTOP owns the attachments');
+  const thumbsOwned = await owned('msgr-14-20-desktop.yaml');
+  assert.deepEqual(thumbsOwned, ['attachments.thumbnail'], 'MSGR-14.20-DESKTOP owns the protected image thumbnail');
   const linksOwned = await owned('msgr-14-15-desktop.yaml');
   assert.deepEqual(linksOwned, ['messages.openUrl'], 'MSGR-14.15-DESKTOP owns opening message links');
   const typingOwned = await owned('msgr-14-3-desktop.yaml');
@@ -122,7 +124,7 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const receiptsOwned = await owned('msgr-14-2-desktop.yaml');
   assert.deepEqual(receiptsOwned, ['messages.read'], 'MSGR-14.2-DESKTOP owns marking the active chat read');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
-    ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...linksOwned,
+    ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
