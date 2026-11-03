@@ -148,9 +148,12 @@ test('AC1 outbound: typing in Alice\'s chat seals ONE started to Alice\'s device
     assert.deepEqual(f.puts(bob), [], 'nothing to any other peer');
     assert.deepEqual(await f.h.phoneReads(), [], 'typing is never copied to this account\'s other devices');
     assert.equal(delivered().length, 2, 'exactly two delivered sends in all');
-    // MSGR-14.23-DESKTOP: each item's envelope `type` is now the relay's routing tag `typing` (asserted below), so the plaintext
-    // scan reads what could carry the document: the sealed content and the batch timestamp.
-    for (const p of f.puts(alice)) assert.doesNotMatch(JSON.stringify([p.body.timestamp, p.body.messages.map((m) => m.content)]), /typing|started|stopped/, 'only ciphertext on the wire');
+    // MSGR-14.23-DESKTOP: each item's envelope `type` is now the relay's routing tag `typing`, so that one expected field is
+    // checked on its own and removed before the plaintext scan, which still reads every other batch and item field.
+    for (const p of f.puts(alice)) {
+      assert.ok(p.body.messages.every((m) => m.type === 'typing'), 'every typing item carries the relay tag');
+      assert.doesNotMatch(JSON.stringify({ ...p.body, messages: p.body.messages.map(({ type, ...m }) => m) }), /typing|started|stopped/, 'only ciphertext on the wire');
+    }
     // Ephemeral: the 409 got its bounded immediate re-send, yet nothing about typing was written to the persisted outbox.
     assert.equal(outboxRecord(f), outboxBefore, 'the sealed session/outbox record is byte-identical: no typing entry, sent or parked');
     assert.deepEqual(f.h.mailbox.counts(), { pending: 0, parked: 0 });
