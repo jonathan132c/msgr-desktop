@@ -4,10 +4,13 @@
 // isolated worker (never the main process's other modules or the renderer).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { createMediaProtection } from '../dist/main/media-protection.js';
 
 const src = new URL('../src/', import.meta.url);
+/** SHA-256 of src/main/media-protection.ts as MSGR-14.20-DESKTOP shipped it (f9fd38b), LF line ends. */
+const protectionDigest = '87a625f2d11372b0eb8840f7e55e0be4eddf0e4bb4682aa0260a07735081f425';
 const read = (path) => readFile(new URL(path, src), 'utf8');
 
 test('shown, unlocked and linked: thumbnails may be revealed', () => {
@@ -71,6 +74,16 @@ test('single implementation: only media-protection.ts computes hidden/locked/unl
   assert.match(main, /bindWindow\(mainWindow, protection\)/);
   assert.match(main, /bindScreenLock\(powerMonitor, protection\)/);
 });
+test('MSGR-14.11-DESKTOP: the image viewer REUSES the protection unchanged: its handler consults the same injected revealAllowed() before and after the decode, and media-protection.ts is byte-identical to the one MSGR-14.20-DESKTOP shipped', async () => {
+  const boundary = await read('main/attachments-boundary.ts');
+  const handler = boundary.slice(boundary.indexOf("'attachments.image':"), boundary.indexOf('    },', boundary.indexOf("'attachments.image':")));
+  assert.equal([...handler.matchAll(/if \(!protection\(\)\.revealAllowed\(\)\) return noPixels\('protected'\);/g)].length, 2, 'before and after the decode');
+  assert.ok(handler.indexOf('revealAllowed') < handler.indexOf('attachments().image('), 'consulted FIRST');
+  assert.doesNotMatch(boundary, /windowHidden|screenLocked|reasons\(\)|linked\(\)/, 'the boundary computes no condition of its own');
+  const own = await readFile(new URL('main/media-protection.ts', src));
+  assert.equal(createHash('sha256').update(own.toString('utf8').replace(/\r\n/g, '\n')).digest('hex'), protectionDigest,
+    'media-protection.ts is unchanged since MSGR-14.20-DESKTOP (a change to it is a change to the thumbnails\' protection too: review both)');
+});
 test('isolation: the sanitizer and the decoder are imported ONLY by the media worker; no main-process module, the preload or the renderer loads them', async () => {
   const files = await sources();
   const importing = (name) => files.filter((f) => new RegExp(`from '\\./${name}\\.js'`).test(f.text)).map((f) => f.path);
@@ -82,8 +95,11 @@ test('isolation: the sanitizer and the decoder are imported ONLY by the media wo
   assert.match(main, /media-worker\.js/);
   // The worker gets no key, store, network or electron module.
   const worker = await read('main/media-worker.ts');
-  assert.deepEqual(worker.match(/^import [^\n]+$/gm), ["import { decodeThumbnail } from './image-decode.js';", "import { sanitizeImage } from './image-metadata.js';",
-    "import { mediaProtocol, type MediaReply } from './media-decoder.js';"]);
+  assert.deepEqual(worker.match(/^import [^\n]+$/gm), ["import { decodeRendition, decodeThumbnail, viewEdge } from './image-decode.js';", "import { sanitizeImage } from './image-metadata.js';",
+    "import { mediaProtocol, type MediaReply, type MediaViewReply } from './media-decoder.js';"]);
+  // MSGR-14.11-DESKTOP: the viewer's main-process side opens and hands bytes on, but never parses or decodes an image itself.
+  const viewer = await read('main/attachment-viewer.ts');
+  assert.doesNotMatch(viewer, /from '\.\/image-(?:decode|metadata)\.js'|from 'node:zlib'|inflateSync/);
   for (const f of ['image-metadata.ts', 'image-decode.ts', 'media-decoder.ts']) {
     const text = await read(`main/${f}`), imports = text.match(/^import [^\n]+$/gm) ?? [];
     assert.ok(imports.every((line) => /from 'node:zlib'/.test(line)), `${f} imports nothing but node:zlib (${imports.join(' | ')})`);

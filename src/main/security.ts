@@ -87,6 +87,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * only; the window media protection (media-protection.ts) is consulted first, so while the window is hidden, the screen
  * locked or the computer unlinked the answer is `protected` with no pixels. Raw pixels, never a URL: the renderer paints
  * them with putImageData, so the CSP stays default-src 'none' with no img-src. No path, URL, id, key or metadata crosses.
+ * attachments.image (MSGR-14.11-DESKTOP, attachments-boundary.ts): the image viewer's picture of a live image message by the
+ * same opaque message ref and in the same shape (state, size, raw RGBA as standard base64), decoded on demand in the isolated
+ * media worker from the SANITIZED image and bounded to a long edge of viewEdge (1600 px); the same window media protection,
+ * unchanged, is consulted before and after the decode (`protected`, no pixels). Nothing is stored and no URL, path, id, key or
+ * metadata crosses; download and decrypt failures stay the distinct `transport` / `decrypt` states.
  * messages.openUrl (MSGR-14.15-DESKTOP) is served by links-boundary.ts: a user-activated message link, named only by the
  * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
  * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
@@ -106,6 +111,7 @@ const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
 const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) as FieldSpec;
 const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec;
+const imagePixels = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -184,8 +190,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
   'attachments.retry': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', state: 'string' }) as FieldSpec }),
-  'attachments.thumbnail': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec }),
+  'attachments.thumbnail': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
+  'attachments.image': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
   'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
   'messages.read': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: folderDone }),
@@ -199,6 +205,7 @@ type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSessi
 type LinkView = { schemaVersion: number; state: string; reason: string; qr: string };
 type FolderDone = { schemaVersion: number; done: boolean };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
+type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
@@ -252,7 +259,8 @@ export interface CapabilityContract {
   'attachments.pick': { request: { chatRef: string; caption: string }; response: AttachmentSent };
   'attachments.save': { request: { messageRef: string }; response: { schemaVersion: number; saved: boolean } };
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
-  'attachments.thumbnail': { request: { messageRef: string }; response: { schemaVersion: number; state: string; width: number; height: number; rgba: string } };
+  'attachments.thumbnail': { request: { messageRef: string }; response: ImagePixels };
+  'attachments.image': { request: { messageRef: string }; response: ImagePixels };
   'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
   'messages.read': { request: { chatRef: string }; response: FolderDone };
   'typing.set': { request: { ref: string; active: boolean }; response: { schemaVersion: number; signalled: boolean } };

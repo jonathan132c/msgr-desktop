@@ -14,9 +14,9 @@ const requestChannels = Object.freeze(['chats.requests', 'chats.request', 'chats
 
 test('the registry gains exactly chats.requests, chats.request and chats.accept: typed, flat, no id, aci, hash, number or key field', async () => {
   // MSGR-14.1-DESKTOP's three composer channels follow them, then MSGR-14.10-DESKTOP's six attachments, MSGR-14.20-DESKTOP's
-  // attachments.thumbnail, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read and the MSGR-14.3-DESKTOP
-  // typing pair.
-  assert.deepEqual(Object.keys(capabilities).slice(-17, -14), requestChannels);
+  // attachments.thumbnail, MSGR-14.11-DESKTOP's attachments.image, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's
+  // messages.read and the MSGR-14.3-DESKTOP typing pair.
+  assert.deepEqual(Object.keys(capabilities).slice(-18, -15), requestChannels);
   assert.deepEqual(Object.fromEntries(requestChannels.map((c) => [c, capabilities[c]])), {
     'chats.requests': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', count: 'number', revision: 'number' } },
     'chats.request': { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', acceptable: 'boolean' } },
@@ -26,7 +26,7 @@ test('the registry gains exactly chats.requests, chats.request and chats.accept:
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|receipt|typing/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderMove',\n {2}'chats\.requests', 'chats\.request', 'chats\.accept', 'messages\.send', 'drafts\.get', 'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry', 'attachments\.thumbnail',\n {2}'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderMove',\n {2}'chats\.requests', 'chats\.request', 'chats\.accept', 'messages\.send', 'drafts\.get', 'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status'\]\);/);
   assert.match(await read('src/main/main.ts'), /\.\.\.chatRequestsBoundary\(\(\) => chatRequests\),/, 'main.ts serves the request table');
   assert.match(await read('src/main/main.ts'), /createChatRequests\(\{ store: \(\) => openStore, linked: [^\n]*pending: \(\) => chats\.pending\(\),\n {2}emit: \(event\) => accountSync\.emit\(event\)/,
     'composed over the chat list and the account sync emit, as the tests compose it');

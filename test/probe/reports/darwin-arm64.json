@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "40da7d783314f991a240de4098f11ba58d05682ade11f634a3882dad3615e7dc",
-  "startedAt": "2026-11-02T21:52:54.163Z",
+  "sourceDigest": "f8d54893823a25f654cda47a6f7d9ae38d842bc2593e22153e00c4783f5889a5",
+  "startedAt": "2026-11-03T05:23:42.913Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -709,6 +709,18 @@
       }
     },
     {
+      "name": "media: the viewer rendition of the same JPEG crosses the real utilityProcess port (decoded only in the worker, within viewEdge, no image bytes back)",
+      "pass": true,
+      "observed": {
+        "ok": true,
+        "size": [
+          16,
+          16
+        ],
+        "bytesBack": false
+      }
+    },
+    {
       "name": "protection: minimize / restore of the production window drive the production protection",
       "pass": true,
       "observed": {
@@ -742,8 +754,17 @@
         "minimized": "protected",
         "restored": "none"
       }
+    },
+    {
+      "name": "protection: attachments.image (the image viewer) answers protected through the production bridge only while the window is minimized",
+      "pass": true,
+      "observed": {
+        "shown": "none",
+        "minimized": "protected",
+        "restored": "none"
+      }
     }
   ],
-  "finishedAt": "2026-11-02T21:53:01.359Z",
+  "finishedAt": "2026-11-03T05:23:49.143Z",
   "result": "pass"
 }

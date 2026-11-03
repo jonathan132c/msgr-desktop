@@ -29,7 +29,8 @@ Not evidence of (recorded incomplete, never passed):
   lock-screen, installer/signing proofs;
 - live phone interop with sanitized attachments;
 - GIF comment/XMP extensions (sent unsanitized: a named gap);
-- the image viewer reusing `src/main/media-protection.ts` (the viewer is not built);
+- the image viewer's protection at the OS level beyond the probe (MSGR-14.11-DESKTOP reuses `src/main/media-protection.ts`
+  unchanged; its own retained evidence and incomplete list: `../../viewer/retained/README.md`);
 - Windows and Linux `npm run layout` / `npm run bench:transcript` retained artifacts for the changed renderer (only
   darwin-arm64 is refreshed here);
 - the attended release checks, owned by the MSGR operator.

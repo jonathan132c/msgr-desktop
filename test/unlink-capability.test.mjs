@@ -28,7 +28,7 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     'chats.layout', 'chats.setLayout',
     'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
     'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-    'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'messages.openUrl', 'messages.read',
+    'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image', 'messages.openUrl', 'messages.read',
     'typing.set', 'typing.status']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });

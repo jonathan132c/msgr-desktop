@@ -43,7 +43,8 @@ test('a received image paints its thumbnail into a canvas from the main process\
     const u = await received(a);
     await u.view.until(() => painted(u.canvas()), 'thumbnail painted');
     const c = u.canvas();
-    assert.deepEqual([c.width, c.height, c.paints, c.getAttribute('aria-hidden')], [pngSize.width, pngSize.height, 1, 'true']);
+    // MSGR-14.11-DESKTOP: the thumbnail is the image viewer's opener, a focusable, labelled button (media-viewer-ui.test.mjs).
+    assert.deepEqual([c.width, c.height, c.paints, c.getAttribute('role'), c.getAttribute('aria-label'), c.tabIndex], [pngSize.width, pngSize.height, 1, 'button', 'Open image', 0]);
     assert.ok(Buffer.from(c.bitmap).equals(expected()), 'the measured bitmap is the worker\'s thumbnail, byte for byte');
     assert.equal(u.box().dataset.thumb, 'shown');
     assert.deepEqual(u.thumbCalls().map((x) => JSON.parse(x.payload).messageRef === u.t.children.at(-1).dataset.messageRef), [true], 'asked once, by its opaque ref');

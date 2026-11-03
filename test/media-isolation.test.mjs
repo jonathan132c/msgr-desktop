@@ -69,6 +69,15 @@ test('separate process: an Exif/GPS JPEG crosses to the worker\'s parentPort bra
     assert.ok(r.thumb && r.thumb.rgba.length === r.thumb.width * r.thumb.height * 4, 'a thumbnail decoded from the sanitized bytes');
   } finally { decoder.stop(); await Promise.all(forks.map((cp) => within(exited(cp), 15000, 'worker exit after stop'))); }
 });
+test('MSGR-14.11-DESKTOP separate process: the viewer rendition of the same JPEG is decoded in the worker process and crosses back alone (no image bytes)', async () => {
+  const forks = [];
+  const decoder = createMediaDecoder(() => { const cp = forkHost('serve'); forks.push(cp); return utilityChannel(asUtility(cp)); });
+  try {
+    const r = await within(decoder.view(new Uint8Array(jpegFixture({ metadata: true }))), 15000, 'viewer rendition from the worker process');
+    assert.notEqual(forks[0].pid, process.pid, 'decoded in another OS process');
+    assert.deepEqual([r.ok, r.view.width, r.view.height, r.view.rgba instanceof Uint8Array, r.view.rgba.length, 'bytes' in r], [true, 16, 16, true, 16 * 16 * 4, false]);
+  } finally { decoder.stop(); await Promise.all(forks.map((cp) => within(exited(cp), 15000, 'worker exit after stop'))); }
+});
 test('separate process: a worker killed mid-request rejects that request, and the next request re-forks a new process that answers', async () => {
   const forks = [], modes = ['hang', 'serve'];
   let spawned;
@@ -136,7 +145,8 @@ test('bindScreenLock: a lock already in place at launch counts; lock-screen ALON
 test('evidence: the probe\'s media phase (the REAL utilityProcess fork, window and powerMonitor) is a required launch check', () => {
   const media = requiredChecks.filter((name) => name.startsWith('media: ') || name.startsWith('protection: '));
   assert.ok(media.length >= 8, media.join(' | '));
-  for (const needed of [/separate utility process/, /inherits no environment/, /utilityProcess port/, /re-forked/, /minimize \/ restore/, /hide \/ show/, /lock-screen/, /attachments\.thumbnail/]) {
+  for (const needed of [/separate utility process/, /inherits no environment/, /utilityProcess port/, /re-forked/, /minimize \/ restore/, /hide \/ show/, /lock-screen/, /attachments\.thumbnail/,
+    /viewer rendition/, /attachments\.image/]) {
     assert.ok(media.some((name) => needed.test(name)), `a required check matches ${needed}`);
   }
 });

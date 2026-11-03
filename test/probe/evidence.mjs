@@ -72,7 +72,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-14.20-DESKTOP: the window media protection main.ts wires at launch and the media decoder client it composes; the
   // worker it forks (and the sanitizer/decoder only the worker loads), the thumbnail boundary and the probe's media phase.
   'src/main/media-protection.ts', 'src/main/media-decoder.ts', 'src/main/media-worker.ts', 'src/main/image-metadata.ts', 'src/main/image-decode.ts',
-  'src/main/attachments-boundary.ts', 'test/fixtures/attachments/exif-fixtures.mjs', 'test/probe/media.mjs']);
+  'src/main/attachments-boundary.ts', 'test/fixtures/attachments/exif-fixtures.mjs', 'test/probe/media.mjs',
+  // MSGR-14.11-DESKTOP: the image viewer's main-process side (attachments.image) and the viewer script the entrypoint loads.
+  'src/main/attachment-viewer.ts', 'src/renderer/viewer.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -164,10 +166,14 @@ export const requiredChecks = Object.freeze([
   'media: the forked worker inherits no environment variable from the main process (only its marker)',
   'media: an Exif/GPS JPEG crosses the real utilityProcess port and returns sanitized with a thumbnail',
   'media: a killed worker is re-forked on the next request (new pid) and answers',
+  // MSGR-14.11-DESKTOP: the image viewer's rendition through the same REAL worker.
+  'media: the viewer rendition of the same JPEG crosses the real utilityProcess port (decoded only in the worker, within viewEdge, no image bytes back)',
   'protection: minimize / restore of the production window drive the production protection',
   'protection: hide / show of the production window drive the production protection',
   'protection: lock-screen / unlock-screen on the real powerMonitor drive the production protection (emitted in-process)',
   'protection: attachments.thumbnail answers protected through the production bridge only while the window is minimized',
+  // MSGR-14.11-DESKTOP: the image viewer's capability under the same protection.
+  'protection: attachments.image (the image viewer) answers protected through the production bridge only while the window is minimized',
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

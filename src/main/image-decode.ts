@@ -8,8 +8,12 @@ import { inflateSync } from 'node:zlib';
  * (a progressive or arithmetic-coded JPEG, an interlaced PNG, more than maxDecodePixels) yields null: the file is still sent
  * (sanitized), only without a thumbnail. Every read is bounds-checked; a malformed stream throws, which the worker reports as
  * no thumbnail. Pure CPU: no file, network, key or log.
+ * MSGR-14.11-DESKTOP: the image viewer's rendition is the same decode box-filtered to a long edge of at most viewEdge
+ * (decodeRendition); a picture already within it keeps its own size. The same kinds yield null (no viewer image).
  */
 export const thumbEdge = 160;
+/** The viewer rendition's long edge (MSGR-14.11-DESKTOP): bounds the RGBA one attachments.image answer carries over IPC. */
+export const viewEdge = 1600;
 /** The largest picture decoded for a thumbnail (24 MP); bigger ones get none (bounded memory in the worker). */
 export const maxDecodePixels = 24_000_000;
 export type Thumbnail = Readonly<{ width: number; height: number; rgba: Uint8Array }>;
@@ -179,9 +183,9 @@ function decodePng(b: Uint8Array): { width: number; height: number; rgba: Uint8A
   return { width, height, rgba };
 }
 
-/** Box-filters `pixel(x, y)` (RGBA of the full picture) into a thumbnail whose long edge is at most thumbEdge. */
-function box(width: number, height: number, pixel: (x: number, y: number, out: number[]) => void): Thumbnail {
-  const scale = Math.min(1, thumbEdge / Math.max(width, height));
+/** Box-filters `pixel(x, y)` (RGBA of the full picture) into an image whose long edge is at most `edge`. */
+function box(width: number, height: number, edge: number, pixel: (x: number, y: number, out: number[]) => void): Thumbnail {
+  const scale = Math.min(1, edge / Math.max(width, height));
   const tw = Math.max(1, Math.round(width * scale)), th = Math.max(1, Math.round(height * scale)), rgba = new Uint8Array(tw * th * 4), px = [0, 0, 0, 0];
   for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
     const x0 = Math.floor((tx * width) / tw), x1 = Math.max(x0 + 1, Math.floor(((tx + 1) * width) / tw));
@@ -195,16 +199,18 @@ function box(width: number, height: number, pixel: (x: number, y: number, out: n
 }
 const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 /** The thumbnail of sanitized `bytes`, or null when this build does not decode that kind of image. Throws on a malformed stream. */
-export function decodeThumbnail(format: 'jpeg' | 'png', bytes: Uint8Array): Thumbnail | null {
+export function decodeThumbnail(format: 'jpeg' | 'png', bytes: Uint8Array): Thumbnail | null { return decodeRendition(format, bytes, thumbEdge); }
+/** Sanitized `bytes` decoded and box-filtered to a long edge of at most `edge` (thumbEdge or viewEdge); null / throws as decodeThumbnail. */
+export function decodeRendition(format: 'jpeg' | 'png', bytes: Uint8Array, edge: number): Thumbnail | null {
   if (format === 'png') { const img = decodePng(bytes); if (!img) return null;
-    return box(img.width, img.height, (x, y, out) => { const o = (y * img.width + x) * 4; for (let k = 0; k < 4; k++) out[k] = img.rgba[o + k] as number; }); }
+    return box(img.width, img.height, edge, (x, y, out) => { const o = (y * img.width + x) * 4; for (let k = 0; k < 4; k++) out[k] = img.rgba[o + k] as number; }); }
   const img = decodeJpeg(bytes);
   if (!img) return null;
   const hmax = Math.max(...img.planes.map((p) => p.h)), vmax = Math.max(...img.planes.map((p) => p.v));
   const at = (p: Plane, x: number, y: number) => p.data[Math.floor((y * p.v) / vmax) * p.width + Math.floor((x * p.h) / hmax)] as number;
   const [yp, cbp, crp] = img.planes as [Plane, Plane | undefined, Plane | undefined];
   // Three components are YCbCr (JFIF), unless an Adobe segment says transform 0 (stored as RGB).
-  return box(img.width, img.height, (x, y, out) => {
+  return box(img.width, img.height, edge, (x, y, out) => {
     const l = at(yp, x, y);
     if (!cbp || !crp) { out[0] = l; out[1] = l; out[2] = l; out[3] = 255; return; }
     const cb = at(cbp, x, y), cr = at(crp, x, y);
