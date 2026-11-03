@@ -68,7 +68,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
   receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
-  let built: { key: string; rows: readonly MessageView[] } | null = null;
+  let built: { key: string; rows: readonly MessageView[] } | null = null, attached: { key: string; refs: ReadonlySet<string> } | null = null;
   const view = (hit: SearchHit, title: string, query: string, at: number): ResultView => ({ schemaVersion: 1, found: true, chatRef: hit.chatRef,
     messageRef: hit.messageRef, title, snippet: snippet(hit.text, query), timeLabel: timeLabel(hit.at, at) });
   return Object.freeze({
@@ -93,8 +93,15 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const r = receipts(), files = attachments(), at = now(), refs = t.messages.map((m) => m.messageRef);
       // MSGR-14.6-DESKTOP: own text messages still inside their 24 h edit window. Like the label day, how many there are is a
       // function of now, so it joins the clock part (day * 1000 + count, at most maxTranscript): a row leaving its window repaints.
-      const editable = new Set(t.messages.filter((m) => m.outgoing && at - m.at < editWindowMs && !files?.row(m.messageRef)).map((m) => m.messageRef));
-      const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${r ? `.${r.revision()}` : ''}${files ? `.${files.revision(refs)}` : ''}`;
+      // The own attachment rows (never editable) are looked up only when the history or this window's attachments changed, so
+      // the steady once-a-second poll reads no attachment record; it only compares each row's age against the window.
+      const filesRevision = files ? `.${files.revision(refs)}` : '', attachedKey = `${chatRef} ${messageRef} ${t.revision}${filesRevision}`;
+      if (attached === null || attached.key !== attachedKey) {
+        attached = { key: attachedKey, refs: new Set(t.messages.filter((m) => m.outgoing && files?.row(m.messageRef)).map((m) => m.messageRef)) };
+      }
+      const attachedRefs = attached.refs;
+      const editable = new Set(t.messages.filter((m) => m.outgoing && at - m.at < editWindowMs && !attachedRefs.has(m.messageRef)).map((m) => m.messageRef));
+      const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${r ? `.${r.revision()}` : ''}${filesRevision}`;
       const key = `${chatRef} ${messageRef} ${revision}`;
       if (built === null || built.key !== key) {
         // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.

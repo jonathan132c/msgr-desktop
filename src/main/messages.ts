@@ -133,7 +133,11 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).
  * `auto` (required): the chat is accepted or locally started, so the download may start unasked; false = recorded only.
  */
-export interface AttachmentSink { received(messageRef: string, doc: PeerAttachment, auto: boolean): Promise<void> }
+export interface AttachmentSink {
+  received(messageRef: string, doc: PeerAttachment, auto: boolean): Promise<void>;
+  /** MSGR-14.6-DESKTOP: the message holds an attachment record (sent or received); true on any doubt, so an edit fails closed. */
+  holds(messageRef: string): boolean;
+}
 export interface Messages {
   /** Sends `text` to the listed chat `rowRef`; throws on an unknown ref or an empty/oversized text (refused whole). */
   send(rowRef: string, text: string): Promise<SendResult>;
@@ -683,7 +687,10 @@ export function createMessages(ports: MessagePorts): Messages {
       if (!r || !history?.transcript || !history.editMessage || stopped) return Object.freeze({ state: 'unavailable' });
       // Named gap: a group envelope carries only text (content-schema.md), so a group message is not edited; never a blocked peer.
       if (m.row.kind === 'group' || (m.row.kind === 'direct' && (!m.aci || blockedDirect(r, m.aci)))) { counts.unsupported++; return Object.freeze({ state: 'unsupported' }); }
-      const own = r.ctx.aci, target = findEditTarget(history as Pick<MessageSearch, 'transcript'>, m.row.ref, ref, own, ports.now());
+      // An attachment message is never edited: the attachment service says whether the target holds a record (true on any
+      // doubt). No service composed (main.ts always composes one) means none was ever recorded through it.
+      const files = ports.attachments?.() ?? null, attachment = (target: string) => files?.holds(target) ?? false;
+      const own = r.ctx.aci, target = findEditTarget(history as Pick<MessageSearch, 'transcript'>, m.row.ref, ref, own, ports.now(), attachment);
       if (target === null) throw new Error('edit refused');
       if (target === 'expired') return Object.freeze({ state: 'expired' });
       // Never before its target (a receiver drops an edit older than what it edits).

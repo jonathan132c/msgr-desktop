@@ -491,6 +491,10 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         try { await write(store, messageRef, { format: attachmentFormat, outgoing: false, state: auto ? 'downloading' : 'transport', files }); } catch (error) { downloading.delete(messageRef); throw error; }
         if (auto) void startDownload(messageRef, autoBudget);
       },
+      holds(messageRef: string): boolean {
+        const store = ports.store();
+        try { return !store || readRecord(store, messageRef) !== null; } catch { return true; }
+      },
     }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
     stop: () => { stopped = true; aborts.abort(); for (const ref of [...staged.keys()]) drop(ref); },

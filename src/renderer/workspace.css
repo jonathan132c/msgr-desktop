@@ -317,10 +317,11 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .composer-note { margin: var(--space-2) var(--space-6) 0; color: var(--color-muted); font-size: var(--ws-meta-size); }
 /* MSGR-14.6-DESKTOP: editing an own message (no reference artboard, named gap). The message menu (Edit) is the folder menu's
    surface panel with its 44 px item, in the composer's side inset above the note; an editable own bubble takes the keyboard
-   focus ring (on-accent) so Shift+F10 / ContextMenu can open it; Cancel is a 48 px surface button beside Save (the composer's
+   focus ring so Shift+F10 / ContextMenu can open it: offset OUTSIDE the bubble, on the page background, so in accent (as the
+   highlighted own bubble's ring above; on-accent is only for rings drawn inside the bubble); Cancel is a 48 px surface button beside Save (the composer's
    Add attachment surface and radius). No new value: every one below is an existing var(). */
 .message-menu { margin: var(--space-2) var(--space-6) 0; }
-.msg-own[data-editable="true"]:focus-visible { outline: var(--ws-focus-ring) solid var(--color-on-accent); outline-offset: var(--ws-focus-ring); }
+.msg-own[data-editable="true"]:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .composer-cancel { flex-shrink: 0; height: var(--size-control-lg); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-3);
   background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
 .composer-cancel:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }

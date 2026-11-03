@@ -354,7 +354,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         || typeof outgoing !== 'boolean') throw new Error('edit refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], now = ports.now();
       if (!c) return false;
-      for (let s = 0; s < c.segments; s++) {
+      // Newest segment first: every edit path is bounded to a target under 24 h old, so it is almost always in the last one or two.
+      for (let s = c.segments - 1; s >= 0; s--) {
         const segment = readSegment(store, n, s, c.id), slot = segment.messages.findIndex((m) => m.id === id), m = segment.messages[slot];
         if (m === undefined) continue;
         // A tombstoned, expired, other-direction or not-newer target changes nothing (a replayed or older edit converges).

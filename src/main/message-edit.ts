@@ -47,11 +47,13 @@ export const validEditText = (text: unknown): text is string => typeof text === 
 
 /**
  * The message `messageRef` of the listed chat `chatRef` as an edit target, re-derived from the encrypted history (live and
- * unexpired only). Another sender's message, an unknown ref or an attachment-only id shape are all null (refused whole).
+ * unexpired only). Another sender's message, an unknown ref or an attachment message (`attachment`: it holds an attachment
+ * record, attachments.ts; a caption is not editable) are all null (refused whole).
  */
-export function findEditTarget(history: Pick<MessageSearch, 'transcript'>, chatRef: string, messageRef: string, ownAci: string, now: number): EditTarget {
+export function findEditTarget(history: Pick<MessageSearch, 'transcript'>, chatRef: string, messageRef: string, ownAci: string, now: number,
+  attachment: (messageRef: string) => boolean): EditTarget {
   const t = history.transcript(chatRef, messageRef), m = t && t.focus >= 0 ? t.messages[t.focus] ?? null : null;
-  if (!m || m.messageRef !== messageRef || !m.outgoing || m.id !== messageKey(ownAci, m.at)) return null;
+  if (!m || m.messageRef !== messageRef || !m.outgoing || m.id !== messageKey(ownAci, m.at) || attachment(m.messageRef)) return null;
   return editableNow(m, ownAci, now) ? Object.freeze({ id: m.id, at: m.at }) : 'expired';
 }
 

@@ -3,7 +3,7 @@
   "ticket": "MSGR-13.3-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
-  "startedAt": "2026-11-03T12:52:49.584Z",
+  "startedAt": "2026-11-03T13:41:06.561Z",
   "device": {
     "platform": "darwin",
     "arch": "arm64",
@@ -14,8 +14,8 @@
   },
   "build": {
     "node": "v26.13.0",
-    "commit": "e282efd4bb67a3f2b864ec6d89b7d684c72d5b49",
-    "sourceDigest": "ab1d0fa28017cbf924b61b75ea781cf915811b0126a1d99c9f693a23d34d66bc",
+    "commit": "2ac471a2f744561aa362c4713563379194d5cca3",
+    "sourceDigest": "8af539b1d87964c9443e0d4b840b1a7007ea6f49279ef9f99439df8efb1fa055",
     "secretStore": "test fixture wrap (fake-secret-store.mjs), real AES-256-GCM records"
   },
   "dataset": {
@@ -30,63 +30,63 @@
     "storeBytes": 38919681
   },
   "timings": {
-    "buildMs": 49508.07,
-    "reopenMs": 368.01,
-    "coldQueryMs": 7.32,
+    "buildMs": 62935.75,
+    "reopenMs": 70.01,
+    "coldQueryMs": 6.93,
     "queries": {
       "rare word": {
         "query": "lintesmarpa",
         "scoped": false,
         "results": 36,
         "runs": 40,
-        "p50Ms": 6.89,
-        "p95Ms": 7.39,
-        "maxMs": 7.99
+        "p50Ms": 6.65,
+        "p95Ms": 7.8,
+        "maxMs": 11.65
       },
       "common word": {
         "query": "sofolsopa",
         "scoped": false,
         "results": 100,
         "runs": 40,
-        "p50Ms": 18.8,
-        "p95Ms": 20.04,
-        "maxMs": 21.18
+        "p50Ms": 18.22,
+        "p95Ms": 19.08,
+        "maxMs": 19.57
       },
       "two terms (AND)": {
         "query": "quade paquatulo",
         "scoped": false,
         "results": 100,
         "runs": 40,
-        "p50Ms": 17.15,
-        "p95Ms": 18.29,
-        "maxMs": 18.65
+        "p50Ms": 16.71,
+        "p95Ms": 17.3,
+        "maxMs": 17.44
       },
       "prefix (2 letters)": {
         "query": "so",
         "scoped": false,
         "results": 100,
         "runs": 40,
-        "p50Ms": 30.93,
-        "p95Ms": 33.53,
-        "maxMs": 36.66
+        "p50Ms": 30.33,
+        "p95Ms": 31.73,
+        "maxMs": 33.06
       },
       "prefix (4 letters)": {
         "query": "zenp",
         "scoped": false,
         "results": 100,
         "runs": 40,
-        "p50Ms": 11.54,
-        "p95Ms": 13.08,
-        "maxMs": 13.43
+        "p50Ms": 11.19,
+        "p95Ms": 12.11,
+        "maxMs": 12.37
       },
       "in-chat scope": {
         "query": "sofolsopa",
         "scoped": true,
         "results": 100,
         "runs": 40,
-        "p50Ms": 7.96,
-        "p95Ms": 11,
-        "maxMs": 11.61
+        "p50Ms": 7.62,
+        "p95Ms": 8.43,
+        "maxMs": 8.84
       },
       "miss": {
         "query": "qqqzzzxx",
@@ -95,14 +95,14 @@
         "runs": 40,
         "p50Ms": 0.07,
         "p95Ms": 0.08,
-        "maxMs": 0.17
+        "maxMs": 0.1
       }
     }
   },
   "target": {
     "proposedMs": 500,
     "metric": "worst warm P95 over the named queries",
-    "worstP95Ms": 33.53,
+    "worstP95Ms": 31.73,
     "met": true
   }
 }

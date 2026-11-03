@@ -17,6 +17,7 @@ import { canonical, events } from './fixtures/account-sync/phone.mjs';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { alice, entrypoint, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
+import { attachmentsFixture } from './fixtures/attachments/harness.mjs';
 
 const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club', DAY = 86_400_000;
 const editDoc = (timestamp, targetTimestamp, body) => ({ v: 1, kind: 'edit', timestamp, targetTimestamp, body });
@@ -209,4 +210,26 @@ test('AC2 edits sync from the phone: a sentSync edit of this account\'s message 
     assert.deepEqual(rows.filter((r) => r.outgoing).map((r) => [r.messageRef, r.text, r.edited]), [[messageRef, 'fixed on the phone', true]]);
     assert.equal(rows.length, 2);
   } finally { await f.cleanup(); }
+});
+
+test('AC1 forged IPC: an own ATTACHMENT message (its caption) is refused WHOLE by the main process, not only by the renderer; nothing written or sent', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const ref = await a.f.ref(ALICE), path = a.userFile('caption.pdf');
+    await writeFile(path, Buffer.from('attachment edit fixture'));
+    a.dialogs.pickPath = path;
+    const sent = await a.call('attachments.pick', { chatRef: ref, caption: 'quartz caption before' });
+    await a.settled('attachment sent');
+    for (const n of [1, 2]) await a.f.reads(a.f.device(alice, n));
+    await a.h.phoneReads();
+    const rows = (await a.transcript(ALICE)).map((r) => [r.messageRef, r.kind, r.text, r.editable]);
+    assert.deepEqual(rows, [[sent.messageRef, 'attachment', 'quartz caption before', false]], 'the row is not offered for editing');
+    const before = { requests: a.h.requests.length, puts: a.h.puts.length };
+    await assert.rejects(a.call('messages.edit', { ref, messageRef: sent.messageRef, text: 'quartz caption hijack' }), /capability refused/);
+    await a.settled('refused');
+    assert.deepEqual([a.h.requests.length, a.h.puts.length], [before.requests, before.puts], 'no request and no store write');
+    assert.deepEqual((await a.transcript(ALICE)).map((r) => [r.messageRef, r.kind, r.text, r.editable]), rows, 'the caption is unchanged');
+    assert.deepEqual(await a.f.reads(a.f.device(alice, 1)), [], 'nothing reached Alice');
+    assert.deepEqual(await a.h.phoneReads(), [], 'no sentSync');
+  } finally { await a.cleanup(); }
 });

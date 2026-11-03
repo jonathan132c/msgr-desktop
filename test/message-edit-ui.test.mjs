@@ -42,7 +42,8 @@ test('AC1/AC2 Up in the empty composer edits the newest own message; Save sends 
     c.type('the first wording'); c.enter(); await c.sent(1); await f.settled('sent');
     await c.rederive(() => c.own().some((n) => n.dataset.editable === 'true'), 'the sent message shows as editable');
     const bubble = c.own()[0];
-    assert.deepEqual([bubble.tabIndex, bubble.getAttribute('aria-haspopup')], [0, 'menu'], 'keyboard-reachable, announces its menu');
+    assert.deepEqual([bubble.tabIndex, bubble.getAttribute('role'), bubble.getAttribute('aria-haspopup'), bubble.getAttribute('aria-label')],
+      [0, 'button', 'menu', 'Your message: the first wording'], 'keyboard-reachable, a named menu button (a role that supports aria-expanded)');
     // A transcript taller than its viewport, kept at the newest by transcript.js: the edit must not move it.
     c.t.clientHeight = 30; c.view.relayout(); await c.view.idle();
     const top = c.t.scrollTop;
@@ -56,6 +57,7 @@ test('AC1/AC2 Up in the empty composer edits the newest own message; Save sends 
     await c.rederive(() => textOf(bubble) === 'the second wording', 'the re-derive re-texted the kept bubble');
     assert.deepEqual(c.own(), [bubble], 'the same node, never a second row');
     assert.match(metaOf(bubble), / · Edited/);
+    assert.equal(bubble.getAttribute('aria-label'), 'Your message: the second wording', 'the name follows the edited text');
     assert.equal(c.t.scrollTop, top, 'the position is unchanged');
     assert.equal(c.calls('messages.send').length, 1, 'the edit was never sent as a new message');
   } finally { await f.cleanup(); }
@@ -149,5 +151,8 @@ test('index.html: the message menu (Edit) and the composer\'s hidden Cancel; wor
   const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
   const rules = css.split('\n').filter((l) => /message-menu|composer-cancel|data-editable/.test(l)).join('\n');
   assert.ok(rules.length > 0);
+  // The editable bubble's ring is offset OUTSIDE the accent bubble, onto the page background: it must be the accent there
+  // (on-accent nearly matches --color-bg in both themes), as the highlighted own bubble's offset ring is.
+  assert.match(css, /\.msg-own\[data-editable="true"\]:focus-visible \{ outline: var\(--ws-focus-ring\) solid var\(--color-accent\); outline-offset: var\(--ws-focus-ring\); \}/);
   assert.doesNotMatch(css.slice(css.indexOf('.message-menu {'), css.indexOf('.composer-cancel:focus-visible')), /#[0-9a-f]{3,8}\b|\d+px/i, 'no literal value');
 });

@@ -8,6 +8,7 @@ import { capabilities } from '../dist/main/security.js';
 import { decodePeerDocument, editOptional, editWire, encodeEdit, maxSendLength } from '../dist/main/messages-codec.js';
 import { editInWindow, editWindowMs, editableNow } from '../dist/main/message-edit.js';
 import { pad } from '../dist/main/sync-codec.js';
+import { searchBoundary } from '../dist/main/search-boundary.js';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -70,4 +71,21 @@ test('record: owns exactly messages.edit, consumes the transcribed edit document
   assert.match(record.consumes.edit, /\{v, kind, timestamp, targetTimestamp, body\}/);
   assert.equal(record.exposes, undefined, 'no new wire is proposed');
   for (const gap of ['groupEdit', 'editArrivalSlack', 'editHistory', 'replyIdentity', 'phoneConvergence']) assert.ok(record.prerequisites[gap], gap);
+});
+
+test('messages.open: an own attachment row is never editable, and the steady poll of an unchanged chat reads no attachment record', () => {
+  const chatRef = 'c'.repeat(32), text = 'a'.repeat(32), file = 'f'.repeat(32), reads = [];
+  let now = 1000, fileRevision = 0;
+  const transcript = { revision: 3, focus: -1, messages: [{ messageRef: text, text: 'hi', at: 0, outgoing: true }, { messageRef: file, text: '', at: 0, outgoing: true }] };
+  const files = { row: (ref) => { reads.push(ref); return ref === file ? { fileLabel: 'f.pdf', sizeLabel: '1 KB', state: 'sent' } : null; }, revision: () => fileRevision };
+  const handlers = searchBoundary(() => ({ transcript: () => transcript }), () => ({ rows: () => [{ ref: chatRef, title: 'A' }] }), () => now, () => null, () => files);
+  const open = () => { const o = handlers['messages.open']({ chatRef, messageRef: '' }); return [o.revision, [0, 1].map((index) => handlers['messages.list']({ index }).editable)]; };
+  const [first, editable] = open();
+  assert.deepEqual(editable, [true, false], 'the text is editable, the attachment never');
+  const settled = reads.length;
+  for (let i = 0; i < 3; i++) { now += 1000; assert.equal(open()[0], first, 'unchanged revision'); }
+  assert.equal(reads.length, settled, 'no attachment record read while nothing changed');
+  fileRevision = 1; open();
+  assert.ok(reads.length > settled, 'a change in the window re-reads');
+  now = editWindowMs; assert.deepEqual(open()[1], [false, false], 'at 24 h nothing is editable');
 });
