@@ -153,6 +153,22 @@ test('AC3: production CSS consumes both modes, links before shell.css and keeps 
   assert.doesNotMatch(shell, /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(|font-family:(?!\s*var\()/);
   for (const [, name] of shell.matchAll(/var\((--[a-z0-9-]+)\)/g)) assert.ok(css.includes(`${name}: `), name);
 });
+// MSGR-11.55-DESKTOP: #update-install's author background/color override the UA button:disabled colours, so the
+// disabled (update.js sets it while update.install runs) and hover states are styled explicitly, from shared tokens only.
+test('the update Install button styles its hover and disabled states with shared tokens only', async () => {
+  const shell = await read('src/renderer/shell.css'); const css = await read('src/renderer/tokens.css');
+  const rule = (selector) => new RegExp(`(?:^|\\})\\s*${selector.replace(/[()]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm').exec(shell)?.[1];
+  const hover = rule('#update-install:hover:not(:disabled)'), disabled = rule('#update-install:disabled');
+  assert.ok(hover, 'a hover rule that never applies to a disabled button'); assert.ok(disabled, 'a disabled rule');
+  assert.match(hover, /background:\s*var\(--color-accent-hover\)/);
+  assert.match(disabled, /background:\s*var\(/); assert.match(disabled, /(?:^|;)\s*color:\s*var\(/);
+  for (const body of [hover, disabled]) {
+    for (const [, prop, value] of body.matchAll(/([a-z-]+)\s*:\s*([^;]+)/g)) {
+      assert.match(value.trim(), /^var\(--[a-z0-9-]+\)$/, `${prop}: every value is one shared token`);
+      assert.ok(css.includes(`${value.trim().slice(4, -1)}: `), value);
+    }
+  }
+});
 test('AC3: the same mobile import is plain JSON with bare hex, family names and numeric dimensions', () => {
   for (const token of Object.values(artifact.color)) for (const mode of artifact.modes) assert.match(token[mode], /^#[0-9A-F]{6}$/);
   for (const value of [...artifact.radius.scale, ...artifact.spacing.scale]) assert.equal(typeof value, 'number');

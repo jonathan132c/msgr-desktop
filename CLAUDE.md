@@ -14,9 +14,9 @@ msgr-desktop/
     diagnostics.ts     private diagnostics policy (MSGR-16.15-DESKTOP): redacting log records, redacted crash records (no minidumps), opt-in crash collection (never uploads), diagnostics.* consent handlers, startPrivateDiagnostics() wiring
     diagnostics-store.ts  encrypted consent persistence in userData (fail-closed parse, atomic save), the bounded local crash store and legacy-plaintext migration
     diagnostics-crypto.ts AES-256-GCM diagnostics cipher; its key is wrapped by Electron safeStorage (no unavailable/Linux basic_text fallback)
-    update-manifest.ts signed update metadata format msgr-update-manifest/1 (MSGR-16.17-DESKTOP; pure, single owner): Ed25519 envelope, exact fields, versions, artifact digest
+    update-manifest.ts signed update metadata format msgr-update-manifest/1 (MSGR-16.17-DESKTOP; pure, single owner): Ed25519 envelope, exact fields, versions, artifact digest (the updater's hashed in 4 MiB slices with an event-loop turn between them, MSGR-11.55-DESKTOP)
     updater.ts         update state machine over injected ports (fetch/stage/install/timer); offers only verified metadata
-    update-ports.ts    production ports: main-process node:https fetch, userData staging, shell.openPath installer hand-off, real timers
+    update-ports.ts    production ports: main-process node:https fetch (idle timeout + overall deadline, one body copy; injectable request seam for test/update-ports.test.mjs), userData staging, shell.openPath installer hand-off, real timers
     update-boundary.ts update.status / update.install handlers (separate from native-boundary.ts)
     release-config.ts  release update configuration seam msgr-release-config/1: parse/loadReleaseConfig() of the build-time dist/release-config.json (Ed25519 public trust root + https feed) and composeUpdater(); missing/invalid -> unconfigured, no network; no defaults in source
     device-store.ts    encrypted device store (MSGR-12.4-DESKTOP): openDeviceStore() -> typed fail-closed result; AES-256-GCM namespace records (the `inbox` namespace one sealed file per record) + attachments; main-process only, no renderer capability
@@ -80,7 +80,7 @@ msgr-desktop/
     links-boundary.ts  messages.openUrl handler: {chatRef, messageRef, index} (no URL) re-derived against the listed chats and the encrypted history (search.ts transcript()), the link re-found and allowed, then the injected opener (main.ts: shell.openExternal); refused whole on any doubt; one open per second (monotonic); nothing logs
   src/preload/preload.cjs  sandboxed CommonJS preload: frozen window.msgr.invoke over the registry channel list only
   src/renderer/        static renderer copied as-is to dist/renderer
-    index.html         the DesktopLink.dc.html link screen (+ the diagnostics consent toggle and the update region) with a strict CSP meta tag
+    index.html         the single entrypoint (strict CSP meta tag; tokens.css, shell.css, link.css, workspace.css; the bundled scripts below, script-src 'self'): the DesktopLink.dc.html link screen (#link) plus the full four-region workspace markup (#rail, #chat-list with the picker / requests panels, #columns / #conversation with header, pinned banner, transcript and composer, #details) and the #viewer dialog, the settings and status regions (#devices, #folders, #delivery, #sync, #update) and the diagnostics consent toggle
     link.css           the link screen's ONE theme file: var()s from tokens.css plus the named reference values tokens lack
     link.js            link screen behavior: polls link.status, paints the QR canvas, Show a new code -> link.newCode; no input
     diagnostics.js     bundled renderer script (CSP script-src 'self'): the diagnostics consent toggle over window.msgr.invoke
@@ -124,6 +124,7 @@ msgr-desktop/
     security.test.mjs  pins sandbox webPreferences, exact-entrypoint navigation, request filter, window-open and permission denial
     capabilities.test.mjs / boundary.test.mjs  pin the registry, fail-closed validation/dispatch and the preload channel sync
     architecture-record.test.mjs  pins docs/adr/0001-electron-architecture.md; lint-coverage.test.mjs pins the lint file list
+    update-ports.test.mjs  the production update fetch port through its injected request seam: overall deadline vs slow-drip, idle timeout, byte limit, 2xx/https only (MSGR-11.55-DESKTOP)
     release-config.test.mjs / update-contract.test.mjs  the release configuration seam through the build step and app composition; the contract proposal's fields/wire against the production codec and its pinned gate receipts
     device-store.test.mjs / secret-store.test.mjs  the encrypted store's restore, byte-scan and fail-closed contract; fixtures/fake-secret-store.mjs holds the controlled secret-store fakes and the byte scanner
     provisioning.test.mjs / link-capability.test.mjs / identity-adapter.test.mjs / link-contract.test.mjs  MSGR-12.6-DESKTOP: the link flow through production paths (authentic iOS vector, failure taxonomy, 5-device limit, QR independently decoded, context accessors, contract facts + pinned receipts); fixtures/provisioning/ holds the test-only phone/server fakes and vectors

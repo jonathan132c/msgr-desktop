@@ -1,4 +1,5 @@
-import { request } from 'node:https';
+import type { ClientRequest, IncomingMessage } from 'node:http';
+import { request, type RequestOptions } from 'node:https';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { FetchPort, InstallPort, StagePort, TimerPort } from './updater.js';
@@ -9,16 +10,30 @@ import type { FetchPort, InstallPort, StagePort, TimerPort } from './updater.js'
  * staging port runs under plain node in test/fixtures/update/run-case.mjs. Nothing here logs.
  */
 
-/** Main-process HTTPS GET: https: only, no redirects, 2xx only, bounded by `limit` bytes and a timeout. */
-export function httpsFetch(timeoutMs = 60000): FetchPort {
+/** The node:https request shape httpsFetch uses; injectable so tests drive the production port without a network. */
+export type HttpsRequest = (url: URL, options: RequestOptions, onResponse: (res: IncomingMessage) => void) => ClientRequest;
+
+/** The whole-request deadline of the production fetch port: a response that keeps trickling bytes (never idle) is still
+ * cut off, so a slow-drip feed or artifact cannot hold the updater's single in-flight check indefinitely. */
+export const fetchDeadlineMs = 30 * 60_000;
+
+/**
+ * Main-process HTTPS GET: https: only, no redirects, 2xx only, bounded by `limit` bytes, a socket idle timeout
+ * (`timeoutMs`) and an overall deadline (`deadlineMs`, armed when the request is sent, cleared once it settles). The
+ * body is assembled with ONE copy (Buffer.concat); a Buffer is the Uint8Array the port promises.
+ */
+export function httpsFetch(timeoutMs = 60000, deadlineMs = fetchDeadlineMs, send: HttpsRequest = request): FetchPort {
   return (url, limit) => new Promise((resolve, reject) => {
     let target: URL;
     try { target = new URL(url); } catch { reject(new Error('fetch refused')); return; }
     if (target.protocol !== 'https:' || target.username !== '' || target.password !== '') { reject(new Error('fetch refused')); return; }
-    const req = request(target, { method: 'GET', timeout: timeoutMs, headers: { accept: 'application/octet-stream, application/json' } }, (res) => {
+    let settled = false; let deadline: ReturnType<typeof setTimeout> | undefined;
+    const settle = (finish: () => void): void => { if (settled) return; settled = true; clearTimeout(deadline); finish(); };
+    const failed = (): void => settle(() => reject(new Error('fetch failed')));
+    const req = send(target, { method: 'GET', timeout: timeoutMs, headers: { accept: 'application/octet-stream, application/json' } }, (res) => {
       const declared = Number(res.headers['content-length'] ?? '0');
       if ((res.statusCode ?? 0) < 200 || (res.statusCode ?? 0) > 299 || declared > limit) {
-        res.resume(); reject(new Error('fetch failed')); return;
+        res.resume(); failed(); return;
       }
       const chunks: Buffer[] = []; let total = 0;
       res.on('data', (chunk: Buffer) => {
@@ -26,11 +41,12 @@ export function httpsFetch(timeoutMs = 60000): FetchPort {
         if (total > limit) { req.destroy(new Error('response over limit')); return; }
         chunks.push(chunk);
       });
-      res.on('end', () => { if (res.complete) resolve(new Uint8Array(Buffer.concat(chunks))); else reject(new Error('fetch failed')); });
-      res.on('error', () => reject(new Error('fetch failed')));
+      res.on('end', () => { if (res.complete && total <= limit) settle(() => resolve(Buffer.concat(chunks, total))); else failed(); });
+      res.on('error', failed);
     });
+    deadline = setTimeout(() => req.destroy(new Error('fetch deadline exceeded')), deadlineMs);
     req.on('timeout', () => req.destroy(new Error('fetch timed out')));
-    req.on('error', () => reject(new Error('fetch failed')));
+    req.on('error', failed);
     req.end();
   });
 }
