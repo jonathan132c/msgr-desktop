@@ -10,6 +10,7 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
   type TypingAction } from './messages-codec.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
+import { quoteOf } from './quotes.js';
 import type { Receipts } from './receipts.js';
 import { messageRef, type MessageSearch } from './search.js';
 import type { WireBundle } from './sync-codec.js';
@@ -72,6 +73,10 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
  *     a pending request) is acknowledged with ONE `delivery` receipt per peer per handled batch (not preference gated, as
  *     iOS); sendReceipt() is the one way a receipt leaves: the 1:1 path above under its own unique stamp, retained offline.
+ *   - quotes (MSGR-14.4-DESKTOP): send(rowRef, text, quoteRef) re-derives the opaque quoteRef against the SAME listed chat's
+ *     live history (search.ts quotable() -> quotes.ts quoteOf(); none = refused whole, nothing written or sent); the quote's
+ *     text is taken from the history here, written into the sealed text (1:1 and group) and the sentSync content alike; a
+ *     received text's quote is recorded as the quoted id only (search.ts `quote`), never its repeated text.
  *   - edits (MSGR-14.6-DESKTOP; the rules are message-edit.ts's): edit() re-derives the target from the encrypted history (own,
  *     live, under 24 h on the injected clock; else refused whole or `expired`), replaces its text in place (search.ts
  *     editMessage), seals the content-schema `edit` document through the same 1:1 outbox path as a text (Note to Self: none),
@@ -111,7 +116,7 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
   peers(ready: Ready): PeerSessions | null;
   /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */
-  history(): (Pick<MessageSearch, 'recordMessageHistory'> & Partial<Pick<MessageSearch, 'editMessage' | 'transcript'>>) | null;
+  history(): (Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> & Partial<Pick<MessageSearch, 'editMessage' | 'transcript'>>) | null;
   chats(): Pick<Chats, 'members' | 'recordConversationActivity' | 'activity'> | null;
   mailbox(): Pick<Mailbox, 'saveDraft' | 'drafts'> | null;
   /** account-sync.ts emit: a change made here, applied locally then sent to this account's other devices. */
@@ -140,8 +145,8 @@ export interface AttachmentSink {
   holds(messageRef: string): boolean;
 }
 export interface Messages {
-  /** Sends `text` to the listed chat `rowRef`; throws on an unknown ref or an empty/oversized text (refused whole). */
-  send(rowRef: string, text: string): Promise<SendResult>;
+  /** Sends `text` to the listed chat `rowRef` (MSGR-14.4-DESKTOP: quoting its live message `quoteRef`, '' = none); throws on an unknown ref or quote, an empty/oversized text (refused whole). */
+  send(rowRef: string, text: string, quoteRef?: string): Promise<SendResult>;
   /**
    * MSGR-14.10-DESKTOP: sends the attachment document `encode` builds for the message's (timestamp, timer) to the listed DIRECT
    * chat `rowRef` through the same sealed outbox path as a text (409/410-corrected, retained offline); `recorded` runs with
@@ -524,11 +529,11 @@ export function createMessages(ports: MessagePorts): Messages {
     const trusted = direct ? direct.requestState === 'accepted' || acceptedPeers(r.store).has(aci) : local !== null;
     return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0, trusted };
   }
-  async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number) {
+  async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number, quote: string | null = null, viewOnce = false) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
     const fresh = await history.recordMessageHistory([{ conversationId, id: messageKey(author, timestamp), at: timestamp, outgoing: false,
-      text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null }]);
+      text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null, quote, ...(viewOnce ? { viewOnce: true } : {}) }]);
     if (fresh === 0) return;
     const before = chats.activity(conversationId);
     await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false });
@@ -578,7 +583,8 @@ export function createMessages(ports: MessagePorts): Messages {
       if (e.type === 'typing' && doc?.kind !== 'typing') refusal = doc === null ? 'malformed' : 'unsupported';
       else try {
         if (doc?.kind === 'text' && verdict.conversation !== null) {
-          await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer);
+          // MSGR-14.4-DESKTOP: a quote is kept as the quoted id only; its repeated text is never stored.
+          await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null);
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
           // Typing, like a receipt, only outside a group envelope: content-schema.md makes a group non-`text` doc Unsupported.
@@ -589,7 +595,8 @@ export function createMessages(ports: MessagePorts): Messages {
           if (!sink) refusal = 'unavailable';
           // Only an accepted (or locally started) chat downloads unasked; a request's file waits for the user's Try again.
           else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
-            await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer); }
+            // MSGR-14.4-DESKTOP: a view-once file marks its row view-once: never quotable, never resolved through a quote.
+            await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer, null, doc.attachments.some((a) => a.viewOnce)); }
         } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
           if (await applyPeerEdit(ports.history(), verdict.conversation, aci, doc) === 'dropped') refusal = 'unsupported';
@@ -644,17 +651,20 @@ export function createMessages(ports: MessagePorts): Messages {
   };
 
   return Object.freeze({
-    async send(rowRef: string, text: string): Promise<SendResult> {
+    async send(rowRef: string, text: string, quoteRef = ''): Promise<SendResult> {
       const m = member(rowRef);
-      if (!m || typeof text !== 'string' || text.trim() === '' || text.length > maxSendLength) throw new Error('send refused');
+      if (!m || typeof text !== 'string' || text.trim() === '' || text.length > maxSendLength || typeof quoteRef !== 'string') throw new Error('send refused');
       const r = ready(), history = ports.history(), chats = ports.chats();
       if (!r || !history || !chats || stopped) return Object.freeze({ state: 'unavailable', messageRef: '' });
       if ((m.row.kind === 'group' && !sendableGroup(r, m.groupId)) || (m.row.kind === 'direct' && (!m.aci || blockedDirect(r, m.aci)))) {
         counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' });
       }
+      // MSGR-14.4-DESKTOP: the quote re-derived from this chat's live history (throws: refused whole, before anything is written).
+      const quote = quoteRef === '' ? null : quoteOf(history.quotable(m.row.ref, quoteRef));
       const own = r.ctx.aci, timestamp = stamp(), timer = m.timerSeconds;
-      const doc = encodeText(timestamp, text, timer), id = messageKey(own, timestamp);
-      await history.recordMessageHistory([{ conversationId: m.id, id, at: timestamp, outgoing: true, text, expiresAt: timer > 0 ? timestamp + timer * 1000 : null }]);
+      const doc = encodeText(timestamp, text, timer, quote), id = messageKey(own, timestamp);
+      await history.recordMessageHistory([{ conversationId: m.id, id, at: timestamp, outgoing: true, text, expiresAt: timer > 0 ? timestamp + timer * 1000 : null,
+        quote: quote ? messageKey(quote.authorAci, quote.timestamp) : null }]);
       await chats.recordConversationActivity(m.id, { at: timestamp, unreadCount: 0, mentioned: false });
       const mailbox = ports.mailbox();
       if (mailbox?.drafts().some((d) => d.conversationId === m.id)) { await mailbox.saveDraft(m.id, '', timestamp); queueDraft(m, own, ''); }
@@ -665,7 +675,7 @@ export function createMessages(ports: MessagePorts): Messages {
       // Named gap: the published sentSync has no group destination, so a group send leaves no own copy for the phone.
       if (m.row.kind === 'group') return Object.freeze({ state, messageRef: messageRef(m.id, id) });
       // The account's other devices get this account's own copy (the published MSGR-7.3-IOS sentSync), never nested in the lane.
-      const content = { v: 1 as const, kind: 'text' as const, timestamp, body: text, ...(timer > 0 ? { expireTimerSeconds: timer } : {}) };
+      const content = { v: 1 as const, kind: 'text' as const, timestamp, body: text, ...(timer > 0 ? { expireTimerSeconds: timer } : {}), ...(quote ? { quote } : {}) };
       void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
       return Object.freeze({ state, messageRef: messageRef(m.id, id) });
     },

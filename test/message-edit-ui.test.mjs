@@ -161,7 +161,9 @@ test('an own bubble\'s menu trigger is inert in a multi-chat preview column and 
     // 24 h after it was sent the main process stops calling it editable: the re-derive removes the trigger from the kept bubble.
     f.clock.now += 23 * 60 * 60 * 1000;
     await view.poll();
-    assert.deepEqual([bubble.parentNode === view.t, bubble.dataset.editable, actionsOf(bubble), bubble.children.length], [true, undefined, null, 2], 'the same bubble, text and meta only');
+    // MSGR-14.4-DESKTOP: the bubble also keeps its Reply action (button.msg-reply), which is not an edit affordance.
+    assert.deepEqual([bubble.parentNode === view.t, bubble.dataset.editable, actionsOf(bubble), Array.from(bubble.children).map((c) => c.className)],
+      [true, undefined, null, ['', 'msg-meta', 'msg-reply']], 'the same bubble, text and meta (and its Reply action) only');
   } finally { await f.cleanup(); }
 });
 

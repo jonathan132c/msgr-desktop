@@ -1,0 +1,107 @@
+# Blackboard contract record for MSGR-14.4-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/message-quote-contract.test.mjs pins the transcribed quote facts
+# below to the production codec (src/main/messages-codec.ts quoteWire / textWire / textOptional) and the published vector, and
+# test/quotes.test.mjs pins the retained gate receipts (test/fixtures/contracts/quote-receipts.json,
+# `npm run contract:quote-receipts`).
+key: MSGR-14.4-DESKTOP
+
+# No capability is ADDED (test/architecture-record.test.mjs keeps every registry channel owned by its ticket). Two existing
+# channels are widened, both dispatcher-validated and refused whole on any doubt:
+#   messages.send (MSGR-14.1-DESKTOP) gains quoteRef: '' = no quote, else the opaque message ref of a LIVE message of the same
+#     listed chat; re-derived from the encrypted history (search.ts quotable, quotes.ts quoteOf); the quoted text is taken
+#     there, never from the renderer; an unknown, foreign-chat, deleted or disappeared ref refuses the call before any write.
+#   messages.list (MSGR-13.3-DESKTOP) rows gain quoteState ('' | available | unavailable), quoteAuthor (the QUOTED author's
+#     display name), quoteText (the live original's text) and quoteRef (its opaque message ref), resolved at read time, plus
+#     author (the row's SENDER named by the same attribution rule: the composer chip's author) and quotable (false for a
+#     view-once message).
+# No aci, message id, conversation id or key is accepted or returned.
+exposedSurface:
+  capabilities: []
+  registrationApi: false
+  recoveryKeyApi: false
+widens:
+- messages.send
+- messages.list
+
+# Desktop is a CONSUMER only: it exposes no new wire.
+exposes: []
+
+# The account's other devices get the quote inside the published MSGR-7.3-IOS / MSGR-7.5-IOS sentSync text content
+# ({v, kind, timestamp, body[, expireTimerSeconds][, quote]}, the closed msgr-linked-account-state-v1 schema already admits
+# `quote` = {timestamp, authorAci, text}); the same quote as the sealed peer text.
+dependsOn:
+- name: msgr-linked-account-state-v1
+  requires:
+    fields:
+    - sentSync.kind
+    - sentSync.destinationAci
+    - sentSync.timestamp
+    - sentSync.content
+    - text.body
+    - text.timestamp
+    wire:
+      sentSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+      sentSync.destinationAci:
+        name: destinationAci
+        nullable: false
+        optional: false
+      sentSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      sentSync.content:
+        name: content
+        nullable: false
+        optional: false
+      text.body:
+        name: body
+        nullable: false
+        optional: false
+      text.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+
+# Transcribed, not proposed: msgr-ios docs/content-schema.md (MSGR-4.6-IOS) `text` optional `quote` = {timestamp, authorAci,
+# text}, its "Text with a quote" vector (234 bytes, padded 320), the canonical encoding (keys sorted at every level) and the
+# 160-byte padding rule. MSGR-4.6-IOS has no published store record, so these facts are pinned by the vector, not the gate.
+consumesWire:
+  owner: src/main/messages-codec.ts
+  spec:
+    fields:
+    - quote.timestamp
+    - quote.authorAci
+    - quote.text
+    wire:
+      quote.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      quote.authorAci:
+        name: authorAci
+        nullable: false
+        optional: false
+      quote.text:
+        name: text
+        nullable: false
+        optional: false
+    vectorPaddedLength: 320
+
+consumes:
+  peerText: 'v1 text {v, kind, timestamp, body[, expireTimerSeconds][, quote]}; quote = {timestamp (the quoted message timestamp), authorAci (its author, lowercase uuid), text (its text, repeated)}, written canonical (quote keys authorAci, text, timestamp) and padded to the next multiple of 160; read with the producer rules (any key order, unknown fields ignored; a present quote that is not that strict object makes the document Unsupported); 1:1 in the peer libsignal envelope, in a group inside the one sender-key text'
+  sentSync: 'the same quote inside the sentSync text content to this account''s other devices (1:1 and Note to Self; no group sentSync exists, MSGR-14.1-DESKTOP named gap)'
+
+localState:
+  reference: 'a quote is stored as the quoted message id <author aci>:<timestamp> only (search.ts msgr-message-history/1 optional `quote` key, never indexed), never its text: no plaintext snapshot or cache exists, so a deleted (deleteMessage / deleteSync) or disappeared (expiresAt passed: excluded at once, pruned by the sweep) original resolves to unavailable and its text cannot reappear; the reference lives in the quoting message slot and goes with that message tombstone'
+  resolution: 'messages.list resolves each quote at read time against the chat live history (search.ts transcript); the quoted author is named from THAT chat participants (You, the direct peer title, a synced group member by direct title or username, else Someone) and never from the replying sender; an author who is no participant is unavailable; each row also carries its sender name by the same rule (author), so the composer chip attributes a group member exactly as the sent quote does'
+  viewOnce: 'a received attachment document with a viewOnce file is recorded with the history slot marker viewOnce (true only): search.ts quotable() refuses it (messages.send with it as quoteRef is refused whole, nothing written or sent) and a quote naming it resolves unavailable whether the original is still live or consumed (deleted); the quote keeps only the id, so the view-once text never surfaces through a quote; messages.list quotable is false and the renderer offers no Reply on it'
+  noLog: 'quote text is content: nothing in quotes.ts, messages.ts, search.ts, search-boundary.ts, compose.js, search.js or quote.js logs'
+
+prerequisites:
+  viewOnce: 'the view-once VIEWER (open once in a protected viewer, consumption) is MSGR-14.14-DESKTOP (unbuilt); what this ticket owns is tested here (test/quotes.test.mjs VIEW-ONCE regression, test/quote-ui.test.mjs): a received view-once original is never quotable and never shown through a quote, live or consumed through the production delete; its consumption trigger itself lands with MSGR-14.14-DESKTOP'
+  phoneConvergence: 'a live phone rendering this computer quote (and quoting messages back) is a deferred cross-device observation; only the published vector pins the wire locally'
+  groupSentSync: 'no published kind carries a group own-device copy, so a group reply quote reaches this account other devices only through the sender-key text they cannot open (MSGR-14.1-DESKTOP named gap)'
+  artboard: 'Desktop.dc.html has no reply / quote artboard: the chip, the quote block and the Reply action reuse the pinned banner, the bubble author line and the folder menu (workspace.css, named gap)'

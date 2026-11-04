@@ -19,7 +19,9 @@ export const metrics = Object.freeze({
 });
 export const latencySources = Object.freeze(['src/main/messages.ts', 'src/main/messages-codec.ts', 'src/main/link-native.ts', 'src/main/outbox.ts',
   'src/main/delivery.ts', 'src/main/delivery-ports.ts', 'src/main/search.ts', 'src/main/chats.ts', 'src/main/account-sync.ts', 'src/main/device-store.ts',
-  'test/fixtures/messages/harness.mjs', 'test/fixtures/messages/peers.mjs', 'test/fixtures/messages/write-retained.mjs', 'test/fixtures/messages/latency-evidence.mjs']);
+  'test/fixtures/messages/harness.mjs', 'test/fixtures/messages/peers.mjs', 'test/fixtures/messages/write-retained.mjs', 'test/fixtures/messages/latency-evidence.mjs',
+  // MSGR-14.4-DESKTOP: the quote re-derivation messages.ts send() calls.
+  'src/main/quotes.ts']);
 
 export async function latencyDigest(root = repoRoot) {
   const hash = createHash('sha256');

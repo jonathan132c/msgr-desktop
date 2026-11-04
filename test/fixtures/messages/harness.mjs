@@ -13,6 +13,7 @@
 import { chatsBoundary } from '../../../dist/main/chats-boundary.js';
 import { createMessages } from '../../../dist/main/messages.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
+import { createQuoteAuthors } from '../../../dist/main/quotes.js';
 import { createReceipts } from '../../../dist/main/receipts.js';
 import { createTyping, typingIndicatorsOn } from '../../../dist/main/typing.js';
 import { typingBoundary } from '../../../dist/main/typing-boundary.js';
@@ -130,7 +131,10 @@ function compose(h, state) {
   h.hooks.settled.push(() => messages.settled()); h.hooks.settled.push(() => typing.settled());
   // The typing pair is served only when a scenario asks (`typing: true`): without it compose.js's typing.set is refused, as
   // before this ticket, so the composer suites' exact wire stays theirs.
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts),
+  // MSGR-14.4-DESKTOP: the quote attribution composed as main.ts composes it (this account's aci, the store, the listed chats).
+  const quotes = createQuoteAuthors({ own: () => h.ctx.aci, store: () => h.store(), members: () => h.chats.members() });
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now),
+    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes),
     ...messagesBoundary(() => messages, () => receipts), ...(state.typing ? typingBoundary(() => typing) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
@@ -148,7 +152,7 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, receipts, typing, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches,
+    h, messages, receipts, typing, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes,
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
     typingTimers: () => typingTimers.filter((t) => !t.cancelled),
     /** Holds every sendNow round trip until release(): `entered` resolves when the first one reaches the relay edge. */

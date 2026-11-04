@@ -173,7 +173,7 @@ test('AC1 a typing send in flight never holds the message lane: the user\'s text
   try {
     const typed = set(f, ALICE, true);
     await within(gate.entered, 'the typing send reached the relay edge');
-    const sent = await within(f.call('messages.send', { ref: await f.ref(ALICE), text: 'not behind typing' }),
+    const sent = await within(f.call('messages.send', { ref: await f.ref(ALICE), text: 'not behind typing', quoteRef: '' }),
       'pre-fix red anchor: messages.send waited behind the held typing round trip');
     assert.deepEqual([sent.sent, sent.state], [true, 'queued'], 'the text was queued while the typing PUT was unanswered');
     gate.release();
@@ -315,7 +315,7 @@ test('MSGR-14.23 AC1/AC2 every item of every typing batch is tagged `typing` (40
     assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true });
     await f.settled('started again');
     // AC2 sibling: a text right after typing, to the same peer over the same sessions.
-    assert.equal((await f.call('messages.send', { ref: await f.ref(ALICE), text: 'sent after typing' })).state, 'queued');
+    assert.equal((await f.call('messages.send', { ref: await f.ref(ALICE), text: 'sent after typing', quoteRef: '' })).state, 'queued');
     await f.settled('text sent');
     const later = f.puts(alice).slice(first.length);
     assert.ok(later.length > 0 && later.every((p) => p.status === 200), 'every later batch delivered');
@@ -337,7 +337,7 @@ test('MSGR-14.23 AC3 a `typing`-tagged envelope renders the indicator in BOTH by
     await f.deliver([await f.frame(a1, typingDoc('stopped', T + 1), { type: 'typing', form })]);
     assert.equal((await status(f, ALICE)).active, false, 'a typing-tagged stopped clears it');
     // Confirm Alice's session: this computer sends her a text she opens, so her next seal is a SignalMessage.
-    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'confirm the session' }); await f.settled('text sent');
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'confirm the session', quoteRef: '' }); await f.settled('text sent');
     await f.reads(a1);
     await f.deliver([await f.frame(a1, typingDoc('started', f.h.clock.now), { type: 'typing', form })]);
     assert.deepEqual(forms, ['prekey', 'prekey', 'ciphertext'], 'both byte forms were delivered under the typing tag');

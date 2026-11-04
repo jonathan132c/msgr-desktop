@@ -108,7 +108,9 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
       const conversation = directWith(appliedOrNull(ports.store), destinationAci);
       if (!conversation) return;
       const expiresAt = content.expireTimerSeconds ? timestamp + content.expireTimerSeconds * 1000 : null;
-      await ports.history?.recordMessageHistory([{ conversationId: conversation.id, id: msg, at: timestamp, outgoing: true, text: content.body.slice(0, 4096), expiresAt }]);
+      // MSGR-14.4-DESKTOP: a quote the phone sent is kept as the quoted id only (never its repeated text), as a received one.
+      await ports.history?.recordMessageHistory([{ conversationId: conversation.id, id: msg, at: timestamp, outgoing: true, text: content.body.slice(0, 4096), expiresAt,
+        quote: content.quote ? messageKey(content.quote.authorAci, content.quote.timestamp) : null }]);
       // MSGR-14.6-DESKTOP: an edit that arrived before its text (an out-of-order backlog) is applied once the text lands.
       const edit = state.versions[`edit:${msg}`];
       if (edit && editInWindow(edit[0], timestamp) && edit[1].trim() !== '') await ports.history?.editMessage?.(conversation.id, msg, edit[1].slice(0, 4096), edit[0], true);

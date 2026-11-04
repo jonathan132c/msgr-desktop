@@ -28,8 +28,10 @@ export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/searc
   'src/renderer/compose.js',
   // MSGR-14.3-DESKTOP: the typing indicator script the entrypoint loads beside the composer.
   'src/renderer/typing.js',
-  // MSGR-14.11-DESKTOP: the image viewer script the entrypoint loads last.
-  'src/renderer/viewer.js']);
+  // MSGR-14.11-DESKTOP: the image viewer script the entrypoint loads.
+  'src/renderer/viewer.js',
+  // MSGR-14.4-DESKTOP: the quote resolution search-boundary.ts calls and the quote script the entrypoint loads.
+  'src/main/quotes.ts', 'src/renderer/quote.js']);
 
 export async function benchDigest(root = repoRoot) {
   const hash = createHash('sha256');

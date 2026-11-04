@@ -31,7 +31,7 @@ test('AC1 send: sealed only to the devices of Alice\'s server-corrected set, eac
   const f = await messagesFixture();
   try {
     const T = f.h.clock.now;
-    const sent = await f.call('messages.send', { ref: await f.ref(ALICE), text: 'quartz-lantern-outbound' });
+    const sent = await f.call('messages.send', { ref: await f.ref(ALICE), text: 'quartz-lantern-outbound', quoteRef: '' });
     await f.settled('sent');
     assert.deepEqual([sent.sent, sent.state], [true, 'queued']);
     // The first batch addressed the persisted set (device 1); the server's 409 named device 2; the corrected batch addressed both.
@@ -105,7 +105,7 @@ for (const [how, block] of Object.entries(blockedBy)) {
       await block(f.h.store(), alice);
       await f.settled('blocked');
       const before = { requests: f.h.requests.length, puts: f.h.puts.length, unsupported: f.messages.refusals().unsupported ?? 0 };
-      const answer = await f.call('messages.send', { ref, text: 'to a blocked peer' });
+      const answer = await f.call('messages.send', { ref, text: 'to a blocked peer', quoteRef: '' });
       await f.settled('refused send');
       assert.deepEqual([answer.sent, answer.state, answer.messageRef], [false, 'unsupported', '']);
       assert.deepEqual([f.h.requests.length, f.h.puts.length], [before.requests, before.puts], 'no bundle GET, outbox entry, history, activity or draft write');
@@ -121,7 +121,7 @@ test('AC1 a changed identity under a pinned peer is refused as identity, tampere
   try {
     const a1 = f.device(alice, 1), T = f.h.clock.now - 10_000;
     // This computer starts the session from Alice's bundle (pinning her identity); her reply is then a SignalMessage.
-    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'hello Alice' });
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'hello Alice', quoteRef: '' });
     await f.settled('sent'); await f.reads(a1);
     await f.deliver([await f.frame(a1, textDoc(T, 'pins the identity'))]);
     const impostor = peerDevice({ aci: alice, deviceId: 3 });
@@ -174,7 +174,7 @@ test('AC1 group send: this device\'s sender key reaches each member device 1:1 f
   const f = await messagesFixture();
   try {
     const b = f.device(bob), a1 = f.device(alice, 1), own = f.h.ctx.aci, T = f.h.clock.now, earlier = f.h.requests.length;
-    const sent = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'quartz-lantern-to-group' });
+    const sent = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'quartz-lantern-to-group', quoteRef: '' });
     await f.settled('group send');
     assert.deepEqual([sent.sent, sent.state], [true, 'queued']);
     // The hand-off left 1:1 to Bob (a PreKeySignalMessage from a session installed from his bundle), before the group batch.
@@ -199,7 +199,7 @@ test('AC1 group send: this device\'s sender key reaches each member device 1:1 f
     assert.deepEqual((await f.transcript(GROUP)).map((r) => [r.text, r.outgoing, r.messageRef]), [['quartz-lantern-to-group', true, sent.messageRef]]);
     // A second text reuses the held sender key: no second hand-off, one more batch Bob opens (the chain moves).
     f.h.clock.now += 1000;
-    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'second to group' });
+    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'second to group', quoteRef: '' });
     await f.settled('second group send');
     assert.equal(f.puts(bob).length, 1, 'no second hand-off');
     assert.deepEqual((await f.groupReads(b)).texts, [canonical(textDoc(T + 1000, 'second to group', { expireTimerSeconds: 86400 }))]);
@@ -213,7 +213,7 @@ test('AC1 group send corrected by the server: a synced member\'s device (409) ge
     // The relay claims Alice (no member of the synced group) is in the roster, and Bob has a second device.
     f.accounts.get(bob).push(peerDevice({ aci: bob, deviceId: 2, identity: f.device(bob).identity }));
     f.rosters.set(groupId, [own, bob, alice]);
-    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'hello all' });
+    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'hello all', quoteRef: '' });
     await f.settled('corrected group send');
     const first = f.groupPuts();
     assert.ok(first.length >= 2 && first.every((p) => p.status === 409), JSON.stringify(first.map((p) => p.status)));
@@ -225,7 +225,7 @@ test('AC1 group send corrected by the server: a synced member\'s device (409) ge
     // The server's roster agrees with the synced group again: the next send reaches every member device.
     f.rosters.set(groupId, [own, bob]);
     f.h.clock.now += 500;
-    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'hello all' });
+    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'hello all', quoteRef: '' });
     await f.settled('agreed group send');
     assert.deepEqual(f.groupPuts().slice(first.length).map((p) => [p.status, p.body.messages.map(label).sort()]), [[200, ['bob.1', 'bob.2', 'own.1']]]);
     const later = canonical(textDoc(T + 500, 'hello all', { expireTimerSeconds: 86400 }));
@@ -235,7 +235,7 @@ test('AC1 group send corrected by the server: a synced member\'s device (409) ge
     const reborn = peerDevice({ aci: bob, deviceId: 1, identity: f.device(bob).identity, registrationId: 9001 }), done = f.groupPuts().length;
     f.accounts.get(bob)[0] = reborn;
     f.h.clock.now += 1000;
-    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'after reinstall' });
+    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'after reinstall', quoteRef: '' });
     await f.settled('stale group send');
     assert.deepEqual(f.groupPuts().slice(done).map((p) => p.status), [410, 200]);
     const after = await f.groupReads(reborn);
@@ -247,7 +247,7 @@ test('AC1 group send offline: the text waits in the encrypted record and leaves 
   const f = await messagesFixture();
   try {
     f.h.network.down = true; f.h.disconnect();
-    const waiting = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'offline to group' });
+    const waiting = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'offline to group', quoteRef: '' });
     await f.settled('offline group send');
     assert.deepEqual([waiting.sent, waiting.state, f.groupPuts().length], [true, 'waiting', 0]);
     f.h.network.down = false; await f.h.reconnect(); await f.settled('reconnected');
@@ -268,7 +268,7 @@ test('AC1 group send to a large roster keeps at most bundleConcurrency key-bundl
   const f = await messagesFixture({ extraMembers: 60 });
   try {
     assert.equal(WINDOW, 8);
-    const sent = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'to a large group' });
+    const sent = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'to a large group', quoteRef: '' });
     await f.settled('large group send');
     assert.equal(sent.state, 'queued');
     assert.ok(f.fetches.calls > 60, `every member device's bundle was fetched (${f.fetches.calls})`);
@@ -283,7 +283,7 @@ test('AC1 an unreachable member costs at most one window of bundles, and the ret
   try {
     const k = 10, victim = othersInGroup(f)[k], victimDevices = f.accounts.get(victim);
     f.accounts.delete(victim); // GET /v1/keys/<victim>/1 now fails (404): the member is unreachable
-    const waiting = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'one member unreachable' });
+    const waiting = await f.call('messages.send', { ref: await f.ref(GROUP), text: 'one member unreachable', quoteRef: '' });
     await f.settled('send with an unreachable member');
     assert.equal(waiting.state, 'waiting');
     // Members 0..k-1 were handed off (k fetches), the victim's failed, and at most one window ahead was fetched unused;
@@ -312,12 +312,12 @@ test('AC1 persists encrypted and the relay holds no plaintext or key: byte scans
   const control = await mkdtemp(join(tmpdir(), 'msgr-scan-control-'));
   try {
     const a1 = f.device(alice, 1), b = f.device(bob), T = f.h.clock.now;
-    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'quartz-lantern-outbound' });
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'quartz-lantern-outbound', quoteRef: '' });
     await f.pairWith(a1); await f.pairWith(b);
     await f.deliver([await f.frame(a1, textDoc(T, 'quartz-lantern-inbound')), await f.frame(b, await b.distribution(groupId))]);
     await f.deliver([messageFrame({ type: 'ciphertext', sourceAci: bob, sourceDeviceId: 1, timestamp: T, groupId, content: await b.groupSeal(groupId, textDoc(T, 'quartz-lantern-group')) })]);
     await f.call('drafts.set', { ref: await f.ref(ALICE), text: 'quartz-lantern-draft' });
-    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'quartz-lantern-to-group' });
+    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'quartz-lantern-to-group', quoteRef: '' });
     await f.settled('everything written');
     assert.deepEqual(f.groupPuts().map((p) => p.status), [200], 'the group send left (as sender-key ciphertext only)');
     assert.equal((await f.transcript(ALICE)).length, 2);
@@ -364,18 +364,18 @@ test('AC1 a sender-key hand-off is stored only for a synced, unblocked group the
 test('AC1 a retained text that can never go (the peer\'s identity changed) is retired, so the texts behind it still leave', async () => {
   const f = await messagesFixture({ aliceDevices: 1 });
   try {
-    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'pins her identity' });
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'pins her identity', quoteRef: '' });
     await f.settled('pinned');
     // Alice reinstalls under a NEW identity key: the 410 re-install meets the pinned key, so this text is retained.
     f.accounts.set(alice, [peerDevice({ aci: alice, deviceId: 1, registrationId: 9002 })]);
     f.h.clock.now += 1000;
-    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'to the new install' });
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'to the new install', quoteRef: '' });
     await f.settled('identity refused');
     assert.ok(f.messages.refusals()['foreign-identity'] >= 1);
     // A group text queued offline waits BEHIND it.
     f.h.network.down = true; f.h.disconnect();
     f.h.clock.now += 1000;
-    assert.equal((await f.call('messages.send', { ref: await f.ref(GROUP), text: 'behind the stuck one' })).state, 'waiting');
+    assert.equal((await f.call('messages.send', { ref: await f.ref(GROUP), text: 'behind the stuck one', quoteRef: '' })).state, 'waiting');
     await f.settled('offline group send');
     f.h.network.down = false; await f.h.reconnect(); await f.settled('reconnected');
     assert.deepEqual(f.groupPuts().map((p) => p.status), [200], 'the group text left despite the stuck one ahead of it');
@@ -391,7 +391,7 @@ test('AC1 offline: a text waits sealed-to-nobody in the encrypted record and lea
   try {
     const T = f.h.clock.now;
     f.h.network.down = true; f.h.disconnect();
-    const sent = await f.call('messages.send', { ref: await f.ref(ALICE), text: 'offline words' });
+    const sent = await f.call('messages.send', { ref: await f.ref(ALICE), text: 'offline words', quoteRef: '' });
     await f.settled('offline send');
     assert.deepEqual([sent.sent, sent.state], [true, 'waiting']);
     assert.deepEqual(f.puts(alice), [], 'nothing reached the relay');

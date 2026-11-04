@@ -68,14 +68,15 @@ test('consumed text: the production encoder writes the content-schema.md vectors
   assert.deepEqual(encodeText(1800000060000, 'Café at 6/7 🙂'), padded(slash));
   assert.equal(encodeText(1800000000000, 'hello').length, 160);
   assert.deepEqual(decodePeerDocument(padded(timed)), { kind: 'text', timestamp: 1800000540000, body: 'hello', expireTimerSeconds: 30 });
-  // Reading rules: unknown fields are ignored (a quote, a profile key, a future field); a negative timer is Unsupported.
-  const quoted = '{"body":"Yes","kind":"text","quote":{"authorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","text":"Q","timestamp":1},"timestamp":2,"v":1}';
-  assert.deepEqual(decodePeerDocument(padded(quoted)), { kind: 'text', timestamp: 2, body: 'Yes', expireTimerSeconds: null });
+  // Reading rules: unknown fields are ignored (a profile key, a future field); a negative timer is Unsupported. MSGR-14.4-DESKTOP
+  // reads the quote (test/message-quote-contract.test.mjs pins it against the published vector).
+  const keyed = '{"body":"Yes","kind":"text","profileKey":"ERERERERERERERERERERERERERERERERERERERERERE=","timestamp":2,"v":1}';
+  assert.deepEqual(decodePeerDocument(padded(keyed)), { kind: 'text', timestamp: 2, body: 'Yes', expireTimerSeconds: null });
   assert.equal(decodePeerDocument(padded('{"body":"x","expireTimerSeconds":-1,"kind":"text","timestamp":1,"v":1}')), null);
   assert.deepEqual(decodePeerDocument(padded('{"kind":"sticker","pack":"cats","timestamp":1800000360000,"v":1}')), { kind: 'other' });
   for (const [body, timer] of [['', 0], ['   ', 0], ['x'.repeat(maxSendLength + 1), 0], ['ok', -1]]) assert.throws(() => encodeText(1, body, timer), /text refused/);
-  assert.deepEqual(Object.keys(textWire), ['v', 'text.kind', 'text.timestamp', 'text.body', 'text.expireTimerSeconds']);
-  assert.deepEqual([...textOptional], ['text.expireTimerSeconds']);
+  assert.deepEqual(Object.keys(textWire), ['v', 'text.kind', 'text.timestamp', 'text.body', 'text.expireTimerSeconds', 'text.quote']);
+  assert.deepEqual([...textOptional], ['text.expireTimerSeconds', 'text.quote']);
 });
 
 test('MSGR-14.3-DESKTOP consumed typing: the production encoder writes the content-schema.md typing vectors byte for byte, and reads them back', () => {

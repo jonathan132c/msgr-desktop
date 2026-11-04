@@ -51,12 +51,13 @@ const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size:
 export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
-  composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false } = {}) {
+  composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
-  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
+  const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
     multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '', folders ? read('folders.js').catch(() => '') : '',
-    withRequests ? read('requests.js').catch(() => '') : '', withComposer ? read('compose.js').catch(() => '') : '', withTyping ? read('typing.js').catch(() => '') : '']);
+    withRequests ? read('requests.js').catch(() => '') : '', withComposer ? read('compose.js').catch(() => '') : '', withTyping ? read('typing.js').catch(() => '') : '',
+    withQuotes ? read('quote.js').catch(() => '') : '']);
   const viewerSource = withViewer ? await read('viewer.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
@@ -205,6 +206,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript'), element('button', 'transcript-jump'),
   // MSGR-14.3-DESKTOP: index.html's typing live region and row (aria-hidden, the text and three dots), after the pill.
   ...(withTyping ? typingRow() : []),
+  // MSGR-14.4-DESKTOP: index.html's quote chip (author, text, Cancel) and the right-click menu (Reply), before the note.
+  ...(withQuotes ? [tree(element('div', 'composer-quote'), tree(element('div'), element('span', 'composer-quote-author'), element('span', 'composer-quote-text')),
+    element('button', 'composer-quote-cancel')), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'))] : []),
   // MSGR-14.6-DESKTOP: index.html's message menu (hidden; one Edit item) before the note.
   tree(element('div', 'message-menu'), menuItem('message-menu-edit', 'Edit')),
   // index.html's composer (MSGR-14.1-DESKTOP): the send note (a hidden polite live region), then Add attachment (disabled),
@@ -281,7 +285,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
 
   const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false, '(min-width: 1600px)': max4 };
   const mediaListeners = {};
-  const window = { matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
+  // innerWidth / innerHeight: the modeled window's viewport (MSGR-14.4-DESKTOP quote.js keeps its menu inside it).
+  const window = { innerWidth: 1280, innerHeight: 800, matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
     addEventListener(type, fn) { if (type === 'change') (mediaListeners[q] ??= []).push(fn); } }) };
   const setMedia = (q, value) => { media[q] = value; for (const fn of mediaListeners[q] ?? []) fn({ matches: value, media: q }); };
   class MutationObserver { constructor(fn) { this.fn = fn; }
@@ -339,6 +344,14 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     typingNode.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); signals.typing.push({ key: k, ...showTyping() }); notify(); return true; } });
   }
   if (withTyping && typingSource !== '') vm.runInContext(typingSource, context);
+  // MSGR-14.4-DESKTOP: with `quotes: true` the production quote script (src/renderer/quote.js) runs after typing.js, as in
+  // index.html; every #composer-quote data-* write wakes until(). MSGR_RENDERER_SRC without a quote.js runs nothing (the pre-fix renderer).
+  if (withQuotes) {
+    const chip = byId.get('composer-quote'), plain = chip.dataset;
+    chip._hidden = true; byId.get('quote-menu')._hidden = true;
+    chip.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+    if (quoteSource !== '') vm.runInContext(quoteSource, context);
+  }
   // MSGR-14.11-DESKTOP: with `viewer: true` the production viewer script runs last, as in index.html.
   signals.viewer = [];
   const viewerNode = byId.get('viewer') ?? null;
@@ -347,6 +360,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (viewerNode) watch(viewerNode, signals.viewer, showViewer);
   if (withViewer && viewerSource !== '') vm.runInContext(viewerSource, context);
 
+  // `ms` (optional) widens the stall bound for a wait behind a real main-process round trip.
   // Bounded and named (a stall detector, never a sleep): 20 s (was the shared 5 s within() default), because an answer behind a wait
   // here can be real libsignal + sealed-store work (an attachment upload) sharing the host with every suite of `npm run check`.
   const until = (ok, name, ms = 20000) => within(new Promise((resolve) => { const w = () => { if (ok()) { waiters.delete(w); resolve(); } }; waiters.add(w); w(); }), name, ms);
@@ -365,7 +379,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', showViewer, idle,
+    viewerLoaded: viewerSource !== '', showViewer, idle, quoteLoaded: quoteSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

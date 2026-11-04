@@ -33,7 +33,7 @@ async function untimed(f) {
 }
 /** Sends `text` to Alice at the controlled now; both of her devices and the phone read what it produced (their ratchets move). */
 async function sendToAlice(f, text) {
-  const ref = await f.ref(ALICE), T = f.h.clock.now, answer = await f.call('messages.send', { ref, text });
+  const ref = await f.ref(ALICE), T = f.h.clock.now, answer = await f.call('messages.send', { ref, text, quoteRef: '' });
   await f.settled('sent');
   for (const n of [1, 2]) await f.reads(f.device(alice, n));
   await f.h.phoneReads();
@@ -174,7 +174,7 @@ test('AC2 no old plaintext: the old text\'s index postings are dropped (search f
 test('Note to Self edits locally and to this account\'s other devices only; a group message is unsupported (named gap), nothing written', async () => {
   const f = await messagesFixture();
   try {
-    const self = await f.ref(SELF), note = await f.call('messages.send', { ref: self, text: 'note before' });
+    const self = await f.ref(SELF), note = await f.call('messages.send', { ref: self, text: 'note before', quoteRef: '' });
     await f.settled('noted'); await f.h.phoneReads();
     const T = f.h.clock.now; f.h.clock.now += 1000;
     const peerPuts = f.h.requests.filter((r) => r.method === 'PUT' && r.path.startsWith('/v1/messages/') && !r.path.endsWith(f.h.ctx.aci)).length;
@@ -184,7 +184,7 @@ test('Note to Self edits locally and to this account\'s other devices only; a gr
     const synced = (await f.h.phoneReads()).map((d) => JSON.parse(d));
     assert.deepEqual(synced.map((d) => [d.destinationAci, d.content.kind, d.content.body, d.content.targetTimestamp]), [[f.h.ctx.aci, 'edit', 'note after', T]]);
     assert.deepEqual((await f.transcript(SELF)).map((r) => [r.text, r.edited]), [['note after', true]]);
-    const group = await f.ref(GROUP), sent = await f.call('messages.send', { ref: group, text: 'to the group' });
+    const group = await f.ref(GROUP), sent = await f.call('messages.send', { ref: group, text: 'to the group', quoteRef: '' });
     await f.settled('group sent');
     const before = { requests: f.h.requests.length, puts: f.h.puts.length };
     assert.deepEqual(await f.call('messages.edit', { ref: group, messageRef: sent.messageRef, text: 'edited group' }), { schemaVersion: 1, edited: false, state: 'unsupported' });

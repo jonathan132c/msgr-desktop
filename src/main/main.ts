@@ -43,6 +43,7 @@ import { maintainPrekeys, schedulePrekeys } from './prekeys.js';
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
+import { createQuoteAuthors } from './quotes.js';
 import { createMessageSearch, pruneIntervalMs } from './search.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
@@ -252,6 +253,10 @@ const typing = createTyping({ now: Date.now, timer: (fn, ms) => { const t = setT
 // receipt through the message path's outbox. The renderer sees only an outgoing row's state (messages.list).
 const receipts = createReceipts({ context: () => link.context(), store: () => openStore, now: Date.now, chats: () => chats, search: () => search,
   history: () => search, emit: (event) => accountSync.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
+// Quoted replies (MSGR-14.4-DESKTOP): a quote is stored as the quoted id only; messages.list resolves it at read time against
+// the live history (search.ts) and names the QUOTED author from this chat's participants (quotes.ts), never the replier.
+const quoteAuthors = createQuoteAuthors({ own: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; },
+  store: () => openStore, members: () => chats.members() });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
@@ -337,7 +342,7 @@ void app.whenReady().then(async () => {
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
-    ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments), ...chatLayoutBoundary(() => chatLayout),
+    ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.

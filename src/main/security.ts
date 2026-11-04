@@ -105,7 +105,13 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * composer's typing state by the chat list's opaque row ref (a boolean in; whether a signal was queued out) and whether
  * someone is typing in that chat (a flag and the one display phrase out). typing.ts alone decides whether a sealed typing
  * document leaves (the synced Typing indicators switch, online, a listed unblocked direct chat); neither carries an aci,
- * conversation id, typed text or key.
+ * conversation id, typed text or key. MSGR-14.4-DESKTOP widens two existing channels, adding none: messages.send takes
+ * `quoteRef` ('' = no quote, else the opaque message ref of a live message of the SAME listed chat, re-derived from the
+ * encrypted history and refused whole on any doubt; the quoted text is taken there, never from the renderer), and
+ * messages.list rows carry quoteState ('' | available | unavailable), quoteSender (the QUOTED message's sender's display
+ * name), quoteText (the live original's text) and quoteRef (the original's opaque message ref, for the existing messages.open
+ * focus), all resolved at read time, plus sender (the row's SENDER display name by the same attribution rule, for the
+ * composer's quote chip) and quotable (false for a view-once message); never an aci, message id or key.
  * messages.edit (MSGR-14.6-DESKTOP, messages-boundary.ts): replaces the text of one of THIS account's messages, named only by
  * the chat list's opaque row ref and the transcript's opaque message ref (+ the new text); the main process re-derives the
  * target from the encrypted history (own, live, under 24 h on its own clock) and refuses the whole call on any doubt (an
@@ -160,7 +166,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' }) as FieldSpec }),
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean',
-      state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean' }) as FieldSpec }),
+      state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean',
+      quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string', sender: 'string', quotable: 'boolean' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
   'chats.setLayout': Object.freeze({ request: Object.freeze({ multi: 'boolean', activeIndex: 'number', refs: 'string' }) as FieldSpec,
@@ -180,7 +187,7 @@ export const capabilities = Object.freeze({
   'chats.request': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', acceptable: 'boolean' }) as FieldSpec }),
   'chats.accept': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
-  'messages.send': Object.freeze({ request: Object.freeze({ ref: 'string', text: 'string' }) as FieldSpec,
+  'messages.send': Object.freeze({ request: Object.freeze({ ref: 'string', text: 'string', quoteRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec }),
   'drafts.get': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', text: 'string' }) as FieldSpec }),
@@ -243,7 +250,8 @@ export interface CapabilityContract {
   'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number;
     revision: string } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
-    outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string; editable: boolean; edited: boolean } };
+    outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string; editable: boolean; edited: boolean;
+    quoteState: string; quoteSender: string; quoteText: string; quoteRef: string; sender: string; quotable: boolean } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
   'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
   'chats.folders': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; tabs: number; revision: number } };
@@ -258,7 +266,7 @@ export interface CapabilityContract {
   'chats.request': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; title: string; kind: string;
     acceptable: boolean } };
   'chats.accept': { request: { ref: string }; response: FolderDone };
-  'messages.send': { request: { ref: string; text: string }; response: { schemaVersion: number; sent: boolean; state: string; messageRef: string } };
+  'messages.send': { request: { ref: string; text: string; quoteRef: string }; response: { schemaVersion: number; sent: boolean; state: string; messageRef: string } };
   'drafts.get': { request: { ref: string }; response: { schemaVersion: number; found: boolean; text: string } };
   'drafts.set': { request: { ref: string; text: string }; response: { schemaVersion: number; saved: boolean } };
   'attachments.begin': { request: { name: string; type: string; size: number }; response: { schemaVersion: number; state: string; ref: string } };

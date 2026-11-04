@@ -22,9 +22,10 @@ async function seeded(f, { long, chats }) {
   // After the seeded history of each chat (Mara's newest is T - 2 days, Priya's T - 1 h) and before T.
   const base = { [ids.mara]: T - 2 * day, [ids.priya]: T - 50 * minute };
   /** One message through the production writer; resolves to its opaque message ref. */
-  f.write = async (conversationId, text, outgoing = false) => {
+  // MSGR-14.4-DESKTOP: `quote` (optional) is the quoted message id the writer stores with it (a reference only).
+  f.write = async (conversationId, text, outgoing = false, quote = null) => {
     const id = `x${++n}`;
-    await f.search.recordMessageHistory([{ conversationId, id, at: base[conversationId] + n * 1000, outgoing, text, expiresAt: null }]);
+    await f.search.recordMessageHistory([{ conversationId, id, at: base[conversationId] + n * 1000, outgoing, text, expiresAt: null, quote }]);
     return messageRef(conversationId, id);
   };
   f.receive = (text, conversationId = ids.mara) => f.write(conversationId, text, false);

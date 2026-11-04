@@ -88,13 +88,17 @@
   /** MSGR-14.15-DESKTOP: search.js opens a message link only from #transcript, so a link kept in a preview column is made
    * inert there (out of the Tab order, announced as unavailable; workspace.css drops its pointer) and live again when the
    * column hands its transcript back. A click in a preview only activates the column, as before. */
+  // MSGR-14.4-DESKTOP: so are a kept row's Reply action and its quote block (quote.js and search.js act only inside
+  // #transcript); an unavailable quote stays out of the Tab order either way.
   const inert = (log, on) => {
     const walk = (n) => {
       // MSGR-14.11-DESKTOP: an inline thumbnail (it opens the image viewer from #transcript only) is made inert the same way;
       // MSGR-14.6-DESKTOP: so is an own bubble's message-menu trigger (compose.js opens the menu from #transcript only).
-      if (n.className === 'msg-link' || n.className === 'msg-thumb' || n.className === 'msg-actions') {
-        n.tabIndex = on ? -1 : 0;
-        if (on) n.setAttribute('aria-disabled', 'true'); else n.removeAttribute('aria-disabled');
+      if (n.className === 'msg-link' || n.className === 'msg-thumb' || n.className === 'msg-actions' || n.className === 'msg-reply'
+        || n.className === 'msg-quote') {
+        const usable = n.className !== 'msg-quote' || n.dataset.state === 'available';
+        n.tabIndex = on || !usable ? -1 : 0;
+        if (on || !usable) n.setAttribute('aria-disabled', 'true'); else n.removeAttribute('aria-disabled');
       } else Array.from(n.children).forEach(walk);
     };
     Array.from(log.children).forEach(walk);

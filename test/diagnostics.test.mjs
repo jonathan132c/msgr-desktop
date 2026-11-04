@@ -385,10 +385,10 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   // MSGR-13.1-DESKTOP workspace UI state, the MSGR-13.2-DESKTOP chat list and the MSGR-13.3-DESKTOP search, the
   // MSGR-13.8-DESKTOP columns, the MSGR-13.4-DESKTOP chat folders and the authority-free MSGR-13.10-DESKTOP transcript
   // position and the MSGR-13.6-DESKTOP message requests, the MSGR-14.1-DESKTOP composer and the MSGR-14.3-DESKTOP typing
-  // indicator and the MSGR-14.11-DESKTOP image viewer, all external.
+  // indicator, the MSGR-14.11-DESKTOP image viewer and the bridge-free MSGR-14.4-DESKTOP quote picker, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
     ['<script src="./chats.js" defer>', '<script src="./compose.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
-      '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./requests.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>',
+      '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./quote.js" defer>', '<script src="./requests.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>',
       '<script src="./sync.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
       '<script src="./viewer.js" defer>'],
     'exactly the nine bundled scripts, all external');

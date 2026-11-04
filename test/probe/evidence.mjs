@@ -74,7 +74,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/media-protection.ts', 'src/main/media-decoder.ts', 'src/main/media-worker.ts', 'src/main/image-metadata.ts', 'src/main/image-decode.ts',
   'src/main/attachments-boundary.ts', 'test/fixtures/attachments/exif-fixtures.mjs', 'test/probe/media.mjs',
   // MSGR-14.11-DESKTOP: the image viewer's main-process side (attachments.image) and the viewer script the entrypoint loads.
-  'src/main/attachment-viewer.ts', 'src/renderer/viewer.js']);
+  'src/main/attachment-viewer.ts', 'src/renderer/viewer.js',
+  // MSGR-14.4-DESKTOP: the quote attribution main.ts composes at launch (messages.list) and the quote script.
+  'src/main/quotes.ts', 'src/renderer/quote.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

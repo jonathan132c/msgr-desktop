@@ -9,7 +9,8 @@ import { maxSendLength } from '../dist/main/messages-codec.js';
 import { alice, bob, entrypoint, messagesFixture } from './fixtures/messages/harness.mjs';
 
 test('the three reviewed schemas: an opaque row ref and the user\'s text in; a state, a flag and opaque refs out', () => {
-  assert.deepEqual(capabilities['messages.send'], { request: { ref: 'string', text: 'string' },
+  // MSGR-14.4-DESKTOP widened the request by `quoteRef` ('' = no quote; test/quotes.test.mjs pins its refusals).
+  assert.deepEqual(capabilities['messages.send'], { request: { ref: 'string', text: 'string', quoteRef: 'string' },
     response: { schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' } });
   assert.deepEqual(capabilities['drafts.get'], { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', text: 'string' } });
   assert.deepEqual(capabilities['drafts.set'], { request: { ref: 'string', text: 'string' }, response: { schemaVersion: 'number', saved: 'boolean' } });
@@ -19,8 +20,10 @@ test('messages.send refuses the whole call on a forged, malformed, extended or f
   const f = await messagesFixture();
   try {
     const a = await f.ref('Alice Liddell'), requests = f.h.requests.length, writes = f.h.puts.length;
-    const refused = [[{ ref: 'f'.repeat(32), text: 'hi' }], [{ ref: alice, text: 'hi' }], [{ ref: a, text: '' }], [{ ref: a, text: '   \n ' }],
-      [{ ref: a, text: 'x'.repeat(maxSendLength + 1) }], [{ ref: a, text: 'hi', to: alice }], [{ ref: a }], [{ ref: a, text: 'hi' }, 'https://evil.example/']];
+    const q = { quoteRef: '' };
+    const refused = [[{ ref: 'f'.repeat(32), text: 'hi', ...q }], [{ ref: alice, text: 'hi', ...q }], [{ ref: a, text: '', ...q }], [{ ref: a, text: '   \n ', ...q }],
+      [{ ref: a, text: 'x'.repeat(maxSendLength + 1), ...q }], [{ ref: a, text: 'hi', to: alice, ...q }], [{ ref: a, ...q }], [{ ref: a, text: 'hi' }],
+      [{ ref: a, text: 'hi', ...q }, 'https://evil.example/']];
     for (const [payload, sender = entrypoint] of refused) await assert.rejects(f.call('messages.send', payload, sender), /capability refused/, JSON.stringify(payload));
     await f.settled('refused');
     assert.deepEqual([f.h.requests.length, f.h.puts.length], [requests, writes]);
@@ -32,7 +35,7 @@ test('answers carry only opaque refs and states: no aci, conversation id, messag
   const f = await messagesFixture();
   try {
     const a = await f.ref('Alice Liddell');
-    const sent = await f.call('messages.send', { ref: a, text: 'hello there' });
+    const sent = await f.call('messages.send', { ref: a, text: 'hello there', quoteRef: '' });
     assert.match(sent.messageRef, /^[0-9a-f]{32}$/);
     await f.call('drafts.set', { ref: a, text: 'a draft' }); await f.call('drafts.get', { ref: a });
     await f.settled('answered');

@@ -73,7 +73,7 @@ test('AC4: a tampered, foreign-shaped or unreadable stored record is unreadable,
 test('AC4: no renderer capability can carry the linked identity, profile key or device auth', () => {
   for (const [channel, spec] of Object.entries(capabilities)) {
     for (const field of [...Object.keys(spec.request), ...Object.keys(spec.response)]) {
-      assert.doesNotMatch(field, /identity|profile|password|auth|aci|registration|linkCode|key/i, `${channel}.${field}`);
+      assert.doesNotMatch(field, /identity|profile|password|aci|registration|linkCode|key|auth/i, `${channel}.${field}`);
     }
   }
 });

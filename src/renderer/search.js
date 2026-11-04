@@ -29,6 +29,11 @@
 //     revision, so the re-derive repaints it in place. messages.read marks the ACTIVE chat read, only while the page is
 //     visible and its newest window (with an incoming message) shows: after a load, a re-derive that changed what shows, a
 //     hand-back from a multi-chat column and the page showing again. Preview columns and hidden pages mark nothing.
+//   - MSGR-14.4-DESKTOP: a quoting row shows its quote block (span.msg-quote, data-state available | unavailable, the
+//     quoted author + the live original's text from messages.list, never cached here); a trusted click or Enter/Space on an
+//     available one opens the original by the same navigation as a search result; every quotable row carries the Reply
+//     action (button.msg-reply, data-action reply) that quote.js handles (a view-once row, quotable false, or a row without
+//     text, a caption-less attachment, gets none and data-quotable="false"), and data-sender, its sender's name as messages.list `sender` attributes it (the quote chip's name).
 //   - MSGR-14.6-DESKTOP: an edited message's meta line says "Edited"; an own text message still editable carries
 //     data-editable and a trailing button.msg-actions (aria-haspopup=menu, "Message actions") for compose.js's Edit; the
 //     bubble's own content semantics are untouched. An edit keeps the message ref, so the re-derive
@@ -154,15 +159,43 @@
     node.appendChild(b);
   };
   const newestOwn = (answers) => { for (let i = answers.length - 1; i >= 0; i--) if (answers[i]?.outgoing === true) return i; return -1; };
+  // MSGR-14.4-DESKTOP quoted replies: a quoting row's bubble carries the quote block (after its other parts; workspace.css
+  // orders it first) with the QUOTED author and the live original's text as the main process resolved them, or the
+  // "not available" line when the original is gone (deleted, disappeared) or its author is not in the chat; nothing is
+  // cached here. Every row also carries the hover Reply action (an icon button outside the text, quote.js handles it).
+  const quoteGone = 'Original message not available';
+  const paintQuote = (q, m) => {
+    const state = str(m.quoteState), on = state === 'available', [who, said] = q.children, name = on ? str(m.quoteSender) : '';
+    write(who, name); write(said, on ? str(m.quoteText) : quoteGone);
+    q.dataset.state = state; q.dataset.quoteRef = on ? str(m.quoteRef) : ''; q.tabIndex = on ? 0 : -1;
+    if (on) q.removeAttribute('aria-disabled'); else q.setAttribute('aria-disabled', 'true');
+    q.setAttribute('aria-label', on ? `Replying to ${name}: ${str(m.quoteText)}. Show the original message` : quoteGone);
+  };
+  const quoteBlock = (m) => { const q = el('span', 'msg-quote'); q.setAttribute('role', 'button'); q.append(el('span', 'msg-quote-author'), el('span', 'msg-quote-text')); paintQuote(q, m); return q; };
+  const replyAction = () => {
+    const b = el('button', 'msg-reply'); b.type = 'button'; b.dataset.action = 'reply'; b.setAttribute('aria-label', 'Reply'); b.title = 'Reply';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    for (const [k, v] of [['class', 'icon'], ['width', '18'], ['height', '18'], ['viewBox', '0 0 24 24'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
+    path.setAttribute('d', 'M10 8L5 12l5 4M5 12h9a5 5 0 0 1 5 5v1'); svg.append(path); b.append(svg);
+    return b;
+  };
+  // A row can be quoted only with text (a text or a captioned attachment; quote.js's own rule) and never view-once.
+  const replyable = (m) => m.quotable !== false && str(m.text).trim() !== '';
   const bubble = (m, newest = false) => {
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
     const parts = m.kind === 'attachment' ? [text, meta, fileBlock(m)] : [text, meta];
+    if (str(m.quoteState) !== '') parts.push(quoteBlock(m));
     let node;
-    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); node.dataset.state = ownState(m); markEditable(node, m); } else {
+    if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); node.dataset.state = ownState(m); } else {
       node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(...parts); node.append(b);
     }
-    node.dataset.messageRef = str(m.messageRef);
+    // A view-once message (quotable false) or one without text (a caption-less attachment) gets no Reply action and is
+    // marked so quote.js never picks it.
+    if (replyable(m)) node.append(replyAction()); else node.dataset.quotable = 'false';
+    // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply action).
+    if (m.outgoing === true) markEditable(node, m);
+    node.dataset.messageRef = str(m.messageRef); node.dataset.quote = str(m.quoteState); node.dataset.sender = str(m.sender);
     if (m.kind === 'attachment') node.dataset.kind = 'attachment';
     return node;
   };
@@ -244,7 +277,8 @@
     const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n])), newest = newestOwn(answers);
     const nodes = answers.map((m, i) => {
       const n = known.get(str(m.messageRef));
-      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')) return bubble(m, i === newest);
+      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')
+        || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)) return bubble(m, i === newest);
       const box = n.className === 'msg-own' ? n : n.children[0];
       // A changed text is rendered again (links rebuilt), never flattened into one text run.
       if (box.children[0].textContent !== str(m.text)) { renderText(box.children[0], str(m.text)); changed = true; }
@@ -252,6 +286,11 @@
       if (n.className === 'msg-own' && n.dataset.state !== ownState(m)) { n.dataset.state = ownState(m); changed = true; }
       if (n.className === 'msg-own') markEditable(n, m);
       if (m.kind === 'attachment') { const file = box.children[2], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
+      // MSGR-14.4-DESKTOP: a quote whose original went away (or came back into reach) repaints in place.
+      const q = Array.from(box.children).find((c) => c.className === 'msg-quote');
+      if (q) { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }
+      if (n.dataset.quote !== str(m.quoteState)) n.dataset.quote = str(m.quoteState);
+      if (n.dataset.sender !== str(m.sender)) n.dataset.sender = str(m.sender);
       return n;
     });
     const wanted = new Set(nodes);
@@ -356,8 +395,20 @@
     event.preventDefault();
     void bridge.invoke('messages.openUrl', { chatRef: shownRef, messageRef: str(hit.message.dataset.messageRef), index }).catch(() => null);
   };
-  transcript.addEventListener('click', openLink);
-  transcript.addEventListener('keydown', (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.repeat !== true) openLink(event); });
+  // MSGR-14.4-DESKTOP: a trusted click or Enter/Space on an AVAILABLE quote locates its original: the same navigation a
+  // search result uses (messages.open around the original's opaque ref: scrolled into view and data-highlighted). An
+  // unavailable quote (original gone) asks nothing.
+  const openQuote = (event) => {
+    if (event.isTrusted !== true) return;
+    let q = null;
+    for (let n = event.target; n && n !== transcript && q === null; n = n.parentNode) if (n.className === 'msg-quote') q = n;
+    const ref = str(q?.dataset.quoteRef);
+    if (q === null || q.dataset.state !== 'available' || !/^[0-9a-f]{32}$/.test(ref) || shownRef === '') return;
+    event.preventDefault();
+    void show(shownRef, ref);
+  };
+  transcript.addEventListener('click', (event) => { openLink(event); openQuote(event); });
+  transcript.addEventListener('keydown', (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.repeat !== true) { openLink(event); openQuote(event); } });
 
   // Search on this device.
   let queries = 0, timer = null, shown = [], active = -1;
