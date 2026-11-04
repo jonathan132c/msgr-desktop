@@ -32,8 +32,8 @@
 //   - MSGR-14.4-DESKTOP: a quoting row shows its quote block (span.msg-quote, data-state available | unavailable, the
 //     quoted author + the live original's text from messages.list, never cached here); a trusted click or Enter/Space on an
 //     available one opens the original by the same navigation as a search result; every quotable row carries the Reply
-//     action (button.msg-reply, data-action reply) that quote.js handles (a view-once row, quotable false, gets none and
-//     data-quotable="false"), and data-author, its sender's name as messages.list attributes it (the quote chip's author).
+//     action (button.msg-reply, data-action reply) that quote.js handles (a view-once row, quotable false, or a row without
+//     text, a caption-less attachment, gets none and data-quotable="false"), and data-author, its sender's name as messages.list attributes it (the quote chip's author).
 //   - MSGR-14.6-DESKTOP: an edited message's meta line says "Edited"; an own text message still editable carries
 //     data-editable and a trailing button.msg-actions (aria-haspopup=menu, "Message actions") for compose.js's Edit; the
 //     bubble's own content semantics are untouched. An edit keeps the message ref, so the re-derive
@@ -179,6 +179,8 @@
     path.setAttribute('d', 'M10 8L5 12l5 4M5 12h9a5 5 0 0 1 5 5v1'); svg.append(path); b.append(svg);
     return b;
   };
+  // A row can be quoted only with text (a text or a captioned attachment; quote.js's own rule) and never view-once.
+  const replyable = (m) => m.quotable !== false && str(m.text).trim() !== '';
   const bubble = (m, newest = false) => {
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
@@ -188,8 +190,9 @@
     if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); node.dataset.state = ownState(m); } else {
       node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(...parts); node.append(b);
     }
-    // A view-once message (quotable false) gets no Reply action and is marked so quote.js never picks it.
-    if (m.quotable !== false) node.append(replyAction()); else node.dataset.quotable = 'false';
+    // A view-once message (quotable false) or one without text (a caption-less attachment) gets no Reply action and is
+    // marked so quote.js never picks it.
+    if (replyable(m)) node.append(replyAction()); else node.dataset.quotable = 'false';
     // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply action).
     if (m.outgoing === true) markEditable(node, m);
     node.dataset.messageRef = str(m.messageRef); node.dataset.quote = str(m.quoteState); node.dataset.author = str(m.author);
@@ -275,7 +278,7 @@
     const nodes = answers.map((m, i) => {
       const n = known.get(str(m.messageRef));
       if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')
-        || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== (m.quotable === false)) return bubble(m, i === newest);
+        || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)) return bubble(m, i === newest);
       const box = n.className === 'msg-own' ? n : n.children[0];
       // A changed text is rendered again (links rebuilt), never flattened into one text run.
       if (box.children[0].textContent !== str(m.text)) { renderText(box.children[0], str(m.text)); changed = true; }

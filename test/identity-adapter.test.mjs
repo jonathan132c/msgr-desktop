@@ -71,13 +71,18 @@ test('AC4: a tampered, foreign-shaped or unreadable stored record is unreadable,
   } finally { await s.cleanup(); }
 });
 test('AC4: no renderer capability can carry the linked identity, profile key or device auth', () => {
+  // The exact channel.field pairs exempt from `auth` only: MSGR-14.4-DESKTOP's messages.list quoteAuthor / author are display
+  // names (You / a title / Someone), never device auth. Every other pair keeps the full-strength regex, and these two still
+  // face every other term.
+  const authorNames = new Set(['messages.list.quoteAuthor', 'messages.list.author']);
   for (const [channel, spec] of Object.entries(capabilities)) {
     for (const field of [...Object.keys(spec.request), ...Object.keys(spec.response)]) {
-      // `auth` not followed by a final `or`: MSGR-14.4-DESKTOP's messages.list quoteAuthor is the quoted author's display
-      // name (You / a title / Someone), not device auth; deviceAuth, authToken, authorization still match.
-      assert.doesNotMatch(field, /identity|profile|password|auth(?!or\b)|aci|registration|linkCode|key/i, `${channel}.${field}`);
+      const pair = `${channel}.${field}`;
+      assert.doesNotMatch(field, /identity|profile|password|aci|registration|linkCode|key/i, pair);
+      if (!authorNames.has(pair)) assert.doesNotMatch(field, /auth/i, pair);
     }
   }
+  for (const pair of authorNames) assert.ok(Object.keys(capabilities[pair.split('.').slice(0, 2).join('.')]?.response ?? {}).includes(pair.split('.')[2]), `${pair} is a live field`);
 });
 test('AC4: fixture keys are confined to the test build: no production module carries or imports them', async () => {
   const dir = new URL('../dist/main/', import.meta.url);

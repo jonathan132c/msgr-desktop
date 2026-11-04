@@ -285,7 +285,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
 
   const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false, '(min-width: 1600px)': max4 };
   const mediaListeners = {};
-  const window = { matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
+  // innerWidth / innerHeight: the modeled window's viewport (MSGR-14.4-DESKTOP quote.js keeps its menu inside it).
+  const window = { innerWidth: 1280, innerHeight: 800, matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
     addEventListener(type, fn) { if (type === 'change') (mediaListeners[q] ??= []).push(fn); } }) };
   const setMedia = (q, value) => { media[q] = value; for (const fn of mediaListeners[q] ?? []) fn({ matches: value, media: q }); };
   class MutationObserver { constructor(fn) { this.fn = fn; }

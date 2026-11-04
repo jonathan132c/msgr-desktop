@@ -59,41 +59,50 @@ export interface QuotePorts {
 export interface QuoteAuthors {
   /** The display name of `aci` as an author in the listed chat `m`, or null when it is not a participant there. */
   author(m: ChatMember, aci: string): string | null;
-  /** The quote views of one window's rows (resolved at read time; the synced state read at most once). */
+  /** The quote views of one window's rows (resolved at read time; the synced state and the chat list each read at most once). */
   views(m: ChatMember, quotes: readonly (TranscriptQuote | null)[]): QuoteView[];
   /**
    * The SENDER names of one window's rows by message id (<author aci>:<timestamp>), by the same rule a quote of that row is
    * attributed with (so the composer's quote chip names exactly who the sent quote will name); '' when the sender is not a
-   * participant of the chat (or the id is no message id). The synced state is read at most once.
+   * participant of the chat (or the id is no message id). The synced state and the chat list are each read at most once.
    */
   authors(m: ChatMember, ids: readonly string[]): string[];
 }
 
 type Applied = ReturnType<typeof readApplied>;
+/** One call's lazily read inputs: the synced state and the listed direct chats' titles by peer aci, each read at most once. */
+type Reads = Readonly<{ state: () => Applied; titles: () => ReadonlyMap<string, string> }>;
 export function createQuoteAuthors(ports: QuotePorts): QuoteAuthors {
   const readState = (): Applied => { try { const store = ports.store(); return store ? readApplied(store) : null; } catch { return null; } };
-  const nameOf = (m: ChatMember, aci: string, state: () => Applied): string | null => {
+  // members() rebuilds the whole chat list (chats.ts view() -> readApplied), and messages.open runs authors() every second:
+  // it is read once per call, never once per row.
+  const readTitles = (): ReadonlyMap<string, string> => {
+    const titles = new Map<string, string>();
+    for (const x of ports.members()) if (x.row.kind === 'direct' && x.aci && !titles.has(x.aci)) titles.set(x.aci, x.row.title);
+    return titles;
+  };
+  const lazy = <T>(read: () => T): (() => T) => { let memo: { v: T } | null = null; return () => (memo ??= { v: read() }).v; };
+  const reads = (): Reads => Object.freeze({ state: lazy(readState), titles: lazy(readTitles) });
+  const nameOf = (m: ChatMember, aci: string, r: Reads): string | null => {
     if (!isLowerUuid(aci)) return null;
     if (aci === ports.own()) return youLabel;
     if (m.row.kind === 'direct') return aci === m.aci ? m.row.title || unknownLabel : null;
     if (m.row.kind !== 'group' || !m.groupId) return null;
-    const applied = state(), group = applied?.groups.find((g) => g.groupId === m.groupId);
+    const applied = r.state(), group = applied?.groups.find((g) => g.groupId === m.groupId);
     if (!group || !group.members.some((x) => x.aci === aci)) return null;
-    const titled = ports.members().find((x) => x.row.kind === 'direct' && x.aci === aci)?.row.title;
-    return titled || applied?.contacts.find((c) => c.aci === aci)?.username || someoneLabel;
+    return r.titles().get(aci) || applied?.contacts.find((c) => c.aci === aci)?.username || someoneLabel;
   };
-  const once = () => { let memo: { v: Applied } | null = null; return () => (memo ??= { v: readState() }).v; };
   return Object.freeze({
-    author: (m: ChatMember, aci: string) => nameOf(m, aci, readState),
+    author: (m: ChatMember, aci: string) => nameOf(m, aci, reads()),
     authors: (m: ChatMember, ids: readonly string[]): string[] => {
-      const state = once();
-      return ids.map((id) => { const p = parseMessageId(id); return (p ? nameOf(m, p.authorAci, state) : null) ?? ''; });
+      const r = reads();
+      return ids.map((id) => { const p = parseMessageId(id); return (p ? nameOf(m, p.authorAci, r) : null) ?? ''; });
     },
     views: (m: ChatMember, quotes: readonly (TranscriptQuote | null)[]): QuoteView[] => {
-      const state = once();
+      const r = reads();
       return quotes.map((quote) => {
         if (quote === null) return noQuote;
-        const id = parseMessageId(quote.id), name = id ? nameOf(m, id.authorAci, state) : null;
+        const id = parseMessageId(quote.id), name = id ? nameOf(m, id.authorAci, r) : null;
         if (quote.messageRef === null || name === null) return unavailable;
         return Object.freeze({ quoteState: 'available', quoteAuthor: name, quoteText: quote.text, quoteRef: quote.messageRef });
       });

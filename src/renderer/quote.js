@@ -15,8 +15,9 @@
 // the main process refuses it too). The chip names the row's sender as messages.list attributes it (search.js
 // data-author: "You", the direct chat's peer, a group member by the very name a quote of that row will carry, "Someone"
 // only for a member with no synced name), falling back to You / the chat's title / Someone. Cancel (the chip's 44 px button, or Escape
-// in the composer) drops the quote; opening another chat drops it too, and compose.js clicks Cancel once a send that
-// carried the quote was taken. Text is written with textContent only; nothing is stored or logged.
+// in the composer) drops the quote; opening another chat drops it too, and compose.js clears the chip (data-state cleared,
+// focus left where it is) once a send that carried the quote was taken. Escape or a click elsewhere closes the menu and
+// hands focus back to the row's Reply action; the menu opens at the pointer, kept inside the window. Text is written with textContent only; nothing is stored or logged.
 // Signals (attributes only): #composer-quote data-state quoting | cancelled | cleared, data-quotes (quotes picked),
 // data-via (menu | action | swipe | keyboard), data-quote-ref / data-quote-chat (what compose.js sends).
 (() => {
@@ -39,6 +40,16 @@
   const authorOf = (row, chat) => (row.className === 'msg-own' ? 'You' : row.dataset.author
     || (chat.dataset.kind === 'direct' ? chat.dataset.title || 'Unknown' : 'Someone'));
   const closeMenu = () => { if (menu && !menu.hidden) menu.hidden = true; menuRow = null; };
+  /** Closes the menu without quoting (Escape, a click elsewhere) and hands focus back to the row's Reply action (or the
+   * composer), so it never drops to <body> from the now-hidden item. */
+  const dismissMenu = () => {
+    const row = menuRow;
+    closeMenu();
+    const back = row ? Array.from(row.children).find((n) => n.className === 'msg-reply') : null;
+    (back ?? field)?.focus();
+  };
+  /** A fixed-position coordinate kept inside the window: `room` the window's extent, `size` the menu's (unknown = no clamp). */
+  const fit = (at, size, room) => { const r = Number(room); return Number.isFinite(r) && r > 0 ? Math.max(0, Math.min(at, r - size)) : at; };
   const drop = (state) => {
     chip.hidden = true; author.textContent = ''; said.textContent = '';
     chip.dataset.quoteRef = ''; chip.dataset.quoteChat = ''; chip.dataset.state = state;
@@ -61,11 +72,20 @@
     if (!menu || !menuReply || !quotable(row)) return;
     event.preventDefault();
     menuRow = row; menu.hidden = false;
-    if (menu.style) { menu.style.left = `${Number(event.clientX) || 0}px`; menu.style.top = `${Number(event.clientY) || 0}px`; }
+    if (menu.style) {
+      // At the pointer, but never past the window's right or bottom edge (the newest row sits right above the composer).
+      menu.style.left = `${fit(Number(event.clientX) || 0, Number(menu.offsetWidth) || 0, window.innerWidth)}px`;
+      menu.style.top = `${fit(Number(event.clientY) || 0, Number(menu.offsetHeight) || 0, window.innerHeight)}px`;
+    }
     menuReply.focus();
   });
   if (menuReply) menuReply.addEventListener('click', () => { quote(menuRow, 'menu'); });
-  document.addEventListener('click', (event) => { if (menu && !menu.hidden && !menu.contains(event.target)) closeMenu(); });
+  document.addEventListener('click', (event) => {
+    if (!menu || menu.hidden || menu.contains(event.target)) return;
+    // A click on something focusable keeps that focus; only focus left on nothing (or the hidden item) is handed back.
+    const now = document.activeElement;
+    if (now === undefined || now === null || now === document.body || menu.contains(now)) dismissMenu(); else closeMenu();
+  });
   // The hover action (search.js's button.msg-reply, data-action reply; compose.js ignores that action).
   transcript.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action]');
@@ -80,7 +100,7 @@
     if (Math.abs(swipe.dx) >= swipePx) { swipe = { row: null, dx: 0, at }; quote(row, 'swipe'); }
   }, { passive: true });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && menu && !menu.hidden) { event.preventDefault(); closeMenu(); return; }
+    if (event.key === 'Escape' && menu && !menu.hidden) { event.preventDefault(); dismissMenu(); return; }
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'r') return;
     if (document.body.dataset.view !== 'workspace' || event.target?.tagName === 'INPUT') return;
     event.preventDefault();

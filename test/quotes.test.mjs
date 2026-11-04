@@ -16,7 +16,7 @@ import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { attachmentsFixture } from './fixtures/attachments/harness.mjs';
 import { alice, bob, extraMemberAcis, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
 import { messageFrame, textDoc } from './fixtures/messages/peers.mjs';
-import { parseMessageId, quoteOf } from '../dist/main/quotes.js';
+import { createQuoteAuthors, parseMessageId, quoteOf } from '../dist/main/quotes.js';
 import { historyRecordId, manifestRecordId, searchNamespace } from '../dist/main/search.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { consumedNames, consumerMutations, upstreamMutations } from '../scripts/quote-contract-receipts.mjs';
@@ -222,6 +222,18 @@ test('AC2 group attribution: the quote names the QUOTED member, never the replie
     assert.deepEqual(rows.map((r) => r.text).filter((t) => t !== 'hello group'), ['bob asks', 'x answers bob', 'bob answers x'], JSON.stringify(f.messages.refusals()));
     assert.deepEqual([by('x answers bob').quoteState, by('x answers bob').quoteAuthor], ['available', bobName], 'X quoted Bob: named Bob, not X');
     assert.deepEqual([by('bob answers x').quoteState, by('bob answers x').quoteAuthor], ['available', 'Someone'], 'Bob quoted X (no synced name): never Bob\'s name');
+    // The chat list is rebuilt by members() (a full readApplied + row rebuild), and messages.open runs authors() every second:
+    // one window of N member rows reads it at most ONCE per authors() / views() call, never once per row.
+    let calls = 0;
+    const spied = createQuoteAuthors({ own: () => f.h.ctx.aci, store: () => f.h.store(), members: () => { calls += 1; return f.h.chats.members(); } });
+    const groupChat = f.h.chats.members().find((m) => m.row.kind === 'group');
+    const ids = Array.from({ length: 40 }, (_, i) => `${i % 2 ? x : bob}:${T0 + i}`);
+    assert.deepEqual(spied.authors(groupChat, ids), ids.map((_, i) => (i % 2 ? 'Someone' : bobName)));
+    assert.ok(calls <= 1, `authors(): members() read ${calls} times for one window`);
+    calls = 0;
+    const quoted = ids.map((id) => ({ id, messageRef: 'b'.repeat(32), text: 'q' }));
+    assert.deepEqual(spied.views(groupChat, quoted).map((v) => v.quoteAuthor), ids.map((_, i) => (i % 2 ? 'Someone' : bobName)));
+    assert.ok(calls <= 1, `views(): members() read ${calls} times for one window`);
     // X leaves the group (a later sync): the quote of X's message is no longer attributable, so it is never named.
     await f.h.store().put(syncNamespace, linkedStateRecordId, { ...applied, groups: applied.groups.map((g) => (g.groupId === groupId ? { ...g, members: g.members.filter((m) => m.aci !== x) } : g)) });
     rows = await f.transcript(GROUP);

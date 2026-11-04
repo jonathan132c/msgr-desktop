@@ -56,16 +56,31 @@ test('AC1 right-click: the menu\'s Reply quotes exactly that row into the compos
     // A right-click outside a message row (the transcript itself) offers nothing.
     const outside = c.transcript.dispatch('contextmenu', { clientX: 1, clientY: 1 });
     assert.deepEqual([outside.defaultPrevented, c.view.by('quote-menu').hidden], [false, true]);
-    const target = c.row('first from Alice');
+    const target = c.row('first from Alice'), menu = c.view.by('quote-menu');
+    const targetReply = target.children.find((n) => n.className === 'msg-reply');
+    // Escape closes the menu without quoting and hands focus back to the row's Reply action (never to <body>).
+    target.children[0].children[0].dispatch('contextmenu', { clientX: 40, clientY: 80 });
+    assert.equal(c.view.focused(), c.view.by('quote-menu-reply'));
+    c.view.press('Escape');
+    assert.deepEqual([menu.hidden, c.view.focused() === targetReply, c.chip.dataset.quotes], [true, true, undefined]);
+    // Near the window's edges (the modeled 1280 x 800 viewport) the menu is kept inside it (its measured size subtracted).
+    menu.offsetWidth = 160; menu.offsetHeight = 52;
+    target.children[0].children[0].dispatch('contextmenu', { clientX: 5000, clientY: 5000 });
+    assert.deepEqual([menu.style.left, menu.style.top], ['1120px', '748px']);
+    c.view.press('Escape');
     const opened = target.children[0].children[0].dispatch('contextmenu', { clientX: 40, clientY: 80 });
-    assert.deepEqual([opened.defaultPrevented, c.view.by('quote-menu').hidden], [true, false], 'the menu opens instead of the platform menu');
+    assert.deepEqual([opened.defaultPrevented, menu.hidden, menu.style.left, menu.style.top], [true, false, '40px', '80px'], 'the menu opens at the pointer instead of the platform menu');
     c.view.by('quote-menu-reply').click();
     await c.picked(1);
     assert.deepEqual(c.shown(), { hidden: false, author: ALICE, text: 'first from Alice', ref: target.dataset.messageRef, via: 'menu' });
-    assert.equal(c.view.by('quote-menu').hidden, true);
-    c.sendNow('replying to the first'); await c.answered(1);
+    assert.equal(menu.hidden, true);
+    c.sendNow('replying to the first');
+    // The user moves on while the send is in flight: clearing the used quote never pulls focus back to the composer.
+    targetReply.focus();
+    await c.answered(1);
     assert.deepEqual(c.sends().map((s) => s.quoteRef), [target.dataset.messageRef], 'the opaque ref of the quoted row went with the send');
-    assert.equal(c.chip.hidden, true, 'a taken send drops the quote');
+    assert.deepEqual([c.chip.hidden, c.chip.dataset.state, c.shown().text, c.shown().ref], [true, 'cleared', '', ''], 'a taken send clears the quote (not a user Cancel)');
+    assert.equal(c.view.focused(), targetReply, 'focus stayed where the user moved it');
     await f.settled('sent');
     const reply = (await f.transcript(ALICE)).find((r) => r.text === 'replying to the first');
     assert.deepEqual([reply.quoteState, reply.quoteAuthor, reply.quoteText], ['available', ALICE, 'first from Alice']);
@@ -275,6 +290,26 @@ test('AC2 a view-once row offers no Reply: no hover action, no menu, and Cmd/Ctr
     c.field.dispatch('keydown', { key: 'r', ctrlKey: true });
     await c.picked(1);
     assert.deepEqual([c.shown().text, c.shown().ref], ['before the photo', before.dataset.messageRef], 'Ctrl+R skipped the newer view-once row');
+  } finally { await finish(a); }
+});
+
+test('AC1 an attachment without a caption offers no Reply (nothing to quote); a captioned one keeps it', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const a1 = a.f.device(alice, 1), T = a.h.clock.now - 60_000;
+    await a.f.pairWith(a1);
+    await a.f.deliver([await a.f.frame(a1, a.peerUpload(Buffer.from('bare file bytes'), { timestamp: T }))]);
+    const captioned = a.peerUpload(Buffer.from('captioned file bytes'), { timestamp: T + 1 }); captioned.body = 'the notes, captioned';
+    await a.f.deliver([await a.f.frame(a1, captioned)]); await a.settled('attachments received');
+    const c = await quoting(a);
+    await c.open(ALICE);
+    const files = c.transcript.children.filter((n) => n.dataset.kind === 'attachment');
+    const bare = files.find((n) => n.children[0].children[0].textContent === ''), withText = c.row('the notes, captioned');
+    assert.ok(bare && withText, 'both attachment rows rendered');
+    assert.deepEqual([bare.dataset.quotable, bare.children.find((n) => n.className === 'msg-reply')], ['false', undefined], 'no Reply button that would do nothing');
+    assert.deepEqual([withText.dataset.quotable, Boolean(withText.children.find((n) => n.className === 'msg-reply'))], [undefined, true]);
+    const menu = bare.children[0].children[0].dispatch('contextmenu', { clientX: 1, clientY: 1 });
+    assert.deepEqual([menu.defaultPrevented, c.view.by('quote-menu').hidden], [false, true], 'no Reply menu over it either');
   } finally { await finish(a); }
 });
 

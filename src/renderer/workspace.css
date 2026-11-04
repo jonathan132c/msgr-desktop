@@ -398,9 +398,11 @@ button:disabled { cursor: default; }
 .msg-quote[data-state="unavailable"] .msg-quote-text { color: var(--color-muted); font-style: italic; }
 .msg-own .msg-quote[data-state="unavailable"] .msg-quote-text { color: var(--color-on-accent-muted); }
 .msg-quote:focus-visible, .msg-reply:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.msg-own .msg-quote:focus-visible { outline-color: var(--color-on-accent); }
 .msg-reply { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
   background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
-.msg .msg-reply { align-self: flex-start; }
+.msg { position: relative; }
+.msg .msg-reply { position: absolute; top: 0; left: 100%; margin-left: var(--ws-gap); }
 .msg-own .msg-reply { position: absolute; top: 0; right: 100%; }
 .msg:hover .msg-reply, .msg-own:hover .msg-reply, .msg-reply:focus-visible { opacity: 1; }
 .msg-reply:hover { background: var(--color-surface); color: var(--color-text); }

@@ -21,7 +21,7 @@
 //     (typing.ts) alone decides whether anything leaves (the synced Typing indicators switch, the phone's rhythm); the text
 //     itself never crosses.
 //   - MSGR-14.4-DESKTOP: the quote chip quote.js fills (#composer-quote, for the chat it was picked in) goes with the send as
-//     messages.send `quoteRef` (its opaque message ref, '' without one); once that send was taken the chip is cancelled
+//     messages.send `quoteRef` (its opaque message ref, '' without one); once that send was taken the chip is cleared (data-state cleared, focus untouched)
 //     (a quote picked while it was in flight stays for the next one). The main process re-derives the quote.
 // Signals (attributes only): #composer data-state idle | sending | sent | failed | unsupported, data-sends (answered
 // sends), data-draft (the ref whose draft was restored) and data-saves (answered draft saves).
@@ -73,6 +73,11 @@
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
   const chip = by('composer-quote');
   const quoteFor = (to) => (chip && !chip.hidden && chip.dataset.quoteChat === to ? String(chip.dataset.quoteRef ?? '') : '');
+  /** The taken send used its quote: the chip is CLEARED (not the user's Cancel), and focus stays wherever the user moved it. */
+  const clearQuote = () => {
+    for (const id of ['composer-quote-author', 'composer-quote-text']) { const n = by(id); if (n) n.textContent = ''; }
+    chip.hidden = true; chip.dataset.quoteRef = ''; chip.dataset.quoteChat = ''; chip.dataset.state = 'cleared';
+  };
   let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, loads = 0, typingIn = '';
   // Attachments: the files waiting their turn, whether one is in flight, and the staged refs of failed uploads ({ref, chat}).
   let queue = [], attaching = false, retries = [], attachments = 0, fileSaves = 0, fileRetries = 0;
@@ -147,8 +152,8 @@
     sending = false;
     const taken = answer !== null && answer.sent === true;
     if (taken) reportTyping(to, false);
-    // A taken send used its quote: the chip is cancelled, unless another quote was picked meanwhile (that one stays).
-    if (taken && quoteRef !== '' && quoteFor(to) === quoteRef) by('composer-quote-cancel')?.click();
+    // A taken send used its quote: the chip is cleared, unless another quote was picked meanwhile (that one stays).
+    if (taken && quoteRef !== '' && quoteFor(to) === quoteRef) clearQuote();
     // Typing may have gone on while the send was in flight: only the sent prefix is removed (an edit that was not a pure
     // append is left as it is), and the pending draft is re-saved as what remains, never the sent text.
     if (taken && ref === to) {
