@@ -30,9 +30,9 @@ test('the registry gains exactly search.run, search.result, messages.open and me
     text: 'string', timeLabel: 'string', outgoing: 'boolean', state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string',
     editable: 'boolean', edited: 'boolean',
     // MSGR-14.4-DESKTOP: the quote view, resolved at read time (test/quotes.test.mjs); flat strings, no aci or id.
-    quoteState: 'string', quoteAuthor: 'string', quoteText: 'string', quoteRef: 'string',
+    quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string',
     // The row's sender name by the quote attribution rule (the composer chip) and whether it may be quoted (view-once: false).
-    author: 'string', quotable: 'boolean' } });
+    sender: 'string', quotable: 'boolean' } });
   for (const channel of channels) {
     for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
@@ -76,8 +76,8 @@ test('search.run derives ONE snapshot that search.result indexes; outside it (or
     assert.equal((await f.call('search.run', { text: 'lantern', chatRef: '' })).count, 4);
     assert.equal((await f.call('search.result', { index: 0 })).snippet, 'my lantern broke');
     assert.deepEqual(await f.call('messages.list', { index: 0 }), { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false,
-      state: '', kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, quoteState: '', quoteAuthor: '', quoteText: '', quoteRef: '',
-      author: '', quotable: false });
+      state: '', kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '',
+      sender: '', quotable: false });
   } finally { await f.cleanup(); }
 });
 

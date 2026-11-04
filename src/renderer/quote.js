@@ -5,7 +5,8 @@
 // `quoteRef`, and the main process re-derives it from the encrypted history (the quoted text there, never from here).
 // The four ways to quote a message, as desktop-spec.md names them ("reply from right-click or swipe on trackpad", "hover
 // actions on bubbles", Reply to last message Cmd/Ctrl+R):
-//   - right-click on a message row opens the one-item #quote-menu (Reply; Escape or a click elsewhere closes it);
+//   - right-click on a message row opens the one-item #quote-menu (Reply; Escape or a click elsewhere closes it), except
+//     on an editable own bubble, whose right-click is compose.js's Edit menu alone;
 //   - the row's hover Reply action (button.msg-reply, search.js renders it outside the text; keyboard-reachable);
 //   - a horizontal two-finger trackpad swipe over a row (wheel events whose |deltaX| exceeds |deltaY|, summed per row to
 //     swipePx within swipeGapMs of each other; any vertical step ends it, so scrolling never quotes);
@@ -13,7 +14,7 @@
 //     search or rename inputs), where the key is left alone.
 // Only a row with text can be quoted (iOS: texts and captioned attachments), never a view-once one (data-quotable="false";
 // the main process refuses it too). The chip names the row's sender as messages.list attributes it (search.js
-// data-author: "You", the direct chat's peer, a group member by the very name a quote of that row will carry, "Someone"
+// data-sender: "You", the direct chat's peer, a group member by the very name a quote of that row will carry, "Someone"
 // only for a member with no synced name), falling back to You / the chat's title / Someone. Cancel (the chip's 44 px button, or Escape
 // in the composer) drops the quote; opening another chat drops it too, and compose.js clears the chip (data-state cleared,
 // focus left where it is) once a send that carried the quote was taken. Escape or a click elsewhere closes the menu and
@@ -35,9 +36,9 @@
   };
   const textOf = (row) => ((row.className === 'msg-own' ? row : row.children[0])?.children[0]?.textContent ?? '');
   const quotable = (row) => row !== null && row.parentNode === transcript && row.dataset.quotable !== 'false' && textOf(row).trim() !== '';
-  /** The chip's author: the row's sender exactly as messages.list attributes it (search.js data-author), so a group member is
+  /** The chip's author: the row's sender exactly as messages.list attributes it (search.js data-sender), so a group member is
    * named as the sent quote will name them; only a row without that name falls back (You / the direct chat's title / Someone). */
-  const authorOf = (row, chat) => (row.className === 'msg-own' ? 'You' : row.dataset.author
+  const authorOf = (row, chat) => (row.className === 'msg-own' ? 'You' : row.dataset.sender
     || (chat.dataset.kind === 'direct' ? chat.dataset.title || 'Unknown' : 'Someone'));
   const closeMenu = () => { if (menu && !menu.hidden) menu.hidden = true; menuRow = null; };
   /** Closes the menu without quoting (Escape, a click elsewhere) and hands focus back to the row's Reply action (or the
@@ -66,8 +67,10 @@
     field?.focus();
     return true;
   };
-  // Right-click: the menu over the row (its one item quotes it).
+  // Right-click: the menu over the row (its one item quotes it). compose.js (loaded first) already took a right-click on an
+  // editable own bubble for its MSGR-14.6 Edit menu: that one stays the only menu (hover Reply, swipe and Cmd/Ctrl+R remain).
   transcript.addEventListener('contextmenu', (event) => {
+    if (event.defaultPrevented) return;
     const row = rowOf(event.target);
     if (!menu || !menuReply || !quotable(row)) return;
     event.preventDefault();

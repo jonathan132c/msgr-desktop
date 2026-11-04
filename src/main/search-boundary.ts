@@ -35,7 +35,7 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     text and opaque ref, resolved at read time (search.ts + quotes.ts views: no snapshot; a gone original or an author
  *     who is no participant of the chat is `unavailable`). messages.open's `revision` also carries a digest of the window's
  *     quote attributions (only when it has quoting rows), so a renamed quoted author repaints; a gone original already
- *     moved the derive's revision. Every row also carries `author`, its SENDER's name by the same rule a quote of it is
+ *     moved the derive's revision. Every row also carries `sender`, its SENDER's name by the same rule a quote of it is
  *     attributed with ('You', the direct peer's title, a group member's name, else Someone; '' for a sender who is no
  *     participant), so the composer chip names a group member as the sent quote will (a group's names join that digest),
  *     and `quotable` (false for a view-once message, which messages.send refuses as a quote). MSGR-14.6-DESKTOP: `editable` (a
@@ -49,7 +49,7 @@ type ResultView = CapabilityContract['search.result']['response'];
 type MessageView = CapabilityContract['messages.list']['response'];
 const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
 const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false, state: '',
-  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, author: '', quotable: false });
+  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
   row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string }> | null;
@@ -113,13 +113,13 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const attachedRefs = attached.refs;
       const editable = new Set(t.messages.filter((m) => m.outgoing && at - m.at < editWindowMs && !attachedRefs.has(m.messageRef)).map((m) => m.messageRef));
       // MSGR-14.4-DESKTOP: the window's quote views (only rows that quote); their attribution digest joins the revision.
-      // Each row's `author` (its SENDER, named by the same rule as a quote of it: the composer chip's attribution) too; in a
+      // Each row's `sender` (its SENDER, named by the same rule as a quote of it: the composer chip's attribution) too; in a
       // group the members' names can change with a sync, so their digest joins the revision as well.
       const q = quotes(), quoted = t.messages.some((m) => !!m.quote);
       const member = q ? chats().members().find((m) => m.row.ref === chatRef) : undefined;
       const views = !quoted ? null : q && member ? q.views(member, t.messages.map((m) => m.quote ?? null)) : t.messages.map((m) => (m.quote ? unavailable : noQuote));
       const authors = q && member ? q.authors(member, t.messages.map((m) => m.id)) : null, group = member?.row.kind === 'group';
-      const said = views || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteAuthor}`),
+      const said = views || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteSender}`),
         ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
       const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${r ? `.${r.revision()}` : ''}${filesRevision}${said}`;
       const key = `${chatRef} ${messageRef} ${revision}`;
@@ -132,7 +132,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
             state: m.outgoing ? stateOf.get(m.messageRef) ?? 'sent' : '',
             kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
-            editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), author: authors?.[i] ?? '', quotable: m.quotable });
+            editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable });
         })) };
       }
       transcript = built.rows;

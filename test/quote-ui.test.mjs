@@ -83,7 +83,27 @@ test('AC1 right-click: the menu\'s Reply quotes exactly that row into the compos
     assert.equal(c.view.focused(), targetReply, 'focus stayed where the user moved it');
     await f.settled('sent');
     const reply = (await f.transcript(ALICE)).find((r) => r.text === 'replying to the first');
-    assert.deepEqual([reply.quoteState, reply.quoteAuthor, reply.quoteText], ['available', ALICE, 'first from Alice']);
+    assert.deepEqual([reply.quoteState, reply.quoteSender, reply.quoteText], ['available', ALICE, 'first from Alice']);
+  } finally { await finish(f); }
+});
+
+test('AC1 right-click on an editable own bubble opens ONLY the MSGR-14.6 Edit menu (never a second Reply menu); other rows still get Reply', async () => {
+  const f = await seeded();
+  try {
+    const c = await quoting(f);
+    await c.open(ALICE);
+    c.sendNow('my own words'); await c.answered(1); await f.settled('sent');
+    const t = c.transcript, own = () => t.children.find((n) => n.className === 'msg-own' && n.dataset.editable === 'true');
+    // The transcript's re-derive (the fixture's controlled timers) marks the sent bubble editable: bounded, named.
+    for (let i = 0; i < 10 && !own(); i++) { await c.view.until(() => c.view.timers.length > 0, 'a re-derive timer armed', STALL_MS); c.view.tick(); await c.view.idle(); }
+    const bubble = own(), editMenu = c.view.by('message-menu'), quoteMenu = c.view.by('quote-menu');
+    assert.ok(bubble, 'the sent message shows as editable');
+    const opened = bubble.children[0].dispatch('contextmenu', { isTrusted: true, clientX: 40, clientY: 80 });
+    assert.deepEqual([opened.defaultPrevented, editMenu.hidden, quoteMenu.hidden], [true, false, true], 'the Edit menu alone');
+    assert.equal(c.view.focused(), c.view.by('message-menu-edit'), 'focus stays on Edit');
+    c.view.press('Escape');
+    const theirs = c.row('first from Alice').children[0].children[0].dispatch('contextmenu', { isTrusted: true, clientX: 40, clientY: 80 });
+    assert.deepEqual([theirs.defaultPrevented, quoteMenu.hidden], [true, false], 'a peer\'s row still offers Reply');
   } finally { await finish(f); }
 });
 
@@ -261,7 +281,7 @@ test('AC2 group attribution in the composer: the chip names the quoted MEMBER ex
     assert.deepEqual([c.shown().author, c.shown().text], [bobName, 'bob asks'], 'the chip names Bob, not "Someone"');
     c.sendNow('answering bob'); await c.answered(1); await f.settled('group reply');
     const sent = (await f.transcript(GROUP)).find((r) => r.text === 'answering bob');
-    assert.deepEqual([sent.quoteState, sent.quoteAuthor], ['available', bobName], 'the chip named exactly who the sent quote names');
+    assert.deepEqual([sent.quoteState, sent.quoteSender], ['available', bobName], 'the chip named exactly who the sent quote names');
     reply('x answers'); await c.picked(2);
     assert.equal(c.shown().author, 'Someone', 'a member with no synced name: the same named gap the quote itself shows');
     reply('hello group'); await c.picked(3);
@@ -323,4 +343,10 @@ test('index.html: the quote chip, its Cancel and the menu are in the markup, quo
   assert.match(html, /Named gap: the design of record has no reply artboard/);
   assert.doesNotMatch(quote, /invoke\(|console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML/);
   assert.match(css, /\.msg-quote \{[^}]*order: -2;/); assert.match(css, /\.msg-reply \{[^}]*width: var\(--size-control\);[^}]*height: var\(--size-control\);/);
+  // The incoming row hugs its bubble (the absolutely placed Reply action sits beside it, not at the far edge of a stretched
+  // row) and is capped to leave room for that action plus its gap, so the transcript never scrolls sideways.
+  const reserve = 'calc\\(100% - var\\(--size-control\\) - var\\(--ws-gap\\)\\)';
+  assert.match(css, new RegExp(`\\.msg \\{[^}]*align-self: flex-start;[^}]*max-width: min\\(var\\(--ws-bubble-max\\), ${reserve}\\);`));
+  assert.match(css, new RegExp(`\\.msg-own \\{ max-width: min\\(var\\(--ws-own-max\\), ${reserve}\\); \\}`));
+  assert.match(css, /\.msg \.msg-reply \{ position: absolute; top: 0; left: 100%; margin-left: var\(--ws-gap\); \}/);
 });

@@ -401,9 +401,12 @@ button:disabled { cursor: default; }
 .msg-own .msg-quote:focus-visible { outline-color: var(--color-on-accent); }
 .msg-reply { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
   background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
-.msg { position: relative; }
+/* The row hugs its bubble (never stretched across the column), so the Reply action sits right beside it; the row's cap
+   keeps room for that action plus its gap inside the transcript, so it never overflows it at any width. */
+.msg { position: relative; align-self: flex-start; max-width: min(var(--ws-bubble-max), calc(100% - var(--size-control) - var(--ws-gap))); }
+.msg-own { max-width: min(var(--ws-own-max), calc(100% - var(--size-control) - var(--ws-gap))); }
 .msg .msg-reply { position: absolute; top: 0; left: 100%; margin-left: var(--ws-gap); }
-.msg-own .msg-reply { position: absolute; top: 0; right: 100%; }
+.msg-own .msg-reply { position: absolute; top: 0; right: 100%; margin-right: var(--ws-gap); }
 .msg:hover .msg-reply, .msg-own:hover .msg-reply, .msg-reply:focus-visible { opacity: 1; }
 .msg-reply:hover { background: var(--color-surface); color: var(--color-text); }
 .composer-quote { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;

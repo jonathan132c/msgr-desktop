@@ -55,7 +55,7 @@ test('AC1 a reply sends the protocol-valid quote: each of Alice\'s devices decry
     const synced = (await f.h.phoneReads()).map((t) => JSON.parse(t)).filter((d) => d.kind === 'sentSync');
     assert.deepEqual(synced.map((d) => d.content.quote), [quote], 'the sentSync carries the very same quote');
     const reply = (await f.transcript(ALICE)).find((r) => r.messageRef === sent.messageRef);
-    assert.deepEqual([reply.quoteState, reply.quoteAuthor, reply.quoteText, reply.quoteRef], ['available', ALICE, quote.text, original.messageRef]);
+    assert.deepEqual([reply.quoteState, reply.quoteSender, reply.quoteText, reply.quoteRef], ['available', ALICE, quote.text, original.messageRef]);
   } finally { await f.cleanup(); }
 });
 
@@ -70,7 +70,7 @@ test('AC1 quoting this account\'s own message: the wire names this account\'s ac
     const [doc] = await docsFor(f, f.device(alice, 1));
     assert.deepEqual(doc.quote, { timestamp: doc.quote.timestamp, authorAci: f.h.ctx.aci, text: 'own words first' });
     const row = (await f.transcript(ALICE)).find((r) => r.messageRef === second.messageRef);
-    assert.deepEqual([row.quoteState, row.quoteAuthor, row.quoteText], ['available', 'You', 'own words first']);
+    assert.deepEqual([row.quoteState, row.quoteSender, row.quoteText], ['available', 'You', 'own words first']);
   } finally { await f.cleanup(); }
 });
 
@@ -103,7 +103,7 @@ test('AC2 a received quote is stored as a REFERENCE only: the sender\'s repeated
     const a1 = f.device(alice, 1); await f.reads(a1);
     await f.deliver([await f.frame(a1, textDoc(T, 'replying', { quote: { timestamp: stamp, authorAci: f.h.ctx.aci, text: 'canary-forged-quote-text' } }))]);
     const reply = (await f.transcript(ALICE)).find((r) => r.text === 'replying');
-    assert.deepEqual([reply.quoteState, reply.quoteAuthor, reply.quoteText, reply.quoteRef], ['available', 'You', 'the real original', mine.messageRef]);
+    assert.deepEqual([reply.quoteState, reply.quoteSender, reply.quoteText, reply.quoteRef], ['available', 'You', 'the real original', mine.messageRef]);
     assert.equal(own.messageRef, mine.messageRef);
     const records = history(f);
     assert.equal(records.includes('canary-forged-quote-text'), false, 'the repeated quote text is not in any history record');
@@ -129,7 +129,7 @@ test('AC2 regression (explicit DELETE): a deleted original never reappears throu
     const after = await f.call('messages.open', { chatRef, messageRef: '' });
     assert.notEqual(after.revision, before.revision, 'the revision moved, so an open transcript repaints the quoting row');
     const rows = await f.transcript(ALICE), reply = rows.find((r) => r.text === 'about that');
-    assert.deepEqual([reply.quoteState, reply.quoteAuthor, reply.quoteText, reply.quoteRef], ['unavailable', '', '', '']);
+    assert.deepEqual([reply.quoteState, reply.quoteSender, reply.quoteText, reply.quoteRef], ['unavailable', '', '', '']);
     assert.equal(f.responses.slice(-rows.length - 1).join('\n').includes(secret), false, 'no messages.open / messages.list answer carries the deleted text');
     assert.equal(history(f).includes(secret), false, 'no decrypted history record holds it');
     assert.deepEqual(await scanForSecrets(f.h.linked.s.dir, [secret]), [], 'no byte of it anywhere in the data dir');
@@ -178,7 +178,7 @@ test('AC2 regression (VIEW-ONCE original): never quotable and never shown throug
     assert.deepEqual([by(caption).kind, by(caption).quotable, by('plain words').quotable], ['attachment', false, true]);
     assert.deepEqual([by('about the words').quoteState, by('about the words').quoteText], ['available', 'plain words'], 'control: a live ordinary original resolves');
     const reply = by('about the photo');
-    assert.deepEqual([reply.quoteState, reply.quoteAuthor, reply.quoteText, reply.quoteRef], ['unavailable', '', '', ''], 'the LIVE view-once original is not shown through the quote');
+    assert.deepEqual([reply.quoteState, reply.quoteSender, reply.quoteText, reply.quoteRef], ['unavailable', '', '', ''], 'the LIVE view-once original is not shown through the quote');
     assert.equal(JSON.stringify(reply).includes(caption), false);
     // Quoting it from here is refused whole: nothing written, sealed or sent.
     const before = { requests: a.h.requests.length, puts: a.h.puts.length, rows: rows.length };
@@ -220,8 +220,8 @@ test('AC2 group attribution: the quote names the QUOTED member, never the replie
     let rows = await f.transcript(GROUP);
     const by = (text) => rows.find((r) => r.text === text);
     assert.deepEqual(rows.map((r) => r.text).filter((t) => t !== 'hello group'), ['bob asks', 'x answers bob', 'bob answers x'], JSON.stringify(f.messages.refusals()));
-    assert.deepEqual([by('x answers bob').quoteState, by('x answers bob').quoteAuthor], ['available', bobName], 'X quoted Bob: named Bob, not X');
-    assert.deepEqual([by('bob answers x').quoteState, by('bob answers x').quoteAuthor], ['available', 'Someone'], 'Bob quoted X (no synced name): never Bob\'s name');
+    assert.deepEqual([by('x answers bob').quoteState, by('x answers bob').quoteSender], ['available', bobName], 'X quoted Bob: named Bob, not X');
+    assert.deepEqual([by('bob answers x').quoteState, by('bob answers x').quoteSender], ['available', 'Someone'], 'Bob quoted X (no synced name): never Bob\'s name');
     // The chat list is rebuilt by members() (a full readApplied + row rebuild), and messages.open runs authors() every second:
     // one window of N member rows reads it at most ONCE per authors() / views() call, never once per row.
     let calls = 0;
@@ -232,13 +232,13 @@ test('AC2 group attribution: the quote names the QUOTED member, never the replie
     assert.ok(calls <= 1, `authors(): members() read ${calls} times for one window`);
     calls = 0;
     const quoted = ids.map((id) => ({ id, messageRef: 'b'.repeat(32), text: 'q' }));
-    assert.deepEqual(spied.views(groupChat, quoted).map((v) => v.quoteAuthor), ids.map((_, i) => (i % 2 ? 'Someone' : bobName)));
+    assert.deepEqual(spied.views(groupChat, quoted).map((v) => v.quoteSender), ids.map((_, i) => (i % 2 ? 'Someone' : bobName)));
     assert.ok(calls <= 1, `views(): members() read ${calls} times for one window`);
     // X leaves the group (a later sync): the quote of X's message is no longer attributable, so it is never named.
     await f.h.store().put(syncNamespace, linkedStateRecordId, { ...applied, groups: applied.groups.map((g) => (g.groupId === groupId ? { ...g, members: g.members.filter((m) => m.aci !== x) } : g)) });
     rows = await f.transcript(GROUP);
-    assert.deepEqual([by('bob answers x').quoteState, by('bob answers x').quoteAuthor, by('bob answers x').quoteText], ['unavailable', '', '']);
-    assert.equal(by('x answers bob').quoteAuthor, bobName);
+    assert.deepEqual([by('bob answers x').quoteState, by('bob answers x').quoteSender, by('bob answers x').quoteText], ['unavailable', '', '']);
+    assert.equal(by('x answers bob').quoteSender, bobName);
   } finally { await f.cleanup(); }
 });
 

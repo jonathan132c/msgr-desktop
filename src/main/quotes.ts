@@ -15,7 +15,7 @@ import { readApplied, type SyncStore } from './sync.js';
  *     cache to invalidate, so a deleted or disappeared original cannot reappear through a quote. A view-once original (a
  *     received attachment with a viewOnce file, search.ts `viewOnce`) is never quotable and a quote naming it is always
  *     `unavailable`, consumed (MSGR-14.14-DESKTOP) or not: its text never surfaces through a quote.
- *   - chip: authors() names each row's SENDER by the same rule as a quote of it (messages.list `author`), so the renderer's
+ *   - chip: authors() names each row's SENDER by the same rule as a quote of it (messages.list `sender`), so the renderer's
  *     composer chip attributes a group member exactly as the sent quote will.
  *   - show: quoteView() resolves a row's quote at read time: `available` with the original's live text, its opaque ref (the
  *     renderer locates it with the existing messages.open focus) and the QUOTED author's name (never the replying sender's):
@@ -28,9 +28,9 @@ import { readApplied, type SyncStore } from './sync.js';
 export const quoteStates = Object.freeze(['', 'available', 'unavailable'] as const);
 export type QuoteState = (typeof quoteStates)[number];
 export const youLabel = 'You', someoneLabel = 'Someone', unknownLabel = 'Unknown';
-export type QuoteView = Readonly<{ quoteState: QuoteState; quoteAuthor: string; quoteText: string; quoteRef: string }>;
-export const noQuote: QuoteView = Object.freeze({ quoteState: '', quoteAuthor: '', quoteText: '', quoteRef: '' });
-export const unavailable: QuoteView = Object.freeze({ quoteState: 'unavailable', quoteAuthor: '', quoteText: '', quoteRef: '' });
+export type QuoteView = Readonly<{ quoteState: QuoteState; quoteSender: string; quoteText: string; quoteRef: string }>;
+export const noQuote: QuoteView = Object.freeze({ quoteState: '', quoteSender: '', quoteText: '', quoteRef: '' });
+export const unavailable: QuoteView = Object.freeze({ quoteState: 'unavailable', quoteSender: '', quoteText: '', quoteRef: '' });
 
 /** <author aci>:<timestamp> (account-sync-reducers.ts messageKey) -> its parts; null for anything else. */
 export function parseMessageId(id: string): Readonly<{ authorAci: string; timestamp: number }> | null {
@@ -104,7 +104,7 @@ export function createQuoteAuthors(ports: QuotePorts): QuoteAuthors {
         if (quote === null) return noQuote;
         const id = parseMessageId(quote.id), name = id ? nameOf(m, id.authorAci, r) : null;
         if (quote.messageRef === null || name === null) return unavailable;
-        return Object.freeze({ quoteState: 'available', quoteAuthor: name, quoteText: quote.text, quoteRef: quote.messageRef });
+        return Object.freeze({ quoteState: 'available', quoteSender: name, quoteText: quote.text, quoteRef: quote.messageRef });
       });
     },
   });

@@ -108,9 +108,9 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * conversation id, typed text or key. MSGR-14.4-DESKTOP widens two existing channels, adding none: messages.send takes
  * `quoteRef` ('' = no quote, else the opaque message ref of a live message of the SAME listed chat, re-derived from the
  * encrypted history and refused whole on any doubt; the quoted text is taken there, never from the renderer), and
- * messages.list rows carry quoteState ('' | available | unavailable), quoteAuthor (the QUOTED author's display name),
- * quoteText (the live original's text) and quoteRef (the original's opaque message ref, for the existing messages.open
- * focus), all resolved at read time, plus author (the row's SENDER display name by the same attribution rule, for the
+ * messages.list rows carry quoteState ('' | available | unavailable), quoteSender (the QUOTED message's sender's display
+ * name), quoteText (the live original's text) and quoteRef (the original's opaque message ref, for the existing messages.open
+ * focus), all resolved at read time, plus sender (the row's SENDER display name by the same attribution rule, for the
  * composer's quote chip) and quotable (false for a view-once message); never an aci, message id or key.
  * messages.edit (MSGR-14.6-DESKTOP, messages-boundary.ts): replaces the text of one of THIS account's messages, named only by
  * the chat list's opaque row ref and the transcript's opaque message ref (+ the new text); the main process re-derives the
@@ -167,7 +167,7 @@ export const capabilities = Object.freeze({
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean',
       state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean',
-      quoteState: 'string', quoteAuthor: 'string', quoteText: 'string', quoteRef: 'string', author: 'string', quotable: 'boolean' }) as FieldSpec }),
+      quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string', sender: 'string', quotable: 'boolean' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
   'chats.setLayout': Object.freeze({ request: Object.freeze({ multi: 'boolean', activeIndex: 'number', refs: 'string' }) as FieldSpec,
@@ -251,7 +251,7 @@ export interface CapabilityContract {
     revision: string } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
     outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string; editable: boolean; edited: boolean;
-    quoteState: string; quoteAuthor: string; quoteText: string; quoteRef: string; author: string; quotable: boolean } };
+    quoteState: string; quoteSender: string; quoteText: string; quoteRef: string; sender: string; quotable: boolean } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
   'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
   'chats.folders': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; tabs: number; revision: number } };
