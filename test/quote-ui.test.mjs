@@ -278,13 +278,13 @@ test('AC2 a view-once row offers no Reply: no hover action, no menu, and Cmd/Ctr
   } finally { await finish(a); }
 });
 
-test('index.html: the quote chip, its Cancel and the menu are in the markup, quote.js loads last and reaches no channel', async () => {
+test('index.html: the quote chip, its Cancel and the menu are in the markup, quote.js loads after typing.js (before the MSGR-14.11-DESKTOP viewer) and reaches no channel', async () => {
   const read = (p) => readFile(new URL(`../src/renderer/${p}`, import.meta.url), 'utf8');
   const [html, quote, css] = await Promise.all([read('index.html'), read('quote.js'), read('workspace.css')]);
   assert.match(html, /<div id="composer-quote" class="composer-quote" role="group" aria-label="Reply" hidden>/);
   assert.match(html, /<button id="composer-quote-cancel" class="button-icon composer-quote-cancel" type="button" aria-label="Cancel reply">/);
   assert.match(html, /<div id="quote-menu" class="folder-menu quote-menu" role="menu" aria-label="Message" hidden><button id="quote-menu-reply" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Reply<\/button><\/div>/);
-  assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><\/head>/);
+  assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><\/head>/);
   assert.match(html, /Named gap: the design of record has no reply artboard/);
   assert.doesNotMatch(quote, /invoke\(|console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML/);
   assert.match(css, /\.msg-quote \{[^}]*order: -2;/); assert.match(css, /\.msg-reply \{[^}]*width: var\(--size-control\);[^}]*height: var\(--size-control\);/);
