@@ -14,3 +14,7 @@ p { color: var(--color-muted); }
 #update-notes { white-space: pre-line; }
 #update-install { min-height: var(--hit-target-desktop); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-1);
   font: inherit; background: var(--color-accent); color: var(--color-on-accent); }
+/* The author colours above override the UA button:disabled ones, so hover and disabled (update.js disables Install while
+   update.install runs) are styled explicitly; hover never applies to a disabled button. */
+#update-install:hover:not(:disabled) { background: var(--color-accent-hover); }
+#update-install:disabled { background: var(--color-raised); color: var(--color-muted); }

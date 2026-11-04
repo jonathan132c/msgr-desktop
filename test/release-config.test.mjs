@@ -70,6 +70,10 @@ test('invalid configurations are refused by the build step and are unconfigured 
     ['feed with credentials', JSON.stringify({ ...fixtureConfig, feedUrl: 'https://user:pass@updates.msgr.invalid/feed.json' })],
     ['non-canonical feed', JSON.stringify({ ...fixtureConfig, feedUrl: 'HTTPS://updates.msgr.invalid/feed.json' })],
     ['private key as trust root', JSON.stringify({ ...fixtureConfig, trustRoot: privatePem })],
+    // MSGR-11.55-DESKTOP: the stored trust root is the input string, so it must be exactly one public-key PEM block.
+    ['public key with an appended private key', JSON.stringify({ ...fixtureConfig, trustRoot: trusted.trustRoot + privatePem })],
+    ['public key with trailing text', JSON.stringify({ ...fixtureConfig, trustRoot: `${trusted.trustRoot}not part of the key\n` })],
+    ['two public keys', JSON.stringify({ ...fixtureConfig, trustRoot: trusted.trustRoot + stranger.trustRoot })],
     ['not a key', JSON.stringify({ ...fixtureConfig, trustRoot: '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n' })],
     ['null trust root', JSON.stringify({ ...fixtureConfig, trustRoot: null })], ['oversize', ' '.repeat(16385)],
   ];

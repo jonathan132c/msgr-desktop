@@ -43,10 +43,30 @@ export function encodeEnvelope(manifestBytes: Uint8Array, signature: Uint8Array)
   return Buffer.from(JSON.stringify({ manifest: Buffer.from(manifestBytes).toString('base64'),
     signature: Buffer.from(signature).toString('base64') }));
 }
-/** True only when the artifact bytes have exactly the signed size and SHA-256. */
+/** True only when the artifact bytes have exactly the signed size and SHA-256 (one synchronous hash: small inputs only;
+ * the updater uses verifyArtifactInSlices, so a large artifact never blocks the main process in one call). */
 export function verifyArtifact(bytes: Uint8Array, manifest: UpdateManifest): boolean {
   return bytes.length === manifest.artifact.size
     && createHash('sha256').update(bytes).digest('hex') === manifest.artifact.sha256;
+}
+/** The SHA-256 slice the main process hashes per event-loop turn (MSGR-11.55-DESKTOP). */
+export const artifactHashSliceBytes = 4 * 1024 * 1024;
+const nextTurn = (): Promise<void> => new Promise((resolve) => { setImmediate(resolve); });
+/** SHA-256 hex of `bytes`, hashed incrementally in `sliceBytes` views (no copy) with an event-loop turn between slices,
+ * so hashing an up-to-maxArtifactBytes artifact never holds the main process in one synchronous call. */
+export async function artifactDigest(bytes: Uint8Array, sliceBytes = artifactHashSliceBytes): Promise<string> {
+  if (!Number.isSafeInteger(sliceBytes) || sliceBytes < 1) throw new RangeError('slice size');
+  const hash = createHash('sha256');
+  for (let at = 0; at < bytes.length; at += sliceBytes) {
+    if (at > 0) await nextTurn();
+    hash.update(bytes.subarray(at, at + sliceBytes));
+  }
+  return hash.digest('hex');
+}
+/** verifyArtifact's verdict, with the digest computed by artifactDigest (the size is checked first, so a wrong-size
+ * artifact is never hashed). */
+export async function verifyArtifactInSlices(bytes: Uint8Array, manifest: UpdateManifest, sliceBytes = artifactHashSliceBytes): Promise<boolean> {
+  return bytes.length === manifest.artifact.size && (await artifactDigest(bytes, sliceBytes)) === manifest.artifact.sha256;
 }
 
 function exactKeys(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
@@ -59,14 +79,19 @@ function canonicalBase64(value: unknown): Buffer | null {
   const bytes = Buffer.from(value, 'base64');
   return bytes.toString('base64') === value ? bytes : null;
 }
+// Exactly ONE public-key PEM block, optionally surrounded by whitespace. The release configuration stores the trust root
+// string as given, so anything after the block (an appended private key, a second key, text) must make it invalid; the
+// body excludes '-', so no second BEGIN/END line can hide inside it.
+const singlePublicPem = /^\s*-----BEGIN PUBLIC KEY-----[^-]+-----END PUBLIC KEY-----\s*$/;
 function trustKey(trustRoot: unknown): KeyObject | null {
-  if (typeof trustRoot !== 'string' || !trustRoot.trimStart().startsWith('-----BEGIN PUBLIC KEY-----')) return null;
+  if (typeof trustRoot !== 'string' || !singlePublicPem.test(trustRoot)) return null;
   try {
     const key = createPublicKey({ key: trustRoot, format: 'pem' });
     return key.type === 'public' && key.asymmetricKeyType === 'ed25519' ? key : null;
   } catch { return null; }
 }
-/** True only for a trust root verifyEnvelope() accepts: an Ed25519 public key as SPKI PEM (never a private key). */
+/** True only for a trust root verifyEnvelope() accepts: exactly one Ed25519 public key as SPKI PEM (never a private
+ * key, never with any content before or after the block beyond whitespace). */
 export function isTrustRoot(value: unknown): value is string { return trustKey(value) !== null; }
 function parseJson(bytes: Uint8Array): unknown {
   try { return JSON.parse(utf8.decode(bytes)); } catch { return undefined; }

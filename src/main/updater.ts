@@ -1,4 +1,4 @@
-import { compareVersions, maxEnvelopeBytes, parseVersion, verifyArtifact, verifyEnvelope } from './update-manifest.js';
+import { compareVersions, maxEnvelopeBytes, parseVersion, verifyArtifactInSlices, verifyEnvelope } from './update-manifest.js';
 
 /**
  * The automatic updater (MSGR-16.17-DESKTOP): a main-process state machine over injected ports (network, staging,
@@ -54,7 +54,9 @@ export function createUpdater(ports: UpdaterPorts): Updater {
     if (!feed) return current;
     // A re-check while a verified offer is staged keeps it ready (visible, installable): the same version is never
     // downloaded again, and a failed feed/artifact fetch or verification keeps the staged offer instead of discarding
-    // it. Only a newer, verified, staged artifact replaces it; rollback / current still discard as on a first check.
+    // it. So does a replayed older (rollback) or equal-to-installed (current) manifest: it is refused like any other
+    // re-check failure and never discards the newer verified offer. Only a newer, verified, staged artifact replaces
+    // it. Without a staged offer (a first check), rollback fails and current reports current, as before.
     const prior = current.state === 'ready' ? offer : null;
     const refuse = (reason: UpdateReason): Promise<UpdateSnapshot> => (prior ? Promise.resolve(current) : fail(reason));
     if (!prior) current = snap('checking');
@@ -64,7 +66,8 @@ export function createUpdater(ports: UpdaterPorts): Updater {
     if (!verdict.ok || verdict.manifest.platform !== ports.platform) return refuse('verification');
     const { manifest } = verdict;
     const order = compareVersions(manifest.version, ports.currentVersion);
-    if (order === null || order < 0) return fail('rollback');
+    if (order === null || order < 0) return refuse('rollback');
+    if (prior && order === 0) return current;
     if (order === 0) { offer = null; await ports.stage.discard().catch(() => {}); return (current = snap('current')); }
     if (prior && manifest.version === prior.version) return current;
     const artifactUrl = new URL(manifest.artifact.file, feed);
@@ -73,7 +76,10 @@ export function createUpdater(ports: UpdaterPorts): Updater {
     let artifact: Uint8Array;
     try { artifact = await ports.fetch(artifactUrl.href, manifest.artifact.size); } catch { return refuse('download'); }
     if (artifact.length !== manifest.artifact.size) return refuse('download');
-    if (!verifyArtifact(artifact, manifest)) return refuse('verification');
+    // Hashed in slices with an event-loop turn between them (never one synchronous call over the whole artifact). The
+    // artifact itself stays buffered in memory until verified (bounded by the signed size): only verified bytes are
+    // ever written to the staging directory, so an unverified installer never lands on disk (MSGR-11.55-DESKTOP).
+    if (!(await verifyArtifactInSlices(artifact, manifest))) return refuse('verification');
     let path: string;
     try { path = await ports.stage.write(manifest.artifact.file, artifact); } catch { return fail('download'); }
     offer = { version: manifest.version, notes: manifest.notes, path };

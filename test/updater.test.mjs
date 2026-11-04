@@ -146,6 +146,23 @@ test('a failed re-check (feed download or verification) preserves the verified, 
     assert.equal((await updater.install()).state, 'installing'); assert.deepEqual(installs, [`/staged/${byName.trusted.artifactFile}`]);
   }
 });
+// MSGR-11.55-DESKTOP: a replayed older (rollback) or equal (current) signed manifest on a RE-check is refused like any
+// other re-check failure: the verified, staged newer offer stays ready and installable, and staging is never discarded.
+// The first-check rollback/current behavior is pinned above (retained rollback case, "current and downloads nothing").
+for (const [label, installed] of [['an older (rollback) manifest', currentVersion], ['a manifest equal to the installed version', '0.9.0']]) {
+  test(`a re-check replaying ${label} keeps the verified, staged newer offer`, async () => {
+    const s = stage(); let calls = 0; const installs = []; const requests = [];
+    const first = fixtureFetch(byName.trusted, requests), replay = fixtureFetch(byName.rollback, requests);
+    const updater = createUpdater(ports(byName.trusted, { currentVersion: installed, stage: s.port, install: async (p) => { installs.push(p); },
+      fetch: async (u, l) => (++calls <= 2 ? first(u, l) : replay(u, l)) }));
+    const ready = await updater.check();
+    assert.equal(ready.state, 'ready'); assert.equal(ready.offeredVersion, byName.trusted.expected.offeredVersion);
+    assert.deepEqual(await updater.check(), ready); assert.deepEqual(updater.snapshot(), ready);
+    assert.deepEqual(requests, ['feed', 'artifact', 'feed'], 'the replayed manifest downloads nothing');
+    assert.equal(s.ops.includes('discard'), false, 'stage.discard is never called');
+    assert.equal((await updater.install()).state, 'installing'); assert.deepEqual(installs, [`/staged/${byName.trusted.artifactFile}`]);
+  });
+}
 test('the updater modules hold no key-bearing import and no logging', async () => {
   for (const file of ['updater.js', 'update-ports.js', 'update-boundary.js', 'release-config.js']) {
     const source = await readFile(new URL(`../dist/main/${file}`, import.meta.url), 'utf8');
