@@ -1,0 +1,79 @@
+/* Onboarding theme (MSGR-12.13-DESKTOP): the ONE place every visual value of the onboarding steps lives, laid out as the
+   board's OnboardUsername / OnboardProfile / OnboardContacts artboards (design/msgr/Onboard*.dc.html: 4 px progress ticks,
+   the mono uppercase step kicker, the 34 px display title, the 56 px / 16 px-radius mono username field with the accent
+   border once available and the warn border once invalid, the 52 px / 18 px-radius accent action). Colors, fonts, radii,
+   spacing and control sizes are var()s from tokens.css (MSGR-12.3-DESKTOP); the reference values the token export does not
+   carry are named once below so they can be swapped for tokens later. Named gap: those artboards are phone frames (390 px)
+   and design/exports has no desktop onboarding artboard, so the steps are the same column centred in the window at the
+   phone frame's width; nothing else is invented. Fonts fall back to system-ui: the renderer CSP forbids remote fonts. */
+:root {
+  --ob-column: 390px;                    /* reference frame width */
+  --ob-pad: 56px 20px 28px;              /* reference frame padding */
+  --ob-gap: 18px;                        /* reference frame gap */
+  --ob-intro-gap: 10px;
+  --ob-field-gap: 6px;
+  --ob-tick: 4px;                        /* reference progress tick height (radius 2 px) */
+  --ob-tick-radius: 2px;
+  --ob-tick-gap: 6px;
+  --ob-kicker-size: 12px;                /* reference mono step kicker */
+  --ob-kicker-tracking: 1px;
+  --ob-title-size: 34px;                 /* reference title */
+  --ob-title-line: 1.05;
+  --ob-title-tracking: -0.6px;
+  --ob-lede-line: 1.45;
+  --ob-label-size: 13px;                 /* reference field label */
+  --ob-label-tracking: 0.6px;
+  --ob-field-height: 56px;               /* reference username field */
+  --ob-field-size: 18px;
+  --ob-help-size: 13px;
+  --ob-note-size: 14px;
+  --ob-note-term: 76px;                  /* reference note term column */
+  --ob-action-height: 52px;              /* reference primary action */
+  --ob-action-size: 16px;
+  --ob-line: 1px;
+  --ob-body-size: 15px;                  /* reference frame type size */
+}
+body[data-view="onboarding"] main.link-page { display: none; }
+body[data-view="onboarding"] { place-items: start center; }
+.onboarding[hidden], .onboarding [hidden] { display: none !important; }
+.onboarding { width: 100%; max-width: var(--ob-column); box-sizing: border-box; padding: var(--ob-pad); color: var(--color-text);
+  font-family: var(--font-body); font-size: var(--ob-help-size); }
+.onboarding-step { display: flex; flex-direction: column; gap: var(--ob-gap); font-size: var(--ob-body-size); }
+.onboarding-bar { display: flex; align-items: center; gap: var(--space-3); min-height: var(--size-control); }
+.onboarding-progress { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ob-tick-gap); }
+.onboarding-tick { height: var(--ob-tick); border-radius: var(--ob-tick-radius); background: var(--color-line); }
+.onboarding-tick[data-on="true"] { background: var(--color-accent); }
+.onboarding-skip { min-height: var(--size-control); min-width: var(--size-control); padding: 0 var(--space-1); border: 0; background: none;
+  color: var(--color-muted); font: inherit; font-weight: 600; cursor: pointer; }
+.onboarding-skip:hover:not(:disabled) { color: var(--color-accent); }
+.onboarding-intro { display: flex; flex-direction: column; gap: var(--ob-intro-gap); }
+.onboarding-kicker { font-family: var(--font-mono); font-size: var(--ob-kicker-size); letter-spacing: var(--ob-kicker-tracking); text-transform: uppercase;
+  color: var(--color-accent); }
+.onboarding-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ob-title-size); line-height: var(--ob-title-line);
+  letter-spacing: var(--ob-title-tracking); outline: none; }
+.onboarding-lede { margin: 0; color: var(--color-muted); line-height: var(--ob-lede-line); text-wrap: pretty; }
+.onboarding-field-group { display: flex; flex-direction: column; gap: var(--ob-field-gap); }
+.onboarding-label { font-size: var(--ob-label-size); font-weight: 600; letter-spacing: var(--ob-label-tracking); text-transform: uppercase; color: var(--color-muted); }
+.onboarding-field { display: flex; align-items: center; height: var(--ob-field-height); padding: 0 var(--space-4); box-sizing: border-box; border-radius: var(--radius-3);
+  background: var(--color-surface); border: var(--ob-line) solid var(--color-line); font-family: var(--font-mono); font-size: var(--ob-field-size); }
+.onboarding-field[data-state="available"] { border-color: var(--color-accent); }
+.onboarding-field[data-state="invalid"], .onboarding-field[data-state="unavailable"] { border-color: var(--color-warn); }
+.onboarding-input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--color-text); font: inherit; }
+.onboarding-disc { color: var(--color-muted); }
+.onboarding-field[data-state="available"] .onboarding-disc { color: var(--color-accent); }
+.onboarding-help { margin: 0; font-size: var(--ob-help-size); color: var(--color-muted); line-height: 1.4; }
+.onboarding-help[data-warn] { color: var(--color-warn); }
+.onboarding-notes, .onboarding-card { display: flex; flex-direction: column; gap: var(--ob-intro-gap); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-3); font-size: var(--ob-note-size); line-height: 1.4; }
+.onboarding-notes { border: var(--ob-line) solid var(--color-line); }
+.onboarding-card { background: var(--color-surface); }
+.onboarding-note { margin: 0; display: flex; gap: var(--ob-intro-gap); color: var(--color-text); }
+.onboarding-note span { color: var(--color-muted); }
+.onboarding-note-term { width: var(--ob-note-term); flex-shrink: 0; font-weight: 600; }
+.onboarding-notes .onboarding-note-term { color: var(--color-accent); }
+.onboarding-card .onboarding-note { display: block; }
+.onboarding-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+.onboarding-primary { height: var(--ob-action-height); border: 0; border-radius: var(--radius-4); background: var(--color-accent); color: var(--color-on-accent);
+  font: inherit; font-weight: 600; font-size: var(--ob-action-size); cursor: pointer; }
+.onboarding-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
+.onboarding-primary:disabled { background: var(--color-raised); color: var(--color-muted); cursor: default; }

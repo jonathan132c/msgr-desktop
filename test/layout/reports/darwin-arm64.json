@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "5002b44ab407588452f4a03b0c6de0ae972f08654e546562959d903226092198",
-  "startedAt": "2026-11-05T03:32:02.140Z",
+  "sourceDigest": "489ff25bb1068cfafabd3b966f7a480949f91b631259c07479a10734e750a76b",
+  "startedAt": "2026-11-05T15:58:16.782Z",
   "result": "pass",
   "checks": [
     {
@@ -93,6 +93,472 @@
           "bottom": 0,
           "shown": false
         }
+      }
+    },
+    {
+      "name": "MSGR-12.13: linked with the onboarding route undecided, the link screen stays and onboarding is not rendered",
+      "pass": true,
+      "observed": {
+        "view": "link",
+        "onboarding": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "list": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "pinned": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "transcript": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        }
+      }
+    },
+    {
+      "name": "MSGR-12.13: the onboarding route shows only the username step: no rail, workspace or link screen",
+      "pass": true,
+      "observed": {
+        "onboarding": {
+          "x": 445,
+          "y": 0,
+          "w": 390,
+          "h": 621,
+          "right": 835,
+          "bottom": 621,
+          "shown": true
+        },
+        "username": {
+          "x": 465,
+          "y": 56,
+          "w": 350,
+          "h": 537,
+          "right": 815,
+          "bottom": 593,
+          "shown": true
+        },
+        "profile": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "contacts": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "link": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "list": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "pinned": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "transcript": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "ticks": [
+          {
+            "box": {
+              "x": 465,
+              "y": 76,
+              "w": 113,
+              "h": 4,
+              "right": 578,
+              "bottom": 80,
+              "shown": true
+            },
+            "bg": "rgb(200, 241, 105)"
+          },
+          {
+            "box": {
+              "x": 584,
+              "y": 76,
+              "w": 113,
+              "h": 4,
+              "right": 696,
+              "bottom": 80,
+              "shown": true
+            },
+            "bg": "rgb(42, 51, 56)"
+          },
+          {
+            "box": {
+              "x": 702,
+              "y": 76,
+              "w": 113,
+              "h": 4,
+              "right": 815,
+              "bottom": 80,
+              "shown": true
+            },
+            "bg": "rgb(42, 51, 56)"
+          }
+        ],
+        "accent": "#C8F169",
+        "field": {
+          "box": {
+            "x": 465,
+            "y": 292,
+            "w": 350,
+            "h": 56,
+            "right": 815,
+            "bottom": 348,
+            "shown": true
+          },
+          "radius": "16px"
+        },
+        "next": {
+          "box": {
+            "x": 465,
+            "y": 541,
+            "w": 350,
+            "h": 52,
+            "right": 815,
+            "bottom": 593,
+            "shown": true
+          },
+          "radius": "18px",
+          "disabled": true,
+          "text": "Continue"
+        },
+        "skips": 0
+      }
+    },
+    {
+      "name": "MSGR-12.13: the username step is the design's column: 4 px progress ticks, the 56 px / 16 px-radius field, a disabled 52 px / 18 px-radius Continue, no Skip",
+      "pass": true,
+      "observed": {
+        "onboarding": {
+          "x": 445,
+          "y": 0,
+          "w": 390,
+          "h": 621,
+          "right": 835,
+          "bottom": 621,
+          "shown": true
+        },
+        "username": {
+          "x": 465,
+          "y": 56,
+          "w": 350,
+          "h": 537,
+          "right": 815,
+          "bottom": 593,
+          "shown": true
+        },
+        "profile": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "contacts": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "link": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "list": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "details": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "conversation-header": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "pinned": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "transcript": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "ticks": [
+          {
+            "box": {
+              "x": 465,
+              "y": 76,
+              "w": 113,
+              "h": 4,
+              "right": 578,
+              "bottom": 80,
+              "shown": true
+            },
+            "bg": "rgb(200, 241, 105)"
+          },
+          {
+            "box": {
+              "x": 584,
+              "y": 76,
+              "w": 113,
+              "h": 4,
+              "right": 696,
+              "bottom": 80,
+              "shown": true
+            },
+            "bg": "rgb(42, 51, 56)"
+          },
+          {
+            "box": {
+              "x": 702,
+              "y": 76,
+              "w": 113,
+              "h": 4,
+              "right": 815,
+              "bottom": 80,
+              "shown": true
+            },
+            "bg": "rgb(42, 51, 56)"
+          }
+        ],
+        "accent": "#C8F169",
+        "field": {
+          "box": {
+            "x": 465,
+            "y": 292,
+            "w": 350,
+            "h": 56,
+            "right": 815,
+            "bottom": 348,
+            "shown": true
+          },
+          "radius": "16px"
+        },
+        "next": {
+          "box": {
+            "x": 465,
+            "y": 541,
+            "w": 350,
+            "h": 52,
+            "right": 815,
+            "bottom": 593,
+            "shown": true
+          },
+          "radius": "18px",
+          "disabled": true,
+          "text": "Continue"
+        },
+        "skips": 0
       }
     },
     {
@@ -2556,6 +3022,191 @@
         "bottom": 800,
         "shown": true
       }
+    },
+    "onboarding": {
+      "onboarding": {
+        "x": 445,
+        "y": 0,
+        "w": 390,
+        "h": 621,
+        "right": 835,
+        "bottom": 621,
+        "shown": true
+      },
+      "username": {
+        "x": 465,
+        "y": 56,
+        "w": 350,
+        "h": 537,
+        "right": 815,
+        "bottom": 593,
+        "shown": true
+      },
+      "profile": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "contacts": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "link": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "list": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "details": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "conversation-header": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "pinned": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "transcript": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "composer": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "ticks": [
+        {
+          "box": {
+            "x": 465,
+            "y": 76,
+            "w": 113,
+            "h": 4,
+            "right": 578,
+            "bottom": 80,
+            "shown": true
+          },
+          "bg": "rgb(200, 241, 105)"
+        },
+        {
+          "box": {
+            "x": 584,
+            "y": 76,
+            "w": 113,
+            "h": 4,
+            "right": 696,
+            "bottom": 80,
+            "shown": true
+          },
+          "bg": "rgb(42, 51, 56)"
+        },
+        {
+          "box": {
+            "x": 702,
+            "y": 76,
+            "w": 113,
+            "h": 4,
+            "right": 815,
+            "bottom": 80,
+            "shown": true
+          },
+          "bg": "rgb(42, 51, 56)"
+        }
+      ],
+      "accent": "#C8F169",
+      "field": {
+        "box": {
+          "x": 465,
+          "y": 292,
+          "w": 350,
+          "h": 56,
+          "right": 815,
+          "bottom": 348,
+          "shown": true
+        },
+        "radius": "16px"
+      },
+      "next": {
+        "box": {
+          "x": 465,
+          "y": 541,
+          "w": 350,
+          "h": 52,
+          "right": 815,
+          "bottom": 593,
+          "shown": true
+        },
+        "radius": "18px",
+        "disabled": true,
+        "text": "Continue"
+      },
+      "skips": 0
     },
     "rows": {
       "list": {

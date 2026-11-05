@@ -109,6 +109,14 @@ for (const { name, report } of reports) {
     const back = report.measurements.anchor.handBack;
     assert.equal(back.after.anchor.ref, back.before.anchor.ref); assert.ok(Math.abs(back.after.top - back.before.top) <= tolerance.anchor);
   });
+  // MSGR-12.13-DESKTOP AC1, re-derived from the MEASURED boxes: in the onboarding view only the username step renders.
+  test(`${name}: onboarding: only the username step renders (no rail, list, conversation or link screen), as the design's column`, () => {
+    const m = report.measurements.onboarding;
+    assert.ok(m.onboarding.shown && m.username.shown && !m.profile.shown && !m.contacts.shown, JSON.stringify(m));
+    assert.ok(!m.link.shown && !m.rail.shown && !m.list.shown && !m.conversation.shown);
+    assert.deepEqual(m.ticks.map((t) => t.box.h), [4, 4, 4]);
+    assert.equal(m.field.box.h, 56); assert.equal(m.next.box.h, 52); assert.equal(m.next.disabled, true); assert.equal(m.skips, 0);
+  });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));
     for (const file of report.screenshots) {

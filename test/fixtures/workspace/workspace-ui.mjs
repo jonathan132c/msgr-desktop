@@ -2,16 +2,21 @@
 // context over a minimal DOM shaped like src/renderer/index.html: the rail, the workspace regions and slots, and the link
 // page's linked-state regions in their real order. It models only what ui.js touches (getElementById, dataset,
 // attributes, hidden, textContent, className, appendChild/insertBefore/nextSibling, closest('[role="option"]'), focus,
-// bubbling click, createComment, matchMedia with `change` listeners and a MutationObserver over `hidden`). ui.js is synchronous, so every effect
+// bubbling click, createComment, matchMedia with `change` listeners and a MutationObserver over `hidden` and data-*). ui.js is synchronous, so every effect
 // is observable as soon as the triggering call returns; nothing waits on time.
+// MSGR-12.13-DESKTOP: `onboarding: true` adds the #onboarding section (hidden, as in index.html) beside the workspace; its
+// data-state (onboarding.js writes it) is observed like `hidden`, so a test can drive ui.js's onboarding routing alone.
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-export async function loadWorkspaceUi({ wide = true, stacked = false, osLight = false } = {}) {
+export async function loadWorkspaceUi({ wide = true, stacked = false, osLight = false, onboarding = false } = {}) {
   const source = await readFile(new URL('../../../src/renderer/ui.js', import.meta.url), 'utf8');
   const byId = new Map(); const observers = []; let focused = null;
+  const notify = (node, attributeName) => { for (const o of observers) if (o.target === node && o.filter.includes(attributeName)) o.fn([{ attributeName }]); };
   const element = (tag, id = null, attrs = {}) => {
-    const node = { tagName: tag, id, dataset: {}, attrs: { ...attrs }, textContent: '', className: '', children: [], parentNode: null,
+    const dataset = new Proxy({}, { set: (t, k, v) => { const changed = t[k] !== String(v); t[k] = String(v);
+      if (changed && typeof k === 'string') notify(node, `data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`); return true; } });
+    const node = { tagName: tag, id, dataset, attrs: { ...attrs }, textContent: '', className: '', children: [], parentNode: null,
       listeners: {}, _hidden: false,
       get hidden() { return this._hidden; },
       set hidden(value) { const changed = this._hidden !== Boolean(value); this._hidden = Boolean(value);
@@ -19,7 +24,8 @@ export async function loadWorkspaceUi({ wide = true, stacked = false, osLight = 
       setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; },
       addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
       appendChild(child) { detach(child); child.parentNode = this; this.children.push(child); return child; },
-      insertBefore(child, ref) { detach(child); const at = ref === null ? this.children.length : this.children.indexOf(ref);
+      // As the DOM does, inserting a node before itself keeps it in place (its next sibling becomes the reference).
+      insertBefore(child, ref) { if (ref === child) ref = child.nextSibling; detach(child); const at = ref === null ? this.children.length : this.children.indexOf(ref);
         this.children.splice(at < 0 ? this.children.length : at, 0, child); child.parentNode = this; return child; },
       get nextSibling() { const s = this.parentNode?.children; return s ? s[s.indexOf(this) + 1] ?? null : null; },
       closest(selector) { if (selector !== '[role="option"]') throw new Error(`unsupported selector ${selector}`);
@@ -47,7 +53,9 @@ export async function loadWorkspaceUi({ wide = true, stacked = false, osLight = 
   // The link page's real order: banner, the link layout, Messages, Conversations, Updates, footer.
   const page = tree(element('main'), ...ids('idle-banner', 'link-layout', 'delivery', 'sync', 'update', 'idle-footer'));
   for (const id of ['idle-banner', 'delivery', 'sync', 'idle-footer']) byId.get(id)._hidden = true;
-  tree(body, tree(element('div'), rail, workspace, page));
+  const app = tree(element('div'), rail, workspace);
+  if (onboarding) { const section = element('section', 'onboarding'); section._hidden = true; app.appendChild(section); }
+  tree(body, tree(app, page));
 
   // Controlled media queries: setMedia() changes one and fires its `change` listeners synchronously, as a window resize
   // across the breakpoint does.

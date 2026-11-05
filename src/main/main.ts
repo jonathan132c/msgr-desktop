@@ -32,6 +32,9 @@ import { bindScreenLock, bindWindow, createMediaProtection } from './media-prote
 import { nativeBoundary } from './native-boundary.js';
 import { createMessages, type Messages } from './messages.js';
 import { messagesBoundary } from './messages-boundary.js';
+import { createOnboarding } from './onboarding.js';
+import { onboardingBoundary } from './onboarding-boundary.js';
+import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';
 import { createTyping, typingIndicatorsOn } from './typing.js';
 import { typingBoundary } from './typing-boundary.js';
 import { createMailbox } from './outbox.js';
@@ -265,6 +268,13 @@ const safety = createSafetyNumbers({ ready: () => { const ctx = link.context(); 
   peers: messagePeers, members: () => chats.members(), emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
   fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
   release: () => messages.resume(), now: Date.now });
+// Onboarding (MSGR-12.13-DESKTOP): a linked account whose synced settings carry no username claims one here (the server picks
+// the discriminator: msgr-server's PUT /v1/accounts/username/reserve + confirm over this device's auth), then may skip profile
+// setup and find contacts. Desktop never registers an account and reads no address book. Completion is one sealed
+// inbox/onboarding record of the same store, so it goes with the one wipe; an unconfigured build checks nothing (offline).
+const usernames = server.state === 'configured' ? httpsUsernames(observingCompat(httpsAuthed(server.origin, 20000, usernameResponseLimit, compatHeaders),
+  (advice) => delivery.incompatible(advice)), () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; }) : null;
+const onboarding = createOnboarding({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', usernames: () => usernames, now: Date.now });
 const quoteAuthors = createQuoteAuthors({ own: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; },
   store: () => openStore, members: () => chats.members() });
 function composeUnlink(): UnlinkService {
@@ -355,6 +365,7 @@ void app.whenReady().then(async () => {
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
+    ...onboardingBoundary(() => onboarding),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()) }));
 

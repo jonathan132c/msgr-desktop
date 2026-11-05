@@ -33,7 +33,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-14.11-DESKTOP: the image viewer script and its (closed) dialog markup the entrypoint now loads.
   'src/renderer/viewer.js', 'src/renderer/quote.js',
   // MSGR-15.2-DESKTOP: the safety-number script and its (hidden until a direct chat opens) details section.
-  'src/renderer/safety.js']);
+  'src/renderer/safety.js',
+  // MSGR-12.13-DESKTOP: the onboarding script and theme, and its section the entrypoint shows in the onboarding view.
+  'src/renderer/onboarding.js', 'src/renderer/onboarding.css']);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
 
@@ -80,6 +82,9 @@ export const railLabels =Object.freeze(['Chats', 'Calls', 'Stories', 'Switch to 
 export const requiredChecks = Object.freeze([
   'canary: production entrypoint loaded in the production-sandboxed window',
   'before linking, the rail and the workspace are not rendered (link screen only)',
+  'MSGR-12.13: linked with the onboarding route undecided, the link screen stays and onboarding is not rendered',
+  'MSGR-12.13: the onboarding route shows only the username step: no rail, workspace or link screen',
+  'MSGR-12.13: the username step is the design\'s column: 4 px progress ticks, the 56 px / 16 px-radius field, a disabled 52 px / 18 px-radius Continue, no Skip',
   'the Conversations region showing (linked) opens the workspace view',
   '1280: the rail is 72 px',
   '1280: the chat list is about 320 px',

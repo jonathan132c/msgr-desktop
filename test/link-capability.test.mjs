@@ -115,7 +115,9 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   assert.match(linkScreen, /id="link-new-code"/, 'the sliced region is the link screen');
   assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]),
-    ['picker-filter', 'search-field', 'chat-search-field', 'diagnostics-opt-in', 'folders-rename-name', 'folders-new-name']);
+    ['picker-filter', 'search-field', 'chat-search-field', 'onboarding-name', 'diagnostics-opt-in', 'folders-rename-name', 'folders-new-name']);
+  // MSGR-12.13-DESKTOP: the onboarding username field, in a section hidden until a LINKED account without a username is routed to it.
+  assert.match(html, /<section id="onboarding" class="onboarding" aria-label="Set up your account" hidden>/);
   assert.match(html, /<section id="folders" class="devices" aria-labelledby="folders-title" hidden>/, 'the folder fields start hidden (shown once linked)');
   for (const id of ['picker-filter', 'search-field', 'chat-search-field']) {
     assert.ok(html.indexOf(`id="${id}"`) < html.indexOf('<main class="link-page">'), `${id} is in the workspace, not the link page`);

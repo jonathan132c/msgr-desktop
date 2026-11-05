@@ -43,6 +43,8 @@ import { fakeTimer, fixtureFetch } from '../fixtures/update/run-case.mjs';
 import { filesUnder, scanForSecrets, snapshotTree } from '../fixtures/fake-secret-store.mjs';
 import { launchDigest, redact, reportName, reportsDir, ticket } from './evidence.mjs';
 import { mediaProbe } from './media.mjs';
+// MSGR-12.13-DESKTOP: launch routing and the onboarding steps driven in this production window (and a relaunched process).
+import { onboardingProbe } from './onboarding.mjs';
 
 // The production window and device store open inside app.whenReady(), which settles after this module body runs.
 const created = new Promise((resolve) => app.once('browser-window-created', (_event, win) => resolve(win)));
@@ -394,13 +396,14 @@ async function linkProbe() {
   // lives in the workspace (not rendered before linking) and is never sent anywhere, and the MSGR-13.3-DESKTOP on-device
   // search fields, also workspace-only, answered in the main process over the encrypted store, and the MSGR-13.4-DESKTOP
   // Settings > Chat folders name fields, in a section that stays hidden while this computer is not linked, and the
-  // MSGR-14.1-DESKTOP composer, workspace-only (a chat must be open).
+  // MSGR-14.1-DESKTOP composer, workspace-only (a chat must be open), and the MSGR-12.13-DESKTOP onboarding username field, in
+  // the #onboarding section that stays hidden unless a LINKED account without a username is routed to it.
   const inputs = JSON.parse(await run(`JSON.stringify({ link: document.querySelector('.link-layout')?.querySelectorAll('input, textarea, select, [contenteditable], form').length ?? -1,
     page: [...document.querySelectorAll('input, textarea, select, [contenteditable], form')].map((e) => e.id + ':' + (e.type ?? e.tagName)),
-    foldersHidden: document.getElementById('folders')?.hidden === true })`, 'input scan'));
+    foldersHidden: document.getElementById('folders')?.hidden === true, onboardingHidden: document.getElementById('onboarding')?.hidden === true })`, 'input scan'));
   check('link screen has no text input of any kind',
-    inputs.link === 0 && inputs.foldersHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text', 'search-field:search', 'chat-search-field:search',
-      'composer-field:textarea', 'diagnostics-opt-in:checkbox', 'folders-rename-name:text', 'folders-new-name:text']), inputs);
+    inputs.link === 0 && inputs.foldersHidden && inputs.onboardingHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text', 'search-field:search', 'chat-search-field:search',
+      'composer-field:textarea', 'onboarding-name:text', 'diagnostics-opt-in:checkbox', 'folders-rename-name:text', 'folders-new-name:text']), inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();
@@ -595,7 +598,8 @@ async function idleProbe() {
 }
 
 async function main() {
-  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); await unlinkProbe(); await idleProbe(); await mediaProbe({ check, within }); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
+  try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); await unlinkProbe(); await idleProbe();
+    await onboardingProbe({ check, within, wc: BrowserWindow.getAllWindows()[0].webContents }); await mediaProbe({ check, within }); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
   await rm(userData, { recursive: true, force: true }).catch(() => undefined);
   const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
   report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';

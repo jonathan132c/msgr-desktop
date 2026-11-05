@@ -12,6 +12,10 @@
 //                          is a column, re-applied on every resize across 900 px, so it never starts out covering the
 //                          conversation).
 //   html[data-theme]       the rail theme toggle ("light" | "dark"), defaulting to the OS mode; not persisted.
+// MSGR-12.13-DESKTOP: where #onboarding exists, the linked signal alone no longer opens the workspace. Its data-state
+// (onboarding.js writes it from onboarding.status) decides: "onboarding" -> body[data-view] "onboarding" (only #onboarding
+// shows; the rail cannot leave it), "done" -> the workspace, anything else (undecided: the phone's state has not applied yet)
+// -> the link screen stays. #onboarding is hidden in every other view, so a linked account with a username never sees it.
 // The linked-state regions (idle banner, Conversations, Messages, linked footer) are moved into the chat list while the
 // workspace shows and put back exactly where they were otherwise, so their scripts keep working unchanged. Selecting a
 // [role="option"] row in #chat-rows renders the conversation header from that row's data-* attributes; text is written
@@ -77,9 +81,11 @@
   const placed = [['idle-banner', 'ws-banner-slot'], ['sync', 'ws-sync-slot'], ['delivery', 'ws-delivery-slot'], ['idle-footer', 'ws-footer-slot']]
     .map(([id, slot]) => ({ node: by(id), slot: by(slot) })).filter((p) => p.node !== null && p.slot !== null)
     .map((p) => { const mark = document.createComment(p.node.id); p.node.parentNode.insertBefore(mark, p.node); return { ...p, mark }; });
+  const onboarding = by('onboarding');
   const setView = (view) => {
     if (body.dataset.view === view) return;
     body.dataset.view = view;
+    if (onboarding !== null) onboarding.hidden = view !== 'onboarding';
     for (const p of placed) {
       if (view === 'workspace') p.slot.appendChild(p.node); else p.mark.parentNode.insertBefore(p.node, p.mark.nextSibling);
     }
@@ -87,9 +93,17 @@
     settings.setAttribute('aria-current', view === 'settings' ? 'page' : 'false');
   };
   const linked = () => sync !== null && !sync.hidden;
-  const follow = () => { if (linked() && body.dataset.view === 'link') setView('workspace'); };
-  chats.addEventListener('click', () => { if (linked()) setView('workspace'); });
-  settings.addEventListener('click', () => { if (linked()) setView('settings'); });
+  // MSGR-12.13-DESKTOP: the onboarding route; without #onboarding (no onboarding script on the page) it is always done.
+  const route = () => (onboarding === null ? 'done' : onboarding.dataset.state);
+  const routed = () => body.dataset.view !== 'onboarding' && route() === 'done';
+  const follow = () => {
+    const view = body.dataset.view, state = route();
+    if (view === 'onboarding') { if (state === 'done') setView('workspace'); return; }
+    if (view === 'link' && linked() && (state === 'onboarding' || state === 'done')) setView(state === 'onboarding' ? 'onboarding' : 'workspace');
+  };
+  chats.addEventListener('click', () => { if (linked() && routed()) setView('workspace'); });
+  settings.addEventListener('click', () => { if (linked() && routed()) setView('settings'); });
   if (sync !== null) new MutationObserver(follow).observe(sync, { attributes: true, attributeFilter: ['hidden'] });
+  if (onboarding !== null) new MutationObserver(follow).observe(onboarding, { attributes: true, attributeFilter: ['data-state'] });
   follow();
 })();

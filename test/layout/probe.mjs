@@ -59,8 +59,33 @@ async function probe(win) {
   const before = { view: await run('document.body.dataset.view', 'view'), ...(await regions('regions before linking')) };
   check('before linking, the rail and the workspace are not rendered (link screen only)', before.view === 'link' && !before.rail.shown && !before.list.shown && !before.conversation.shown, before);
 
-  // The linked signal: sync.js shows the Conversations region once linked. Then the controlled sample content.
-  await run("document.getElementById('sync').hidden = false; true", 'linked signal');
+  // MSGR-12.13-DESKTOP: the onboarding route (onboarding.js writes #onboarding[data-state] from onboarding.status; this
+  // window has no bridge, so the probe writes the route as controlled state, the same way it writes the linked signal).
+  await run("document.getElementById('onboarding').dataset.state = 'undecided'; document.getElementById('sync').hidden = false; true", 'linked, route undecided');
+  await run('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))', 'two frames');
+  const undecidedView = { view: await run('document.body.dataset.view', 'view'), onboarding: await run("window.__layout.box(document.getElementById('onboarding'))", 'onboarding box'),
+    ...(await regions('regions while undecided')) };
+  check('MSGR-12.13: linked with the onboarding route undecided, the link screen stays and onboarding is not rendered',
+    undecidedView.view === 'link' && !undecidedView.onboarding.shown && !undecidedView.rail.shown && !undecidedView.list.shown, undecidedView);
+  await run("document.getElementById('onboarding').dataset.state = 'onboarding'; true", 'route onboarding');
+  await until("document.body.dataset.view === 'onboarding'", 'onboarding view');
+  const onboardingView = await run(`(() => { const L = window.__layout, b = (id) => L.box(document.getElementById(id)), q = (s) => document.querySelector(s);
+    const cs = (el) => getComputedStyle(el), field = q('#onboarding-field'), next = q('#onboarding-next');
+    const ticks = [...document.querySelectorAll('#onboarding-username .onboarding-tick')].map((t) => ({ box: L.box(t), bg: cs(t).backgroundColor }));
+    return { onboarding: b('onboarding'), username: b('onboarding-username'), profile: b('onboarding-profile'), contacts: b('onboarding-contacts'),
+      link: L.box(q('main.link-page')), ...L.regions(), ticks, accent: cs(document.documentElement).getPropertyValue('--color-accent').trim(),
+      field: { box: L.box(field), radius: cs(field).borderTopLeftRadius }, next: { box: L.box(next), radius: cs(next).borderTopLeftRadius, disabled: next.disabled, text: next.textContent },
+      skips: [...q('#onboarding-username').querySelectorAll('button')].filter((x) => x.textContent.trim() === 'Skip').length }; })()`, 'onboarding measurements');
+  report.measurements.onboarding = onboardingView;
+  check('MSGR-12.13: the onboarding route shows only the username step: no rail, workspace or link screen',
+    onboardingView.onboarding.shown && onboardingView.username.shown && !onboardingView.profile.shown && !onboardingView.contacts.shown
+      && !onboardingView.link.shown && !onboardingView.rail.shown && !onboardingView.list.shown && !onboardingView.conversation.shown, onboardingView);
+  check('MSGR-12.13: the username step is the design\'s column: 4 px progress ticks, the 56 px / 16 px-radius field, a disabled 52 px / 18 px-radius Continue, no Skip',
+    onboardingView.ticks.length === 3 && onboardingView.ticks.every((t) => t.box.h === 4) && onboardingView.field.box.h === 56 && onboardingView.field.radius === '16px'
+      && onboardingView.next.box.h === 52 && onboardingView.next.radius === '18px' && onboardingView.next.disabled === true && onboardingView.skips === 0
+      && onboardingView.username.w <= 390, onboardingView);
+  // The linked signal: sync.js shows the Conversations region once linked; with the route done the workspace opens. Then the controlled sample content.
+  await run("document.getElementById('onboarding').dataset.state = 'done'; document.getElementById('sync').hidden = false; true", 'linked signal');
   await until("document.body.dataset.view === 'workspace'", 'workspace view');
   check('the Conversations region showing (linked) opens the workspace view', true, 'workspace');
   await run(`(() => { const rows = ${JSON.stringify(fixtureRows)}, t = ${JSON.stringify(fixtureTranscript)}, d = ${JSON.stringify(fixtureDetails)};

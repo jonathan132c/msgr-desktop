@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { createChatLayout, defaultLayout, layoutFormat, layoutNamespace, layoutRecordId } from '../dist/main/chat-layout.js';
 import { chatRef } from '../dist/main/chats.js';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
+import { createOnboarding, onboardingFormat, onboardingNamespace, onboardingRecordId } from '../dist/main/onboarding.js';
 import { dayMs, expireAfterDays, idleUseFormat, idleUseNamespace, idleUseRecordId } from '../dist/main/idle-expiry.js';
 import { linkNative } from '../dist/main/link-native.js';
 import { readLinkedDevice } from '../dist/main/identity-adapter.js';
@@ -150,6 +151,26 @@ test('MSGR-13.8 AC3: the multi-chat layout record goes with the one wipe: no col
     assert.equal(h.store().get(layoutNamespace, layoutRecordId), undefined, 'the record went with the store');
     const after = createChatLayout({ store: () => h.store(), linked: () => true, rows: () => refs });
     assert.deepEqual(after.restore(), defaultLayout);
+  } finally { await h.cleanup(); }
+});
+test('MSGR-12.13: the onboarding record goes with the one wipe: a relinked account without a username onboards again', async () => {
+  const h = await unlinkHarness({ deleteStatus: 204 });
+  try {
+    const client = { reserve: async (nickname) => ({ kind: 'reserved', username: `${nickname}.42`, token: 'token-1' }), confirm: async () => 'confirmed' };
+    const before = createOnboarding({ store: () => h.store(), linked: () => true, usernames: () => client, now: () => 1 });
+    // A claimed username (the record as claim() writes it; this harness applies no initial state, so the claim's own gate
+    // cannot run here: onboarding.test.mjs drives it), then finished through the production writer.
+    await h.store().put(onboardingNamespace, onboardingRecordId, { format: onboardingFormat, username: 'rowan.42', claimedAt: 1, completedAt: null });
+    assert.equal(await before.complete(), true, 'finished through the production writer');
+    assert.deepEqual(before.status(), { state: 'done', step: '' });
+    h.service.start();
+    await h.sockets.next(0, 'watcher socket opened');
+    assert.equal(await h.service.confirmUnlink(), 'unlinked');
+    await assertWipedAndRelinked(h);
+    assert.deepEqual(await scanForSecrets(h.s.dir, ['rowan.42', onboardingFormat]), [], 'no onboarding byte of the old account remains on disk');
+    assert.equal(h.store().get(onboardingNamespace, onboardingRecordId), undefined, 'the record went with the store');
+    const after = createOnboarding({ store: () => h.store(), linked: () => true, usernames: () => client, now: () => 2 });
+    assert.notDeepEqual(after.status(), { state: 'done', step: '' }, 'nothing of the old account finishes the new one\'s onboarding');
   } finally { await h.cleanup(); }
 });
 test('AC2: an app stopped DURING the confirmed DELETE finishes the wipe at the next start, before history can be revealed', async () => {
