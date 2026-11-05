@@ -306,6 +306,7 @@ test('AC1 the received hook is wired in the production composition root (main.ts
   assert.match(main, /answered: \(entry, answer\) => \{ initialSync\.answered\(entry, answer\); accountSync\.answered\(entry, answer\); messages\.answered\(entry, answer\); \}/, 'answers reach all three');
   assert.match(main, /exclusive: \(work\) => initialSync\.exclusive\(work\)/, 'session use is serialized');
   // MSGR-14.3-DESKTOP: the same reconnect clears every shown typing indicator.
-  assert.match(main, /connected: \(\) => \{ void accountSync\.resume\(\); void messages\.resume\(\); typing\.reset\(\); \}/, 'every authenticated (re)connect resumes retained changes');
+  // MSGR-12.8-DESKTOP: and resumes an accepted, unfinished history import (only its missing parts).
+  assert.match(main, /connected: \(\) => \{ void accountSync\.resume\(\); void messages\.resume\(\); typing\.reset\(\); void historyImport\.resume\(\); \}/, 'every authenticated (re)connect resumes retained changes');
   assert.match(main, /initialSync = composeSync\(\); accountSync = composeAccountSync\(\); messages = composeMessages\(\);/, 'a wipe recomposes all three');
 });

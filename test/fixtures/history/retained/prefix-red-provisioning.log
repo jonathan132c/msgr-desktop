@@ -1,0 +1,3 @@
+{"build":"the --dist build (pre-fix checkout)","linked":"ready-for-initial-sync","handedOver":0,"channelOpen":false,"decisionOpens":false}
+RED: after the link no history decision can be read (channel closed, link-session key discarded)
+exit 1

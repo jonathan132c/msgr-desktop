@@ -4,6 +4,7 @@ import { CiphertextMessageType, Direction, Fingerprint, groupDecrypt, groupEncry
   processSenderKeyDistributionMessage, ProtocolAddress, PublicKey, SenderKeyDistributionMessage, SenderKeyMessage, SenderKeyRecord, SenderKeyStore, SessionRecord,
   SessionStore, signalDecrypt, signalDecryptPreKey, signalEncrypt, SignalMessage, SignedPreKeyRecord, SignedPreKeyStore }
   from '@signalapp/libsignal-client';
+import { historyTransferInfo } from './history-codec.js';
 import { nonceLength, publicKeyLength, registrationIdRange, tagLength, type ProvisioningEnvelope } from './link-codec.js';
 import { prekeyStateId, type GeneratedPrekey, type PrekeyGenerator, type PrekeyKind } from './prekeys.js';
 import { strictBase64, type WireBundle } from './sync-codec.js';
@@ -50,10 +51,22 @@ export function safetyFingerprint(local: { aci: string; identityKey: Uint8Array 
 
 /** Opens one relayed envelope with the new device's private key; null when anything does not verify. */
 export function openEnvelope(privateKey: PrivateKey, envelope: ProvisioningEnvelope): Buffer | null {
+  return openSealed(privateKey, envelope, provisioningInfo);
+}
+/**
+ * MSGR-12.8-DESKTOP: opens the phone's history DECISION envelope (msgr-ios docs/history-transfer.md, MSGR-7.6-IOS), relayed
+ * on the same provisioning address and sealed to the same link-session key, but under its own HKDF info
+ * `msgr-history-transfer` (history-codec.ts historyTransferInfo): the same X25519 + HKDF-SHA256 + AES-256-GCM construction,
+ * so a provisioning envelope never opens as a decision and a decision never opens as a provisioning envelope.
+ */
+export function openHistoryEnvelope(privateKey: PrivateKey, envelope: ProvisioningEnvelope): Buffer | null {
+  return openSealed(privateKey, envelope, historyTransferInfo);
+}
+function openSealed(privateKey: PrivateKey, envelope: ProvisioningEnvelope, info: string): Buffer | null {
   let key: Buffer | null = null;
   try {
     const theirs = PublicKey.deserialize(bytes(envelope.ephemeralPublicKey));
-    key = Buffer.from(hkdf(32, privateKey.agree(theirs), bytes(Buffer.from(provisioningInfo, 'utf8')), new Uint8Array(0)));
+    key = Buffer.from(hkdf(32, privateKey.agree(theirs), bytes(Buffer.from(info, 'utf8')), new Uint8Array(0)));
     if (envelope.nonce.length !== nonceLength || envelope.ciphertext.length <= tagLength) return null;
     const body = envelope.ciphertext.subarray(0, envelope.ciphertext.length - tagLength);
     const decipher = createDecipheriv('aes-256-gcm', key, envelope.nonce);
@@ -70,6 +83,26 @@ export interface EphemeralProvisioningKey {
   open(envelope: ProvisioningEnvelope): Buffer | null;
   discard(): void;
   readonly discarded: boolean;
+  /**
+   * MSGR-12.8-DESKTOP: a separate holder of the same link-session key that can open AT MOST ONE history decision envelope
+   * (never a provisioning envelope), or null once this key is discarded. Taken by the link flow before it discards this key.
+   */
+  history?(): HistoryDecisionKey | null;
+}
+/** The link-session key as the history import holds it: open() works once (the first call spends it), then it is gone. */
+export interface HistoryDecisionKey {
+  open(envelope: ProvisioningEnvelope): Buffer | null;
+  discard(): void;
+  readonly discarded: boolean;
+}
+/** Wraps a libsignal private key as a one-envelope history decision key. Exported for the test build's fixture vector only. */
+export function historyKeyFrom(privateKey: PrivateKey): HistoryDecisionKey {
+  let held: PrivateKey | null = privateKey;
+  return Object.freeze({
+    open: (envelope: ProvisioningEnvelope) => { const k = held; held = null; return k === null ? null : openHistoryEnvelope(k, envelope); },
+    discard: () => { held = null; },
+    get discarded() { return held === null; },
+  });
 }
 /** A validated identity key pair: libsignal deserializes it AND its private key derives its public key. */
 export interface ValidIdentity { readonly publicKey: Buffer }
@@ -157,6 +190,7 @@ export function ephemeralFrom(privateKey: PrivateKey): EphemeralProvisioningKey 
     open: (envelope: ProvisioningEnvelope) => (held === null ? null : openEnvelope(held, envelope)),
     discard: () => { held = null; },
     get discarded() { return held === null; },
+    history: () => (held === null ? null : historyKeyFrom(held)),
   });
 }
 

@@ -128,6 +128,67 @@ test('AC2: the phone carries no device credential: the password and registration
   assert.equal(runs[0].linkCode, runs[1].linkCode, 'the same envelope fields, so nothing came from the envelope');
 });
 
+// MSGR-12.8-DESKTOP: the deliberately revised key lifecycle. With a history port, a successful link hands over the still-open
+// provisioning channel and a holder of the link-session key that opens exactly ONE history decision (HKDF info
+// msgr-history-transfer) and never a provisioning envelope; the provisioning key itself is still discarded after its one
+// envelope. Pre-fix red run (the flow ignored the port, closed the channel, kept nothing): fixtures/history/retained/prefix-red-provisioning.log.
+test('MSGR-12.8: once linked, the history port gets the open channel and a one-decision key bound to this account, device and link code', async () => {
+  const { createLinkFlow } = await import('../dist/main/provisioning.js');
+  const { controlledPorts } = await import('./fixtures/provisioning/phone.mjs');
+  const { spyNative } = await import('./fixtures/provisioning/flow.mjs');
+  const { decisionJson, sealDecision } = await import('./fixtures/history/phone.mjs');
+  const s = await freshStore();
+  try {
+    const native = spyNative(), handoffs = [];
+    const controlled = controlledPorts({ native: native.native, store: s.store, respond: respondWith(serverResponses.linked) });
+    const flow = createLinkFlow({ ...controlled.ports, history: (h) => handoffs.push(h) });
+    const shown = await flow.newCode();
+    const phone = phoneEnvelope(shown);
+    controlled.channels[0].deliver(phone.frame);
+    assert.equal((await flow.settled()).state, 'ready-for-initial-sync');
+    assert.equal(handoffs.length, 1, 'one hand-off per link');
+    const [h] = handoffs;
+    assert.deepEqual({ aci: h.aci, deviceId: h.deviceId, linkCode: h.linkCode }, { aci, deviceId: serverResponses.linked.body.deviceId, linkCode: phone.code });
+    assert.equal(h.channel, controlled.channels[0], 'the SAME provisioning channel'); assert.equal(controlled.channels[0].closed, false, 'kept open for the decision');
+    assert.equal(native.keys[0].discarded, true, 'the provisioning key is still discarded after its one envelope');
+    assert.equal(native.keys[0].open(decodeEnvelope(phone.frame)), null, 'no second provisioning envelope opens');
+    const reprovision = decodeEnvelope(seal(plaintextJson({ aci, identityKeyPair: newIdentity(), linkCode: linkCode('D') }), phone.scanned.key));
+    assert.equal(h.key.open(reprovision), null, 'the history holder never opens a provisioning envelope');
+    assert.equal(h.key.discarded, true, 'and that attempt spent it: one envelope, whatever it was');
+    // A fresh link: the holder opens the phone's decision (sealed to the QR key under msgr-history-transfer) exactly once.
+    const s2 = await freshStore();
+    try {
+      const n2 = spyNative(), got = [];
+      const c2 = controlledPorts({ native: n2.native, store: s2.store, respond: respondWith(serverResponses.linked) });
+      const f2 = createLinkFlow({ ...c2.ports, history: (x) => got.push(x) });
+      const p2 = phoneEnvelope(await f2.newCode());
+      c2.channels[0].deliver(p2.frame); await f2.settled();
+      const decision = decisionJson({ decision: 'startFresh', aci, deviceId: 2, linkCode: p2.code });
+      const envelope = decodeEnvelope(sealDecision(decision, p2.scanned.key));
+      assert.equal(got[0].key.open(envelope)?.toString('utf8'), decision.toString('utf8'));
+      assert.equal(got[0].key.open(envelope), null, 'a replayed decision never opens');
+    } finally { await s2.cleanup(); }
+  } finally { await s.cleanup(); }
+});
+test('MSGR-12.8: a link that fails hands nothing over: the channel closes and no key survives', async () => {
+  const { createLinkFlow } = await import('../dist/main/provisioning.js');
+  const { controlledPorts } = await import('./fixtures/provisioning/phone.mjs');
+  const { spyNative } = await import('./fixtures/provisioning/flow.mjs');
+  for (const [name, respond] of [['device limit', respondWith(serverResponses.deviceLimit)], ['network', () => { throw new Error('ECONNRESET'); }]]) {
+    const s = await freshStore();
+    try {
+      const native = spyNative(), handoffs = [];
+      const controlled = controlledPorts({ native: native.native, store: s.store, respond });
+      const flow = createLinkFlow({ ...controlled.ports, history: (h) => handoffs.push(h) });
+      const shown = await flow.newCode();
+      controlled.channels[0].deliver(phoneEnvelope(shown).frame);
+      assert.equal((await flow.settled()).state, 'failed', name);
+      assert.deepEqual(handoffs, [], `${name}: nothing handed over`);
+      assert.equal(controlled.channels[0].closed, true, `${name}: the channel is closed`); assert.equal(native.keys[0].discarded, true);
+    } finally { await s.cleanup(); }
+  }
+});
+
 async function failingLink({ respond, deliver, before }) {
   const s = await freshStore();
   try {
