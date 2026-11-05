@@ -1,5 +1,5 @@
 import { createDecipheriv, randomBytes, randomInt } from 'node:crypto';
-import { CiphertextMessageType, Direction, groupDecrypt, groupEncrypt, hkdf, IdentityChange, IdentityKeyPair, IdentityKeyStore, KEMKeyPair, KEMPublicKey,
+import { CiphertextMessageType, Direction, Fingerprint, groupDecrypt, groupEncrypt, hkdf, IdentityChange, IdentityKeyPair, IdentityKeyStore, KEMKeyPair, KEMPublicKey,
   KyberPreKeyRecord, KyberPreKeyStore, PreKeyBundle, PreKeyRecord, PreKeySignalMessage, PreKeyStore, PrivateKey, processPreKeyBundle,
   processSenderKeyDistributionMessage, ProtocolAddress, PublicKey, SenderKeyDistributionMessage, SenderKeyMessage, SenderKeyRecord, SenderKeyStore, SessionRecord,
   SessionStore, signalDecrypt, signalDecryptPreKey, signalEncrypt, SignalMessage, SignedPreKeyRecord, SignedPreKeyStore }
@@ -25,6 +25,28 @@ import { strictBase64, type WireBundle } from './sync-codec.js';
  */
 export const provisioningInfo = 'msgr-provisioning';
 const bytes = (value: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(value);
+
+/**
+ * MSGR-15.2-DESKTOP: the safety number of this account and one peer, exactly as msgr-ios docs/safety-numbers.md (MSGR-2.7-IOS)
+ * computes it: libsignal's Fingerprint with 5200 iterations, version 2, each side's stable identifier the 16 raw big-endian
+ * bytes of its ACI UUID (never the text, never a number) and each side's identity public key. `displayable` is the 60-digit
+ * number (the same on both sides), `scannable` the version-2 scannable fingerprint as standard base64 WITH padding (the QR
+ * payload the phone's scanner compares). Null on any doubt (a malformed aci or key). Nothing here logs.
+ */
+export const safetyIterations = 5200, safetyVersion = 2;
+export type SafetyFingerprint = Readonly<{ displayable: string; scannable: string }>;
+const aciBytes = (aci: string): Uint8Array<ArrayBuffer> | null => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(aci)
+  ? bytes(Buffer.from(aci.replace(/-/g, ''), 'hex')) : null);
+export function safetyFingerprint(local: { aci: string; identityKey: Uint8Array }, remote: { aci: string; identityKey: Uint8Array }): SafetyFingerprint | null {
+  const localId = aciBytes(local.aci), remoteId = aciBytes(remote.aci);
+  if (!localId || !remoteId) return null;
+  try {
+    const f = Fingerprint.new(safetyIterations, safetyVersion, localId, PublicKey.deserialize(bytes(local.identityKey)), remoteId,
+      PublicKey.deserialize(bytes(remote.identityKey)));
+    const displayable = f.displayableFingerprint().toString();
+    return /^\d{60}$/.test(displayable) ? Object.freeze({ displayable, scannable: Buffer.from(f.scannableFingerprint().toBuffer()).toString('base64') }) : null;
+  } catch { return null; }
+}
 
 /** Opens one relayed envelope with the new device's private key; null when anything does not verify. */
 export function openEnvelope(privateKey: PrivateKey, envelope: ProvisioningEnvelope): Buffer | null {
@@ -318,7 +340,10 @@ export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPa
  *   - a peer's identity key is pinned the first time it is seen (a GET /v1/keys/<aci>/<deviceId> bundle, or the first
  *     PreKeySignalMessage it sends) as its peer-identity record; a later bundle under another key is `foreign-identity` and
  *     never installed, and a message under another key is refused by libsignal's own trust check (`identity`, distinct from
- *     a `decrypt` failure of tampered ciphertext). Verifying safety numbers is a separate ticket; nothing here re-trusts;
+ *     a `decrypt` failure of tampered ciphertext). Nothing here re-trusts on its own: the ONE deliberate re-pin path is
+ *     MSGR-15.2-DESKTOP's explicit Accept (safety-numbers.ts), which calls repin() with the exact candidate key the user was
+ *     shown, re-derived in the main process (never a renderer value, never the server's key of the moment), and drops that
+ *     peer's sessions (null tombstones) so the next send installs fresh bundles under the accepted key;
  *   - sessions live only as SessionRecord bytes, sender keys only as SenderKeyRecord bytes (distribution id = the group id)
  *     and pinned identities only as public-key bytes, each ONE sealed record {format: msgr-peer-state/1, value} in the
  *     encrypted store's per-record `inbox` namespace (inbox/peer-session/<aci>.<device>, inbox/peer-identity/<aci>,
@@ -365,6 +390,14 @@ export interface PeerSessions {
    * aci the own-device session (protocol/signal-sessions, read only); null when there is none.
    */
   registration(aci: string, deviceId: number): Promise<number | null>;
+  /** MSGR-15.2-DESKTOP: the peer's pinned identity public key, or null (none pinned, or unreadable). */
+  pinnedIdentity(peerAci: string): Buffer | null;
+  /**
+   * MSGR-15.2-DESKTOP, the ONE deliberate re-pin (safety-numbers.ts accept): pins exactly `identityKey` (33-byte serialized,
+   * must deserialize) for the peer and drops its sessions with `devices` (null tombstones), so the next send re-installs them
+   * from bundles under that key. False (nothing written) on any doubt.
+   */
+  repin(peerAci: string, identityKey: Uint8Array, devices: readonly number[]): Promise<boolean>;
 }
 type Keyed = Readonly<Record<string, string>>;
 /** One map of the earlier single-record layout (read only); off-schema fails closed. */
@@ -381,6 +414,8 @@ function peerState(store: ProtocolBacking) {
   const legacy = new Map<PeerStateKind, Keyed>();
   const read = (kind: PeerStateKind, key: string): string | undefined => {
     const value = store.get(peerStateNamespace, peerStateRecordId(kind, key));
+    // MSGR-15.2-DESKTOP: a null tombstone (a session dropped by repin) is absent, and never falls back to the earlier maps.
+    if (value === null) return undefined;
     if (value !== undefined) {
       if (!isRecord(value) || Object.keys(value).join() !== 'format,value' || value.format !== peerStateFormat || typeof value.value !== 'string') {
         throw new Error('peer state unreadable');
@@ -391,7 +426,8 @@ function peerState(store: ProtocolBacking) {
     if (!old) { const [id, format, field] = legacyPeerState[kind]; old = keyed(store, id, format, field); legacy.set(kind, old); }
     return Object.hasOwn(old, key) ? old[key] : undefined;
   };
-  const write = (kind: PeerStateKind, key: string, value: string) => store.put(peerStateNamespace, peerStateRecordId(kind, key), { format: peerStateFormat, value });
+  const write = (kind: PeerStateKind, key: string, value: string | null) =>
+    store.put(peerStateNamespace, peerStateRecordId(kind, key), value === null ? null : { format: peerStateFormat, value });
   return { read, write };
 }
 
@@ -523,6 +559,14 @@ export function peerSessions({ aci, deviceId, registrationId, identityKeyPair, s
         }
         return (await sessions.getSession(address(name, device)))?.remoteRegistrationId() ?? null;
       } catch { return null; }
+    },
+    pinnedIdentity: (name: string) => { try { return name !== aci && /^[0-9a-f-]{36}$/.test(name) ? pinned(name) : null; } catch { return null; } },
+    async repin(name: string, identityKey: Uint8Array, devices: readonly number[]): Promise<boolean> {
+      if (name === aci || !/^[0-9a-f-]{36}$/.test(name) || !devices.every((d) => Number.isInteger(d) && d >= 1)) return false;
+      try { PublicKey.deserialize(bytes(identityKey)); } catch { return false; }
+      await write('identity', name, Buffer.from(identityKey).toString('base64'));
+      for (const d of devices) await write('session', `${name}.${d}`, null);
+      return true;
     },
   });
 }

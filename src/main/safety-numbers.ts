@@ -1,0 +1,163 @@
+import type { VerifySync } from './account-sync-codec.js';
+import { readAccountState, verifyKey } from './account-sync-reducers.js';
+import type { EmitResult } from './account-sync.js';
+import type { ChatMember } from './chats.js';
+import { linkNative, safetyFingerprint, type PeerSessions } from './link-native.js';
+import { readMessagesProgress } from './messages.js';
+import { encodeQr, qrRows } from './qr.js';
+import { isLowerUuid, strictBase64, type WireBundle } from './sync-codec.js';
+import type { Ready } from './sync.js';
+import type { DeviceAuth } from './unlink.js';
+
+/**
+ * Safety numbers (MSGR-15.2-DESKTOP), main process only, the ONE owner of the verification policy. The fingerprint and QR
+ * payload are msgr-ios docs/safety-numbers.md (MSGR-2.7-IOS), computed by link-native.ts safetyFingerprint (libsignal).
+ *   - verified: the account-state key verify:<peer aci> (account-sync-reducers.ts, last-writer-wins, synced as the
+ *     desktop-PROPOSED verifySync) names the identity key this account verified; the peer is VERIFIED while that key equals
+ *     its pinned identity (link-native.ts peer-identity/<aci>) and no change is open, and PREVIOUSLY VERIFIED while it is set.
+ *   - a change: when a previously verified peer's key differs from the pinned one (a GET /v1/keys bundle refused
+ *     `foreign-identity`, or a 1:1 message refused `identity`), ONE sealed record inbox/peer-identity-change/<aci>
+ *     {format: msgr-identity-change/1, candidate (the new key's base64, '' until a bundle names it), at} is written. While it
+ *     is open, messages.ts holds EVERY 1:1 seal to that peer (held(): text, attachment, edit, receipt, typing, a group
+ *     hand-off), its entries retained, never sealed, nothing sent. A candidate-less change asks the server for the peer's
+ *     device-1 bundle on the next send: a different key becomes the candidate; the pinned key again closes the record (the
+ *     server confirms no change; nothing is trusted). A peer never verified keeps the 14.1 behavior (refused, retired).
+ *   - accept(ref, digits): the ONE deliberate re-pin. Only the stored candidate is pinned (never a renderer value, never the
+ *     server's key of the moment), and only when `digits` is exactly the safety number computed for it now (the one the user
+ *     was shown): on the messages lane it re-pins that key, drops the peer's sessions (fresh bundles under it on the next send)
+ *     and closes the record, then the retained entries drain (release). A bundle under a THIRD key is a new change, held
+ *     again. Accept is not Verify: the badge stays off until Mark as verified.
+ *   - verify(ref, digits): Mark as verified, only for the PINNED key whose number is `digits`, with no change open: ONE
+ *     verifySync {peerAci, identityKey} through account-sync.ts emit (applied locally first, then one sealed own-device send).
+ * No camera, no scan input: comparing is the phone's (it scans this QR). Refs are the chat list's opaque row refs, direct
+ * chats only, refused whole on doubt. Nothing logs; no key, aci or conversation id leaves through status().
+ */
+export const changeNamespace = 'inbox', changeFormat = 'msgr-identity-change/1';
+export const changeRecordId = (peerAci: string) => `peer-identity-change/${peerAci}`;
+export type SafetyState = 'unavailable' | 'unverified' | 'verified' | 'changed';
+export type SafetyView = Readonly<{ state: SafetyState; digits: string; qr: string }>;
+/** What messages.ts consults on its lane (never re-entering it). */
+export interface SafetyGate {
+  /** True while the peer's change is open (sends wait); resolves a candidate-less change from the server's bundle first. */
+  held(peerAci: string): Promise<boolean>;
+  /** A key other than the pinned one was seen (null: a refused message, key unknown); true when it is (now) a recorded change. */
+  changed(peerAci: string, candidate: Uint8Array | null): Promise<boolean>;
+}
+export interface SafetyPorts {
+  ready(): Ready | null;
+  peers(ready: Ready): Pick<PeerSessions, 'pinnedIdentity' | 'repin'> | null;
+  fetchBundle(auth: DeviceAuth, aci: string, deviceId: number): Promise<WireBundle | null>;
+  members(): readonly ChatMember[];
+  emit(event: VerifySync): Promise<EmitResult>;
+  /** The messages lane (sync.ts exclusive): accept's re-pin never interleaves with a seal. */
+  exclusive<T>(work: () => Promise<T>): Promise<T>;
+  /** messages.ts resume(): the held entries drain once the change is accepted. */
+  release(): Promise<void>;
+  now(): number;
+}
+export interface SafetyNumbers extends SafetyGate {
+  status(ref: string): SafetyView;
+  verify(ref: string, digits: string): Promise<boolean>;
+  accept(ref: string, digits: string): Promise<boolean>;
+}
+type Change = { format: typeof changeFormat; candidate: string; at: number };
+
+const refused = () => new Error('safety refused');
+const b64 = (key: Uint8Array) => Buffer.from(key).toString('base64');
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** missing / closed (null) -> null; off-schema -> throws (fail closed: a send holds, nothing is overwritten by accept). */
+export function readChange(store: Ready['store'], peerAci: string): Change | null {
+  const v = store.get(changeNamespace, changeRecordId(peerAci));
+  if (v === undefined || v === null) return null;
+  if (!isObject(v) || Object.keys(v).join() !== 'format,candidate,at' || v.format !== changeFormat || typeof v.candidate !== 'string'
+    || (v.candidate !== '' && strictBase64(v.candidate, 33) === null) || !Number.isSafeInteger(v.at)) throw new Error('identity change unreadable');
+  return v as Change;
+}
+/** The 60 digits as the 12 groups of 5 docs/safety-numbers.md shows. */
+export const digitGroups = (digits: string): string[] => (/^\d{60}$/.test(digits) ? digits.match(/\d{5}/g) ?? [] : []);
+
+export function createSafetyNumbers(ports: SafetyPorts): SafetyNumbers {
+  const verifiedKey = (r: Ready, aci: string) => readAccountState(r.store).versions[verifyKey(aci)]?.[1] ?? '';
+  const put = (r: Ready, aci: string, value: Change | null) => r.store.put(changeNamespace, changeRecordId(aci), value);
+  const peerOf = (ref: string): string => {
+    const m = typeof ref === 'string' && /^[0-9a-f]{32}$/.test(ref) ? ports.members().find((x) => x.row.ref === ref) : undefined;
+    if (!m || m.row.kind !== 'direct' || !isLowerUuid(m.aci)) throw refused();
+    return m.aci;
+  };
+  /** The safety number of this account and the peer under `remoteKey` (base64 or bytes), or null. */
+  const fingerprint = (r: Ready, aci: string, remoteKey: Uint8Array) => {
+    const pair = r.ctx.identityKeyPair();
+    try {
+      const own = linkNative.identity(pair);
+      return own ? safetyFingerprint({ aci: r.ctx.aci, identityKey: own.publicKey }, { aci, identityKey: remoteKey }) : null;
+    } finally { pair.fill(0); }
+  };
+  const gate: SafetyGate = {
+    async held(aci) {
+      const r = ports.ready();
+      if (!r) return false;
+      let change: Change | null;
+      try { change = readChange(r.store, aci); } catch { return true; }
+      if (!change) return false;
+      if (change.candidate !== '') return true;
+      const bundle = await ports.fetchBundle(r.ctx.deviceAuth(), aci, 1).catch(() => null), pinned = ports.peers(r)?.pinnedIdentity(aci) ?? null;
+      if (!bundle || !pinned) return true;
+      if (pinned.equals(bundle.identityKey)) { await put(r, aci, null); return false; }
+      await put(r, aci, { format: changeFormat, candidate: b64(bundle.identityKey), at: change.at });
+      return true;
+    },
+    async changed(aci, candidate) {
+      const r = ports.ready();
+      if (!r || !isLowerUuid(aci)) return false;
+      let previously: boolean, change: Change | null;
+      // Fails closed: an unreadable account state or change record holds (never trusted, never silently retired).
+      try { previously = verifiedKey(r, aci) !== ''; change = readChange(r.store, aci); } catch { return true; }
+      if (!previously) return false;
+      const pinned = ports.peers(r)?.pinnedIdentity(aci) ?? null;
+      if (candidate !== null && pinned?.equals(Buffer.from(candidate))) return false;
+      const next = candidate === null ? change?.candidate ?? '' : b64(candidate);
+      if (change?.candidate !== next) await put(r, aci, { format: changeFormat, candidate: next, at: change?.at ?? ports.now() });
+      return true;
+    },
+  };
+  return Object.freeze({
+    ...gate,
+    status(ref: string): SafetyView {
+      const aci = peerOf(ref), r = ports.ready(), none: SafetyView = Object.freeze({ state: 'unavailable', digits: '', qr: '' });
+      if (!r) return none;
+      const pinned = ports.peers(r)?.pinnedIdentity(aci) ?? null, change = readChange(r.store, aci);
+      const shown = change ? strictBase64(change.candidate, 33) : pinned;
+      const state: SafetyState = change ? 'changed' : !pinned ? 'unavailable' : verifiedKey(r, aci) === b64(pinned) ? 'verified' : 'unverified';
+      const f = shown ? fingerprint(r, aci, shown) : null;
+      return Object.freeze({ state, digits: f?.displayable ?? '', qr: f ? qrRows(encodeQr(f.scannable)) : '' });
+    },
+    async verify(ref: string, digits: string): Promise<boolean> {
+      const aci = peerOf(ref), r = ports.ready();
+      if (!r || typeof digits !== 'string') return false;
+      const pinned = ports.peers(r)?.pinnedIdentity(aci) ?? null, stored = readAccountState(r.store).versions[verifyKey(aci)];
+      // Only the pinned key whose number was displayed, and never while a change is open (Accept it first).
+      if (!pinned || readChange(r.store, aci) || fingerprint(r, aci, pinned)?.displayable !== digits) throw refused();
+      if (stored?.[1] === b64(pinned)) return true;
+      const outcome = await ports.emit({ v: 1, kind: 'verifySync', timestamp: Math.max(ports.now(), (stored?.[0] ?? 0) + 1), peerAci: aci, identityKey: b64(pinned) });
+      if (outcome === 'refused') throw refused();
+      return true;
+    },
+    async accept(ref: string, digits: string): Promise<boolean> {
+      const aci = peerOf(ref);
+      const done = await ports.exclusive(async () => {
+        const r = ports.ready(), peers = r ? ports.peers(r) : null;
+        if (!r || !peers) return false;
+        const change = readChange(r.store, aci), candidate = change ? strictBase64(change.candidate, 33) : null;
+        // The candidate the user was shown, re-derived here: a key that changed again since is refused (shown anew).
+        if (!change) return false;
+        if (!candidate || typeof digits !== 'string' || fingerprint(r, aci, candidate)?.displayable !== digits) throw refused();
+        const progress = readMessagesProgress(r.store), devices = [...new Set([...(progress.devices[aci] ?? [1]), ...(progress.refresh[aci] ?? [])])];
+        if (!(await peers.repin(aci, candidate, devices))) throw refused();
+        await put(r, aci, null);
+        return true;
+      });
+      if (done) await ports.release();
+      return done;
+    },
+  });
+}

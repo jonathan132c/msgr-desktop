@@ -36,7 +36,8 @@ import type { CapabilityHandlersFor } from './security.js';
  */
 export const maxAppendChars = Math.ceil(maxAppendBytes / 3) * 4;
 const refused = () => new Error('attachment refused');
-const answer = (state: string, messageRef: string) => ({ schemaVersion: 1, sent: state === 'queued' || state === 'waiting', state, messageRef });
+// MSGR-15.2-DESKTOP `held`: the pointer is written and kept, sealed once the changed safety number is accepted.
+const answer = (state: string, messageRef: string) => ({ schemaVersion: 1, sent: state === 'queued' || state === 'waiting' || state === 'held', state, messageRef });
 const noPixels = (state: string) => ({ schemaVersion: 1, state, width: 0, height: 0, rgba: '' });
 const pixels = (rgba: Uint8Array) => Buffer.from(rgba.buffer, rgba.byteOffset, rgba.length).toString('base64');
 

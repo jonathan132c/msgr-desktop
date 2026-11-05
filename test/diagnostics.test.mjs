@@ -388,7 +388,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   // indicator, the MSGR-14.11-DESKTOP image viewer and the bridge-free MSGR-14.4-DESKTOP quote picker, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
     ['<script src="./chats.js" defer>', '<script src="./compose.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
-      '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./quote.js" defer>', '<script src="./requests.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>',
+      '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./quote.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>',
       '<script src="./sync.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
       '<script src="./viewer.js" defer>'],
     'exactly the nine bundled scripts, all external');
@@ -455,8 +455,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const receiptsList = [...(receipts.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const edit = await readFile(new URL('contracts/msgr-14-6-desktop.yaml', root), 'utf8');
   const editList = [...(edit.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const safety = await readFile(new URL('contracts/msgr-15-2-desktop.yaml', root), 'utf8');
+  const safetyList = [...(safety.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
-    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...linksList, ...receiptsList,
+    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });

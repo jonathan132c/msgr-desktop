@@ -118,6 +118,12 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * unknown ref or another sender's message); a too-old one is the state `expired`. The edit leaves only as libsignal
  * ciphertext (the content-schema `edit` document to the peer, the published sentSync edit to this account's other devices).
  * messages.list rows also carry `editable` (own, under 24 h now) and `edited`. No aci, conversation id, message id or key.
+ * safety.status, safety.verify and safety.accept (MSGR-15.2-DESKTOP, safety-boundary.ts, kept beside the attachments.* channels
+ * so the newest channels stay last): a DIRECT chat's safety number by the chat list's opaque row ref (a state, the 60 digits
+ * and the QR module matrix of the scannable fingerprint: both are what the screen shows, never a key), Mark as verified and
+ * Accept of a changed safety number, each only for the digits shown NOW (re-derived in the main process from the pinned key /
+ * the stored candidate; any other digits refuse whole). Verify leaves only as one sealed own-device verifySync; Accept re-pins
+ * exactly the stored candidate and releases the messages held for that peer. No aci, identity key or conversation id crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -205,6 +211,10 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', state: 'string' }) as FieldSpec }),
   'attachments.thumbnail': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
   'attachments.image': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
+  'safety.status': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', digits: 'string', qr: 'string' }) as FieldSpec }),
+  'safety.verify': Object.freeze({ request: Object.freeze({ ref: 'string', digits: 'string' }) as FieldSpec, response: folderDone }),
+  'safety.accept': Object.freeze({ request: Object.freeze({ ref: 'string', digits: 'string' }) as FieldSpec, response: folderDone }),
   'messages.openUrl': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
   'messages.read': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: folderDone }),
@@ -277,6 +287,9 @@ export interface CapabilityContract {
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
   'attachments.thumbnail': { request: { messageRef: string }; response: ImagePixels };
   'attachments.image': { request: { messageRef: string }; response: ImagePixels };
+  'safety.status': { request: { ref: string }; response: { schemaVersion: number; state: string; digits: string; qr: string } };
+  'safety.verify': { request: { ref: string; digits: string }; response: FolderDone };
+  'safety.accept': { request: { ref: string; digits: string }; response: FolderDone };
   'messages.openUrl': { request: { chatRef: string; messageRef: string; index: number }; response: { schemaVersion: number; opened: boolean } };
   'messages.read': { request: { chatRef: string }; response: FolderDone };
   'typing.set': { request: { ref: string; active: boolean }; response: { schemaVersion: number; signalled: boolean } };

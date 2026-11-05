@@ -15,6 +15,8 @@ import { createMessages } from '../../../dist/main/messages.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
 import { createQuoteAuthors } from '../../../dist/main/quotes.js';
 import { createReceipts } from '../../../dist/main/receipts.js';
+import { createSafetyNumbers } from '../../../dist/main/safety-numbers.js';
+import { safetyBoundary } from '../../../dist/main/safety-boundary.js';
 import { createTyping, typingIndicatorsOn } from '../../../dist/main/typing.js';
 import { typingBoundary } from '../../../dist/main/typing-boundary.js';
 import { searchBoundary } from '../../../dist/main/search-boundary.js';
@@ -41,7 +43,7 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
  * Linked, snapshot applied, a session both ways with the phone; Alice (2 devices) and Bob (1) are other accounts.
  * `extraMembers` adds that many active members (one device each) to the synced group and the server's roster.
  */
-export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false } = {}) {
+export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false, safety = false } = {}) {
   const h = paired ? await pairedHarness() : await unpairedHarness();
   const extra = extraMemberAcis(extraMembers);
   // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone
@@ -58,7 +60,7 @@ export async function messagesHarness({ paired = true, aliceDevices = 2, extraMe
   const accounts = new Map([[alice, Array.from({ length: aliceDevices }, (_, i) => peerDevice({ aci: alice, deviceId: i + 1, identity: aliceIdentity }))],
     [bob, [peerDevice({ aci: bob, deviceId: 1, identity: bobIdentity })]], ...extra.map((aci) => [aci, [peerDevice({ aci })]])]);
   // The server's roster of the synced group (its snapshot: this account + Bob); a scenario edits it to differ from the snapshot.
-  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]), typing });
+  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]), typing, safety });
 }
 
 function compose(h, state) {
@@ -120,7 +122,14 @@ function compose(h, state) {
   // MSGR-14.2-DESKTOP: receipts composed as main.ts composes them (the message path's sendReceipt, the account sync's emit).
   const receipts = createReceipts({ context: () => h.context(), store: () => h.store(), now: () => h.clock.now, chats: () => h.chats, search: () => h.search,
     history: () => h.search, emit: (event) => h.account.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
-  messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle,
+  // MSGR-15.2-DESKTOP: the safety numbers composed as main.ts composes them (the same peer layer, bundle fetch, chat list,
+  // account sync emit, the initial sync's lane and messages.resume as the release); always the messages' gate, as in main.ts.
+  const ready = () => { const ctx = h.context(), store = h.store(); return ctx.state === 'ready-for-initial-sync' && store ? { ctx, store } : null; };
+  const safety = createSafetyNumbers({ ready, peers: messagePeers, fetchBundle, members: () => h.chats.members(), emit: (event) => h.account.emit(event),
+    exclusive: (work) => h.sync.exclusive(work), release: () => messages.resume(), now: () => h.clock.now });
+  // MSGR_SAFETY_GATE=off leaves the gate out (the optional port absent = exactly the pre-fix message path), for the retained pre-fix red run.
+  const gate = process.env.MSGR_SAFETY_GATE === 'off' ? {} : { safety: () => safety };
+  messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle, ...gate,
     enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
     // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
@@ -135,7 +144,8 @@ function compose(h, state) {
   const quotes = createQuoteAuthors({ own: () => h.ctx.aci, store: () => h.store(), members: () => h.chats.members() });
   const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now),
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes),
-    ...messagesBoundary(() => messages, () => receipts), ...(state.typing ? typingBoundary(() => typing) : {}) });
+    ...messagesBoundary(() => messages, () => receipts), ...(state.typing ? typingBoundary(() => typing) : {}),
+    ...(state.safety ? safetyBoundary(() => safety) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
@@ -152,7 +162,7 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, receipts, typing, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes,
+    h, messages, receipts, typing, safety, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes,
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
     typingTimers: () => typingTimers.filter((t) => !t.cancelled),
     /** Holds every sendNow round trip until release(): `entered` resolves when the first one reaches the relay edge. */

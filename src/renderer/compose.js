@@ -23,7 +23,10 @@
 //   - MSGR-14.4-DESKTOP: the quote chip quote.js fills (#composer-quote, for the chat it was picked in) goes with the send as
 //     messages.send `quoteRef` (its opaque message ref, '' without one); once that send was taken the chip is cleared (data-state cleared, focus untouched)
 //     (a quote picked while it was in flight stays for the next one). The main process re-derives the quote.
-// Signals (attributes only): #composer data-state idle | sending | sent | failed | unsupported, data-sends (answered
+// MSGR-15.2-DESKTOP: a send answered `held` (taken; kept unsent while a previously verified contact's changed safety number
+// awaits Accept) clears the field like a taken send and says so in #composer-note; so do a held attachment (data-attach-state
+// held) and a held edit (edit mode ends, data-state held).
+// Signals (attributes only): #composer data-state idle | sending | sent | held | failed | unsupported, data-sends (answered
 // sends), data-draft (the ref whose draft was restored) and data-saves (answered draft saves).
 // MSGR-14.10-DESKTOP attachments (attachments.* channels): Add attachment (#composer-attach, the artboard's 48 px button)
 // asks the MAIN process to show the OS picker (attachments.pick: no path ever reaches this page); a file dropped on the
@@ -57,13 +60,17 @@
   const attachButton = by('composer-attach'), conversation = by('conversation'), transcript = by('transcript');
   if (!composer || !field || !sendButton || !rows) return;
   const say = (text) => { if (note) { note.hidden = text === ''; note.textContent = text; } };
-  const told = Object.freeze({ unsupported: "Can't send to this chat.", failed: "Couldn't send. Your message is still here. Try again.", sent: '' });
+  // MSGR-15.2-DESKTOP `held`: taken, but kept unsent until the changed safety number is accepted (Details).
+  const told = Object.freeze({ unsupported: "Can't send to this chat.", failed: "Couldn't send. Your message is still here. Try again.", sent: '',
+    held: 'Not sent yet: the safety number with this contact changed. Review and accept it in Details to send.' });
   const toldFile = Object.freeze({ 'too-large': 'This file is too large. Attachments can be up to 100 MB.', unsupported: "Can't send attachments to this chat.",
     failed: "Couldn't send the attachment. Select Send to try again.", unavailable: "Couldn't add the file now. If attachments are waiting, select Send to retry them first.", other: "Couldn't send the attachment. Try again.",
     // MSGR-14.20-DESKTOP: an image is sent only once its hidden details (location, camera) were removed; these never went.
     'image-unsupported': "This image type can't be sent yet: its hidden details (like location) can't be removed. Send a JPEG or PNG instead.",
     'image-malformed': "This image couldn't be checked for hidden details (like location), so it wasn't sent.",
-    'image-too-large': "This image is too large to remove its hidden details (like location). Images can be up to 32 MB." });
+    'image-too-large': "This image is too large to remove its hidden details (like location). Images can be up to 32 MB.",
+    // MSGR-15.2-DESKTOP: taken, kept unsent until the changed safety number is accepted.
+    held: 'Attachment not sent yet: the safety number with this contact changed. Review and accept it in Details to send.' });
   const toldSave = "Couldn't save the file. Try again.", toldSending = 'Sending the attachment…';
   const grow = () => { if (field.style) { field.style.height = ''; if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight}px`; } };
   // Without the bridge nothing can be sent or saved: the field only grows with its lines and Send stays disabled.
@@ -162,7 +169,7 @@
       grow();
       if (edits !== typed || pending !== null || timer !== null) schedule();
     } else if (!taken && ref === to) schedule();
-    const state = taken ? 'sent' : answer && answer.state === 'unsupported' ? 'unsupported' : 'failed';
+    const state = taken ? (answer.state === 'held' ? 'held' : 'sent') : answer && answer.state === 'unsupported' ? 'unsupported' : 'failed';
     // Said only while this chat is still the open one: a late answer never speaks over another chat.
     if (ref === to) say(told[state]);
     composer.dataset.state = state;
@@ -182,7 +189,8 @@
     if (state === 'failed' && answer.staged) retries.push({ ref: answer.staged, chat });
     // A failed upload with no staged ref (the picker's) left nothing for Send to retry, so it is not told to select Send.
     const told = state === 'failed' && !answer.staged ? 'other' : state;
-    if (ref === chat) say(answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[told] ?? toldFile.other);
+    // MSGR-15.2-DESKTOP: a held attachment was taken but is kept unsent, so it is said like a held text.
+    if (ref === chat) say(state === 'held' ? toldFile.held : answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[told] ?? toldFile.other);
     composer.dataset.attachState = state; composer.dataset.attachments = String(++attachments);
     update();
     const next = queue.shift();
@@ -238,7 +246,7 @@
   });
   // MSGR-14.6-DESKTOP: editing an own message.
   const toldEdit = Object.freeze({ expired: "This message can't be edited any more. Messages can be edited for 24 hours.", unsupported: "Can't edit messages in this chat.",
-    failed: "Couldn't save the edit. Your text is still here. Try again.", editing: 'Editing your message. Press Escape to cancel.' });
+    failed: "Couldn't save the edit. Your text is still here. Try again.", held: 'Edit not sent yet: the safety number with this contact changed. Review and accept it in Details to send.', editing: 'Editing your message. Press Escape to cancel.' });
   const menu = by('message-menu'), menuEdit = by('message-menu-edit');
   /** The own bubble (a direct child of #transcript) `node` is in, or null. */
   const ownBubble = (node) => { const row = node?.closest?.('[data-message-ref]') ?? null; return row && transcript && row.parentNode === transcript && row.className === 'msg-own' ? row : null; };
@@ -266,10 +274,11 @@
     sending = true; update(); composer.dataset.state = 'sending';
     const answer = await bridge.invoke('messages.edit', { ref: e.chat, messageRef: e.messageRef, text }).catch(() => null);
     sending = false;
-    const state = answer && answer.edited === true ? 'edited' : answer && (answer.state === 'expired' || answer.state === 'unsupported') ? answer.state : 'failed';
+    // MSGR-15.2-DESKTOP: a held edit is taken (edit mode ends) but is told, like a held text.
+    const state = answer && answer.edited === true ? (answer.state === 'held' ? 'held' : 'edited') : answer && (answer.state === 'expired' || answer.state === 'unsupported') ? answer.state : 'failed';
     // Only the edit still in progress in the chat still open is finished or told (a late answer never speaks over another chat).
     if (editing === e && ref === e.chat) {
-      if (state === 'edited') { editing = null; field.value = e.draft; grow(); say(''); leaveEditMode(); } else say(toldEdit[state]);
+      if (state === 'edited' || state === 'held') { editing = null; field.value = e.draft; grow(); say(state === 'held' ? toldEdit.held : ''); leaveEditMode(); } else say(toldEdit[state]);
     }
     composer.dataset.state = state; composer.dataset.edits = String(++editAnswers);
     update();

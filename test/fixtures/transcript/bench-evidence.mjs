@@ -31,7 +31,9 @@ export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/searc
   // MSGR-14.11-DESKTOP: the image viewer script the entrypoint loads.
   'src/renderer/viewer.js',
   // MSGR-14.4-DESKTOP: the quote resolution search-boundary.ts calls and the quote script the entrypoint loads.
-  'src/main/quotes.ts', 'src/renderer/quote.js']);
+  'src/main/quotes.ts', 'src/renderer/quote.js',
+  // MSGR-15.2-DESKTOP: the safety-number script the entrypoint loads.
+  'src/renderer/safety.js']);
 
 export async function benchDigest(root = repoRoot) {
   const hash = createHash('sha256');

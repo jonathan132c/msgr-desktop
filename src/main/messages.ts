@@ -9,9 +9,11 @@ import type { PeerAttachment } from './attachments-codec.js';
 import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, encodeText, encodeTyping, maxReceiptTimestamps, maxSendLength, type ReceiptType,
   type TypingAction } from './messages-codec.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
+import { activeIn, windowed, type Applied } from './messages-group.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
 import { quoteOf } from './quotes.js';
 import type { Receipts } from './receipts.js';
+import type { SafetyGate } from './safety-numbers.js';
 import { messageRef, type MessageSearch } from './search.js';
 import type { WireBundle } from './sync-codec.js';
 import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.js';
@@ -90,7 +92,8 @@ export const maxImmediateResends = 4, rememberedSends = 64, maxRetained = 256, r
 export const messageRefusals = Object.freeze(['foreign-sender', 'unknown-sender', 'blocked', 'identity', 'decrypt', 'malformed', 'unsupported',
   'session-failed', 'foreign-identity', 'network', 'unavailable'] as const);
 export type MessageRefusal = (typeof messageRefusals)[number];
-export type SendState = 'queued' | 'waiting' | 'unsupported' | 'unavailable';
+/** MSGR-15.2-DESKTOP `held`: written and retained unsealed, a previously verified peer's identity changed (released by Accept). */
+export type SendState = 'queued' | 'waiting' | 'held' | 'unsupported' | 'unavailable';
 export type SendResult = Readonly<{ state: SendState; messageRef: string }>;
 /** MSGR-14.6-DESKTOP: `expired` = an own message at/after its 24 h edit window (nothing written or sent). */
 export type EditResult = Readonly<{ state: SendState | 'expired' }>;
@@ -104,12 +107,6 @@ export const maxGroups = 1000, maxRoster = 1000;
 export const bundleConcurrency = 8;
 /** A retained text that last failed offline is not re-tried by a 200-triggered drain for this long (doubling to the cap); a reconnect retries it once. */
 export const offlineRetryMs = 30_000, maxOfflineRetryMs = 600_000;
-/** `fn` over `items`, at most `limit` at a time (one slice after another), results in order; stops after a slice with a `failed` result. */
-async function windowed<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>, failed: (r: R) => boolean): Promise<R[]> {
-  const out: R[] = [];
-  for (let i = 0; i < items.length && !out.some(failed); i += limit) out.push(...await Promise.all(items.slice(i, i + limit).map(fn)));
-  return out;
-}
 /** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
 export const draftSyncIdleMs = 3000;
 export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
@@ -134,6 +131,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   typing(conversationId: string, senderAci: string, action: TypingAction, sentAt: number): void;
   /** MSGR-14.2-DESKTOP: where a peer's decrypted receipt is applied (receipts.ts); absent, a receipt is `unavailable`. */
   receipts?(): Pick<Receipts, 'applyPeer'> | null;
+  /** MSGR-15.2-DESKTOP safety-numbers.ts: holds every 1:1 seal to a changed, previously verified peer; records the change it sees. */
+  safety?(): SafetyGate | null;
 }
 /**
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).
@@ -204,12 +203,6 @@ export function readMessagesProgress(store: Pick<Ready['store'], 'get'>): Progre
     || !(v.cursor === null || typeof v.cursor === 'string') || !perGroup(v.absent) || !perGroup(v.distributed)) throw new Error('message state unreadable');
   return structuredClone(v) as unknown as Progress;
 }
-type Applied = ReturnType<typeof readApplied>;
-/** `aci` is an active (not pending) member of the synced group `groupId`, whose conversation is not blocked. */
-const activeIn = (applied: Applied, groupId: string | null | undefined, aci: string): boolean => {
-  const group = applied?.groups.find((g) => g.groupId === groupId), conv = applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId);
-  return !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
-};
 
 export function createMessages(ports: MessagePorts): Messages {
   let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null;
@@ -231,7 +224,7 @@ export function createMessages(ports: MessagePorts): Messages {
   const save = (r: Ready, progress: Progress) => r.store.put(syncNamespace, messagesRecordId, progress);
 
   // Why the last deliver/deliverGroup returned false: a refused install never succeeds later (retired), offline stops a drain.
-  let failure: 'retire' | 'offline' | 'other' = 'other';
+  let failure: 'retire' | 'offline' | 'held' | 'other' = 'other';
   const fail = (reason: MessageRefusal, kind: typeof failure = 'other') => { counts[reason]++; failure = kind; return false; };
   type Bundles = Map<string, Promise<WireBundle | null>>;
   const fetchOnce = (r: Ready, bundles: Bundles, aci: string, d: number) => {
@@ -251,11 +244,15 @@ export function createMessages(ports: MessagePorts): Messages {
   async function seal(r: Ready, item: Retained, bundles: Bundles): Promise<Sealed | null> {
     const peers = ports.peers(r);
     if (!peers) return none('session-failed');
-    const before = readMessagesProgress(r.store), aci = item.peerAci, devices = before.devices[aci] ?? [1];
+    const before = readMessagesProgress(r.store), aci = item.peerAci, devices = before.devices[aci] ?? [1], gate = ports.safety?.() ?? null;
+    // MSGR-15.2-DESKTOP: every 1:1 seal (text, attachment, edit, receipt, typing, a group hand-off) waits while the peer's change is unaccepted
+    // (a group text itself is held in deliverGroup, before any hand-off or groupSeal).
+    if (gate && await gate.held(aci)) return none('identity', 'held');
     for (const d of await needInstall(peers, before, aci)) {
       const bundle = await fetchOnce(r, bundles, aci, d);
       if (!bundle) return none('network', 'offline');
       const installed = await peers.install(aci, bundle);
+      if (installed === 'foreign-identity' && gate && await gate.changed(aci, bundle.identityKey)) return none('identity', 'held');
       if (installed !== 'installed') return none(installed === 'foreign-identity' ? 'foreign-identity' : 'session-failed', 'retire');
     }
     const doc = Buffer.from(item.doc, 'base64'), messages: OutgoingMessage[] = [];
@@ -346,6 +343,10 @@ export function createMessages(ports: MessagePorts): Messages {
     const own = r.ctx.aci, groupId = item.groupId, before = readMessagesProgress(r.store), roster = rosterOf(r, before, groupId);
     const drop = async () => { counts.unsupported++; const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); return true; };
     if (!roster || roster.length > maxRoster) return drop();
+    // MSGR-15.2-DESKTOP: a group text waits (retained, `held`, nothing sealed or sent to anyone) while ANY active member is a
+    // previously verified peer whose changed identity is unaccepted, whether or not that member already holds this device's sender key.
+    const gate = ports.safety?.() ?? null;
+    if (gate) for (const aci of roster) if (aci !== own && await gate.held(aci)) return fail('identity', 'held');
     // One progress read for the whole roster; the members still lacking this device's sender key get it 1:1. Their bundles
     // are prefetched in a sliding window of bundleConcurrency ahead of the member being handed off (installs and seals stay
     // serial: they rewrite the shared session records), so a member that fails wastes at most one window of fetched bundles.
@@ -399,7 +400,7 @@ export function createMessages(ports: MessagePorts): Messages {
   /** Seals and queues `item` on the lane, else retains it (re-sent on reconnect / 200): queued or waiting. */
   const queue = (r: Ready, item: Outbound): Promise<SendState> => lane(async () => {
     if (await deliverAny(r, item)) return 'queued' as const;
-    await retain(r, item); return 'waiting' as const;
+    await retain(r, item); return failure === 'held' ? 'held' as const : 'waiting' as const;
   }).catch(() => 'waiting' as const);
   async function retain(r: Ready, item: Outbound) {
     const progress = readMessagesProgress(r.store);
@@ -576,6 +577,8 @@ export function createMessages(ports: MessagePorts): Messages {
     const aci = e.sourceAci as string, from = e.sourceDeviceId as number;
     const opened = verdict.group !== null ? await peers.groupOpen(aci, from, verdict.group, e.content) : await peers.open(aci, from, e.content);
     let refusal: MessageRefusal | null = opened.ok ? null : opened.reason;
+    // MSGR-15.2-DESKTOP: a 1:1 message under another key from a previously verified peer records the change (its key comes from the next bundle).
+    if (refusal === 'identity' && verdict.group === null) await ports.safety?.()?.changed(aci, null).catch(() => false);
     if (opened.ok) {
       const doc = decodePeerDocument(opened.plaintext);
       opened.plaintext.fill(0);

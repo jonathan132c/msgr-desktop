@@ -114,9 +114,26 @@ export const draftStateNullable = Object.freeze([] as const);
 export const draftStateEnums = Object.freeze({ 'draftSync.kind': draftStateKinds, 'draftSync.scope': draftScopes } as const);
 export type DraftScope = (typeof draftScopes)[number];
 export type DraftSync = Readonly<{ v: 1; kind: 'draftSync'; timestamp: number; scope: DraftScope; target: string; text: string }>;
+/**
+ * MSGR-15.2-DESKTOP: msgr-linked-verify-v1, a third desktop-PROPOSED extension on the same own-device channel
+ * (contracts/msgr-15-2-desktop.yaml), kept apart exactly like acceptSync / draftSync: the published inventory above has no
+ * verification kind and is unchanged; until an iOS ticket transcribes it a phone refuses it as an unknown kind (ignored), so
+ * it converges this account's OTHER linked computers only. One document:
+ *   verifySync {v, kind, timestamp, peerAci, identityKey}: this account marked the peer verified, naming the EXACT identity
+ *   public key (standard base64 of its 33 serialized bytes) whose safety number was displayed. Last-writer-wins per peer
+ *   (verify:<peerAci>); there is no un-verify in this ticket (named gap), so the document has no boolean.
+ */
+export const verifyStateKinds = Object.freeze(['verifySync'] as const);
+export const verifyStateWire = Object.freeze({ v: 'v', 'verifySync.kind': 'kind', 'verifySync.timestamp': 'timestamp', 'verifySync.peerAci': 'peerAci',
+  'verifySync.identityKey': 'identityKey' } as const);
+export const verifyStateOptional = Object.freeze([] as const);
+export const verifyStateNullable = Object.freeze([] as const);
+export const verifyStateEnums = Object.freeze({ 'verifySync.kind': verifyStateKinds } as const);
+export const verifyKeyLength = 33;
+export type VerifySync = Readonly<{ v: 1; kind: 'verifySync'; timestamp: number; peerAci: string; identityKey: string }>;
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
-export type LinkedEvent = AccountEvent | AcceptSync | DraftSync;
-export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'];
+export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync;
+export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -167,8 +184,11 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
   acceptSync: (v) => head(v, 'acceptSync', ['peerAci']) && isLowerUuid(v.peerAci),
   draftSync: (v) => head(v, 'draftSync', ['scope', 'target', 'text']) && (draftScopes as readonly unknown[]).includes(v.scope) && str(v.text)
     && (v.scope === 'group' ? typeof v.target === 'string' && v.target.length > 0 && v.target.length <= 128 : isLowerUuid(v.target)),
+  // A Curve25519 identity key: 33 bytes, the 0x05 type byte first, in canonical standard base64.
+  verifySync: (v) => head(v, 'verifySync', ['peerAci', 'identityKey']) && isLowerUuid(v.peerAci) && typeof v.identityKey === 'string'
+    && strictBase64(v.identityKey, verifyKeyLength)?.[0] === 0x05,
 };
-const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds];
+const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds];
 function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {

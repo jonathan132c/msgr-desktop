@@ -29,7 +29,7 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
   // messages.send, drafts.get and drafts.set (MSGR-14.1-DESKTOP); the six attachments.* channels (MSGR-14.10-DESKTOP);
   // messages.openUrl (MSGR-14.15-DESKTOP); messages.read (MSGR-14.2-DESKTOP); typing.set and typing.status (MSGR-14.3-DESKTOP);
   // attachments.thumbnail (MSGR-14.20-DESKTOP) and attachments.image (MSGR-14.11-DESKTOP), kept beside the other attachments.* channels;
-  // messages.edit (MSGR-14.6-DESKTOP), last.
+  // messages.edit (MSGR-14.6-DESKTOP), last; safety.status, safety.verify and safety.accept (MSGR-15.2-DESKTOP) after attachments.image.
   assert.deepEqual(Object.keys(capabilities),
     ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install', 'link.status', 'link.newCode',
       'settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation',
@@ -37,7 +37,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'chats.layout', 'chats.setLayout',
       'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
       'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-      'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image', 'messages.openUrl',
+      'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
+      'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl',
       'messages.read', 'typing.set', 'typing.status', 'messages.edit']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
