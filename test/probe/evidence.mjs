@@ -78,7 +78,13 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-14.4-DESKTOP: the quote attribution main.ts composes at launch (messages.list) and the quote script.
   'src/main/quotes.ts', 'src/renderer/quote.js',
   // MSGR-15.2-DESKTOP: the safety numbers and boundary main.ts composes at launch, and the safety-number script.
-  'src/main/safety-numbers.ts', 'src/main/safety-boundary.ts', 'src/renderer/safety.js']);
+  'src/main/safety-numbers.ts', 'src/main/safety-boundary.ts', 'src/renderer/safety.js',
+  // MSGR-12.13-DESKTOP: the onboarding service, its username client and boundary main.ts composes at launch, and the
+  // onboarding script and theme the entrypoint loads.
+  'src/main/onboarding.ts', 'src/main/onboarding-ports.ts', 'src/main/onboarding-boundary.ts', 'src/renderer/onboarding.js', 'src/renderer/onboarding.css',
+  // ... and the probe's onboarding phase: the driven flow, its relaunched process, the window driver and the fixtures it composes.
+  'test/probe/onboarding.mjs', 'test/probe/onboarding-relaunch.mjs', 'test/probe/onboarding-window.mjs', 'test/fixtures/onboarding/onboarding-ui.mjs',
+  'test/fixtures/sync/harness.mjs', 'test/fixtures/sync/phone.mjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -164,6 +170,13 @@ export const requiredChecks = Object.freeze([
   // MSGR-12.10-DESKTOP: the linked-state footer and the launch idle warning, measured in the production window.
   'idle UI shows the normal footer before day 38 (measured: displayed, no warning, no launch banner)',
   'idle UI at day 38 shows the warning footer and the launch banner (measured: warn background, banner displayed with height)',
+  // MSGR-12.13-DESKTOP AC1-AC5: launch routing and the onboarding steps driven in the production window (test/probe/onboarding.mjs).
+  'onboarding AC1: before the phone\'s state applies, the real window stays on the link screen (neither onboarding nor the workspace)',
+  'onboarding AC1: a linked account with no username opens on the username entry as the first screen (measured in the real window, workspace never shown)',
+  'onboarding AC3: Continue is disabled while the field is empty or the stubbed server says taken, enabled once available, and the username step has no Skip',
+  'onboarding AC4: profile setup and find contacts each show one Skip; skipping both lands on the main screen with only the username stored',
+  'onboarding AC5: a relaunched Electron process over the same store goes straight to the main screen (onboarding never routed)',
+  'onboarding AC2: a linked account whose synced settings carry a username lands on the main screen and onboarding is never routed',
   // MSGR-14.20-DESKTOP: the REAL utilityProcess media worker and the window media protection (test/probe/media.mjs).
   'media: the production decoder forks the media worker as a separate utility process (own pid)',
   'canary: ps -E reads the launch environment of the probe process',

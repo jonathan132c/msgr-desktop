@@ -1,0 +1,44 @@
+# Blackboard contract record for MSGR-12.13-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/onboarding-capability.test.mjs pins
+# the schema. The username routes this ticket calls are msgr-server's MSGR-2.1 routes (src/accounts/username-routes.ts:
+# PUT /v1/accounts/username/reserve and /confirm); the board publishes no contract record for them, so there is no dependsOn
+# entry: the wire shapes below are transcribed from that source, and the live server round trip is a deferred observation,
+# NOT established here.
+key: MSGR-12.13-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   onboarding.status {} -> {state, step}: undecided (unlinked, or the phone's initial state not applied yet) | onboarding
+#     (step username, or profile once a username was claimed here) | done (the synced settings carry a username, or the
+#     onboarding record is finished); read-only.
+#   onboarding.username {nickname} -> {state, username}: available (username = the full nickname.NN the server reserved) |
+#     unavailable | invalid (the server's nickname rule, checked first with no request) | offline; refused whole outside the
+#     username step.
+#   onboarding.claim {username} -> {state}: claimed | expired | offline; confirms exactly the reservation the last check made;
+#     any other name, or a call outside the username step, refuses the whole call.
+#   onboarding.complete {} -> {done}: finishes a claimed onboarding (profile setup and find contacts skipped); false without one.
+# The username is claimed for the account this computer is ALREADY linked to (device auth): no account is registered, no
+# address book is read and no profile is written. No aci, number, hash, reservation token, credential or key crosses.
+exposedSurface:
+  capabilities:
+    - onboarding.status
+    - onboarding.username
+    - onboarding.claim
+    - onboarding.complete
+  registrationApi: false
+  recoveryKeyApi: false
+
+serverRoutes:
+  reserve: 'PUT /v1/accounts/username/reserve {nickname} over device auth: 200 {username, reservationToken} (server-picked two-digit discriminator, held about five minutes) | 409 DISCRIMINATORS_EXHAUSTED -> unavailable | 422 NICKNAME_RESERVED -> unavailable | 422 INVALID_NICKNAME -> invalid | anything else -> offline'
+  confirm: 'PUT /v1/accounts/username/confirm {reservationToken} over device auth: 204 -> claimed | 410 RESERVATION_EXPIRED -> expired | anything else -> offline'
+  nicknameRule: '3-32 of a-z, 0-9 or _, not starting with a digit, on the lowercased input (msgr-server reserved-nicknames.ts NICKNAME_PATTERN)'
+
+localState:
+  record: 'encrypted device store (namespace inbox, id onboarding): exactly {format: msgr-onboarding/1, username, claimedAt, completedAt (null until finished)}; written only by onboarding.ts claim() and complete()'
+  offSchemaRecord: 'fails closed: onboarding at the username step; the record is never overwritten (claim refuses)'
+  unlink: 'the record is deleted with the store by the one unlink / idle-expiry wipe (wipe.ts); a relinked account without a username onboards again'
+  reservation: 'the reservation token of the newest check lives only in main-process memory, bound to the store it was made over'
+
+deferredObservations:
+  - 'the live msgr-server reserve/confirm round trip (stubbed both ways in the tests)'
+  - 'the phone seeing the claimed username in its synced settings'

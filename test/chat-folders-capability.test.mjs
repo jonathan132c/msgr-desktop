@@ -18,7 +18,7 @@ test('the registry gains exactly the seven chats.folder* channels: typed, flat, 
   // (Then the composer three, the six attachments, MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's
   // attachments.image, MSGR-15.2-DESKTOP's three safety.* channels, messages.openUrl, MSGR-14.2-DESKTOP's messages.read, the
   // MSGR-14.3-DESKTOP typing pair and MSGR-14.6-DESKTOP's messages.edit.)
-  assert.deepEqual(Object.keys(capabilities).slice(-29, -22), folderChannels);
+  assert.deepEqual(Object.keys(capabilities).slice(-33, -26), folderChannels);
   const done = { schemaVersion: 'number', done: 'boolean' };
   assert.deepEqual(Object.fromEntries(folderChannels.map((c) => [c, capabilities[c]])), {
     'chats.folders': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', tabs: 'number', revision: 'number' } },

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "a4dc885577682227822b461323e7d3a50ee71967e6798a7e3cfab94a81749ece",
-  "startedAt": "2026-11-05T03:31:46.116Z",
+  "sourceDigest": "f20e18710d959ffe24ea3a4d92022b0e3d3b0d7644502729c0f361591325a98d",
+  "startedAt": "2026-11-05T15:57:46.325Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -531,11 +531,13 @@
           "search-field:search",
           "chat-search-field:search",
           "composer-field:textarea",
+          "onboarding-name:text",
           "diagnostics-opt-in:checkbox",
           "folders-rename-name:text",
           "folders-new-name:text"
         ],
-        "foldersHidden": true
+        "foldersHidden": true,
+        "onboardingHidden": true
       }
     },
     {
@@ -664,6 +666,165 @@
       }
     },
     {
+      "name": "onboarding AC1: before the phone's state applies, the real window stays on the link screen (neither onboarding nor the workspace)",
+      "pass": true,
+      "observed": {
+        "view": "link",
+        "route": "undecided",
+        "synced": true,
+        "onboarding": false,
+        "username": false,
+        "profile": false,
+        "contacts": false,
+        "workspace": false,
+        "rail": false,
+        "link": true,
+        "field": "empty",
+        "value": "",
+        "nextDisabled": true,
+        "nextText": "Continue",
+        "disc": ".--",
+        "help": "3 to 32 letters, digits or underscores, not starting with a digit.",
+        "focus": "",
+        "contactsText": "\nSkip\nStep 3 of 3Find people you know\nSee which of your contacts already use the app, without handing over your address book.\nMatched on your phone. Numbers are scrambled before anything is sent.\nThis computer never reads an address book. People you know show up in your chat list on their own.\nYour choice. Usernames work without it.\n\n",
+        "buttons": {
+          "username": [
+            "Continue"
+          ],
+          "profile": [
+            "Skip"
+          ],
+          "contacts": [
+            "Skip"
+          ]
+        },
+        "answers": [
+          "undecided:"
+        ]
+      }
+    },
+    {
+      "name": "onboarding AC1: a linked account with no username opens on the username entry as the first screen (measured in the real window, workspace never shown)",
+      "pass": true,
+      "observed": {
+        "view": "onboarding",
+        "onboarding": true,
+        "steps": [
+          true,
+          false,
+          false
+        ],
+        "workspace": false,
+        "rail": false,
+        "link": false,
+        "focus": "onboarding-name",
+        "views": [
+          "link",
+          "onboarding"
+        ]
+      }
+    },
+    {
+      "name": "onboarding AC3: Continue is disabled while the field is empty or the stubbed server says taken, enabled once available, and the username step has no Skip",
+      "pass": true,
+      "observed": {
+        "empty": [
+          "empty",
+          true
+        ],
+        "taken": [
+          "unavailable",
+          true,
+          "That username is taken. Try another."
+        ],
+        "available": [
+          false,
+          "Continue as mara.42",
+          ".42"
+        ],
+        "emptied": [
+          "empty",
+          true
+        ],
+        "buttons": [
+          "Continue as mara.42"
+        ],
+        "calls": [
+          "reserve",
+          "reserve",
+          "reserve"
+        ]
+      }
+    },
+    {
+      "name": "onboarding AC4: profile setup and find contacts each show one Skip; skipping both lands on the main screen with only the username stored",
+      "pass": true,
+      "observed": {
+        "profileButtons": [
+          "Skip"
+        ],
+        "contactsButtons": [
+          "Skip"
+        ],
+        "main": {
+          "view": "workspace",
+          "workspace": true,
+          "onboarding": false
+        },
+        "record": {
+          "format": "msgr-onboarding/1",
+          "username": "mara.42",
+          "claimedAt": 1800000900000,
+          "completedAt": 1800000900000
+        },
+        "calls": [
+          "reserve",
+          "reserve",
+          "reserve",
+          "confirm"
+        ],
+        "otherRequests": 0
+      }
+    },
+    {
+      "name": "onboarding AC5: a relaunched Electron process over the same store goes straight to the main screen (onboarding never routed)",
+      "pass": true,
+      "observed": {
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "pid": "separate",
+        "opened": true,
+        "synced": "applied",
+        "measured": {
+          "view": "workspace",
+          "workspace": true,
+          "onboarding": false,
+          "route": "done"
+        },
+        "answers": [
+          "done:"
+        ],
+        "calls": [],
+        "error": null
+      }
+    },
+    {
+      "name": "onboarding AC2: a linked account whose synced settings carry a username lands on the main screen and onboarding is never routed",
+      "pass": true,
+      "observed": {
+        "view": "workspace",
+        "workspace": true,
+        "onboarding": false,
+        "route": "done",
+        "answers": [
+          "done:"
+        ],
+        "calls": 0
+      }
+    },
+    {
       "name": "media: the production decoder forks the media worker as a separate utility process (own pid)",
       "pass": true,
       "observed": {
@@ -765,6 +926,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-05T03:31:52.410Z",
+  "finishedAt": "2026-11-05T15:58:01.314Z",
   "result": "pass"
 }

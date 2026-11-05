@@ -40,6 +40,36 @@ test('the workspace view is sticky: a hidden Conversations region (a failed poll
   ui.by('sync').hidden = false; ui.by('sync').hidden = true;
   assert.equal(ui.body.dataset.view, 'workspace');
 });
+// MSGR-12.13-DESKTOP: with #onboarding on the page, its route decides where the linked signal goes (the regression above
+// is the page without it: the workspace opens on the linked signal alone, as before).
+test('MSGR-12.13: undecided keeps the link screen; onboarding shows only #onboarding and the rail cannot leave it; done opens the workspace', async () => {
+  const ui = await loadWorkspaceUi({ onboarding: true });
+  const ob = ui.by('onboarding');
+  ui.by('sync').hidden = false;
+  assert.equal(ui.body.dataset.view, 'link', 'no route yet: the link screen stays');
+  ob.dataset.state = 'undecided';
+  assert.equal(ui.body.dataset.view, 'link'); assert.equal(ob.hidden, true);
+  ob.dataset.state = 'onboarding';
+  assert.equal(ui.body.dataset.view, 'onboarding'); assert.equal(ob.hidden, false);
+  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer'],
+    'nothing moved into the chat list');
+  ui.by('rail-chats').click(); ui.by('rail-settings').click();
+  assert.equal(ui.body.dataset.view, 'onboarding', 'the rail cannot skip onboarding');
+  ob.dataset.state = 'done';
+  assert.equal(ui.body.dataset.view, 'workspace'); assert.equal(ob.hidden, true);
+  assert.deepEqual(ui.order(ui.by('ws-sync-slot')), ['sync']);
+  ob.dataset.state = 'onboarding';
+  assert.equal(ui.body.dataset.view, 'workspace', 'the workspace stays sticky');
+});
+test('MSGR-12.13: a done route goes straight to the workspace and never shows #onboarding; not before the linked signal', async () => {
+  const ui = await loadWorkspaceUi({ onboarding: true });
+  const ob = ui.by('onboarding');
+  ob.dataset.state = 'done';
+  assert.equal(ui.body.dataset.view, 'link', 'not linked yet');
+  ui.by('sync').hidden = false;
+  assert.equal(ui.body.dataset.view, 'workspace'); assert.equal(ob.hidden, true);
+  ui.by('rail-settings').click(); assert.equal(ui.body.dataset.view, 'settings'); assert.equal(ob.hidden, true);
+});
 test('selecting a chat opens its conversation and renders the header from the row (name, avatar, verified, timer, call, pinned)', async () => {
   const ui = await loadWorkspaceUi();
   const { label } = ui.addRow(tenants); const other = ui.addRow(mara);
@@ -189,6 +219,9 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">',
     '<input id="search-field" class="list-search-field" type="search" placeholder="Search on this device" aria-label="Search on this device" autocomplete="off" spellcheck="false" aria-controls="search-results">',
     '<input id="chat-search-field" class="chat-search-field" type="search" placeholder="Search in this chat" aria-label="Search in this chat" autocomplete="off" spellcheck="false">',
+    // MSGR-12.13-DESKTOP: onboarding's username field (onboarding.js; the nickname leaves only through onboarding.username to
+    // the main process, which asks the server; shown only in the onboarding view).
+    '<input id="onboarding-name" class="onboarding-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="onboarding-help">',
     '<input type="checkbox" id="diagnostics-opt-in" disabled>',
     '<input id="folders-rename-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" aria-label="Folder name">',
     '<input id="folders-new-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Folder name" aria-label="New folder name">']);

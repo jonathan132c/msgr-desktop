@@ -124,6 +124,12 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * Accept of a changed safety number, each only for the digits shown NOW (re-derived in the main process from the pinned key /
  * the stored candidate; any other digits refuse whole). Verify leaves only as one sealed own-device verifySync; Accept re-pins
  * exactly the stored candidate and releases the messages held for that peer. No aci, identity key or conversation id crosses.
+ * onboarding.status, onboarding.username, onboarding.claim and onboarding.complete (MSGR-12.13-DESKTOP, onboarding-boundary.ts):
+ * where launch goes for a linked account (undecided | onboarding at the username or profile step | done), the typed nickname's
+ * availability (the server picks the discriminator; the answer is a state and the full username when available), the claim of
+ * exactly the username the last check reserved, and finishing onboarding once one is claimed (profile setup and find contacts
+ * skipped). The username is claimed for the account this computer is ALREADY linked to: nothing registers an account, reads
+ * an address book or carries an aci, number, hash, reservation token, credential or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -224,6 +230,13 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', active: 'boolean', phrase: 'string' }) as FieldSpec }),
   'messages.edit': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string', text: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', edited: 'boolean', state: 'string' }) as FieldSpec }),
+  'onboarding.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', step: 'string' }) as FieldSpec }),
+  'onboarding.username': Object.freeze({ request: Object.freeze({ nickname: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', username: 'string' }) as FieldSpec }),
+  'onboarding.claim': Object.freeze({ request: Object.freeze({ username: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
+  'onboarding.complete': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: folderDone }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -295,6 +308,10 @@ export interface CapabilityContract {
   'typing.set': { request: { ref: string; active: boolean }; response: { schemaVersion: number; signalled: boolean } };
   'typing.status': { request: { ref: string }; response: { schemaVersion: number; active: boolean; phrase: string } };
   'messages.edit': { request: { ref: string; messageRef: string; text: string }; response: { schemaVersion: number; edited: boolean; state: string } };
+  'onboarding.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; step: string } };
+  'onboarding.username': { request: { nickname: string }; response: { schemaVersion: number; state: string; username: string } };
+  'onboarding.claim': { request: { username: string }; response: { schemaVersion: number; state: string } };
+  'onboarding.complete': { request: Record<string, never>; response: FolderDone };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

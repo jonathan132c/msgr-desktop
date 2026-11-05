@@ -46,8 +46,9 @@ function generate({ seed, messages, outgoingPercent }, start = 1_800_000_000_000
     text: Array.from({ length: 1 + Math.floor(rand() ** 2 * 40) }, () => words[Math.floor(rand() * words.length)]).join(' '), expiresAt: null }));
 }
 
-// Renderer side: the linked signal, the controlled row, then one open measured (click -> load landed -> two frames).
-const setup = (ref) => `(() => { document.getElementById('sync').hidden = false;
+// Renderer side: the linked signal (MSGR-12.13-DESKTOP: with the onboarding route done, a controlled state like the linked
+// signal: this bench serves no onboarding channel), the controlled row, then one open measured (click -> load landed -> two frames).
+const setup = (ref) => `(() => { document.getElementById('onboarding').dataset.state = 'done'; document.getElementById('sync').hidden = false;
   const row = document.createElement('button'); row.className = 'chat-row'; row.type = 'button'; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false');
   row.dataset.ref = ${JSON.stringify(ref)}; row.dataset.title = ${JSON.stringify(title)}; row.dataset.initials = 'BC';
   const a = document.createElement('span'); a.className = 'avatar'; a.textContent = 'BC'; const name = document.createElement('span'); name.className = 'chat-row-name'; name.textContent = ${JSON.stringify(title)};

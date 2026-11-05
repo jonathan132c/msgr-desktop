@@ -39,7 +39,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
       'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
       'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl',
-      'messages.read', 'typing.set', 'typing.status', 'messages.edit']);
+      'messages.read', 'typing.set', 'typing.status', 'messages.edit',
+      // MSGR-12.13-DESKTOP: onboarding for a linked account without a username, newest last.
+      'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

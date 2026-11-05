@@ -1,0 +1,5 @@
+MSGR-12.13-DESKTOP pre-fix red run (2026-11-05, darwin-arm64, node, before src/renderer/ui.js learned the onboarding view)
+$ node test/fixtures/onboarding/prefix-red.mjs
+{"view":"workspace","onboardingHidden":true}
+RED: a linked account with no username did not get the username screen first
+exit 1

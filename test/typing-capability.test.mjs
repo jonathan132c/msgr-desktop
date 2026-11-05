@@ -11,7 +11,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('the registry gains exactly typing.set and typing.status: an opaque row ref + a flag in; a flag and one phrase out; no id, aci, text or key field', () => {
   // Followed only by MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs).
-  assert.deepEqual(Object.keys(capabilities).slice(-3, -1), ['typing.set', 'typing.status']);
+  assert.deepEqual(Object.keys(capabilities).slice(-7, -5), ['typing.set', 'typing.status']);
   assert.deepEqual(capabilities['typing.set'], { request: { ref: 'string', active: 'boolean' }, response: { schemaVersion: 'number', signalled: 'boolean' } });
   assert.deepEqual(capabilities['typing.status'], { request: { ref: 'string' }, response: { schemaVersion: 'number', active: 'boolean', phrase: 'string' } });
   for (const c of ['typing.set', 'typing.status']) {
