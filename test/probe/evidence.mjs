@@ -84,7 +84,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/onboarding.ts', 'src/main/onboarding-ports.ts', 'src/main/onboarding-boundary.ts', 'src/renderer/onboarding.js', 'src/renderer/onboarding.css',
   // ... and the probe's onboarding phase: the driven flow, its relaunched process, the window driver and the fixtures it composes.
   'test/probe/onboarding.mjs', 'test/probe/onboarding-relaunch.mjs', 'test/probe/onboarding-window.mjs', 'test/fixtures/onboarding/onboarding-ui.mjs',
-  'test/fixtures/sync/harness.mjs', 'test/fixtures/sync/phone.mjs']);
+  'test/fixtures/sync/harness.mjs', 'test/fixtures/sync/phone.mjs',
+  // MSGR-12.8-DESKTOP: the history import main.ts composes at launch (the link flow's history port) and its codec.
+  'src/main/history-import.ts', 'src/main/history-codec.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

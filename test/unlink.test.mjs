@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { createChatLayout, defaultLayout, layoutFormat, layoutNamespace, layoutRecordId } from '../dist/main/chat-layout.js';
 import { chatRef } from '../dist/main/chats.js';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
+import { createHistoryImport, historyFormat, historyNamespace, historyRecordId } from '../dist/main/history-import.js';
 import { createOnboarding, onboardingFormat, onboardingNamespace, onboardingRecordId } from '../dist/main/onboarding.js';
 import { dayMs, expireAfterDays, idleUseFormat, idleUseNamespace, idleUseRecordId } from '../dist/main/idle-expiry.js';
 import { linkNative } from '../dist/main/link-native.js';
@@ -171,6 +172,35 @@ test('MSGR-12.13: the onboarding record goes with the one wipe: a relinked accou
     assert.equal(h.store().get(onboardingNamespace, onboardingRecordId), undefined, 'the record went with the store');
     const after = createOnboarding({ store: () => h.store(), linked: () => true, usernames: () => client, now: () => 2 });
     assert.notDeepEqual(after.status(), { state: 'done', step: '' }, 'nothing of the old account finishes the new one\'s onboarding');
+  } finally { await h.cleanup(); }
+});
+test('MSGR-12.8: an unfinished history import (its record and sealed one-time key) goes with the one wipe; a relink imports nothing of it', async () => {
+  const h = await unlinkHarness({ deleteStatus: 204 });
+  try {
+    const { buildArchive, decisionJson, sealDecision } = await import('./fixtures/history/phone.mjs');
+    const { fakeChannel } = await import('./fixtures/provisioning/phone.mjs');
+    const ports = () => ({ context: () => h.link().context(), store: () => h.store(), routes: { downloadUrl: async () => { throw new Error('offline'); } },
+      transfer: { get: async () => { throw new Error('offline'); } }, history: () => null, activity: () => null, applied: () => false, now: () => 1_800_000_000_000,
+      timer: () => () => undefined });
+    const before = createHistoryImport(ports());
+    const key = linkNative.ephemeral(), holder = key.history(), channel = fakeChannel('A'.repeat(22));
+    key.discard();
+    const a = buildArchive({ aci: h.ctx.aci, deviceId: h.ctx.deviceId, createdAt: 1_800_000_000_000, conversations: [], messages: [] });
+    before.accept({ key: holder, channel, aci: h.ctx.aci, deviceId: h.ctx.deviceId, linkCode: h.phone.code });
+    channel.deliver(sealDecision(decisionJson({ aci: h.ctx.aci, deviceId: h.ctx.deviceId, linkCode: h.phone.code, archiveId: a.archiveId, archiveKey: a.archiveKey,
+      indexAttachmentId: a.indexAttachmentId, indexDigest: a.indexDigest, expiresAt: a.expiresAt }), key.publicKey));
+    await before.settled();
+    assert.equal(h.store().get(historyNamespace, historyRecordId).archiveKey, a.archiveKey.toString('base64'), 'planted through the production import: the key waits sealed');
+    before.stop();
+    h.service.start();
+    await h.sockets.next(0, 'watcher socket opened');
+    assert.equal(await h.service.confirmUnlink(), 'unlinked');
+    await assertWipedAndRelinked(h);
+    assert.deepEqual(await scanForSecrets(h.s.dir, [a.archiveKey, a.archiveKey.toString('base64'), a.archiveId, historyFormat]), [], 'no history-import byte remains on disk');
+    assert.equal(h.store().get(historyNamespace, historyRecordId), undefined, 'the record went with the store');
+    const after = createHistoryImport(ports());
+    await after.resume();
+    assert.deepEqual(after.status(), { state: 'idle', outcome: '', failure: '' }, 'nothing of the old transfer resumes');
   } finally { await h.cleanup(); }
 });
 test('AC2: an app stopped DURING the confirmed DELETE finishes the wipe at the next start, before history can be revealed', async () => {

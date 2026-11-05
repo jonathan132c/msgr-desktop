@@ -1,0 +1,3 @@
+{"build":"this worktree dist","linked":"ready-for-initial-sync","handedOver":1,"channelOpen":true,"decisionOpens":true}
+GREEN: the history import holds the open channel and a key that opens exactly the phone's decision
+exit 0

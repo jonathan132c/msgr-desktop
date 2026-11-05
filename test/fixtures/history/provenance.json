@@ -1,0 +1,16 @@
+{
+  "contract": "msgr-linked-history-transfer-v1",
+  "producer": "MSGR-7.6-IOS",
+  "schema": {
+    "file": "contracts/schemas/linked-history-transfer-v1.json",
+    "copy": "test/fixtures/history/linked-history-transfer-v1.json",
+    "sha256": "10489d6a385985d9ae38293851cdd41d9bd2ee52a997ef5f17ba69af2db6a437"
+  },
+  "producerRecord": {
+    "file": "contracts/msgr-7-6-ios.yaml",
+    "copy": "test/fixtures/history/msgr-7-6-ios.yaml",
+    "sha256": "a2f2ccdc5705573e8e84b5efe43a8388e781eedbb831771582288c46a55f66bf"
+  },
+  "doc": "msgr-ios docs/history-transfer.md",
+  "copiedFrom": "the MSGR board contract store (published record + referenced schema), verbatim"
+}

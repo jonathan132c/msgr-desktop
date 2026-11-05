@@ -3,7 +3,7 @@ import { decodeEnvelope, decodeErrorCode, decodeLinkResponse, decodePlaintext, e
   type ProvisioningPlaintext } from './link-codec.js';
 import { linkedDeviceNamespace, linkedDeviceRecord, linkedDeviceRecordId, readLinkedDevice, type LinkedDeviceContext,
   type LinkedDeviceStore } from './identity-adapter.js';
-import type { EphemeralProvisioningKey, LinkNative } from './link-native.js';
+import type { EphemeralProvisioningKey, HistoryDecisionKey, LinkNative } from './link-native.js';
 import { encodeQr, qrRows } from './qr.js';
 
 /**
@@ -18,6 +18,11 @@ import { encodeQr, qrRows } from './qr.js';
  *   3. registrationId and the device password are generated natively; PUT /v1/devices/link spends the one-time link code.
  *   4. The returned {aci, deviceId} is validated (same account as the envelope) BEFORE anything is written; then one
  *      atomic encrypted-store put commits the linked identity + device auth, and the state is ready-for-initial-sync.
+ * MSGR-12.8-DESKTOP deliberately revises step 2's key lifecycle, only when a `history` port is composed: the provisioning
+ * key is still discarded after its one envelope (it never opens a second PROVISIONING envelope), but a separate holder of
+ * the same link-session key that opens at most ONE history decision envelope (HKDF info `msgr-history-transfer`), plus the
+ * still-open provisioning channel, are handed to the history import once linked; it owns their discard/close (decision,
+ * timeout, stop, wipe). A failed link hands nothing over: the holder is discarded and the channel closed.
  * The user types nothing: no secret or credential ever comes from the renderer. Nothing here logs, and status()
  * carries only a state, a reason code and the QR matrix, never key material or the link code.
  */
@@ -51,7 +56,19 @@ export interface LinkPorts {
   deviceName?: string;
   /** Called once the flow reaches ready-for-initial-sync by linking (MSGR-12.9-DESKTOP starts its revocation watcher). */
   onLinked?: () => void;
+  /**
+   * MSGR-12.8-DESKTOP: once linked, the history import (history-import.ts accept) takes over the provisioning channel and a
+   * one-decision holder of the link-session key, bound to the linked account/device and this session's link code. Without
+   * this port (or when the link fails) the key is discarded and the channel closed exactly as before.
+   */
+  history?: (handoff: HistoryHandoff) => void;
 }
+/**
+ * What the link flow hands the history import: the phone relays its decision envelope on the SAME provisioning address,
+ * sealed to the SAME link-session key (msgr-ios docs/history-transfer.md). The key can open one decision envelope under
+ * HKDF info `msgr-history-transfer` and never a provisioning envelope; the history import owns discard() and close().
+ */
+export type HistoryHandoff = Readonly<{ key: HistoryDecisionKey; channel: ProvisioningChannel; aci: string; deviceId: number; linkCode: string }>;
 export type LinkStatus = Readonly<{ state: LinkState; reason: LinkReason; qr: string; uri: string }>;
 export interface LinkFlow {
   /** The current state; `qr` is the module matrix (rows of 0/1 joined by '/') only while waiting. */
@@ -101,15 +118,31 @@ export function createLinkFlow(ports: LinkPorts): LinkFlow {
     if (id !== null && seen.has(id)) { retire(); fail('replayed'); return; }
     if (ports.now() - issuedAt > codeLifetimeMs) { retire(); fail('expired'); return; }
     const opened = envelope ? held.open(envelope) : null;
-    // One code opens at most one envelope: the key is discarded before anything else happens.
+    // MSGR-12.8-DESKTOP: a history import takes a one-decision holder of the key and the channel BEFORE the key is discarded;
+    // the channel is kept out of retire() so it stays open for the phone's decision. Both are released below unless handed over.
+    const historyKey = opened && ports.history ? held.history?.() ?? null : null;
+    const kept = historyKey ? ch : null;
+    if (kept && channel === ch) channel = null;
+    // One code opens at most one PROVISIONING envelope: the key is discarded before anything else happens.
     retire();
     if (id !== null) seen.add(id);
     const plaintext = opened ? decodePlaintext(opened) : null;
     opened?.fill(0);
-    if (!plaintext) { fail('invalid-envelope'); return; }
-    try { await link(gen, plaintext); } finally { plaintext.identityKeyPair.fill(0); plaintext.profileKey?.fill(0); }
+    let handed = false;
+    try {
+      if (!plaintext) { fail('invalid-envelope'); return; }
+      try { handed = await link(gen, plaintext, historyKey && kept ? { key: historyKey, channel: kept } : null); } finally { plaintext.identityKeyPair.fill(0); plaintext.profileKey?.fill(0); }
+    } finally { if (!handed) { historyKey?.discard(); kept?.close(); } }
   }
-  async function link(gen: number, plaintext: ProvisioningPlaintext): Promise<void> {
+  /** Links; true only when a history hand-off was given to ports.history (which then owns the key and the channel). */
+  async function link(gen: number, plaintext: ProvisioningPlaintext, history: { key: HistoryDecisionKey; channel: ProvisioningChannel } | null): Promise<boolean> {
+    await linkOnly(gen, plaintext);
+    if (gen !== generation || state !== 'ready-for-initial-sync' || !history || !ports.history) return false;
+    const ctx = context();
+    if (ctx.state !== 'ready-for-initial-sync') return false;
+    try { ports.history(Object.freeze({ key: history.key, channel: history.channel, aci: ctx.aci, deviceId: ctx.deviceId, linkCode: plaintext.linkCode })); return true; } catch { return false; }
+  }
+  async function linkOnly(gen: number, plaintext: ProvisioningPlaintext): Promise<void> {
     if (!ports.native.identity(plaintext.identityKeyPair)) { fail('invalid-envelope'); return; }
     if (context().state !== 'unlinked') { fail('already-linked'); return; }
     state = 'linking'; reason = '';

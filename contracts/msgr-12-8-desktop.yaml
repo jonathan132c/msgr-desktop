@@ -1,0 +1,86 @@
+key: MSGR-12.8-DESKTOP
+historyImport:
+  coordinator: src/main/history-import.ts
+  codec: src/main/history-codec.ts
+  decisionOpener: src/main/link-native.ts (openHistoryEnvelope, historyKeyFrom)
+  handoff: src/main/provisioning.ts (the history port)
+  process: main
+  decisionTransport: the provisioning channel of the link session
+  archiveTransport: GET /v1/attachments/<id>/download-url and the signed GET
+  storage:
+    inbox: history-import msgr-history-import/1, msgr-attachment/1 records
+    encryptedAtRest: true
+  provisioningEnvelopeChanged: false
+exposedSurface:
+  capabilities: []
+  registrationApi: false
+  recoveryKeyApi: false
+proof:
+  decoder: src/main/history-codec.ts
+  decoderConstants: decisionFields, decisionOptional, decisionNullable, decisionWire
+  counterpartVector: test/fixtures/history/linked-history-transfer-v1.json
+  producerSchema: contracts/schemas/linked-history-transfer-v1.json
+  mockChecks: field names and wire name/nullable/optional/enum facts only
+  productionTests:
+  - test/history-codec.test.mjs
+  - test/history-import.test.mjs
+  - test/history-contract.test.mjs
+exposes: []
+dependsOn:
+- name: msgr-linked-history-transfer-v1
+  requires:
+    fields:
+    - v
+    - decision
+    - aci
+    - deviceId
+    - linkCode
+    - archiveId
+    - archiveKey
+    - indexAttachmentId
+    - indexDigest
+    - expiresAt
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      decision:
+        name: decision
+        nullable: false
+        optional: false
+        enum:
+        - transfer
+        - startFresh
+      aci:
+        name: aci
+        nullable: false
+        optional: false
+      deviceId:
+        name: deviceId
+        nullable: false
+        optional: false
+      linkCode:
+        name: linkCode
+        nullable: false
+        optional: false
+      archiveId:
+        name: archiveId
+        nullable: false
+        optional: true
+      archiveKey:
+        name: archiveKey
+        nullable: false
+        optional: true
+      indexAttachmentId:
+        name: indexAttachmentId
+        nullable: false
+        optional: true
+      indexDigest:
+        name: indexDigest
+        nullable: false
+        optional: true
+      expiresAt:
+        name: expiresAt
+        nullable: false
+        optional: true

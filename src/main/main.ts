@@ -21,6 +21,7 @@ import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from '.
 import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';
 import { startPrivateDiagnostics } from './diagnostics.js';
 import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';
+import { createHistoryImport, type HistoryImport } from './history-import.js';
 import { idleBoundary } from './idle-boundary.js';
 import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';
 import { linkBoundary } from './link-boundary.js';
@@ -109,6 +110,8 @@ export function deviceStore(): Promise<DeviceStoreOpenResult> {
  * Composes the production link flow over the encrypted store: the native libsignal adapter, the main-process
  * provisioning socket and PUT /v1/devices/link. An already-linked store resumes as ready-for-initial-sync; otherwise
  * the first code is shown. A store that refuses to open leaves linking failed (`store`), never a plaintext fallback.
+ * MSGR-12.7-DESKTOP: an already-linked store resumes the initial sync (replays the inbox, re-requests if not applied).
+ * MSGR-12.8-DESKTOP: and an accepted, unfinished history transfer resumes once that state applied (only missing parts).
  */
 export async function composeLink(): Promise<LinkFlow> {
   if (server.state !== 'configured') return link;
@@ -116,9 +119,9 @@ export async function composeLink(): Promise<LinkFlow> {
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
   openStore = opened.store;
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
-    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); } });
-  // MSGR-12.7-DESKTOP: an already-linked store resumes the initial sync (replays the inbox, re-requests if not applied).
-  void initialSync.start(); void messages.start();
+    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
+    history: (handoff) => historyImport.accept(handoff) });
+  void initialSync.start(); void messages.start(); void historyImport.resume();
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
   void prekeys.kick();
   return link;
@@ -149,9 +152,10 @@ const deliveryOrigin = server.state === 'configured' ? server.origin : '';
 const mailbox = createMailbox(() => openStore);
 const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   send: httpsSendMessages(observingCompat(httpsAuthed(deliveryOrigin, 30000, deliveryResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
-  update: () => { void updater.check(); }, received: (envelope) => { initialSync.received(envelope); messages.received(envelope); },
+  update: () => { void updater.check(); },
+  received: (envelope) => { initialSync.received(envelope); messages.received(envelope); void initialSync.settled().then(() => historyImport.resume()); },
   answered: (entry, answer) => { initialSync.answered(entry, answer); accountSync.answered(entry, answer); messages.answered(entry, answer); },
-  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); } });
+  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); void historyImport.resume(); } });
 // The initial linked-device sync (MSGR-12.7-DESKTOP): main-process only, over the same store, outbox and inbox. The phone's
 // snapshot arrives as own-device Signal ciphertext in `sync` envelopes; a session to each own device is installed only from
 // a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
@@ -217,10 +221,22 @@ function composeAttachments(): Attachments {
     transfer: signedTransfer(), messages: () => messages, chats: () => chats, live: (ref) => liveMessage(search, chats, ref), dialogs: electronDialogs(dialog), readPicked,
     writeChosen: writeChosenFile, media });
 }
+// The linked-device history import (MSGR-12.8-DESKTOP): after a link, the provisioning channel and a one-decision holder of
+// the link-session key go here (the link flow's `history` port); only the phone's explicit `transfer` decision bound to this
+// account, device and link code imports anything, and only after the initial state applied: the archive parts are fetched
+// through the attachment routes + signed GET, digest-verified before decrypt, opened in memory and applied into the same
+// search history / chat activity / attachment records; the one-time key is sealed in the store only until the import ends.
+function composeHistoryImport(): HistoryImport {
+  return createHistoryImport({ context: () => link.context(), store: () => openStore,
+    routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+    transfer: signedTransfer(), history: () => search, activity: () => chats, applied: () => initialSync.status().state === 'applied', now: Date.now,
+    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
+}
 let initialSync = composeSync();
 let accountSync = composeAccountSync();
 let messages = composeMessages();
 let attachments = composeAttachments();
+let historyImport = composeHistoryImport();
 // The chat list and New message (MSGR-13.2-DESKTOP): main-process only, over the same store (the applied snapshot, the
 // mailbox's drafts and the local activity/started records). Starting a conversation resolves the picked contact here and
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
@@ -286,7 +302,8 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.5-DESKTOP: prekey maintenance stops before the store closes (no new tick can find a store, and an in-flight
     // one finishes first), so nothing reopens the store or authenticates during the wipe; relink composes a fresh scheduler.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
-    closeStore: async () => { openStore = null; await prekeys.stop(); typing.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
+    closeStore: async () => { openStore = null; await prekeys.stop(); typing.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -391,4 +408,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null, pruneTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); attachments.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

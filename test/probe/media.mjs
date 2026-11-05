@@ -16,7 +16,7 @@
 // production bridge under the same protection (protected only while minimized).
 // Every wait is bounded and named on the effect's own event (no fixed sleeps).
 import { execFileSync } from 'node:child_process';
-import { BrowserWindow, powerMonitor } from 'electron';
+import { app, BrowserWindow, powerMonitor } from 'electron';
 import { linkFlow, media, mediaWorkerProcess, protection, serveCapabilities, updater } from '../../dist/main/main.js';
 import { attachmentsBoundary } from '../../dist/main/attachments-boundary.js';
 import { linkBoundary } from '../../dist/main/link-boundary.js';
@@ -72,6 +72,10 @@ export async function mediaProbe({ check, within }) {
   const event = (name) => within(new Promise((resolve) => win.once(name, resolve)), 15000, `window ${name}`);
   const hidden = () => protection.reasons().hidden;
   if (!win.isVisible()) { const shown = event('show'); win.show(); await shown; }
+  // macOS reports a window fully covered by other windows as hidden (its occlusion change emits 'hide' / 'show'), so a probe
+  // launched behind a covering window would start protected. Raise it first and wait for that 'show'; if none comes, the
+  // check below records the covered start as a failure.
+  if (hidden()) { const shown = event('show'); win.moveTop(); win.focus(); app.focus({ steal: true }); await shown.catch(() => null); }
   const atStart = hidden();
   let next = event('minimize'); win.minimize(); await next;
   const minimized = hidden();
