@@ -22,6 +22,8 @@ import { linksBoundary } from '../dist/main/links-boundary.js';
 import { staticLinkFlow } from '../dist/main/provisioning.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
+import { createSafetyNumbers } from '../dist/main/safety-numbers.js';
+import { safetyBoundary } from '../dist/main/safety-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { syncBoundary } from '../dist/main/sync-boundary.js';
 import { createTyping } from '../dist/main/typing.js';
@@ -61,6 +63,9 @@ const attachmentsHandlers = attachmentsBoundary(() => createAttachments({ store:
 const linksHandlers = linksBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), refused, () => 0);
 // MSGR-14.3-DESKTOP: the typing pair over no listed chat, typing off and a sender that must never run.
 const typingHandlers = typingBoundary(() => createTyping({ now: () => 0, timer: () => () => {}, enabled: () => false, online: () => false, send: refused, members: () => [] }));
+// MSGR-15.2-DESKTOP: the safety-number channels over no listed chat (every ref refused), nothing to verify, accept or send.
+const safetyHandlers = safetyBoundary(() => createSafetyNumbers({ ready: () => null, peers: () => null, fetchBundle: refused, members: () => [], emit: refused,
+  exclusive: (work) => work(), release: refused, now: () => 0 }));
 
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
@@ -79,12 +84,12 @@ test('the native boundary module exports only its capability handler table, hold
   assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
     && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
-    && !c.startsWith('typing.') && !c.startsWith('attachments.')), ['boundary.status']);
+    && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
-    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers]
+    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers]
     .map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');

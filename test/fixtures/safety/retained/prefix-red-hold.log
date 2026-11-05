@@ -1,0 +1,36 @@
+# MSGR-15.2-DESKTOP pre-fix red run (rubrics/fix-cause.md), retained verbatim from the test runner's output.
+# Command (darwin-arm64, through the kit's test_lifecycle wrapper): env MSGR_SAFETY_GATE=off node --test test/safety-hold.test.mjs
+# MSGR_SAFETY_GATE=off composes fixtures/messages/harness.mjs's message path WITHOUT the optional `safety` port, i.e. exactly
+# the pre-fix messages.ts send path (no hold: a changed identity is refused `foreign-identity` and retired, nothing records a
+# change). The hold / accept / third-key / inbound-change assertions are red there and green with the gate (npm run check).
+# The never-verified scope test, the stale-digits refusal and the verify tests pass on both, as they must.
+✔ AC1 the safety number shown is exactly the 60 digits libsignal derives for this account and Alice, with a QR; no camera or permission is involved (432.645667ms)
+✔ AC1 Mark as verified persists across a relaunch over the same store and syncs ONE verifySync naming the identity that was shown (395.0975ms)
+✔ AC1 verify refuses whole for digits other than the ones shown, a malformed or unknown ref, a group chat and extra fields (372.061667ms)
+✖ AC2 a previously verified peer's changed identity is recorded and shown as changed, with the NEW key's safety number (529.458ms)
+✖ AC2 while the change is unaccepted EVERY send entry point holds: text, attachment, edit, receipt and typing leave nothing on the relay (704.795209ms)
+✖ AC2 accepting the shown safety number re-pins exactly that key and releases every held message: each new device decrypts each once (676.235833ms)
+✖ AC2 decisive: the server serving a THIRD key before Accept never gets it trusted: the shown key is pinned, the third is a new change, still held (3856.143583ms)
+✔ AC2 decisive: an Accept of digits the screen showed BEFORE the candidate moved to a third key is refused and pins nothing (620.732042ms)
+✖ AC2 a message under a new key from a previously verified peer records a change; the next send names the key from the server's bundle and holds (546.55475ms)
+✔ AC2 scope: a peer that was NEVER verified keeps today's refusal (foreign-identity, retired), records no change and is never held (779.019459ms)
+✔ AC1 verifySync replays and an older one from another own device converge once (last writer wins per peer) (492.663291ms)
+ℹ tests 11
+ℹ pass 6
+ℹ fail 5
+
+✖ AC2 a previously verified peer's changed identity is recorded and shown as changed, with the NEW key's safety number
+  AssertionError [ERR_ASSERTION]: the change names the key the server now serves
+  + undefined
+  - 'BRPvmbrFdQqHPGjsvyPgkZmQZHRnsArsjZ4IbUh5Jywi'
+✖ AC2 while the change is unaccepted EVERY send entry point holds: text, attachment, edit, receipt and typing leave nothing on the relay
+  AssertionError [ERR_ASSERTION]: taken (written, retained), but held
+  + [ true, 'waiting' ]
+  - [ true, 'held' ]
+✖ AC2 accepting the shown safety number re-pins exactly that key and releases every held message: each new device decrypts each once
+  AssertionError [ERR_ASSERTION]: Missing expected rejection: not the number shown
+✖ AC2 decisive: the server serving a THIRD key before Accept never gets it trusted: the shown key is pinned, the third is a new change, still held
+  AssertionError [ERR_ASSERTION]: false !== true
+✖ AC2 a message under a new key from a previously verified peer records a change; the next send names the key from the server's bundle and holds
+  AssertionError [ERR_ASSERTION]: recorded, key not yet known
+  undefined !== ''

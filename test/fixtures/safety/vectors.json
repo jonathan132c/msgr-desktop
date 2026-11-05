@@ -1,0 +1,21 @@
+{
+  "provenance": "Transcribed verbatim from msgr-ios docs/safety-numbers.md (MSGR-2.7-IOS, pinned there by Tests/MsgrStorageTests/SafetyNumberTests.swift). The upstream vector is libsignal's version-2 vector (rust/protocol/src/fingerprint.rs, phone-number identifiers); the msgr vector is the same two keys with ACI identifiers.",
+  "iterations": 5200,
+  "version": 2,
+  "keys": {
+    "alice": "0506863bc66d02b40d27b8d49ca7c09e9239236f9d7d25d6fcca5ce13c7064d868",
+    "bob": "05f781b6fb32fed9ba1cf2de978d4d5da28dc34046ae814402b5c0dbd96fda907b"
+  },
+  "upstream": {
+    "aliceIdentifier": "+14152222222",
+    "bobIdentifier": "+14153333333",
+    "displayable": "300354477692869396892869876765458257569162576843440918079131",
+    "aliceScannableHex": "080212220a201e301a0353dce3dbe7684cb8336e85136cdc0ee96219494ada305d62a7bd61df1a220a20d62cbf73a11592015b6b9f1682ac306fea3aaf3885b84d12bca631e9d4fb3a4d"
+  },
+  "msgr": {
+    "aliceAci": "3f2c6a3e-1b7d-4c39-9a51-2d8e7f6b4c10",
+    "bobAci": "9d0652a3-dcc3-4d11-975f-74d61598733f",
+    "displayable": "392684688912706985634899866593617386288076254896458206571583",
+    "aliceQrPayload": "CAISIgogDSfciQRBY/MLyb7pPxjij0i10aOL7wIjxo2Eja7hvH0aIgogoHDwRIrM56ZIwIB4STAejf9gS63EnEt5sa4vIIu/xxc="
+  }
+}

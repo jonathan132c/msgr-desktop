@@ -76,7 +76,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-14.11-DESKTOP: the image viewer's main-process side (attachments.image) and the viewer script the entrypoint loads.
   'src/main/attachment-viewer.ts', 'src/renderer/viewer.js',
   // MSGR-14.4-DESKTOP: the quote attribution main.ts composes at launch (messages.list) and the quote script.
-  'src/main/quotes.ts', 'src/renderer/quote.js']);
+  'src/main/quotes.ts', 'src/renderer/quote.js',
+  // MSGR-15.2-DESKTOP: the safety numbers and boundary main.ts composes at launch, and the safety-number script.
+  'src/main/safety-numbers.ts', 'src/main/safety-boundary.ts', 'src/renderer/safety.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

@@ -7,7 +7,8 @@ import type { CapabilityHandlersFor } from './security.js';
  *   - messages.send {ref, text}: sends `text` to the chat the chat list lists under the opaque row ref `ref` (re-derived in the
  *     main process, messages.ts); an unknown or malformed ref, or an empty or oversized text, refuses the whole call. `state`
  *     is queued (sealed into the encrypted outbox), waiting (kept until the relay is reachable), unsupported (a group this
- *     account is not an active member of, or a blocked one) or unavailable (unlinked, store closed); `messageRef` is the opaque ref messages.list shows it under ('' when
+ *     account is not an active member of, or a blocked one), held (MSGR-15.2-DESKTOP: written and kept, sealed only once the changed
+ *     safety number of a previously verified peer is accepted) or unavailable (unlinked, store closed); `messageRef` is the opaque ref messages.list shows it under ('' when
  *     nothing was written); MSGR-14.4-DESKTOP `quoteRef`: '' sends no quote, else the opaque message ref (messages.list) of a
  *     LIVE message of the same chat, re-derived from the encrypted history (search.ts quotable, quotes.ts quoteOf): an unknown,
  *     foreign-chat, deleted or disappeared one refuses the whole call before anything is written or sent;
@@ -31,11 +32,12 @@ export function messagesBoundary(messages: () => Messages, receipts: () => Pick<
   return Object.freeze({
     'messages.send': async ({ ref, text, quoteRef }: { ref: string; text: string; quoteRef: string }) => {
       const result = await messages().send(ref, text, quoteRef);
-      return { schemaVersion: 1, sent: result.state === 'queued' || result.state === 'waiting', state: result.state, messageRef: result.messageRef };
+      // MSGR-15.2-DESKTOP `held`: taken (written, retained) but not sealed until the changed safety number is accepted.
+      return { schemaVersion: 1, sent: result.state === 'queued' || result.state === 'waiting' || result.state === 'held', state: result.state, messageRef: result.messageRef };
     },
     'messages.edit': async ({ ref, messageRef, text }: { ref: string; messageRef: string; text: string }) => {
       const result = await messages().edit(ref, messageRef, text);
-      return { schemaVersion: 1, edited: result.state === 'queued' || result.state === 'waiting', state: result.state };
+      return { schemaVersion: 1, edited: result.state === 'queued' || result.state === 'waiting' || result.state === 'held', state: result.state };
     },
     'drafts.get': ({ ref }: { ref: string }) => {
       const text = messages().draft(ref);

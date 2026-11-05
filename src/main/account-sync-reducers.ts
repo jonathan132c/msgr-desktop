@@ -198,11 +198,17 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     const id = ports.drafts?.conversationFor(e.scope, e.target) ?? null;
     if (id !== null) await ports.drafts?.saveDraft(id, e.text, e.timestamp);
   })),
+  // MSGR-15.2-DESKTOP: the identity key this account verified for a peer, last-writer-wins per peer (verify:<peerAci>, value the
+  // key's base64), so duplicates, replays and an offline backlog converge once. safety-numbers.ts reads it: verified while it
+  // equals the peer's pinned key; "previously verified" (a later change holds sends) while it is set at all.
+  verifySync: (state, e) => (e.kind !== 'verifySync' ? null : lww(state, verifyKey(e.peerAci), [e.timestamp, e.identityKey])),
 });
+/** MSGR-15.2-DESKTOP: the account-state key of one peer's verified identity (account-wide, never evicted). */
+export const verifyKey = (peerAci: string) => `verify:${peerAci}`;
 /** MSGR-14.1-DESKTOP: the account-state key of one chat's draft. */
 export const draftKey = (scope: DraftScope, target: string) => `draft:${scope}:${target}`;
 
-const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:');
+const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:') || key.startsWith('verify:');
 /** Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op. */
 export async function applyAccountEvent(ports: ReducerPorts, event: LinkedEvent): Promise<'applied' | 'unchanged'> {
   const state = readAccountState(ports.store);

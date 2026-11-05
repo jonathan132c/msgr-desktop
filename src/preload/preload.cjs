@@ -21,7 +21,8 @@
 // ref (MSGR-14.3-DESKTOP); attachments.thumbnail reads an image message's protected thumbnail pixels by opaque ref
 // (MSGR-14.20-DESKTOP); attachments.image reads the image viewer's protected picture of an image message by the same
 // opaque ref (MSGR-14.11-DESKTOP); messages.edit replaces the text of one of this account's own messages by opaque row +
-// message refs (MSGR-14.6-DESKTOP).
+// message refs (MSGR-14.6-DESKTOP); safety.status, safety.verify and safety.accept show a direct chat's safety number and
+// QR, mark it verified and accept a changed one, by opaque row ref + the digits shown (MSGR-15.2-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -31,6 +32,6 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
   'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
   'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
-  'messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit']);
+  'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

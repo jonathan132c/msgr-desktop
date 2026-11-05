@@ -1,0 +1,93 @@
+# Blackboard contract record for MSGR-15.2-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/safety-capability.test.mjs pins the
+# schema and test/safety-contract.test.mjs pins the consumed fingerprint facts and the exposes entry to the production code
+# (src/main/link-native.ts safetyFingerprint; src/main/account-sync-codec.ts verifyStateWire / verifyStateEnums /
+# verifyStateOptional / verifyStateNullable).
+key: MSGR-15.2-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). A chat crosses only as
+# the chat list's opaque 32-hex row ref (direct chats only).
+#   safety.status {ref} -> {state (unavailable | unverified | verified | changed), digits (60 digits or ''), qr (module matrix)}.
+#   safety.verify {ref, digits} -> {done}: Mark as verified, only for the digits shown now (else refused whole).
+#   safety.accept {ref, digits} -> {done}: accept the changed safety number shown now; held messages are then sent.
+# No aci, identity key, conversation id or fingerprint bytes are accepted or returned.
+exposedSurface:
+  capabilities:
+    - safety.status
+    - safety.verify
+    - safety.accept
+  registrationApi: false
+  recoveryKeyApi: false
+
+# CONSUMED producer facts (msgr-ios docs/safety-numbers.md, MSGR-2.7-IOS; vectors retained as test/fixtures/safety/vectors.json).
+safetyNumber:
+  producer: MSGR-2.7-IOS
+  source: msgr-ios docs/safety-numbers.md
+  iterations: 5200
+  version: 2
+  identifier: 'the 16 raw big-endian bytes of the ACI UUID (case-insensitive), never its text or a phone number'
+  keys: 'each side''s identity public key (33-byte serialized)'
+  displayable: '60 ASCII digits, the same on both sides; shown as 12 groups of 5'
+  qrPayload: 'the scannable fingerprint (version-2 protobuf) as standard base64 with padding; QR error correction M'
+  comparison: 'the phone scans this computer''s QR and compares; a scan never writes the verified flag, only Mark as verified does'
+
+# PROPOSED producer fact (desktop is the first producer and consumer). The published msgr-linked-account-state-v1 inventory
+# (MSGR-7.5-IOS) has no verification kind, so Mark as verified travels as its own closed v1 content document on the same
+# own-device channel (canonical JSON, 160-byte zero padding, own-device Signal ciphertext inside an own-aci `sync` envelope,
+# applied only after the sync.ts authorize-before-decrypt checks). Ordering: last-writer-wins per peer (verify:<peerAci> in
+# profile/account-state, the value the verified key's base64), so replays, restarts and an offline backlog converge. Until an
+# iOS ticket transcribes this kind a phone refuses it as an unknown kind (ignored): live phone convergence is a deferred
+# cross-device observation, not established here.
+exposes:
+- name: msgr-linked-verify-v1
+  type: mock
+  spec:
+    owner: src/main/account-sync-codec.ts
+    channel: own-device sync envelope (msgr-linked-account-state-v1 transport, MSGR-12.11-DESKTOP account-sync.ts)
+    producerPaths: safety-numbers.ts verify() -> account-sync.ts emit()
+    consumerPaths: sync.ts -> account-sync.ts apply() -> account-sync-reducers.ts verifySync
+    rendererCapability: safety.verify
+    fields:
+    - v
+    - verifySync.kind
+    - verifySync.timestamp
+    - verifySync.peerAci
+    - verifySync.identityKey
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      verifySync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - verifySync
+      verifySync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      verifySync.peerAci:
+        name: peerAci
+        nullable: false
+        optional: false
+      verifySync.identityKey:
+        name: identityKey
+        nullable: false
+        optional: false
+
+localState:
+  verified: 'profile/account-state verify:<peerAci> = the verified identity key (base64); the peer is verified while it equals the pinned inbox/peer-identity/<aci> key and no change is open'
+  change: 'one sealed inbox/peer-identity-change/<aci> {format: msgr-identity-change/1, candidate, at}, written only for a PREVIOUSLY verified peer whose key changed; null tombstone once accepted'
+  hold: 'while a change is open every 1:1 seal to that peer (text, attachment, edit, receipt, typing, a group hand-off) is retained unsealed: state held, nothing sent'
+  accept: 're-pins exactly the stored candidate (whose digits were shown), drops the peer sessions, closes the change and drains the held entries; a third key is a new change, held again'
+  noCamera: 'desktop shows its QR for the phone to scan; no camera or media permission (permissionDecision stays false)'
+  noLog: 'nothing in safety-numbers.ts, safety-boundary.ts or safety.js logs'
+
+prerequisites:
+  phoneTranscription: 'an iOS ticket must transcribe msgr-linked-verify-v1 so the phone and this computer converge; until then the phone ignores the kind'
+  phoneScan: 'the phone scanning this computer''s QR is a deferred observation (needs the iOS device)'
+  designArtboard: 'Desktop.dc.html has no safety-number artboard; the section reuses the details column vocabulary (workspace.css .safety); named gap for design review'
+  unverify: 'there is no un-verify in this ticket (named gap)'

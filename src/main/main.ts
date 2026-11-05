@@ -39,6 +39,8 @@ import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js
 import { createReceipts } from './receipts.js';
 import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
 import { prekeyProvisioning } from './prekey-ports.js';
+import { createSafetyNumbers } from './safety-numbers.js';
+import { safetyBoundary } from './safety-boundary.js';
 import { maintainPrekeys, schedulePrekeys } from './prekeys.js';
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
@@ -180,7 +182,7 @@ function composeMessages(): Messages {
     enqueue: (input) => delivery.enqueue(input), sendNow: (input) => delivery.sendNow(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
-    attachments: () => attachments.sink(), receipts: () => receipts,
+    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety,
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
 }
 // Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
@@ -255,6 +257,14 @@ const receipts = createReceipts({ context: () => link.context(), store: () => op
   history: () => search, emit: (event) => accountSync.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
 // Quoted replies (MSGR-14.4-DESKTOP): a quote is stored as the quoted id only; messages.list resolves it at read time against
 // the live history (search.ts) and names the QUOTED author from this chat's participants (quotes.ts), never the replier.
+// Safety numbers (MSGR-15.2-DESKTOP): a direct chat's 60-digit number and QR (libsignal Fingerprint, msgr-ios
+// docs/safety-numbers.md) over the pinned peer identity; Mark as verified syncs one verifySync to this account's other devices;
+// a changed identity of a previously verified peer holds every send to it (messages.ts seal) until Accept re-pins exactly the
+// shown candidate on the messages lane and the held entries drain. No camera: the phone scans this computer's QR.
+const safety = createSafetyNumbers({ ready: () => { const ctx = link.context(); return ctx.state === 'ready-for-initial-sync' && openStore ? { ctx, store: openStore } : null; },
+  peers: messagePeers, members: () => chats.members(), emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
+  fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+  release: () => messages.resume(), now: Date.now });
 const quoteAuthors = createQuoteAuthors({ own: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; },
   store: () => openStore, members: () => chats.members() });
 function composeUnlink(): UnlinkService {
@@ -344,7 +354,7 @@ void app.whenReady().then(async () => {
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
-    ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection),
+    ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()) }));
 

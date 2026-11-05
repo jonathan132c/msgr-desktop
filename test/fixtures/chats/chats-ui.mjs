@@ -51,7 +51,7 @@ const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size:
 export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
-  composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false } = {}) {
+  composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -59,6 +59,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     withRequests ? read('requests.js').catch(() => '') : '', withComposer ? read('compose.js').catch(() => '') : '', withTyping ? read('typing.js').catch(() => '') : '',
     withQuotes ? read('quote.js').catch(() => '') : '']);
   const viewerSource = withViewer ? await read('viewer.js').catch(() => '') : '';
+  const safetySource = withSafety ? await read('safety.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -136,13 +137,15 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // width or height assignment resets to transparent as the platform does. `paints` counts putImageData calls.
   const canvasOf = (node) => {
     let width = 300, height = 150;
-    const reset = () => { if (node.bitmap) node.bitmap.fill(0); };
+    const reset = () => { if (node.bitmap) node.bitmap.fill(0); node.fills = []; };
     Object.defineProperty(node, 'width', { get: () => width, set: (v) => { width = Number(v); reset(); }, enumerable: true });
     Object.defineProperty(node, 'height', { get: () => height, set: (v) => { height = Number(v); reset(); }, enumerable: true });
     node.bitmap = null; node.paints = 0;
+    // MSGR-15.2-DESKTOP: fillStyle + fillRect as safety.js paints the QR matrix (as link.js does), each fill recorded in `fills`.
+    node.fills = [];
     const ctx = { createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
       putImageData: (img) => { node.bitmap = Uint8ClampedArray.from(img.data); node.paints++; notify(); },
-      clearRect: () => reset() };
+      clearRect: () => reset(), fillStyle: '', fillRect(x, y, w, h) { node.fills.push([this.fillStyle, x, y, w, h]); } };
     node.getContext = (kind) => (kind === '2d' ? ctx : null);
   };
   // A node leaving its parent loses its layout box, so every scroll container in it is back at the top (the platform's reset).
@@ -234,7 +237,20 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     byId.get('viewer-prev').disabled = true; byId.get('viewer-next').disabled = true; byId.get('viewer-canvas')._hidden = true; byId.get('viewer-note')._hidden = true;
     viewerNodes.push(dialog);
   }
-  tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...ids('details-title', 'details-close')));
+  // MSGR-15.2-DESKTOP: with `safety: true`, index.html's #safety section in #details (hidden): the changed warning (role=alert,
+  // hidden, with a disabled Accept), the digits group (its static label), the hidden QR canvas, the state value, the hidden Mark
+  // as verified, the hidden help line, the note.
+  const safetyNodes = [];
+  if (withSafety) {
+    const section = tree(element('section', 'safety'), tree(element('div', 'safety-changed'), element('button', 'safety-accept')), element('div', 'safety-digits'),
+      element('canvas', 'safety-qr'), element('span', 'safety-state'), element('button', 'safety-verify'), element('p', 'safety-help'), element('p', 'safety-note'));
+    section._hidden = true; byId.get('safety-changed')._hidden = true; byId.get('safety-changed').setAttribute('role', 'alert'); byId.get('safety-accept').disabled = true;
+    byId.get('safety-digits').setAttribute('role', 'group'); byId.get('safety-digits').setAttribute('aria-label', 'Safety number');
+    byId.get('safety-qr')._hidden = true; byId.get('safety-verify')._hidden = true; byId.get('safety-help')._hidden = true; byId.get('safety-note')._hidden = true;
+    byId.get('safety-note').setAttribute('role', 'status'); byId.get('safety-note').setAttribute('aria-live', 'polite');
+    safetyNodes.push(section);
+  }
+  tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...ids('details-title', 'details-close'), ...safetyNodes));
   // index.html's Settings > Chat folders section (MSGR-13.4-DESKTOP), hidden until linked.
   const settingsNodes = folders ? [tree(element('section', 'folders'), element('ul', 'folders-list'),
     tree(element('div', 'folders-rename'), element('input', 'folders-rename-name'), element('button', 'folders-rename-save'), element('button', 'folders-rename-cancel')),
@@ -318,7 +334,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   class FileReader {
     readAsDataURL(blob) { reads.push({ start: blob.start, size: blob.size }); queueMicrotask(() => { this.result = `data:${blob.type || 'application/octet-stream'};base64,${blob.bytes.toString('base64')}`; this.onload?.(); notify(); }); }
   }
-  const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader, atob: globalThis.atob });
+  // getComputedStyle: the two QR colors safety.js reads (MSGR-15.2-DESKTOP), link.css's QR pair.
+  const qrColors = { '--link-qr-light': '#EEF1EC', '--link-qr-dark': '#111A00' };
+  const getComputedStyle = () => ({ getPropertyValue: (name) => qrColors[name] ?? '' });
+  const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader, atob: globalThis.atob, getComputedStyle });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search) vm.runInContext(searchSource, context);
@@ -359,6 +378,13 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     count: byId.get('viewer-count').textContent, prev: !byId.get('viewer-prev').disabled, next: !byId.get('viewer-next').disabled } : null);
   if (viewerNode) watch(viewerNode, signals.viewer, showViewer);
   if (withViewer && viewerSource !== '') vm.runInContext(viewerSource, context);
+  // MSGR-15.2-DESKTOP: with `safety: true` the production safety-number script runs last, as in index.html; every #safety
+  // data-* write (state, loads) wakes until(). MSGR_RENDERER_SRC without a safety.js runs nothing for it (the pre-fix renderer).
+  if (withSafety) {
+    const node = byId.get('safety'), plain = node.dataset;
+    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+    if (safetySource !== '') vm.runInContext(safetySource, context);
+  }
 
   // `ms` (optional) widens the stall bound for a wait behind a real main-process round trip.
   // Bounded and named (a stall detector, never a sleep): 20 s (was the shared 5 s within() default), because an answer behind a wait
@@ -379,7 +405,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', showViewer, idle, quoteLoaded: quoteSource !== '', document,
+    viewerLoaded: viewerSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

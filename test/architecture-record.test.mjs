@@ -127,8 +127,10 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(receiptsOwned, ['messages.read'], 'MSGR-14.2-DESKTOP owns marking the active chat read');
   const editOwned = await owned('msgr-14-6-desktop.yaml');
   assert.deepEqual(editOwned, ['messages.edit'], 'MSGR-14.6-DESKTOP owns editing an own message');
+  const safetyOwned = await owned('msgr-15-2-desktop.yaml');
+  assert.deepEqual(safetyOwned, ['safety.status', 'safety.verify', 'safety.accept'], 'MSGR-15.2-DESKTOP owns the safety number');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
-    ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...linksOwned,
+    ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));

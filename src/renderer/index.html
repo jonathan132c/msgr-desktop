@@ -73,6 +73,15 @@
 <aside id="details" class="details" data-region="details" aria-labelledby="details-title">
 <div class="details-head"><div><h2 id="details-title">Details</h2><p id="details-about" class="details-about" hidden></p></div><button id="details-close" class="button-icon details-close" type="button" aria-label="Close details" aria-controls="details"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="details-rows" class="details-rows" hidden></div>
+<!-- MSGR-15.2-DESKTOP: a direct chat's safety number (safety.js over safety.status / safety.verify / safety.accept): the 60 digits as 12 groups of 5 in the mono font, the QR the phone scans (no camera here), the state row, Mark as verified, and the changed-identity warning with Accept. Named gap: the design of record has no safety-number artboard; the section reuses the details column's vocabulary (the uppercase section heading, the 16 px surface card with 44 px rows, the 44 px accent buttons, the muted help line; workspace.css .safety). -->
+<section id="safety" class="safety" aria-labelledby="safety-title" hidden>
+<h3 id="safety-title">Safety number</h3>
+<div id="safety-changed" class="safety-changed" role="alert" hidden><p class="safety-changed-text">Your safety number with this contact changed. Messages to them wait until you accept the new one.</p><button id="safety-accept" class="button-accent safety-action" type="button" disabled>Accept new safety number</button></div>
+<div class="details-rows safety-card"><div id="safety-digits" class="safety-digits" role="group" aria-label="Safety number"></div><canvas id="safety-qr" class="safety-qr" role="img" aria-label="Safety number code for your contact's phone to scan" hidden></canvas><div class="details-row"><span>Status</span><span id="safety-state" class="details-value"></span></div></div>
+<button id="safety-verify" class="button-accent safety-action" type="button" hidden>Mark as verified</button>
+<p id="safety-help" class="details-about safety-help" hidden>Compare these numbers with your contact, or let them scan this code with their phone.</p>
+<p id="safety-note" class="details-about" role="status" aria-live="polite" hidden></p>
+</section>
 </aside>
 </div>
 <main class="link-page">
@@ -128,4 +137,4 @@
 <p id="update-status" role="status"></p><p id="update-version"></p><p id="update-notes"></p>
 <button id="update-install" type="button" hidden>Install update</button></section>
 <div id="idle-footer" class="idle-footer" hidden><svg class="idle-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg><span id="idle-footer-text" role="status" aria-live="polite"></span></div>
-</main></div><script src="./diagnostics.js"></script></body></html>
+</main></div><script src="./diagnostics.js"></script><script src="./safety.js" defer></script></body></html>
