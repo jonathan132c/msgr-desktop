@@ -238,13 +238,15 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     viewerNodes.push(dialog);
   }
   // MSGR-15.2-DESKTOP: with `safety: true`, index.html's #safety section in #details (hidden): the changed warning (role=alert,
-  // hidden, with a disabled Accept), the digits group, the hidden QR canvas, the state value, the hidden Mark as verified, the note.
+  // hidden, with a disabled Accept), the digits group (its static label), the hidden QR canvas, the state value, the hidden Mark
+  // as verified, the hidden help line, the note.
   const safetyNodes = [];
   if (withSafety) {
     const section = tree(element('section', 'safety'), tree(element('div', 'safety-changed'), element('button', 'safety-accept')), element('div', 'safety-digits'),
-      element('canvas', 'safety-qr'), element('span', 'safety-state'), element('button', 'safety-verify'), element('p', 'safety-note'));
+      element('canvas', 'safety-qr'), element('span', 'safety-state'), element('button', 'safety-verify'), element('p', 'safety-help'), element('p', 'safety-note'));
     section._hidden = true; byId.get('safety-changed')._hidden = true; byId.get('safety-changed').setAttribute('role', 'alert'); byId.get('safety-accept').disabled = true;
-    byId.get('safety-qr')._hidden = true; byId.get('safety-verify')._hidden = true; byId.get('safety-note')._hidden = true;
+    byId.get('safety-digits').setAttribute('role', 'group'); byId.get('safety-digits').setAttribute('aria-label', 'Safety number');
+    byId.get('safety-qr')._hidden = true; byId.get('safety-verify')._hidden = true; byId.get('safety-help')._hidden = true; byId.get('safety-note')._hidden = true;
     byId.get('safety-note').setAttribute('role', 'status'); byId.get('safety-note').setAttribute('aria-live', 'polite');
     safetyNodes.push(section);
   }

@@ -243,6 +243,34 @@ test('AC2 a message under a new key from a previously verified peer records a ch
   } finally { await f.cleanup(); }
 });
 
+test('AC2 a candidate-less change whose bundle the relay cannot serve stops the drain and backs off: one GET per pass, never one per held message', async () => {
+  const { f, ref } = await verifiedAlice();
+  try {
+    const fresh = reregister(f);
+    await f.pairWith(fresh[0]);
+    await f.deliver([await f.frame(fresh[0], textDoc(f.h.clock.now, 'under a new key'))]);
+    assert.equal(changeOf(f, alice)?.candidate, '', 'recorded, key not yet known');
+    const since = f.puts(alice).length;
+    // The relay cannot serve Alice's bundle now (GET /v1/keys/<alice>/1 answers 404).
+    f.accounts.set(alice, []);
+    for (const n of [1, 2, 3]) {
+      f.h.clock.now += 1;
+      const held = await f.call('messages.send', { ref, text: `quartz-safety-unreachable-${n}`, quoteRef: '' });
+      assert.equal(held.state, 'held', `send ${n} is still said held`);
+    }
+    await f.settled('held while unreachable');
+    const before = f.fetches.calls;
+    await f.messages.resume(); await f.settled('a reconnect drain');
+    assert.equal(f.fetches.calls - before, 1, 'the drain stops at the first unreachable bundle (as an offline seal does)');
+    assert.equal(changeOf(f, alice)?.candidate, '', 'nothing recorded from a failed fetch');
+    // Reachable again: the next reconnect names the candidate from the server's bundle; still held, nothing sent.
+    f.accounts.set(alice, fresh);
+    await f.messages.resume(); await f.settled('reachable again');
+    assert.equal(changeOf(f, alice)?.candidate, b64(fresh[0].identityKey));
+    assert.deepEqual(putsSince(f, since), [], 'nothing left for Alice while the change is unaccepted');
+  } finally { await f.cleanup(); }
+});
+
 test('AC2 scope: a peer that was NEVER verified keeps today\'s refusal (foreign-identity, retired), records no change and is never held', async () => {
   const f = await messagesFixture({ safety: true });
   try {

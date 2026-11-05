@@ -508,7 +508,7 @@ button:disabled { cursor: default; }
 .safety-card { padding-top: var(--space-4); align-items: center; gap: var(--space-3); }
 .safety-digits { display: grid; grid-template-columns: repeat(var(--ws-safety-columns), auto); gap: var(--space-1) var(--space-3); justify-content: center;
   font-family: var(--font-mono); font-size: var(--ws-safety-digits-size); letter-spacing: var(--ws-safety-digits-tracking); color: var(--color-text); }
-.safety-qr { display: block; width: var(--ws-safety-qr-max); max-width: 100%; height: auto; border-radius: var(--radius-1); }
+.safety-qr { display: block; width: var(--ws-safety-qr-max); max-width: 100%; height: auto; border-radius: var(--radius-1); image-rendering: pixelated; }
 .safety-card .details-row { align-self: stretch; }
 .safety-action { align-self: flex-start; }
 .safety-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }

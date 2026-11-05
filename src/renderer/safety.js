@@ -20,6 +20,7 @@
   if (!section || !rows) return;
   const digitsNode = by('safety-digits'), qr = by('safety-qr'), stateNode = by('safety-state'), verify = by('safety-verify');
   const changed = by('safety-changed'), accept = by('safety-accept'), note = by('safety-note'), badge = by('conversation-verified');
+  const help = by('safety-help');
   const bridge = window.msgr;
   if (!bridge) return;
   const refreshMs = 3000;
@@ -46,8 +47,10 @@
     const groups = /^\d{60}$/.test(s.digits) ? s.digits.match(/\d{5}/g) : [];
     shown = groups.length === 12 ? s.digits : '';
     digitsNode.replaceChildren(...groups.map((g) => { const span = document.createElement('span'); span.className = 'safety-group'; span.textContent = g; return span; }));
-    digitsNode.setAttribute('aria-label', groups.length ? `Safety number ${groups.join(' ')}` : 'Safety number');
+    // The group keeps its static "Safety number" label (index.html): the spans are read once, never the label AND the spans.
     paint(shown === '' ? '' : s.qr);
+    // The compare / scan help only while there is a number and a code to compare or scan.
+    if (help) help.hidden = shown === '' || qr.hidden;
     stateNode.textContent = words[s.state] ?? words.unavailable;
     verify.hidden = !(s.state === 'unverified' && shown !== ''); verify.disabled = busy;
     changed.hidden = s.state !== 'changed'; accept.disabled = busy || shown === '';

@@ -2,7 +2,7 @@ import type { VerifySync } from './account-sync-codec.js';
 import { readAccountState, verifyKey } from './account-sync-reducers.js';
 import type { EmitResult } from './account-sync.js';
 import type { ChatMember } from './chats.js';
-import { linkNative, safetyFingerprint, type PeerSessions } from './link-native.js';
+import { safetyFingerprint, type PeerSessions } from './link-native.js';
 import { readMessagesProgress } from './messages.js';
 import { encodeQr, qrRows } from './qr.js';
 import { isLowerUuid, strictBase64, type WireBundle } from './sync-codec.js';
@@ -20,7 +20,7 @@ import type { DeviceAuth } from './unlink.js';
  *     {format: msgr-identity-change/1, candidate (the new key's base64, '' until a bundle names it), at} is written. While it
  *     is open, messages.ts holds EVERY 1:1 seal to that peer (held(): text, attachment, edit, receipt, typing, a group
  *     hand-off), its entries retained, never sealed, nothing sent. A candidate-less change asks the server for the peer's
- *     device-1 bundle on the next send: a different key becomes the candidate; the pinned key again closes the record (the
+ *     device-1 bundle on the next send (a failed fetch is an offline seal: the drain stops and backs off): a different key becomes the candidate; the pinned key again closes the record (the
  *     server confirms no change; nothing is trusted). A peer never verified keeps the 14.1 behavior (refused, retired).
  *   - accept(ref, digits): the ONE deliberate re-pin. Only the stored candidate is pinned (never a renderer value, never the
  *     server's key of the moment), and only when `digits` is exactly the safety number computed for it now (the one the user
@@ -37,9 +37,14 @@ export const changeRecordId = (peerAci: string) => `peer-identity-change/${peerA
 export type SafetyState = 'unavailable' | 'unverified' | 'verified' | 'changed';
 export type SafetyView = Readonly<{ state: SafetyState; digits: string; qr: string }>;
 /** What messages.ts consults on its lane (never re-entering it). */
+/**
+ * held(): false = clear; 'held' = the change is open (sends wait); 'offline' = open AND its candidate-less bundle could not be
+ * fetched now (sends wait; messages.ts treats it as an offline seal: the drain stops and the item cools down).
+ */
+export type Hold = false | 'held' | 'offline';
 export interface SafetyGate {
-  /** True while the peer's change is open (sends wait); resolves a candidate-less change from the server's bundle first. */
-  held(peerAci: string): Promise<boolean>;
+  /** Truthy while the peer's change is open (sends wait); resolves a candidate-less change from the server's bundle first. */
+  held(peerAci: string): Promise<Hold>;
   /** A key other than the pinned one was seen (null: a refused message, key unknown); true when it is (now) a recorded change. */
   changed(peerAci: string, candidate: Uint8Array | null): Promise<boolean>;
 }
@@ -84,27 +89,36 @@ export function createSafetyNumbers(ports: SafetyPorts): SafetyNumbers {
     if (!m || m.row.kind !== 'direct' || !isLowerUuid(m.aci)) throw refused();
     return m.aci;
   };
-  /** The safety number of this account and the peer under `remoteKey` (base64 or bytes), or null. */
+  // status() is polled (safety.js every 3 s) while its inputs rarely change: each number (60 digits + QR rows) is derived once
+  // per (own aci, own PUBLIC key, peer aci, peer key) and kept in a small bounded map (public values only; no private key read).
+  const memo = new Map<string, Readonly<{ digits: string; qr: string }>>(), memoMax = 16;
+  /** The safety number + QR matrix of this account and the peer under `remoteKey`, or null. */
   const fingerprint = (r: Ready, aci: string, remoteKey: Uint8Array) => {
-    const pair = r.ctx.identityKeyPair();
-    try {
-      const own = linkNative.identity(pair);
-      return own ? safetyFingerprint({ aci: r.ctx.aci, identityKey: own.publicKey }, { aci, identityKey: remoteKey }) : null;
-    } finally { pair.fill(0); }
+    const own = r.ctx.identityPublicKey(), key = `${r.ctx.aci}.${b64(own)}.${aci}.${b64(remoteKey)}`, hit = memo.get(key);
+    if (hit) return hit;
+    const f = safetyFingerprint({ aci: r.ctx.aci, identityKey: own }, { aci, identityKey: remoteKey });
+    if (!f) return null;
+    const view = Object.freeze({ digits: f.displayable, qr: qrRows(encodeQr(f.scannable)) });
+    memo.set(key, view);
+    for (const old of [...memo.keys()].slice(0, Math.max(0, memo.size - memoMax))) memo.delete(old);
+    return view;
   };
   const gate: SafetyGate = {
     async held(aci) {
       const r = ports.ready();
       if (!r) return false;
       let change: Change | null;
-      try { change = readChange(r.store, aci); } catch { return true; }
+      try { change = readChange(r.store, aci); } catch { return 'held'; }
       if (!change) return false;
-      if (change.candidate !== '') return true;
-      const bundle = await ports.fetchBundle(r.ctx.deviceAuth(), aci, 1).catch(() => null), pinned = ports.peers(r)?.pinnedIdentity(aci) ?? null;
-      if (!bundle || !pinned) return true;
+      if (change.candidate !== '') return 'held';
+      const pinned = ports.peers(r)?.pinnedIdentity(aci) ?? null;
+      if (!pinned) return 'held';
+      // A failed fetch is an offline seal to messages.ts (the drain stops, the item backs off), never a refetch per held item.
+      const bundle = await ports.fetchBundle(r.ctx.deviceAuth(), aci, 1).catch(() => null);
+      if (!bundle) return 'offline';
       if (pinned.equals(bundle.identityKey)) { await put(r, aci, null); return false; }
       await put(r, aci, { format: changeFormat, candidate: b64(bundle.identityKey), at: change.at });
-      return true;
+      return 'held';
     },
     async changed(aci, candidate) {
       const r = ports.ready();
@@ -129,14 +143,14 @@ export function createSafetyNumbers(ports: SafetyPorts): SafetyNumbers {
       const shown = change ? strictBase64(change.candidate, 33) : pinned;
       const state: SafetyState = change ? 'changed' : !pinned ? 'unavailable' : verifiedKey(r, aci) === b64(pinned) ? 'verified' : 'unverified';
       const f = shown ? fingerprint(r, aci, shown) : null;
-      return Object.freeze({ state, digits: f?.displayable ?? '', qr: f ? qrRows(encodeQr(f.scannable)) : '' });
+      return Object.freeze({ state, digits: f?.digits ?? '', qr: f?.qr ?? '' });
     },
     async verify(ref: string, digits: string): Promise<boolean> {
       const aci = peerOf(ref), r = ports.ready();
       if (!r || typeof digits !== 'string') return false;
       const pinned = ports.peers(r)?.pinnedIdentity(aci) ?? null, stored = readAccountState(r.store).versions[verifyKey(aci)];
       // Only the pinned key whose number was displayed, and never while a change is open (Accept it first).
-      if (!pinned || readChange(r.store, aci) || fingerprint(r, aci, pinned)?.displayable !== digits) throw refused();
+      if (!pinned || readChange(r.store, aci) || fingerprint(r, aci, pinned)?.digits !== digits) throw refused();
       if (stored?.[1] === b64(pinned)) return true;
       const outcome = await ports.emit({ v: 1, kind: 'verifySync', timestamp: Math.max(ports.now(), (stored?.[0] ?? 0) + 1), peerAci: aci, identityKey: b64(pinned) });
       if (outcome === 'refused') throw refused();
@@ -150,7 +164,7 @@ export function createSafetyNumbers(ports: SafetyPorts): SafetyNumbers {
         const change = readChange(r.store, aci), candidate = change ? strictBase64(change.candidate, 33) : null;
         // The candidate the user was shown, re-derived here: a key that changed again since is refused (shown anew).
         if (!change) return false;
-        if (!candidate || typeof digits !== 'string' || fingerprint(r, aci, candidate)?.displayable !== digits) throw refused();
+        if (!candidate || typeof digits !== 'string' || fingerprint(r, aci, candidate)?.digits !== digits) throw refused();
         const progress = readMessagesProgress(r.store), devices = [...new Set([...(progress.devices[aci] ?? [1]), ...(progress.refresh[aci] ?? [])])];
         if (!(await peers.repin(aci, candidate, devices))) throw refused();
         await put(r, aci, null);

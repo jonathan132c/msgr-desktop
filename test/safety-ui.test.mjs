@@ -8,8 +8,8 @@ import { IdentityKeyPair } from '@signalapp/libsignal-client';
 import { attachmentsFixture, plaintextOf } from './fixtures/attachments/harness.mjs';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
 import { loadSearchUi } from './fixtures/search/search-ui.mjs';
-import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
-import { peerDevice } from './fixtures/messages/peers.mjs';
+import { alice, bob, messagesFixture } from './fixtures/messages/harness.mjs';
+import { peerDevice, textDoc } from './fixtures/messages/peers.mjs';
 
 const ALICE = 'Alice Liddell';
 const ui = (f) => loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), { safety: true, composer: true });
@@ -141,6 +141,57 @@ test('AC2 a held ATTACHMENT and a held EDIT are each said in the composer (#comp
     await f.settled('held');
     assert.deepEqual(f.puts(alice).slice(since), [], 'nothing left for Alice');
   } finally { await a.cleanup(); }
+});
+
+test('AC2 a held GROUP text says a member\'s number changed and that it is accepted in that member\'s own chat, not in the group\'s Details', async () => {
+  const f = await messagesFixture({ safety: true });
+  try {
+    const group = await f.ref('Book club');
+    await f.call('messages.send', { ref: group, text: 'quartz-safety-group-first', quoteRef: '' });
+    await f.settled('Bob pinned by the hand-off');
+    const pinned = f.h.store().get('inbox', `peer-identity/${bob}`)?.value;
+    await f.h.phoneSends([{ v: 1, kind: 'verifySync', timestamp: f.h.clock.now, peerAci: bob, identityKey: pinned }]);
+    await f.settled('Bob verified');
+    const fresh = peerDevice({ aci: bob, deviceId: 1, identity: Buffer.from(IdentityKeyPair.generate().serialize()), registrationId: 8101 });
+    f.accounts.set(bob, [fresh]);
+    await f.pairWith(fresh);
+    await f.deliver([await f.frame(fresh, textDoc(f.h.clock.now, 'bob under a new key'))]);
+    f.h.clock.now += 1000;
+    const c = await ui(f);
+    await c.rendered(1);
+    await c.until(() => c.row('Book club') !== null, 'group listed');
+    c.row('Book club').click();
+    const field = c.by('composer-field');
+    field.value = 'quartz-safety-ui-group-held'; field.dispatch('input');
+    await c.until(() => !c.by('composer-send').disabled, 'Send enabled');
+    c.by('composer-send').click();
+    await c.until(() => c.by('composer').dataset.state === 'held', 'the group send answered held');
+    const note = c.by('composer-note');
+    assert.equal(note.hidden, false);
+    assert.match(note.textContent, /someone in this group changed/);
+    assert.match(note.textContent, /Open your chat with them/);
+    assert.doesNotMatch(note.textContent, /with this contact/, 'never the direct-chat wording a group\'s Details cannot answer');
+    assert.equal(c.by('safety').hidden, true, 'the group\'s Details still has no safety section');
+  } finally { await f.cleanup(); }
+});
+
+test('the help line shows only with a number and a code; the digits group keeps its static label (the spans are read once)', async () => {
+  const f = await messagesFixture({ safety: true });
+  try {
+    // Before any pin: unavailable, no digits, no code, no help asking to compare them.
+    let c = await openAlice(f);
+    assert.deepEqual([c.by('safety').hidden, c.by('safety-qr').hidden, c.by('safety-help').hidden], [false, true, true]);
+    assert.equal(c.by('safety-digits').getAttribute('aria-label'), 'Safety number');
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'pin first', quoteRef: '' }); await f.settled('pinned');
+    const before = loads(c);
+    c.tick();
+    await c.until(() => loads(c) > before, 'the periodic re-read');
+    assert.deepEqual([c.by('safety-qr').hidden, c.by('safety-help').hidden], [false, false], 'now a number and a code to compare');
+    assert.equal(shown(c).groups.length, 12);
+    assert.equal(c.by('safety-digits').getAttribute('aria-label'), 'Safety number', 'never the 60 digits again in the label');
+    const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+    assert.match(css, /\.safety-qr \{[^}]*image-rendering: pixelated/, 'the QR modules stay sharp when the canvas is scaled (as .link-qr-code)');
+  } finally { await f.cleanup(); }
 });
 
 test('the section is for direct chats only: a group shows none and asks nothing; every visual value lives in workspace.css', async () => {

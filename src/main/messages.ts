@@ -224,7 +224,9 @@ export function createMessages(ports: MessagePorts): Messages {
   const save = (r: Ready, progress: Progress) => r.store.put(syncNamespace, messagesRecordId, progress);
 
   // Why the last deliver/deliverGroup returned false: a refused install never succeeds later (retired), offline stops a drain.
-  let failure: 'retire' | 'offline' | 'held' | 'other' = 'other';
+  // MSGR-15.2-DESKTOP `held-offline`: held (said `held`) because a candidate-less change's bundle could not be fetched: offline to a drain.
+  let failure: 'retire' | 'offline' | 'held' | 'held-offline' | 'other' = 'other';
+  const offline = () => failure === 'offline' || failure === 'held-offline';
   const fail = (reason: MessageRefusal, kind: typeof failure = 'other') => { counts[reason]++; failure = kind; return false; };
   type Bundles = Map<string, Promise<WireBundle | null>>;
   const fetchOnce = (r: Ready, bundles: Bundles, aci: string, d: number) => {
@@ -247,7 +249,8 @@ export function createMessages(ports: MessagePorts): Messages {
     const before = readMessagesProgress(r.store), aci = item.peerAci, devices = before.devices[aci] ?? [1], gate = ports.safety?.() ?? null;
     // MSGR-15.2-DESKTOP: every 1:1 seal (text, attachment, edit, receipt, typing, a group hand-off) waits while the peer's change is unaccepted
     // (a group text itself is held in deliverGroup, before any hand-off or groupSeal).
-    if (gate && await gate.held(aci)) return none('identity', 'held');
+    const hold = gate ? await gate.held(aci) : false;
+    if (hold) return none('identity', hold === 'offline' ? 'held-offline' : 'held');
     for (const d of await needInstall(peers, before, aci)) {
       const bundle = await fetchOnce(r, bundles, aci, d);
       if (!bundle) return none('network', 'offline');
@@ -346,7 +349,10 @@ export function createMessages(ports: MessagePorts): Messages {
     // MSGR-15.2-DESKTOP: a group text waits (retained, `held`, nothing sealed or sent to anyone) while ANY active member is a
     // previously verified peer whose changed identity is unaccepted, whether or not that member already holds this device's sender key.
     const gate = ports.safety?.() ?? null;
-    if (gate) for (const aci of roster) if (aci !== own && await gate.held(aci)) return fail('identity', 'held');
+    if (gate) for (const aci of roster) {
+      const hold = aci === own ? false : await gate.held(aci);
+      if (hold) return fail('identity', hold === 'offline' ? 'held-offline' : 'held');
+    }
     // One progress read for the whole roster; the members still lacking this device's sender key get it 1:1. Their bundles
     // are prefetched in a sliding window of bundleConcurrency ahead of the member being handed off (installs and seals stay
     // serial: they rewrite the shared session records), so a member that fails wastes at most one window of fetched bundles.
@@ -400,7 +406,7 @@ export function createMessages(ports: MessagePorts): Messages {
   /** Seals and queues `item` on the lane, else retains it (re-sent on reconnect / 200): queued or waiting. */
   const queue = (r: Ready, item: Outbound): Promise<SendState> => lane(async () => {
     if (await deliverAny(r, item)) return 'queued' as const;
-    await retain(r, item); return failure === 'held' ? 'held' as const : 'waiting' as const;
+    await retain(r, item); return failure === 'held' || failure === 'held-offline' ? 'held' as const : 'waiting' as const;
   }).catch(() => 'waiting' as const);
   async function retain(r: Ready, item: Outbound) {
     const progress = readMessagesProgress(r.store);
@@ -416,7 +422,7 @@ export function createMessages(ports: MessagePorts): Messages {
   async function deliverAny(r: Ready, item: Outbound): Promise<boolean> {
     failure = 'other' as typeof failure;
     const ok = await (isGroupItem(item) ? deliverGroup(r, item) : deliver(r, item)), key = itemKey(item);
-    if (ok || failure !== 'offline') { retryAfter.delete(key); return ok; }
+    if (ok || !offline()) { retryAfter.delete(key); return ok; }
     const wait = Math.min(retryAfter.has(key) ? (retryAfter.get(key) as { wait: number }).wait * 2 : offlineRetryMs, maxOfflineRetryMs);
     retryAfter.delete(key); retryAfter.set(key, { at: ports.now() + wait, wait });
     for (const old of [...retryAfter.keys()].slice(0, Math.max(0, retryAfter.size - maxRetained))) retryAfter.delete(old);
@@ -432,7 +438,7 @@ export function createMessages(ports: MessagePorts): Messages {
     for (const item of readMessagesProgress(r.store).outbound) {
       if ((retryAfter.get(itemKey(item))?.at ?? 0) > ports.now()) continue;
       if (await deliverAny(r, item)) continue;
-      if (failure === 'offline') return;
+      if (offline()) return;
       if (failure === 'retire') { const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); }
     }
   }

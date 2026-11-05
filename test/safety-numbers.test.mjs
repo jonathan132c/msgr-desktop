@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Fingerprint, PublicKey } from '@signalapp/libsignal-client';
 import { safetyFingerprint, safetyIterations, safetyVersion } from '../dist/main/link-native.js';
-import { digitGroups } from '../dist/main/safety-numbers.js';
+import { createSafetyNumbers, digitGroups } from '../dist/main/safety-numbers.js';
 import { encodeQr, qrRows } from '../dist/main/qr.js';
 import { readQrV6 } from './fixtures/safety/qr-read.mjs';
 
@@ -50,6 +50,19 @@ test('AC1 the 60 digits are shown as exactly 12 groups of 5, in order; anything 
   assert.ok(groups.every((g) => /^\d{5}$/.test(g)));
   assert.equal(groups.join(''), vectors.msgr.displayable);
   for (const bad of ['', '1'.repeat(59), '1'.repeat(61), `${'1'.repeat(59)}a`]) assert.deepEqual(digitGroups(bad), [], bad);
+});
+
+test('AC1 status() derives the number from this account\'s PUBLIC identity key only: the private key pair is never read', () => {
+  const ref = 'a'.repeat(32), peer = vectors.msgr.bobAci.toLowerCase();
+  const ctx = { aci: vectors.msgr.aliceAci.toLowerCase(), identityKeyPair: () => { throw new Error('the private key pair was read'); }, identityPublicKey: () => Buffer.from(key('alice')) };
+  const safety = createSafetyNumbers({ ready: () => ({ ctx, store: { get: () => undefined } }), peers: () => ({ pinnedIdentity: () => Buffer.from(key('bob')), repin: async () => false }),
+    fetchBundle: async () => null, members: () => [{ row: { ref, kind: 'direct' }, aci: peer }], emit: async () => 'refused',
+    exclusive: (work) => work(), release: async () => undefined, now: () => 0 });
+  for (let i = 0; i < 2; i++) {
+    const s = safety.status(ref);
+    assert.deepEqual([s.state, s.digits], ['unverified', vectors.msgr.displayable], `read ${i + 1}`);
+    assert.equal(readQrV6(s.qr.split('/')).text, vectors.msgr.aliceQrPayload);
+  }
 });
 
 test('AC1 the QR matrix (byte mode, level M) decodes, independently, to exactly the vector\'s QR payload with valid Reed-Solomon blocks', () => {

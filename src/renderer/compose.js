@@ -25,7 +25,8 @@
 //     (a quote picked while it was in flight stays for the next one). The main process re-derives the quote.
 // MSGR-15.2-DESKTOP: a send answered `held` (taken; kept unsent while a previously verified contact's changed safety number
 // awaits Accept) clears the field like a taken send and says so in #composer-note; so do a held attachment (data-attach-state
-// held) and a held edit (edit mode ends, data-state held).
+// held) and a held edit (edit mode ends, data-state held). A held GROUP text says that a member's number changed and that it
+// is accepted in that member's own chat (a group's Details has no safety number).
 // Signals (attributes only): #composer data-state idle | sending | sent | held | failed | unsupported, data-sends (answered
 // sends), data-draft (the ref whose draft was restored) and data-saves (answered draft saves).
 // MSGR-14.10-DESKTOP attachments (attachments.* channels): Add attachment (#composer-attach, the artboard's 48 px button)
@@ -62,7 +63,9 @@
   const say = (text) => { if (note) { note.hidden = text === ''; note.textContent = text; } };
   // MSGR-15.2-DESKTOP `held`: taken, but kept unsent until the changed safety number is accepted (Details).
   const told = Object.freeze({ unsupported: "Can't send to this chat.", failed: "Couldn't send. Your message is still here. Try again.", sent: '',
-    held: 'Not sent yet: the safety number with this contact changed. Review and accept it in Details to send.' });
+    held: 'Not sent yet: the safety number with this contact changed. Review and accept it in Details to send.',
+    // A group's Details has no safety number (safety.js is direct-only): the member's own chat is where it is accepted.
+    heldGroup: "Not sent yet: the safety number of someone in this group changed. Open your chat with them and accept it in that chat's Details to send." });
   const toldFile = Object.freeze({ 'too-large': 'This file is too large. Attachments can be up to 100 MB.', unsupported: "Can't send attachments to this chat.",
     failed: "Couldn't send the attachment. Select Send to try again.", unavailable: "Couldn't add the file now. If attachments are waiting, select Send to retry them first.", other: "Couldn't send the attachment. Try again.",
     // MSGR-14.20-DESKTOP: an image is sent only once its hidden details (location, camera) were removed; these never went.
@@ -78,6 +81,8 @@
   if (!bridge) { field.addEventListener('input', grow); return; }
   const saveAfterMs = 400, chunkBytes = 3 * 1024 * 1024;
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
+  /** The listed row `to`'s kind (chats.js data-kind: direct | group | noteToSelf), '' when not listed. */
+  const kindOf = (to) => Array.from(rows.children).find((r) => r.dataset.ref === to)?.dataset.kind ?? '';
   const chip = by('composer-quote');
   const quoteFor = (to) => (chip && !chip.hidden && chip.dataset.quoteChat === to ? String(chip.dataset.quoteRef ?? '') : '');
   /** The taken send used its quote: the chip is CLEARED (not the user's Cancel), and focus stays wherever the user moved it. */
@@ -171,7 +176,7 @@
     } else if (!taken && ref === to) schedule();
     const state = taken ? (answer.state === 'held' ? 'held' : 'sent') : answer && answer.state === 'unsupported' ? 'unsupported' : 'failed';
     // Said only while this chat is still the open one: a late answer never speaks over another chat.
-    if (ref === to) say(told[state]);
+    if (ref === to) say(state === 'held' && kindOf(to) === 'group' ? told.heldGroup : told[state]);
     composer.dataset.state = state;
     composer.dataset.sends = String(++sends);
     update();
