@@ -147,7 +147,8 @@ export function openChunked(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Arr
   return plain;
 }
 
-function decodeFile(v: unknown): AttachmentFile | null {
+/** One file pointer read with the producer rules, or null (MSGR-14.16-DESKTOP: also a link preview's `image`). */
+export function decodeFile(v: unknown): AttachmentFile | null {
   if (!isObject(v)) return null;
   const digest = base64Bytes(v.digest, digestBytes), key = base64Bytes(v.key, keyBytes), nonce = base64Bytes(v.nonce, nonceBytes);
   const opt = (x: unknown) => x === undefined || count(x);
@@ -168,15 +169,17 @@ export function decodeAttachmentValue(value: Record<string, unknown>): PeerAttac
   return Object.freeze({ kind: 'attachment', timestamp: value.timestamp, attachments: Object.freeze(files as AttachmentFile[]),
     body: typeof value.body === 'string' ? value.body : null, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer });
 }
+/** One file pointer as the producer writes it (optional fields omitted); throws on any field the reader would refuse (MSGR-14.16-DESKTOP: also a link preview's `image`). */
+export function encodeFileValue(f: AttachmentFile): Record<string, unknown> {
+  if (!uuid.test(f.attachmentId) || f.digest.length !== digestBytes || f.key.length !== keyBytes || f.nonce.length !== nonceBytes || !count(f.size)
+    || typeof f.contentType !== 'string' || typeof f.viewOnce !== 'boolean') throw refused();
+  return { attachmentId: f.attachmentId.toLowerCase(), contentType: f.contentType, digest: f.digest.toString('base64'), key: f.key.toString('base64'),
+    nonce: f.nonce.toString('base64'), size: f.size, viewOnce: f.viewOnce, ...(f.fileName !== null ? { fileName: f.fileName } : {}),
+    ...(f.width !== null ? { width: f.width } : {}), ...(f.height !== null ? { height: f.height } : {}), ...(f.duration !== null ? { duration: f.duration } : {}) };
+}
 /** The padded canonical bytes of one outgoing attachment document; throws on any field the reader would refuse. */
 export function encodeAttachment(doc: Omit<PeerAttachment, 'kind'>): Buffer {
-  const files = doc.attachments.map((f) => {
-    if (!uuid.test(f.attachmentId) || f.digest.length !== digestBytes || f.key.length !== keyBytes || f.nonce.length !== nonceBytes || !count(f.size)
-      || typeof f.contentType !== 'string' || typeof f.viewOnce !== 'boolean') throw refused();
-    return { attachmentId: f.attachmentId.toLowerCase(), contentType: f.contentType, digest: f.digest.toString('base64'), key: f.key.toString('base64'),
-      nonce: f.nonce.toString('base64'), size: f.size, viewOnce: f.viewOnce, ...(f.fileName !== null ? { fileName: f.fileName } : {}),
-      ...(f.width !== null ? { width: f.width } : {}), ...(f.height !== null ? { height: f.height } : {}), ...(f.duration !== null ? { duration: f.duration } : {}) };
-  });
+  const files = doc.attachments.map((f) => encodeFileValue(f));
   if (!count(doc.timestamp) || files.length === 0 || files.length > maxFiles || !(doc.expireTimerSeconds === null || count(doc.expireTimerSeconds))) throw refused();
   const value = { v: syncDocumentVersion, kind: attachmentKind, timestamp: doc.timestamp, attachments: files,
     ...(doc.body !== null && doc.body !== '' ? { body: doc.body } : {}), ...(doc.expireTimerSeconds ? { expireTimerSeconds: doc.expireTimerSeconds } : {}) };

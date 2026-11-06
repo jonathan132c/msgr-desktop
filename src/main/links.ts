@@ -12,7 +12,8 @@
  * src/renderer/search.js mirrors messageLinks() verbatim for display only (test/fixtures/links/corpus.mjs pins both against
  * one corpus); it is never trusted. The main process re-derives the link from the stored message (links-boundary.ts) and
  * allowedLinkUrl() additionally requires the WHATWG URL parser to agree (http:/https:, a host, no credentials) before
- * anything reaches the OS. Nothing here logs.
+ * anything reaches the OS. MSGR-14.16-DESKTOP: link-preview.ts picks a draft's first https link with the same two functions
+ * (the only fetch of a link is that sending-side preview; opening a link fetches nothing). Nothing here logs.
  */
 export const maxLinkLength = 2048;
 export const linkGrammar = /^https?:\/\/(?!(?:[a-z0-9-]+\.)*(?:\d+|0x[0-9a-f]*)(?:[:/?#]|$))(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::(\d{1,5}))?(?:[/?#][\x21\x23-\x5b\x5d-\x7e]*)?$/i;

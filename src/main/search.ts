@@ -11,7 +11,7 @@ import type { Namespace } from './device-store.js';
  *   - search-manifest            msgr-search-manifest/1: the indexed conversations in index order {id, segments}; a
  *                                conversation's number is its position (append-only);
  *   - search-history-<n>-<s>     msgr-message-history/1: segment s of conversation n, at most segmentSize slots, each a
- *                                message {id, at, outgoing, text, expiresAt[, quote][, viewOnce][, editedAt]} or a tombstone
+ *                                message {id, at, outgoing, text, expiresAt[, quote][, viewOnce][, preview][, editedAt]} or a tombstone
  *                                {id} (deleted or pruned, so a re-delivered id is never stored again); MSGR-14.4-DESKTOP
  *                                `quote` is the quoted message's id only (never its text), resolved against the live history
  *                                at read time, and `viewOnce` (true only) marks a view-once message, which is never quotable
@@ -55,8 +55,16 @@ export const indexRecordId = (shard: number) => `search-index-${shard}`;
  * quotable (quotable() = null, so messages.send refuses it whole) and a quote that names it resolves as unavailable, live or
  * not, so its text can never surface through a quote, before or after MSGR-14.14-DESKTOP consumes it.
  */
+/**
+ * MSGR-14.16-DESKTOP: `preview` (optional) is a message's link preview card, already sanitized (link-preview.ts): its url is
+ * one of the text's links, title / description plain text within maxPreviewTitle / maxPreviewDescription (null when absent).
+ * It lives in the message's own sealed slot (never indexed), goes with its tombstone, and an edit drops it (the card named the
+ * old text's link). The card's image pointer is never stored here (named gap: no card image is fetched on this computer).
+ */
+export type StoredPreview = Readonly<{ url: string; title: string | null; description: string | null }>;
+export const maxPreviewUrl = 2048, maxPreviewTitle = 200, maxPreviewDescription = 300;
 export type MessageInput = Readonly<{ conversationId: string; id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string | null;
-  viewOnce?: boolean }>;
+  viewOnce?: boolean; preview?: StoredPreview | null }>;
 export type SearchHit = Readonly<{ chatRef: string; messageRef: string; at: number; text: string }>;
 /**
  * MSGR-14.4-DESKTOP: a quoting message's reference resolved at READ time against the chat's live history: `messageRef` and
@@ -67,7 +75,9 @@ export type TranscriptQuote = Readonly<{ id: string; messageRef: string | null; 
 /** `id` (MSGR-14.2-DESKTOP) is the message id <author aci>:<timestamp> receipts key on: MAIN PROCESS ONLY, no boundary returns it. */
 export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: number; text: string; outgoing: boolean; edited: boolean; quote: TranscriptQuote | null;
   /** MSGR-14.4-DESKTOP: false for a view-once message (never quotable). */
-  quotable: boolean }>;
+  quotable: boolean;
+  /** MSGR-14.16-DESKTOP: the stored link preview card, or null. */
+  preview: StoredPreview | null }>;
 /** `focus` is the index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
  * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed). */
 export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string }>;
@@ -108,7 +118,7 @@ export interface MessageSearch {
   settled(): Promise<void>;
 }
 
-type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; editedAt?: number };
+type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; editedAt?: number };
 type Tombstone = { id: string };
 type Slot = Stored | Tombstone;
 type Segment = { format: string; conversationId: string; messages: Slot[] };
@@ -124,11 +134,16 @@ const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{3
 const isLive = (m: Slot): m is Stored => 'text' in m;
 // MSGR-14.4-DESKTOP: a message may carry `quote` (the quoted id) and then `viewOnce` (true only), in that order, after the
 // five base keys; MSGR-14.6-DESKTOP: an edited message carries a trailing editedAt (the edit's own timestamp), after those.
+// MSGR-14.16-DESKTOP: then an optional `preview` card (before editedAt; an edit drops it, so both never meet in practice).
 // Every earlier record stays readable; every other shape stays refused.
-const storedShapes = [[], ['quote'], ['viewOnce'], ['quote', 'viewOnce']].flatMap((tail) => [tail, [...tail, 'editedAt']])
-  .map((tail) => ['id', 'at', 'outgoing', 'text', 'expiresAt', ...tail]);
+const storedShapes = [[], ['quote'], ['viewOnce'], ['quote', 'viewOnce']].flatMap((tail) => [tail, [...tail, 'preview']])
+  .flatMap((tail) => [tail, [...tail, 'editedAt']]).map((tail) => ['id', 'at', 'outgoing', 'text', 'expiresAt', ...tail]);
+const bounded = (v: unknown, max: number) => v === null || (typeof v === 'string' && v.length > 0 && v.length <= max);
+export const validPreview = (v: unknown): v is StoredPreview => isObject(v) && keysAre(v, ['url', 'title', 'description']) && typeof v.url === 'string'
+  && v.url.length > 0 && v.url.length <= maxPreviewUrl && bounded(v.title, maxPreviewTitle) && bounded(v.description, maxPreviewDescription);
 const validStored = (v: unknown): v is Stored => isObject(v) && storedShapes.some((shape) => keysAre(v, shape))
   && (v.quote === undefined || ident(v.quote)) && (v.viewOnce === undefined || v.viewOnce === true) && (v.editedAt === undefined || time(v.editedAt))
+  && (v.preview === undefined || validPreview(v.preview))
   && ident(v.id) && time(v.at)
   && typeof v.outgoing === 'boolean' && typeof v.text === 'string' && v.text.length <= maxTextLength && (v.expiresAt === null || time(v.expiresAt));
 const validSlot = (v: unknown): v is Slot => validStored(v) || (isObject(v) && keysAre(v, ['id']) && ident(v.id));
@@ -193,7 +208,7 @@ function readShard(store: SearchStore, shard: number): Map<string, string> {
 }
 const validInput = (m: unknown): m is MessageInput => isObject(m) && ident(m.conversationId) && ident(m.id) && time(m.at) && typeof m.outgoing === 'boolean'
   && typeof m.text === 'string' && m.text.length <= maxTextLength && (m.expiresAt === null || time(m.expiresAt)) && (m.quote === undefined || m.quote === null || ident(m.quote))
-  && (m.viewOnce === undefined || typeof m.viewOnce === 'boolean');
+  && (m.viewOnce === undefined || typeof m.viewOnce === 'boolean') && (m.preview === undefined || m.preview === null || validPreview(m.preview));
 
 /** Transcript revisions are numbered across every search instance of the process (a relink composes a new one), so a
  * revision a renderer or boundary saw is never reused for other messages. */
@@ -305,7 +320,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       quote = Object.freeze(original && original.viewOnce !== true ? { id: m.quote, messageRef: d.refs[i as number] as string, text: original.text }
         : { id: m.quote, messageRef: null, text: '' });
     }
-    return Object.freeze({ messageRef: ref, id: m.id, at: m.at, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote, quotable: m.viewOnce !== true });
+    return Object.freeze({ messageRef: ref, id: m.id, at: m.at, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote, quotable: m.viewOnce !== true,
+      preview: m.preview ?? null });
   };
 
   return Object.freeze({
@@ -404,7 +420,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
           }
           const s = c.segments - 1, slot = last.messages.length;
           last.messages.push({ id: m.id, at: m.at, outgoing: m.outgoing, text: m.text, expiresAt: m.expiresAt, ...(m.quote ? { quote: m.quote } : {}),
-            ...(m.viewOnce === true ? { viewOnce: true as const } : {}) });
+            ...(m.viewOnce === true ? { viewOnce: true as const } : {}), ...(m.preview ? { preview: { url: m.preview.url, title: m.preview.title, description: m.preview.description } } : {}) });
           segments.set(historyRecordId(n, s), last);
           const loc = locator(m.at, n, s, slot);
           for (const token of tokenize(m.text)) change(changes, token).add.push(loc);
@@ -431,7 +447,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         const changes = new Map<number, Map<string, { add: string[]; drop: Set<string> }>>(), loc = locator(m.at, n, s, slot);
         for (const token of tokenize(m.text)) change(changes, token).drop.add(loc);
         for (const token of tokenize(text)) change(changes, token).add.push(loc);
-        // MSGR-14.4-DESKTOP: an edit keeps the message's quote reference and view-once mark (key order: quote, viewOnce, editedAt).
+        // MSGR-14.4-DESKTOP: an edit keeps the message's quote reference and view-once mark (key order: quote, viewOnce, editedAt);
+        // MSGR-14.16-DESKTOP: it drops a link preview card, whose url belonged to the old text.
         segment.messages[slot] = { id: m.id, at: m.at, outgoing: m.outgoing, text, expiresAt: m.expiresAt, ...(m.quote !== undefined ? { quote: m.quote } : {}),
           ...(m.viewOnce === true ? { viewOnce: true as const } : {}), editedAt };
         // The segment lands before the index: a query re-verifies the slot's text, so a failed index write never surfaces the old text.

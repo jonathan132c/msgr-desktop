@@ -1,4 +1,4 @@
-import { attachmentKind, decodeAttachmentValue, type PeerAttachment } from './attachments-codec.js';
+import { attachmentKind, decodeAttachmentValue, decodeFile, encodeFileValue, type AttachmentFile, type PeerAttachment } from './attachments-codec.js';
 import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './sync-codec.js';
 
 /**
@@ -8,11 +8,17 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  * (sync-codec canonicalJson / pad / unpad, the same writer the own-device documents use) and travels only as libsignal
  * ciphertext: 1:1 in envelope type `prekey` / `ciphertext` (the CiphertextMessage's own type), a group message as one
  * sender-key `ciphertext` the relay tags with `groupId`.
- *   - text {v, kind, timestamp, body[, expireTimerSeconds][, quote]}: what this computer writes. `timestamp` is the message's
- *     identity and equals the PUT /v1/messages batch timestamp; the optional profileKey / linkPreview fields are other
- *     tickets' and are never written here. MSGR-14.4-DESKTOP: `quote` = {timestamp, authorAci, text} (content-schema.md
+ *   - text {v, kind, timestamp, body[, expireTimerSeconds][, linkPreview][, quote]}: what this computer writes. `timestamp` is
+ *     the message's identity and equals the PUT /v1/messages batch timestamp; the optional profileKey field is another
+ *     ticket's and is never written here. MSGR-14.4-DESKTOP: `quote` = {timestamp, authorAci, text} (content-schema.md
  *     "Text with a quote", MSGR-4.6-IOS): names the quoted message by its timestamp and author aci and repeats its text;
  *     written canonical (its keys sorted too) and padded by the same 160-byte rule, absent when nothing is quoted.
+ *     MSGR-14.16-DESKTOP: `linkPreview` = {url[, title][, description][, image]} (content-schema.md "Link previews",
+ *     MSGR-5.13-IOS; shared fixture test/fixtures/link-preview/link-preview.json): written canonical with every absent
+ *     optional field OMITTED (never null), so a card-less text keeps its pre-5.13 bytes; read TOLERANTLY: a card that is not
+ *     an object, lacks a string https `url` of at most maxPreviewUrlBytes UTF-8 bytes is dropped, a mistyped title /
+ *     description or a malformed `image` (attachments-codec.ts decodeFile) drops only that field, and none of these ever makes
+ *     the text Unsupported. Whether the card's url is one of the body's links is the receiver's rule (link-preview.ts).
  *   - reading follows the producer's "Reading" rules: any key order, unknown fields ignored; a text needs v 1, an integer
  *     timestamp and a string body; a present expireTimerSeconds must be a non-negative integer (else Unsupported); a present
  *     quote must be the producer's strict Quote (an object with an integer timestamp, a lowercase-uuid authorAci and a
@@ -57,13 +63,24 @@ export const maxSendLength = 4096;
 export const textWire = Object.freeze({ v: 'v', 'text.kind': 'kind', 'text.timestamp': 'timestamp', 'text.body': 'body',
   'text.expireTimerSeconds': 'expireTimerSeconds', 'text.quote': 'quote' } as const);
 export const textOptional = Object.freeze(['text.expireTimerSeconds', 'text.quote'] as const);
+/**
+ * MSGR-14.16-DESKTOP: the text's optional linkPreview field and the card's own fields (contract field -> serialized name),
+ * kept apart from the 14.1 / 14.4 textWire their contracts pin; only `url` is required inside a card, none is nullable.
+ */
+export const linkPreviewWire = Object.freeze({ 'text.linkPreview': 'linkPreview', 'linkPreview.url': 'url', 'linkPreview.title': 'title',
+  'linkPreview.description': 'description', 'linkPreview.image': 'image' } as const);
+export const linkPreviewOptional = Object.freeze(['text.linkPreview', 'linkPreview.title', 'linkPreview.description', 'linkPreview.image'] as const);
+/** The card url's bound in UTF-8 bytes (content-schema.md "Link previews"). */
+export const maxPreviewUrlBytes = 2048;
 /** MSGR-14.4-DESKTOP: the quote object's fields (contract field -> serialized name); none is optional or nullable. */
 export const quoteWire = Object.freeze({ 'quote.timestamp': 'timestamp', 'quote.authorAci': 'authorAci', 'quote.text': 'text' } as const);
 
 /** The quoted message: its content timestamp, its author's aci and its text, exactly as content-schema.md names them. */
 export type PeerQuote = Readonly<{ timestamp: number; authorAci: string; text: string }>;
-/** `quote` is present only when the document carries one. */
-export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote }>;
+/** MSGR-14.16-DESKTOP: a link preview card as read (an absent or mistyped optional field is null). */
+export type PeerLinkPreview = Readonly<{ url: string; title: string | null; description: string | null; image: AttachmentFile | null }>;
+/** `quote` / `linkPreview` are present only when the document carries one. */
+export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview }>;
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
@@ -76,13 +93,34 @@ const count = (v: unknown): v is number => typeof v === 'number' && Number.isSaf
 const asQuote = (v: unknown): PeerQuote | null => (isObject(v) && count(v.timestamp) && isLowerUuid(v.authorAci) && typeof v.text === 'string'
   ? Object.freeze({ timestamp: v.timestamp, authorAci: v.authorAci, text: v.text }) : null);
 
-/** The padded canonical bytes of one outgoing text (MSGR-14.4-DESKTOP: optionally quoting one); throws on an empty or oversized body, a bad timer or quote. */
-export function encodeText(timestamp: number, body: string, expireTimerSeconds = 0, quote: PeerQuote | null = null): Buffer {
+/** MSGR-14.16-DESKTOP: an https URL string of at most maxPreviewUrlBytes UTF-8 bytes (the WHATWG parser decides the scheme). */
+const httpsUrl = (v: unknown): v is string => {
+  if (typeof v !== 'string' || v === '' || Buffer.byteLength(v, 'utf8') > maxPreviewUrlBytes) return false;
+  try { return new URL(v).protocol === 'https:'; } catch { return false; }
+};
+/** A card as the producer reads it: null drops the card (never the text); a mistyped optional field or image drops only that field. */
+export function readLinkPreview(v: unknown): PeerLinkPreview | null {
+  if (!isObject(v) || !httpsUrl(v.url)) return null;
+  return Object.freeze({ url: v.url, title: typeof v.title === 'string' ? v.title : null, description: typeof v.description === 'string' ? v.description : null,
+    image: v.image === undefined ? null : decodeFile(v.image) });
+}
+/** The card as this producer writes it (absent fields omitted, keys sorted by canonicalJson); throws on a field the reader would drop. */
+export function linkPreviewValue(p: PeerLinkPreview): Record<string, unknown> {
+  if (!httpsUrl(p.url) || !(p.title === null || typeof p.title === 'string') || !(p.description === null || typeof p.description === 'string')) throw new Error('text refused');
+  return { url: p.url, ...(p.title !== null ? { title: p.title } : {}), ...(p.description !== null ? { description: p.description } : {}),
+    ...(p.image !== null ? { image: encodeFileValue(p.image) } : {}) };
+}
+
+/**
+ * The padded canonical bytes of one outgoing text (MSGR-14.4-DESKTOP: optionally quoting one; MSGR-14.16-DESKTOP: optionally
+ * carrying a link preview card); throws on an empty or oversized body, a bad timer, quote or card.
+ */
+export function encodeText(timestamp: number, body: string, expireTimerSeconds = 0, quote: PeerQuote | null = null, linkPreview: PeerLinkPreview | null = null): Buffer {
   if (!count(timestamp) || typeof body !== 'string' || body.trim() === '' || body.length > maxSendLength || !count(expireTimerSeconds)) throw new Error('text refused');
   const q = quote === null ? null : asQuote(quote);
   if (quote !== null && (q === null || q.text.length > maxSendLength)) throw new Error('text refused');
   const doc = { v: syncDocumentVersion, kind: textKind, timestamp, body, ...(expireTimerSeconds > 0 ? { expireTimerSeconds } : {}),
-    ...(q ? { quote: { timestamp: q.timestamp, authorAci: q.authorAci, text: q.text } } : {}) };
+    ...(q ? { quote: { timestamp: q.timestamp, authorAci: q.authorAci, text: q.text } } : {}), ...(linkPreview ? { linkPreview: linkPreviewValue(linkPreview) } : {}) };
   return pad(Buffer.from(canonicalJson(doc), 'utf8'));
 }
 
@@ -121,8 +159,10 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     if (!count(value.timestamp) || typeof value.body !== 'string' || !(timer === undefined || count(timer))) return null;
     const quote = value.quote === undefined ? null : asQuote(value.quote);
     if (value.quote !== undefined && quote === null) return null;
+    // MSGR-14.16-DESKTOP: a bad card is dropped, never the text (tolerant, unlike the quote).
+    const linkPreview = value.linkPreview === undefined ? null : readLinkPreview(value.linkPreview);
     return Object.freeze({ kind: 'text', timestamp: value.timestamp, body: value.body, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer,
-      ...(quote ? { quote } : {}) });
+      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}) });
   }
   if (value.kind === typingKind) {
     if (!(typingActions as readonly unknown[]).includes(value.action) || !count(value.timestamp)) return null;

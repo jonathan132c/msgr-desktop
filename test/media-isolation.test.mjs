@@ -70,6 +70,16 @@ test('separate process: an Exif/GPS JPEG crosses to the worker\'s parentPort bra
     assert.ok(r.thumb && r.thumb.rgba.length === r.thumb.width * r.thumb.height * 4, 'a thumbnail decoded from the sanitized bytes');
   } finally { decoder.stop(); await Promise.all(forks.map((cp) => within(exited(cp), 15000, 'worker exit after stop'))); }
 });
+test('MSGR-14.16-DESKTOP separate process: a fetched page is read as text in the worker process; only its title / description cross back', async () => {
+  const forks = [];
+  const decoder = createMediaDecoder(() => { const cp = forkHost('serve'); forks.push(cp); return utilityChannel(asUtility(cp)); });
+  try {
+    const page = new Uint8Array(Buffer.from('<head><script>steal()</script><meta property="og:title" content="Isolated &amp; read"><title>t</title></head>'));
+    const preview = await within(decoder.preview(page), 15000, 'preview reply from the worker process');
+    assert.notEqual(forks[0].pid, process.pid, 'parsed in another OS process');
+    assert.deepEqual(preview, { title: 'Isolated & read', description: null });
+  } finally { decoder.stop(); await Promise.all(forks.map((cp) => within(exited(cp), 15000, 'worker exit after stop'))); }
+});
 test('MSGR-14.11-DESKTOP separate process: the viewer rendition of the same JPEG is decoded in the worker process and crosses back alone (no image bytes)', async () => {
   const forks = [];
   const decoder = createMediaDecoder(() => { const cp = forkHost('serve'); forks.push(cp); return utilityChannel(asUtility(cp)); });

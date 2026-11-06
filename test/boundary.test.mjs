@@ -21,6 +21,8 @@ import { createIdleExpiry } from '../dist/main/idle-expiry.js';
 import { createMediaProtection } from '../dist/main/media-protection.js';
 import { linkBoundary } from '../dist/main/link-boundary.js';
 import { linksBoundary } from '../dist/main/links-boundary.js';
+import { createLinkPreviews } from '../dist/main/link-preview.js';
+import { linkPreviewBoundary } from '../dist/main/link-preview-boundary.js';
 import { createOnboarding } from '../dist/main/onboarding.js';
 import { onboardingBoundary } from '../dist/main/onboarding-boundary.js';
 import { staticLinkFlow } from '../dist/main/provisioning.js';
@@ -76,6 +78,10 @@ const onboardingHandlers = onboardingBoundary(() => createOnboarding({ store: ()
 const actionsHandlers = chatActionsBoundary(() => createChatActions({ store: () => null, linked: () => false, ownAci: () => null,
   chats: () => ({ members: () => [], removeLocal: refused, settled: async () => {} }), search: () => ({ deleteConversation: refused }), saveDraft: refused, emit: refused, now: () => 0 }));
 
+// MSGR-14.16-DESKTOP: the link preview channels over no listed chat, previews off and a fetch / parse that must never run.
+const previewHandlers = linkPreviewBoundary(() => createLinkPreviews({ enabled: () => false, direct: () => null, fetchPage: refused, parse: refused }),
+  () => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }));
+
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
   // The diagnostics consent pair (MSGR-16.15-DESKTOP, diagnostics.ts), the update capabilities (MSGR-16.17-DESKTOP,
@@ -93,13 +99,13 @@ test('the native boundary module exports only its capability handler table, hold
   assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
     && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
-    && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.')), ['boundary.status']);
+    && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());
