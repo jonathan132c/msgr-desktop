@@ -1,3 +1,5 @@
+// MSGR-13.5-DESKTOP (the tests named MSGR-13.5): delete removes only the folder, the five-second Undo restores it exactly and
+// syncs, expiry / no delete / a second delete / an inadmissible restore / offline each as their own case.
 // MSGR-13.4-DESKTOP AC1: create / rename / reorder / move persist (encrypted store, across a restart) and sync (one sealed
 // own-device folderSync the phone decrypts to a schema-valid producer document), the fixed All / Unread tabs, and every chat
 // staying reachable in All. Everything runs the PRODUCTION path: dispatcher -> chat-folders-boundary.ts -> chat-folders.ts ->
@@ -179,6 +181,133 @@ test('AC1 offline: a folder change applies at once, is retained, and reaches the
     await f2.settled('relaunch: retained folder change re-sent on connect');
     const docs = (await f2.h.phoneReads()).map((d) => JSON.parse(d));
     assert.deepEqual(docs.map((d) => [d.kind, d.folders.map((x) => x.name)]), [['folderSync', ['Trips']]]);
+    assert.deepEqual(readAccountProgress(f2.h.store()).outbound, []);
+  } finally { if (f2) await f2.h.cleanup(); else await f.cleanup(); }
+});
+
+// MSGR-13.5-DESKTOP AC2: the five-second Undo of a delete, on the INJECTED clock (the harness clock; never a sleep). The
+// folder held for Undo lives only in chat-folders.ts memory; undo() re-emits it through the same folderSync write path.
+const deepCopy = (v) => JSON.parse(JSON.stringify(v));
+/** A, B, C with B holding Alice and Book club; settled and the phone's backlog read. */
+async function threeFolders(f) {
+  const ref = {};
+  for (const name of ['A', 'B', 'C']) ref[name] = (await f.call('chats.folderCreate', { name })).ref;
+  for (const rowRef of [refs.alice, refs.group]) await f.call('chats.folderMove', { rowRef, folderRef: ref.B });
+  await f.settled(); await f.h.phoneReads();
+  return ref;
+}
+
+test('MSGR-13.5 AC1 delete removes only the folder: the others keep their order and members, every chat stays in All, one folderSync', async () => {
+  const f = await foldersFixture();
+  try {
+    const ref = await threeFolders(f);
+    const before = deepCopy(view(f)), rowsBefore = (await f.tabs())[0], sends = f.h.sends().length;
+    assert.deepEqual(await f.call('chats.folderDelete', { ref: ref.B }), { schemaVersion: 1, done: true });
+    await f.settled();
+    assert.deepEqual(view(f), [before[0], before[2]], 'A and C unchanged, in order');
+    const t = await f.tabs();
+    assert.deepEqual([t.length, t[0].chats, t[0].rows], [4, rowsBefore.chats, ''], 'All still shows (and filters out) nothing less');
+    assert.equal(t[0].chats, (await f.call('chats.status')).rows, 'every listed chat is in All');
+    assert.equal(f.h.sends().length, sends + 1, 'one own-device entry');
+    const docs = await phoneGets(f);
+    assert.deepEqual(docs.map((d) => [d.kind, conformsToSchema(d), d.folders.map((x) => x.name)]), [['folderSync', true, ['A', 'C']]]);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-13.5 AC2 Undo 4999 ms after the delete restores id, name, order and members, syncs it, and survives a restart', async () => {
+  const f = await foldersFixture();
+  let f2 = null;
+  try {
+    const ref = await threeFolders(f);
+    const before = deepCopy(view(f)), deletedAt = f.h.clock.now;
+    await f.call('chats.folderDelete', { ref: ref.B }); await f.settled();
+    f.h.clock.now = deletedAt + 4999;
+    assert.deepEqual(await f.call('chats.folderUndo'), { schemaVersion: 1, done: true });
+    await f.settled();
+    assert.deepEqual(view(f), before, 'exactly the list before the delete: same id, name, position, memberAcis, memberGroupIds');
+    const t = await f.tabs();
+    assert.deepEqual([t[2].ref, t[2].name, t[2].rows.split(' ').sort()], [ref.B, 'B', [refs.alice, refs.group].sort()], 'the same ref, at its place, with its chats');
+    assert.equal(t[0].chats, (await f.call('chats.status')).rows, 'All shows every chat after the Undo too');
+    const docs = await phoneGets(f);
+    assert.deepEqual(docs.map((d) => [d.kind, conformsToSchema(d)]), [['folderSync', true], ['folderSync', true]], 'one sync for the delete, one for the Undo');
+    assert.deepEqual([docs[0].folders.map((x) => x.name), docs[1].folders], [['A', 'C'], before], 'the phone converges on the restored list');
+    assert.ok(docs[1].timestamp > docs[0].timestamp, 'the restore is the newer state (max(now, stored + 1))');
+    const puts = f.h.accountPuts();
+    await f.h.phoneSends([docs[1], docs[1], docs[0]]);
+    assert.deepEqual([f.h.accountPuts(), view(f)], [puts, before], 'replays (and the older delete) change nothing');
+    f2 = composeFolders(await f.h.relaunch());
+    assert.deepEqual(accountView(f2.h.store()).folders, before, 'read back from the reopened encrypted store');
+  } finally { if (f2) await f2.h.cleanup(); else await f.cleanup(); }
+});
+
+test('MSGR-13.5 AC2 at exactly 5000 ms after the delete Undo is unavailable: done false, nothing written or sent, and it stays gone', async () => {
+  const f = await foldersFixture();
+  try {
+    const ref = await threeFolders(f);
+    const deletedAt = f.h.clock.now;
+    await f.call('chats.folderDelete', { ref: ref.B }); await f.settled(); await f.h.phoneReads();
+    const sends = f.h.sends().length, puts = f.h.accountPuts(), outbox = readAccountProgress(f.h.store()).outbound.length;
+    f.h.clock.now = deletedAt + 5000;
+    assert.deepEqual(await f.call('chats.folderUndo'), { schemaVersion: 1, done: false });
+    await f.settled('expired undo');
+    assert.deepEqual([f.h.sends().length, f.h.accountPuts(), readAccountProgress(f.h.store()).outbound.length, names(f)], [sends, puts, outbox, ['A', 'C']]);
+    assert.deepEqual(await phoneGets(f), [], 'the phone gets nothing');
+    f.h.clock.now = deletedAt + 1;
+    assert.equal((await f.call('chats.folderUndo')).done, false, 'an expired Undo is cleared, not revived by a clock moving back');
+    await assert.rejects(f.call('chats.folderDelete', { ref: ref.B }), refused, 'the deleted ref names nothing');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-13.5 AC2 Undo with no delete, a second Undo, and two deletes (only the latest is undoable) answer as their own cases', async () => {
+  const f = await foldersFixture();
+  try {
+    const sends = f.h.sends().length;
+    assert.equal((await f.call('chats.folderUndo')).done, false, 'never deleted: nothing to restore');
+    assert.equal(f.h.sends().length, sends);
+    const ref = await threeFolders(f);
+    await f.call('chats.folderDelete', { ref: ref.A });
+    f.h.clock.now += 1;
+    await f.call('chats.folderDelete', { ref: ref.B });
+    assert.equal((await f.call('chats.folderUndo')).done, true);
+    assert.deepEqual(names(f), ['B', 'C'], 'only B (the latest) came back, at its index in the list it was deleted from');
+    assert.equal((await f.call('chats.folderUndo')).done, false, 'used once');
+    await f.call('chats.folderDelete', { ref: ref.C });
+    f.link.linked = false;
+    assert.equal((await f.call('chats.folderUndo')).done, false, 'unlinked: nothing restored');
+    f.link.linked = true;
+    assert.deepEqual(names(f), ['B']);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-13.5 AC2 a phone edit that makes the restore inadmissible (the same name, case-insensitively) refuses the Undo whole; nothing changes', async () => {
+  const f = await foldersFixture();
+  try {
+    const ref = await threeFolders(f);
+    await f.call('chats.folderDelete', { ref: ref.B }); await f.settled();
+    const phoneList = [...view(f), folder('bbbbbbbb-0000-4000-8000-000000000001', 'b')];
+    await f.h.phoneSends([events.folderSync(f.h.clock.now + 1000, phoneList)]);
+    const sends = f.h.sends().length;
+    await assert.rejects(f.call('chats.folderUndo'), refused);
+    assert.deepEqual([names(f), f.h.sends().length], [['A', 'C', 'b'], sends], 'never a partial restore');
+    assert.equal((await f.call('chats.folderUndo')).done, false, 'the refused Undo is spent');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-13.5 AC2 offline: the delete and its Undo apply at once, are retained in order and reach the phone once each on reconnect', async () => {
+  const f = await foldersFixture({ paired: false });
+  let f2 = null;
+  try {
+    f.h.disconnect(); f.h.network.down = true;
+    const { ref } = await f.call('chats.folderCreate', { name: 'Trips' });
+    const created = deepCopy(view(f));
+    assert.equal((await f.call('chats.folderDelete', { ref })).done, true);
+    assert.equal((await f.call('chats.folderUndo')).done, true);
+    assert.deepEqual([view(f), f.h.sends().length, readAccountProgress(f.h.store()).outbound.length], [created, 0, 3]);
+    f2 = composeFolders(await f.h.relaunch());
+    await f2.settled('relaunch: retained delete + undo re-sent on connect');
+    const docs = (await f2.h.phoneReads()).map((d) => JSON.parse(d));
+    assert.deepEqual(docs.map((d) => d.folders.map((x) => x.name)), [['Trips'], [], ['Trips']], 'create, delete, undo: in order, once each');
+    assert.deepEqual(docs.at(-1).folders, created);
     assert.deepEqual(readAccountProgress(f2.h.store()).outbound, []);
   } finally { if (f2) await f2.h.cleanup(); else await f.cleanup(); }
 });

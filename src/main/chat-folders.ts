@@ -25,8 +25,18 @@ import type { SyncStore } from './sync.js';
  * are not folders: nothing here can rename, reorder, delete or fill them, and deleting a folder never removes a chat from
  * All. Unlinked or a closed store: no tabs' rows and every write answers false. An off-schema account state refuses
  * every write and lists no user folder. Writes are serialized. Nothing here logs (a folder name is content).
+ * MSGR-13.5-DESKTOP Undo: a delete that landed keeps ONE pending-undo slot in this process's memory only (never stored,
+ * never sent): the deleted folder exactly as it was (id, name, memberAcis, memberGroupIds), its index and when it was
+ * deleted on the injected clock, bound to the store it was deleted from. undo() restores it while now is in [deletedAt,
+ * deletedAt + undoWindowMs) through the SAME write path (one folderSync at max(now, stored + 1), applied locally first): at
+ * its old index (or last, if the list has since shrunk). After the window, with no delete, after another store (unlink,
+ * relaunch) or once used, it answers false and sends nothing; the slot is cleared by every undo() and replaced by the next
+ * delete (only the latest delete is undoable). A restore the converged list no longer admits (a phone edit meanwhile added
+ * a folder of that name or id, or reached the folder limit) is refused whole (throws), never partially applied.
  */
 export const maxFolderName = 256;
+/** How long a deleted folder can be restored (ms, the injected clock): the story's five seconds. */
+export const undoWindowMs = 5000;
 export type FolderTab = Readonly<{ kind: 'all' | 'user' | 'unread'; id: string; name: string; rows: readonly string[] }>;
 export interface ChatFoldersPorts {
   /** The open device store, or null (closed, wiping). */
@@ -52,6 +62,8 @@ export interface ChatFolders {
   /** `ids` must be exactly the current folders' ids in their new order. */
   reorder(ids: readonly string[]): Promise<boolean>;
   remove(id: string): Promise<boolean>;
+  /** Restores the latest deleted folder within undoWindowMs of its delete; false when there is none to restore. */
+  undo(): Promise<boolean>;
   /** Puts the listed chat `rowRef` in folder `id` only, or (null) in none. */
   move(rowRef: string, id: string | null): Promise<boolean>;
   settled(): Promise<void>;
@@ -83,8 +95,8 @@ export function createChatFolders(ports: ChatFoldersPorts): ChatFolders {
     if (!s) return null;
     return { folders: accountView(s).folders ?? [], at: readAccountState(s).versions.folders?.[0] ?? 0 };
   };
-  /** Validates and emits the whole new list; true once applied here (sent or retained for a later send). */
-  const write = (edit: (folders: readonly Folder[]) => readonly Folder[] | null) => serial(async () => {
+  /** Validates and emits the whole new list; true once applied here (sent or retained for a later send), then `landed`. */
+  const apply = async (edit: (folders: readonly Folder[]) => readonly Folder[] | null, landed?: () => void) => {
     const was = current();
     if (!was) return false;
     const next = edit(was.folders);
@@ -93,8 +105,13 @@ export function createChatFolders(ports: ChatFoldersPorts): ChatFolders {
       && f.memberAcis.length <= maxFolderMembers && f.memberGroupIds.length <= maxFolderMembers)) throw refused();
     const outcome = await ports.emit({ v: 1, kind: 'folderSync', timestamp: Math.max(ports.now(), was.at + 1), folders: next });
     if (outcome === 'refused') throw refused();
-    return outcome !== 'unlinked';
-  });
+    if (outcome === 'unlinked') return false;
+    landed?.();
+    return true;
+  };
+  const write = (edit: (folders: readonly Folder[]) => readonly Folder[] | null, landed?: () => void) => serial(() => apply(edit, landed));
+  /** MSGR-13.5-DESKTOP: the latest landed delete, in memory only (see above). */
+  let pending: { folder: Folder; index: number; at: number; store: object } | null = null;
   const find = (folders: readonly Folder[], id: string) => { const f = folders.find((x) => x.id === id); if (!f) throw refused(); return f; };
   return Object.freeze({
     linked: () => { try { return ports.linked(); } catch { return false; } },
@@ -125,7 +142,25 @@ export function createChatFolders(ports: ChatFoldersPorts): ChatFolders {
       const next = ids.map((id) => find(folders, id));
       return next.every((f, i) => f === folders[i]) ? null : next;
     }),
-    remove: (id: string) => write((folders) => { find(folders, id); return folders.filter((f) => f.id !== id); }),
+    remove: (id: string) => {
+      let taken: { folder: Folder; index: number; store: object } | null = null;
+      return write((folders) => {
+        const folder = find(folders, id), from = store();
+        // A copy, so nothing that later reads or changes the converged list can reach the folder held for Undo.
+        if (from) taken = { folder: { ...folder, memberAcis: [...folder.memberAcis], memberGroupIds: [...folder.memberGroupIds] }, index: folders.indexOf(folder), store: from };
+        return folders.filter((f) => f.id !== id);
+      }, () => { if (taken) pending = { ...taken, at: ports.now() }; });
+    },
+    undo: () => serial(async () => {
+      const slot = pending, now = ports.now();
+      pending = null;
+      if (slot === null || slot.store !== store() || now < slot.at || now >= slot.at + undoWindowMs) return false;
+      return apply((folders) => {
+        if (folders.some((f) => f.id === slot.folder.id)) throw refused();
+        const at = Math.min(slot.index, folders.length);
+        return [...folders.slice(0, at), slot.folder, ...folders.slice(at)];
+      });
+    }),
     move: (rowRef: string, id: string | null) => write((folders) => {
       // Re-derived here, never trusted from the relay: only a row the chat list shows now, only an existing folder.
       const m = members().find((x) => x.row.ref === rowRef), key = m ? identity(m, own()) : null;

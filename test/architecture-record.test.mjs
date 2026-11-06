@@ -108,6 +108,8 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const foldersOwned = await owned('msgr-13-4-desktop.yaml');
   assert.deepEqual(foldersOwned, ['chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete',
     'chats.folderMove'], 'MSGR-13.4-DESKTOP owns the chat folders');
+  const folderUndoOwned = await owned('msgr-13-5-desktop.yaml');
+  assert.deepEqual(folderUndoOwned, ['chats.folderUndo'], 'MSGR-13.5-DESKTOP owns the folder delete\'s Undo');
   const requestsOwned = await owned('msgr-13-6-desktop.yaml');
   assert.deepEqual(requestsOwned, ['chats.requests', 'chats.request', 'chats.accept'], 'MSGR-13.6-DESKTOP owns the message requests');
   const messagesOwned = await owned('msgr-14-1-desktop.yaml');
@@ -132,7 +134,7 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const onboardingOwned = await owned('msgr-12-13-desktop.yaml');
   assert.deepEqual(onboardingOwned, ['onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete'], 'MSGR-12.13-DESKTOP owns onboarding');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
-    ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...safetyOwned, ...linksOwned,
+    ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));

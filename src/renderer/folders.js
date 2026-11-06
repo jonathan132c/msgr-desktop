@@ -1,7 +1,7 @@
 'use strict';
 // Chat folders (MSGR-13.4-DESKTOP). A classic deferred script wrapped so it adds no global. Its only authority is the frozen
 // window.msgr.invoke bridge over chats.folders / chats.folder (the tabs) and chats.folderCreate / folderRename /
-// folderReorder / folderDelete / folderMove (the writes); a folder and a chat cross only as opaque refs, and the main
+// folderReorder / folderDelete / folderMove (the writes) and chats.folderUndo (MSGR-13.5-DESKTOP); a folder and a chat cross only as opaque refs, and the main
 // process re-derives every ref it is sent. It renders:
 //   - the tab strip above the rows (#folder-tabs, the design of record's pills, Desktop.dc.html): All first, the user folders
 //     in order, Unread last; role="tab" buttons with a roving tabindex (ArrowLeft/ArrowRight/Home/End move focus, Enter/Space
@@ -10,8 +10,16 @@
 //   - the folder menu (#folder-menu: Edit, Reorder, Delete), opened ONLY on a user tab by a right-click (contextmenu), a
 //     press-and-hold (pointerdown held for holdMs) or Shift+F10 / the ContextMenu key on the focused tab; the fixed tabs open
 //     nothing. Focus moves to its first item; ArrowUp/ArrowDown/Home/End move it, Escape (or Tab) closes it and returns focus
-//     to the tab. Delete deletes that folder (its chats stay in All); Edit and Reorder open Settings > Chat folders on it.
+//     to the tab. Delete asks first (below); Edit and Reorder open Settings > Chat folders on it.
 //     No key is a destructive shortcut: Delete/Backspace are never handled anywhere here, so in a text field they only edit.
+//   - MSGR-13.5-DESKTOP delete: the menu's Delete and Settings' per-folder Delete open ONE confirm dialog
+//     (#folder-delete-confirm, modal, naming the folder; focus on Cancel, Tab stays inside). Cancel or Escape closes it, sends
+//     nothing and returns focus to where Delete was chosen; only a TRUSTED Delete click (the user's own pointer, Enter or
+//     Space on the button) sends chats.folderDelete, once. Its chats stay in All; a deleted active tab falls back to All,
+//     which then takes focus (from Settings, focus goes to the next folder, or to the new-folder name). A delete that landed
+//     shows the Undo toast (#folder-undo) for undoMs: Undo sends chats.folderUndo (it names nothing: the main process holds
+//     the folder and its own clock decides; this timer only hides the toast) and focus goes to the restored folder.
+//     What happened is said in #folder-undo-live (ONE always-present polite status region whose TEXT changes).
 //   - the chat-row menu (#row-menu, right-click or Shift+F10 / ContextMenu on a row): "Move to folder" lists the user folders
 //     (the one holding the chat marked) and "Remove from folder"; a choice is one chats.folderMove.
 //   - Settings > Chat folders (#folders): the folders in order with their chat count, Edit (rename inline in #folders-rename:
@@ -21,7 +29,8 @@
 // The main process does not push: chats.folders is polled once a second (one timer at a time) and the tabs are refetched in
 // one batch only when its revision changed. A failed poll changes nothing. Text is written with textContent only. Signals:
 // #folder-tabs data-state once per poll answer; #folder-menu / #row-menu data-state per open/close; #folders data-state per
-// write answer.
+// write answer; #folder-delete-confirm data-state per open/close and data-answer per Cancel / delete answer; #folder-undo
+// data-state per show / expiry / undo answer.
 (() => {
   const by = (id) => document.getElementById(id);
   const strip = by('folder-tabs'), menu = by('folder-menu'), rowMenu = by('row-menu'), rows = by('chat-rows'), adds = by('chat-row-adds');
@@ -34,6 +43,10 @@
   const items = { edit: by('folder-menu-edit'), reorder: by('folder-menu-reorder'), remove: by('folder-menu-delete') };
   const rowItems = by('row-menu-items');
   if (!items.edit || !items.reorder || !items.remove || !rowItems) return;
+  const confirmBox = by('folder-delete-confirm'), confirmName = by('folder-delete-name'), confirmCancel = by('folder-delete-cancel'), confirmOk = by('folder-delete-ok');
+  const undoBox = by('folder-undo'), undoText = by('folder-undo-text'), undoButton = by('folder-undo-button'), undoLive = by('folder-undo-live');
+  if (!confirmBox || !confirmName || !confirmCancel || !confirmOk || !undoBox || !undoText || !undoButton || !undoLive) return;
+  const undoMs = 5000; // chat-folders.ts undoWindowMs: the main process's clock decides, this only hides the toast
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const count = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
@@ -59,7 +72,7 @@
   // The strip, kept by ref: built once, re-labelled and re-ordered in place.
   const made = new Map(Array.from(strip.children).filter((b) => b.dataset.ref).map((b) => [b.dataset.ref, b]));
   const paintStrip = () => {
-    if (!tabOf(active)) active = 'all';
+    if (!tabOf(active)) { active = 'all'; strip.dataset.active = active; }
     if (!tabOf(focusRef)) focusRef = active;
     const keep = new Set(tabs.map((t) => t.ref));
     for (const [ref, b] of made) if (!keep.has(ref)) { b.remove(); made.delete(ref); }
@@ -88,14 +101,16 @@
       if (!p) {
         const item = el('li', 'devices-item folders-item'), name = el('span', 'folders-name'), size = el('span', 'folders-count');
         const edit = el('button', 'devices-button', 'Edit'), moveUp = el('button', 'devices-button', 'Move up'), moveDown = el('button', 'devices-button', 'Move down');
-        for (const b of [edit, moveUp, moveDown]) b.type = 'button';
-        edit.dataset.action = 'edit'; moveUp.dataset.action = 'up'; moveDown.dataset.action = 'down';
-        item.setAttribute('draggable', 'true'); item.tabIndex = 0; item.append(name, size, edit, moveUp, moveDown);
-        p = { item, name, size, edit, moveUp, moveDown };
+        const remove = el('button', 'devices-button', 'Delete');
+        for (const b of [edit, moveUp, moveDown, remove]) b.type = 'button';
+        edit.dataset.action = 'edit'; moveUp.dataset.action = 'up'; moveDown.dataset.action = 'down'; remove.dataset.action = 'delete';
+        item.setAttribute('draggable', 'true'); item.tabIndex = 0; item.append(name, size, edit, moveUp, moveDown, remove);
+        p = { item, name, size, edit, moveUp, moveDown, remove };
         listed.set(t.ref, p);
       }
       p.item.dataset.ref = t.ref; write(p.name, t.name); write(p.size, t.chats === 1 ? '1 chat' : `${t.chats} chats`);
       p.edit.setAttribute('aria-label', `Rename ${t.name}`); p.moveUp.setAttribute('aria-label', `Move ${t.name} up`); p.moveDown.setAttribute('aria-label', `Move ${t.name} down`);
+      p.remove.setAttribute('aria-label', `Delete ${t.name}`);
       p.moveUp.disabled = i === 0; p.moveDown.disabled = i === folders.length - 1;
       if (list.children[i] !== p.item) list.insertBefore(p.item, list.children[i] ?? null);
     });
@@ -118,7 +133,7 @@
         paintStrip(); paintSettings();
       }
     }
-    if (!linked) { closeMenu(menu, false); closeMenu(rowMenu, false); }
+    if (!linked) { closeMenu(menu, false); closeMenu(rowMenu, false); if (asking.ref !== null) closeConfirm(false); hideUndo('unlinked'); }
     settings.hidden = !linked;
     strip.dataset.state = s === null ? 'unavailable' : linked ? 'linked' : 'unlinked';
     strip.dataset.answers = String(++answers);
@@ -214,15 +229,64 @@
 
   // The folder menu's items.
   const goSettings = () => { if (document.body.dataset.view !== 'settings') railSettings?.click(); };
-  items.remove.addEventListener('click', async () => {
-    const ref = open.ref;
-    closeMenu(menu, false);
-    if (ref === null) return;
+  items.remove.addEventListener('click', () => { const ref = open.ref, opener = open.opener; closeMenu(menu, false); if (ref !== null) askDelete(ref, opener, 'tab'); });
+
+  // MSGR-13.5-DESKTOP: the delete confirm dialog and the Undo toast.
+  const asking = { ref: null, name: '', opener: null, from: null };
+  const announce = (text) => write(undoLive, text);
+  const askDelete = (ref, opener, from) => {
+    const t = tabOf(ref);
+    if (!t || t.kind !== 'user') return;
+    asking.ref = ref; asking.name = t.name; asking.opener = opener; asking.from = from;
+    write(confirmName, t.name); confirmBox.hidden = false; confirmBox.dataset.state = 'open';
+    confirmCancel.focus();
+  };
+  const closeConfirm = (restore) => {
+    const opener = asking.opener;
+    asking.ref = null; asking.opener = null; confirmBox.hidden = true; confirmBox.dataset.state = 'closed';
+    if (restore) opener?.focus();
+  };
+  const cancelDelete = () => { if (asking.ref === null) return; closeConfirm(true); confirmBox.dataset.answer = 'cancelled'; };
+  confirmCancel.addEventListener('click', cancelDelete);
+  // Only Escape and Tab are handled: Enter / Space activate the focused button natively (a trusted click), nothing else acts.
+  confirmBox.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); cancelDelete(); return; }
+    if (event.key === 'Tab') { event.preventDefault(); (event.target === confirmCancel ? confirmOk : confirmCancel).focus(); }
+  });
+  let undoTimer = null;
+  const hideUndo = (state) => {
+    if (undoTimer !== null) { clearTimeout(undoTimer); undoTimer = null; }
+    if (!undoBox.hidden) { undoBox.hidden = true; undoBox.dataset.state = state; }
+  };
+  const restored = { ref: null, from: null };
+  confirmOk.addEventListener('click', async (event) => {
+    if (event.isTrusted !== true || asking.ref === null) return; // a script-made click deletes nothing
+    const { ref, name, from } = asking, at = user().findIndex((t) => t.ref === ref);
+    closeConfirm(false);
+    hideUndo('replaced');
     const r = await bridge.invoke('chats.folderDelete', { ref }).catch(() => null);
-    if (active === ref) active = 'all';
+    const ok = r !== null && r.done === true;
+    if (ok && active === ref) { active = 'all'; strip.dataset.active = active; }
     await reload();
-    focusTab(active);
-    menu.dataset.deleted = r && r.done === true ? 'done' : 'refused';
+    if (from === 'settings') { const rest = user(); (rest.length > 0 ? listed.get(rest[Math.min(at, rest.length - 1)].ref)?.item : newName)?.focus(); }
+    else focusTab(ok ? active : (tabOf(ref) ? ref : active));
+    confirmBox.dataset.answer = ok ? 'done' : 'refused';
+    if (!ok) { announce(`Couldn't delete ${name}.`); return; }
+    restored.ref = ref; restored.from = from;
+    write(undoText, `${name} deleted. Its chats are still in All.`); announce(`${name} deleted. Undo is available for 5 seconds.`);
+    undoBox.hidden = false; undoBox.dataset.state = 'shown';
+    undoTimer = setTimeout(() => { undoTimer = null; hideUndo('expired'); }, undoMs);
+  });
+  undoButton.addEventListener('click', async () => {
+    if (undoBox.hidden) return;
+    const { ref, from } = restored;
+    hideUndo('asked');
+    const r = await bridge.invoke('chats.folderUndo', {}).catch(() => null);
+    const ok = r !== null && r.done === true;
+    await reload();
+    if (from === 'settings') (ok ? listed.get(ref)?.item : newName)?.focus(); else focusTab(ok && tabOf(ref) ? ref : active);
+    announce(ok ? 'Folder restored.' : 'Undo is no longer available.');
+    undoBox.dataset.state = ok ? 'restored' : 'unavailable';
   });
   items.edit.addEventListener('click', () => { const ref = open.ref; closeMenu(menu, false); if (ref !== null) { goSettings(); openEditor(ref); } });
   items.reorder.addEventListener('click', () => { const ref = open.ref; closeMenu(menu, false); if (ref !== null) { goSettings(); listed.get(ref)?.item.focus(); } });
@@ -287,6 +351,7 @@
     if (!b || !item) return;
     const ref = item.dataset.ref, at = user().findIndex((t) => t.ref === ref);
     if (b.dataset.action === 'edit') openEditor(ref);
+    else if (b.dataset.action === 'delete') askDelete(ref, b, 'settings');
     else void reorder(ref, b.dataset.action === 'up' ? at - 1 : at + 1);
   });
   list.addEventListener('keydown', (event) => {

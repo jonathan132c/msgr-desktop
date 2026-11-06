@@ -17,11 +17,12 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [mara, self, jonas, priya, quiet] = ['conv-mara', 'conv-self', 'conv-jonas', 'conv-priya', 'conv-quiet'].map(chatRef);
 
 test('the registry gains exactly chats.layout and chats.setLayout: typed, flat, no id, aci, hash or key field', async () => {
-  // MSGR-13.4-DESKTOP's seven chats.folder* channels and MSGR-13.6-DESKTOP's three request channels follow them.
+  // MSGR-13.4-DESKTOP's seven chats.folder* channels (+ MSGR-13.5-DESKTOP's chats.folderUndo) and MSGR-13.6-DESKTOP's three
+  // request channels follow them.
   // (Then the composer three, the six attachments, MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's
   // attachments.image, MSGR-15.2's three safety.* channels, messages.openUrl, MSGR-14.2-DESKTOP's messages.read, the MSGR-14.3
   // typing pair and MSGR-14.6's messages.edit.)
-  assert.deepEqual(Object.keys(capabilities).slice(-35, -33), ['chats.layout', 'chats.setLayout']);
+  assert.deepEqual(Object.keys(capabilities).slice(-36, -34), ['chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['chats.layout'], { request: {}, response: { schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' } });
   assert.deepEqual(capabilities['chats.setLayout'], { request: { multi: 'boolean', activeIndex: 'number', refs: 'string' },
     response: { schemaVersion: 'number', saved: 'boolean' } });

@@ -35,7 +35,7 @@ test('the registry gains exactly idle.status: no input, a state and whole days l
   assert.deepEqual(channels.slice(at, at + 4), ['idle.status', 'delivery.status', 'sync.status', 'sync.conversation']);
   assert.deepEqual(channels.slice(at + 4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
     'chats.layout', 'chats.setLayout',
-    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
+    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
     'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
     'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
     'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read',

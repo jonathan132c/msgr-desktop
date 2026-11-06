@@ -29,7 +29,8 @@
 // MSGR-13.4-DESKTOP: with `folders: true` the production chat-folder script (src/renderer/folders.js) runs after multichat.js
 // (as in index.html) over index.html's folder tab strip (the two bundled fixed tabs), the folder menu, the row's Move to folder
 // menu and Settings > Chat folders; data-* writes on those nodes are signals too (fixtures/folders/folders-ui.mjs reads them).
-// MSGR_RENDERER_SRC without a folders.js runs nothing for it (the pre-fix renderer).
+// MSGR_RENDERER_SRC without a folders.js runs nothing for it (the pre-fix renderer). MSGR-13.5-DESKTOP: also index.html's
+// delete confirm dialog, the Undo toast and its live region (their data-* writes are signals too).
 // MSGR-13.6-DESKTOP: with `requests: true` the production message-requests script (src/renderer/requests.js) runs last (as in
 // index.html) over the summary row (#chat-requests, a button) and index.html's requests panel; its data-state writes are the
 // `requests` signals (fixtures/requests/requests-ui.mjs reads them). MSGR_RENDERER_SRC without a requests.js runs nothing for it.
@@ -258,7 +259,19 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (folders) { byId.get('folders')._hidden = true; byId.get('folders-rename')._hidden = true; }
   const page = tree(element('main'), ...ids('link-layout', 'sync'), ...settingsNodes);
   byId.get('sync')._hidden = true;
-  tree(body, tree(element('div'), rail, workspace, page));
+  // MSGR-13.5-DESKTOP: index.html's folder delete confirm (hidden alertdialog: the title's name span, the copy, Cancel, Delete),
+  // the always-present polite #folder-undo-live and the hidden Undo toast (text, Undo), after the settings page.
+  const overlayNodes = [];
+  if (folders) {
+    const button = (id, text) => { const b = element('button', id); b.type = 'button'; b.textContent = text; return b; };
+    const dialog = tree(element('div', 'folder-delete-confirm'), tree(element('div'), tree(element('h2', 'folder-delete-title'), element('span', 'folder-delete-name')),
+      element('p', 'folder-delete-copy'), tree(element('div'), button('folder-delete-cancel', 'Cancel'), button('folder-delete-ok', 'Delete'))));
+    dialog.setAttribute('role', 'alertdialog'); dialog.setAttribute('aria-modal', 'true'); dialog._hidden = true;
+    const live = element('p', 'folder-undo-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+    const toast = tree(element('div', 'folder-undo'), element('span', 'folder-undo-text'), button('folder-undo-button', 'Undo')); toast._hidden = true;
+    overlayNodes.push(dialog, live, toast);
+  }
+  tree(body, tree(element('div'), rail, workspace, page, ...overlayNodes));
   // The two signals: a Proxy on each dataset records every `state` write with what the list / picker then SHOWS.
   const rowView = (row) => {
     const [avatar, text] = row.children, [top, bottom] = text.children, [name, time] = top.children, [preview, mention, badge] = bottom.children;
@@ -294,7 +307,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     note: byId.get('requests-note').hidden ? null : byId.get('requests-note').textContent } : null);
   if (withRequests) watch(byId.get('requests'), signals.requests, showRequestsPanel);
   // MSGR-13.4-DESKTOP: every data-* write (or delete) on the folder strip, the two menus and the settings section wakes until().
-  if (folders) for (const id of ['folder-tabs', 'folder-menu', 'row-menu', 'folders']) {
+  if (folders) for (const id of ['folder-tabs', 'folder-menu', 'row-menu', 'folders', 'folder-delete-confirm', 'folder-undo']) {
     const node = byId.get(id), plain = node.dataset;
     node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; }, deleteProperty: (t, k) => { delete t[k]; notify(); return true; } });
   }
