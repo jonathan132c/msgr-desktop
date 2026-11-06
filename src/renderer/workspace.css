@@ -595,8 +595,8 @@ button:disabled { cursor: default; }
 .msg-reaction { display: inline-flex; align-items: center; min-height: var(--ws-badge); padding: 0 var(--space-2); border: var(--ws-line) solid var(--color-line);
   border-radius: var(--ws-chip-radius); background: var(--color-surface); color: var(--color-text); font-size: var(--ws-meta-size); }
 .msg-reaction[data-own="true"] { border-color: var(--color-accent); }
-/* On an own (accent) bubble the accent outline would vanish into it: the on-accent colour keeps the cue, as .msg-own's other rules do. */
-.msg-own .msg-reaction[data-own="true"] { border-color: var(--color-on-accent); }
+/* On an own (accent) bubble the border would vanish into it: the cue is an inset ring in the accent over the chip's own surface fill, as .reaction-option[aria-pressed] does. */
+.msg-own .msg-reaction[data-own="true"] { border-color: var(--color-line); box-shadow: inset 0 0 0 var(--ws-line) var(--color-accent); }
 
 /* Below 900 px the details column becomes a slide-over: it overlays the conversation and never reflows it. */
 @media (max-width: 899.98px) {

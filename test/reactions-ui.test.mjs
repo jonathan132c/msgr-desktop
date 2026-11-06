@@ -235,6 +235,27 @@ test('index.html: the row, the picker and the live region are in the markup, rea
   assert.match(block, /\.msg \.msg-react \{ position: absolute; top: 0; left: 100%;/);
   assert.match(block, /\.msg-own \.msg-react \{ position: absolute; top: 0; right: 100%;/);
   assert.match(block, /\.msg \.msg-reply \+ \.msg-react, \.msg-own \.msg-reply \+ \.msg-react \{ top: calc\(var\(--size-control\) \+ var\(--ws-gap-xs\)\); \}/);
-  // This account's chip on an own (accent) bubble is outlined in the on-accent colour, never the bubble's own accent.
-  assert.match(block, /\.msg-own \.msg-reaction\[data-own="true"\] \{ border-color: var\(--color-on-accent\); \}/);
+  // This account's chip on an own (accent) bubble: an inset accent ring over the chip's own surface fill, never on-accent.
+  assert.match(block, /\.msg-own \.msg-reaction\[data-own="true"\] \{ border-color: var\(--color-line\); box-shadow: inset 0 0 0 var\(--ws-line\) var\(--color-accent\); \}/);
+});
+
+test('the own-reaction cue on an own bubble is visible against the chip fill in every theme (>= 3:1 non-text contrast)', async () => {
+  const read = (p) => readFile(new URL(`../src/renderer/${p}`, import.meta.url), 'utf8');
+  const [tokens, css] = await Promise.all([read('tokens.css'), read('workspace.css')]);
+  const rule = /\.msg-own \.msg-reaction\[data-own="true"\] \{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'the own-bubble own-chip rule exists');
+  const cues = [...rule[1].matchAll(/var\((--color-[a-z-]+)\)/g)].map((m) => m[1]);
+  const lum = (hex) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  const themes = { dark: tokens.slice(0, tokens.indexOf('@media (prefers-color-scheme: light)')), light: tokens.slice(tokens.indexOf(':root[data-theme="light"]')) };
+  for (const [name, text] of Object.entries(themes)) {
+    const value = (token) => new RegExp(`${token}: (#[0-9A-Fa-f]{6});`).exec(text)?.[1];
+    const surface = value('--color-surface');
+    assert.ok(surface, `${name}: --color-surface resolved`);
+    const best = Math.max(...cues.map((t) => (value(t) ? ratio(value(t), surface) : 0)));
+    assert.ok(best >= 3, `${name}: the own-reaction cue (${cues.join(', ')}) reaches only ${best.toFixed(2)}:1 against the chip fill ${surface}`);
+  }
 });
