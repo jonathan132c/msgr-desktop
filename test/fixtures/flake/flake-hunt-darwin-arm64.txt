@@ -1,0 +1,25 @@
+# MSGR-14.22-DESKTOP retained flake-hunt report.
+# Command: bash test/flake_hunt.sh "npm test" 8   (exit 0; K = flake_hunt's default, this host's core count)
+# Row knobs: FLAKE_HUNT_PASS_RE='^[[:space:]]*✔[[:space:]]+' FLAKE_HUNT_FAIL_RE='^[[:space:]]*✖[[:space:]]+|^test at |^.*ENOTEMPTY' FLAKE_HUNT_TRIM_RE=' \([0-9.]+m?s\)$'
+# Host: darwin-arm64, 16 cores, node v26.13.0. Started 2026-11-06T15:22:05.462Z, finished 2026-11-06T15:50:23.230Z.
+# Written by test/fixtures/flake/write-retained.mjs.
+flake_hunt: 8 run(s) of: npm test
+flake_hunt: 16 busy-loop CPU hog(s) alive for every run (run id flake-hunt-74074-1793978525)
+flake_hunt: run 1/8 exit 0, 2 red row(s)
+flake_hunt: run 2/8 exit 0, 2 red row(s)
+flake_hunt: run 3/8 exit 0, 2 red row(s)
+flake_hunt: run 4/8 exit 0, 2 red row(s)
+flake_hunt: run 5/8 exit 0, 2 red row(s)
+flake_hunt: run 6/8 exit 0, 2 red row(s)
+flake_hunt: run 7/8 exit 0, 2 red row(s)
+flake_hunt: run 8/8 exit 0, 2 red row(s)
+
+flake_hunt: 2 row(s) red in every run they ran — a real failure, not a flake:
+  SOLID  red 8/8  failing tests:
+  SOLID  red 8/8  test/probe-evidence.test.mjs:53:3
+flake_hunt: no flake was seen in 8 run(s) under 16 CPU hog(s) — report only
+
+# Named regressions (checked separately):
+#   test/compose-ui.test.mjs: no red row from this suite
+#   test/attachments-ui.test.mjs: no red row from this suite
+#   ENOTEMPTY rows (any suite): none
