@@ -25,7 +25,8 @@
 // message refs (MSGR-14.6-DESKTOP); safety.status, safety.verify and safety.accept show a direct chat's safety number and
 // QR, mark it verified and accept a changed one, by opaque row ref + the digits shown (MSGR-15.2-DESKTOP); onboarding.status,
 // onboarding.username, onboarding.claim and onboarding.complete route launch for a linked account without a username and
-// claim one for it, then finish onboarding (MSGR-12.13-DESKTOP).
+// claim one for it, then finish onboarding (MSGR-12.13-DESKTOP); chats.pin and chats.delete are the chat row menu's Pin / Unpin
+// and Delete (this device only), by opaque row ref (MSGR-13.7-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -36,6 +37,6 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
   'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
   'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit',
-  'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete']);
+  'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete', 'chats.pin', 'chats.delete']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

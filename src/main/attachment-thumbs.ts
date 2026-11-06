@@ -16,10 +16,10 @@ export const thumbRecordId = (messageRef: string) => `attachment-thumb/${message
 export type ThumbRecord = Readonly<{ width: number; height: number; thumb: MediaThumb }>;
 
 const dim = (v: unknown, max: number) => Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= max;
-/** The stored thumbnail of `messageRef`; null when none; throws on an off-schema record. */
+/** The stored thumbnail of `messageRef`; null when none (or MSGR-13.7-DESKTOP's null tombstone: its chat deleted on this device); throws on an off-schema record. */
 export function readThumb(store: Pick<DeviceStore, 'get'>, messageRef: string): ThumbRecord | null {
-  const v = store.get(thumbNamespace, thumbRecordId(messageRef)) as Record<string, unknown> | undefined;
-  if (v === undefined) return null;
+  const v = store.get(thumbNamespace, thumbRecordId(messageRef)) as Record<string, unknown> | undefined | null;
+  if (v === undefined || v === null) return null;
   if (typeof v !== 'object' || v === null || v.format !== thumbFormat || !dim(v.width, 0x7fffffff) || !dim(v.height, 0x7fffffff)
     || !dim(v.thumbWidth, thumbEdge) || !dim(v.thumbHeight, thumbEdge) || typeof v.rgba !== 'string') throw new Error('thumbnail record unreadable');
   const rgba = Buffer.from(v.rgba, 'base64');

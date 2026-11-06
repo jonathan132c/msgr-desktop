@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { acceptedPeers } from './account-sync-reducers.js';
+import { acceptedPeers, conversationPins } from './account-sync-reducers.js';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
 import type { SyncedConversation } from './sync-codec.js';
@@ -34,12 +34,20 @@ import { readApplied, type AppliedState } from './sync.js';
  * its peer's accept: key (account-sync-reducers.ts acceptedPeers(): the local or synced acceptSync), so a later phone
  * snapshot still saying pending can never move an accepted chat back to the requests. An unreadable account state accepts
  * nobody: the request stays a request (nothing is sent for one).
+ * MSGR-13.7-DESKTOP: a row's `pinned` is the converged account-state chat pin (account-sync-reducers.ts conversationPins: the
+ * local or synced convPinSync, last writer wins) when one exists for its identity, in BOTH directions (so unpinning a chat the
+ * phone pinned holds against every later snapshot), else the snapshot's own `pinned` (false for a local start). Delete (this
+ * device only) is removeLocal(): ONE local tombstone, session/chat-removed msgr-chat-removed/1 {format, removed: [{conversationId,
+ * removedAt}]}, hides the conversation from the rows (and every reader of members()/pending()) until it has activity NEWER than
+ * the removal (a new message), so a later phone snapshot still listing it cannot bring it back; its activity entry goes in the
+ * same write. New message for that contact (start) shows it again by dropping its tombstone. Nothing here is ever synced.
  */
 export const chatsNamespace = 'session';
 export const activityRecordId = 'chat-activity', activityFormat = 'msgr-chat-activity/1';
 export const startedRecordId = 'chat-started', startedFormat = 'msgr-chat-started/1';
+export const removedRecordId = 'chat-removed', removedFormat = 'msgr-chat-removed/1';
 /** Bounds on the local records (a relay or a bug cannot grow them without limit). */
-export const maxActivityRecords = 5000, maxStartedConversations = 5000, maxUnread = 1_000_000;
+export const maxActivityRecords = 5000, maxStartedConversations = 5000, maxUnread = 1_000_000, maxRemovedConversations = 5000;
 
 export type ChatKind = SyncedConversation['kind'];
 /** `ref` is an opaque, stable per-conversation handle (a digest of the conversation id), safe to give the renderer. */
@@ -93,6 +101,11 @@ export interface Chats {
   recordConversationActivity(conversationId: string, activity: Activity): Promise<void>;
   /** MSGR-14.1-DESKTOP: one conversation's recorded activity (what a received message adds its unread count to), or null. */
   activity(conversationId: string): Activity | null;
+  /**
+   * MSGR-13.7-DESKTOP: Delete (this device only): the local tombstone of `conversationId` at now (hidden until newer activity) and
+   * its activity entry dropped, in one write. Throws on an off-schema record (never overwritten) or a closed store.
+   */
+  removeLocal(conversationId: string): Promise<void>;
   /** Resolves when every queued write has finished. */
   settled(): Promise<void>;
 }
@@ -100,7 +113,9 @@ export interface Chats {
 type ActivityEntry = { conversationId: string; lastActivityAt: number; unreadCount: number; mentioned: boolean };
 type Started = { id: string; recipientAci: string; startedAt: number };
 type Contact = { aci: string; ref: string; name: string };
-type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[]; accepted: ReadonlySet<string> };
+type Removed = { conversationId: string; removedAt: number };
+type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[]; accepted: ReadonlySet<string>;
+  pins: ReadonlyMap<string, boolean>; removed: Removed[] };
 type Conversation = AppliedState['conversations'][number];
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -112,6 +127,7 @@ const validActivity = (v: unknown): v is ActivityEntry => isObject(v) && keysAre
   && conversationId(v.conversationId) && time(v.lastActivityAt) && time(v.unreadCount) && v.unreadCount <= maxUnread && typeof v.mentioned === 'boolean';
 const validStarted = (v: unknown): v is Started => isObject(v) && keysAre(v, ['id', 'recipientAci', 'startedAt'])
   && conversationId(v.id) && isLowerUuid(v.recipientAci) && time(v.startedAt);
+const validRemoved = (v: unknown): v is Removed => isObject(v) && keysAre(v, ['conversationId', 'removedAt']) && conversationId(v.conversationId) && time(v.removedAt);
 /** missing -> []; off-schema -> throws (fail closed, never overwritten). */
 function readList<T>(store: ChatsStore, id: string, format: string, field: string, valid: (v: unknown) => boolean, max: number): T[] {
   const v = store.get(chatsNamespace, id);
@@ -136,7 +152,18 @@ export function createChats(ports: ChatsPorts): Chats {
     const store = ports.linked() ? ports.store() : null;
     if (!store) return null;
     return { store, applied: readApplied(store), activity: readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords),
-      started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations), accepted: acceptedPeers(store) };
+      started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations), accepted: acceptedPeers(store),
+      pins: conversationPins(store), removed: readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations) };
+  };
+  /** MSGR-13.7-DESKTOP: removed here and nothing newer happened in it since (a new message shows it again). */
+  const hiddenIn = (v: View) => {
+    const at = new Map(v.removed.map((r) => [r.conversationId, r.removedAt]));
+    return (id: string, lastActivityAt: number | null) => { const removedAt = at.get(id); return removedAt !== undefined && (lastActivityAt ?? -1) <= removedAt; };
+  };
+  /** MSGR-13.7-DESKTOP: the converged chat pin (both directions) over the snapshot's own flag. */
+  const pinnedIn = (v: View, kind: ChatKind, aci: string | null, groupId: string | null, fallback: boolean) => {
+    const key = kind === 'direct' ? `direct:${aci}` : kind === 'group' ? `group:${groupId}` : 'noteToSelf:';
+    return v.pins.get(key) ?? fallback;
   };
   /** Accepted on the phone (synced) or by this account's acceptSync (MSGR-13.6-DESKTOP). */
   const accepted = (v: View, c: Conversation) => c.requestState === 'accepted'
@@ -157,13 +184,14 @@ export function createChats(ports: ChatsPorts): Chats {
     const local = v.started.filter((s) => !taken.has(s.recipientAci))
       .map((s) => ({ id: s.id, title: username.get(s.recipientAci) ?? '', kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null,
         aci: s.recipientAci as string | null, groupId: null as string | null, timerSeconds: v.applied?.settings.defaultTimerSeconds ?? 0 }));
+    const hidden = hiddenIn(v);
     const rows = [...synced, ...local].map((c) => {
-      const a = activity.get(c.id);
-      return { id: c.id, timerSeconds: c.timerSeconds, aci: c.kind === 'direct' ? c.aci : null, groupId: c.kind === 'group' ? c.groupId : null,
-        row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: c.pinned,
+      const a = activity.get(c.id), aci = c.kind === 'direct' ? c.aci : null, groupId = c.kind === 'group' ? c.groupId : null;
+      return { id: c.id, timerSeconds: c.timerSeconds, aci, groupId,
+        row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
           lastActivityAt: a ? Math.max(a.lastActivityAt, c.since ?? 0) : c.since, unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
           draft: draftText.get(c.id) ?? '' }) };
-    });
+    }).filter((r) => !hidden(r.id, r.row.lastActivityAt));
     // Pinned first; then newest (never-active last); then the conversation id, so equal times never reorder by arrival.
     rows.sort((x, y) => (x.row.pinned !== y.row.pinned ? (x.row.pinned ? -1 : 1)
       : (y.row.lastActivityAt ?? -1) - (x.row.lastActivityAt ?? -1) || byText(x.id, y.id)));
@@ -178,12 +206,17 @@ export function createChats(ports: ChatsPorts): Chats {
       .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));
   }
   function pendingOf(v: View): RequestMember[] {
-    const activity = new Map(v.activity.map((a) => [a.conversationId, a.lastActivityAt]));
-    return (v.applied?.conversations ?? []).filter((c) => isRequest(v, c))
+    const activity = new Map(v.activity.map((a) => [a.conversationId, a.lastActivityAt])), hidden = hiddenIn(v);
+    return (v.applied?.conversations ?? []).filter((c) => isRequest(v, c) && !hidden(c.id, activity.get(c.id) ?? null))
       .sort((x, y) => (activity.get(y.id) ?? -1) - (activity.get(x.id) ?? -1) || byText(x.id, y.id))
       .map((c) => Object.freeze({ ref: chatRef(c.id), title: c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null }));
   }
-  const requestsOf = (v: View) => (v.applied?.conversations ?? []).filter((c) => isRequest(v, c)).length;
+  const requestsOf = (v: View) => pendingOf(v).length;
+  /** MSGR-13.7-DESKTOP: New message re-opens a chat removed here: its tombstone goes (one write), so the row shows again. */
+  const reopen = async (v: View, id: string) => {
+    if (!v.removed.some((r) => r.conversationId === id)) return;
+    await v.store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: v.removed.filter((r) => r.conversationId !== id) });
+  };
   const namesOf = (v: View) => contactsOf(v).map((c) => Object.freeze({ ref: c.ref, name: c.name }));
   return Object.freeze({
     linked: () => ports.linked(),
@@ -207,9 +240,9 @@ export function createChats(ports: ChatsPorts): Chats {
       const contact = contactsOf(v).find((c) => c.ref === pick);
       if (!contact) return null;
       const existing = v.applied?.conversations.find((c) => c.kind === 'direct' && c.recipientAci === contact.aci && accepted(v, c));
-      if (existing) return chatRef(existing.id);
+      if (existing) { await reopen(v, existing.id); return chatRef(existing.id); }
       const known = v.started.find((s) => s.recipientAci === contact.aci);
-      if (known) return chatRef(known.id);
+      if (known) { await reopen(v, known.id); return chatRef(known.id); }
       if (v.started.length >= maxStartedConversations) return null;
       const started: Started = { id: `desktop-${randomUUID()}`, recipientAci: contact.aci, startedAt: ports.now() };
       await v.store.put(chatsNamespace, startedRecordId, { format: startedFormat, started: [...v.started, started] });
@@ -231,6 +264,18 @@ export function createChats(ports: ChatsPorts): Chats {
       const a = v.activity.find((x) => x.conversationId === id);
       return a ? Object.freeze({ at: a.lastActivityAt, unreadCount: a.unreadCount, mentioned: a.mentioned }) : null;
     }, null),
+    removeLocal: (id: string) => serial(async () => {
+      if (!conversationId(id)) throw new Error('remove refused');
+      const store = ports.store();
+      if (!store) throw new Error('device store closed');
+      const removed = readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations);
+      const activity = readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords);
+      // Bounded: past the cap the oldest tombstone goes (a chat removed that long ago is the one least likely to be re-sent).
+      const next = [...removed.filter((r) => r.conversationId !== id), { conversationId: id, removedAt: ports.now() }].slice(-maxRemovedConversations);
+      // The tombstone lands first: an interrupted delete still hides the chat; the activity entry (unread, time) goes next.
+      await store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: next });
+      if (activity.some((a) => a.conversationId === id)) await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: activity.filter((a) => a.conversationId !== id) });
+    }),
     settled: async () => { await queue.catch(() => undefined); },
   });
 }

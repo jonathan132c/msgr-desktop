@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createChatLayout, defaultLayout, layoutFormat, layoutNamespace, layoutRecordId } from '../dist/main/chat-layout.js';
-import { chatRef } from '../dist/main/chats.js';
+import { chatRef, chatsNamespace, createChats, removedFormat, removedRecordId } from '../dist/main/chats.js';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
 import { createHistoryImport, historyFormat, historyNamespace, historyRecordId } from '../dist/main/history-import.js';
 import { createOnboarding, onboardingFormat, onboardingNamespace, onboardingRecordId } from '../dist/main/onboarding.js';
@@ -201,6 +201,21 @@ test('MSGR-12.8: an unfinished history import (its record and sealed one-time ke
     const after = createHistoryImport(ports());
     await after.resume();
     assert.deepEqual(after.status(), { state: 'idle', outcome: '', failure: '' }, 'nothing of the old transfer resumes');
+  } finally { await h.cleanup(); }
+});
+test('MSGR-13.7 the local delete tombstone (session/chat-removed) goes with the one wipe; a relinked store hides nothing', async () => {
+  const h = await unlinkHarness();
+  try {
+    const chats = () => createChats({ store: () => h.store(), linked: () => true, drafts: () => [], now: () => 1_800_000_000_000 });
+    await chats().removeLocal('conv-planted');
+    assert.deepEqual(h.store().get(chatsNamespace, removedRecordId), { format: removedFormat, removed: [{ conversationId: 'conv-planted', removedAt: 1_800_000_000_000 }] },
+      'planted through the production writer');
+    h.service.start();
+    await h.sockets.next(0, 'watcher socket opened');
+    assert.equal(await h.service.confirmUnlink(), 'unlinked');
+    await assertWipedAndRelinked(h);
+    assert.deepEqual(await scanForSecrets(h.s.dir, ['conv-planted', removedFormat]), [], 'no tombstone byte remains on disk');
+    assert.equal(h.store().get(chatsNamespace, removedRecordId), undefined, 'the record went with the store');
   } finally { await h.cleanup(); }
 });
 test('AC2: an app stopped DURING the confirmed DELETE finishes the wipe at the next start, before history can be revealed', async () => {

@@ -156,10 +156,10 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const states: readonly AttachmentState[] = ['sent', 'downloading', 'ready', 'transport', 'decrypt'];
 const validFile = (f: unknown): f is StoredFile => isObject(f) && typeof f.attachmentId === 'string' && typeof f.contentType === 'string' && typeof f.key === 'string'
   && typeof f.nonce === 'string' && typeof f.digest === 'string' && Number.isSafeInteger(f.size) && (f.fileName === null || typeof f.fileName === 'string') && typeof f.stored === 'boolean';
-/** missing -> null; off-schema -> throws (fail closed). */
+/** missing (or MSGR-13.7-DESKTOP's null tombstone of a chat deleted on this device) -> null; off-schema -> throws (fail closed). */
 function readRecord(store: Pick<DeviceStore, 'get'>, messageRef: string): Record_ | null {
   const v = store.get(attachmentNamespace, attachmentRecordId(messageRef));
-  if (v === undefined) return null;
+  if (v === undefined || v === null) return null;
   if (!isObject(v) || v.format !== attachmentFormat || typeof v.outgoing !== 'boolean' || !states.includes(v.state as AttachmentState)
     || !Array.isArray(v.files) || v.files.length === 0 || !v.files.every(validFile)) throw new Error('attachment record unreadable');
   return v as unknown as Record_;

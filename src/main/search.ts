@@ -27,6 +27,7 @@ import type { Namespace } from './device-store.js';
  * here, under <author aci>:<timestamp>), deleteMessage() (explicit delete: tombstone + postings
  * removed), editMessage() (MSGR-14.6-DESKTOP: a live message's text replaced IN PLACE, the same slot, id and ref, its old
  * text's postings dropped and the new text's added, `editedAt` recorded; a newer edit wins, an older or equal one is a no-op)
+ * MSGR-13.7-DESKTOP deleteConversation() (Delete, this device only: the explicit delete for every message of one chat)
  * and pruneExpired() (disappearing-message timer: tombstones every message whose expiresAt has passed). Timer
  * expiry needs no write to take effect: a message whose expiresAt is not after now() is excluded from every query and
  * transcript at once; pruneExpired() then removes its text and postings. Write order is segments, then index, then the
@@ -95,6 +96,12 @@ export interface MessageSearch {
   editMessage(conversationId: string, messageId: string, text: string, editedAt: number, outgoing: boolean): Promise<boolean>;
   /** Explicit delete: true when a live message was removed (its text and postings). */
   deleteMessage(conversationId: string, messageId: string): Promise<boolean>;
+  /**
+   * MSGR-13.7-DESKTOP Delete (this device only): tombstones EVERY live message of `conversationId` and drops their postings (the
+   * explicit delete's machinery, so a re-delivered or re-imported id is never stored again); resolves to the removed messages'
+   * opaque refs (the attachment records keyed by them go next), [] for a conversation with no history.
+   */
+  deleteConversation(conversationId: string): Promise<readonly string[]>;
   /** Removes every message whose disappearing timer has passed; resolves to how many. */
   pruneExpired(): Promise<number>;
   /** Resolves when every queued write has finished. */
@@ -244,7 +251,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     if (manifest) await store.put(searchNamespace, manifestRecordId, { format: manifestFormat, conversations: manifest });
   };
   /** Tombstones the slots `pick` selects (all reads first), removing each message's postings; resolves to how many. */
-  const tombstone = async (store: SearchStore, targets: readonly { n: number; c: Conversation }[], pick: (m: Stored) => boolean, one: boolean) => {
+  const tombstone = async (store: SearchStore, targets: readonly { n: number; c: Conversation }[], pick: (m: Stored) => boolean, one: boolean, ids: string[] = []) => {
     const segments = new Map<string, Segment>(), changes = new Map<number, Map<string, { add: string[]; drop: Set<string> }>>();
     let removed = 0;
     scan: for (const { n, c } of targets) {
@@ -256,7 +263,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
           segment.messages[slot] = { id: m.id };
           const loc = locator(m.at, n, s, slot);
           for (const token of tokenize(m.text)) change(changes, token).drop.add(loc);
-          segments.set(historyRecordId(n, s), segment); removed++;
+          segments.set(historyRecordId(n, s), segment); removed++; ids.push(m.id);
         });
         if (one && removed > 0) break scan;
       }
@@ -438,6 +445,14 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n];
       if (!c) return false;
       return (await tombstone(store, [{ n, c }], (m) => m.id === id, true)) > 0;
+    }),
+    deleteConversation: (conversationId: string) => serial(async () => {
+      if (!ident(conversationId)) throw new Error('delete refused');
+      const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], ids: string[] = [];
+      if (!c) return Object.freeze([]);
+      // Every live message (expired ones too: their text is still stored) is tombstoned and its postings dropped, in one write.
+      await tombstone(store, [{ n, c }], () => true, false, ids);
+      return Object.freeze(ids.map((id) => messageRef(c.id, id)));
     }),
     pruneExpired: () => serial(async () => {
       const store = writable(), now = ports.now();

@@ -86,7 +86,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'test/probe/onboarding.mjs', 'test/probe/onboarding-relaunch.mjs', 'test/probe/onboarding-window.mjs', 'test/fixtures/onboarding/onboarding-ui.mjs',
   'test/fixtures/sync/harness.mjs', 'test/fixtures/sync/phone.mjs',
   // MSGR-12.8-DESKTOP: the history import main.ts composes at launch (the link flow's history port) and its codec.
-  'src/main/history-import.ts', 'src/main/history-codec.ts']);
+  'src/main/history-import.ts', 'src/main/history-codec.ts',
+  // MSGR-13.7-DESKTOP: the chat row menu's actions and boundary main.ts composes at launch.
+  'src/main/chat-actions.ts', 'src/main/chat-actions-boundary.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

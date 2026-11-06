@@ -202,13 +202,38 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
   // key's base64), so duplicates, replays and an offline backlog converge once. safety-numbers.ts reads it: verified while it
   // equals the peer's pinned key; "previously verified" (a later change holds sends) while it is set at all.
   verifySync: (state, e) => (e.kind !== 'verifySync' ? null : lww(state, verifyKey(e.peerAci), [e.timestamp, e.identityKey])),
+  // MSGR-13.7-DESKTOP: a chat's pinned state is last-writer-wins per chat identity (chatpin:<scope>:<target>, "1" / "0"; never the
+  // message-scoped pin:<author>:<ts> keys above). chats.ts reads it as an overlay over the snapshot's `pinned` (conversationPins).
+  convPinSync: (state, e) => (e.kind !== 'convPinSync' ? null : lww(state, conversationPinKey(e.scope, e.target), [e.timestamp, e.pinned ? '1' : '0'])),
 });
+/** MSGR-13.7-DESKTOP: the account-state key of one chat's pinned state (account-wide, never evicted). */
+export const conversationPinKey = (scope: DraftScope, target: string) => `chatpin:${scope}:${target}`;
+/**
+ * MSGR-13.7-DESKTOP: the converged chat pins, `<scope>:<target>` -> pinned, with Note to Self also under `noteToSelf:` (only this
+ * account's own devices can write a noteToSelf key, so the newest one is this account's Note to Self, whatever aci it names). An
+ * unreadable account state pins nothing here (fail closed: the snapshot's own `pinned` stays what the list shows).
+ */
+export function conversationPins(store: Pick<SyncStore, 'get'>): ReadonlyMap<string, boolean> {
+  const out = new Map<string, boolean>();
+  let note: Version | null = null;
+  try {
+    for (const [k, x] of Object.entries(readAccountState(store).versions)) {
+      if (!k.startsWith('chatpin:')) continue;
+      const id = k.slice(8);
+      out.set(id, x[1] === '1');
+      if (id.startsWith('noteToSelf:') && (note === null || supersedes(note, x))) note = x;
+    }
+  } catch { return new Map(); }
+  if (note !== null) out.set('noteToSelf:', note[1] === '1');
+  return out;
+}
 /** MSGR-15.2-DESKTOP: the account-state key of one peer's verified identity (account-wide, never evicted). */
 export const verifyKey = (peerAci: string) => `verify:${peerAci}`;
 /** MSGR-14.1-DESKTOP: the account-state key of one chat's draft. */
 export const draftKey = (scope: DraftScope, target: string) => `draft:${scope}:${target}`;
 
-const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:') || key.startsWith('verify:');
+const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:') || key.startsWith('verify:')
+  || key.startsWith('chatpin:');
 /** Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op. */
 export async function applyAccountEvent(ports: ReducerPorts, event: LinkedEvent): Promise<'applied' | 'unchanged'> {
   const state = readAccountState(ports.store);
