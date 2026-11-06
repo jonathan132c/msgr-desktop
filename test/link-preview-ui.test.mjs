@@ -13,7 +13,7 @@ import { linkPreviewBoundary } from '../dist/main/link-preview-boundary.js';
 import { linksBoundary } from '../dist/main/links-boundary.js';
 import { messageRef } from '../dist/main/search.js';
 import { T } from './fixtures/search/state.mjs';
-import { loadTranscriptUi, transcriptFixture } from './fixtures/transcript/transcript-ui.mjs';
+import { loadMultiTranscriptUi, loadTranscriptUi, multiTranscriptFixture, transcriptFixture } from './fixtures/transcript/transcript-ui.mjs';
 
 const MARA = 'Mara Okafor', PRIYA = 'Priya Lal', URL1 = 'https://news.example/a';
 const CARD = { url: URL1, title: 'Shown title', description: 'Shown description' };
@@ -221,6 +221,35 @@ test('a received card that names nothing (no title, no description) is not shown
     const row = t.children.find((n) => n.dataset.messageRef === emptyRef);
     assert.equal(row.children[0].children.some((c) => c.className === 'msg-preview'), false);
   } finally { await u.cleanup(); }
+});
+
+test('a STORED card moved into a multi-chat preview column is inert (out of the Tab order, aria-disabled), and live again once handed back', async () => {
+  const f = await multiTranscriptFixture({ long: 0 });
+  try {
+    const previews = createLinkPreviews({ enabled: () => true, direct: () => true, fetchPage: async () => Buffer.from(''), parse: async () => ({ title: null, description: null }) });
+    f.handlers = { ...f.handlers, ...linkPreviewBoundary(() => previews, () => f.search, () => f.chats),
+      ...linksBoundary(() => f.search, () => f.chats, async () => {}, () => 10_000) };
+    await f.search.recordMessageHistory([{ conversationId: 'conv-mara', id: 'card-1', at: T - 1000, outgoing: false, text: `look ${URL1} here`, expiresAt: null, preview: { ...CARD } }]);
+    const cardRef = messageRef('conv-mara', 'card-1');
+    const view = await loadMultiTranscriptUi(f, { preview: true });
+    await view.open(MARA);
+    const cardIn = (log) => log.children.find((r) => r.dataset.messageRef === cardRef)?.children[0]?.children.find((c) => c.className === 'msg-preview') ?? null;
+    await view.until(() => cardIn(view.t) !== null, 'the stored card rendered in the active transcript');
+    const card = cardIn(view.t);
+    assert.deepEqual([card.tabIndex, card.getAttribute('aria-disabled')], [0, null], 'live in the active transcript');
+    view.toggle();
+    const n = view.signals.transcript.length;
+    view.add(PRIYA);
+    await view.until(() => view.signals.transcript.length > n, 'Priya loaded'); await view.settled('Priya load');
+    assert.equal(cardIn(view.column(MARA).children[1]), card, 'the Mara card now sits in the preview column');
+    assert.deepEqual([card.tabIndex, card.getAttribute('aria-disabled')], [-1, 'true'], 'out of the Tab order and announced as unavailable while in a preview');
+    assert.deepEqual(card.children.map((c) => [c.tabIndex ?? null, c.getAttribute('aria-disabled')]), card.children.map((c) => [c.tabIndex ?? null, null]), 'the card\'s text spans are left alone');
+    const m = view.signals.transcript.length;
+    view.column(MARA).click();
+    await view.until(() => view.signals.transcript.length > m, 'Mara handed back'); await view.settled('kept hand-back');
+    assert.equal(cardIn(view.t), card);
+    assert.deepEqual([card.tabIndex, card.getAttribute('aria-disabled')], [0, null], 'live again in the active transcript');
+  } finally { await f.cleanup(); }
 });
 
 test('preview.card reads one stored message without re-framing the open transcript (the once-a-second messages.open keeps its frame)', async () => {

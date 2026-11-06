@@ -37,9 +37,9 @@ export async function multichatFixture() {
 }
 
 /** The production UI over `f`; `max4` answers (min-width: 1600px) at load. */
-export async function loadMultichatUi(f, { max4 = false, wide = true, stacked = false, quotes = false } = {}) {
-  // MSGR-14.4-DESKTOP: `quotes` also runs quote.js (fixtures/chats/chats-ui.mjs).
-  const view = await loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), { wide, stacked, max4, search: true, multichat: true, quotes });
+export async function loadMultichatUi(f, { max4 = false, wide = true, stacked = false, quotes = false, preview = false } = {}) {
+  // MSGR-14.4-DESKTOP: `quotes` also runs quote.js (fixtures/chats/chats-ui.mjs); MSGR-14.16-DESKTOP: `preview` runs preview.js.
+  const view = await loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), { wide, stacked, max4, search: true, multichat: true, quotes, preview });
   const by = view.by;
   const nth = (log, n, name) => view.until(() => view.signals[log].length >= n, `${name} ${n}`).then(() => view.signals[log][n - 1]);
   const rowOf = (title) => view.row(title);
