@@ -85,10 +85,18 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     return s && Object.freeze({ ...s, open: (deviceId, content) => { opens.push({ deviceId }); return s.open(deviceId, content); } });
   };
   // The put spy records the size of every value the coordinator persists (namespace, id, JSON length); it forwards to the real store.
+  // MSGR-14.22-DESKTOP: `held` (set by holdPut()) holds the NEXT put until its release, then forwards it to the real store.
   const puts = [], spied = new WeakMap();
+  let held = null;
   const observed = (s) => {
+    const write = (ns, id, value) => { puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); };
     if (!spied.has(s)) spied.set(s, Object.freeze({ get: (ns, id) => s.get(ns, id),
-      put: (ns, id, value) => { if (faults.put?.(ns, id)) return Promise.reject(new Error('injected store write failure')); puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); } }));
+      put: (ns, id, value) => {
+        if (faults.put?.(ns, id)) return Promise.reject(new Error('injected store write failure'));
+        if (!held) return write(ns, id, value);
+        const gate = held; held = null; gate.enter({ ns, id });
+        const landed = gate.released.then(() => write(ns, id, value)); gate.track(landed); return landed;
+      } }));
     return spied.get(s);
   };
   sync = createInitialSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
@@ -172,14 +180,39 @@ export async function syncHarness({ device = null, store: reopened = null, phone
       if (!result.ok) throw new Error(`prekeys not published: ${result.reason}`);
       return upload;
     },
+    /** Pushes frames over the attached socket WITHOUT waiting for anything (a test that ends with work still in flight). */
+    push(frames) { for (const f of frames) sink.frame(f); },
+    /**
+     * MSGR-14.22-DESKTOP: holds the NEXT store put of the coordinators (sync, account sync, history, chat activity) until
+     * release(); `entered` resolves with its {ns, id} once it is held, `outcome` with {ok} (or {ok: false, error}) once the
+     * released put settled at the real store.
+     */
+    holdPut() {
+      let enter, release, track;
+      const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
+      const outcome = new Promise((resolve) => { track = (p) => p.then(() => resolve({ ok: true }), (error) => resolve({ ok: false, error })); });
+      held = { enter, released, track };
+      return { entered, outcome, release: () => release() };
+    },
     /** Quit and relaunch over the same store directory: a fresh mailbox, session and coordinator; the phone keeps its state. */
     async restart() {
-      sync.stop(); accountSync?.stop(); session.stop(); store.close();
+      await quiesce('restart: in-flight store writes settled');
       const opened = await linked.s.reopen();
       if (!opened.ok) throw new Error(`store did not reopen: ${opened.reason}`);
       return syncHarness({ device: linked, store: opened.store, phone: thePhone, bundle, now: clock.now, devices: live, account, settleMs });
     },
-    async cleanup() { sync.stop(); accountSync?.stop(); session.stop(); store.close(); await linked.s.cleanup(); },
+    /** Stops every service, settles every in-flight store write (incl. the hooks.settled consumers), THEN closes and removes the store. */
+    async cleanup() { try { await quiesce('cleanup: in-flight store writes settled'); } finally { await linked.s.cleanup(); } },
+  };
+  // MSGR-14.22-DESKTOP: stop, then wait on every service's own settled() signal (bounded and named by `settled`: the session,
+  // the coordinators and every hooks.settled consumer, i.e. the messages fixture's messages.settled() / typing.settled() (its
+  // receipts ride messages.sendReceipt and the account sync's emit) and the attachments fixture's attachments.settled()) before the
+  // store closes: close() refuses a queued write and one already inside its atomic write still lands a file, which raced the
+  // directory removal (ENOTEMPTY under host load). MSGR_CLEANUP_SETTLE=off keeps the pre-fix order (stop + close at once) for
+  // the retained pre-fix red run (fixtures/cleanup/prefix-red.mjs).
+  const quiesce = async (name) => {
+    sync.stop(); accountSync?.stop(); session.stop();
+    try { if (process.env.MSGR_CLEANUP_SETTLE !== 'off') await settled(name); } finally { store.close(); }
   };
   return h;
 }

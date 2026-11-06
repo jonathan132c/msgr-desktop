@@ -1,0 +1,52 @@
+# MSGR-14.22-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# MSGR_CLEANUP_SETTLE=off = the pre-fix cleanup order of fixtures/sync/harness.mjs (stop + store.close() at once, then rm; no settle).
+# Command: env MSGR_CLEANUP_SETTLE=off node --test test/fixture-cleanup.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/cleanup/prefix-red.mjs.
+✖ MSGR-14.22 AC1 messages fixture: a store put still in flight when cleanup begins is settled before the store directory is removed (188.452166ms)
+✖ MSGR-14.22 AC1 sync fixture: a store put still in flight when cleanup begins is settled before the store directory is removed (95.627209ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 415.659834
+
+✖ failing tests:
+
+test at test/fixture-cleanup.test.mjs:40:1
+✖ MSGR-14.22 AC1 messages fixture: a store put still in flight when cleanup begins is settled before the store directory is removed (188.452166ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: the held put released after cleanup began landed (device store refused), it was not refused by a store already closed
+  
+  false !== true
+  
+      at assertSettled (file://<repo>/test/fixture-cleanup.test.mjs:37:10)
+      at async TestContext.<anonymous> (file://<repo>/test/fixture-cleanup.test.mjs:45:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/fixture-cleanup.test.mjs:48:1
+✖ MSGR-14.22 AC1 sync fixture: a store put still in flight when cleanup begins is settled before the store directory is removed (95.627209ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: the held put released after cleanup began landed (device store refused), it was not refused by a store already closed
+  
+  false !== true
+  
+      at assertSettled (file://<repo>/test/fixture-cleanup.test.mjs:37:10)
+      at async TestContext.<anonymous> (file://<repo>/test/fixture-cleanup.test.mjs:53:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
