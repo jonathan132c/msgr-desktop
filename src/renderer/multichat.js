@@ -98,8 +98,10 @@
       // MSGR-14.12-DESKTOP: gif.js removes a moved GIF's Play / Pause; one still present is inert the same way.
       // MSGR-14.16-DESKTOP: a stored link-preview card (preview.js opens it from #transcript only) is inert the same way.
       // MSGR-14.5-DESKTOP: so is a row's React action (reactions.js opens the six-emoji row from #transcript only).
+      // MSGR-14.7-DESKTOP: so is a row's Delete for me action (delete.js asks only for a row of #transcript).
       if (n.className === 'msg-link' || n.className === 'msg-thumb' || n.className === 'msg-actions' || n.className === 'msg-reply'
-        || n.className === 'msg-quote' || n.className === 'msg-gif-play' || n.className === 'msg-preview' || n.className === 'msg-react') {
+        || n.className === 'msg-quote' || n.className === 'msg-gif-play' || n.className === 'msg-preview' || n.className === 'msg-react'
+        || n.className === 'msg-delete') {
         const usable = n.className !== 'msg-quote' || n.dataset.state === 'available';
         n.tabIndex = on || !usable ? -1 : 0;
         if (on || !usable) n.setAttribute('aria-disabled', 'true'); else n.removeAttribute('aria-disabled');

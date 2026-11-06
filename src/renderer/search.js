@@ -40,6 +40,8 @@
 //     rewrites the kept bubble's text in place (never a second node).
 //   - MSGR-14.5-DESKTOP: a reactable row carries the React action (button.msg-react) and its reactions as chips, repainted in
 //     place (see reactAction / paintReactions); reactions.js owns the six-emoji row and the picker.
+//   - MSGR-14.7-DESKTOP: every row carries the Delete for me action (button.msg-delete, data-action delete) for delete.js; a
+//     deleted message leaves the next re-derive (the revision moved), so its bubble is removed in place.
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
@@ -181,6 +183,16 @@
     path.setAttribute('d', 'M10 8L5 12l5 4M5 12h9a5 5 0 0 1 5 5v1'); svg.append(path); b.append(svg);
     return b;
   };
+  // MSGR-14.7-DESKTOP: EVERY live row carries the Delete for me action (button.msg-delete, data-action delete), a quiet icon
+  // button outside the text like Reply; delete.js asks first (its confirm), the main process re-derives the message.
+  const deleteAction = () => {
+    const b = el('button', 'msg-delete'); b.type = 'button'; b.dataset.action = 'delete'; b.setAttribute('aria-label', 'Delete for me'); b.title = 'Delete for me';
+    b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    for (const [k, v] of [['class', 'icon'], ['width', '18'], ['height', '18'], ['viewBox', '0 0 24 24'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
+    path.setAttribute('d', 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12'); svg.append(path); b.append(svg);
+    return b;
+  };
   // A row can be quoted only with text (a text or a captioned attachment; quote.js's own rule) and never view-once.
   const replyable = (m) => m.quotable !== false && str(m.text).trim() !== '';
   // MSGR-14.5-DESKTOP reactions: a reactable row (messages.list `reactable`: a direct chat or Note to Self) carries the hover
@@ -230,7 +242,8 @@
     if (replyable(m)) node.append(replyAction()); else node.dataset.quotable = 'false';
     if (m.reactable === true) { node.append(reactAction()); node.dataset.reactable = 'true'; }
     paintReactions(m.outgoing === true ? node : node.children[0], node, m);
-    // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply and React actions).
+    node.append(deleteAction());
+    // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply, React and Delete actions).
     if (m.outgoing === true) markEditable(node, m);
     node.dataset.messageRef = str(m.messageRef); node.dataset.quote = str(m.quoteState); node.dataset.sender = str(m.sender);
     if (m.kind === 'attachment') node.dataset.kind = 'attachment';

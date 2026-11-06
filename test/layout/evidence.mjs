@@ -39,7 +39,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-14.12-DESKTOP: the inline GIF player script the entrypoint loads.
   'src/renderer/gif.js',
   // MSGR-14.16-DESKTOP: the link preview script and its (hidden until a draft holds an https link) composer chip.
-  'src/renderer/preview.js']);
+  'src/renderer/preview.js',
+  // MSGR-14.7-DESKTOP: the Delete for me script and its (closed) confirm dialog; every row's Delete action beside the bubble.
+  'src/renderer/delete.js']);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
 

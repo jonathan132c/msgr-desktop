@@ -1,0 +1,91 @@
+// MSGR-14.7-DESKTOP: the messages.delete capability (registry schema, preload, main.ts wiring, the one renderer caller), the
+// consumed PUBLISHED deleteSync against the production account-state codec (no kind or field added), the service's refusals
+// over controlled ports, and the proposal record contracts/msgr-14-7-desktop.yaml.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { accountEventKinds, accountStateWire, decodeAccountDocument, encodeAccountDocument } from '../dist/main/account-sync-codec.js';
+import { createMessageDeletes, findDeleteTarget } from '../dist/main/message-delete.js';
+import { messageDeleteBoundary } from '../dist/main/message-delete-boundary.js';
+import { capabilities, dispatchCapability } from '../dist/main/security.js';
+import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
+import { entrypoint } from './fixtures/unlink/harness.mjs';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+const AUTHOR = '11111111-1111-4111-8111-111111111111', CHAT = 'c'.repeat(32), MESSAGE = 'a'.repeat(32), OTHER = 'b'.repeat(32);
+
+test('the registry gains exactly messages.delete, last (after MSGR-14.5-DESKTOP messages.react): opaque row + message refs in; a flag and a state out; no id, aci or key field', async () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-1), ['messages.delete']);
+  assert.deepEqual(capabilities['messages.delete'], { request: { ref: 'string', messageRef: 'string' }, response: { schemaVersion: 'number', deleted: 'boolean', state: 'string' } });
+  for (const field of [...Object.keys(capabilities['messages.delete'].request), ...Object.keys(capabilities['messages.delete'].response)]) {
+    assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|author|timestamp/i, field);
+  }
+  assert.match(await read('src/preload/preload.cjs'), /'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.delete'\]\);/);
+  const main = await read('src/main/main.ts');
+  assert.match(main, /\.\.\.messageDeleteBoundary\(\(\) => messageDeletes\) \}\)\);/, 'main.ts serves the channel through the composed service');
+  assert.match(main, /createMessageDeletes\(\{[^]*?emit: \(event\) => accountSync\.emit\(event\)/, 'its only way out is the account sync');
+});
+
+test('delete.js is the only renderer script that invokes messages.delete, and it reaches no storage, network or log', async () => {
+  const dir = new URL('../src/renderer/', import.meta.url);
+  for (const file of (await readdir(dir)).filter((f) => f.endsWith('.js'))) {
+    assert.equal(/messages\.delete/.test(await readFile(new URL(file, dir), 'utf8')), file === 'delete.js', file);
+  }
+  const source = await read('src/renderer/delete.js');
+  assert.doesNotMatch(source, /console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML/);
+  assert.match(source, /event\.isTrusted !== true \|\| asking === null\) return;/, 'only a trusted Delete click deletes');
+  assert.match(await read('src/renderer/index.html'), /<script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
+});
+
+test('consumed deleteSync: the PUBLISHED closed-inventory kind, written by the production codec and read back strictly; no kind or field added', () => {
+  assert.ok(accountEventKinds.includes('deleteSync'));
+  assert.deepEqual(Object.entries(accountStateWire).filter(([k]) => k.startsWith('deleteSync.')).map(([, v]) => v), ['kind', 'timestamp', 'targetAuthorAci', 'targetTimestamp']);
+  const event = { v: 1, kind: 'deleteSync', timestamp: 1_800_000_000_500, targetAuthorAci: AUTHOR, targetTimestamp: 1_800_000_000_000 };
+  const bytes = encodeAccountDocument(event);
+  assert.deepEqual(decodeAccountDocument(bytes), event);
+  const forged = (() => { try { return decodeAccountDocument(encodeAccountDocument({ ...event, targetAuthorAci: 'conv-alice' })); } catch { return null; } })();
+  assert.equal(forged, null, 'only an aci names the author (refused to encode, or read back as malformed)');
+});
+
+/** The service over controlled ports: one listed chat CHAT whose transcript holds MESSAGE (<AUTHOR>:<ts>); `emitted` records every event. */
+function service({ ready = true, id = `${AUTHOR}:1800000000000`, outcome = 'sent' } = {}) {
+  const emitted = [], deleted = [];
+  const transcript = (chatRef, ref) => (chatRef === CHAT ? { revision: '1', focus: ref === MESSAGE ? 0 : -1, messages: [{ messageRef: MESSAGE, id, at: 1, text: 't', outgoing: false }] } : null);
+  const store = { get: () => undefined, put: async () => { throw new Error('nothing to null'); } };
+  const deletes = createMessageDeletes({ ready: () => (ready ? { ownAci: AUTHOR, store } : null), members: () => [{ row: { ref: CHAT }, id: 'conv-1' }],
+    history: () => ({ transcript, deleteMessage: async (c, m) => { deleted.push([c, m]); return true; } }), activity: () => null,
+    emit: async (event) => { emitted.push(event); return outcome; }, now: () => 1_800_000_000_500 });
+  const handlers = messageDeleteBoundary(() => deletes);
+  return { emitted, deleted, call: (payload, senderUrl = entrypoint) => dispatchCapability(handlers, { senderUrl, entrypoint, channel: 'messages.delete', payload }) };
+}
+
+test('the service re-derives the target and emits ONE deleteSync naming its author and timestamp; it then purges the chat it was deleted from', async () => {
+  const s = service();
+  assert.deepEqual(await s.call({ ref: CHAT, messageRef: MESSAGE }), { schemaVersion: 1, deleted: true, state: 'deleted' });
+  assert.deepEqual(s.emitted, [{ v: 1, kind: 'deleteSync', timestamp: 1_800_000_000_500, targetAuthorAci: AUTHOR, targetTimestamp: 1_800_000_000_000 }]);
+  assert.deepEqual(s.deleted, [['conv-1', `${AUTHOR}:1800000000000`]]);
+});
+
+test('forged or doubtful requests are refused WHOLE before anything is emitted; unlinked / refused emits are `unavailable`; an unnameable id `unsupported`', async () => {
+  const s = service();
+  for (const [payload, sender = entrypoint] of [[{ ref: CHAT, messageRef: OTHER }], [{ ref: OTHER, messageRef: MESSAGE }], [{ ref: 'x', messageRef: MESSAGE }], [{ ref: CHAT, messageRef: 'A'.repeat(32) }],
+    [{ ref: CHAT }], [{ ref: CHAT, messageRef: MESSAGE, author: AUTHOR }], [{ ref: CHAT, messageRef: MESSAGE }, 'https://evil.example/']]) {
+    await assert.rejects(s.call(payload, sender), /capability refused/, JSON.stringify(payload));
+  }
+  assert.deepEqual([s.emitted, s.deleted], [[], []]);
+  for (const [options, state] of [[{ ready: false }, 'unavailable'], [{ outcome: 'refused' }, 'unavailable'], [{ outcome: 'unlinked' }, 'unavailable'], [{ id: 'conv-x:12' }, 'unsupported']]) {
+    const t = service(options);
+    assert.deepEqual(await t.call({ ref: CHAT, messageRef: MESSAGE }), { schemaVersion: 1, deleted: false, state }, JSON.stringify(options));
+    assert.deepEqual(t.deleted, [], 'nothing purged');
+  }
+  assert.equal(findDeleteTarget({ transcript: () => null }, CHAT, MESSAGE), null);
+});
+
+test('record: owns exactly messages.delete, consumes the published deleteSync, proposes no wire, names its gaps', async () => {
+  const record = parseYamlSubset(await read('contracts/msgr-14-7-desktop.yaml'));
+  assert.equal(record.key, 'MSGR-14.7-DESKTOP');
+  assert.deepEqual(record.exposedSurface, { capabilities: ['messages.delete'], registrationApi: false, recoveryKeyApi: false });
+  assert.match(record.consumes.deleteSync, /\{v, kind, timestamp, targetAuthorAci, targetTimestamp\}/);
+  assert.equal(record.exposes, undefined, 'no new wire is proposed');
+  for (const gap of ['notification', 'attachmentCiphertext', 'artboard', 'phoneConvergence']) assert.ok(record.prerequisites[gap], gap);
+});

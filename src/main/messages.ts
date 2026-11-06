@@ -2,7 +2,7 @@ import { maxBatchMessages, maxDeviceId, maxGroupMessages, type DeliveredEnvelope
   type SendAnswer } from './delivery-codec.js';
 import type { DraftScope, LinkedEvent } from './account-sync-codec.js';
 import type { EmitResult } from './account-sync.js';
-import { acceptedPeers, draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
+import { acceptedPeers, draftKey, isDeleted, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
@@ -523,6 +523,8 @@ export function createMessages(ports: MessagePorts): Messages {
     preview: StoredPreview | null = null) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
+    // MSGR-14.7-DESKTOP: a message this account deleted (here or on the phone, even before it arrived) is never stored again.
+    if (isDeleted(ports.store(), messageKey(author, timestamp))) return;
     const fresh = await history.recordMessageHistory([{ conversationId, id: messageKey(author, timestamp), at: timestamp, outgoing: false,
       text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null, quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}) }]);
     if (fresh === 0) return;
@@ -590,6 +592,7 @@ export function createMessages(ports: MessagePorts): Messages {
           // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
           const sink = ports.attachments?.() ?? null;
           if (!sink) refusal = 'unavailable';
+          else if (isDeleted(r.store, messageKey(aci, doc.timestamp))) { /* MSGR-14.7-DESKTOP: deleted for this account: no pointer, no row */ }
           // Only an accepted (or locally started) chat downloads unasked; a request's file waits for the user's Try again.
           else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
             // MSGR-14.4-DESKTOP: a view-once file marks its row view-once: never quotable, never resolved through a quote.
@@ -765,6 +768,7 @@ export function createMessages(ports: MessagePorts): Messages {
           : scope === 'noteToSelf' ? m.row.kind === 'noteToSelf' && target === own : m.row.kind === 'direct' && m.aci === target))?.id ?? null;
       },
       saveDraft: async (id: string, text: string, at: number) => { await ports.mailbox()?.saveDraft(id, text, at); },
+      listed: () => members().map((m) => m.id),
     }),
     start: () => lane(async () => {
       const r = ready();

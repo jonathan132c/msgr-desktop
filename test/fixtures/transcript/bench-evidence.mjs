@@ -37,7 +37,9 @@ export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/searc
   // MSGR-14.12-DESKTOP: the inline GIF player script the entrypoint loads.
   'src/renderer/gif.js',
   // MSGR-14.16-DESKTOP: the link preview script the entrypoint loads (it asks a stored card per https row of the transcript).
-  'src/renderer/preview.js']);
+  'src/renderer/preview.js',
+  // MSGR-14.7-DESKTOP: the Delete for me script the entrypoint loads (every row carries its Delete action).
+  'src/renderer/delete.js']);
 
 export async function benchDigest(root = repoRoot) {
   const hash = createHash('sha256');

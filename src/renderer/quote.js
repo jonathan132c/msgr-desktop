@@ -19,6 +19,7 @@
 // in the composer) drops the quote; opening another chat drops it too, and compose.js clears the chip (data-state cleared,
 // focus left where it is) once a send that carried the quote was taken. Escape or a click elsewhere closes the menu and
 // hands focus back to the row's Reply action; the menu opens at the pointer, kept inside the window. Text is written with textContent only; nothing is stored or logged.
+// MSGR-14.7-DESKTOP: the menu's second item, Delete for me (#quote-menu-delete), hands the row to its Delete action (delete.js).
 // Signals (attributes only): #composer-quote data-state quoting | cancelled | cleared, data-quotes (quotes picked),
 // data-via (menu | action | swipe | keyboard), data-quote-ref / data-quote-chat (what compose.js sends).
 (() => {
@@ -83,6 +84,13 @@
     menuReply.focus();
   });
   if (menuReply) menuReply.addEventListener('click', () => { quote(menuRow, 'menu'); });
+  // MSGR-14.7-DESKTOP: the menu's Delete for me hands the row to its own Delete action (delete.js confirms first); no bridge here.
+  const menuDelete = by('quote-menu-delete');
+  if (menuDelete) menuDelete.addEventListener('click', (event) => {
+    if (event.isTrusted !== true) return;
+    const row = menuRow; closeMenu();
+    if (row && row.parentNode === transcript) Array.from(row.children).find((n) => n.className === 'msg-delete')?.click();
+  });
   document.addEventListener('click', (event) => {
     if (!menu || menu.hidden || menu.contains(event.target)) return;
     // A click on something focusable keeps that focus; only focus left on nothing (or the hidden item) is handed back.
@@ -104,6 +112,10 @@
   }, { passive: true });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && menu && !menu.hidden) { event.preventDefault(); dismissMenu(); return; }
+    // MSGR-14.7-DESKTOP: the two items (Reply, Delete for me) by the arrows / Home / End while the menu is open.
+    if (menu && !menu.hidden && menuReply && menuDelete && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault(); (event.key === 'Home' || (event.key !== 'End' && event.target === menuDelete) ? menuReply : menuDelete).focus(); return;
+    }
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'r') return;
     if (document.body.dataset.view !== 'workspace' || event.target?.tagName === 'INPUT') return;
     event.preventDefault();

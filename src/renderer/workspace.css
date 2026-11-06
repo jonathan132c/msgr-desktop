@@ -428,6 +428,20 @@ button:disabled { cursor: default; }
 .composer-quote-cancel { background: none; }
 .quote-menu { position: fixed; z-index: 3; margin: 0; }
 .column-preview .msg-reply { display: none; }
+/* MSGR-14.7-DESKTOP Delete for me (no message-menu or delete-confirm artboard, named gap; no new value). The row's Delete action
+   (search.js button.msg-delete) is the Reply action's 44 px quiet icon button, in the same column beside the bubble one control
+   lower, so the row's width cap is unchanged; shown on hover or keyboard focus, always in the Tab order, gone in a preview
+   column. Its confirm is the folder confirm (.folder-confirm); the menus' item is the folder menu's 44 px item. */
+.msg-delete { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
+  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
+.msg .msg-delete { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); left: 100%; margin-left: var(--ws-gap); }
+.msg-own .msg-delete { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); right: 100%; margin-right: var(--ws-gap); }
+/* After a Reply AND a React action (MSGR-14.5-DESKTOP, which then takes the second slot) it moves one slot lower, never over React. */
+.msg .msg-reply + .msg-react + .msg-delete, .msg-own .msg-reply + .msg-react + .msg-delete { top: calc(2 * (var(--size-control) + var(--ws-gap-xs))); }
+.msg:hover .msg-delete, .msg-own:hover .msg-delete, .msg-delete:focus-visible { opacity: 1; }
+.msg-delete:hover { background: var(--color-surface); color: var(--color-text); }
+.msg-delete:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.column-preview .msg-delete { display: none; }
 .column-preview .msg-quote { cursor: inherit; }
 /* MSGR-14.16-DESKTOP link previews (Desktop.dc.html has no link-preview artboard: named gap; every value an existing token or
    --ws- name). The composer's chip is the quote chip's 44 px surface row (.composer-quote) holding a quiet 44 px Generate

@@ -17,7 +17,7 @@ test('the registry gains exactly chats.requests, chats.request and chats.accept:
   // attachments.thumbnail, MSGR-14.11-DESKTOP's attachments.image, MSGR-14.12-DESKTOP's attachments.animation, MSGR-15.2-DESKTOP's
   // three safety.* channels, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read, the MSGR-14.3-DESKTOP typing
   // pair and MSGR-14.6-DESKTOP's messages.edit.
-  assert.deepEqual(Object.keys(capabilities).slice(-33, -30), requestChannels);
+  assert.deepEqual(Object.keys(capabilities).slice(-34, -31), requestChannels);
   assert.deepEqual(Object.fromEntries(requestChannels.map((c) => [c, capabilities[c]])), {
     'chats.requests': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', count: 'number', revision: 'number' } },
     'chats.request': { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', acceptable: 'boolean' } },
@@ -28,7 +28,7 @@ test('the registry gains exactly chats.requests, chats.request and chats.accept:
     }
   }
   // (MSGR-13.5-DESKTOP's chats.folderUndo sits just before them, after the MSGR-13.4-DESKTOP folder channels.)
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderMove', 'chats\.folderUndo',\n {2}'chats\.requests', 'chats\.request', 'chats\.accept', 'messages\.send', 'drafts\.get', 'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'attachments\.animation',\n {2}'safety\.status', 'safety\.verify', 'safety\.accept', 'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderMove', 'chats\.folderUndo',\n {2}'chats\.requests', 'chats\.request', 'chats\.accept', 'messages\.send', 'drafts\.get', 'drafts\.set',\n {2}'attachments\.begin', 'attachments\.append', 'attachments\.send', 'attachments\.pick', 'attachments\.save', 'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'attachments\.animation',\n {2}'safety\.status', 'safety\.verify', 'safety\.accept', 'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.delete'\]\);/);
   assert.match(await read('src/main/main.ts'), /\.\.\.chatRequestsBoundary\(\(\) => chatRequests\),/, 'main.ts serves the request table');
   assert.match(await read('src/main/main.ts'), /createChatRequests\(\{ store: \(\) => openStore, linked: [^\n]*pending: \(\) => chats\.pending\(\),\n {2}emit: \(event\) => accountSync\.emit\(event\)/,
     'composed over the chat list and the account sync emit, as the tests compose it');

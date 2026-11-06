@@ -13,6 +13,8 @@
 import { chatsBoundary } from '../../../dist/main/chats-boundary.js';
 import { createLinkPreviews, linkPreviewsOn } from '../../../dist/main/link-preview.js';
 import { linkPreviewBoundary } from '../../../dist/main/link-preview-boundary.js';
+import { createMessageDeletes } from '../../../dist/main/message-delete.js';
+import { messageDeleteBoundary } from '../../../dist/main/message-delete-boundary.js';
 import { createMessages } from '../../../dist/main/messages.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
 import { createQuoteAuthors } from '../../../dist/main/quotes.js';
@@ -155,7 +157,12 @@ function compose(h, state) {
   // before this ticket, so the composer suites' exact wire stays theirs.
   // MSGR-14.4-DESKTOP: the quote attribution composed as main.ts composes it (this account's aci, the store, the listed chats).
   const quotes = createQuoteAuthors({ own: () => h.ctx.aci, store: () => h.store(), members: () => h.chats.members() });
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now),
+  // MSGR-14.7-DESKTOP: Delete for me composed as main.ts composes it (the listed chats, the search history, the chat activity
+  // and the account sync's emit: applied locally, then one sealed own-device deleteSync).
+  const deletes = createMessageDeletes({ ready: () => { const c = h.context(), s = h.store(); return c.state === 'ready-for-initial-sync' && s ? { ownAci: c.aci, store: s } : null; },
+    members: () => h.chats.members(), history: () => h.search, activity: () => h.chats, emit: (event) => h.account.emit(event), now: () => h.clock.now });
+  h.hooks.settled.push(() => deletes.settled());
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...messageDeleteBoundary(() => deletes),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...(state.typing ? typingBoundary(() => typing) : {}),
@@ -176,7 +183,7 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, receipts, typing, safety, previews, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes,
+    h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes,
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
     typingTimers: () => typingTimers.filter((t) => !t.cancelled),
     /** Holds every sendNow round trip until release(): `entered` resolves when the first one reaches the relay edge. */

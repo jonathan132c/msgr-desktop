@@ -15,6 +15,8 @@ import { deliveryBoundary } from '../dist/main/delivery-boundary.js';
 import { idleBoundary } from '../dist/main/idle-boundary.js';
 import { createAttachments } from '../dist/main/attachments.js';
 import { attachmentsBoundary } from '../dist/main/attachments-boundary.js';
+import { createMessageDeletes } from '../dist/main/message-delete.js';
+import { messageDeleteBoundary } from '../dist/main/message-delete-boundary.js';
 import { createMessages } from '../dist/main/messages.js';
 import { messagesBoundary } from '../dist/main/messages-boundary.js';
 import { createIdleExpiry } from '../dist/main/idle-expiry.js';
@@ -85,6 +87,9 @@ const previewHandlers = linkPreviewBoundary(() => createLinkPreviews({ enabled: 
 // MSGR-14.5-DESKTOP: messages.react over the same unlinked message path (nothing listed, nothing written or sent).
 const reactionsHandlers = reactionsBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
   received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
+// MSGR-14.7-DESKTOP: Delete for me over an unlinked computer (nothing to resolve, purge or send).
+const deleteHandlers = messageDeleteBoundary(() => createMessageDeletes({ ready: () => null, members: () => [], history: () => null, activity: () => null,
+  emit: refused, now: () => 0 }));
 
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
@@ -109,7 +114,7 @@ test('the native boundary module exports only its capability handler table, hold
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers, previewHandlers, reactionsHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers, reactionsHandlers, deleteHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

@@ -1,4 +1,4 @@
-import { messageKey } from './account-sync-reducers.js';
+import { deletedIds, messageKey } from './account-sync-reducers.js';
 import type { AttachmentRoutes, SignedTransfer } from './attachment-ports.js';
 import { attachmentFormat, attachmentNamespace, attachmentRecordId, storedAttachmentId } from './attachments.js';
 import type { Chats } from './chats.js';
@@ -224,11 +224,14 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
     const conversations = new Map(manifest.conversations.map((c) => [c.id, c]));
     const ids = new Map<string, { conversationId: string; id: string; outgoing: boolean }>();
     const inputs: MessageInput[] = [];
+    // MSGR-14.7-DESKTOP: a message this account deleted (Delete for me here or on the phone) is never imported back.
+    const gone = deletedIds(store);
     for (const m of manifest.messages) {
       const c = conversations.get(m.conversationId)!;
       const author = m.direction === 'outgoing' ? ownAci : m.senderAci ?? (c.kind === 'direct' ? c.peerAci : null);
       if (author === null) continue;
       const id = messageKey(author, m.timestamp);
+      if (gone.has(id)) continue;
       ids.set(m.id, { conversationId: m.conversationId, id, outgoing: m.direction === 'outgoing' });
       inputs.push({ conversationId: m.conversationId, id, at: m.timestamp, outgoing: m.direction === 'outgoing', text: (m.body ?? '').slice(0, maxTextLength), expiresAt: null });
     }

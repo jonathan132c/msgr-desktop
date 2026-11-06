@@ -50,6 +50,8 @@
 // index.html's #composer-preview chip; preview.js's MutationObservers use the modeled childList / attributeFilter observers.
 // MSGR-14.5-DESKTOP: with `reactions: true` the production reaction script (src/renderer/reactions.js) runs after preview.js over
 // index.html's #reaction-bar, #reaction-picker and #reaction-live (see below).
+// MSGR-14.7-DESKTOP: with `deletes: true` the production Delete for me script (src/renderer/delete.js) runs last over index.html's
+// #message-delete-confirm and the two menus' Delete for me items (#message-menu-delete, #quote-menu-delete).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -63,7 +65,7 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
-  reducedMotion = false, preview: withPreview = false, reactions: withReactions = false } = {}) {
+  reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, deletes: withDeletes = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -75,6 +77,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
   const previewSource = withPreview ? await read('preview.js').catch(() => '') : '';
   const reactionsSource = withReactions ? await read('reactions.js').catch(() => '') : '';
+  const deleteSource = withDeletes ? await read('delete.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -228,12 +231,13 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   ...(withTyping ? typingRow() : []),
   // MSGR-14.4-DESKTOP: index.html's quote chip (author, text, Cancel) and the right-click menu (Reply), before the note.
   ...(withQuotes ? [tree(element('div', 'composer-quote'), tree(element('div'), element('span', 'composer-quote-author'), element('span', 'composer-quote-text')),
-    element('button', 'composer-quote-cancel')), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'))] : []),
+    element('button', 'composer-quote-cancel')), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'), ...(withDeletes ? [menuItem('quote-menu-delete', 'Delete for me')] : []))] : []),
   // MSGR-14.16-DESKTOP: index.html's link preview chip (Generate preview, the card's title / description, Remove), before the menu.
   ...(withPreview ? [tree(element('div', 'composer-preview'), element('button', 'composer-preview-generate'),
     tree(element('div'), element('span', 'composer-preview-title'), element('span', 'composer-preview-text')), element('button', 'composer-preview-remove'))] : []),
   // MSGR-14.6-DESKTOP: index.html's message menu (hidden; one Edit item) before the note.
-  tree(element('div', 'message-menu'), menuItem('message-menu-edit', 'Edit')),
+  // MSGR-14.7-DESKTOP: with `deletes: true` its second item, Delete for me (as index.html has it).
+  tree(element('div', 'message-menu'), menuItem('message-menu-edit', 'Edit'), ...(withDeletes ? [menuItem('message-menu-delete', 'Delete for me')] : [])),
   // MSGR-14.5-DESKTOP: index.html's six-emoji row (More reactions; reactions.js adds the six), the picker (Close + grid), the live region.
   ...(withReactions ? [tree(element('div', 'reaction-bar'), element('button', 'reaction-more')),
     tree(element('div', 'reaction-picker'), element('button', 'reaction-picker-close'), element('div', 'reaction-grid')), element('p', 'reaction-live')] : []),
@@ -296,6 +300,16 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       element('p', 'chat-delete-copy'), tree(element('div'), button('chat-delete-cancel', 'Cancel'), button('chat-delete-ok', 'Delete'))));
     chatDialog.setAttribute('role', 'alertdialog'); chatDialog.setAttribute('aria-modal', 'true'); chatDialog._hidden = true;
     overlayNodes.push(dialog, chatDialog, live, toast);
+  }
+  // MSGR-14.7-DESKTOP: with `deletes: true`, index.html's message delete confirm (hidden alertdialog: title, copy, Cancel, Delete);
+  // its data-* writes wake until().
+  if (withDeletes) {
+    const button = (id, text) => { const b = element('button', id); b.type = 'button'; b.textContent = text; return b; };
+    const dialog = tree(element('div', 'message-delete-confirm'), tree(element('div'), element('h2', 'message-delete-title'), element('p', 'message-delete-copy'),
+      tree(element('div'), button('message-delete-cancel', 'Cancel'), button('message-delete-ok', 'Delete'))));
+    dialog.setAttribute('role', 'alertdialog'); dialog.setAttribute('aria-modal', 'true'); dialog._hidden = true;
+    const plain = dialog.dataset; dialog.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+    overlayNodes.push(dialog);
   }
   tree(body, tree(element('div'), rail, workspace, page, ...overlayNodes));
   // The two signals: a Proxy on each dataset records every `state` write with what the list / picker then SHOWS.
@@ -447,6 +461,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
     if (safetySource !== '') vm.runInContext(safetySource, context);
   }
+  // MSGR-14.7-DESKTOP: with `deletes: true` the production Delete for me script (src/renderer/delete.js) runs last, as in
+  // index.html. MSGR_RENDERER_SRC without a delete.js runs nothing for it (the pre-fix renderer).
+  if (withDeletes && deleteSource !== '') vm.runInContext(deleteSource, context);
 
   // `ms` (optional) widens the stall bound for a wait behind a real main-process round trip.
   // Bounded and named (a stall detector, never a sleep): 20 s (was the shared 5 s within() default), because an answer behind a wait
@@ -467,7 +484,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
+    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

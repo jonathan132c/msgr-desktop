@@ -219,13 +219,13 @@ test('AC2 in a multi-chat preview column the React action is inert (tabIndex -1,
   } finally { await f.cleanup(); }
 });
 
-test('index.html: the row, the picker and the live region are in the markup, reactions.js loads last; workspace.css styles them from tokens and named values only', async () => {
+test('index.html: the row, the picker and the live region are in the markup, reactions.js loads after preview.js (only MSGR-14.7-DESKTOP delete.js follows); workspace.css styles them from tokens and named values only', async () => {
   const read = (p) => readFile(new URL(`../src/renderer/${p}`, import.meta.url), 'utf8');
   const [html, css] = await Promise.all([read('index.html'), read('workspace.css')]);
   assert.match(html, /<div id="reaction-bar" class="folder-menu reaction-bar" role="toolbar" aria-label="React" hidden><button id="reaction-more" class="reaction-more" type="button" aria-label="More reactions" aria-haspopup="dialog" aria-controls="reaction-picker" tabindex="-1">/);
   assert.match(html, /<div id="reaction-picker" class="picker reaction-picker" role="dialog" aria-modal="true" aria-labelledby="reaction-picker-title" hidden>/);
   assert.match(html, /<p id="reaction-live" class="reaction-live" role="status" aria-live="polite" aria-atomic="true"><\/p>/);
-  assert.match(html, /<script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><\/head>/);
+  assert.match(html, /<script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
   assert.match(html, /Named gap: the design of record has no reaction artboard/);
   const block = css.slice(css.indexOf('/* MSGR-14.5-DESKTOP reactions'), css.indexOf('/* Below 900 px'));
   assert.ok(block.length > 0);

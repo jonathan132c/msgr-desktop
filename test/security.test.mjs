@@ -60,7 +60,9 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
       // MSGR-14.16-DESKTOP: the link preview script, last of the head scripts (after compose.js, whose data-sends it observes).
       ['src="./gif.js" defer', ''], ['src="./preview.js" defer', ''],
       // MSGR-14.5-DESKTOP: the reaction script, after quote.js and compose.js (their right-click menus decide first).
-      ['src="./reactions.js" defer', ''], ['src="./diagnostics.js"', ''],
+      ['src="./reactions.js" defer', ''],
+      // MSGR-14.7-DESKTOP: the Delete for me confirm script, after it (it only reacts to the rows search.js renders).
+      ['src="./delete.js" defer', ''], ['src="./diagnostics.js"', ''],
       // MSGR-15.2-DESKTOP: the safety-number script, deferred, so it still runs after every head script (its row listener follows ui.js's).
       ['src="./safety.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');

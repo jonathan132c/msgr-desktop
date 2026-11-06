@@ -157,6 +157,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * then leaves only as libsignal ciphertext (the content-schema `reaction` to the peer, the published sentSync reaction to this
  * account's other devices). A flag and a state out. messages.list rows also carry `reactions` (emoji, count and whether this
  * account reacted, per emoji; never who) and `reactable`. No aci, conversation id, message id or key crosses.
+ * messages.delete (MSGR-14.7-DESKTOP, message-delete-boundary.ts, newest last): Delete for me of one live message, named only by
+ * the chat list's opaque row ref and the transcript's opaque message ref; both are re-derived in the main process from the
+ * chats listed now and the encrypted history, and any doubt refuses the whole call. The message is removed here (history,
+ * index, attachment records, unread) and leaves only as ONE sealed deleteSync to this account's other devices (the published
+ * account-state kind); nothing is sent to the peer. It returns a deleted flag and a state word only; no aci, id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -277,6 +282,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', state: 'string', title: 'string', description: 'string', index: 'number' }) as FieldSpec }),
   'messages.react': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string', emoji: 'string', remove: 'boolean' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', reacted: 'boolean', state: 'string' }) as FieldSpec }),
+  'messages.delete': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', deleted: 'boolean', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -362,6 +369,7 @@ export interface CapabilityContract {
   'preview.card': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; state: string; title: string; description: string;
     index: number } };
   'messages.react': { request: { ref: string; messageRef: string; emoji: string; remove: boolean }; response: { schemaVersion: number; reacted: boolean; state: string } };
+  'messages.delete': { request: { ref: string; messageRef: string }; response: { schemaVersion: number; deleted: boolean; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
