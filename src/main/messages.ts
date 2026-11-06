@@ -16,6 +16,7 @@ import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRe
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
 import { quoteOf } from './quotes.js';
+import { applyPeerReaction, replayOwnReaction, sendReaction, type ReactResult } from './reactions.js';
 import type { Receipts } from './receipts.js';
 import type { SafetyGate } from './safety-numbers.js';
 import { messageRef, type MessageSearch, type StoredPreview } from './search.js';
@@ -88,6 +89,8 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     live, under 24 h on the injected clock; else refused whole or `expired`), replaces its text in place (search.ts
  *     editMessage), seals the content-schema `edit` document through the same 1:1 outbox path as a text (Note to Self: none),
  *     then emits the published sentSync edit; a received 1:1 edit applies only to the envelope sender's own message.
+ *   - reactions (MSGR-14.5-DESKTOP; the rules and the send lane are reactions.ts's): react() = sendReaction() over this lane; a
+ *     received 1:1 reaction is the envelope sender's, applied only to a live message of its own chat (applyPeerReaction).
  *   - link previews (MSGR-14.16-DESKTOP; the policy is link-preview.ts's): every send consumes the chat's staged card (`previews`
  *     take: only while its url is still the text's first https link; a group text never carries one) into the sealed text and
  *     the sentSync content; a received card is recorded (sanitized, search.ts `preview`) only when its url is one of the body's links.
@@ -115,7 +118,7 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
   peers(ready: Ready): PeerSessions | null;
   /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */
-  history(): (Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> & Partial<Pick<MessageSearch, 'editMessage' | 'transcript'>>) | null;
+  history(): (Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> & Partial<Pick<MessageSearch, 'editMessage' | 'transcript' | 'reactToMessage'>>) | null;
   chats(): Pick<Chats, 'members' | 'recordConversationActivity' | 'activity'> | null;
   mailbox(): Pick<Mailbox, 'saveDraft' | 'drafts'> | null;
   /** account-sync.ts emit: a change made here, applied locally then sent to this account's other devices. */
@@ -158,6 +161,8 @@ export interface Messages {
   sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>): Promise<SendResult>;
   /** MSGR-14.6-DESKTOP: replaces the text of this account's message `messageRef` in the listed chat `rowRef`; throws on any doubt. */
   edit(rowRef: string, messageRef: string, text: string): Promise<EditResult>;
+  /** MSGR-14.5-DESKTOP (reactions.ts sendReaction): reacts to (or `remove`s this account's reaction to) the live message `messageRef` of the listed chat `rowRef`; throws on any doubt. */
+  react(rowRef: string, messageRef: string, emoji: string, remove: boolean): Promise<ReactResult>;
   /** The chat's saved draft ('' when none); null when `rowRef` is not a chat listed now. */
   draft(rowRef: string): string | null;
   /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */
@@ -521,6 +526,8 @@ export function createMessages(ports: MessagePorts): Messages {
     const fresh = await history.recordMessageHistory([{ conversationId, id: messageKey(author, timestamp), at: timestamp, outgoing: false,
       text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null, quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}) }]);
     if (fresh === 0) return;
+    // MSGR-14.5-DESKTOP: this account's reaction to it, synced before it arrived (an out-of-order backlog), lands now.
+    const r = ready(); try { if (r) await replayOwnReaction(readAccountState(r.store).versions, history, conversationId, messageKey(author, timestamp), r.ctx.aci); } catch { /* fail closed: none */ }
     const before = chats.activity(conversationId);
     await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false });
     // MSGR-14.2-DESKTOP: acknowledged only to a peer whose direct chat is listed (accepted): nothing reaches a pending requester.
@@ -590,6 +597,9 @@ export function createMessages(ports: MessagePorts): Messages {
         } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
           if (await applyPeerEdit(ports.history(), verdict.conversation, aci, doc) === 'dropped') refusal = 'unsupported';
+        } else if (doc?.kind === 'reaction' && verdict.conversation !== null && verdict.group === null) {
+          // MSGR-14.5-DESKTOP: the ENVELOPE sender's reaction, only to a live message of its own chat (reactions.ts).
+          if (await applyPeerReaction(ports.history(), verdict.conversation, aci, r.ctx.aci, doc) === 'dropped') refusal = 'unsupported';
         } else if (doc?.kind === 'receipt' && verdict.group === null) {
           const receipts = ports.receipts?.() ?? null;
           if (receipts) await receipts.applyPeer(aci, doc); else refusal = 'unavailable';
@@ -712,6 +722,8 @@ export function createMessages(ports: MessagePorts): Messages {
       void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
       return Object.freeze({ state });
     },
+    react: (rowRef: string, ref: string, emoji: string, remove: boolean) => sendReaction({ member, ready: () => (stopped ? null : ready()), history: () => ports.history(),
+      blocked: blockedDirect, stamp, queue, emit: (event) => { void track(ports.emit(event).catch(() => 'refused')); }, unsupported: () => { counts.unsupported++; } }, rowRef, ref, emoji, remove),
     draft(rowRef: string): string | null {
       const m = member(rowRef);
       if (!m) return null;

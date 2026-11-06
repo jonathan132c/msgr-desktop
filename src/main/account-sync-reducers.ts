@@ -3,6 +3,7 @@ import { familyOf, type DraftScope, type Folder, type LinkedEvent, type LinkedFa
 import type { MessageSearch } from './search.js';
 import type { Chats } from './chats.js';
 import { editInWindow } from './message-edit.js';
+import { replayOwnReaction, validEmoji } from './reactions.js';
 import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
 
 /**
@@ -35,7 +36,7 @@ export const maxVersions = 50_000;
 export type Version = readonly [timestamp: number, value: string];
 export type AccountState = Readonly<{ format: typeof accountStateFormat; versions: Readonly<Record<string, Version>> }>;
 /** MSGR-14.6-DESKTOP: `editMessage` (when given) lets a synced edit replace the text shown. */
-export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage'> & Partial<Pick<MessageSearch, 'editMessage'>>;
+export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage'> & Partial<Pick<MessageSearch, 'editMessage' | 'reactToMessage'>>;
 /** MSGR-14.2-DESKTOP: `activity` (when given) lets a readSync clear the read chat's unread count without moving its time. */
 export type ActivityPort = Pick<Chats, 'recordConversationActivity'> & Partial<Pick<Chats, 'activity'>>;
 /** MSGR-14.1-DESKTOP: where a draftSync lands: the listed chat it names (chats.ts members(), local starts included) and outbox.ts drafts. */
@@ -114,13 +115,27 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
       // MSGR-14.6-DESKTOP: an edit that arrived before its text (an out-of-order backlog) is applied once the text lands.
       const edit = state.versions[`edit:${msg}`];
       if (edit && editInWindow(edit[0], timestamp) && edit[1].trim() !== '') await ports.history?.editMessage?.(conversation.id, msg, edit[1].slice(0, 4096), edit[0], true);
+      // MSGR-14.5-DESKTOP: so is this account's reaction to it that arrived first.
+      await replayOwnReaction(state.versions, ports.history, conversation.id, msg, own);
       await ports.activity?.recordConversationActivity(conversation.id, { at: timestamp, unreadCount: 0, mentioned: false });
     } };
   },
-  reaction: (state, e) => {
+  // MSGR-14.5-DESKTOP: a winning reaction of THIS account (the phone's, or this computer's own applied locally first) is also
+  // written to the target's history slot as this account's entry (reactions.ts, per-reactor last-writer-wins), when this
+  // computer holds the chat it names (the synced direct chat or a listed one; Note to Self: the destination is the own aci) and
+  // the message is live there; idempotent, so a re-run or the local echo changes nothing. A deleted message gains none.
+  reaction: (state, e, own) => {
     if (e.kind !== 'sentSync' || e.content.kind !== 'reaction') return null;
-    const msg = messageKey(e.content.targetAuthorAci, e.content.targetTimestamp);
-    return deleted(state, msg) ? null : lww(state, `reaction:${msg}`, [e.content.timestamp, e.content.remove ? '' : e.content.emoji]);
+    const content = e.content, destination = e.destinationAci, msg = messageKey(content.targetAuthorAci, content.targetTimestamp);
+    const emoji = content.remove ? null : content.emoji;
+    const effect = emoji !== null && !validEmoji(emoji) ? null : async (ports: ReducerPorts) => {
+      const id = (destination === own ? null : directWith(appliedOrNull(ports.store), destination)?.id)
+        ?? ports.drafts?.conversationFor(destination === own ? 'noteToSelf' : 'direct', destination) ?? null;
+      if (id !== null && (content.targetAuthorAci === own || content.targetAuthorAci === destination)) {
+        await ports.history?.reactToMessage?.(id, msg, own, emoji, content.timestamp);
+      }
+    };
+    return deleted(state, msg) ? null : lww(state, `reaction:${msg}`, [content.timestamp, emoji ?? ''], effect);
   },
   // MSGR-14.6-DESKTOP: a winning edit of THIS account's message (the key is always <own aci>:<target>, so no sentSync can reach a
   // peer's message) also replaces the text shown, in place, when the edit is within the producer's 24 h of its target (document

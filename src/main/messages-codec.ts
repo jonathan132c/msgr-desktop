@@ -40,9 +40,23 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     `timestamp` is the edit's own send time. Written by encodeEdit() canonical/padded; read strictly: a non-integer
  *     timestamp / targetTimestamp or a non-string / empty body is null (malformed), never guessed. Who may edit and the
  *     24 h window are the receiver's rules (message-edit.ts), not the codec's.
- * Every other kind is `other` (reactions, calls ...: their tickets apply them); nothing here logs.
+ *   - reaction {v, kind, timestamp, targetTimestamp, targetAuthorAci, emoji, remove} (MSGR-14.5-DESKTOP, content-schema.md
+ *     `reaction`, MSGR-5.7-IOS; vectors "Reaction" / "Reaction removed"; the same nested document MSGR-7.5-IOS sentSync carries):
+ *     the sender's ONE reaction to the message (targetTimestamp, targetAuthorAci); a new one replaces its previous one,
+ *     `remove: true` clears it; `timestamp` is the reaction's own send time. Written by encodeReaction() canonical/padded with
+ *     `remove` always written; read strictly: a non-integer timestamp / targetTimestamp, a non-uuid targetAuthorAci, an empty,
+ *     non-string or over-maxEmojiBytes emoji, or a non-boolean remove is null (malformed); an ABSENT remove reads false (the
+ *     producer's rule). Whether the emoji is ONE emoji grapheme, and which message it may reach, are the receiver's rules
+ *     (reactions.ts), not the codec's.
+ * Every other kind is `other` (calls ...: their tickets apply them); nothing here logs.
  */
-export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt', editKind = 'edit';
+export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt', editKind = 'edit', reactionKind = 'reaction';
+/** MSGR-14.5-DESKTOP: the reaction document's fields (contract field -> serialized name); it has no optional field (remove is always written). */
+export const reactionWire = Object.freeze({ v: 'v', 'reaction.kind': 'kind', 'reaction.timestamp': 'timestamp', 'reaction.targetTimestamp': 'targetTimestamp',
+  'reaction.targetAuthorAci': 'targetAuthorAci', 'reaction.emoji': 'emoji', 'reaction.remove': 'remove' } as const);
+export const reactionOptional = Object.freeze([] as const);
+/** The reaction emoji's bound in UTF-8 bytes (content-schema.md "Reaction emoji validation"). */
+export const maxEmojiBytes = 64;
 /** MSGR-14.6-DESKTOP: the edit document's fields (contract field -> serialized name); it has no optional field. */
 export const editWire = Object.freeze({ v: 'v', 'edit.kind': 'kind', 'edit.timestamp': 'timestamp', 'edit.targetTimestamp': 'targetTimestamp', 'edit.body': 'body' } as const);
 export const editOptional = Object.freeze([] as const);
@@ -84,7 +98,8 @@ export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string;
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
-export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit |Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
+export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -149,6 +164,17 @@ export function encodeEdit(timestamp: number, targetTimestamp: number, body: str
   return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: editKind, timestamp, targetTimestamp, body }), 'utf8'));
 }
 
+/** A reaction emoji as the codec admits it: a non-empty string of at most maxEmojiBytes UTF-8 bytes. */
+export const emojiBounded = (v: unknown): v is string => typeof v === 'string' && v !== '' && Buffer.byteLength(v, 'utf8') <= maxEmojiBytes;
+/**
+ * MSGR-14.5-DESKTOP: the padded canonical bytes of one reaction to the message (targetTimestamp, targetAuthorAci); `remove`
+ * is always written. Throws on a bad timestamp, author or emoji.
+ */
+export function encodeReaction(timestamp: number, targetTimestamp: number, targetAuthorAci: string, emoji: string, remove: boolean): Buffer {
+  if (!count(timestamp) || !count(targetTimestamp) || !isLowerUuid(targetAuthorAci) || !emojiBounded(emoji) || typeof remove !== 'boolean') throw new Error('reaction refused');
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: reactionKind, timestamp, targetTimestamp, targetAuthorAci, emoji, remove }), 'utf8'));
+}
+
 /** One decrypted, padded peer document, or null when it is not a v1 document at all (or a text / distribution that mistypes a field). */
 export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   let value: unknown;
@@ -180,6 +206,11 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   if (value.kind === editKind) {
     if (!count(value.timestamp) || !count(value.targetTimestamp) || typeof value.body !== 'string' || value.body === '') return null;
     return Object.freeze({ kind: 'edit', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, body: value.body });
+  }
+  if (value.kind === reactionKind) {
+    const remove = value.remove === undefined ? false : value.remove;
+    if (!count(value.timestamp) || !count(value.targetTimestamp) || !isLowerUuid(value.targetAuthorAci) || !emojiBounded(value.emoji) || typeof remove !== 'boolean') return null;
+    return Object.freeze({ kind: 'reaction', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, emoji: value.emoji, remove });
   }
   return Object.freeze({ kind: 'other' });
 }

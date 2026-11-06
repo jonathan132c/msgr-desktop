@@ -55,6 +55,7 @@ import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { createQuoteAuthors } from './quotes.js';
+import { reactionsBoundary } from './reactions-boundary.js';
 import { createMessageSearch, pruneIntervalMs } from './search.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
@@ -397,13 +398,16 @@ void app.whenReady().then(async () => {
     ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
-    ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors), ...chatLayoutBoundary(() => chatLayout),
+    ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
+      () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()),
-    ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats) }));
+    ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats),
+    // MSGR-14.5-DESKTOP: reactions by opaque refs, re-derived in the main process, applied locally, sealed 1:1 + the sentSync.
+    ...reactionsBoundary(() => messages) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

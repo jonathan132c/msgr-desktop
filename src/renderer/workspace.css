@@ -67,7 +67,8 @@
   --ws-safety-columns: 4;                /* MSGR-15.2: 3 lines of 4 groups (msgr-ios docs/safety-numbers.md: 12 groups of 5) */
   --ws-safety-digits-size: 17px;         /* MSGR-15.2: the digits at the header name size, in the mono token font (no reference artboard) */
   --ws-safety-digits-tracking: 1px;
-  --ws-safety-qr-max: 200px;             /* MSGR-15.2: the QR fits the details column's card (no reference artboard); painted in link.css's QR pair */
+  --ws-reaction-columns: 6;              /* MSGR-14.5: the picker's rows of six, the phone's quick row width (no reference artboard) */
+  --ws-safety-qr-max: 200px;            /* MSGR-15.2: the QR fits the details column's card (no reference artboard); painted in link.css's QR pair */
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -563,8 +564,39 @@ button:disabled { cursor: default; }
   box-sizing: border-box; display: flex; align-items: center; gap: var(--ws-gap); padding: var(--space-3); border-radius: var(--radius-3);
   background: var(--color-surface); color: var(--color-muted); font-size: var(--ws-meta-size); }
 .folder-undo-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.folder-undo-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+.folder-undo-live, .reaction-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
+   The hover React action is the Reply action's quiet 44 px icon button, one control below it (in the first slot on a row
+   with no Reply); the six-emoji row is the folder
+   menu's surface panel laid out as a row of 44 px emoji buttons (the reference chip radius) with More reactions last; the
+   full picker is the New message picker's panel holding six columns of the same buttons; a bubble's reactions are pills
+   (the chip vocabulary at the meta size) under its text, this account's one outlined in the accent (iOS's pill). */
+.msg-react { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
+  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
+.msg .msg-react { position: absolute; top: 0; left: 100%; margin-left: var(--ws-gap); }
+.msg-own .msg-react { position: absolute; top: 0; right: 100%; margin-right: var(--ws-gap); }
+/* Only below a Reply action does it take the second slot; a row with no Reply (view-once, caption-less) keeps it first. */
+.msg .msg-reply + .msg-react, .msg-own .msg-reply + .msg-react { top: calc(var(--size-control) + var(--ws-gap-xs)); }
+.msg:hover .msg-react, .msg-own:hover .msg-react, .msg-react:focus-visible, .msg-react[aria-expanded="true"] { opacity: 1; }
+.msg-react:hover { background: var(--color-surface); color: var(--color-text); }
+.msg-react:focus-visible, .reaction-option:focus-visible, .reaction-more:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.column-preview .msg-react { display: none; }
+.reaction-bar { position: fixed; z-index: 3; flex-direction: row; align-items: center; margin: 0; }
+.reaction-bar[hidden], .reaction-picker[hidden] { display: none; }
+.reaction-option, .reaction-more { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-chip-radius);
+  background: transparent; color: var(--color-text); font: inherit; font-size: var(--ws-name-size); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; }
+.reaction-option:hover, .reaction-more:hover, .reaction-option[aria-pressed="true"] { background: var(--color-raised); }
+.reaction-option[aria-pressed="true"] { box-shadow: inset 0 0 0 var(--ws-line) var(--color-accent); }
+.reaction-picker { position: fixed; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100%, var(--ws-list-width)); }
+.reaction-grid { display: grid; grid-template-columns: repeat(var(--ws-reaction-columns), var(--size-control)); gap: var(--ws-gap-xs); justify-content: center; }
+.msg-reactions { order: 1; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.msg-reaction { display: inline-flex; align-items: center; min-height: var(--ws-badge); padding: 0 var(--space-2); border: var(--ws-line) solid var(--color-line);
+  border-radius: var(--ws-chip-radius); background: var(--color-surface); color: var(--color-text); font-size: var(--ws-meta-size); }
+.msg-reaction[data-own="true"] { border-color: var(--color-accent); }
+/* On an own (accent) bubble the border would vanish into it: the cue is an inset ring in the accent over the chip's own surface fill, as .reaction-option[aria-pressed] does. */
+.msg-own .msg-reaction[data-own="true"] { border-color: var(--color-line); box-shadow: inset 0 0 0 var(--ws-line) var(--color-accent); }
 
 /* Below 900 px the details column becomes a slide-over: it overlays the conversation and never reflows it. */
 @media (max-width: 899.98px) {

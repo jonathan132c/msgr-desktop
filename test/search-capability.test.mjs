@@ -20,7 +20,7 @@ test('the registry gains exactly search.run, search.result, messages.open and me
   // MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's attachments.image, MSGR-14.12-DESKTOP's attachments.animation,
   // MSGR-15.2-DESKTOP's three safety.* channels, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read
   // (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair; MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs), last.
-  assert.deepEqual(Object.keys(capabilities).slice(-46, -40), [...channels, 'chats.layout', 'chats.setLayout']);
+  assert.deepEqual(Object.keys(capabilities).slice(-47, -41), [...channels, 'chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
@@ -32,7 +32,9 @@ test('the registry gains exactly search.run, search.result, messages.open and me
     // MSGR-14.4-DESKTOP: the quote view, resolved at read time (test/quotes.test.mjs); flat strings, no aci or id.
     quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string',
     // The row's sender name by the quote attribution rule (the composer chip) and whether it may be quoted (view-once: false).
-    sender: 'string', quotable: 'boolean' } });
+    sender: 'string', quotable: 'boolean',
+    // MSGR-14.5-DESKTOP: the row's reactions (emoji:count:own, never who) and whether messages.react applies (test/reactions-capability.test.mjs).
+    reactions: 'string', reactable: 'boolean' } });
   for (const channel of channels) {
     for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
@@ -77,7 +79,7 @@ test('search.run derives ONE snapshot that search.result indexes; outside it (or
     assert.equal((await f.call('search.result', { index: 0 })).snippet, 'my lantern broke');
     assert.deepEqual(await f.call('messages.list', { index: 0 }), { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false,
       state: '', kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '',
-      sender: '', quotable: false });
+      sender: '', quotable: false, reactions: '', reactable: false });
   } finally { await f.cleanup(); }
 });
 

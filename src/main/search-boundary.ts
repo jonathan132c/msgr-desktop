@@ -3,6 +3,7 @@ import type { Chats } from './chats.js';
 import { timeLabel } from './chats-boundary.js';
 import { noQuote, unavailable, type QuoteAuthors } from './quotes.js';
 import { editWindowMs } from './message-edit.js';
+import { reactionsValue, summarize } from './reactions.js';
 import { maxQueryLength, maxResults, maxTranscript, type MessageSearch, type SearchHit } from './search.js';
 import type { Receipts } from './receipts.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
@@ -41,7 +42,10 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     and `quotable` (false for a view-once message, which messages.send refuses as a quote). MSGR-14.6-DESKTOP: `editable` (a
  *     text message this account sent, under 24 h old by now(): the renderer offers Edit, the main process re-checks on
  *     messages.edit) and `edited`; the revision also carries how many shown messages are still editable, so a row crossing
- *     its 24 h repaints without the Edit offer.
+ *     its 24 h repaints without the Edit offer. MSGR-14.5-DESKTOP: `reactions`, the row's reactions as reactions.ts
+ *     reactionsValue(summarize()) gives them (`<emoji>:<count>:<1|0 this account's>` space-joined; no reactor identity), and
+ *     `reactable` (a direct chat or Note to Self: messages.react applies; a group is the named gap); a reaction change moves
+ *     the derive's revision (search.ts), so the row repaints in place.
  * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
  */
 export const maxSnippet = 120;
@@ -49,7 +53,7 @@ type ResultView = CapabilityContract['search.result']['response'];
 type MessageView = CapabilityContract['messages.list']['response'];
 const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
 const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false, state: '',
-  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false });
+  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false, reactions: '', reactable: false });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
   row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string }> | null;
@@ -76,7 +80,7 @@ export function snippet(text: string, query: string): string {
 
 export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number,
   receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null,
-  quotes: () => QuoteAuthors | null = () => null)
+  quotes: () => QuoteAuthors | null = () => null, own: () => string | null = () => null)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
   let built: { key: string; rows: readonly MessageView[] } | null = null, attached: { key: string; refs: ReadonlySet<string> } | null = null;
@@ -96,7 +100,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
     'messages.open': ({ chatRef, messageRef }: { chatRef: string; messageRef: string }) => {
       if (!isRef(chatRef) || (messageRef !== '' && !isRef(messageRef))) throw refused();
       transcript = [];
-      const listed = chats().rows().some((r) => r.ref === chatRef);
+      const row = chats().rows().find((r) => r.ref === chatRef), listed = row !== undefined, reactable = row?.kind === 'direct' || row?.kind === 'noteToSelf';
       const t = listed ? search().transcript(chatRef, messageRef === '' ? null : messageRef) : null;
       if (!t) return { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '' };
       // MSGR-14.10-DESKTOP: an attachment state change (downloaded, failed, retried) of a message in THIS window moves the
@@ -122,7 +126,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const said = views || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteSender}`),
         ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
       const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${r ? `.${r.revision()}` : ''}${filesRevision}${said}`;
-      const key = `${chatRef} ${messageRef} ${revision}`;
+      const me = own() ?? '', key = `${chatRef} ${messageRef} ${revision} ${me}`;
       if (built === null || built.key !== key) {
         // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.
         const own = t.messages.filter((m) => m.outgoing), states = r?.states(own.map((m) => m.id)) ?? own.map(() => 'sent' as const);
@@ -132,7 +136,8 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
             state: m.outgoing ? stateOf.get(m.messageRef) ?? 'sent' : '',
             kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
-            editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable });
+            editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
+            reactions: reactionsValue(summarize(m.reactions, me)), reactable });
         })) };
       }
       transcript = built.rows;

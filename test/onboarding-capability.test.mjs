@@ -24,7 +24,7 @@ function fakeService() {
 
 test('the registry carries exactly the four reviewed onboarding channels and their typed fields', () => {
   assert.deepEqual(Object.keys(capabilities).filter((c) => c.startsWith('onboarding.')), channels);
-  assert.deepEqual(Object.keys(capabilities).slice(-9, -5), channels, 'followed only by MSGR-13.7-DESKTOP chats.pin / chats.delete, then MSGR-14.16-DESKTOP preview.*');
+  assert.deepEqual(Object.keys(capabilities).slice(-10, -6), channels, 'followed only by MSGR-13.7-DESKTOP chats.pin / chats.delete, then MSGR-14.16-DESKTOP preview.*, then MSGR-14.5-DESKTOP messages.react');
   assert.deepEqual(capabilities['onboarding.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', step: 'string' } });
   assert.deepEqual(capabilities['onboarding.username'], { request: { nickname: 'string' }, response: { schemaVersion: 'number', state: 'string', username: 'string' } });
   assert.deepEqual(capabilities['onboarding.claim'], { request: { username: 'string' }, response: { schemaVersion: 'number', state: 'string' } });

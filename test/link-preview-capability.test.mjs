@@ -12,8 +12,8 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const refused = /capability refused/;
 const CHAT = 'a'.repeat(32), MESSAGE = 'b'.repeat(32), TEXT = 'Read https://news.example/a';
 
-test('the registry gains exactly preview.generate, preview.cancel and preview.card, last; no URL, host or key field either way', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-3), ['preview.generate', 'preview.cancel', 'preview.card']);
+test('the registry gains exactly preview.generate, preview.cancel and preview.card (followed only by MSGR-14.5-DESKTOP messages.react); no URL, host or key field either way', () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-4, -1), ['preview.generate', 'preview.cancel', 'preview.card']);
   assert.deepEqual(capabilities['preview.generate'], { request: { ref: 'string', text: 'string' },
     response: { schemaVersion: 'number', state: 'string', title: 'string', description: 'string' } });
   assert.deepEqual(capabilities['preview.cancel'], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });

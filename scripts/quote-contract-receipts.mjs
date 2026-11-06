@@ -71,14 +71,21 @@ function run(command, args) {
   return { exit: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
-export async function collectQuoteReceipts({ kit, instance }) {
+export const collectQuoteReceipts = ({ kit, instance }) => collectConsumerReceipts({ kit, instance, ticket, proposalFile, storeName,
+  generatedBy: 'scripts/quote-contract-receipts.mjs', upstreamMutations, consumerMutations, tmpPrefix: 'msgr-quote-receipts-' });
+
+/**
+ * The consumer-side receipts of one ticket over the published MSGR-7.5-IOS producer (MSGR-14.5-DESKTOP reuses this unchanged
+ * through scripts/reaction-contract-receipts.mjs with its own proposal and scenarios).
+ */
+export async function collectConsumerReceipts({ kit, instance, ticket, proposalFile, storeName, generatedBy, upstreamMutations, consumerMutations, tmpPrefix }) {
   const engine = join(kit, '.claude/skills/run-ticket-lane/engine');
   const gate = join(engine, 'contract_gate.py');
   const proposal = await readFile(join(root, proposalFile), 'utf8');
   const store = await storeRecords(instance);
   if (store.some((r) => r.key === ticket)) throw new Error(`${ticket} already has a published record: label it registered-store, not a candidate`);
   const producer = await readFile(join(instance, upstream.record), 'utf8');
-  const tmp = await realpath(await mkdtemp(join(tmpdir(), 'msgr-quote-receipts-')));
+  const tmp = await realpath(await mkdtemp(join(tmpdir(), tmpPrefix)));
   const scrub = (text) => text.split(tmp).join('<isolated>').split(root.replace(/\/$/, '')).join('<worktree>').split(kit.replace(/\/$/, '')).join('<gantry>');
   try {
     const gateRun = (instanceDir, worktree) => {
@@ -134,7 +141,7 @@ export async function collectQuoteReceipts({ kit, instance }) {
       pass: noop.exit === 0 && upstream.names.every((n) => !noopResolved[n].consumers.some((c) => c.key === ticket)) });
     const engineFiles = await Promise.all(['contract_gate.py', 'contract_checkers.py', 'lane_contracts.py'].map(async (file) =>
       ({ file, sha256: sha256(await readFile(join(engine, file), 'utf8')) })));
-    return { ticket, generatedBy: 'scripts/quote-contract-receipts.mjs',
+    return { ticket, generatedBy,
       command: 'python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> MSGR-7.5-IOS --worktree <upstream|mutant>',
       engine: engineFiles, assignedNames: { exposes: [...exposedNames], dependsOn: [...consumedNames] },
       consumerProposal: { record: proposalFile, sha256: sha256(proposal) },
