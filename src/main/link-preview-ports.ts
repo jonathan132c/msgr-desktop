@@ -12,7 +12,8 @@ import type { HttpsRequest } from './update-ports.js';
  *   - an https URL without credentials (an https -> http redirect refuses the whole fetch);
  *   - the host's addresses resolved through the injectable `lookup` seam (node:dns in production): ANY address in a
  *     refused range (refusedAddress: loopback, RFC 1918 private, CGNAT, link-local, unique-local, multicast, reserved,
- *     unspecified, documentation, IPv4-mapped / NAT64 IPv6) refuses the fetch; an IP-literal host is checked the same way;
+ *     unspecified, documentation, IPv4-mapped / NAT64 / IPv4-compatible / Teredo / 6to4 IPv6) refuses the fetch; an
+ *     IP-literal host is checked the same way;
  *   - the connection is then bound to that validated address (the request's `lookup` option answers only it, `agent: false`
  *     so no pooled socket is reused), so a DNS answer that changes between validation and connect (rebinding) cannot reach
  *     another address; the TLS name stays the URL's host.
@@ -34,9 +35,11 @@ for (const [net, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10]
   ranges.addSubnet(net, prefix, 'ipv4');
 }
 // IPv4-mapped IPv6 (::ffff:0:0/96) is refused by refusedAddress() itself: node's BlockList matches every IPv4 address against
-// a mapped IPv6 rule, so listing it here would refuse the whole IPv4 internet.
-for (const [net, prefix] of [['::', 128], ['::1', 128], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2001:db8::', 32],
-  ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]] as const) {
+// a mapped IPv6 rule, so listing it here would refuse the whole IPv4 internet. The transition ranges that embed an IPv4
+// address (IPv4-compatible ::/96, which also covers :: and ::1; Teredo 2001::/32; 6to4 2002::/16) are refused whole: on a
+// host with such a tunnel they could reach a private or loopback IPv4 target.
+for (const [net, prefix] of [['::', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2001::', 32], ['2001:db8::', 32],
+  ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]] as const) {
   ranges.addSubnet(net, prefix, 'ipv6');
 }
 /** True when `address` must never be fetched from (or is not an IP address at all). */

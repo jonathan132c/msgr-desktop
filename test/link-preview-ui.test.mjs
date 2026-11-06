@@ -18,7 +18,7 @@ import { loadTranscriptUi, transcriptFixture } from './fixtures/transcript/trans
 const MARA = 'Mara Okafor', PRIYA = 'Priya Lal', URL1 = 'https://news.example/a';
 const CARD = { url: URL1, title: 'Shown title', description: 'Shown description' };
 
-async function previewUi({ fail = false } = {}) {
+async function previewUi({ fail = false, empty = false } = {}) {
   const f = await transcriptFixture({ long: 0 });
   const pages = [];
   const previews = createLinkPreviews({ enabled: () => true,
@@ -32,7 +32,9 @@ async function previewUi({ fail = false } = {}) {
   const at = T - 1000;
   await f.search.recordMessageHistory([{ conversationId: 'conv-mara', id: 'card-1', at, outgoing: false, text: `look ${URL1} here`, expiresAt: null, preview: { url: CARD.url, title: CARD.title, description: CARD.description } },
     { conversationId: 'conv-mara', id: 'plain-1', at: at + 1, outgoing: true, text: 'https://no-card.example/ and nothing stored', expiresAt: null },
-    { conversationId: 'conv-mara', id: 'text-1', at: at + 2, outgoing: false, text: 'no link at all', expiresAt: null }]);
+    { conversationId: 'conv-mara', id: 'text-1', at: at + 2, outgoing: false, text: 'no link at all', expiresAt: null },
+    // A peer card that names nothing (url only): kept by the codec, never shown.
+    ...(empty ? [{ conversationId: 'conv-mara', id: 'empty-1', at: at + 3, outgoing: false, text: 'bare https://bare.example/x', expiresAt: null, preview: { url: 'https://bare.example/x', title: null, description: null } }] : [])]);
   const view = await loadTranscriptUi(f, { composer: true, preview: true });
   const chip = view.by('composer-preview'), field = view.by('composer-field');
   const type = (text) => { field.value = text; field.dispatch('input'); };
@@ -145,5 +147,89 @@ test('a STORED card renders from data only (text nodes) and opens only on a trus
     assert.deepEqual(u.asks('messages.openUrl'), [{ chatRef, messageRef: cardRef, index: 0 }]);
     await u.view.idle();
     assert.deepEqual(u.opened, [URL1], 'the main process re-derived and opened exactly the card\'s link');
+  } finally { await u.cleanup(); }
+});
+
+/** Generates the card for `text` in the open chat and waits for it to be shown. */
+async function made(u, text) {
+  u.type(text);
+  u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+  await u.view.until(() => u.pages.length === 1, 'fetch started');
+  u.pages[0].resolve(Buffer.from('<title>x</title>'));
+  await u.view.until(() => u.chip.dataset.state === 'ready', 'card shown');
+}
+
+test('a staged card follows the draft: it stays while the first https link is unchanged, and goes (preview.cancel) once that link is edited or deleted', async () => {
+  const u = await previewUi();
+  try {
+    await u.view.open(MARA);
+    await made(u, `see ${URL1}`);
+    u.type(`see ${URL1}, and more text`);
+    assert.equal(u.shows().state, 'ready', 'text around the link keeps the card (its url is still the first https link)');
+    assert.deepEqual(u.asks('preview.cancel'), []);
+    u.type('see https://other.example/b');
+    assert.deepEqual(u.asks('preview.cancel'), [{ ref: u.refOf(MARA) }], 'a changed link drops the staged card in the main process');
+    assert.deepEqual([u.shows().state, u.shows().title], ['offer', ''], 'the chip no longer shows a card that would not be sent');
+  } finally { await u.cleanup(); }
+  const v = await previewUi();
+  try {
+    await v.view.open(MARA);
+    await made(v, `see ${URL1}`);
+    v.type('see');
+    assert.deepEqual(v.asks('preview.cancel'), [{ ref: v.refOf(MARA) }]);
+    assert.equal(v.shows().hidden, true, 'a deleted link leaves no chip');
+  } finally { await v.cleanup(); }
+});
+
+test('Generate preview is offered only in a direct chat: a non-direct chat (Note to Self) never shows it, so no false "No web link" note', async () => {
+  const u = await previewUi();
+  try {
+    await u.view.open('Note to Self');
+    u.type(`see ${URL1}`);
+    assert.equal(u.shows().hidden, true, 'no offer outside a direct chat');
+    await u.view.open(MARA);
+    u.type(`see ${URL1}`);
+    assert.equal(u.shows().state, 'offer');
+  } finally { await u.cleanup(); }
+});
+
+test('keyboard focus moves to Remove while the preview is made (the Generate button it was on hides), and the made card is announced in #composer-note', async () => {
+  const u = await previewUi();
+  try {
+    await u.view.open(MARA);
+    u.type(`see ${URL1}`);
+    const generate = u.view.by('composer-preview-generate'), remove = u.view.by('composer-preview-remove'), note = u.view.by('composer-note');
+    generate.focus();
+    generate.dispatch('click', { isTrusted: true });
+    assert.equal(u.view.focused(), remove, 'focus is not dropped to the body when Generate is disabled');
+    assert.equal(note.textContent, 'Generating link preview…');
+    await u.view.until(() => u.pages.length === 1, 'fetch started');
+    u.pages[0].resolve(Buffer.from('<title>x</title>'));
+    await u.view.until(() => u.chip.dataset.state === 'ready', 'card shown');
+    assert.equal(u.view.focused(), remove, 'focus stays on Remove once the card shows');
+    assert.deepEqual([note.hidden, note.getAttribute('role'), note.textContent], [false, 'status', 'Link preview added: Made title. It will be sent with your message.']);
+  } finally { await u.cleanup(); }
+});
+
+test('a received card that names nothing (no title, no description) is not shown: no empty focusable link in the bubble', async () => {
+  const u = await previewUi({ empty: true });
+  try {
+    await u.view.open(MARA);
+    const t = u.view.by('transcript'), emptyRef = messageRef('conv-mara', 'empty-1');
+    await u.view.until(() => Number(t.dataset.cards ?? 0) >= 3, 'every https row was asked for its card');
+    assert.deepEqual(await u.f.call('preview.card', { chatRef: u.refOf(MARA), messageRef: emptyRef }), { schemaVersion: 1, state: 'none', title: '', description: '', index: -1 });
+    const row = t.children.find((n) => n.dataset.messageRef === emptyRef);
+    assert.equal(row.children[0].children.some((c) => c.className === 'msg-preview'), false);
+  } finally { await u.cleanup(); }
+});
+
+test('preview.card reads one stored message without re-framing the open transcript (the once-a-second messages.open keeps its frame)', async () => {
+  const u = await previewUi();
+  try {
+    await u.view.open(MARA);
+    const chatRef = u.refOf(MARA), framed = u.f.search.transcript(chatRef, null);
+    assert.equal(u.f.search.transcript(chatRef, null), framed, 'the frame is reused while nothing changed');
+    for (const id of ['card-1', 'plain-1']) await u.f.call('preview.card', { chatRef, messageRef: messageRef('conv-mara', id) });
+    assert.equal(u.f.search.transcript(chatRef, null), framed, 'card asks never evict the transcript frame');
   } finally { await u.cleanup(); }
 });

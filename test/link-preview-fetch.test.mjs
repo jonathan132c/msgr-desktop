@@ -46,6 +46,13 @@ test('refusedAddress: loopback, private, CGNAT, link-local, unique-local, unspec
   for (const a of [PUBLIC, '8.8.8.8', '172.32.0.1', PUBLIC6]) assert.equal(refusedAddress(a), false, a);
 });
 
+test('refusedAddress: IPv6 transition ranges that embed an IPv4 address (6to4, Teredo, IPv4-compatible) are refused; IPv4 stays allowed', () => {
+  for (const a of ['2002:c0a8:1::', '2002:7f00:1::1', '2002::', '2001::1', '2001:0:4136:e378:8000:63bf:3fff:fdd2', '::7f00:1', '::a00:1', '::c0a8:101', '::8.8.8.8']) {
+    assert.equal(refusedAddress(a), true, a);
+  }
+  for (const a of [PUBLIC, '8.8.8.8', '1.1.1.1', PUBLIC6, '2001:4860:4860::8888']) assert.equal(refusedAddress(a), false, a);
+});
+
 for (const [label, address] of [['loopback', '127.0.0.1'], ['RFC 1918 10/8', '10.0.0.1'], ['RFC 1918 172.16/12', '172.16.0.1'], ['RFC 1918 192.168/16', '192.168.1.1'],
   ['link-local', '169.254.169.254'], ['IPv6 loopback', '::1'], ['IPv6 link-local', 'fe80::1'], ['IPv6 unique-local', 'fc00::1'], ['unspecified', '0.0.0.0']]) {
   test(`AC2 a host resolving to ${label} (${address}) is refused BEFORE any request byte`, async () => {
@@ -190,6 +197,19 @@ test('hostile pages: deep nesting, unterminated script, entity floods and over-l
   assert.equal(flood.length, workerField);
   assert.equal(parsePreviewHtml(Buffer.from(`<meta name="description" content="${'d'.repeat(5000)}">`)).description.length, workerField);
   assert.deepEqual(parsePreviewHtml(Buffer.alloc(0)), { title: null, description: null });
+});
+
+test('hostile pages: an unterminated title or a meta content full of `<` with no `>` is stripped in linear time (the shared worker is never stalled)', () => {
+  // Each `<` without a `>` once made the tag-strip scan to the end of the text and back: quadratic in the page.
+  const pages = [`<title>${'<'.repeat(200_000)}`, `<title>a${'<b'.repeat(100_000)}</title>`, `<meta property="og:title" content="${'<'.repeat(200_000)}">`];
+  for (const html of pages) {
+    const started = performance.now();
+    const meta = parsePreviewHtml(Buffer.from(html));
+    const ms = performance.now() - started;
+    assert.ok(ms < 1000, `parsed a ${html.length}-char hostile page in ${Math.round(ms)} ms`);
+    assert.ok(meta.title === null || meta.title.length <= workerField);
+  }
+  assert.equal(parsePreviewHtml(Buffer.from('<title>a <b>bold</b> < c</title>')).title, 'a bold < c', 'a real tag still goes, a lone < stays text');
 });
 
 test('the worker answers purpose preview with title / description only (never the page bytes); main re-derives the reply', () => {

@@ -43,12 +43,14 @@ test('a link is only ever found in a word: whitespace of any kind ends it and is
 });
 
 test('the renderer mirrors the main-process grammar verbatim (same expression, bound and punctuation sets)', async () => {
-  const [main, renderer] = await Promise.all(['src/main/links.ts', 'src/renderer/search.js'].map((p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8')));
+  const [main, ...renderers] = await Promise.all(['src/main/links.ts', 'src/renderer/search.js', 'src/renderer/preview.js'].map((p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8')));
   const grammar = (s) => s.match(/const linkGrammar = (\/.*\/i);/)?.[1];
   assert.ok(grammar(main), 'links.ts declares the grammar');
-  assert.equal(grammar(renderer), grammar(main));
   assert.equal(String(linkGrammar), grammar(main));
-  for (const decl of [/maxLinkLength = 2048;/, /const leading = '\("\\'<\[', trailing = '\.,;:!\?\\'">\]';/, /Number\(m\[1\]\) <= 65_535/]) {
-    assert.match(main, decl); assert.match(renderer, decl);
+  for (const renderer of renderers) {
+    assert.equal(grammar(renderer), grammar(main));
+    for (const decl of [/maxLinkLength = 2048;/, /const leading = '\("\\'<\[', trailing = '\.,;:!\?\\'">\]';/, /Number\(m\[1\]\) <= 65_535/]) {
+      assert.match(main, decl); assert.match(renderer, decl);
+    }
   }
 });

@@ -48,7 +48,7 @@ function served() {
   const previews = { generate: async (ref, text) => { seen.push(['generate', ref, text]); return { state: 'ready', title: 'T', description: 'D' }; },
     cancel: (ref) => { seen.push(['cancel', ref]); } };
   const message = { messageRef: MESSAGE, text: TEXT, preview: { url: 'https://news.example/a', title: 'T', description: null } };
-  const search = { transcript: (chat, ref) => (chat === CHAT && ref === MESSAGE ? { messages: [message], focus: 0, revision: '1' } : { messages: [], focus: -1, revision: '1' }) };
+  const search = { quotable: (chat, ref) => (chat === CHAT && ref === MESSAGE ? message : null) };
   const chats = { rows: () => [{ ref: CHAT }] };
   const handlers = boundaryModule.linkPreviewBoundary(() => previews, () => search, () => chats);
   const call = (channel, payload, senderUrl = entrypoint) => dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });

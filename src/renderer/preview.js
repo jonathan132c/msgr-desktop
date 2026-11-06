@@ -3,14 +3,16 @@
 // loaded after compose.js. Its only authority is window.msgr.invoke over preview.generate / preview.cancel / preview.card and
 // the existing messages.openUrl; it names chats and messages only by opaque refs and never handles a URL (no link text is sent
 // that the composer does not already hold: the draft itself). It never stores or logs anything.
-//   - Composer: while the open chat's draft holds an https link, #composer-preview offers Generate preview (the phone of
-//     record's explicit action, MSGR-5.13-IOS). Only a TRUSTED click asks preview.generate {ref, text}; the main process decides
-//     everything (the synced "Generate link previews" setting, the draft's first https link, a direct chat), fetches the page
-//     there and stages the card for that chat's next send. The chip then shows the card's title and description as text
-//     nodes with Remove; Remove, Escape in the field or opening another chat asks preview.cancel (the fetch is aborted, nothing
-//     is said). Send never waits: messages.send consumes the staged card in the main process (or sends plain text while it is
-//     still being made), so once a send was answered the chip is cleared. A preview that could not be made is said in
-//     #composer-note (role=status): the message will go without one.
+//   - Composer: while a DIRECT chat's draft holds an https link, #composer-preview offers Generate preview (the phone of
+//     record's explicit action, MSGR-5.13-IOS; a group or Note to Self never gets a card, so it is never offered there). Only a
+//     TRUSTED click asks preview.generate {ref, text}; the main process decides everything (the synced "Generate link previews"
+//     setting, the draft's first https link, a direct chat), fetches the page there and stages the card for that chat's next
+//     send. Keyboard focus moves to Remove while it is made; "Generating link preview…" and then the made card are said in
+//     #composer-note (role=status). The chip shows the card's title and description as text nodes with Remove; Remove,
+//     Escape in the field, opening another chat, or an edit that changes or deletes the draft's first https link asks
+//     preview.cancel (the fetch is aborted). Send never waits: messages.send consumes the staged card in the main process (or
+//     sends plain text while it is still being made), so once a send was answered the chip is cleared. A preview that could
+//     not be made is said in #composer-note: the message will go without one.
 //   - Transcript: every message row of the ACTIVE #transcript whose text holds an https link is asked ONCE per text over
 //     preview.card (by the selected chat's ref and the row's message ref) and a stored card is rendered INTO the bubble as
 //     div.msg-preview (title / description as textContent only, never HTML), from stored data only: nothing is fetched. A trusted
@@ -28,38 +30,83 @@
   if (!bridge || !chip || !generate || !remove || !title || !text || !field || !rows) return;
   const told = Object.freeze({ failed: "Couldn't make a link preview. Your message will send without one.", none: 'No web link to preview here. Only https links get a preview.',
     off: 'Link previews are off. Turn on Generate link previews in your phone\'s Privacy settings.' });
-  const say = (s) => { if (note) { note.hidden = s === ''; note.textContent = s; } };
-  const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
+  // What this script last said in #composer-note: only that is cleared again (compose.js owns everything else said there).
+  let spoken = '';
+  const say = (s) => { if (note) { note.hidden = s === ''; note.textContent = s; spoken = s; } };
+  const unsay = () => { if (note && spoken !== '' && note.textContent === spoken) say(''); };
+  const selected = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null;
+  const selectedRef = () => selected()?.dataset.ref ?? '';
   const httpsLink = (s) => /(^|\s|[("'<[])https:\/\/[a-z0-9]/i.test(String(s));
-  let ref = '', asked = 0, answers = 0, cards = 0;
+  // The draft's first https link, by the SAME grammar as src/main/links.ts messageLinks() (kept verbatim; test/links.test.mjs
+  // pins it): display only, so the chip drops a staged card the moment the draft's first https link is no longer the one it
+  // was made for. The main process still decides what is sent (link-preview.ts take()).
+  const maxLinkLength = 2048;
+  const linkGrammar = /^https?:\/\/(?!(?:[a-z0-9-]+\.)*(?:\d+|0x[0-9a-f]*)(?:[:/?#]|$))(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::(\d{1,5}))?(?:[/?#][\x21\x23-\x5b\x5d-\x7e]*)?$/i;
+  const leading = '("\'<[', trailing = '.,;:!?\'">]';
+  const tally = (s, c) => s.split(c).length - 1;
+  const messageLinks = (text) => {
+    const found = [];
+    for (const word of text.matchAll(/\S+/g)) {
+      const w = word[0], at = word.index ?? 0;
+      let s = 0, e = w.length;
+      while (s < e && leading.includes(w[s])) s++;
+      const opens = tally(w.slice(s, e), '(');
+      let closes = tally(w.slice(s, e), ')');
+      for (;;) {
+        const last = w[e - 1];
+        if (e > s && trailing.includes(last)) e--;
+        else if (e > s && last === ')' && opens < closes) { closes--; e--; } else break;
+      }
+      const core = w.slice(s, e), m = core.length <= maxLinkLength ? linkGrammar.exec(core) : null;
+      if (m !== null && (m[1] === undefined || Number(m[1]) <= 65_535)) found.push({ start: at + s, end: at + e, url: core });
+    }
+    return found;
+  };
+  const firstHttps = (s) => messageLinks(String(s)).find((l) => /^https:/i.test(l.url))?.url ?? null;
+  let ref = '', asked = 0, answers = 0, cards = 0, staged = null;
   const show = (state, t = '', d = '') => {
     chip.dataset.state = state; chip.hidden = state === 'none';
     title.textContent = state === 'loading' ? 'Generating preview…' : t; text.textContent = d;
     generate.hidden = state !== 'offer' && state !== 'loading'; generate.disabled = state === 'loading'; remove.hidden = state !== 'ready' && state !== 'loading';
+    if (state !== 'ready' && state !== 'loading') staged = null;
   };
-  /** The offer follows the draft: Generate preview while it holds an https link and nothing is staged or being made. */
-  const offer = () => { if (chip.dataset.state === 'ready' || chip.dataset.state === 'loading') return; show(ref !== '' && httpsLink(field.value) ? 'offer' : 'none'); };
+  const busy = () => chip.dataset.state === 'ready' || chip.dataset.state === 'loading';
+  /** The offer follows the draft: Generate preview while a DIRECT chat's draft holds an https link and nothing is staged or
+   * being made (a group or Note to Self never gets a card, so it is never offered there). */
+  const offer = () => { if (busy()) return; show(ref !== '' && selected()?.dataset.kind === 'direct' && httpsLink(field.value) ? 'offer' : 'none'); };
   /** Drops the staged card of `chat` (and any fetch for it) in the main process; nothing is said. */
   const cancel = (chat) => { asked++; if (chat !== '') void bridge.invoke('preview.cancel', { ref: chat }).catch(() => null); };
   generate.addEventListener('click', async (event) => {
     if (event.isTrusted !== true || ref === '' || chip.dataset.state !== 'offer') return;
-    const chat = ref, mine = ++asked;
-    show('loading'); say('');
-    const a = await bridge.invoke('preview.generate', { ref: chat, text: String(field.value) }).catch(() => null);
+    const chat = ref, mine = ++asked, draft = String(field.value);
+    show('loading'); staged = firstHttps(draft);
+    // Generate is disabled now and hidden once the card shows: keyboard focus moves to Remove (shown in both states).
+    remove.focus(); say('Generating link preview…');
+    const a = await bridge.invoke('preview.generate', { ref: chat, text: draft }).catch(() => null);
     chip.dataset.answers = String(++answers);
-    // A Remove, a chat switch or a send meanwhile made this answer stale: it shows and says nothing.
+    // A Remove, a chat switch, a send or an edited link meanwhile made this answer stale: it shows and says nothing.
     if (mine !== asked || ref !== chat) return;
     const state = a && typeof a.state === 'string' ? a.state : 'failed';
-    if (state === 'ready') { show('ready', String(a.title ?? ''), String(a.description ?? '')); return; }
+    if (state === 'ready') {
+      const t = String(a.title ?? ''), d = String(a.description ?? '');
+      show('ready', t, d); say(`Link preview added: ${t || d}. It will be sent with your message.`);
+      return;
+    }
+    const onRemove = document.activeElement === remove;
     show('none'); offer();
-    if (state !== 'cancelled') say(told[state] ?? told.failed);
+    if (onRemove) (generate.hidden ? field : generate).focus();
+    if (state === 'cancelled') unsay(); else say(told[state] ?? told.failed);
   });
-  remove.addEventListener('click', () => { if (ref === '') return; cancel(ref); show('none'); offer(); field.focus(); });
+  remove.addEventListener('click', () => { if (ref === '') return; cancel(ref); show('none'); offer(); unsay(); field.focus(); });
   field.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || (chip.dataset.state !== 'ready' && chip.dataset.state !== 'loading') || composer?.dataset.mode === 'edit') return;
-    cancel(ref); show('none'); offer();
+    if (event.key !== 'Escape' || !busy() || composer?.dataset.mode === 'edit') return;
+    cancel(ref); show('none'); offer(); unsay();
   });
-  field.addEventListener('input', () => offer());
+  field.addEventListener('input', () => {
+    // A staged (or still being made) card whose link the draft no longer starts with would not be sent: it goes now.
+    if (busy() && firstHttps(field.value) !== staged) { cancel(ref); show('none'); unsay(); }
+    offer();
+  });
   // Every answered send consumed (or dropped) the chat's staged card in the main process: the chip goes with it.
   if (composer) new MutationObserver(() => { if (chip.dataset.state === 'ready' || chip.dataset.state === 'loading') { asked++; show('none'); } offer(); })
     .observe(composer, { attributes: true, attributeFilter: ['data-sends'] });
@@ -85,6 +132,8 @@
     void bridge.invoke('messages.openUrl', { chatRef: chat, messageRef: String(row.dataset.messageRef ?? ''), index }).catch(() => null);
   };
   const render = (box, a) => {
+    // A card that names nothing is never shown (the main process answers none for it too): no empty focusable link.
+    if (String(a.title ?? '') === '' && String(a.description ?? '') === '') return;
     const card = document.createElement('div'); card.className = 'msg-preview'; card.tabIndex = 0; card.setAttribute('role', 'link');
     const t = document.createElement('span'); t.className = 'msg-preview-title'; t.textContent = String(a.title ?? '');
     const d = document.createElement('span'); d.className = 'msg-preview-text'; d.textContent = String(a.description ?? '');

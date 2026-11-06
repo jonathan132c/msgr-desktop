@@ -26,7 +26,8 @@ export function decodeEntities(s: string): string {
 }
 const field = (raw: string | null): string | null => {
   if (raw === null) return null;
-  let s = decodeEntities(raw.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  // `[^<>]*` stops at the next `<` too, so a run of `<` with no `>` is scanned once (linear), never to the end per `<`.
+  let s = decodeEntities(raw.replace(/<[^<>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
   if (s.length > maxPreviewField) { s = s.slice(0, maxPreviewField); if (/[\uD800-\uDBFF]$/.test(s)) s = s.slice(0, -1); }
   return s === '' ? null : s;
 };
