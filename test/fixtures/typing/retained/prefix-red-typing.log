@@ -1,0 +1,94 @@
+# MSGR-14.18-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 51804b752dd487a9c032ec1cf6868292d32b6ffe (git archive), overlaid with ONLY these test files: test/typing.test.mjs, test/fixtures/messages/harness.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-14.18 test/typing.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/typing/prefix-red.mjs.
+✖ MSGR-14.18 AC1 a typing start waiting behind another lane job, then a privacySync turning typing indicators off applied before its seal: nothing reaches the relay (196.737458ms)
+✔ MSGR-14.18 AC1 positive control: the same held lane released with the switch still on, the queued start IS sealed and reaches Alice (192.145875ms)
+✖ MSGR-14.18 AC1 a typing start waiting behind another lane job, then the peer blocked (blockSync) or the chat no longer listed before its seal: nothing reaches the relay (178.814417ms)
+✖ MSGR-14.18 AC2 a typing document answered 409, then the peer blocked before the bounded re-send: no re-send reaches the relay, nothing is retained, nothing leaves later (322.745958ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 995.75825
+
+✖ failing tests:
+
+test at test/typing.test.mjs:401:1
+✖ MSGR-14.18 AC1 a typing start waiting behind another lane job, then a privacySync turning typing indicators off applied before its seal: nothing reaches the relay (196.737458ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: the queued start was sealed and sent
+  + actual - expected
+  
+    {
+      schemaVersion: 1,
+  +   signalled: true
+  -   signalled: false
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/typing.test.mjs:408:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, signalled: true },
+    expected: { schemaVersion: 1, signalled: false },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/typing.test.mjs:427:1
+✖ MSGR-14.18 AC1 a typing start waiting behind another lane job, then the peer blocked (blockSync) or the chat no longer listed before its seal: nothing reaches the relay (178.814417ms)
+  AssertionError [ERR_ASSERTION]: blocked: pre-fix red anchor: sealed and sent
+  + actual - expected
+  
+    {
+      schemaVersion: 1,
+  +   signalled: true
+  -   signalled: false
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/typing.test.mjs:438:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, signalled: true },
+    expected: { schemaVersion: 1, signalled: false },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/typing.test.mjs:446:1
+✖ MSGR-14.18 AC2 a typing document answered 409, then the peer blocked before the bounded re-send: no re-send reaches the relay, nothing is retained, nothing leaves later (322.745958ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: the corrected re-send to devices [1, 2] reached the relay
+  + actual - expected
+  
+    [
+      [
+        409,
+        [
+          1
+        ]
+      ],
+  +   [
+  +     200,
+  +     [
+  +       1,
+  +       2
+  +     ]
+  +   ]
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/typing.test.mjs:463:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 409, [Array] ], [ 200, [Array] ] ],
+    expected: [ [ 409, [Array] ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

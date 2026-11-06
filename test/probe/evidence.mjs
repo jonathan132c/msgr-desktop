@@ -69,6 +69,8 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/receipts.ts',
   // MSGR-14.3-DESKTOP: the typing service and boundary main.ts composes at launch, and the typing indicator script.
   'src/main/typing.ts', 'src/main/typing-boundary.ts', 'src/renderer/typing.js',
+  // MSGR-14.18-DESKTOP: the send-policy reads messages.ts consults before every direct send and typing seal.
+  'src/main/messages-policy.ts',
   // MSGR-14.20-DESKTOP: the window media protection main.ts wires at launch and the media decoder client it composes; the
   // worker it forks (and the sanitizer/decoder only the worker loads), the thumbnail boundary and the probe's media phase.
   'src/main/media-protection.ts', 'src/main/media-decoder.ts', 'src/main/media-worker.ts', 'src/main/image-metadata.ts', 'src/main/image-decode.ts',
