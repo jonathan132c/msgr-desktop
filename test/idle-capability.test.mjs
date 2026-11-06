@@ -37,7 +37,7 @@ test('the registry gains exactly idle.status: no input, a state and whole days l
     'chats.layout', 'chats.setLayout',
     'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
     'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-    'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
+    'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image', 'attachments.animation',
     'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read',
     'typing.set', 'typing.status', 'messages.edit', 'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete',
     'chats.pin', 'chats.delete']);

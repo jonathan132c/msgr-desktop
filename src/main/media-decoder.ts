@@ -16,24 +16,38 @@
  * MSGR-14.11-DESKTOP: a request with purpose 'view' asks for the image viewer's rendition instead: the worker sanitizes the
  * bytes and decodes them box-filtered to a long edge of at most viewEdge, answering {view} (null when this build does not
  * decode that kind) and NO bytes; checkViewReply() re-derives that reply's shape the same way (view() rejects otherwise).
+ * MSGR-14.12-DESKTOP: a GIF (GIF87a / GIF89a signature) goes through the worker like a JPEG/PNG: format 'gif', sanitized by
+ * image-gif.ts there (comments, plain text, XMP and every other application block dropped; NETSCAPE looping kept), its
+ * thumbnail and viewer rendition its first frame. A request with purpose 'frames' asks for the inline player's frames:
+ * every frame composited and box-filtered to a long edge of at most animEdge, all together within animBudget bytes of RGBA,
+ * at most gifMaxFrames, each with its delay, plus the play count ({frames}, null when not a GIF; NO bytes);
+ * checkFramesReply() re-derives that reply against these bounds (frames() rejects otherwise).
  */
 export const mediaProtocol = 'msgr-media-decode/1';
 /** The thumbnail long edge (mirrors image-decode.ts thumbEdge, which the worker owns; a test pins the two equal). */
 export const thumbEdge = 160;
 /** The viewer rendition's long edge (MSGR-14.11-DESKTOP; mirrors image-decode.ts viewEdge, pinned equal by a test). */
 export const viewEdge = 1600;
+/** MSGR-14.12-DESKTOP: the inline GIF player's bounds (mirror image-gif.ts animEdge / animBudget / gifMaxFrames / minDelayMs / maxDelayMs / maxPlays, pinned equal by a test). */
+export const animEdge = 160, animBudget = 16 * 1_048_576, gifMaxFrames = 500, minDelayMs = 20, maxDelayMs = 655_350, maxPlays = 65_536;
 /** One request's bound: a decode that takes longer is killed. */
 export const mediaTimeoutMs = 15_000;
-export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' }>;
+export type MediaFormat = 'jpeg' | 'png' | 'gif';
+export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' }>;
 export type MediaThumb = Readonly<{ width: number; height: number; rgba: Uint8Array }>;
+/** MSGR-14.12-DESKTOP: every frame at one size, concatenated (width x height x 4 bytes each), its delays (ms) and play count (0 = forever). */
+export type MediaFrames = Readonly<{ width: number; height: number; plays: number; delays: readonly number[]; rgba: Uint8Array }>;
 type Refusal = Readonly<{ v: typeof mediaProtocol; id: number; ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
-export type MediaReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; format: 'jpeg' | 'png'; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
+export type MediaReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; format: MediaFormat; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
   | Refusal;
 /** The worker's answer to a purpose 'view' request (MSGR-14.11-DESKTOP): the rendition only, never the image bytes. */
 export type MediaViewReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; view: MediaThumb | null }> | Refusal;
-export type MediaResult = Readonly<{ ok: true; format: 'jpeg' | 'png'; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
+/** The worker's answer to a purpose 'frames' request (MSGR-14.12-DESKTOP): the player's frames only, never the image bytes. */
+export type MediaFramesReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; frames: MediaFrames | null }> | Refusal;
+export type MediaResult = Readonly<{ ok: true; format: MediaFormat; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
   | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
 export type MediaViewResult = Readonly<{ ok: true; view: MediaThumb | null }> | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
+export type MediaFramesResult = Readonly<{ ok: true; frames: MediaFrames | null }> | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
 /** A live connection to one worker process: post a request, hear replies and its exit, kill it. */
 export interface MediaChannel {
   post(request: MediaRequest): void;
@@ -62,21 +76,27 @@ export interface MediaDecoder {
   prepare(bytes: Uint8Array): Promise<MediaResult>;
   /** MSGR-14.11-DESKTOP: the viewer rendition (long edge <= viewEdge) of the SANITIZED image, or why the worker refused it; rejects like prepare(). */
   view(bytes: Uint8Array): Promise<MediaViewResult>;
+  /** MSGR-14.12-DESKTOP: the inline player's frames of the SANITIZED GIF (bounded by animEdge / animBudget / gifMaxFrames), or why the worker refused it; rejects like prepare(). */
+  frames(bytes: Uint8Array): Promise<MediaFramesResult>;
   stop(): void;
 }
 
 const jpegSig = [0xff, 0xd8, 0xff], pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const has = (b: Uint8Array, sig: readonly number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v);
 const text = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
+/** MSGR-14.12-DESKTOP: GIF87a / GIF89a. */
+const isGifSig = (b: Uint8Array) => b.length >= 6 && text(b, 0, 4) === 'GIF8' && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61;
 /** Bytes needed to tell: imageKind() of fewer is only final when the whole file is that short. */
 export const kindPrefix = 16;
 /**
- * The attachment's kind by its signature only: `jpeg` / `png` go through the worker; `other` is an image container that can
- * carry Exif/XMP with no sanitizer in this build (TIFF, WebP, HEIF/AVIF: refused, never sent unchanged); null is not an image.
+ * The attachment's kind by its signature only: `jpeg` / `png` / (MSGR-14.12-DESKTOP) `gif` go through the worker; `other` is
+ * an image container that can carry Exif/XMP with no sanitizer in this build (TIFF, WebP, HEIF/AVIF: refused, never sent
+ * unchanged); null is not an image.
  */
-export function imageKind(prefix: Uint8Array): 'jpeg' | 'png' | 'other' | null {
+export function imageKind(prefix: Uint8Array): MediaFormat | 'other' | null {
   if (has(prefix, jpegSig)) return 'jpeg';
   if (has(prefix, pngSig)) return 'png';
+  if (isGifSig(prefix)) return 'gif';
   if (has(prefix, [0x49, 0x49, 0x2a, 0x00]) || has(prefix, [0x4d, 0x4d, 0x00, 0x2a])) return 'other';
   if (prefix.length >= 12 && text(prefix, 0, 4) === 'RIFF' && text(prefix, 8, 4) === 'WEBP') return 'other';
   if (prefix.length >= 12 && text(prefix, 4, 4) === 'ftyp' && ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis'].includes(text(prefix, 8, 4))) return 'other';
@@ -89,7 +109,8 @@ export function checkReply(reply: unknown, id: number, input: Uint8Array): Media
   if (!isObject(reply) || reply.v !== mediaProtocol || reply.id !== id || typeof reply.ok !== 'boolean') return null;
   if (!reply.ok) return reply.reason === 'not-image' || reply.reason === 'unsupported' || reply.reason === 'malformed' ? { ok: false, reason: reply.reason } : null;
   const { format, bytes, width, height, thumb } = reply;
-  if ((format !== 'jpeg' && format !== 'png') || !(bytes instanceof Uint8Array) || bytes.length > input.length || !has(bytes, format === 'jpeg' ? jpegSig : pngSig)) return null;
+  if ((format !== 'jpeg' && format !== 'png' && format !== 'gif') || !(bytes instanceof Uint8Array) || bytes.length > input.length
+    || !(format === 'gif' ? isGifSig(bytes) : has(bytes, format === 'jpeg' ? jpegSig : pngSig))) return null;
   if (!dim(width, 0x7fffffff) || !dim(height, 0x7fffffff)) return null;
   let checked: MediaThumb | null = null;
   if (thumb !== null) {
@@ -110,6 +131,23 @@ export function checkViewReply(reply: unknown, id: number): MediaViewResult | nu
     || view.rgba.length !== (view.width as number) * (view.height as number) * 4) return null;
   return { ok: true, view: { width: view.width as number, height: view.height as number, rgba: view.rgba as Uint8Array } };
 }
+const inRange = (v: unknown, lo: number, hi: number) => Number.isSafeInteger(v) && (v as number) >= lo && (v as number) <= hi;
+/**
+ * MSGR-14.12-DESKTOP: a purpose 'frames' reply re-derived: the right id/protocol, no image bytes, a size within animEdge, 1..gifMaxFrames
+ * delays each within minDelayMs..maxDelayMs, a play count within 0..maxPlays, and RGBA of exactly width x height x 4 per frame,
+ * within animBudget. Anything else is null (the worker is then killed, never trusted).
+ */
+export function checkFramesReply(reply: unknown, id: number): MediaFramesResult | null {
+  if (!isObject(reply) || reply.v !== mediaProtocol || reply.id !== id || typeof reply.ok !== 'boolean') return null;
+  if (!reply.ok) return reply.reason === 'not-image' || reply.reason === 'unsupported' || reply.reason === 'malformed' ? { ok: false, reason: reply.reason } : null;
+  const f = reply.frames;
+  if ('bytes' in reply || f === undefined) return null;
+  if (f === null) return { ok: true, frames: null };
+  if (!isObject(f) || !dim(f.width, animEdge) || !dim(f.height, animEdge) || !inRange(f.plays, 0, maxPlays) || !Array.isArray(f.delays)
+    || f.delays.length < 1 || f.delays.length > gifMaxFrames || !f.delays.every((d) => inRange(d, minDelayMs, maxDelayMs)) || !(f.rgba instanceof Uint8Array)
+    || f.rgba.length !== (f.width as number) * (f.height as number) * 4 * f.delays.length || f.rgba.length > animBudget) return null;
+  return { ok: true, frames: { width: f.width as number, height: f.height as number, plays: f.plays as number, delays: [...f.delays as number[]], rgba: f.rgba } };
+}
 
 /**
  * The decoder over `spawn` (a fresh channel to a new worker process, called lazily and again after an exit). Requests are
@@ -119,7 +157,7 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
   const timeoutMs = options.timeoutMs ?? mediaTimeoutMs;
   const timer = options.timer ?? ((fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); });
   let channel: MediaChannel | null = null, next = 1, stopped = false, queue: Promise<unknown> = Promise.resolve();
-  // `check` re-derives the reply for its request's purpose (checkReply, or checkViewReply for a viewer rendition).
+  // `check` re-derives the reply for its request's purpose (checkReply, checkViewReply for a viewer rendition, checkFramesReply for GIF frames).
   let pending: { id: number; check: (reply: unknown) => unknown; resolve: (r: unknown) => void; reject: (e: Error) => void; cancel: () => void } | null = null;
   const fail = (error: Error) => { const p = pending; pending = null; if (p) { p.cancel(); p.reject(error); } };
   const open = (): MediaChannel => {
@@ -136,22 +174,26 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
     channel = c;
     return c;
   };
-  const once = (bytes: Uint8Array, view: boolean) => new Promise<unknown>((resolve, reject) => {
+  type Purpose = 'prepare' | 'view' | 'frames';
+  const checks: Record<Purpose, (reply: unknown, id: number, input: Uint8Array) => unknown> = { prepare: checkReply,
+    view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id) };
+  const once = (bytes: Uint8Array, purpose: Purpose) => new Promise<unknown>((resolve, reject) => {
     if (stopped) { reject(new Error('media decoder stopped')); return; }
     const c = open(), id = next++;
     const cancel = timer(() => { if (pending?.id === id) { fail(new Error('media worker timed out')); c.kill(); if (channel === c) channel = null; } }, timeoutMs);
-    pending = { id, check: view ? (reply) => checkViewReply(reply, id) : (reply) => checkReply(reply, id, bytes), resolve, reject, cancel };
-    try { c.post(view ? { v: mediaProtocol, id, bytes, purpose: 'view' } : { v: mediaProtocol, id, bytes }); } catch { fail(new Error('media worker unavailable')); if (channel === c) channel = null; }
+    pending = { id, check: (reply) => checks[purpose](reply, id, bytes), resolve, reject, cancel };
+    try { c.post(purpose === 'prepare' ? { v: mediaProtocol, id, bytes } : { v: mediaProtocol, id, bytes, purpose }); } catch { fail(new Error('media worker unavailable')); if (channel === c) channel = null; }
   });
-  const enqueue = (bytes: Uint8Array, view: boolean) => {
+  const enqueue = (bytes: Uint8Array, purpose: Purpose) => {
     if (!(bytes instanceof Uint8Array)) return Promise.reject(new Error('media refused'));
-    const run = queue.then(() => once(bytes, view), () => once(bytes, view));
+    const run = queue.then(() => once(bytes, purpose), () => once(bytes, purpose));
     queue = run.catch(() => undefined);
     return run;
   };
   return Object.freeze({
-    prepare: (bytes: Uint8Array) => enqueue(bytes, false) as Promise<MediaResult>,
-    view: (bytes: Uint8Array) => enqueue(bytes, true) as Promise<MediaViewResult>,
+    prepare: (bytes: Uint8Array) => enqueue(bytes, 'prepare') as Promise<MediaResult>,
+    view: (bytes: Uint8Array) => enqueue(bytes, 'view') as Promise<MediaViewResult>,
+    frames: (bytes: Uint8Array) => enqueue(bytes, 'frames') as Promise<MediaFramesResult>,
     stop() { stopped = true; fail(new Error('media decoder stopped')); channel?.kill(); channel = null; },
   });
 }

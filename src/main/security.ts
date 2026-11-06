@@ -94,6 +94,12 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * media worker from the SANITIZED image and bounded to a long edge of viewEdge (1600 px); the same window media protection,
  * unchanged, is consulted before and after the decode (`protected`, no pixels). Nothing is stored and no URL, path, id, key or
  * metadata crosses; download and decrypt failures stay the distinct `transport` / `decrypt` states.
+ * attachments.animation (MSGR-14.12-DESKTOP, attachments-boundary.ts, kept right after attachments.image): a live GIF message's
+ * inline player frames by the same opaque message ref: a state, one frame size, the frame count, the play count (0 = loop
+ * forever), the space-joined per-frame delays in ms and every frame's raw RGBA concatenated (standard base64), composited and
+ * box-filtered in the isolated media worker from the SANITIZED GIF only, bounded to a long edge of 160 px, at most 500 frames
+ * and 16 MiB of RGBA per answer. The same window media protection, unchanged, is consulted before and after the decode
+ * (`protected`, no pixels); nothing is stored and no URL, path, id, key or metadata crosses.
  * messages.openUrl (MSGR-14.15-DESKTOP) is served by links-boundary.ts: a user-activated message link, named only by the
  * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
  * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
@@ -225,6 +231,9 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', state: 'string' }) as FieldSpec }),
   'attachments.thumbnail': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
   'attachments.image': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
+  'attachments.animation': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', frames: 'number', plays: 'number', delays: 'string',
+      rgba: 'string' }) as FieldSpec }),
   'safety.status': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string', digits: 'string', qr: 'string' }) as FieldSpec }),
   'safety.verify': Object.freeze({ request: Object.freeze({ ref: 'string', digits: 'string' }) as FieldSpec, response: folderDone }),
@@ -311,6 +320,8 @@ export interface CapabilityContract {
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
   'attachments.thumbnail': { request: { messageRef: string }; response: ImagePixels };
   'attachments.image': { request: { messageRef: string }; response: ImagePixels };
+  'attachments.animation': { request: { messageRef: string }; response: { schemaVersion: number; state: string; width: number; height: number; frames: number;
+    plays: number; delays: string; rgba: string } };
   'safety.status': { request: { ref: string }; response: { schemaVersion: number; state: string; digits: string; qr: string } };
   'safety.verify': { request: { ref: string; digits: string }; response: FolderDone };
   'safety.accept': { request: { ref: string; digits: string }; response: FolderDone };

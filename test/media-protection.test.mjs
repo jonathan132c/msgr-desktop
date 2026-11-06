@@ -84,23 +84,35 @@ test('MSGR-14.11-DESKTOP: the image viewer REUSES the protection unchanged: its 
   assert.equal(createHash('sha256').update(own.toString('utf8').replace(/\r\n/g, '\n')).digest('hex'), protectionDigest,
     'media-protection.ts is unchanged since MSGR-14.20-DESKTOP (a change to it is a change to the thumbnails\' protection too: review both)');
 });
-test('isolation: the sanitizer and the decoder are imported ONLY by the media worker; no main-process module, the preload or the renderer loads them', async () => {
+test('MSGR-14.12-DESKTOP: the inline GIF player REUSES the protection unchanged: attachments.animation consults the same injected revealAllowed() before and after the decode', async () => {
+  const boundary = await read('main/attachments-boundary.ts');
+  const handler = boundary.slice(boundary.indexOf("'attachments.animation':"), boundary.indexOf('    },', boundary.indexOf("'attachments.animation':")));
+  assert.equal([...handler.matchAll(/if \(!protection\(\)\.revealAllowed\(\)\) return noFrames\('protected'\);/g)].length, 2, 'before and after the decode');
+  assert.ok(handler.indexOf('revealAllowed') < handler.indexOf('attachments().animation('), 'consulted FIRST');
+  // The player's main-process side opens and hands bytes on, but never parses or decodes an image itself.
+  const player = await read('main/attachment-animation.ts');
+  assert.doesNotMatch(player, /from '\.\/image-(?:decode|metadata|gif)\.js'|from 'node:zlib'/);
+});
+test('isolation: the sanitizers and the decoders are imported ONLY by the media worker; no main-process module, the preload or the renderer loads them', async () => {
   const files = await sources();
   const importing = (name) => files.filter((f) => new RegExp(`from '\\./${name}\\.js'`).test(f.text)).map((f) => f.path);
   assert.deepEqual(importing('image-metadata'), ['main/media-worker.ts']);
   assert.deepEqual(importing('image-decode'), ['main/media-worker.ts']);
+  // MSGR-14.12-DESKTOP: the GIF sanitizer / frame decoder too.
+  assert.deepEqual(importing('image-gif'), ['main/media-worker.ts']);
   assert.deepEqual(importing('media-worker'), [], 'the worker is forked by path, never imported');
   const main = await read('main/main.ts');
   assert.match(main, /utilityProcess\.fork\(/, 'main.ts forks it as a separate process');
   assert.match(main, /media-worker\.js/);
   // The worker gets no key, store, network or electron module.
   const worker = await read('main/media-worker.ts');
-  assert.deepEqual(worker.match(/^import [^\n]+$/gm), ["import { decodeRendition, decodeThumbnail, viewEdge } from './image-decode.js';", "import { sanitizeImage } from './image-metadata.js';",
-    "import { mediaProtocol, type MediaReply, type MediaViewReply } from './media-decoder.js';"]);
+  assert.deepEqual(worker.match(/^import [^\n]+$/gm), ["import { decodeRendition, decodeThumbnail, thumbEdge, viewEdge } from './image-decode.js';",
+    "import { animBudget, animEdge, gifFrames, gifRendition, isGif, sanitizeGif } from './image-gif.js';", "import { sanitizeImage } from './image-metadata.js';",
+    "import { mediaProtocol, type MediaFramesReply, type MediaReply, type MediaViewReply } from './media-decoder.js';"]);
   // MSGR-14.11-DESKTOP: the viewer's main-process side opens and hands bytes on, but never parses or decodes an image itself.
   const viewer = await read('main/attachment-viewer.ts');
   assert.doesNotMatch(viewer, /from '\.\/image-(?:decode|metadata)\.js'|from 'node:zlib'|inflateSync/);
-  for (const f of ['image-metadata.ts', 'image-decode.ts', 'media-decoder.ts']) {
+  for (const f of ['image-metadata.ts', 'image-decode.ts', 'image-gif.ts', 'media-decoder.ts']) {
     const text = await read(`main/${f}`), imports = text.match(/^import [^\n]+$/gm) ?? [];
     assert.ok(imports.every((line) => /from 'node:zlib'/.test(line)), `${f} imports nothing but node:zlib (${imports.join(' | ')})`);
   }

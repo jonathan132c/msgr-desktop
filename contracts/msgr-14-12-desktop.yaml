@@ -1,0 +1,34 @@
+# Blackboard contract record for MSGR-14.12-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs and test/diagnostics.test.mjs keep
+# the capability list below, the other tickets' lists and the registry in src/main/security.ts in agreement;
+# test/attachments-gif.test.mjs pins the schema. No wire format is produced or consumed: a GIF is sent and received as the
+# MSGR-14.10-DESKTOP attachment it already was (the published attachment document is unchanged: no field added, contentType
+# image/gif, width/height still null), only sanitized in the isolated media worker before it is sealed; the player decodes the
+# ciphertext already stored, locally. So there is no exposes or dependsOn entry and the MSGR-14.10-DESKTOP consumer record and
+# its receipts are unchanged.
+key: MSGR-14.12-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   attachments.animation {messageRef} -> {state ready | none | protected | transport | decrypt | failed, width, height, frames,
+#     plays, delays, rgba}: the window media protection (src/main/media-protection.ts, the ONE hidden/locked/unlinked
+#     implementation, reused unchanged) is consulted before AND after the decode; while the window is hidden/minimized, the
+#     screen locked or the computer unlinked the answer is `protected` with zeros and empty strings. Otherwise a live GIF
+#     message's stored file, opened in main-process memory and composited in the isolated media worker from the SANITIZED
+#     bytes only: every frame at one size (<= 160 px long edge), `frames` of them (<= 500), concatenated in rgba (<= 16 MiB of
+#     RGBA, standard base64), `delays` the space-joined per-frame delays in ms (>= 20), `plays` the NETSCAPE play count (0 =
+#     loop forever, 1 = once), painted with putImageData (no image URL; the CSP is unchanged); `none` for anything that is not
+#     a GIF (not opened) or that the worker refused; the attachment's distinct download failures stay `transport` / `decrypt`;
+#     `failed` when the worker failed. messageRef '' is the protection-only form; a ref that is not a live message of a listed
+#     chat refuses the whole call.
+# No aci, number, hash, conversation id, message id, path, URL, attachment id, key or image metadata is accepted or returned.
+exposedSurface:
+  capabilities:
+    - attachments.animation
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  stored: 'nothing: the player frames are derived on demand and never written (no record, no file, no cache); the GIF thumbnail is the existing MSGR-14.20-DESKTOP record (its first frame)'
+  noNetwork: 'playing a GIF makes no request; it reads only the ciphertext MSGR-14.10-DESKTOP already stored'
+  isolatedDecoding: 'src/main/media-worker.ts (an Electron utilityProcess, nothing of the main process environment, only a marker variable, image bytes only) sanitizes (src/main/image-gif.ts) and composites; the main process only tells a GIF by its signature, opens the stored ciphertext and re-checks the reply shape and bounds'
+  sendPath: 'a GIF by signature is buffered whole (<= 32 MiB), sanitized in the worker (comment, plain-text, XMP and other application extensions and bytes after the trailer dropped; NETSCAPE looping kept) and only then sealed; malformed = image-malformed, past the worker bounds = image-unsupported, both before any write or request'

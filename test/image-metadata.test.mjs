@@ -77,10 +77,12 @@ test('refused whole: a truncated JPEG and a PNG with a bad chunk CRC are malform
 
 test('the main process tells image kinds by signature only, matching the worker', () => {
   for (const [bytes, kind] of [[jpegFixture(), 'jpeg'], [pngFixture(), 'png'], [tiffImage(), 'other'], [Buffer.from('RIFF\0\0\0\0WEBPVP8 '), 'other'],
-    [Buffer.from('\0\0\0\x18ftypheic\0\0\0\0'), 'other'], [Buffer.from('GIF89a'), null], [Buffer.from('%PDF-1.7'), null]]) {
+    [Buffer.from('\0\0\0\x18ftypheic\0\0\0\0'), 'other'], [Buffer.from('%PDF-1.7'), null]]) {
     assert.equal(imageKind(bytes.subarray(0, 16)), kind);
     assert.equal(imageFormat(bytes), kind);
   }
+  // MSGR-14.12-DESKTOP: a GIF goes to the worker too, where image-gif.ts (not this JPEG/PNG sanitizer) owns it.
+  assert.deepEqual([imageKind(Buffer.from('GIF89a')), imageFormat(Buffer.from('GIF89a'))], ['gif', null]);
 });
 
 test('the main process uses a reply only when its shape fits the request: wrong id, longer bytes, wrong signature or an off-size thumbnail are refused', () => {

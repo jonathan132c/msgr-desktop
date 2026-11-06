@@ -42,8 +42,8 @@ test('the registry gains exactly messages.openUrl: opaque refs + an index in, an
   for (const field of [...Object.keys(capabilities['messages.openUrl'].request), ...Object.keys(capabilities['messages.openUrl'].response)]) {
     assert.doesNotMatch(field, /url|href|link|scheme|path|command|aci|hash|key|^id$|conversation/i, field);
   }
-  // MSGR-15.2-DESKTOP's three safety.* channels sit between attachments.image and messages.openUrl.
-  assert.match(await read('src/preload/preload.cjs'), /'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'safety\.status', 'safety\.verify', 'safety\.accept', 'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete'\]\);/);
+  // MSGR-15.2-DESKTOP's three safety.* channels sit between attachments.image (+ MSGR-14.12-DESKTOP's attachments.animation) and messages.openUrl.
+  assert.match(await read('src/preload/preload.cjs'), /'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'attachments\.animation',\n {2}'safety\.status', 'safety\.verify', 'safety\.accept', 'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete'\]\);/);
   // main.ts binds the opener port to the OS default browser, and nothing else in the main process opens a message link.
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.linksBoundary\(\(\) => search, \(\) => chats, \(url\) => shell\.openExternal\(url\), \(\) => performance\.now\(\)\)/);

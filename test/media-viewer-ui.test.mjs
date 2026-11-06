@@ -346,8 +346,8 @@ test('AC1/AC4: the markup and theme: a labelled modal dialog after the columns, 
   assert.match(html, /<div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-title" tabindex="-1" hidden>/);
   for (const [id, label] of [['viewer-prev', 'Previous image'], ['viewer-next', 'Next image'], ['viewer-close', 'Close viewer']]) assert.match(html, new RegExp(`id="${id}" class="button-icon" type="button" aria-label="${label}"`));
   assert.match(html, /<canvas id="viewer-canvas" class="viewer-canvas" role="img" aria-label="Image" hidden><\/canvas>/);
-  // MSGR-14.4-DESKTOP's quote.js loads between typing.js and this script, which stays last.
-  assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><\/head>/);
+  // MSGR-14.4-DESKTOP's quote.js loads between typing.js and this script; MSGR-14.12-DESKTOP's gif.js is the one script after it.
+  assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><\/head>/);
   assert.match(html, /<!-- MSGR-14\.11-DESKTOP: the image viewer[^>]*Named gap: the design of record has no viewer artboard/);
   const rules = css.match(/^\.(?:viewer|msg-thumb|msg-own \.msg-thumb|column-preview \.msg-thumb)[^\n]*$/gm) ?? [];
   assert.ok(rules.length >= 9, String(rules.length));

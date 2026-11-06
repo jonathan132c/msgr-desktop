@@ -42,7 +42,8 @@ export async function viewImage(messageRef: string, ports: ViewerPorts): Promise
   if (!plain) return answer('none');
   try {
     const kind = imageKind(plain.subarray(0, kindPrefix));
-    if (kind !== 'jpeg' && kind !== 'png') return answer('none');
+    // MSGR-14.12-DESKTOP: a GIF's viewer picture is its first frame (the worker's view() of the sanitized GIF).
+    if (kind !== 'jpeg' && kind !== 'png' && kind !== 'gif') return answer('none');
     let v: Awaited<ReturnType<MediaDecoder['view']>>;
     try { v = await ports.media.view(plain); } catch { return answer('failed'); }
     return v.ok && v.view ? answer('ready', v.view) : answer('none');

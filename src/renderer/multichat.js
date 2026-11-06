@@ -94,8 +94,9 @@
     const walk = (n) => {
       // MSGR-14.11-DESKTOP: an inline thumbnail (it opens the image viewer from #transcript only) is made inert the same way;
       // MSGR-14.6-DESKTOP: so is an own bubble's message-menu trigger (compose.js opens the menu from #transcript only).
+      // MSGR-14.12-DESKTOP: gif.js removes a moved GIF's Play / Pause; one still present is inert the same way.
       if (n.className === 'msg-link' || n.className === 'msg-thumb' || n.className === 'msg-actions' || n.className === 'msg-reply'
-        || n.className === 'msg-quote') {
+        || n.className === 'msg-quote' || n.className === 'msg-gif-play') {
         const usable = n.className !== 'msg-quote' || n.dataset.state === 'available';
         n.tabIndex = on || !usable ? -1 : 0;
         if (on || !usable) n.setAttribute('aria-disabled', 'true'); else n.removeAttribute('aria-disabled');

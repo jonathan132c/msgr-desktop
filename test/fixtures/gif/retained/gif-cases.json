@@ -1,0 +1,268 @@
+{
+  "schema": "msgr-gif-cases/1",
+  "ticket": "MSGR-14.12-DESKTOP",
+  "sourceDigest": "170c69c820ab1ea6c10c7212209de0f0049599a7dbe185cc8b4b86269da03154",
+  "generated": "npm run gif:evidence (plain node, the production worker code and reply checks over the controlled fixtures)",
+  "cases": [
+    {
+      "case": "animated-3-frames-with-metadata",
+      "input": {
+        "bytes": 341,
+        "sha256": "5b4080946cdb9841ab7208fe756afc10e2d6a80cebe3ad4d49b7a018d60c820d",
+        "metadata": [
+          "comment",
+          "xmp",
+          "icc",
+          "text",
+          "trailer"
+        ]
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 120,
+        "sha256": "10e1a9983313e62571aaf7401b54c6eda4a6a7cad32aeeb9e97bd87ce7480936",
+        "metadata": []
+      },
+      "thumb": {
+        "width": 4,
+        "height": 4,
+        "sha256": "e5b48045ab48f8e246d11e11217aa0f69114e665b179b8ce80fa1de85caa03a5"
+      },
+      "frames": {
+        "width": 4,
+        "height": 4,
+        "count": 3,
+        "delays": [
+          100,
+          200,
+          300
+        ],
+        "plays": 0,
+        "sha256": "ae43d6394432579872f943035b46cbc01261d7ceba6de270200eb85da3edae5e"
+      }
+    },
+    {
+      "case": "animated-loop-2",
+      "input": {
+        "bytes": 120,
+        "sha256": "fa4d293ffbd1729f0d6998309a6a3138ead204d577b14e6e6f3a570e036aa888",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 120,
+        "sha256": "fa4d293ffbd1729f0d6998309a6a3138ead204d577b14e6e6f3a570e036aa888",
+        "metadata": []
+      },
+      "thumb": {
+        "width": 4,
+        "height": 4,
+        "sha256": "e5b48045ab48f8e246d11e11217aa0f69114e665b179b8ce80fa1de85caa03a5"
+      },
+      "frames": {
+        "width": 4,
+        "height": 4,
+        "count": 3,
+        "delays": [
+          100,
+          200,
+          300
+        ],
+        "plays": 3,
+        "sha256": "ae43d6394432579872f943035b46cbc01261d7ceba6de270200eb85da3edae5e"
+      }
+    },
+    {
+      "case": "gif87a-still",
+      "input": {
+        "bytes": 43,
+        "sha256": "b408afb68cb5be56cf8adfe27764260ea1473da288ea436a6ac8abbddbffa4f3",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 43,
+        "sha256": "b408afb68cb5be56cf8adfe27764260ea1473da288ea436a6ac8abbddbffa4f3",
+        "metadata": []
+      },
+      "thumb": {
+        "width": 4,
+        "height": 2,
+        "sha256": "9f43bdd65c53377ff4cf7d7a35051e4887aba376ec81891272cff5b50f611bff"
+      },
+      "frames": {
+        "width": 4,
+        "height": 2,
+        "count": 1,
+        "delays": [
+          100
+        ],
+        "plays": 1,
+        "sha256": "9f43bdd65c53377ff4cf7d7a35051e4887aba376ec81891272cff5b50f611bff"
+      }
+    },
+    {
+      "case": "interlaced",
+      "input": {
+        "bytes": 43,
+        "sha256": "ed2a42a1a73a8e1b34355336ab55a0a8b2e662399324c1a8e84d0318178af3c9",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 43,
+        "sha256": "ed2a42a1a73a8e1b34355336ab55a0a8b2e662399324c1a8e84d0318178af3c9",
+        "metadata": []
+      },
+      "thumb": {
+        "width": 1,
+        "height": 8,
+        "sha256": "38a55b3d04c154530a287f14d116fad8f1f7197f483a239f50a86beed7f8e2d2"
+      },
+      "frames": {
+        "width": 1,
+        "height": 8,
+        "count": 1,
+        "delays": [
+          100
+        ],
+        "plays": 1,
+        "sha256": "38a55b3d04c154530a287f14d116fad8f1f7197f483a239f50a86beed7f8e2d2"
+      }
+    },
+    {
+      "case": "transparency-and-disposal",
+      "input": {
+        "bytes": 117,
+        "sha256": "9012db5375e5b212c870d8f424081db2279849b95f1eff2008b012bee40f2aab",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 117,
+        "sha256": "9012db5375e5b212c870d8f424081db2279849b95f1eff2008b012bee40f2aab",
+        "metadata": []
+      },
+      "thumb": {
+        "width": 4,
+        "height": 4,
+        "sha256": "e5b48045ab48f8e246d11e11217aa0f69114e665b179b8ce80fa1de85caa03a5"
+      },
+      "frames": {
+        "width": 4,
+        "height": 4,
+        "count": 3,
+        "delays": [
+          100,
+          100,
+          100
+        ],
+        "plays": 3,
+        "sha256": "0c8ceb659da3b6c0411dfcdb8545050bc7c26321bf32e09c8d72c4e62788d856"
+      }
+    },
+    {
+      "case": "bad-truncated",
+      "input": {
+        "bytes": 111,
+        "sha256": "27c1885a25370aa8cd4fbb0312c69e20c98e39e2bde00b5eb0eef3d473408d4a",
+        "metadata": [
+          "comment"
+        ]
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "malformed",
+      "framesReason": "malformed"
+    },
+    {
+      "case": "bad-noTrailer",
+      "input": {
+        "bytes": 119,
+        "sha256": "6cf5366cdd1ed044f586e06c55624e7c6ba0c15a73be1967c8ac0d43ae3a44d8",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "malformed",
+      "framesReason": "malformed"
+    },
+    {
+      "case": "bad-corruptLzw",
+      "input": {
+        "bytes": 68,
+        "sha256": "d0d9a1dbea04c17c17a7ee6be95a9185f796aea333d08c2f8a66981413462d52",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "malformed",
+      "framesReason": "malformed"
+    },
+    {
+      "case": "bad-outside",
+      "input": {
+        "bytes": 70,
+        "sha256": "74b2e5ddc42dd6a4927708c42fb4241ceb269694b5c10d50f7b6d15a763c1f7f",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "malformed",
+      "framesReason": "malformed"
+    },
+    {
+      "case": "bad-noColorTable",
+      "input": {
+        "bytes": 58,
+        "sha256": "b68662ca8b85e4114696989110fd71862cc3e329fc8fe4244131e60b2e83b256",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "malformed",
+      "framesReason": "malformed"
+    },
+    {
+      "case": "bad-shortPixels",
+      "input": {
+        "bytes": 69,
+        "sha256": "71b61f6d85025669392358799449419d8aec3a8b0a24c96ca89108c44b8eb9ea",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "malformed",
+      "framesReason": "malformed"
+    },
+    {
+      "case": "bad-oversized",
+      "input": {
+        "bytes": 70,
+        "sha256": "d4531ba09ca295ea9f37e06e8b2e678280b196122c135680f012ec3d4c7d176f",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "unsupported",
+      "framesReason": "unsupported"
+    },
+    {
+      "case": "bad-tooManyFrames",
+      "input": {
+        "bytes": 11568,
+        "sha256": "210f05daa83cc1faab60af026ad0870cb34cdf91f8cb727f07aba92871b2971d",
+        "metadata": []
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "unsupported",
+      "framesReason": "unsupported"
+    }
+  ]
+}

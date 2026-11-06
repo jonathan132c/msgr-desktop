@@ -13,7 +13,8 @@ const channels = Object.freeze(['safety.status', 'safety.verify', 'safety.accept
 
 test('the registry gains exactly safety.status, safety.verify and safety.accept, after attachments.image: typed, flat, no aci, key or id field', () => {
   const keys = Object.keys(capabilities), at = keys.indexOf('safety.status');
-  assert.deepEqual(keys.slice(at - 1, at + 4), ['attachments.image', ...channels, 'messages.openUrl']);
+  // MSGR-14.12-DESKTOP's attachments.animation sits between attachments.image and these.
+  assert.deepEqual(keys.slice(at - 2, at + 4), ['attachments.image', 'attachments.animation', ...channels, 'messages.openUrl']);
   assert.deepEqual(Object.fromEntries(channels.map((c) => [c, capabilities[c]])), {
     'safety.status': { request: { ref: 'string' }, response: { schemaVersion: 'number', state: 'string', digits: 'string', qr: 'string' } },
     'safety.verify': { request: { ref: 'string', digits: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } },
