@@ -21,7 +21,7 @@ const record = parseYamlSubset(await read('contracts/msgr-13-7-desktop.yaml'));
 const refused = /capability refused/;
 
 test('the registry gains exactly chats.pin and chats.delete (followed only by MSGR-14.16-DESKTOP preview.*): a row ref (+ onTop) in, a done flag out, no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-5, -3), ['chats.pin', 'chats.delete']);
+  assert.deepEqual(Object.keys(capabilities).slice(-6, -4), ['chats.pin', 'chats.delete']);
   assert.deepEqual(capabilities['chats.pin'], { request: { ref: 'string', onTop: 'boolean' }, response: { schemaVersion: 'number', done: 'boolean' } });
   assert.deepEqual(capabilities['chats.delete'], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
   assert.deepEqual(Object.keys(boundaryModule), ['chatActionsBoundary']);

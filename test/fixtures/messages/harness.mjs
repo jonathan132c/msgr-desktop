@@ -16,6 +16,7 @@ import { linkPreviewBoundary } from '../../../dist/main/link-preview-boundary.js
 import { createMessages } from '../../../dist/main/messages.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
 import { createQuoteAuthors } from '../../../dist/main/quotes.js';
+import { reactionsBoundary } from '../../../dist/main/reactions-boundary.js';
 import { createReceipts } from '../../../dist/main/receipts.js';
 import { createSafetyNumbers } from '../../../dist/main/safety-numbers.js';
 import { safetyBoundary } from '../../../dist/main/safety-boundary.js';
@@ -155,8 +156,9 @@ function compose(h, state) {
   // MSGR-14.4-DESKTOP: the quote attribution composed as main.ts composes it (this account's aci, the store, the listed chats).
   const quotes = createQuoteAuthors({ own: () => h.ctx.aci, store: () => h.store(), members: () => h.chats.members() });
   const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now),
-    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes),
-    ...messagesBoundary(() => messages, () => receipts), ...(state.typing ? typingBoundary(() => typing) : {}),
+    // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
+    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
+    ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...(state.typing ? typingBoundary(() => typing) : {}),
     ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {

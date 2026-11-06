@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { chatRef } from './chats.js';
 import type { Namespace } from './device-store.js';
+import { nextReactions, validReactions, type SlotReactions } from './reactions.js';
 
 /**
  * On-device search of the encrypted message history (MSGR-13.3-DESKTOP), main process only. Nothing here can reach the
@@ -16,6 +17,7 @@ import type { Namespace } from './device-store.js';
  *                                `quote` is the quoted message's id only (never its text), resolved against the live history
  *                                at read time, and `viewOnce` (true only) marks a view-once message, which is never quotable
  *                                and never resolves through a quote; MSGR-14.6-DESKTOP `editedAt` is the last edit's timestamp;
+ *                                MSGR-14.5-DESKTOP `reactions` (last) {<reactor aci>: [at, emoji | '']}, never indexed;
  *   - search-index-<shard>       msgr-search-index/1: the inverted index, [token, locators] pairs; a token's shard is a
  *                                hash of its first two code points, so every token sharing a prefix sits in ONE shard and a
  *                                prefix query reads one shard per term. A locator is `<at, 11-digit base36>.<n>.<s>.<slot>`.
@@ -27,7 +29,8 @@ import type { Namespace } from './device-store.js';
  * here, under <author aci>:<timestamp>), deleteMessage() (explicit delete: tombstone + postings
  * removed), editMessage() (MSGR-14.6-DESKTOP: a live message's text replaced IN PLACE, the same slot, id and ref, its old
  * text's postings dropped and the new text's added, `editedAt` recorded; a newer edit wins, an older or equal one is a no-op)
- * MSGR-13.7-DESKTOP deleteConversation() (Delete, this device only: the explicit delete for every message of one chat)
+ * MSGR-14.5-DESKTOP reactToMessage() (one reactor's reaction in the slot, last-writer-wins per reactor, reactions.ts; a
+ * tombstoned or expired message refuses and nothing is written), MSGR-13.7-DESKTOP deleteConversation() (Delete, this device only: the explicit delete for every message of one chat)
  * and pruneExpired() (disappearing-message timer: tombstones every message whose expiresAt has passed). Timer
  * expiry needs no write to take effect: a message whose expiresAt is not after now() is excluded from every query and
  * transcript at once; pruneExpired() then removes its text and postings. Write order is segments, then index, then the
@@ -77,7 +80,9 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
   /** MSGR-14.4-DESKTOP: false for a view-once message (never quotable). */
   quotable: boolean;
   /** MSGR-14.16-DESKTOP: the stored link preview card, or null. */
-  preview: StoredPreview | null }>;
+  preview: StoredPreview | null;
+  /** MSGR-14.5-DESKTOP: per reactor aci [at, emoji] ('' = removed), or null: MAIN PROCESS ONLY (search-boundary.ts summarizes). */
+  reactions: SlotReactions | null }>;
 /** `focus` is the index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
  * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed). */
 export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string }>;
@@ -104,6 +109,12 @@ export interface MessageSearch {
    * the text sorting later by UTF-8 bytes wins, as the account-state edit order does). True when the text changed.
    */
   editMessage(conversationId: string, messageId: string, text: string, editedAt: number, outgoing: boolean): Promise<boolean>;
+  /**
+   * MSGR-14.5-DESKTOP: `reactorAci`'s reaction (`emoji`, null = removed) at `at` on the live, unexpired message `messageId` of
+   * `conversationId`, last-writer-wins per reactor. `refused` (nothing written) when the message is not live here (unknown,
+   * deleted, pruned, expired) or holds maxReactors others; `unchanged` for an older or equal one.
+   */
+  reactToMessage(conversationId: string, messageId: string, reactorAci: string, emoji: string | null, at: number): Promise<'applied' | 'unchanged' | 'refused'>;
   /** Explicit delete: true when a live message was removed (its text and postings). */
   deleteMessage(conversationId: string, messageId: string): Promise<boolean>;
   /**
@@ -118,7 +129,8 @@ export interface MessageSearch {
   settled(): Promise<void>;
 }
 
-type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; editedAt?: number };
+type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; editedAt?: number;
+  reactions?: SlotReactions };
 type Tombstone = { id: string };
 type Slot = Stored | Tombstone;
 type Segment = { format: string; conversationId: string; messages: Slot[] };
@@ -135,15 +147,15 @@ const isLive = (m: Slot): m is Stored => 'text' in m;
 // MSGR-14.4-DESKTOP: a message may carry `quote` (the quoted id) and then `viewOnce` (true only), in that order, after the
 // five base keys; MSGR-14.6-DESKTOP: an edited message carries a trailing editedAt (the edit's own timestamp), after those.
 // MSGR-14.16-DESKTOP: then an optional `preview` card (before editedAt; an edit drops it, so both never meet in practice).
-// Every earlier record stays readable; every other shape stays refused.
+// MSGR-14.5-DESKTOP: then, last, an optional `reactions` map. Every earlier record stays readable; every other shape stays refused.
 const storedShapes = [[], ['quote'], ['viewOnce'], ['quote', 'viewOnce']].flatMap((tail) => [tail, [...tail, 'preview']])
-  .flatMap((tail) => [tail, [...tail, 'editedAt']]).map((tail) => ['id', 'at', 'outgoing', 'text', 'expiresAt', ...tail]);
+  .flatMap((tail) => [tail, [...tail, 'editedAt']]).flatMap((tail) => [tail, [...tail, 'reactions']]).map((tail) => ['id', 'at', 'outgoing', 'text', 'expiresAt', ...tail]);
 const bounded = (v: unknown, max: number) => v === null || (typeof v === 'string' && v.length > 0 && v.length <= max);
 export const validPreview = (v: unknown): v is StoredPreview => isObject(v) && keysAre(v, ['url', 'title', 'description']) && typeof v.url === 'string'
   && v.url.length > 0 && v.url.length <= maxPreviewUrl && bounded(v.title, maxPreviewTitle) && bounded(v.description, maxPreviewDescription);
 const validStored = (v: unknown): v is Stored => isObject(v) && storedShapes.some((shape) => keysAre(v, shape))
   && (v.quote === undefined || ident(v.quote)) && (v.viewOnce === undefined || v.viewOnce === true) && (v.editedAt === undefined || time(v.editedAt))
-  && (v.preview === undefined || validPreview(v.preview))
+  && (v.preview === undefined || validPreview(v.preview)) && (v.reactions === undefined || validReactions(v.reactions))
   && ident(v.id) && time(v.at)
   && typeof v.outgoing === 'boolean' && typeof v.text === 'string' && v.text.length <= maxTextLength && (v.expiresAt === null || time(v.expiresAt));
 const validSlot = (v: unknown): v is Slot => validStored(v) || (isObject(v) && keysAre(v, ['id']) && ident(v.id));
@@ -237,7 +249,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   let located: { store: SearchStore; generation: number; ref: string; n: number; c: Conversation } | null = null;
   let framed: { revision: number; focusRef: string | null; result: Transcript } | null = null;
   const same = (a: readonly Stored[], b: readonly Stored[]) => a.length === b.length
-    && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing && m.editedAt === o.editedAt; });
+    && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing && m.editedAt === o.editedAt
+      && JSON.stringify(m.reactions) === JSON.stringify(o.reactions); });
   const readable = () => (ports.linked() ? ports.store() : null);
   const writable = () => { const store = ports.store(); if (!store) throw new Error('device store closed'); return store; };
   /** Reads every shard a postings change touches, applies it, and returns the records to write (nothing written yet). */
@@ -321,7 +334,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         : { id: m.quote, messageRef: null, text: '' });
     }
     return Object.freeze({ messageRef: ref, id: m.id, at: m.at, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote, quotable: m.viewOnce !== true,
-      preview: m.preview ?? null });
+      preview: m.preview ?? null, reactions: m.reactions ?? null });
   };
 
   return Object.freeze({
@@ -450,12 +463,29 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         // MSGR-14.4-DESKTOP: an edit keeps the message's quote reference and view-once mark (key order: quote, viewOnce, editedAt);
         // MSGR-14.16-DESKTOP: it drops a link preview card, whose url belonged to the old text.
         segment.messages[slot] = { id: m.id, at: m.at, outgoing: m.outgoing, text, expiresAt: m.expiresAt, ...(m.quote !== undefined ? { quote: m.quote } : {}),
-          ...(m.viewOnce === true ? { viewOnce: true as const } : {}), editedAt };
+          ...(m.viewOnce === true ? { viewOnce: true as const } : {}), editedAt, ...(m.reactions ? { reactions: m.reactions } : {}) };
         // The segment lands before the index: a query re-verifies the slot's text, so a failed index write never surfaces the old text.
         await writeAll(store, new Map([[historyRecordId(n, s), segment]]), reindex(store, changes), null);
         return true;
       }
       return false;
+    }),
+    reactToMessage: (conversationId: string, id: string, reactor: string, emoji: string | null, at: number) => serial(async () => {
+      if (!ident(conversationId) || !ident(id) || !(emoji === null || typeof emoji === 'string') || !time(at)) throw new Error('reaction refused');
+      const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n];
+      for (let s = (c?.segments ?? 0) - 1; c && s >= 0; s--) {
+        const segment = readSegment(store, n, s, c.id), slot = segment.messages.findIndex((m) => m.id === id), m = segment.messages[slot];
+        if (m === undefined) continue;
+        // A tombstoned (deleted / pruned) or expired message never gains a reaction: refused, nothing written (no prune write either).
+        if (!isLive(m) || expired(m, ports.now())) return 'refused' as const;
+        const reactions = nextReactions(m.reactions, reactor, emoji ?? '', at);
+        if (typeof reactions === 'string') return reactions;
+        const { reactions: _old, ...rest } = m;
+        segment.messages[slot] = { ...rest, reactions };
+        await writeAll(store, new Map([[historyRecordId(n, s), segment]]), [], null);
+        return 'applied' as const;
+      }
+      return 'refused' as const;
     }),
     deleteMessage: (conversationId: string, id: string) => serial(async () => {
       if (!ident(conversationId) || !ident(id)) throw new Error('delete refused');

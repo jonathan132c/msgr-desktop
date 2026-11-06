@@ -38,6 +38,8 @@
 //     data-editable and a trailing button.msg-actions (aria-haspopup=menu, "Message actions") for compose.js's Edit; the
 //     bubble's own content semantics are untouched. An edit keeps the message ref, so the re-derive
 //     rewrites the kept bubble's text in place (never a second node).
+//   - MSGR-14.5-DESKTOP: a reactable row carries the React action (button.msg-react) and its reactions as chips, repainted in
+//     place (see reactAction / paintReactions); reactions.js owns the six-emoji row and the picker.
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
@@ -181,6 +183,39 @@
   };
   // A row can be quoted only with text (a text or a captioned attachment; quote.js's own rule) and never view-once.
   const replyable = (m) => m.quotable !== false && str(m.text).trim() !== '';
+  // MSGR-14.5-DESKTOP reactions: a reactable row (messages.list `reactable`: a direct chat or Note to Self) carries the hover
+  // React action (button.msg-react, data-action react; reactions.js opens the six-emoji row from it), before an own bubble's
+  // Edit trigger; its reactions (messages.list `reactions`: `<emoji>:<count>:<1|0>` entries, never who) show as chips
+  // (span.msg-reactions > span.msg-reaction, "❤️ 2", labelled as iOS's pills) after the bubble's other parts, repainted in
+  // place by message ref; data-reactions / data-own-reaction (this account's emoji, '' for none) are what reactions.js reads.
+  const reactAction = () => {
+    const b = el('button', 'msg-react'); b.type = 'button'; b.dataset.action = 'react'; b.title = 'React';
+    for (const [k, v] of [['aria-label', 'React'], ['aria-haspopup', 'true'], ['aria-expanded', 'false']]) b.setAttribute(k, v);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    for (const [k, v] of [['class', 'icon'], ['width', '18'], ['height', '18'], ['viewBox', '0 0 24 24'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
+    path.setAttribute('d', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01'); svg.append(path); b.append(svg);
+    return b;
+  };
+  /** The row's reaction chips from messages.list `reactions`; true when what shows changed. */
+  const paintReactions = (box, node, m) => {
+    const value = str(m.reactions);
+    if ((node.dataset.reactions ?? '') === value) return false;
+    const entries = value === '' ? [] : value.split(' ').map((e) => e.split(':')), mine = entries.find((p) => p[2] === '1');
+    node.dataset.reactions = value; node.dataset.ownReaction = mine ? mine[0] : '';
+    let chips = Array.from(box.children).find((c) => c.className === 'msg-reactions') ?? null;
+    if (entries.length === 0) { if (chips !== null) chips.remove(); return true; }
+    if (chips === null) {
+      chips = el('span', 'msg-reactions'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Reactions');
+      box.insertBefore(chips, Array.from(box.children).find((c) => c.tagName === 'BUTTON') ?? null);
+    }
+    chips.replaceChildren(...entries.map(([emoji, n, own]) => {
+      const count = Math.max(1, Number(n) || 1), chip = el('span', 'msg-reaction', count > 1 ? `${emoji} ${count}` : emoji);
+      chip.dataset.own = String(own === '1'); chip.setAttribute('role', 'img');
+      chip.setAttribute('aria-label', `${emoji}, ${count} ${count === 1 ? 'reaction' : 'reactions'}${own === '1' ? ', including yours' : ''}`);
+      return chip;
+    }));
+    return true;
+  };
   const bubble = (m, newest = false) => {
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
@@ -193,7 +228,9 @@
     // A view-once message (quotable false) or one without text (a caption-less attachment) gets no Reply action and is
     // marked so quote.js never picks it.
     if (replyable(m)) node.append(replyAction()); else node.dataset.quotable = 'false';
-    // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply action).
+    if (m.reactable === true) { node.append(reactAction()); node.dataset.reactable = 'true'; }
+    paintReactions(m.outgoing === true ? node : node.children[0], node, m);
+    // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply and React actions).
     if (m.outgoing === true) markEditable(node, m);
     node.dataset.messageRef = str(m.messageRef); node.dataset.quote = str(m.quoteState); node.dataset.sender = str(m.sender);
     if (m.kind === 'attachment') node.dataset.kind = 'attachment';
@@ -278,7 +315,8 @@
     const nodes = answers.map((m, i) => {
       const n = known.get(str(m.messageRef));
       if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')
-        || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)) return bubble(m, i === newest);
+        || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)
+        || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest);
       const box = n.className === 'msg-own' ? n : n.children[0];
       // A changed text is rendered again (links rebuilt), never flattened into one text run.
       if (box.children[0].textContent !== str(m.text)) { renderText(box.children[0], str(m.text)); changed = true; }
@@ -291,6 +329,7 @@
       if (q) { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }
       if (n.dataset.quote !== str(m.quoteState)) n.dataset.quote = str(m.quoteState);
       if (n.dataset.sender !== str(m.sender)) n.dataset.sender = str(m.sender);
+      if (paintReactions(box, n, m)) changed = true;
       return n;
     });
     const wanted = new Set(nodes);

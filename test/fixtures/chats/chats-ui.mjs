@@ -48,6 +48,8 @@
 // OS reduced-motion switch. MSGR_RENDERER_SRC without a gif.js runs nothing for it (the pre-fix renderer).
 // MSGR-14.16-DESKTOP: with `preview: true` the production link preview script (src/renderer/preview.js) runs after gif.js over
 // index.html's #composer-preview chip; preview.js's MutationObservers use the modeled childList / attributeFilter observers.
+// MSGR-14.5-DESKTOP: with `reactions: true` the production reaction script (src/renderer/reactions.js) runs after preview.js over
+// index.html's #reaction-bar, #reaction-picker and #reaction-live (see below).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -61,7 +63,7 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
-  reducedMotion = false, preview: withPreview = false } = {}) {
+  reducedMotion = false, preview: withPreview = false, reactions: withReactions = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -72,6 +74,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const safetySource = withSafety ? await read('safety.js').catch(() => '') : '';
   const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
   const previewSource = withPreview ? await read('preview.js').catch(() => '') : '';
+  const reactionsSource = withReactions ? await read('reactions.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -231,6 +234,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     tree(element('div'), element('span', 'composer-preview-title'), element('span', 'composer-preview-text')), element('button', 'composer-preview-remove'))] : []),
   // MSGR-14.6-DESKTOP: index.html's message menu (hidden; one Edit item) before the note.
   tree(element('div', 'message-menu'), menuItem('message-menu-edit', 'Edit')),
+  // MSGR-14.5-DESKTOP: index.html's six-emoji row (More reactions; reactions.js adds the six), the picker (Close + grid), the live region.
+  ...(withReactions ? [tree(element('div', 'reaction-bar'), element('button', 'reaction-more')),
+    tree(element('div', 'reaction-picker'), element('button', 'reaction-picker-close'), element('div', 'reaction-grid')), element('p', 'reaction-live')] : []),
   // index.html's composer (MSGR-14.1-DESKTOP): the send note (a hidden polite live region), then Add attachment (disabled),
   // the field, Send (disabled until compose.js enables it) and (MSGR-14.6-DESKTOP) the hidden edit-mode Cancel.
   element('p', 'composer-note'),
@@ -423,6 +429,17 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     chip.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
     if (previewSource !== '') vm.runInContext(previewSource, context);
   }
+  // MSGR-14.5-DESKTOP: with `reactions: true` the production reaction script (src/renderer/reactions.js) runs after preview.js, as in
+  // index.html; every #reaction-bar / #reaction-picker / #reaction-live data-* write wakes until(). MSGR_RENDERER_SRC without a
+  // reactions.js runs nothing for it (the pre-fix renderer).
+  if (withReactions) {
+    const live = byId.get('reaction-live'), picker = byId.get('reaction-picker');
+    byId.get('reaction-bar')._hidden = true; picker._hidden = true;
+    byId.get('reaction-bar').setAttribute('role', 'toolbar'); picker.setAttribute('role', 'dialog'); picker.setAttribute('aria-modal', 'true');
+    live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+    for (const node of [byId.get('reaction-bar'), picker, live]) { const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
+    if (reactionsSource !== '') vm.runInContext(reactionsSource, context);
+  }
   // MSGR-15.2-DESKTOP: with `safety: true` the production safety-number script runs last, as in index.html; every #safety
   // data-* write (state, loads) wakes until(). MSGR_RENDERER_SRC without a safety.js runs nothing for it (the pre-fix renderer).
   if (withSafety) {
@@ -450,7 +467,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
+    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

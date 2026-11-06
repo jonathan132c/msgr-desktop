@@ -26,6 +26,7 @@ import { linkPreviewBoundary } from '../dist/main/link-preview-boundary.js';
 import { createOnboarding } from '../dist/main/onboarding.js';
 import { onboardingBoundary } from '../dist/main/onboarding-boundary.js';
 import { staticLinkFlow } from '../dist/main/provisioning.js';
+import { reactionsBoundary } from '../dist/main/reactions-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
 import { createSafetyNumbers } from '../dist/main/safety-numbers.js';
@@ -81,6 +82,9 @@ const actionsHandlers = chatActionsBoundary(() => createChatActions({ store: () 
 // MSGR-14.16-DESKTOP: the link preview channels over no listed chat, previews off and a fetch / parse that must never run.
 const previewHandlers = linkPreviewBoundary(() => createLinkPreviews({ enabled: () => false, direct: () => null, fetchPage: refused, parse: refused }),
   () => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }));
+// MSGR-14.5-DESKTOP: messages.react over the same unlinked message path (nothing listed, nothing written or sent).
+const reactionsHandlers = reactionsBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
+  received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
 
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
@@ -105,7 +109,7 @@ test('the native boundary module exports only its capability handler table, hold
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers, previewHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers, reactionsHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

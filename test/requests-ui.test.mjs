@@ -90,7 +90,7 @@ test('the markup and script: the summary row is the entry button, the panel reus
   assert.match(html, /<div id="requests" class="picker requests" role="dialog" aria-labelledby="requests-title" hidden>/);
   assert.match(html, /<div id="request-rows" class="request-rows" role="list" aria-label="Message requests"><\/div><p id="requests-note" class="picker-empty" role="status" aria-live="polite" hidden><\/p>/);
   assert.match(html, /Named gap: the design of record has no requests artboard/);
-  assert.match(html, /<script src="\.\/transcript\.js" defer><\/script><script src="\.\/requests\.js" defer><\/script><script src="\.\/compose\.js" defer><\/script><script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><\/head>/);
+  assert.match(html, /<script src="\.\/transcript\.js" defer><\/script><script src="\.\/requests\.js" defer><\/script><script src="\.\/compose\.js" defer><\/script><script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><\/head>/);
   const source = await read('src/renderer/requests.js');
   assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|localStorage|style\.|console\./);
   assert.deepEqual([...new Set([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort(), ['chats.accept', 'chats.request', 'chats.requests']);

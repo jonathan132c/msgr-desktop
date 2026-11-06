@@ -1,0 +1,110 @@
+# Blackboard contract record for MSGR-14.5-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/message-reaction-contract.test.mjs pins
+# the schema and the consumed reaction document to src/main/messages-codec.ts and the retained MSGR-7.5-IOS producer bytes.
+key: MSGR-14.5-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated). A chat crosses only as
+# the chat list's opaque 32-hex row ref and a message only as the transcript's opaque 32-hex message ref; both are
+# re-derived in the main process (the chats listed now; the live encrypted history).
+#   messages.react {ref, messageRef, emoji, remove} -> {reacted, state}: this account's reaction (one emoji grapheme, at most
+#     64 UTF-8 bytes) to one live message, or its removal. An unknown or malformed ref, another chat's or a stale (deleted,
+#     disappeared) message, or an emoji that is not one emoji refuse the whole call; state queued | waiting | held (reacted
+#     true), unsupported (a group, a blocked peer) or unavailable.
+#   messages.list rows gain reactions (<emoji>:<count>:<1|0> entries, space-joined; never who reacted) and reactable.
+# No aci, number, hash, conversation id, message id, reactor or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - messages.react
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Desktop is a CONSUMER only: it exposes no new wire.
+exposes: []
+
+# This account's other devices get the reaction inside the published MSGR-7.5-IOS sentSync (msgr-linked-account-state-v1,
+# whose closed schema already carries the nested reaction), and the phone's reactions arrive the same way.
+dependsOn:
+- name: msgr-linked-account-state-v1
+  requires:
+    fields:
+    - sentSync.kind
+    - sentSync.destinationAci
+    - sentSync.timestamp
+    - sentSync.content
+    - reaction.timestamp
+    - reaction.targetTimestamp
+    - reaction.targetAuthorAci
+    - reaction.emoji
+    - reaction.remove
+    wire:
+      sentSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+      sentSync.destinationAci:
+        name: destinationAci
+        nullable: false
+        optional: false
+      sentSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      sentSync.content:
+        name: content
+        nullable: false
+        optional: false
+      reaction.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      reaction.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      reaction.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      reaction.emoji:
+        name: emoji
+        nullable: false
+        optional: false
+      reaction.remove:
+        name: remove
+        nullable: false
+        optional: false
+
+# The peer document's facts (msgr-ios docs/content-schema.md `reaction`; MSGR-5.7-IOS has no published store record, so they
+# are pinned by its vectors against src/main/messages-codec.ts reactionWire, not by the gate).
+consumesWire:
+  owner: src/main/messages-codec.ts
+  spec:
+    fields:
+    - v
+    - reaction.kind
+    - reaction.timestamp
+    - reaction.targetTimestamp
+    - reaction.targetAuthorAci
+    - reaction.emoji
+    - reaction.remove
+    vectorPaddedLength: 320
+
+# Transcribed, not proposed: the peer wire is msgr-ios docs/content-schema.md `reaction` (MSGR-5.7-IOS; its vectors "Reaction"
+# and "Reaction removed"), the same nested document the published MSGR-7.5-IOS sentSync carries to this account's other
+# devices. No field is added.
+consumes:
+  reaction: 'v1 {v, kind, timestamp, targetTimestamp, targetAuthorAci, emoji, remove}, written canonical and padded to 160 as a text is (remove always written; the vector "Reaction" is 172 bytes, padded 320); read strictly (a non-integer timestamp / targetTimestamp, a non-uuid targetAuthorAci, an empty, mistyped or over-64-byte emoji or a non-boolean remove refused as malformed; an absent remove reads false); sealed 1:1 over the MSGR-14.1-DESKTOP peer sessions into ONE message- outbox entry to every device of the direct peer (409/410 corrected, retained offline)'
+  sentSync: 'msgr-linked-account-state-v1 sentSync {destinationAci, timestamp, content: the reaction document} through account-sync.ts emit (applied locally first, retained offline); applied from the phone by the reaction reducer as last-writer-wins per reaction:<targetAuthorAci>:<targetTimestamp>, and written to that message as this account''s entry'
+  emoji: 'content-schema.md "Reaction emoji validation": exactly one emoji grapheme, at most 64 UTF-8 bytes (presentation, skin tones, ZWJ sequences, flags, keycaps); anything else refused locally and dropped when received'
+  ordering: 'one reaction per reactor per message, last-writer-wins: the newer reaction timestamp, equal ones by the emoji''s UTF-8 bytes (removed = empty, kept as a dated entry so an older reaction never re-adds it)'
+  authorship: 'a peer reaction is the ENVELOPE sender''s (never a payload-named reactor), after authorize-before-decrypt, only to a live message of its own direct chat authored by it or this account; a sentSync reaction is this account''s'
+
+localState:
+  stored: 'the reactions live in the message''s own msgr-message-history/1 slot (sealed, never indexed) as {<reactor aci>: [at, emoji]}; they go with its tombstone; a deleted, pruned or expired message refuses every write; the account-state reaction:<msg> key keeps this account''s ordering and goes with deleteSync'
+  noLog: 'nothing in reactions.ts, reactions-boundary.ts, messages.ts, search.ts, search.js or reactions.js logs'
+
+prerequisites:
+  groupReaction: 'named gap: the content schema (Group messages) makes anything but a text in a group envelope Unsupported, so a group message is not reacted to (unsupported) and a received group-envelope reaction is counted unsupported'
+  artboard: 'named gap: no reaction artboard in Desktop.dc.html; the six-emoji row reuses the folder menu''s surface panel, the picker the New message picker panel, the chips the pill vocabulary; the emoji lists are the phone''s (msgr-ios ConversationPresenter quickReactions / moreReactions)'
+  phoneConvergence: 'the peer and sentSync wire is transcribed from msgr-ios and the retained MSGR-7.5-IOS producer bytes; a live phone applying this computer''s reaction (and the reverse) is a deferred attended two-device observation, not established here'

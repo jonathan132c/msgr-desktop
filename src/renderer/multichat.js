@@ -30,7 +30,8 @@
 // kept returns at that column's last position (and newest-window flag), and moving a column within #columns re-applies its
 // position (a moved scroll container is reset by the platform). transcript.js then measures the handed-back position.
 // MSGR-14.15-DESKTOP: message links moved into a preview are inert there (tabIndex -1, aria-disabled) and live again on hand-back;
-// MSGR-14.11-DESKTOP: so are the inline thumbnails that open the image viewer; MSGR-14.6-DESKTOP: and own bubbles' menu triggers.
+// MSGR-14.11-DESKTOP: so are the inline thumbnails that open the image viewer; MSGR-14.6-DESKTOP: and own bubbles' menu triggers;
+// MSGR-14.5-DESKTOP: and every row's React action.
 // Signals: #columns data-state once restore settled (restored | default | unavailable), data-saved once per answered save.
 (() => {
   const by = (id) => document.getElementById(id);
@@ -96,8 +97,9 @@
       // MSGR-14.6-DESKTOP: so is an own bubble's message-menu trigger (compose.js opens the menu from #transcript only).
       // MSGR-14.12-DESKTOP: gif.js removes a moved GIF's Play / Pause; one still present is inert the same way.
       // MSGR-14.16-DESKTOP: a stored link-preview card (preview.js opens it from #transcript only) is inert the same way.
+      // MSGR-14.5-DESKTOP: so is a row's React action (reactions.js opens the six-emoji row from #transcript only).
       if (n.className === 'msg-link' || n.className === 'msg-thumb' || n.className === 'msg-actions' || n.className === 'msg-reply'
-        || n.className === 'msg-quote' || n.className === 'msg-gif-play' || n.className === 'msg-preview') {
+        || n.className === 'msg-quote' || n.className === 'msg-gif-play' || n.className === 'msg-preview' || n.className === 'msg-react') {
         const usable = n.className !== 'msg-quote' || n.dataset.state === 'available';
         n.tabIndex = on || !usable ? -1 : 0;
         if (on || !usable) n.setAttribute('aria-disabled', 'true'); else n.removeAttribute('aria-disabled');

@@ -49,7 +49,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-13.7-DESKTOP: the chat row menu's Pin / Unpin and Delete (this device only), newest last.
       'chats.pin', 'chats.delete',
       // MSGR-14.16-DESKTOP: the composer's Generate preview / Remove and a stored card's text, newest last.
-      'preview.generate', 'preview.cancel', 'preview.card']);
+      'preview.generate', 'preview.cancel', 'preview.card',
+      // MSGR-14.5-DESKTOP: a reaction to one live message by opaque refs, newest last.
+      'messages.react']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

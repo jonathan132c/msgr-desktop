@@ -150,6 +150,13 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * out, for the existing messages.openUrl). The page is fetched by the main process only (link-preview-ports.ts: https, every
  * hop's resolved address validated first) and read as text in the isolated media worker; no URL, host, page byte, image or
  * key crosses IPC, and the renderer keeps connect-src 'none'.
+ * messages.react (MSGR-14.5-DESKTOP, reactions-boundary.ts, newest last): this account's reaction to one LIVE message, named only
+ * by the chat list's opaque row ref and the transcript's opaque message ref (+ the emoji, one emoji grapheme, and whether it is a
+ * removal); the main process re-derives both from the chats listed now and the encrypted history and refuses the whole call on
+ * any doubt (a pending request is never a listed row; a deleted or disappeared message is gone). It applies locally first,
+ * then leaves only as libsignal ciphertext (the content-schema `reaction` to the peer, the published sentSync reaction to this
+ * account's other devices). A flag and a state out. messages.list rows also carry `reactions` (emoji, count and whether this
+ * account reacted, per emoji; never who) and `reactable`. No aci, conversation id, message id or key crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -199,7 +206,7 @@ export const capabilities = Object.freeze({
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean',
       state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean',
-      quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string', sender: 'string', quotable: 'boolean' }) as FieldSpec }),
+      quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string', sender: 'string', quotable: 'boolean', reactions: 'string', reactable: 'boolean' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
   'chats.setLayout': Object.freeze({ request: Object.freeze({ multi: 'boolean', activeIndex: 'number', refs: 'string' }) as FieldSpec,
@@ -268,6 +275,8 @@ export const capabilities = Object.freeze({
   'preview.cancel': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
   'preview.card': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string', title: 'string', description: 'string', index: 'number' }) as FieldSpec }),
+  'messages.react': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string', emoji: 'string', remove: 'boolean' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', reacted: 'boolean', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -305,7 +314,7 @@ export interface CapabilityContract {
     revision: string } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
     outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string; editable: boolean; edited: boolean;
-    quoteState: string; quoteSender: string; quoteText: string; quoteRef: string; sender: string; quotable: boolean } };
+    quoteState: string; quoteSender: string; quoteText: string; quoteRef: string; sender: string; quotable: boolean; reactions: string; reactable: boolean } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
   'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
   'chats.folders': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; tabs: number; revision: number } };
@@ -352,6 +361,7 @@ export interface CapabilityContract {
   'preview.cancel': { request: { ref: string }; response: FolderDone };
   'preview.card': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; state: string; title: string; description: string;
     index: number } };
+  'messages.react': { request: { ref: string; messageRef: string; emoji: string; remove: boolean }; response: { schemaVersion: number; reacted: boolean; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

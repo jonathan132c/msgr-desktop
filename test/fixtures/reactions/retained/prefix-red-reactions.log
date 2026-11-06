@@ -1,0 +1,116 @@
+# MSGR-14.5-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 93a8e35b6547e5f9b161068063c5118b8b54d2e1 (git archive), overlaid with ONLY these test files: test/reactions.test.mjs, test/reactions-capability.test.mjs, test/reactions-ui.test.mjs, test/message-reaction-contract.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/contracts/reaction-receipts.json; built with the base sources.
+# Command: node --test test/reactions.test.mjs test/reactions-capability.test.mjs test/reactions-ui.test.mjs test/message-reaction-contract.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/reactions/prefix-red.mjs.
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/reactions.js' imported from <base>/test/message-reaction-contract.test.mjs
+Did you mean to import "../../dist/main/reactions.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/reactions.js'
+}
+
+Node.js v26.13.0
+✖ test/message-reaction-contract.test.mjs (71.54075ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/reactions-boundary.js' imported from <base>/test/reactions-capability.test.mjs
+Did you mean to import "../../dist/main/reactions-boundary.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/reactions-boundary.js'
+}
+
+Node.js v26.13.0
+✖ test/reactions-capability.test.mjs (64.713625ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/reactions-boundary.js' imported from <base>/test/fixtures/messages/harness.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/reactions-boundary.js'
+}
+
+Node.js v26.13.0
+✖ test/reactions-ui.test.mjs (71.931125ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/reactions-boundary.js' imported from <base>/test/fixtures/messages/harness.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/reactions-boundary.js'
+}
+
+Node.js v26.13.0
+✖ test/reactions.test.mjs (71.939666ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 79.084375
+
+✖ failing tests:
+
+test at test/message-reaction-contract.test.mjs:1:1
+✖ test/message-reaction-contract.test.mjs (71.54075ms)
+  'test failed'
+
+test at test/reactions-capability.test.mjs:1:1
+✖ test/reactions-capability.test.mjs (64.713625ms)
+  'test failed'
+
+test at test/reactions-ui.test.mjs:1:1
+✖ test/reactions-ui.test.mjs (71.931125ms)
+  'test failed'
+
+test at test/reactions.test.mjs:1:1
+✖ test/reactions.test.mjs (71.939666ms)
+  'test failed'
