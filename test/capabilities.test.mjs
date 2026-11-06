@@ -47,7 +47,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-12.13-DESKTOP: onboarding for a linked account without a username, newest last.
       'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete',
       // MSGR-13.7-DESKTOP: the chat row menu's Pin / Unpin and Delete (this device only), newest last.
-      'chats.pin', 'chats.delete']);
+      'chats.pin', 'chats.delete',
+      // MSGR-14.16-DESKTOP: the composer's Generate preview / Remove and a stored card's text, newest last.
+      'preview.generate', 'preview.cancel', 'preview.card']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

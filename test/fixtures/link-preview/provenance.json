@@ -1,0 +1,11 @@
+{
+  "ticket": "MSGR-14.16-DESKTOP",
+  "note": "The shared linkPreview fixture retained VERBATIM from the merged MSGR-5.13-IOS producer (copied byte for byte, never edited); test/link-preview.test.mjs recomputes the sha256 so an edited copy goes red, and decodes / re-encodes every vector through the production codec.",
+  "fixture": {
+    "producer": "MSGR-5.13-IOS",
+    "source": "msgr-ios Tests/Fixtures/link-preview.json (pinned there by LinkPreviewContentTests; docs/content-schema.md \"Link previews\")",
+    "sourceCommit": "2805fe382b9c438ef881f4f442972c93e41e831a",
+    "file": "test/fixtures/link-preview/link-preview.json",
+    "sha256": "a81971b7eb290f59c9ed6f34a3717596ee2e42d22cdd16fe4002ac41f2499863"
+  }
+}

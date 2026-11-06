@@ -428,6 +428,30 @@ button:disabled { cursor: default; }
 .quote-menu { position: fixed; z-index: 3; margin: 0; }
 .column-preview .msg-reply { display: none; }
 .column-preview .msg-quote { cursor: inherit; }
+/* MSGR-14.16-DESKTOP link previews (Desktop.dc.html has no link-preview artboard: named gap; every value an existing token or
+   --ws- name). The composer's chip is the quote chip's 44 px surface row (.composer-quote) holding a quiet 44 px Generate
+   preview button (the composer Cancel's outline, at the meta size) or the made card's title (600) over its muted one-line
+   description, with the same 44 px Remove. A message's card is the quoted block's vocabulary (.msg-quote: the accent edge on
+   the surface fill inside an incoming bubble, the on-accent edge inside an own one, the meta size, the pinned banner's 14 px
+   radius) placed above the text, after a quote; its description is clamped to three lines like a quote's text. */
+.composer-preview { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;
+  padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
+.composer-preview-generate { flex-shrink: 0; min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
+  border-radius: var(--ws-control-radius); background: none; color: var(--color-text); font: inherit; font-size: var(--ws-meta-size); font-weight: 600; cursor: pointer; }
+.composer-preview-generate:focus-visible, .composer-preview-remove:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.composer-preview-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ws-gap-xs); padding: var(--space-2) 0; font-size: var(--ws-meta-size); }
+.composer-preview-title { font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer-preview-text { color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer-preview-remove { background: none; }
+.msg-preview { order: -1; display: flex; flex-direction: column; gap: var(--ws-gap-xs); padding: var(--space-2) var(--space-3);
+  border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface);
+  font-size: var(--ws-meta-size); color: var(--color-text); cursor: pointer; }
+.msg-own .msg-preview { border-left-color: var(--color-on-accent); background: none; color: inherit; }
+.msg-preview-title { font-weight: 600; overflow-wrap: anywhere; }
+.msg-preview-text { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.msg-preview:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.msg-own .msg-preview:focus-visible { outline-color: var(--color-on-accent); }
+.column-preview .msg-preview { cursor: inherit; }
 /* MSGR-14.11-DESKTOP: the image viewer (viewer.js), a window-filling modal over the workspace. No reference artboard (named
    gap): it takes the window's own background (opaque, so nothing behind it shows through), the conversation header's row
    (gap, padding and line), the picker's uppercase title, the transcript's muted meta line and the 44 px icon buttons with the

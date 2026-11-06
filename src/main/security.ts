@@ -143,6 +143,13 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * ref; the local history, index, attachment records, draft and activity purged behind a local tombstone, and NOTHING sent
  * anywhere). Both re-derive the ref against the rows listed now and refuse the whole call on a malformed one; each returns a
  * done flag only. Mark as read reuses messages.read and Open in new window the chats.layout pair: no channel for either.
+ * preview.generate, preview.cancel and preview.card (MSGR-14.16-DESKTOP, link-preview-boundary.ts, newest last): the composer's
+ * explicit Generate preview for the draft of a listed chat (the row ref + the draft text the renderer already owns in; a state
+ * and the card's plain-text title / description out), its Remove (the row ref; a done flag), and a STORED card of one live
+ * message (the transcript's opaque chat / message refs in; a state, plain text and the card link's index in that message
+ * out, for the existing messages.openUrl). The page is fetched by the main process only (link-preview-ports.ts: https, every
+ * hop's resolved address validated first) and read as text in the isolated media worker; no URL, host, page byte, image or
+ * key crosses IPC, and the renderer keeps connect-src 'none'.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -256,6 +263,11 @@ export const capabilities = Object.freeze({
   'onboarding.complete': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: folderDone }),
   'chats.pin': Object.freeze({ request: Object.freeze({ ref: 'string', onTop: 'boolean' }) as FieldSpec, response: folderDone }),
   'chats.delete': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
+  'preview.generate': Object.freeze({ request: Object.freeze({ ref: 'string', text: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', title: 'string', description: 'string' }) as FieldSpec }),
+  'preview.cancel': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
+  'preview.card': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', title: 'string', description: 'string', index: 'number' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -336,6 +348,10 @@ export interface CapabilityContract {
   'onboarding.complete': { request: Record<string, never>; response: FolderDone };
   'chats.pin': { request: { ref: string; onTop: boolean }; response: FolderDone };
   'chats.delete': { request: { ref: string }; response: FolderDone };
+  'preview.generate': { request: { ref: string; text: string }; response: { schemaVersion: number; state: string; title: string; description: string } };
+  'preview.cancel': { request: { ref: string }; response: FolderDone };
+  'preview.card': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; state: string; title: string; description: string;
+    index: number } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

@@ -22,6 +22,10 @@
  * every frame composited and box-filtered to a long edge of at most animEdge, all together within animBudget bytes of RGBA,
  * at most gifMaxFrames, each with its delay, plus the play count ({frames}, null when not a GIF; NO bytes);
  * checkFramesReply() re-derives that reply against these bounds (frames() rejects otherwise).
+ * MSGR-14.16-DESKTOP: a request with purpose 'preview' hands the worker a fetched web page (link-preview-ports.ts) to read as
+ * text (link-preview-html.ts); preview() answers only {title, description} (each a string of at most maxPreviewField code units,
+ * or null) and checkPreviewReply() re-derives that (no bytes, nothing else). A crash, hang or off-shape reply rejects like
+ * every request: the main process never parses the page itself.
  */
 export const mediaProtocol = 'msgr-media-decode/1';
 /** The thumbnail long edge (mirrors image-decode.ts thumbEdge, which the worker owns; a test pins the two equal). */
@@ -33,7 +37,10 @@ export const animEdge = 160, animBudget = 16 * 1_048_576, gifMaxFrames = 500, mi
 /** One request's bound: a decode that takes longer is killed. */
 export const mediaTimeoutMs = 15_000;
 export type MediaFormat = 'jpeg' | 'png' | 'gif';
-export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' }>;
+export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' | 'preview' }>;
+/** MSGR-14.16-DESKTOP: a preview field's bound in a worker reply (mirrors link-preview-html.ts maxPreviewField, pinned equal by a test). */
+export const maxPreviewField = 1000;
+export type MediaPreview = Readonly<{ title: string | null; description: string | null }>;
 export type MediaThumb = Readonly<{ width: number; height: number; rgba: Uint8Array }>;
 /** MSGR-14.12-DESKTOP: every frame at one size, concatenated (width x height x 4 bytes each), its delays (ms) and play count (0 = forever). */
 export type MediaFrames = Readonly<{ width: number; height: number; plays: number; delays: readonly number[]; rgba: Uint8Array }>;
@@ -44,6 +51,8 @@ export type MediaReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: tru
 export type MediaViewReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; view: MediaThumb | null }> | Refusal;
 /** The worker's answer to a purpose 'frames' request (MSGR-14.12-DESKTOP): the player's frames only, never the image bytes. */
 export type MediaFramesReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; frames: MediaFrames | null }> | Refusal;
+/** The worker's answer to a purpose 'preview' request (MSGR-14.16-DESKTOP): the page's title / description only, never its bytes. */
+export type MediaPreviewReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; preview: MediaPreview }> | Refusal;
 export type MediaResult = Readonly<{ ok: true; format: MediaFormat; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
   | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
 export type MediaViewResult = Readonly<{ ok: true; view: MediaThumb | null }> | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
@@ -78,6 +87,8 @@ export interface MediaDecoder {
   view(bytes: Uint8Array): Promise<MediaViewResult>;
   /** MSGR-14.12-DESKTOP: the inline player's frames of the SANITIZED GIF (bounded by animEdge / animBudget / gifMaxFrames), or why the worker refused it; rejects like prepare(). */
   frames(bytes: Uint8Array): Promise<MediaFramesResult>;
+  /** MSGR-14.16-DESKTOP: the title / description of a fetched page, read as text in the worker; rejects on any failure (a refusal too). */
+  preview(page: Uint8Array): Promise<MediaPreview>;
   stop(): void;
 }
 
@@ -149,6 +160,15 @@ export function checkFramesReply(reply: unknown, id: number): MediaFramesResult 
   return { ok: true, frames: { width: f.width as number, height: f.height as number, plays: f.plays as number, delays: [...f.delays as number[]], rgba: f.rgba } };
 }
 
+const previewField = (v: unknown) => v === null || (typeof v === 'string' && v.length <= maxPreviewField);
+/** MSGR-14.16-DESKTOP: a purpose 'preview' reply re-derived: the right id/protocol, ok, no bytes, exactly {title, description} each a bounded string or null. */
+export function checkPreviewReply(reply: unknown, id: number): MediaPreview | null {
+  if (!isObject(reply) || reply.v !== mediaProtocol || reply.id !== id || reply.ok !== true || 'bytes' in reply) return null;
+  const p = reply.preview;
+  if (!isObject(p) || Object.keys(p).sort().join() !== 'description,title' || !previewField(p.title) || !previewField(p.description)) return null;
+  return Object.freeze({ title: p.title as string | null, description: p.description as string | null });
+}
+
 /**
  * The decoder over `spawn` (a fresh channel to a new worker process, called lazily and again after an exit). Requests are
  * answered in order, one at a time, each bounded by timeoutMs on `timer` (default: an unref'd setTimeout).
@@ -174,9 +194,9 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
     channel = c;
     return c;
   };
-  type Purpose = 'prepare' | 'view' | 'frames';
+  type Purpose = 'prepare' | 'view' | 'frames' | 'preview';
   const checks: Record<Purpose, (reply: unknown, id: number, input: Uint8Array) => unknown> = { prepare: checkReply,
-    view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id) };
+    view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id), preview: (reply, id) => checkPreviewReply(reply, id) };
   const once = (bytes: Uint8Array, purpose: Purpose) => new Promise<unknown>((resolve, reject) => {
     if (stopped) { reject(new Error('media decoder stopped')); return; }
     const c = open(), id = next++;
@@ -194,6 +214,7 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
     prepare: (bytes: Uint8Array) => enqueue(bytes, 'prepare') as Promise<MediaResult>,
     view: (bytes: Uint8Array) => enqueue(bytes, 'view') as Promise<MediaViewResult>,
     frames: (bytes: Uint8Array) => enqueue(bytes, 'frames') as Promise<MediaFramesResult>,
+    preview: (page: Uint8Array) => enqueue(page, 'preview') as Promise<MediaPreview>,
     stop() { stopped = true; fail(new Error('media decoder stopped')); channel?.kill(); channel = null; },
   });
 }

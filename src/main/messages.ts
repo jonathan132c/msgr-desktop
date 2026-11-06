@@ -6,15 +6,18 @@ import { acceptedPeers, draftKey, messageKey, readAccountState, type DraftPort }
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, encodeText, encodeTyping, maxReceiptTimestamps, maxSendLength, type ReceiptType,
-  type TypingAction } from './messages-codec.js';
+import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, encodeText, encodeTyping, linkPreviewValue, maxReceiptTimestamps, maxSendLength,
+  type ReceiptType, type TypingAction } from './messages-codec.js';
+import { receivedCard, storedCard, type LinkPreviews } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { activeIn, windowed, type Applied } from './messages-group.js';
+import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, readMessagesProgress, sameItem, type Outbound,
+  type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
 import { quoteOf } from './quotes.js';
 import type { Receipts } from './receipts.js';
 import type { SafetyGate } from './safety-numbers.js';
-import { messageRef, type MessageSearch } from './search.js';
+import { messageRef, type MessageSearch, type StoredPreview } from './search.js';
 import type { WireBundle } from './sync-codec.js';
 import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.js';
 
@@ -83,12 +86,15 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     live, under 24 h on the injected clock; else refused whole or `expired`), replaces its text in place (search.ts
  *     editMessage), seals the content-schema `edit` document through the same 1:1 outbox path as a text (Note to Self: none),
  *     then emits the published sentSync edit; a received 1:1 edit applies only to the envelope sender's own message.
+ *   - link previews (MSGR-14.16-DESKTOP; the policy is link-preview.ts's): every send consumes the chat's staged card (`previews`
+ *     take: only while its url is still the text's first https link; a group text never carries one) into the sealed text and
+ *     the sentSync content; a received card is recorded (sanitized, search.ts `preview`) only when its url is one of the body's links.
  * All session use runs on the initial sync's serial queue (`exclusive`), never nested in an emit. Nothing logs.
  */
-export const messagesRecordId = 'messages', messagesFormat = 'msgr-messages/1';
+export { maxGroups, maxPeers, maxRetained, maxRoster, messagesFormat, messagesRecordId, readMessagesProgress } from './messages-progress.js';
 /** Every message outbox entry id starts with this; answered() acts only on such entries. */
 export const messageIdPrefix = 'message-';
-export const maxImmediateResends = 4, rememberedSends = 64, maxRetained = 256, rememberedEnvelopes = 256, maxPeers = 5000;
+export const maxImmediateResends = 4, rememberedSends = 64, rememberedEnvelopes = 256;
 export const messageRefusals = Object.freeze(['foreign-sender', 'unknown-sender', 'blocked', 'identity', 'decrypt', 'malformed', 'unsupported',
   'session-failed', 'foreign-identity', 'network', 'unavailable'] as const);
 export type MessageRefusal = (typeof messageRefusals)[number];
@@ -97,12 +103,6 @@ export type SendState = 'queued' | 'waiting' | 'held' | 'unsupported' | 'unavail
 export type SendResult = Readonly<{ state: SendState; messageRef: string }>;
 /** MSGR-14.6-DESKTOP: `expired` = an own message at/after its 24 h edit window (nothing written or sent). */
 export type EditResult = Readonly<{ state: SendState | 'expired' }>;
-type Retained = { peerAci: string; timestamp: number; doc: string };
-type RetainedGroup = { groupId: string; timestamp: number; doc: string };
-type Outbound = Retained | RetainedGroup;
-type Progress = { format: typeof messagesFormat; devices: Record<string, number[]>; refresh: Record<string, number[]>; sends: number;
-  outbound: Outbound[]; processed: string[]; cursor: string | null; absent: Record<string, string[]>; distributed: Record<string, string[]> };
-export const maxGroups = 1000, maxRoster = 1000;
 /** At most this many GET /v1/keys bundle fetches of one group send are in flight (a failure wastes at most one window). */
 export const bundleConcurrency = 8;
 /** A retained text that last failed offline is not re-tried by a 200-triggered drain for this long (doubling to the cap); a reconnect retries it once. */
@@ -133,6 +133,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   receipts?(): Pick<Receipts, 'applyPeer'> | null;
   /** MSGR-15.2-DESKTOP safety-numbers.ts: holds every 1:1 seal to a changed, previously verified peer; records the change it sees. */
   safety?(): SafetyGate | null;
+  /** MSGR-14.16-DESKTOP link-preview.ts: take() consumes the chat's staged card, only while its url is still the text's first https link. */
+  previews?(): Pick<LinkPreviews, 'take'> | null;
 }
 /**
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).
@@ -180,29 +182,7 @@ export interface Messages {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** A peer envelope this module decrypts: prekey / ciphertext, or (MSGR-14.23-DESKTOP) `typing`, whose bytes are either form. */
 const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing';
-const device = (d: unknown): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= maxDeviceId;
-const deviceList = (v: unknown): v is number[] => Array.isArray(v) && v.length <= maxBatchMessages && v.every(device);
-const perPeer = (v: unknown): v is Record<string, number[]> => isObject(v) && Object.keys(v).length <= maxPeers && Object.values(v).every(deviceList);
-const retained = (v: unknown): v is Outbound => isObject(v) && Number.isSafeInteger(v.timestamp) && typeof v.doc === 'string'
-  && ((Object.keys(v).join() === 'peerAci,timestamp,doc' && typeof v.peerAci === 'string')
-    || (Object.keys(v).join() === 'groupId,timestamp,doc' && typeof v.groupId === 'string'));
-const isGroupItem = (o: Outbound): o is RetainedGroup => 'groupId' in o;
-const sameItem = (a: Outbound, b: Outbound) => a.timestamp === b.timestamp
-  && (isGroupItem(a) ? isGroupItem(b) && a.groupId === b.groupId : !isGroupItem(b) && a.peerAci === b.peerAci);
-const perGroup = (v: unknown): v is Record<string, string[]> => isObject(v) && Object.keys(v).length <= maxGroups
-  && Object.values(v).every((l) => Array.isArray(l) && l.length <= maxRoster * 8 && l.every((s) => typeof s === 'string'));
 const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
-const empty = (): Progress => ({ format: messagesFormat, devices: {}, refresh: {}, sends: 0, outbound: [], processed: [], cursor: null, absent: {}, distributed: {} });
-/** missing -> empty; off-schema -> throws (fail closed, never overwritten). */
-export function readMessagesProgress(store: Pick<Ready['store'], 'get'>): Progress {
-  const v = store.get(syncNamespace, messagesRecordId);
-  if (v === undefined) return empty();
-  if (!isObject(v) || Object.keys(v).join() !== 'format,devices,refresh,sends,outbound,processed,cursor,absent,distributed' || v.format !== messagesFormat
-    || !perPeer(v.devices) || !perPeer(v.refresh) || !Number.isSafeInteger(v.sends) || !Array.isArray(v.outbound) || v.outbound.length > maxRetained
-    || !v.outbound.every(retained) || !Array.isArray(v.processed) || !v.processed.every((g) => typeof g === 'string')
-    || !(v.cursor === null || typeof v.cursor === 'string') || !perGroup(v.absent) || !perGroup(v.distributed)) throw new Error('message state unreadable');
-  return structuredClone(v) as unknown as Progress;
-}
 
 export function createMessages(ports: MessagePorts): Messages {
   let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null;
@@ -536,11 +516,12 @@ export function createMessages(ports: MessagePorts): Messages {
     const trusted = direct ? direct.requestState === 'accepted' || acceptedPeers(r.store).has(aci) : local !== null;
     return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0, trusted };
   }
-  async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number, quote: string | null = null, viewOnce = false) {
+  async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number, quote: string | null = null, viewOnce = false,
+    preview: StoredPreview | null = null) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
     const fresh = await history.recordMessageHistory([{ conversationId, id: messageKey(author, timestamp), at: timestamp, outgoing: false,
-      text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null, quote, ...(viewOnce ? { viewOnce: true } : {}) }]);
+      text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null, quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}) }]);
     if (fresh === 0) return;
     const before = chats.activity(conversationId);
     await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false });
@@ -592,8 +573,10 @@ export function createMessages(ports: MessagePorts): Messages {
       if (e.type === 'typing' && doc?.kind !== 'typing') refusal = doc === null ? 'malformed' : 'unsupported';
       else try {
         if (doc?.kind === 'text' && verdict.conversation !== null) {
-          // MSGR-14.4-DESKTOP: a quote is kept as the quoted id only; its repeated text is never stored.
-          await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null);
+          // MSGR-14.4-DESKTOP: a quote is kept as the quoted id only; its repeated text is never stored. MSGR-14.16-DESKTOP: a card
+          // only when its url is one of the body's links (sanitized, its image pointer never fetched: nothing contacts the linked site).
+          await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null,
+            false, doc.linkPreview ? receivedCard(doc.body, doc.linkPreview) : null);
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
           // Typing, like a receipt, only outside a group envelope: content-schema.md makes a group non-`text` doc Unsupported.
@@ -670,10 +653,12 @@ export function createMessages(ports: MessagePorts): Messages {
       }
       // MSGR-14.4-DESKTOP: the quote re-derived from this chat's live history (throws: refused whole, before anything is written).
       const quote = quoteRef === '' ? null : quoteOf(history.quotable(m.row.ref, quoteRef));
+      // MSGR-14.16-DESKTOP: the chat's staged card is consumed by every send; a group text carries none (the published rule).
+      const taken = ports.previews?.()?.take(m.row.ref, text) ?? null, card = m.row.kind === 'direct' ? taken : null;
       const own = r.ctx.aci, timestamp = stamp(), timer = m.timerSeconds;
-      const doc = encodeText(timestamp, text, timer, quote), id = messageKey(own, timestamp);
+      const doc = encodeText(timestamp, text, timer, quote, card), id = messageKey(own, timestamp);
       await history.recordMessageHistory([{ conversationId: m.id, id, at: timestamp, outgoing: true, text, expiresAt: timer > 0 ? timestamp + timer * 1000 : null,
-        quote: quote ? messageKey(quote.authorAci, quote.timestamp) : null }]);
+        quote: quote ? messageKey(quote.authorAci, quote.timestamp) : null, ...(card ? { preview: storedCard(card) } : {}) }]);
       await chats.recordConversationActivity(m.id, { at: timestamp, unreadCount: 0, mentioned: false });
       const mailbox = ports.mailbox();
       if (mailbox?.drafts().some((d) => d.conversationId === m.id)) { await mailbox.saveDraft(m.id, '', timestamp); queueDraft(m, own, ''); }
@@ -684,7 +669,8 @@ export function createMessages(ports: MessagePorts): Messages {
       // Named gap: the published sentSync has no group destination, so a group send leaves no own copy for the phone.
       if (m.row.kind === 'group') return Object.freeze({ state, messageRef: messageRef(m.id, id) });
       // The account's other devices get this account's own copy (the published MSGR-7.3-IOS sentSync), never nested in the lane.
-      const content = { v: 1 as const, kind: 'text' as const, timestamp, body: text, ...(timer > 0 ? { expireTimerSeconds: timer } : {}), ...(quote ? { quote } : {}) };
+      const content = { v: 1 as const, kind: 'text' as const, timestamp, body: text, ...(timer > 0 ? { expireTimerSeconds: timer } : {}), ...(quote ? { quote } : {}),
+        ...(card ? { linkPreview: linkPreviewValue(card) } : {}) };
       void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
       return Object.freeze({ state, messageRef: messageRef(m.id, id) });
     },

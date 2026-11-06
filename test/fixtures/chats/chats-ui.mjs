@@ -46,6 +46,8 @@
 // index.html (over #transcript and the thumbnails search.js paints; its timers are the same controlled ones, tick()); every
 // #transcript data-* write wakes until() (data-thumbs / data-gifs), and setMedia('(prefers-reduced-motion: reduce)', v) plays the
 // OS reduced-motion switch. MSGR_RENDERER_SRC without a gif.js runs nothing for it (the pre-fix renderer).
+// MSGR-14.16-DESKTOP: with `preview: true` the production link preview script (src/renderer/preview.js) runs after gif.js over
+// index.html's #composer-preview chip; preview.js's MutationObservers use the modeled childList / attributeFilter observers.
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -59,7 +61,7 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
-  reducedMotion = false } = {}) {
+  reducedMotion = false, preview: withPreview = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -69,6 +71,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const viewerSource = withViewer ? await read('viewer.js').catch(() => '') : '';
   const safetySource = withSafety ? await read('safety.js').catch(() => '') : '';
   const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
+  const previewSource = withPreview ? await read('preview.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -223,6 +226,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-14.4-DESKTOP: index.html's quote chip (author, text, Cancel) and the right-click menu (Reply), before the note.
   ...(withQuotes ? [tree(element('div', 'composer-quote'), tree(element('div'), element('span', 'composer-quote-author'), element('span', 'composer-quote-text')),
     element('button', 'composer-quote-cancel')), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'))] : []),
+  // MSGR-14.16-DESKTOP: index.html's link preview chip (Generate preview, the card's title / description, Remove), before the menu.
+  ...(withPreview ? [tree(element('div', 'composer-preview'), element('button', 'composer-preview-generate'),
+    tree(element('div'), element('span', 'composer-preview-title'), element('span', 'composer-preview-text')), element('button', 'composer-preview-remove'))] : []),
   // MSGR-14.6-DESKTOP: index.html's message menu (hidden; one Edit item) before the note.
   tree(element('div', 'message-menu'), menuItem('message-menu-edit', 'Edit')),
   // index.html's composer (MSGR-14.1-DESKTOP): the send note (a hidden polite live region), then Add attachment (disabled),
@@ -376,7 +382,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-14.1-DESKTOP: with `composer: true` the production composer script (src/renderer/compose.js) runs last, as in index.html;
   // every #composer data-* write (state, sends, draft, saves) wakes until(). MSGR_RENDERER_SRC without a compose.js runs nothing.
   const composerNode = byId.get('composer'), composerData = composerNode.dataset;
-  composerNode.dataset = new Proxy(composerData, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+  // MSGR-14.16-DESKTOP: the writes reach attributeFilter observers too (preview.js observes data-sends).
+  composerNode.dataset = new Proxy(composerData, { set: (t, k, v) => { t[k] = String(v); attributed(composerNode, k); notify(); return true; } });
   if (withComposer && composeSource !== '') vm.runInContext(composeSource, context);
   // MSGR-14.3-DESKTOP: with `typing: true` the production typing-indicator script (src/renderer/typing.js) runs after
   // compose.js, as in index.html; every #typing data-* write (state, ref, polls, phrases) wakes until(), and each one with
@@ -407,6 +414,15 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (viewerNode) watch(viewerNode, signals.viewer, showViewer);
   if (withViewer && viewerSource !== '') vm.runInContext(viewerSource, context);
   if (withGif && gifSource !== '') vm.runInContext(gifSource, context);
+  // MSGR-14.16-DESKTOP: with `preview: true` the production link preview script (src/renderer/preview.js) runs after gif.js, as in
+  // index.html; every #composer-preview data-* write (state, answers) wakes until(). MSGR_RENDERER_SRC without a preview.js runs nothing.
+  if (withPreview) {
+    const chip = byId.get('composer-preview'), plain = chip.dataset;
+    chip._hidden = true; chip.dataset.state = 'none'; byId.get('composer-preview-remove')._hidden = true;
+    byId.get('composer-preview-generate').textContent = 'Generate preview';
+    chip.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+    if (previewSource !== '') vm.runInContext(previewSource, context);
+  }
   // MSGR-15.2-DESKTOP: with `safety: true` the production safety-number script runs last, as in index.html; every #safety
   // data-* write (state, loads) wakes until(). MSGR_RENDERER_SRC without a safety.js runs nothing for it (the pre-fix renderer).
   if (withSafety) {
@@ -434,7 +450,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', gifLoaded: gifSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
+    viewerLoaded: viewerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

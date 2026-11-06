@@ -28,6 +28,9 @@ import { idleBoundary } from './idle-boundary.js';
 import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';
 import { linkBoundary } from './link-boundary.js';
 import { linksBoundary } from './links-boundary.js';
+import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';
+import { linkPreviewBoundary } from './link-preview-boundary.js';
+import { previewFetcher } from './link-preview-ports.js';
 import { linkNative } from './link-native.js';
 import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';
 import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';
@@ -191,7 +194,7 @@ function composeMessages(): Messages {
     enqueue: (input) => delivery.enqueue(input), sendNow: (input) => delivery.sendNow(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
-    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety,
+    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews,
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
 }
 // Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
@@ -298,6 +301,14 @@ const safety = createSafetyNumbers({ ready: () => { const ctx = link.context(); 
 const usernames = server.state === 'configured' ? httpsUsernames(observingCompat(httpsAuthed(server.origin, 20000, usernameResponseLimit, compatHeaders),
   (advice) => delivery.incompatible(advice)), () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; }) : null;
 const onboarding = createOnboarding({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', usernames: () => usernames, now: Date.now });
+// Private link previews (MSGR-14.16-DESKTOP): built ONLY here on the sending computer, only on the user's explicit Generate
+// preview with the synced "Generate link previews" setting on, for a direct chat's first https link. The page is fetched in
+// this process over node:https with every hop's resolved address validated first (no private / local target, <= 3
+// re-validated redirects, 10 s, 1 MiB) and read as TEXT only in the isolated media worker; the staged card lives in memory
+// until the chat's next send, which never waits for it. Receivers render only the stored card and never contact the site.
+const linkPreviews = createLinkPreviews({ enabled: () => linkPreviewsOn(openStore),
+  direct: (ref) => { const m = chats.members().find((x) => x.row.ref === ref); return m ? m.row.kind === 'direct' : null; },
+  fetchPage: previewFetcher(), parse: (page) => media.preview(page) });
 const quoteAuthors = createQuoteAuthors({ own: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; },
   store: () => openStore, members: () => chats.members() });
 function composeUnlink(): UnlinkService {
@@ -310,7 +321,7 @@ function composeUnlink(): UnlinkService {
     // one finishes first), so nothing reopens the store or authenticates during the wipe; relink composes a fresh scheduler.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
-    closeStore: async () => { openStore = null; await prekeys.stop(); typing.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -391,7 +402,8 @@ void app.whenReady().then(async () => {
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
-    ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()) }));
+    ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()),
+    ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);
@@ -415,4 +427,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null, pruneTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

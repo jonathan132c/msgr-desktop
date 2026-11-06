@@ -342,9 +342,11 @@ test('AC1 no request: the scan catches a planted network or upload call (not vac
 // dist/server-config.json only (unconfigured by default: no request). The third is MSGR-12.9-DESKTOP's unlink-ports
 // (DELETE /v1/devices/:id and the 401 probe, same origin, only while linked). The fourth is MSGR-14.10-DESKTOP's
 // attachment-ports signedTransfer (a bare https PUT/GET of ciphertext to the server-minted signed URL, no credential).
-// All are pinned to exactly their known hits.
+// The fifth is MSGR-14.16-DESKTOP's link-preview-ports (the sending computer's https GET of the page a user explicitly asked
+// to preview, every hop's address validated first, no credential). All are pinned to exactly their known hits.
 const updateNetwork = Object.freeze({ updater: [String(networkPatterns[1])], 'update-ports': [String(networkPatterns[3])],
-  'link-ports': [String(networkPatterns[3])], 'unlink-ports': [String(networkPatterns[3])], 'attachment-ports': [String(networkPatterns[3])] });
+  'link-ports': [String(networkPatterns[3])], 'unlink-ports': [String(networkPatterns[3])], 'attachment-ports': [String(networkPatterns[3])],
+  'link-preview-ports': [String(networkPatterns[3])] });
 test('AC1 no request: the compiled main process and its sources contain no network, upload or analytics call', async () => {
   const files = [];
   for (const [dir, ext] of [['src/main/', '.ts'], ['dist/main/', '.js']]) {
@@ -386,10 +388,10 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   // MSGR-13.8-DESKTOP columns, the MSGR-13.4-DESKTOP chat folders and the authority-free MSGR-13.10-DESKTOP transcript
   // position and the MSGR-13.6-DESKTOP message requests, the MSGR-14.1-DESKTOP composer and the MSGR-14.3-DESKTOP typing
   // indicator, the MSGR-14.11-DESKTOP image viewer and the bridge-free MSGR-14.4-DESKTOP quote picker, and the
-  // MSGR-12.13-DESKTOP onboarding and the MSGR-14.12-DESKTOP inline GIF player, all external.
+  // MSGR-12.13-DESKTOP onboarding and the MSGR-14.12-DESKTOP inline GIF player and the MSGR-14.16-DESKTOP link preview, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
     ['<script src="./chats.js" defer>', '<script src="./compose.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
-      '<script src="./gif.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./quote.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>',
+      '<script src="./gif.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./preview.js" defer>', '<script src="./quote.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>',
       '<script src="./sync.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
       '<script src="./viewer.js" defer>'],
     'exactly the nine bundled scripts, all external');
@@ -466,9 +468,11 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const onboardingList = [...(onboarding.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const actions = await readFile(new URL('contracts/msgr-13-7-desktop.yaml', root), 'utf8');
   const actionsList = [...(actions.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const preview = await readFile(new URL('contracts/msgr-14-16-desktop.yaml', root), 'utf8');
+  const previewList = [...(preview.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
-    ...typingList, ...editList, ...onboardingList, ...actionsList], Object.keys(capabilities));
+    ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

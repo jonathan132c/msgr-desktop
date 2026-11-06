@@ -1,7 +1,8 @@
 import { decodeRendition, decodeThumbnail, thumbEdge, viewEdge } from './image-decode.js';
 import { animBudget, animEdge, gifFrames, gifRendition, isGif, sanitizeGif } from './image-gif.js';
 import { sanitizeImage } from './image-metadata.js';
-import { mediaProtocol, type MediaFramesReply, type MediaReply, type MediaViewReply } from './media-decoder.js';
+import { parsePreviewHtml } from './link-preview-html.js';
+import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type MediaReply, type MediaViewReply } from './media-decoder.js';
 
 /**
  * The isolated media decoder (MSGR-14.20-DESKTOP): the entry main.ts forks as an Electron utilityProcess (a separate OS
@@ -20,13 +21,18 @@ import { mediaProtocol, type MediaFramesReply, type MediaReply, type MediaViewRe
  * NETSCAPE looping kept; malformed or past its bounds refused whole), its thumbnail and viewer rendition its FIRST frame; a
  * request with purpose 'frames' (the inline player) is answered with ONLY every frame of the sanitized GIF, composited and
  * box-filtered within animEdge / animBudget ({frames}; null for any other kind of image).
+ * MSGR-14.16-DESKTOP: a request with purpose 'preview' carries a fetched web page (not an image): it is read as TEXT by
+ * link-preview-html.ts (no script, no DOM, at most 1 MiB) and answered with ONLY its title and description ({preview}); the
+ * page bytes are never returned. A hostile page costs this process, never the main one.
  */
-export function prepareMedia(request: unknown): MediaReply | MediaViewReply | MediaFramesReply {
+export function prepareMedia(request: unknown): MediaReply | MediaViewReply | MediaFramesReply | MediaPreviewReply {
   const id = typeof request === 'object' && request !== null && Number.isSafeInteger((request as { id?: unknown }).id) ? (request as { id: number }).id : 0;
   const bytes = (request as { bytes?: unknown } | null)?.bytes, purpose = (request as { purpose?: unknown } | null)?.purpose;
-  if ((request as { v?: unknown } | null)?.v !== mediaProtocol || !(bytes instanceof Uint8Array) || (purpose !== undefined && purpose !== 'view' && purpose !== 'frames')) {
+  if ((request as { v?: unknown } | null)?.v !== mediaProtocol || !(bytes instanceof Uint8Array)
+    || (purpose !== undefined && purpose !== 'view' && purpose !== 'frames' && purpose !== 'preview')) {
     return { v: mediaProtocol, id, ok: false, reason: 'malformed' };
   }
+  if (purpose === 'preview') return { v: mediaProtocol, id, ok: true, preview: parsePreviewHtml(bytes) };
   if (isGif(bytes)) {
     const g = sanitizeGif(bytes);
     if (!g.ok) return { v: mediaProtocol, id, ok: false, reason: g.reason };
