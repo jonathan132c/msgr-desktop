@@ -8,7 +8,8 @@
 //   - the six-emoji row (#reaction-bar, role=toolbar: ❤️ 👍 👎 😂 😮 😢, then "More reactions") opens from a reactable row
 //     (search.js data-reactable: a direct chat or Note to Self) by a trusted right-click or press-and-hold (holdMs) on it, or
 //     a trusted click / Enter / Space / Shift+F10 / ContextMenu on its hover React action (button.msg-react, whose
-//     aria-expanded follows the row). A right-click or hold that ALSO opened compose.js's Edit menu or quote.js's Reply menu
+//     aria-expanded follows the row). Every open places it: at the pointer for a right-click or hold, else at the React
+//     action's own rect (never where an earlier open left it). A right-click or hold that ALSO opened compose.js's Edit menu or quote.js's Reply menu
 //     shows the row beside that menu and leaves focus in it (the phone's layout); otherwise focus moves to this account's
 //     current emoji, else the first. ArrowLeft / ArrowRight / Home / End move a roving tabindex; Escape closes it and puts
 //     focus back on the row's React action; Tab or a click elsewhere closes it.
@@ -72,8 +73,10 @@
     const row = target; target = null; actionOf(row)?.setAttribute('aria-expanded', 'false');
     if (restore) actionOf(row)?.focus();
   };
-  /** Opens the six-emoji row for `row`; `focus` false leaves the focus where another menu put it. */
-  const openBar = (row, how, focus, at = null) => {
+  /** Where the row opens when no pointer says: the React action's own rect (else the row's), so it never keeps an old spot. */
+  const anchor = (row) => { const r = (actionOf(row) ?? row)?.getBoundingClientRect?.(); return r ? { x: r.left, y: r.top } : null; };
+  /** Opens the six-emoji row for `row`, placed at `at` (a pointer) or its anchor; `focus` false leaves another menu's focus. */
+  const openBar = (row, how, focus, at = anchor(row)) => {
     if (!reactable(row)) return false;
     closePicker(false);
     if (target && target !== row) actionOf(target)?.setAttribute('aria-expanded', 'false');
@@ -124,7 +127,8 @@
     cancelHold(); held = false;
     const row = rowOf(event.target);
     if (event.isTrusted !== true || !reactable(row) || (event.button !== undefined && event.button !== 0) || event.target?.tagName === 'BUTTON') return;
-    hold = setTimeout(() => { hold = null; held = true; openBar(row, 'hold', !otherMenu()); }, holdMs);
+    const at = Number.isFinite(event.clientX) && Number.isFinite(event.clientY) ? { x: event.clientX, y: event.clientY } : anchor(row);
+    hold = setTimeout(() => { hold = null; held = true; openBar(row, 'hold', !otherMenu(), at); }, holdMs);
   });
   for (const type of ['pointerup', 'pointerleave', 'pointercancel']) transcript.addEventListener(type, cancelHold);
   // The keyboard and click paths are the React action's.

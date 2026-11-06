@@ -190,7 +190,7 @@
   // place by message ref; data-reactions / data-own-reaction (this account's emoji, '' for none) are what reactions.js reads.
   const reactAction = () => {
     const b = el('button', 'msg-react'); b.type = 'button'; b.dataset.action = 'react'; b.title = 'React';
-    for (const [k, v] of [['aria-label', 'React'], ['aria-haspopup', 'true'], ['aria-expanded', 'false']]) b.setAttribute(k, v);
+    for (const [k, v] of [['aria-label', 'React'], ['aria-controls', 'reaction-bar'], ['aria-expanded', 'false']]) b.setAttribute(k, v);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     for (const [k, v] of [['class', 'icon'], ['width', '18'], ['height', '18'], ['viewBox', '0 0 24 24'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
     path.setAttribute('d', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01'); svg.append(path); b.append(svg);

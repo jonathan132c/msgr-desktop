@@ -53,8 +53,8 @@ test('AC2 the hover React action opens the six-emoji row by a trusted click only
     await c.open(ALICE);
     const bubble = c.row('alice asks'), action = reactOf(bubble);
     assert.ok(action, 'a reactable row carries the React action');
-    assert.deepEqual([action.tagName, action.type, action.tabIndex, action.getAttribute('aria-label'), action.getAttribute('aria-haspopup'), action.getAttribute('aria-expanded'), action.dataset.action],
-      ['BUTTON', 'button', 0, 'React', 'true', 'false', 'react'], 'a keyboard-reachable, named popup button');
+    assert.deepEqual([action.tagName, action.type, action.tabIndex, action.getAttribute('aria-label'), action.getAttribute('aria-haspopup'), action.getAttribute('aria-controls'), action.getAttribute('aria-expanded'), action.dataset.action],
+      ['BUTTON', 'button', 0, 'React', null, 'reaction-bar', 'false', 'react'], 'a keyboard-reachable, named button controlling the toolbar (no menu popup claimed)');
     assert.deepEqual([bubble.getAttribute('role'), bubble.getAttribute('aria-label'), bubble.dataset.reactable], [null, null, 'true'], 'the bubble keeps its content semantics');
     action.click(); // a script-made click
     assert.deepEqual([c.bar.hidden, action.getAttribute('aria-expanded')], [true, 'false'], 'an untrusted click opens nothing');
@@ -171,6 +171,30 @@ test('AC2 right-click and press-and-hold: beside quote.js\'s Reply menu (or comp
   } finally { await finish(f); }
 });
 
+test('AC2 the six-emoji row is placed at its target on EVERY open path: the React action\'s own rect for a click or a key, the pointer for a right-click or a hold, never the last right-click\'s spot', async () => {
+  const f = await seeded();
+  try {
+    const c = await reacting(f);
+    await c.open(ALICE);
+    const theirs = c.row('alice asks'), mine = c.row('i answer'), at = (node) => { const r = reactOf(node).getBoundingClientRect(); return [`${r.left}px`, `${r.top}px`]; };
+    const placed = () => [c.bar.style.left, c.bar.style.top];
+    assert.notDeepEqual(at(theirs), at(mine), 'the two actions sit at different places');
+    reactOf(theirs).dispatch('click', { isTrusted: true });
+    assert.deepEqual([c.bar.dataset.state, ...placed()], ['open-click', ...at(theirs)], 'a click opens the row at the action, with nothing right-clicked before');
+    c.key(c.view.focused(), 'Escape');
+    mine.children[0].dispatch('contextmenu', { clientX: 300, clientY: 400, isTrusted: true });
+    assert.deepEqual([c.bar.dataset.state, ...placed()], ['open-context', '300px', '400px'], 'a right-click opens it at the pointer');
+    c.view.root.dispatch('keydown', { key: 'Escape' }); c.view.by('message-menu').dispatch('keydown', { key: 'Escape' }); c.key(c.bar, 'Escape');
+    c.key(reactOf(theirs), 'Enter');
+    assert.deepEqual([c.bar.dataset.state, ...placed()], ['open-key', ...at(theirs)], 'a key opens it at ITS action, not where the last right-click was');
+    c.key(c.view.focused(), 'Escape');
+    theirs.children[0].children[0].dispatch('pointerdown', { button: 0, clientX: 7, clientY: 33, isTrusted: true });
+    await c.view.until(() => c.view.timers.length > 0, 'a hold timer armed');
+    c.view.tick();
+    assert.deepEqual([c.bar.dataset.state, ...placed()], ['open-hold', '7px', '33px'], 'a hold opens it at the pressed point');
+  } finally { await finish(f); }
+});
+
 test('AC2 in a multi-chat preview column the React action is inert (tabIndex -1, aria-disabled), live again once handed back', async () => {
   const f = await multiTranscriptFixture({ long: 0 });
   try {
@@ -207,4 +231,10 @@ test('index.html: the row, the picker and the live region are in the markup, rea
   assert.ok(block.length > 0);
   assert.doesNotMatch(block.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,8}\b|\d+px|rgb\(/i, 'no raw colour or pixel value: tokens and --ws- names only');
   assert.match(css, /--ws-reaction-columns: 6;/);
+  // The React action takes the first slot unless a Reply action sits above it (a view-once / caption-less row has none).
+  assert.match(block, /\.msg \.msg-react \{ position: absolute; top: 0; left: 100%;/);
+  assert.match(block, /\.msg-own \.msg-react \{ position: absolute; top: 0; right: 100%;/);
+  assert.match(block, /\.msg \.msg-reply \+ \.msg-react, \.msg-own \.msg-reply \+ \.msg-react \{ top: calc\(var\(--size-control\) \+ var\(--ws-gap-xs\)\); \}/);
+  // This account's chip on an own (accent) bubble is outlined in the on-accent colour, never the bubble's own accent.
+  assert.match(block, /\.msg-own \.msg-reaction\[data-own="true"\] \{ border-color: var\(--color-on-accent\); \}/);
 });

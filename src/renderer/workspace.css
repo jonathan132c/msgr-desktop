@@ -567,14 +567,17 @@ button:disabled { cursor: default; }
 .folder-undo-live, .reaction-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
-   The hover React action is the Reply action's quiet 44 px icon button, one control below it; the six-emoji row is the folder
+   The hover React action is the Reply action's quiet 44 px icon button, one control below it (in the first slot on a row
+   with no Reply); the six-emoji row is the folder
    menu's surface panel laid out as a row of 44 px emoji buttons (the reference chip radius) with More reactions last; the
    full picker is the New message picker's panel holding six columns of the same buttons; a bubble's reactions are pills
    (the chip vocabulary at the meta size) under its text, this account's one outlined in the accent (iOS's pill). */
 .msg-react { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
   background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
-.msg .msg-react { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); left: 100%; margin-left: var(--ws-gap); }
-.msg-own .msg-react { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); right: 100%; margin-right: var(--ws-gap); }
+.msg .msg-react { position: absolute; top: 0; left: 100%; margin-left: var(--ws-gap); }
+.msg-own .msg-react { position: absolute; top: 0; right: 100%; margin-right: var(--ws-gap); }
+/* Only below a Reply action does it take the second slot; a row with no Reply (view-once, caption-less) keeps it first. */
+.msg .msg-reply + .msg-react, .msg-own .msg-reply + .msg-react { top: calc(var(--size-control) + var(--ws-gap-xs)); }
 .msg:hover .msg-react, .msg-own:hover .msg-react, .msg-react:focus-visible, .msg-react[aria-expanded="true"] { opacity: 1; }
 .msg-react:hover { background: var(--color-surface); color: var(--color-text); }
 .msg-react:focus-visible, .reaction-option:focus-visible, .reaction-more:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
@@ -592,6 +595,8 @@ button:disabled { cursor: default; }
 .msg-reaction { display: inline-flex; align-items: center; min-height: var(--ws-badge); padding: 0 var(--space-2); border: var(--ws-line) solid var(--color-line);
   border-radius: var(--ws-chip-radius); background: var(--color-surface); color: var(--color-text); font-size: var(--ws-meta-size); }
 .msg-reaction[data-own="true"] { border-color: var(--color-accent); }
+/* On an own (accent) bubble the accent outline would vanish into it: the on-accent colour keeps the cue, as .msg-own's other rules do. */
+.msg-own .msg-reaction[data-own="true"] { border-color: var(--color-on-accent); }
 
 /* Below 900 px the details column becomes a slide-over: it overlays the conversation and never reflows it. */
 @media (max-width: 899.98px) {
