@@ -30,7 +30,8 @@ test('the registry gains exactly delivery.status: no input; a state and two coun
     'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
     'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
     'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read',
-    'typing.set', 'typing.status', 'messages.edit', 'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete']);
+    'typing.set', 'typing.status', 'messages.edit', 'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete',
+    'chats.pin', 'chats.delete']);
   assert.deepEqual(capabilities['delivery.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', pending: 'number', parked: 'number' } });
   assert.deepEqual(Object.keys(deliveryBoundaryModule), ['deliveryBoundary']);
   const handlers = deliveryBoundary(() => ({ status: () => ({ state: 'offline', pending: 0, parked: 0 }) }));

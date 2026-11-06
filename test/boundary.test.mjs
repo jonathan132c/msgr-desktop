@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as boundaryModule from '../dist/main/native-boundary.js';
+import { createChatActions } from '../dist/main/chat-actions.js';
+import { chatActionsBoundary } from '../dist/main/chat-actions-boundary.js';
 import { createChatFolders } from '../dist/main/chat-folders.js';
 import { chatFoldersBoundary } from '../dist/main/chat-folders-boundary.js';
 import { createChatLayout } from '../dist/main/chat-layout.js';
@@ -70,6 +72,9 @@ const safetyHandlers = safetyBoundary(() => createSafetyNumbers({ ready: () => n
   exclusive: (work) => work(), release: refused, now: () => 0 }));
 // MSGR-12.13-DESKTOP: the onboarding channels over an unlinked computer (undecided; nothing to check, claim or finish).
 const onboardingHandlers = onboardingBoundary(() => createOnboarding({ store: () => null, linked: () => false, usernames: () => null, now: () => 0 }));
+// MSGR-13.7-DESKTOP: the chat row menu's pin / local delete over no listed chat (nothing to pin, purge or send).
+const actionsHandlers = chatActionsBoundary(() => createChatActions({ store: () => null, linked: () => false, ownAci: () => null,
+  chats: () => ({ members: () => [], removeLocal: refused, settled: async () => {} }), search: () => ({ deleteConversation: refused }), saveDraft: refused, emit: refused, now: () => 0 }));
 
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
@@ -93,8 +98,8 @@ test('the native boundary module exports only its capability handler table, hold
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
-    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers]
-    .map((table) => Object.keys(table));
+    searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
+    actionsHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

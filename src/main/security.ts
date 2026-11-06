@@ -132,6 +132,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * exactly the username the last check reserved, and finishing onboarding once one is claimed (profile setup and find contacts
  * skipped). The username is claimed for the account this computer is ALREADY linked to: nothing registers an account, reads
  * an address book or carries an aci, number, hash, reservation token, credential or key.
+ * chats.pin and chats.delete (MSGR-13.7-DESKTOP, chat-actions-boundary.ts, newest last): the chat row menu's Pin / Unpin (the row
+ * ref + the wanted onTop flag; applied locally, then ONE sealed own-device convPinSync) and Delete (this device only: the row
+ * ref; the local history, index, attachment records, draft and activity purged behind a local tombstone, and NOTHING sent
+ * anywhere). Both re-derive the ref against the rows listed now and refuse the whole call on a malformed one; each returns a
+ * done flag only. Mark as read reuses messages.read and Open in new window the chats.layout pair: no channel for either.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -240,6 +245,8 @@ export const capabilities = Object.freeze({
   'onboarding.claim': Object.freeze({ request: Object.freeze({ username: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'onboarding.complete': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: folderDone }),
+  'chats.pin': Object.freeze({ request: Object.freeze({ ref: 'string', onTop: 'boolean' }) as FieldSpec, response: folderDone }),
+  'chats.delete': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -316,6 +323,8 @@ export interface CapabilityContract {
   'onboarding.username': { request: { nickname: string }; response: { schemaVersion: number; state: string; username: string } };
   'onboarding.claim': { request: { username: string }; response: { schemaVersion: number; state: string } };
   'onboarding.complete': { request: Record<string, never>; response: FolderDone };
+  'chats.pin': { request: { ref: string; onTop: boolean }; response: FolderDone };
+  'chats.delete': { request: { ref: string }; response: FolderDone };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

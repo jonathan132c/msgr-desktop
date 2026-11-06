@@ -51,6 +51,8 @@
     const d = p.row.dataset, title = typeof r.title === 'string' && r.title !== '' ? r.title : 'Unknown';
     const unread = count(r.unreadCount, Number.MAX_SAFE_INTEGER), draft = typeof r.draftPreview === 'string' ? r.draftPreview : '';
     d.ref = r.ref; d.title = title; d.initials = initials(title); d.kind = typeof r.kind === 'string' ? r.kind : '';
+    // MSGR-13.7-DESKTOP: the row menu's Pin / Unpin reads this (the converged pinned state chats.list answers as onTop).
+    d.pinned = String(r.onTop === true);
     d.tint = d.kind === 'noteToSelf' ? '' : tint(r.ref);
     // As iOS ChatRowPresenter (MSGR-4.5-IOS): "Pinned" only for the pinned Note to Self; every other row (pinned or not)
     // shows its own time label. The badge is the exact unread count (no cap); the label is `<name>[, <time>][, <n> unread]`.

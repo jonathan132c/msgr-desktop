@@ -321,7 +321,10 @@ test('AC1 a chat row\'s right-click (or Shift+F10) offers Move to folder; a choi
     row.dispatch('contextmenu');
     assert.deepEqual([u.rowMenu.hidden, u.rowMenu.dataset.state], [false, 'open-context']);
     assert.deepEqual(entries(), [['Work', 'menuitemradio', 'true'], ['Home', 'menuitemradio', 'false'], ['Remove from folder', 'menuitem', null]]);
-    assert.equal(u.view.focused(), u.by('row-menu-items').children[0]);
+    // MSGR-13.7-DESKTOP: the chat's own actions come first in the same menu (Pin / Unpin ... Delete), then Move to folder.
+    assert.equal(u.view.focused(), u.by('row-menu-pin'));
+    u.view.key(u.by('row-menu-pin'), 'End');
+    assert.equal(u.view.focused(), u.by('row-menu-items').children[2], 'one menu: End reaches the last Move to folder item');
     u.by('row-menu-items').children[1].click();
     await u.view.until(() => u.rowMenu.dataset.moved === 'done', 'move answered');
     const folders = accountView(u.f.h.store()).folders;

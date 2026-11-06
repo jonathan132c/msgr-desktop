@@ -5,6 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
 import { createAttachments, liveMessage, type Attachments } from './attachments.js';
 import { attachmentsBoundary } from './attachments-boundary.js';
+import { createChatActions } from './chat-actions.js';
+import { chatActionsBoundary } from './chat-actions-boundary.js';
 import { createChatFolders } from './chat-folders.js';
 import { chatFoldersBoundary } from './chat-folders-boundary.js';
 import { createChatLayout } from './chat-layout.js';
@@ -262,6 +264,11 @@ const chatRequests = createChatRequests({ store: () => openStore, linked: () => 
 // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
 // messages are excluded the moment their timer passes and pruned (text + postings) by an unref'd per-minute sweep.
 const search = createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now });
+// The chat row menu (MSGR-13.7-DESKTOP): Pin / Unpin applies one convPinSync locally and seals it to this account's other devices
+// (emit); Delete (this device only) purges this computer's copy behind a local tombstone and is given no sender at all.
+const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
+  ownAci: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }, chats: () => chats, search: () => search,
+  saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now });
 // Typing indicators (MSGR-14.3-DESKTOP): in memory only. A typing document leaves only while the synced Typing indicators
 // switch is on and delivery is online, sealed by the message path to a listed, unblocked direct chat (never a request);
 // received ones show for 15 s on an unref'd timer, end on stopped / the sender's text, and are cleared on every reconnect.
@@ -382,7 +389,7 @@ void app.whenReady().then(async () => {
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
-    ...onboardingBoundary(() => onboarding),
+    ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()) }));
 

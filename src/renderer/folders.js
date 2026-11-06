@@ -1,7 +1,8 @@
 'use strict';
 // Chat folders (MSGR-13.4-DESKTOP). A classic deferred script wrapped so it adds no global. Its only authority is the frozen
 // window.msgr.invoke bridge over chats.folders / chats.folder (the tabs) and chats.folderCreate / folderRename /
-// folderReorder / folderDelete / folderMove (the writes) and chats.folderUndo (MSGR-13.5-DESKTOP); a folder and a chat cross only as opaque refs, and the main
+// folderReorder / folderDelete / folderMove (the writes) and chats.folderUndo (MSGR-13.5-DESKTOP), plus the row menu's chats.pin,
+// chats.delete and messages.read (MSGR-13.7-DESKTOP); a folder and a chat cross only as opaque refs, and the main
 // process re-derives every ref it is sent. It renders:
 //   - the tab strip above the rows (#folder-tabs, the design of record's pills, Desktop.dc.html): All first, the user folders
 //     in order, Unread last; role="tab" buttons with a roving tabindex (ArrowLeft/ArrowRight/Home/End move focus, Enter/Space
@@ -21,7 +22,13 @@
 //     the folder and its own clock decides; this timer only hides the toast) and focus goes to the restored folder.
 //     What happened is said in #folder-undo-live (ONE always-present polite status region whose TEXT changes).
 //   - the chat-row menu (#row-menu, right-click or Shift+F10 / ContextMenu on a row): "Move to folder" lists the user folders
-//     (the one holding the chat marked) and "Remove from folder"; a choice is one chats.folderMove.
+//     (the one holding the chat marked) and "Remove from folder"; a choice is one chats.folderMove. MSGR-13.7-DESKTOP: above it,
+//     the chat's own actions: Pin / Unpin (chats.pin, the label from the row's data-pinned), Mark as read (messages.read),
+//     Open in new window (multichat.js's Multi toggle + "+N" button, so the multi-chat column limit decides; at the limit it
+//     opens nothing) and Delete (this device only), which opens the #chat-delete-confirm dialog (focus on Cancel; Cancel /
+//     Escape / a script-made click send nothing; only a TRUSTED Delete click sends chats.delete, once). Every action targets
+//     the ref the menu was opened on, never a row index. Signals: #row-menu data-action / data-acted, #chat-delete-confirm
+//     data-state / data-answer.
 //   - Settings > Chat folders (#folders): the folders in order with their chat count, Edit (rename inline in #folders-rename:
 //     Enter saves, Escape cancels; the field is a plain text input), drag-to-reorder (dragstart/dragover/drop) and the
 //     keyboard equivalent (Move up / Move down, or Alt+ArrowUp / Alt+ArrowDown on a folder), and create (#folders-new-name +
@@ -47,6 +54,12 @@
   const undoBox = by('folder-undo'), undoText = by('folder-undo-text'), undoButton = by('folder-undo-button'), undoLive = by('folder-undo-live');
   if (!confirmBox || !confirmName || !confirmCancel || !confirmOk || !undoBox || !undoText || !undoButton || !undoLive) return;
   const undoMs = 5000; // chat-folders.ts undoWindowMs: the main process's clock decides, this only hides the toast
+  // MSGR-13.7-DESKTOP: the row menu's conversation actions and the chat delete confirm (absent markup: the menu is Move to folder only).
+  const act = { pin: by('row-menu-pin'), read: by('row-menu-read'), window: by('row-menu-window'), remove: by('row-menu-delete') };
+  const rowActions = by('row-menu-actions'), chatBox = by('chat-delete-confirm'), chatName = by('chat-delete-name');
+  const chatCancel = by('chat-delete-cancel'), chatOk = by('chat-delete-ok'), multiToggle = by('multi-toggle');
+  const actions = rowActions && act.pin && act.read && act.window && act.remove && chatBox && chatName && chatCancel && chatOk
+    ? [act.pin, act.read, act.window, act.remove] : [];
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const count = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
@@ -133,7 +146,7 @@
         paintStrip(); paintSettings();
       }
     }
-    if (!linked) { closeMenu(menu, false); closeMenu(rowMenu, false); if (asking.ref !== null) closeConfirm(false); hideUndo('unlinked'); }
+    if (!linked) { closeMenu(menu, false); closeMenu(rowMenu, false); if (asking.ref !== null) closeConfirm(false); if (chatAsking.ref !== null) closeChatConfirm(false); hideUndo('unlinked'); }
     settings.hidden = !linked;
     strip.dataset.state = s === null ? 'unavailable' : linked ? 'linked' : 'unlinked';
     strip.dataset.answers = String(++answers);
@@ -148,7 +161,7 @@
 
   // Menus: one open at a time; the opener gets focus back when one closes by key.
   const open = { node: null, ref: null, opener: null };
-  const entries = (node) => (node === menu ? [items.edit, items.reorder, items.remove] : Array.from(rowItems.children));
+  const entries = (node) => (node === menu ? [items.edit, items.reorder, items.remove] : [...actions.filter((b) => !b.hidden), ...Array.from(rowItems.children)]);
   function closeMenu(node, restore) {
     if (node.hidden) return;
     node.hidden = true; node.dataset.state = 'closed';
@@ -180,6 +193,8 @@
     if (holder) choices.push(item('Remove from folder', ''));
     if (choices.length === 0) choices.push(item('No folders yet. Create one in Settings > Chat folders.', null));
     rowItems.replaceChildren(...choices);
+    // MSGR-13.7-DESKTOP: Pin or Unpin from the row's own converged state; Open in new window only where multi-chat runs.
+    if (actions.length) { const pinned = row.dataset.pinned === 'true'; write(act.pin, pinned ? 'Unpin' : 'Pin'); act.pin.dataset.onTop = String(!pinned); act.window.hidden = !multiToggle || !adds; }
     showMenu(rowMenu, ref, row, how);
   };
   const menuKeys = (node) => (event) => {
@@ -308,6 +323,68 @@
     opener?.focus();
     rowMenu.dataset.moved = r && r.done === true ? 'done' : 'refused';
   });
+
+  // MSGR-13.7-DESKTOP: the row menu's Pin / Unpin (chats.pin), Mark as read (the existing messages.read), Open in new window
+  // (multichat.js's own Multi toggle and "+N" path, so its 3 / 4 column limit decides) and Delete (this device only; confirms
+  // first, then chats.delete). Every action targets the ref the menu was OPENED on (open.ref), never a row position, so rows
+  // reordering while the menu is open cannot turn it onto another chat. The rows re-order / leave on chats.js's next poll.
+  const rowFor = (ref) => Array.from(rows.children).find((r) => r.dataset.ref === ref) ?? null;
+  let acted = 0;
+  /** Opens `ref` as the next multi-chat column (turning Multi on first): 'opened', 'focused' (already open) or 'full'. */
+  const openWindow = (ref) => {
+    if (multiToggle.getAttribute('aria-pressed') !== 'true') multiToggle.click();
+    const add = Array.from(adds.children).find((s) => s.dataset.row === ref)?.children[0], row = rowFor(ref);
+    if (add && !add.hidden) { add.click(); return 'opened'; }
+    if (row && (row.dataset.openSlot !== undefined || row.getAttribute('aria-selected') === 'true')) { row.click(); return 'focused'; }
+    return 'full'; // at the limit: multichat.js's hint says so; nothing is replaced
+  };
+  const chatAction = async (b, ref) => {
+    let outcome = 'refused';
+    if (b === act.pin) outcome = (await bridge.invoke('chats.pin', { ref, onTop: b.dataset.onTop === 'true' }).catch(() => null))?.done === true ? 'done' : 'refused';
+    else if (b === act.read) outcome = (await bridge.invoke('messages.read', { chatRef: ref }).catch(() => null))?.done === true ? 'done' : 'refused';
+    else outcome = openWindow(ref);
+    if (b !== act.window) rowFor(ref)?.focus();
+    rowMenu.dataset.action = `${b.id.slice('row-menu-'.length)}-${outcome}`; rowMenu.dataset.acted = String(++acted);
+  };
+  if (actions.length) rowActions.addEventListener('click', (event) => {
+    const b = up(event.target, rowActions, (n) => n.parentNode === rowActions), ref = open.ref, opener = open.opener;
+    if (!b || b.disabled || b.hidden || ref === null) return;
+    closeMenu(rowMenu, false);
+    if (b === act.remove) askChatDelete(ref, opener); else void chatAction(b, ref);
+  });
+  const chatAsking = { ref: null, opener: null };
+  const askChatDelete = (ref, opener) => {
+    const row = rowFor(ref);
+    if (!row) return;
+    chatAsking.ref = ref; chatAsking.opener = opener;
+    write(chatName, row.dataset.title || 'Unknown'); chatBox.hidden = false; chatBox.dataset.state = 'open';
+    chatCancel.focus();
+  };
+  function closeChatConfirm(restore) {
+    const opener = chatAsking.opener;
+    chatAsking.ref = null; chatAsking.opener = null; chatBox.hidden = true; chatBox.dataset.state = 'closed';
+    if (restore) opener?.focus();
+  }
+  const cancelChatDelete = () => { if (chatAsking.ref === null) return; closeChatConfirm(true); chatBox.dataset.answer = 'cancelled'; };
+  if (actions.length) {
+    chatCancel.addEventListener('click', cancelChatDelete);
+    // As the folder confirm: only Escape and Tab are handled; Enter / Space activate the focused button natively (a trusted click).
+    chatBox.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); cancelChatDelete(); return; }
+      if (event.key === 'Tab') { event.preventDefault(); (event.target === chatCancel ? chatOk : chatCancel).focus(); }
+    });
+    chatOk.addEventListener('click', async (event) => {
+      if (event.isTrusted !== true || chatAsking.ref === null) return; // a script-made click deletes nothing
+      const { ref } = chatAsking, list = Array.from(rows.children).filter((r) => !r.hidden), at = list.findIndex((r) => r.dataset.ref === ref);
+      const name = chatName.textContent, next = list[at + 1] ?? list[at - 1] ?? null;
+      closeChatConfirm(false);
+      const ok = (await bridge.invoke('chats.delete', { ref }).catch(() => null))?.done === true;
+      // The row leaves on chats.js's next poll; focus goes to the chat after it (else before it), never to a removed node.
+      (ok ? next : rowFor(ref))?.focus();
+      announce(ok ? `${name} deleted on this computer.` : `Couldn't delete ${name}.`);
+      chatBox.dataset.answer = ok ? 'done' : 'refused';
+    });
+  }
 
   // Settings: rename (inline), reorder (drag or keyboard), create.
   function openEditor(ref) {

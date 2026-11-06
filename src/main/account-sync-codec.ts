@@ -131,9 +131,25 @@ export const verifyStateNullable = Object.freeze([] as const);
 export const verifyStateEnums = Object.freeze({ 'verifySync.kind': verifyStateKinds } as const);
 export const verifyKeyLength = 33;
 export type VerifySync = Readonly<{ v: 1; kind: 'verifySync'; timestamp: number; peerAci: string; identityKey: string }>;
+/**
+ * MSGR-13.7-DESKTOP: msgr-linked-conversation-pin-v1, a fourth desktop-PROPOSED extension on the same own-device channel
+ * (contracts/msgr-13-7-desktop.yaml), kept apart exactly like the three above. The published inventory's `pin` is a sentSync
+ * content naming one MESSAGE (unchanged); nothing published pins a CONVERSATION, so until an iOS ticket transcribes this kind a
+ * phone refuses it as an unknown kind (ignored) and it converges this account's OTHER linked computers only. One document:
+ *   convPinSync {v, kind, timestamp, scope, target, pinned}: this account pinned (true) or unpinned (false) one chat, named as
+ *   draftSync names it: scope `direct` + the peer's aci, `group` + the groupId, `noteToSelf` + this account's own aci.
+ *   Last-writer-wins per chat (account-sync-reducers.ts convPinSync); the converged value overrides the snapshot's `pinned`.
+ */
+export const conversationPinKinds = Object.freeze(['convPinSync'] as const);
+export const conversationPinWire = Object.freeze({ v: 'v', 'convPinSync.kind': 'kind', 'convPinSync.timestamp': 'timestamp', 'convPinSync.scope': 'scope',
+  'convPinSync.target': 'target', 'convPinSync.pinned': 'pinned' } as const);
+export const conversationPinOptional = Object.freeze([] as const);
+export const conversationPinNullable = Object.freeze([] as const);
+export const conversationPinEnums = Object.freeze({ 'convPinSync.kind': conversationPinKinds, 'convPinSync.scope': draftScopes } as const);
+export type ConvPinSync = Readonly<{ v: 1; kind: 'convPinSync'; timestamp: number; scope: DraftScope; target: string; pinned: boolean }>;
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
-export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync;
-export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'];
+export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync;
+export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -187,8 +203,10 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
   // A Curve25519 identity key: 33 bytes, the 0x05 type byte first, in canonical standard base64.
   verifySync: (v) => head(v, 'verifySync', ['peerAci', 'identityKey']) && isLowerUuid(v.peerAci) && typeof v.identityKey === 'string'
     && strictBase64(v.identityKey, verifyKeyLength)?.[0] === 0x05,
+  convPinSync: (v) => head(v, 'convPinSync', ['scope', 'target', 'pinned']) && (draftScopes as readonly unknown[]).includes(v.scope) && bool(v.pinned)
+    && (v.scope === 'group' ? typeof v.target === 'string' && v.target.length > 0 && v.target.length <= 128 : isLowerUuid(v.target)),
 };
-const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds];
+const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds];
 function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {

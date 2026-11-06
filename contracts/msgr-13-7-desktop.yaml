@@ -1,0 +1,95 @@
+# Blackboard contract record for MSGR-13.7-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/chat-actions-capability.test.mjs pins the schema and the exposes entry to the
+# production codec (src/main/account-sync-codec.ts conversationPinWire / conversationPinEnums / conversationPinOptional /
+# conversationPinNullable).
+key: MSGR-13.7-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). A chat crosses only as
+# the chat list's opaque 32-hex row ref, re-derived against the rows listed now.
+#   chats.pin {ref, onTop} -> {done}: Pin (onTop true) / Unpin; applied locally, then ONE sealed own-device convPinSync.
+#   chats.delete {ref} -> {done}: Delete (this device only); this computer's copy is purged behind a local tombstone and
+#     NOTHING is sent (no account-state event, no outbox entry, no request).
+# Mark as read reuses messages.read (MSGR-14.2-DESKTOP) and Open in new window the multi-chat columns' chats.layout /
+# chats.setLayout (MSGR-13.8-DESKTOP): no channel for either. No aci, groupId, conversation id, message id or key crosses.
+exposedSurface:
+  capabilities:
+    - chats.pin
+    - chats.delete
+  registrationApi: false
+  recoveryKeyApi: false
+
+# PROPOSED producer fact (desktop is the first producer and consumer). The published msgr-linked-account-state-v1 inventory
+# (MSGR-7.5-IOS) has a sentSync `pin` content naming one MESSAGE, and the closed msgr-linked-initial-state-v1 snapshot carries a
+# conversation's `pinned` without any ordering; nothing published pins a CONVERSATION from a linked device, so Pin / Unpin
+# travels as its own closed v1 content document on the same own-device channel: canonical JSON, 160-byte zero padding,
+# own-device Signal ciphertext inside an own-aci `sync` envelope, applied only after the sync.ts authorize-before-decrypt checks.
+# Ordering: last-writer-wins per chat (profile/account-state key chatpin:<scope>:<target>, UTF-8 tie-break), and the converged
+# value overrides the snapshot's `pinned` in both directions. Until an iOS ticket transcribes this kind a phone refuses it as an
+# unknown kind (ignored), so it converges this account's other linked computers only; a live phone producing or consuming it
+# is a deferred cross-device observation, not established here.
+exposes:
+- name: msgr-linked-conversation-pin-v1
+  type: mock
+  spec:
+    owner: src/main/account-sync-codec.ts
+    channel: own-device sync envelope (msgr-linked-account-state-v1 transport, MSGR-12.11-DESKTOP account-sync.ts)
+    producerPaths: chat-actions.ts pin() -> account-sync.ts emit()
+    consumerPaths: sync.ts -> account-sync.ts apply() -> account-sync-reducers.ts convPinSync -> chats.ts conversationPins overlay
+    rendererCapability: chats.pin
+    fields:
+    - v
+    - convPinSync.kind
+    - convPinSync.timestamp
+    - convPinSync.scope
+    - convPinSync.target
+    - convPinSync.pinned
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      convPinSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - convPinSync
+      convPinSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      convPinSync.scope:
+        name: scope
+        nullable: false
+        optional: false
+        enum:
+        - direct
+        - group
+        - noteToSelf
+      convPinSync.target:
+        name: target
+        nullable: false
+        optional: false
+      convPinSync.pinned:
+        name: pinned
+        nullable: false
+        optional: false
+
+localState:
+  pin: 'one convPinSync at max(now, stored + 1) through account-sync.ts emit: applied locally first (chatpin:<scope>:<target> in profile/account-state msgr-account-state/1, account-wide, never evicted), then one sealed own-aci sync outbox entry to every other own device; the same state again sends nothing; offline it waits in the encrypted outbox and is sent once on the next authenticated connect'
+  pinOverlay: 'chats.ts rows: a chat''s pinned flag is the converged chatpin key when one exists (both directions, so unpinning a phone-pinned chat holds against later snapshots), else the snapshot''s pinned (false for a local start); pinned first, then newest, then id'
+  delete: 'local only: session/chat-removed msgr-chat-removed/1 {format, removed: [{conversationId, removedAt}]} written first (bounded to 5000, off-schema fails closed and is never overwritten), the chat-activity entry dropped, the history + index tombstoned (search.ts deleteConversation), each removed message''s inbox/attachment/<messageRef> and inbox/attachment-thumb/<messageRef> record set to a null tombstone, the msgr-drafts/1 entry cleared; the session/outbox record and the account state are untouched'
+  deleteVisibility: 'a removed chat stays hidden from the rows (and every reader of chats.ts members()/pending()) until it has activity newer than removedAt (a new message); a later phone snapshot still listing it cannot bring it back; New message for that contact shows it again (its tombstone dropped)'
+  wipe: 'every record above lives in the encrypted device store and goes with the one wipe (unlink, revocation, idle expiry)'
+  noLog: 'titles are content: nothing in chat-actions.ts, chat-actions-boundary.ts or folders.js logs'
+
+prerequisites:
+  rows: 'MSGR-13.2-DESKTOP (blocked-by): the chat list rows, refs and ordering the menu acts on'
+  accountSync: 'MSGR-12.11-DESKTOP (blocked-by): the own-device account-state transport convPinSync rides'
+  multiChat: 'MSGR-13.8-DESKTOP (blocked-by): Open in new window delegates to its Multi toggle and +N next-column path, so its 3 / 4 column limit decides'
+  phoneTranscription: 'an iOS ticket must transcribe msgr-linked-conversation-pin-v1 (produce on pin, apply to the conversation''s pinned flag) so a phone and this computer converge; until then the phone ignores the kind'
+  designArtboard: 'Desktop.dc.html has no chat row context-menu or delete-confirm artboard; the menu reuses the folder menu surface (workspace.css .folder-menu) and the confirm the folder delete confirm (.folder-confirm); named gap for design review'
+  muteAndFolders: 'mute and folder moves are owned by their dedicated slices (Move to folder stays MSGR-13.4-DESKTOP''s part of the same menu)'
+  deferredObservations: 'NOT passed here: live phone convergence of a pin; the phone copy surviving a local delete is established only against the harness phone (nothing is sent), a real phone device observation stays deferred'
+  namedGaps: 'stored attachment ciphertext stays until the wipe (unopenable: its pointer record is gone; the store has no attachment delete); account-scoped per-chat state (receipts, reactions, the chat pin, folder membership) is synced state and stays'
