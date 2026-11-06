@@ -35,7 +35,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-15.2-DESKTOP: the safety-number script and its (hidden until a direct chat opens) details section.
   'src/renderer/safety.js',
   // MSGR-12.13-DESKTOP: the onboarding script and theme, and its section the entrypoint shows in the onboarding view.
-  'src/renderer/onboarding.js', 'src/renderer/onboarding.css']);
+  'src/renderer/onboarding.js', 'src/renderer/onboarding.css',
+  // MSGR-14.12-DESKTOP: the inline GIF player script the entrypoint loads.
+  'src/renderer/gif.js']);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
 

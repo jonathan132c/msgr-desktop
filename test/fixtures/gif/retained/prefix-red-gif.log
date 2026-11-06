@@ -1,0 +1,630 @@
+# MSGR-14.12-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 799ef307837dcbbacbfbf5919b41b6e5ea66e897 (git archive), overlaid with ONLY these test files: test/image-gif.test.mjs, test/attachments-gif.test.mjs, test/fixtures/attachments/gif-fixtures.mjs, test/fixtures/gif/write-retained.mjs; built with the base sources.
+# Command: node --test test/image-gif.test.mjs test/attachments-gif.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/gif/prefix-red.mjs.
+✖ the registry gains exactly attachments.animation, right after attachments.image: an opaque message ref in; a state, one frame size, counts, delays and RGBA out (1.809916ms)
+✖ AC1 R2 drop/paste: a GIF carrying a comment, XMP, an ICC block, a plain-text block and trailing bytes is sanitized BEFORE sealing; Alice opens an animated GIF with none of it (406.710917ms)
+✖ AC1 picker: the same GIF picked in the main-process dialog is sanitized before sealing; the user's file on disk is untouched (335.949625ms)
+✖ AC1 invalid / malicious media is decided in the isolated worker and refused whole BEFORE any request or write: malformed ones image-malformed, ones past the bounds image-unsupported (768.183667ms)
+✖ a worker that exits mid-request fails the GIF send ("failed", staged) and never sends the original; Send again sanitizes in a re-forked worker (483.026333ms)
+✖ AC1 received GIF: its thumbnail is the first frame of a sanitized copy; attachments.animation answers every frame, its delays and loop forever; nothing is stored for it (720.270125ms)
+✖ the sender's own GIF animates from what was sealed; a PNG answers none WITHOUT being opened or handed to the worker (685.846917ms)
+✖ transport vs decrypt stay distinct for a received GIF, and neither decodes anything; a verified retry animates (340.560709ms)
+✖ a worker failure while deriving frames is `failed` (never the original); asking again forks a fresh worker (334.859583ms)
+✖ AC2 protection: when the window is hidden ALONE, attachments.animation answers protected with no pixels, before opening anything (335.495ms)
+✖ AC2 protection: when the screen is locked ALONE, attachments.animation answers protected with no pixels, before opening anything (329.907666ms)
+✖ AC2 protection: when the computer is unlinked ALONE, attachments.animation answers protected with no pixels, before opening anything (364.777375ms)
+✖ AC2 protection is checked AGAIN after the decode: hidden while the worker ran, no frame crosses (379.382292ms)
+✔ whole-call refusals: a malformed ref or one that is not a live message of a listed chat is refused, nothing read or written (415.477416ms)
+✖ at rest and on the wire: after sending and receiving GIFs, the data directory and everything that left hold no GIF metadata canary and no frame pixels (674.770167ms)
+✖ R1: imageKind() routes GIF87a and GIF89a by signature to the worker (pre-fix: null, a plain file) (2.518292ms)
+✖ sanitized: the comment, XMP, ICC and plain-text extensions and the bytes after the trailer are gone (each scan red on the input first); frames, delays and the loop stay (1.758584ms)
+✖ the thumbnail and the viewer rendition are the FIRST frame, decoded from the sanitized bytes (0.406208ms)
+✖ frames: every frame composited at its own delay, the NETSCAPE loop forever as plays 0, no image bytes in the answer (0.454042ms)
+✖ decoder: GIF87a without extensions, interlaced rows, transparency over a disposal-to-background frame (0.275667ms)
+✖ decoder: a 128 x 128 frame over a 256-colour palette whose LZW table fills and clears many times decodes to exactly its pixels (7.632709ms)
+✖ delays: 0 and 10 ms frames play at 100 ms (the browsers' rule); 20 ms is kept (0.218542ms)
+✖ refused whole in the worker, never the original: truncated (0.56ms)
+✖ refused whole in the worker, never the original: noTrailer (0.334041ms)
+✖ refused whole in the worker, never the original: corruptLzw (0.331125ms)
+✖ refused whole in the worker, never the original: outside (0.251ms)
+✖ refused whole in the worker, never the original: noColorTable (0.212834ms)
+✖ refused whole in the worker, never the original: shortPixels (0.196ms)
+✖ refused whole in the worker, never the original: oversized (0.241541ms)
+✖ refused whole in the worker, never the original: tooManyFrames (2.003083ms)
+✖ bounds: every answer fits animEdge and the RGBA budget (more frames scale down further), and the main process mirrors the worker's bounds (0.319833ms)
+✖ checkReply / checkFramesReply re-derive every GIF answer: off-shape, oversized or mis-signed replies are refused (0.44925ms)
+✖ retained evidence: retained/gif-cases.json was written from the CURRENT sources and every case re-derives identically (9.647583ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 1
+ℹ fail 32
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6881.043208
+
+✖ failing tests:
+
+test at test/attachments-gif.test.mjs:23:1
+✖ the registry gains exactly attachments.animation, right after attachments.image: an opaque message ref in; a state, one frame size, counts, delays and RGBA out (1.809916ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  -1 !== 45
+  
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:25:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: -1,
+    expected: 45,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/attachments-gif.test.mjs:30:1
+✖ AC1 R2 drop/paste: a GIF carrying a comment, XMP, an ICC block, a plain-text block and trailing bytes is sanitized BEFORE sealing; Alice opens an animated GIF with none of it (406.710917ms)
+  AssertionError [ERR_ASSERTION]: the received file carries no metadata byte
+  + actual - expected
+  
+  + [
+  +   'comment',
+  +   'xmp',
+  +   'icc',
+  +   'text',
+  +   'trailer'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:39:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'comment', 'xmp', 'icc', 'text', 'trailer' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/attachments-gif.test.mjs:47:1
+✖ AC1 picker: the same GIF picked in the main-process dialog is sanitized before sealing; the user's file on disk is untouched (335.949625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'comment',
+  +   'xmp',
+  +   'icc',
+  +   'text',
+  +   'trailer'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:57:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'comment', 'xmp', 'icc', 'text', 'trailer' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/attachments-gif.test.mjs:62:1
+✖ AC1 invalid / malicious media is decided in the isolated worker and refused whole BEFORE any request or write: malformed ones image-malformed, ones past the bounds image-unsupported (768.183667ms)
+  AssertionError [ERR_ASSERTION]: truncated
+  + actual - expected
+  
+    [
+  +   true,
+  +   'queued',
+  +   'a697dc2374bac7a66682115e264cba06'
+  -   false,
+  -   'image-malformed',
+  -   ''
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:69:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ true, 'queued', 'a697dc2374bac7a66682115e264cba06' ],
+    expected: [ false, 'image-malformed', '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/attachments-gif.test.mjs:77:1
+✖ a worker that exits mid-request fails the GIF send ("failed", staged) and never sends the original; Send again sanitizes in a re-forked worker (483.026333ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   true,
+  +   'queued',
+  +   1,
+  +   1
+  -   false,
+  -   'failed',
+  -   0,
+  -   0
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:83:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ true, 'queued', 1, 1 ],
+    expected: [ false, 'failed', 0, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/attachments-gif.test.mjs:101:1
+✖ AC1 received GIF: its thumbnail is the first frame of a sanitized copy; attachments.animation answers every frame, its delays and loop forever; nothing is stored for it (720.270125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'none',
+  +   0,
+  +   0
+  -   'ready',
+  -   4,
+  -   4
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:107:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'none', 0, 0 ],
+    expected: [ 'ready', 4, 4 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/attachments-gif.test.mjs:121:1
+✖ the sender's own GIF animates from what was sealed; a PNG answers none WITHOUT being opened or handed to the worker (685.846917ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:292:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:161:43)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:127:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/attachments-gif.test.mjs:134:1
+✖ transport vs decrypt stay distinct for a received GIF, and neither decodes anything; a verified retry animates (340.560709ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:292:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:161:43)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:140:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/attachments-gif.test.mjs:152:1
+✖ a worker failure while deriving frames is `failed` (never the original); asking again forks a fresh worker (334.859583ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:292:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:161:43)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:157:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/attachments-gif.test.mjs:164:3
+✖ AC2 protection: when the window is hidden ALONE, attachments.animation answers protected with no pixels, before opening anything (335.495ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:292:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:161:43)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:169:32)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/attachments-gif.test.mjs:164:3
+✖ AC2 protection: when the screen is locked ALONE, attachments.animation answers protected with no pixels, before opening anything (329.907666ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:292:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:161:43)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:169:32)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/attachments-gif.test.mjs:164:3
+✖ AC2 protection: when the computer is unlinked ALONE, attachments.animation answers protected with no pixels, before opening anything (364.777375ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:292:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:161:43)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:169:32)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/attachments-gif.test.mjs:176:1
+✖ AC2 protection is checked AGAIN after the decode: hidden while the worker ran, no frame crosses (379.382292ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:292:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:161:43)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:180:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/attachments-gif.test.mjs:200:1
+✖ at rest and on the wire: after sending and receiving GIFs, the data directory and everything that left hold no GIF metadata canary and no frame pixels (674.770167ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:292:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:161:43)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:205:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/image-gif.test.mjs:22:1
+✖ R1: imageKind() routes GIF87a and GIF89a by signature to the worker (pre-fix: null, a plain file) (2.518292ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 'gif'
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:23:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'gif',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:29:1
+✖ sanitized: the comment, XMP, ICC and plain-text extensions and the bytes after the trailer are gone (each scan red on the input first); frames, delays and the loop stay (1.758584ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   false,
+  +   undefined,
+  +   undefined,
+  +   undefined
+  -   true,
+  -   'gif',
+  -   4,
+  -   4
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:33:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ false, undefined, undefined, undefined ],
+    expected: [ true, 'gif', 4, 4 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:44:1
+✖ the thumbnail and the viewer rendition are the FIRST frame, decoded from the sanitized bytes (0.406208ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'width')
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:46:29)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/image-gif.test.mjs:53:1
+✖ frames: every frame composited at its own delay, the NETSCAPE loop forever as plays 0, no image bytes in the answer (0.454042ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'width')
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:55:50)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/image-gif.test.mjs:63:1
+✖ decoder: GIF87a without extensions, interlaced rows, transparency over a disposal-to-background frame (0.275667ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'width')
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:65:27)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/image-gif.test.mjs:76:1
+✖ decoder: a 128 x 128 frame over a 256-colour palette whose LZW table fills and clears many times decodes to exactly its pixels (7.632709ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'rgba')
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:83:27)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/image-gif.test.mjs:86:1
+✖ delays: 0 and 10 ms frames play at 100 ms (the browsers' rule); 20 ms is kept (0.218542ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'delays')
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:88:22)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/image-gif.test.mjs:92:3
+✖ refused whole in the worker, never the original: truncated (0.56ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 7,
+      ok: false,
+  +   reason: 'not-image',
+  -   reason: 'malformed',
+      v: 'msgr-media-decode/1'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:94:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'not-image' },
+    expected: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'malformed' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:92:3
+✖ refused whole in the worker, never the original: noTrailer (0.334041ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 7,
+      ok: false,
+  +   reason: 'not-image',
+  -   reason: 'malformed',
+      v: 'msgr-media-decode/1'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:94:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'not-image' },
+    expected: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'malformed' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:92:3
+✖ refused whole in the worker, never the original: corruptLzw (0.331125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 7,
+      ok: false,
+  +   reason: 'not-image',
+  -   reason: 'malformed',
+      v: 'msgr-media-decode/1'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:94:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'not-image' },
+    expected: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'malformed' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:92:3
+✖ refused whole in the worker, never the original: outside (0.251ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 7,
+      ok: false,
+  +   reason: 'not-image',
+  -   reason: 'malformed',
+      v: 'msgr-media-decode/1'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:94:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'not-image' },
+    expected: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'malformed' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:92:3
+✖ refused whole in the worker, never the original: noColorTable (0.212834ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 7,
+      ok: false,
+  +   reason: 'not-image',
+  -   reason: 'malformed',
+      v: 'msgr-media-decode/1'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:94:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'not-image' },
+    expected: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'malformed' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:92:3
+✖ refused whole in the worker, never the original: shortPixels (0.196ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 7,
+      ok: false,
+  +   reason: 'not-image',
+  -   reason: 'malformed',
+      v: 'msgr-media-decode/1'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:94:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'not-image' },
+    expected: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'malformed' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:92:3
+✖ refused whole in the worker, never the original: oversized (0.241541ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 7,
+      ok: false,
+  +   reason: 'not-image',
+  -   reason: 'unsupported',
+      v: 'msgr-media-decode/1'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:94:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'not-image' },
+    expected: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'unsupported' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:92:3
+✖ refused whole in the worker, never the original: tooManyFrames (2.003083ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 7,
+      ok: false,
+  +   reason: 'not-image',
+  -   reason: 'unsupported',
+      v: 'msgr-media-decode/1'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:94:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'not-image' },
+    expected: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'unsupported' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:100:1
+✖ bounds: every answer fits animEdge and the RGBA budget (more frames scale down further), and the main process mirrors the worker's bounds (0.319833ms)
+  TypeError [Error]: gifModule.gifFrames is not a function
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:103:26)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/image-gif.test.mjs:110:1
+✖ checkReply / checkFramesReply re-derive every GIF answer: off-shape, oversized or mis-signed replies are refused (0.44925ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== 'gif'
+  
+      at TestContext.<anonymous> (file://<base>/test/image-gif.test.mjs:112:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'gif',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/image-gif.test.mjs:123:1
+✖ retained evidence: retained/gif-cases.json was written from the CURRENT sources and every case re-derives identically (9.647583ms)
+  [Error: ENOENT: no such file or directory, open '<base>/test/fixtures/gif/retained/gif-cases.json'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/test/fixtures/gif/retained/gif-cases.json' }

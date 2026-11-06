@@ -14,6 +14,7 @@ import { readFile } from 'node:fs/promises';
 import { createMediaDecoder, mediaWorkerEnv, mediaWorkerForkOptions, utilityChannel } from '../dist/main/media-decoder.js';
 import { bindScreenLock, bindWindow, createMediaProtection } from '../dist/main/media-protection.js';
 import { jpegFixture, metadataIn } from './fixtures/attachments/exif-fixtures.mjs';
+import { animatedGif, gifMetadataIn } from './fixtures/attachments/gif-fixtures.mjs';
 import { requiredChecks } from './probe/evidence.mjs';
 
 const host = new URL('./fixtures/attachments/worker-host.mjs', import.meta.url);
@@ -76,6 +77,20 @@ test('MSGR-14.11-DESKTOP separate process: the viewer rendition of the same JPEG
     const r = await within(decoder.view(new Uint8Array(jpegFixture({ metadata: true }))), 15000, 'viewer rendition from the worker process');
     assert.notEqual(forks[0].pid, process.pid, 'decoded in another OS process');
     assert.deepEqual([r.ok, r.view.width, r.view.height, r.view.rgba instanceof Uint8Array, r.view.rgba.length, 'bytes' in r], [true, 16, 16, true, 16 * 16 * 4, false]);
+  } finally { decoder.stop(); await Promise.all(forks.map((cp) => within(exited(cp), 15000, 'worker exit after stop'))); }
+});
+test('MSGR-14.12-DESKTOP separate process: a GIF with comment / XMP / ICC / plain-text blocks is sanitized in the worker process, and its player frames cross back alone (no image bytes)', async () => {
+  const forks = [];
+  const decoder = createMediaDecoder(() => { const cp = forkHost('serve'); forks.push(cp); return utilityChannel(asUtility(cp)); });
+  try {
+    const input = new Uint8Array(animatedGif());
+    assert.ok(gifMetadataIn(input).length > 0, 'canary: the input carries the metadata the scan looks for');
+    const r = await within(decoder.prepare(input), 15000, 'sanitized GIF from the worker process');
+    assert.notEqual(forks[0].pid, process.pid, 'sanitized in another OS process');
+    assert.deepEqual([r.ok, r.format, gifMetadataIn(r.bytes), r.thumb.width], [true, 'gif', [], 4]);
+    const f = await within(decoder.frames(input), 15000, 'GIF frames from the worker process');
+    assert.deepEqual([f.ok, f.frames.delays, f.frames.plays, f.frames.rgba instanceof Uint8Array, f.frames.rgba.length, 'bytes' in f], [true, [100, 200, 300], 0, true, 3 * 4 * 4 * 4, false]);
+    assert.equal(forks.length, 1, 'one worker answered both');
   } finally { decoder.stop(); await Promise.all(forks.map((cp) => within(exited(cp), 15000, 'worker exit after stop'))); }
 });
 test('separate process: a worker killed mid-request rejects that request, and the next request re-forks a new process that answers', async () => {

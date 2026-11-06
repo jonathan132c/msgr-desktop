@@ -17,10 +17,10 @@ test('the registry gains exactly search.run, search.result, messages.open and me
   // Followed only by MSGR-13.8-DESKTOP's layout pair (test/chat-layout-capability.test.mjs pins it) and MSGR-13.4-DESKTOP's
   // seven folder channels (test/chat-folders-capability.test.mjs) and MSGR-13.5-DESKTOP's chats.folderUndo, then MSGR-13.6-DESKTOP's three request channels
   // (test/chat-requests-capability.test.mjs), MSGR-14.1-DESKTOP's composer three, MSGR-14.10-DESKTOP's six attachments,
-  // MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's attachments.image, MSGR-15.2-DESKTOP's three safety.*
-  // channels, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read (test/receipts-capability.test.mjs) and
-  // MSGR-14.3-DESKTOP's typing pair; MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs), last.
-  assert.deepEqual(Object.keys(capabilities).slice(-42, -36), [...channels, 'chats.layout', 'chats.setLayout']);
+  // MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's attachments.image, MSGR-14.12-DESKTOP's attachments.animation,
+  // MSGR-15.2-DESKTOP's three safety.* channels, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read
+  // (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair; MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs), last.
+  assert.deepEqual(Object.keys(capabilities).slice(-43, -37), [...channels, 'chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });

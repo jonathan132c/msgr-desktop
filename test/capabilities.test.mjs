@@ -40,6 +40,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'chats.folderUndo',
       'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
       'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
+      // MSGR-14.12-DESKTOP: the inline GIF player's frames, right after the viewer's picture.
+      'attachments.animation',
       'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl',
       'messages.read', 'typing.set', 'typing.status', 'messages.edit',
       // MSGR-12.13-DESKTOP: onboarding for a linked account without a username, newest last.

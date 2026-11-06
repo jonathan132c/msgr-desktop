@@ -88,7 +88,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-12.8-DESKTOP: the history import main.ts composes at launch (the link flow's history port) and its codec.
   'src/main/history-import.ts', 'src/main/history-codec.ts',
   // MSGR-13.7-DESKTOP: the chat row menu's actions and boundary main.ts composes at launch.
-  'src/main/chat-actions.ts', 'src/main/chat-actions-boundary.ts']);
+  'src/main/chat-actions.ts', 'src/main/chat-actions-boundary.ts',
+  // MSGR-14.12-DESKTOP: the GIF sanitizer / frame decoder the worker loads, the player's main-process side and the player script.
+  'src/main/image-gif.ts', 'src/main/attachment-animation.ts', 'src/renderer/gif.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

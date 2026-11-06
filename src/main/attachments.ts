@@ -7,6 +7,7 @@ import type { DeviceStore } from './device-store.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaResult } from './media-decoder.js';
 import { maxImageBytes, readThumb, thumbRecordId, writeThumb, type ImageRefusal, type ThumbRecord } from './attachment-thumbs.js';
 import { viewImage, type ViewImage } from './attachment-viewer.js';
+import { animateImage, type Animation } from './attachment-animation.js';
 import type { AttachmentSink, Messages, SendState } from './messages.js';
 import type { DeviceAuth } from './unlink.js';
 import type { MessageSearch } from './search.js';
@@ -52,6 +53,11 @@ import type { MessageSearch } from './search.js';
  * Named gaps: attachments go to direct chats only (a group message carries only text, MSGR-6.3-IOS) and leave no own-device
  * copy (no published sentSync carries one); images are not re-encoded (a sanitized JPEG/PNG keeps its stored pixels and
  * orientation); a disappearing attachment message's stored ciphertext stays until the wipe. Nothing here logs.
+ * MSGR-14.12-DESKTOP: a GIF (GIF87a / GIF89a signature) takes exactly the JPEG/PNG path: buffered whole (maxImageBytes),
+ * sanitized in the worker (comment, plain-text, XMP and other application blocks dropped; NETSCAPE looping kept), THEN
+ * sealed as image/gif; a malformed one (truncated, corrupt LZW, a frame outside the screen) is `image-malformed` and one past
+ * the worker's GIF bounds `image-unsupported`, both before any write or request; its thumbnail is its first frame. animation()
+ * derives the inline player's frames on demand (attachment-animation.ts), never stored.
  */
 export const attachmentNamespace = 'inbox' as const, attachmentFormat = 'msgr-attachment/1';
 export const attachmentRecordId = (messageRef: string) => `attachment/${messageRef}`;
@@ -109,7 +115,7 @@ export interface AttachmentPorts {
   /** The automatic per-message download budget in sealed bytes (default maxAutoDownloadBytes). */
   autoDownloadBytes?: number;
   /** MSGR-14.20-DESKTOP: the isolated media worker (media-decoder.ts): sanitize + dimensions + thumbnail; MSGR-14.11-DESKTOP the viewer rendition. */
-  media: Pick<MediaDecoder, 'prepare' | 'view'>;
+  media: Pick<MediaDecoder, 'prepare' | 'view' | 'frames'>;
 }
 /**
  * The production `live` port: `messageRef` is the focused message of one chat the list shows now, in its live history
@@ -142,6 +148,8 @@ export interface Attachments {
   thumbnail(messageRef: string): ThumbRecord | null;
   /** MSGR-14.11-DESKTOP: the viewer rendition of a live message's image, derived on demand (attachment-viewer.ts); throws like thumbnail(). */
   image(messageRef: string): Promise<ViewImage>;
+  /** MSGR-14.12-DESKTOP: the inline player frames of a live GIF message, derived on demand (attachment-animation.ts); throws like thumbnail(). */
+  animation(messageRef: string): Promise<Animation>;
   /**
    * Moves whenever the attachment state of one of `messageRefs` changed (messages.open folds in the open window's, so another
    * chat's attachment activity never re-derives this one); without refs, whenever any changed.
@@ -175,6 +183,8 @@ export function sizeLabel(bytes: number): string {
   const mb = bytes / 1_048_576;
   return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
+/** A kind the isolated worker sanitizes before anything is sealed: JPEG, PNG and (MSGR-14.12-DESKTOP) GIF. */
+const sanitizable = (kind: ReturnType<typeof imageKind>) => kind === 'jpeg' || kind === 'png' || kind === 'gif';
 /** Keeps freshly sealed chunks and feeds each to the staged file's running digest (one chunk at a time, as it is sealed). */
 const keep = (s: Staged, chunks: readonly Buffer[]) => { for (const c of chunks) { s.hash.update(c); s.sealed.push(c); } };
 /** One turn of the event loop: long work over a 100 MiB file yields between 1 MiB steps, so IPC keeps being answered. */
@@ -238,8 +248,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (!sealed) return;
     const plain = await openWhole(sealed, file);
     try {
-      const kind = imageKind(plain.subarray(0, kindPrefix));
-      if (kind !== 'jpeg' && kind !== 'png') return;
+      if (!sanitizable(imageKind(plain.subarray(0, kindPrefix)))) return;
       const r = await ports.media.prepare(plain);
       if (!r.ok) return;
       r.bytes.fill(0);
@@ -251,8 +260,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     const head = Buffer.concat(s.head); s.head = [];
     const kind = imageKind(head.subarray(0, kindPrefix));
     if (kind === 'other') { s.mode = 'refused'; s.refusal = 'image-unsupported'; }
-    else if ((kind === 'jpeg' || kind === 'png') && s.size > maxImageBytes) { s.mode = 'refused'; s.refusal = 'image-too-large'; }
-    else if (kind === 'jpeg' || kind === 'png') { s.mode = 'image'; s.image = Buffer.alloc(s.size); }
+    else if (sanitizable(kind) && s.size > maxImageBytes) { s.mode = 'refused'; s.refusal = 'image-too-large'; }
+    else if (sanitizable(kind)) { s.mode = 'image'; s.image = Buffer.alloc(s.size); }
     else { s.mode = 'stream'; s.sealer = createChunkSealer(s.key, s.nonce, s.size); }
     try { feed(s, head, 0); } finally { head.fill(0); }
   };
@@ -392,6 +401,11 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     return Object.freeze({ state: result.state, messageRef: result.messageRef });
   }
 
+  /** The viewer's and the player's view of a message (attachment-viewer.ts / attachment-animation.ts): its shown state and first file, then that file opened in memory. */
+  const firstFile = (ref: string) => { const store = ports.store(), r = store ? readRecord(store, ref) : null; return r && { state: shown(ref, r), file: r.files[0] as StoredFile }; };
+  const openFile = async (file: Readonly<{ size: number }>) => {
+    const s = ports.store(), f = file as StoredFile, sealed = s ? await s.getAttachment(storedAttachmentId(f.attachmentId)) : null; return sealed ? openWhole(sealed, f) : null;
+  };
   const self: Attachments = Object.freeze({
     begin(file: Readonly<{ name: string; type: string; size: number }>) {
       if (!isObject(file) || typeof file.name !== 'string' || typeof file.type !== 'string' || !Number.isSafeInteger(file.size) || file.size < 0) throw new Error('attachment refused');
@@ -475,9 +489,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (!isRef(messageRef) || !store || !ports.live(messageRef)) throw new Error('attachment refused');
       return readThumb(store, messageRef);
     },
-    image: (messageRef: string) => viewImage(messageRef, { live: ports.live, media: ports.media, record: (ref) => {
-      const store = ports.store(), r = store ? readRecord(store, ref) : null; return r && { state: shown(ref, r), file: r.files[0] as StoredFile }; },
-    open: async (file) => { const s = ports.store(), f = file as StoredFile, sealed = s ? await s.getAttachment(storedAttachmentId(f.attachmentId)) : null; return sealed ? openWhole(sealed, f) : null; } }),
+    image: (messageRef: string) => viewImage(messageRef, { live: ports.live, media: ports.media, record: firstFile, open: openFile }),
+    animation: (messageRef: string) => animateImage(messageRef, { live: ports.live, media: ports.media, record: firstFile, open: openFile }),
     revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
     sink: (): AttachmentSink => Object.freeze({
       async received(messageRef: string, doc: PeerAttachment, auto: boolean) {

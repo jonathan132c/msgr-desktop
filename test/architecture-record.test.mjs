@@ -121,6 +121,8 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(thumbsOwned, ['attachments.thumbnail'], 'MSGR-14.20-DESKTOP owns the protected image thumbnail');
   const viewerOwned = await owned('msgr-14-11-desktop.yaml');
   assert.deepEqual(viewerOwned, ['attachments.image'], 'MSGR-14.11-DESKTOP owns the protected image viewer picture');
+  const animationOwned = await owned('msgr-14-12-desktop.yaml');
+  assert.deepEqual(animationOwned, ['attachments.animation'], 'MSGR-14.12-DESKTOP owns the protected inline GIF player frames');
   const linksOwned = await owned('msgr-14-15-desktop.yaml');
   assert.deepEqual(linksOwned, ['messages.openUrl'], 'MSGR-14.15-DESKTOP owns opening message links');
   const typingOwned = await owned('msgr-14-3-desktop.yaml');
@@ -136,7 +138,7 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const actionsOwned = await owned('msgr-13-7-desktop.yaml');
   assert.deepEqual(actionsOwned, ['chats.pin', 'chats.delete'], 'MSGR-13.7-DESKTOP owns the chat row menu\'s pin and local delete');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
-    ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...safetyOwned, ...linksOwned,
+    ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));

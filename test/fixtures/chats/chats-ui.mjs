@@ -42,6 +42,10 @@
 // write is logged with what the dialog then SHOWS in signals.viewer. MSGR_RENDERER_SRC without a viewer.js runs nothing for it.
 // MSGR-14.6-DESKTOP: the conversation also holds index.html's #message-menu (Edit; its data-* writes wake until()) and the
 // composer's hidden #composer-cancel; a test passes `isTrusted: true` in dispatch() for the user's own contextmenu / keys.
+// MSGR-14.12-DESKTOP: with `gif: true` the production inline GIF player (src/renderer/gif.js) runs after viewer.js, as in
+// index.html (over #transcript and the thumbnails search.js paints; its timers are the same controlled ones, tick()); every
+// #transcript data-* write wakes until() (data-thumbs / data-gifs), and setMedia('(prefers-reduced-motion: reduce)', v) plays the
+// OS reduced-motion switch. MSGR_RENDERER_SRC without a gif.js runs nothing for it (the pre-fix renderer).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -54,7 +58,8 @@ const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size:
 export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
-  composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false } = {}) {
+  composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
+  reducedMotion = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -63,6 +68,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     withQuotes ? read('quote.js').catch(() => '') : '']);
   const viewerSource = withViewer ? await read('viewer.js').catch(() => '') : '';
   const safetySource = withSafety ? await read('safety.js').catch(() => '') : '';
+  const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -320,7 +326,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; }, deleteProperty: (t, k) => { delete t[k]; notify(); return true; } });
   }
 
-  const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false, '(min-width: 1600px)': max4 };
+  const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false, '(min-width: 1600px)': max4,
+    '(prefers-reduced-motion: reduce)': reducedMotion };
   const mediaListeners = {};
   // innerWidth / innerHeight: the modeled window's viewport (MSGR-14.4-DESKTOP quote.js keeps its menu inside it).
   const window = { innerWidth: 1280, innerHeight: 800, matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
@@ -399,6 +406,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     count: byId.get('viewer-count').textContent, prev: !byId.get('viewer-prev').disabled, next: !byId.get('viewer-next').disabled } : null);
   if (viewerNode) watch(viewerNode, signals.viewer, showViewer);
   if (withViewer && viewerSource !== '') vm.runInContext(viewerSource, context);
+  if (withGif && gifSource !== '') vm.runInContext(gifSource, context);
   // MSGR-15.2-DESKTOP: with `safety: true` the production safety-number script runs last, as in index.html; every #safety
   // data-* write (state, loads) wakes until(). MSGR_RENDERER_SRC without a safety.js runs nothing for it (the pre-fix renderer).
   if (withSafety) {
@@ -426,7 +434,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
+    viewerLoaded: viewerSource !== '', gifLoaded: gifSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

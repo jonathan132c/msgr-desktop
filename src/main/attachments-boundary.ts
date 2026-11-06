@@ -1,6 +1,6 @@
 import { maxAppendBytes, type Attachments } from './attachments.js';
 import { base64Bytes } from './attachments-codec.js';
-import { viewEdge } from './media-decoder.js';
+import { animBudget, animEdge, gifMaxFrames, viewEdge } from './media-decoder.js';
 import type { MediaProtection } from './media-protection.js';
 import type { CapabilityHandlersFor } from './security.js';
 
@@ -32,6 +32,12 @@ import type { CapabilityHandlersFor } from './security.js';
  *     it ran still crosses no pixel). `ready` carries the viewer rendition (long edge <= viewEdge, so one answer is bounded:
  *     at most 1600 x 1600 x 4 bytes of RGBA) decoded in the isolated worker from the sanitized image; every other state
  *     carries width 0, height 0 and rgba ''. messageRef '' is the protection-only form (protected | none). Nothing is stored.
+ *   - MSGR-14.12-DESKTOP attachments.animation {messageRef} -> {state ready | none | protected | transport | decrypt | failed,
+ *     width, height, frames, plays, delays, rgba}: a GIF message's inline player frames under the SAME protection, unchanged
+ *     (consulted FIRST, after only the ref's shape, and AGAIN once the decode returned). `ready` carries every frame at one
+ *     size (long edge <= animEdge), concatenated in rgba, their space-joined delays in ms and the play count (0 = forever),
+ *     re-checked here against animEdge / gifMaxFrames / animBudget (at most 16 MiB of RGBA per answer); every other state
+ *     carries zeros and empty strings. messageRef '' is the protection-only form (protected | none). Nothing is stored.
  * None returns or accepts a path, URL, attachment id, aci, conversation id, message id or key.
  */
 export const maxAppendChars = Math.ceil(maxAppendBytes / 3) * 4;
@@ -40,10 +46,11 @@ const refused = () => new Error('attachment refused');
 const answer = (state: string, messageRef: string) => ({ schemaVersion: 1, sent: state === 'queued' || state === 'waiting' || state === 'held', state, messageRef });
 const noPixels = (state: string) => ({ schemaVersion: 1, state, width: 0, height: 0, rgba: '' });
 const pixels = (rgba: Uint8Array) => Buffer.from(rgba.buffer, rgba.byteOffset, rgba.length).toString('base64');
+const noFrames = (state: string) => ({ schemaVersion: 1, state, width: 0, height: 0, frames: 0, plays: 0, delays: '', rgba: '' });
 
 export function attachmentsBoundary(attachments: () => Attachments, protection: () => Pick<MediaProtection, 'revealAllowed'>)
   : CapabilityHandlersFor<'attachments.begin' | 'attachments.append' | 'attachments.send' | 'attachments.pick' | 'attachments.save' | 'attachments.retry'
-    | 'attachments.thumbnail' | 'attachments.image'> {
+    | 'attachments.thumbnail' | 'attachments.image' | 'attachments.animation'> {
   return Object.freeze({
     'attachments.begin': ({ name, type, size }: { name: string; type: string; size: number }) => {
       const r = attachments().begin({ name, type, size });
@@ -85,6 +92,17 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       if (v.state !== 'ready' || !v.view) return noPixels(v.state === 'ready' ? 'none' : v.state);
       if (v.view.width > viewEdge || v.view.height > viewEdge || v.view.rgba.length !== v.view.width * v.view.height * 4) throw refused();
       return { schemaVersion: 1, state: 'ready', width: v.view.width, height: v.view.height, rgba: pixels(v.view.rgba) };
+    },
+    'attachments.animation': async ({ messageRef }: { messageRef: string }) => {
+      if (messageRef !== '' && !/^[0-9a-f]{32}$/.test(messageRef)) throw refused();
+      if (!protection().revealAllowed()) return noFrames('protected');
+      if (messageRef === '') return noFrames('none');
+      const a = await attachments().animation(messageRef);
+      if (!protection().revealAllowed()) return noFrames('protected');
+      if (a.state !== 'ready' || !a.frames) return noFrames(a.state === 'ready' ? 'none' : a.state);
+      const f = a.frames, n = f.delays.length;
+      if (f.width > animEdge || f.height > animEdge || n < 1 || n > gifMaxFrames || f.rgba.length !== f.width * f.height * 4 * n || f.rgba.length > animBudget) throw refused();
+      return { schemaVersion: 1, state: 'ready', width: f.width, height: f.height, frames: n, plays: f.plays, delays: f.delays.join(' '), rgba: pixels(f.rgba) };
     },
   });
 }

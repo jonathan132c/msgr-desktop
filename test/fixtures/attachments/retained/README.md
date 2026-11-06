@@ -28,7 +28,9 @@ Not evidence of (recorded incomplete, never passed):
   process environment with `ps -E`, so that check needs its own measurement there), Linux desktops that never send
   lock-screen, installer/signing proofs;
 - live phone interop with sanitized attachments;
-- GIF comment/XMP extensions (sent unsanitized: a named gap);
+- GIF on a real host: MSGR-14.12-DESKTOP now sanitizes GIF comment/XMP/plain-text/application extensions in the worker (its
+  evidence and its own incomplete list: `../../gif/retained/README.md`); the real utilityProcess run of a GIF is not part of
+  this probe's media phase;
 - the image viewer's protection at the OS level beyond the probe (MSGR-14.11-DESKTOP reuses `src/main/media-protection.ts`
   unchanged; its own retained evidence and incomplete list: `../../viewer/retained/README.md`);
 - Windows and Linux `npm run layout` / `npm run bench:transcript` retained artifacts for the changed renderer (only
