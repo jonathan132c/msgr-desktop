@@ -118,6 +118,10 @@ function compose(h, state) {
   // MSGR-14.3-DESKTOP: a scenario may hold the ephemeral sendNow (holdSendNow) to see what waits behind its round trip.
   let held = null;
   const sendNow = async (input) => { const gate = held; if (gate) { gate.enter(); await gate.released; } return h.session.sendNow(input); };
+  // MSGR-14.18-DESKTOP: the message path's lane is the initial sync's serial queue (sync.ts exclusive), unchanged; a scenario
+  // may wait for the message path's NEXT job to be queued on it (laneQueued), e.g. behind a job holdLane() keeps on it.
+  const laneWaiters = [];
+  const exclusive = (work) => { const queued = h.sync.exclusive(work); for (const w of laneWaiters.splice(0)) w(); return queued; };
   let messages = null;
   const typing = createTyping({ now: () => h.clock.now, timer: typingTimer, enabled: () => typingIndicatorsOn(h.store()),
     online: () => h.session.status().state === 'online', send: (ref, action) => messages.typing(ref, action), members: () => h.chats.members() });
@@ -139,7 +143,7 @@ function compose(h, state) {
   if (previews) gate.previews = () => previews;
   messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle, ...gate,
     enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
-    history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
+    history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive,
     // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
     attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts,
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
@@ -180,6 +184,19 @@ function compose(h, state) {
       held = { enter, released };
       return { entered, release: () => { held = null; release(); } };
     },
+    /**
+     * MSGR-14.18-DESKTOP: holds the serial lane (the SAME sync.ts exclusive queue messages.ts seals on) with another job:
+     * `entered` resolves once that job runs; release(work) lets it run `work` (still on the lane, so before anything queued
+     * behind it) and finish, resolving when it did. Never call settled() while held: it waits on what is queued behind.
+     */
+    holdLane() {
+      let enter, open, inside = null, released = false;
+      const entered = new Promise((resolve) => { enter = resolve; }), gate = new Promise((resolve) => { open = resolve; });
+      const done = h.sync.exclusive(async () => { enter(); await gate; await inside?.(); });
+      return { entered, release: (work) => { if (!released) { released = true; inside = work ?? null; open(); } return done; } };
+    },
+    /** MSGR-14.18-DESKTOP: resolves when the message path queues its next job on the lane. */
+    laneQueued: () => new Promise((resolve) => { laneWaiters.push(resolve); }),
     /** Moves the controlled clock by `ms` and fires every typing timer now due through its OWN callback (the production expiry path). */
     advance(ms) { h.clock.now += ms; const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length; },
     device: (aci, n = 1) => accounts.get(aci)[n - 1],

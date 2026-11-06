@@ -11,7 +11,9 @@ import { readApplied, type SyncStore } from './sync.js';
  *     leaves only when the account's synced "Typing indicators" setting is on (settings.typingIndicators, applied by the
  *     initial sync and privacySync; unknown or unreadable = off) AND the delivery session is online (a stale indicator is
  *     never queued for a later reconnect) AND messages.ts typing() agrees (a listed, so accepted, unblocked direct chat).
- *     Off, nothing is sealed, queued or sent: the decision is counted as `suppressed`, never deferred.
+ *     Off, nothing is sealed, queued or sent: the decision is counted as `suppressed`, never deferred. These are request-time
+ *     checks; messages.ts seal() re-checks the switch, the listed row and the block on the lane right before the seal and any
+ *     409/410 re-send (MSGR-14.18-DESKTOP), so a change applied in between still stops it (`sent` counts the request only).
  *   - inbound (received): per chat and sender, from messages.ts after its authorize-before-decrypt (own aci, blocked,
  *     unknown sender, non-member refused before decryption). A `started` older than typingShowMs (a replayed backlog) is
  *     ignored; a `stopped`, or the sender's text, ends it at once and cancels its expiry timer.

@@ -11,6 +11,7 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
 import { receivedCard, storedCard, type LinkPreviews } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { activeIn, windowed, type Applied } from './messages-group.js';
+import { blockedDirect, typingMayLeave } from './messages-policy.js';
 import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, readMessagesProgress, sameItem, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
@@ -72,7 +73,8 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     envelope type `typing`, never prekey/ciphertext, so the relay never wakes the peer for it (MSGR-14.23-DESKTOP) (accepted rows only, so
  *     never to a message request), but EPHEMERAL: it leaves only through the delivery session's sendNow (never the persisted
  *     outbox, never `sends`/`outbound`; sealed on the lane, its round trip awaited only after the lane is released), a 409/410 corrects the device set with the same bounded immediate re-send, and a
- *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. A received typing document (a typing-tagged envelope of either byte form, or an older peer's prekey/ciphertext one; a typing tag on any other document is `unsupported`), authorized before decryption like a text, goes to the `typing` port with its chat;
+ *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. MSGR-14.18-DESKTOP: seal() re-checks the
+    switch, the listed direct row and the block on the lane right before each seal (re-send too; messages-policy.ts typingMayLeave), and drops it on any change. A received typing document (a typing-tagged envelope of either byte form, or an older peer's prekey/ciphertext one; a typing tag on any other document is `unsupported`), authorized before decryption like a text, goes to the `typing` port with its chat;
  *     a received text from that sender ends it (`stopped`). Named gap: no group typing is sent (none is published for groups).
  *   - receipts (MSGR-14.2-DESKTOP): a decrypted `receipt` from an authorized 1:1 sender goes to receipts.ts applyPeer (in a
  *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
@@ -224,6 +226,9 @@ export function createMessages(ports: MessagePorts): Messages {
   const none = (reason: MessageRefusal, kind: typeof failure = 'other'): null => { fail(reason, kind); return null; };
   /** Seals `item` to every device of its peer (installing sessions first); null (with `failure` set) when it cannot. Runs on the lane. */
   async function seal(r: Ready, item: Retained, bundles: Bundles): Promise<Sealed | null> {
+    // MSGR-14.18-DESKTOP: a typing item (first send or 409/410 re-send) re-checks the switch, the listed row and the block NOW,
+    // on the lane: a change applied since the request drops it silently (never retained, so nothing about it leaves later).
+    if (transient.has(item) && !typingMayLeave(r, item.peerAci, members())) { failure = 'other'; return null; }
     const peers = ports.peers(r);
     if (!peers) return none('session-failed');
     const before = readMessagesProgress(r.store), aci = item.peerAci, devices = before.devices[aci] ?? [1], gate = ports.safety?.() ?? null;
@@ -308,13 +313,6 @@ export function createMessages(ports: MessagePorts): Messages {
   /** A group this computer may send to: synced, its conversation unblocked, this account an active (not pending) member. */
   function sendableGroup(r: Ready, groupId: string | null | undefined): boolean {
     try { return activeIn(readApplied(r.store), groupId, r.ctx.aci); } catch { return false; }
-  }
-  /** A direct peer this computer must not send to, by the same two signals authorize() refuses on (fails closed: blocked). */
-  function blockedDirect(r: Ready, aci: string): boolean {
-    try {
-      if (readAccountState(r.store).versions[`block:${aci}`]?.[1] === '1') return true;
-      return (readApplied(r.store)?.conversations ?? []).some((c) => c.kind === 'direct' && c.recipientAci === aci && c.blocked);
-    } catch { return true; }
   }
   /**
    * Hands this device's sender key to every member device lacking it (1:1), then queues ONE group entry of the text

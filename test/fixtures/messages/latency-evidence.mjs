@@ -23,7 +23,9 @@ export const latencySources = Object.freeze(['src/main/messages.ts', 'src/main/m
   // MSGR-14.4-DESKTOP: the quote re-derivation messages.ts send() calls.
   'src/main/quotes.ts',
   // MSGR-15.2-DESKTOP: the safety gate messages.ts seal() consults on every 1:1 send.
-  'src/main/safety-numbers.ts']);
+  'src/main/safety-numbers.ts',
+  // MSGR-14.18-DESKTOP: the send-policy reads messages.ts send() and seal() consult (blockedDirect, typingMayLeave).
+  'src/main/messages-policy.ts']);
 
 export async function latencyDigest(root = repoRoot) {
   const hash = createHash('sha256');

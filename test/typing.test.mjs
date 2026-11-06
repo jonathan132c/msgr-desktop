@@ -5,6 +5,7 @@
 // Every wait is on a production settled() signal, bounded and named.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { encodeAccountDocument } from '../dist/main/account-sync-codec.js';
 import { accountNamespace, accountStateFormat, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
 import { mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
@@ -374,4 +375,96 @@ test('MSGR-14.23 AC3 a `typing`-tagged envelope between two texts: shown, the re
     assert.deepEqual(texts, ['after typing', 'before typing'], 'each text once after the relaunch replay');
     assert.equal(g.typing.stats().shown, 0, 'nothing replayed after the cursor');
   } finally { if (g) await g.cleanup(); else await f.cleanup(); }
+});
+
+// MSGR-14.18-DESKTOP: typing.ts checks the switch (and messages.ts typing() the block and the listed row) when a signal is
+// REQUESTED, but the document is sealed later, on the serial lane, and a 409/410 re-send later still. These cases hold the
+// lane (fixtures/messages/harness.mjs holdLane: another job on the SAME sync.ts exclusive queue messages.ts seals on) and
+// change the state INSIDE that job, through the production account-state reducers (account-sync.ts apply(): what a decrypted
+// privacySync / blockSync from the phone runs, on that very queue), so the change lands after the request and before the
+// seal or re-send. The measured signal is the relay capture (PUT /v1/messages/<alice>) and the persisted records.
+// Pre-fix red run retained in fixtures/typing/retained/ (fixtures/typing/prefix-red.mjs).
+/** The production account-state apply of `event`, as sync.ts hands a decrypted own-device document to it (on the lane). */
+const phoneApplies = (f, event) => () => f.h.account.apply({}, encodeAccountDocument(event));
+/**
+ * Requests a typing start in Alice's chat while the lane is held; resolves once its seal is queued behind the held job, with
+ * the request's own (still pending) answer wrapped, so this resolving never waits on it.
+ */
+async function startBehind(f, lane) {
+  await within(lane.entered, 'another job holds the serial lane');
+  const queued = f.laneQueued(), typed = set(f, ALICE, true);
+  await within(queued, 'the typing seal is queued on the lane behind the held job');
+  assert.equal(f.typing.stats().sent, 1, 'the request-time checks passed: the switch was on and the delivery session online');
+  return { typed };
+}
+
+test('MSGR-14.18 AC1 a typing start waiting behind another lane job, then a privacySync turning typing indicators off applied before its seal: nothing reaches the relay', async () => {
+  const f = await messagesFixture({ typing: true }), lane = f.holdLane();
+  try {
+    const outboxBefore = outboxRecord(f), progressBefore = JSON.stringify(readMessagesProgress(f.h.store()));
+    const { typed } = await startBehind(f, lane);
+    await within(lane.release(phoneApplies(f, events.privacySync(f.h.clock.now + 1, { typingIndicators: false }))), 'the privacySync applied on the lane');
+    assert.equal(readApplied(f.h.store()).settings.typingIndicators, false, 'the synced switch is off before the seal runs');
+    assert.deepEqual(await within(typed, 'the queued typing request answered'), { schemaVersion: 1, signalled: false }, 'pre-fix red anchor: the queued start was sealed and sent');
+    await f.settled('nothing sent');
+    assert.deepEqual(f.puts(alice), [], 'the relay capture holds nothing for Alice');
+    assert.equal(outboxRecord(f), outboxBefore, 'the sealed session/outbox record is byte-identical');
+    assert.equal(JSON.stringify(readMessagesProgress(f.h.store())), progressBefore, 'nothing retained, no device set or session refresh recorded');
+  } finally { await lane.release().catch(() => undefined); await f.cleanup(); }
+});
+
+test('MSGR-14.18 AC1 positive control: the same held lane released with the switch still on, the queued start IS sealed and reaches Alice', async () => {
+  const f = await messagesFixture({ typing: true }), lane = f.holdLane();
+  try {
+    const { typed } = await startBehind(f, lane);
+    await within(lane.release(() => undefined), 'the held job finished');
+    assert.deepEqual(await within(typed, 'the queued typing request answered'), { schemaVersion: 1, signalled: true });
+    await f.settled('started sent');
+    assert.deepEqual(f.puts(alice).map((p) => p.status), [409, 200], 'the hold alone suppresses nothing (the 409 teaches Alice\'s second device)');
+  } finally { await lane.release().catch(() => undefined); await f.cleanup(); }
+});
+
+test('MSGR-14.18 AC1 a typing start waiting behind another lane job, then the peer blocked (blockSync) or the chat no longer listed before its seal: nothing reaches the relay', async () => {
+  const delist = (f) => async () => {
+    const applied = readApplied(f.h.store());
+    await f.h.store().put(syncNamespace, linkedStateRecordId, { ...applied,
+      conversations: applied.conversations.map((c) => (c.kind === 'direct' && c.recipientAci === alice ? { ...c, requestState: 'pending' } : c)) });
+  };
+  for (const [name, change] of [['blocked', (f) => phoneApplies(f, events.blockSync(f.h.clock.now + 1, alice, true))], ['no longer listed', delist]]) {
+    const f = await messagesFixture({ typing: true }), lane = f.holdLane();
+    try {
+      const outboxBefore = outboxRecord(f), { typed } = await startBehind(f, lane);
+      await within(lane.release(change(f)), `${name}: applied on the lane`);
+      assert.deepEqual(await within(typed, `${name}: the queued typing request answered`), { schemaVersion: 1, signalled: false }, `${name}: pre-fix red anchor: sealed and sent`);
+      await f.settled(`${name}: nothing sent`);
+      assert.deepEqual(f.puts(alice), [], `${name}: the relay capture holds nothing for Alice`);
+      assert.equal(outboxRecord(f), outboxBefore, `${name}: the session/outbox record is byte-identical`);
+    } finally { await lane.release().catch(() => undefined); await f.cleanup(); }
+  }
+});
+
+test('MSGR-14.18 AC2 a typing document answered 409, then the peer blocked before the bounded re-send: no re-send reaches the relay, nothing is retained, nothing leaves later', async () => {
+  const f = await messagesFixture({ typing: true }), relay = f.holdSendNow();
+  let lane = null;
+  try {
+    const outboxBefore = outboxRecord(f);
+    // The first batch addresses Alice's device 1 only; the scripted relay answers 409 (her second device is missing).
+    const typed = set(f, ALICE, true);
+    await within(relay.entered, 'the first typing batch reached the relay edge (held, unanswered)');
+    lane = f.holdLane();
+    await within(lane.entered, 'another job holds the serial lane');
+    const queued = f.laneQueued();
+    relay.release();
+    await within(queued, 'the 409 answer\'s correction and re-send is queued on the lane behind the held job');
+    // Between the answer and the re-send: the phone blocks Alice (the production blockSync reducer, on the lane).
+    await within(lane.release(phoneApplies(f, events.blockSync(f.h.clock.now + 1, alice, true))), 'the blockSync applied on the lane');
+    assert.deepEqual(await within(typed, 'the first send answered'), { schemaVersion: 1, signalled: true }, 'the 409-answered batch did reach the relay');
+    await f.settled('correction settled');
+    assert.deepEqual(f.puts(alice).map((p) => [p.status, p.body.messages.map((m) => m.destinationDeviceId)]), [[409, [1]]],
+      'pre-fix red anchor: the corrected re-send to devices [1, 2] reached the relay');
+    assert.deepEqual(readMessagesProgress(f.h.store()).outbound, [], 'the dropped typing item was never retained');
+    assert.equal(outboxRecord(f), outboxBefore, 'the session/outbox record is byte-identical: nothing parked or pending for it');
+    f.h.disconnect(); await f.h.reconnect(); await f.settled('reconnected');
+    assert.deepEqual(f.puts(alice).map((p) => p.status), [409], 'nothing for that document leaves after a reconnect either');
+  } finally { relay.release(); if (lane) await lane.release().catch(() => undefined); await f.cleanup(); }
 });
