@@ -438,6 +438,8 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const layoutList = [...(layout.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const folders = await readFile(new URL('contracts/msgr-13-4-desktop.yaml', root), 'utf8');
   const foldersList = [...(folders.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const folderUndo = await readFile(new URL('contracts/msgr-13-5-desktop.yaml', root), 'utf8');
+  const folderUndoList = [...(folderUndo.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const requests = await readFile(new URL('contracts/msgr-13-6-desktop.yaml', root), 'utf8');
   const requestsList = [...(requests.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const messages = await readFile(new URL('contracts/msgr-14-1-desktop.yaml', root), 'utf8');
@@ -461,7 +463,7 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const onboarding = await readFile(new URL('contracts/msgr-12-13-desktop.yaml', root), 'utf8');
   const onboardingList = [...(onboarding.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
-    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...safetyList, ...linksList, ...receiptsList,
+    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });

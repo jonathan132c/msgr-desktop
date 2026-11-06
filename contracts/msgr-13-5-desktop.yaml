@@ -1,0 +1,37 @@
+# Blackboard contract record for MSGR-13.5-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/chat-folders-capability.test.mjs pins
+# the schema. The delete and its Undo travel as the existing msgr-linked-account-state-v1 folderSync (MSGR-7.5-IOS producer,
+# consumed by MSGR-12.11-DESKTOP, emitted by MSGR-13.4-DESKTOP's chat-folders.ts); this ticket adds no wire field or kind, so
+# there is no new dependsOn entry.
+key: MSGR-13.5-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   chats.folderUndo {} -> {done}: restores the folder the latest chats.folderDelete (MSGR-13.4-DESKTOP's channel) removed,
+#     only while now < deletedAt + 5000 ms on the main process's clock. It takes nothing: the deleted folder is held in
+#     main-process memory, so the renderer cannot name a different one. done: false when there is nothing to restore
+#     (expired, already restored, never deleted, unlinked or another store); a restore the converged list no longer admits
+#     (a phone edit meanwhile added a folder of that name or id, or the 100-folder limit) refuses the whole call.
+# No aci, groupId, conversation id, synced folder id, name, number, hash or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - chats.folderUndo
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  undoSlot: 'one slot in chat-folders.ts memory only (never stored, logged or sent): the deleted folder exactly as it was (id, name, memberAcis, memberGroupIds), its index, the delete time on the injected clock and the store it was deleted from; replaced by the next delete, cleared by every undo'
+  restore: 'the same write path as every folder change: the whole list with the folder back at its index (clamped to the list length), emitted once at max(now, stored timestamp + 1): applied locally first, then one sealed own-aci sync outbox entry to every other own device; offline it is retained and re-sent on the next authenticated connect'
+  confirm: 'deleting asks first (folders.js #folder-delete-confirm, from the folder tab menu and Settings > Chat folders); Cancel and Escape send nothing; only a trusted click on Delete sends chats.folderDelete'
+  fixedTabs: 'All and Unread open no menu and have no Settings Delete; chats.folderDelete refuses the refs all / unread whole'
+  noLog: 'folder names are content: nothing in chat-folders.ts, chat-folders-boundary.ts or folders.js logs'
+
+visual:
+  designOfRecord: design/msgr/Desktop.dc.html (the folder pills; worktree copy design/exports/Desktop.dc.html)
+  gap: 'no delete-confirm or undo artboard: the dialog reuses the Unlink this computer confirm on the folder menu''s surface panel, the toast the linked-state footer card with the 44 px accent button (workspace.css .folder-confirm, .folder-undo); PROPOSED pending a board artboard'
+
+prerequisites:
+  - observation: live phone convergence of the delete's and the Undo's folderSync with a real MSGR-7.5-IOS phone
+    status: incomplete
+  - observation: the confirm dialog and toast in the production window on macOS, Windows and Linux hosts (only the verbatim-script fixture is exercised)
+    status: incomplete

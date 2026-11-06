@@ -11,7 +11,8 @@
 // messages.list are the read-only on-device search and the transcript a result opens (MSGR-13.3-DESKTOP); chats.layout and
 // chats.setLayout restore and persist the multi-chat columns as opaque row refs (MSGR-13.8-DESKTOP); chats.folders,
 // chats.folder, chats.folderCreate, chats.folderRename, chats.folderReorder, chats.folderDelete and chats.folderMove are the
-// chat folder tabs and their writes over opaque folder/row refs (MSGR-13.4-DESKTOP); chats.requests, chats.request and
+// chat folder tabs and their writes over opaque folder/row refs (MSGR-13.4-DESKTOP); chats.folderUndo restores the latest
+// deleted folder within five seconds, naming nothing (MSGR-13.5-DESKTOP); chats.requests, chats.request and
 // chats.accept are the separate message-requests list and its Accept by opaque row ref (MSGR-13.6-DESKTOP); messages.send,
 // drafts.get and drafts.set are the composer's send and the per-chat draft by opaque row ref (MSGR-14.1-DESKTOP);
 // attachments.begin/append/send/pick/save/retry are the encrypted attachments by opaque refs (MSGR-14.10-DESKTOP).
@@ -31,7 +32,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'delivery.status', 'sync.status', 'sync.conversation', 'chats.status', 'chats.list', 'chats.contact', 'chats.start',
   'search.run', 'search.result', 'messages.open', 'messages.list',
   'chats.layout', 'chats.setLayout',
-  'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
+  'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
   'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
   'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
   'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit',

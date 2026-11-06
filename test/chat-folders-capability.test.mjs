@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { accountView } from '../dist/main/account-sync-reducers.js';
-import { capabilities } from '../dist/main/security.js';
-import { alice, composeFolders, foldersFixture, groupId, refs } from './fixtures/folders/state.mjs';
+import { capabilities, dispatchCapability } from '../dist/main/security.js';
+import { alice, composeFolders, entrypoint, foldersFixture, groupId, refs } from './fixtures/folders/state.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const folderChannels = Object.freeze(['chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder',
@@ -17,8 +17,10 @@ test('the registry gains exactly the seven chats.folder* channels: typed, flat, 
   // Followed only by the three MSGR-13.6-DESKTOP request channels (test/chat-requests-capability.test.mjs pins them).
   // (Then the composer three, the six attachments, MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's
   // attachments.image, MSGR-15.2-DESKTOP's three safety.* channels, messages.openUrl, MSGR-14.2-DESKTOP's messages.read, the
-  // MSGR-14.3-DESKTOP typing pair and MSGR-14.6-DESKTOP's messages.edit.)
-  assert.deepEqual(Object.keys(capabilities).slice(-33, -26), folderChannels);
+  // MSGR-14.3-DESKTOP typing pair, MSGR-14.6-DESKTOP's messages.edit and MSGR-12.13-DESKTOP's four onboarding.* channels.)
+  // MSGR-13.5-DESKTOP's chats.folderUndo directly follows them (the test below pins it).
+  assert.deepEqual(Object.keys(capabilities).slice(-34, -27), folderChannels);
+  assert.equal(Object.keys(capabilities).at(-27), 'chats.folderUndo');
   const done = { schemaVersion: 'number', done: 'boolean' };
   assert.deepEqual(Object.fromEntries(folderChannels.map((c) => [c, capabilities[c]])), {
     'chats.folders': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', tabs: 'number', revision: 'number' } },
@@ -33,8 +35,44 @@ test('the registry gains exactly the seven chats.folder* channels: typed, flat, 
       assert.doesNotMatch(field, /aci|group|hash|number|phone|uuid|guid|key|^id$|conversation|member/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.layout', 'chats\.setLayout',\n {2}'chats\.folders', 'chats\.folder', 'chats\.folderCreate', 'chats\.folderRename', 'chats\.folderReorder', 'chats\.folderDelete', 'chats\.folderMove',\n/);
+  assert.match(await read('src/preload/preload.cjs'), /'chats\.layout', 'chats\.setLayout',\n {2}'chats\.folders', 'chats\.folder', 'chats\.folderCreate', 'chats\.folderRename', 'chats\.folderReorder', 'chats\.folderDelete', 'chats\.folderMove', 'chats\.folderUndo',\n/);
   assert.match(await read('src/main/main.ts'), /\.\.\.chatFoldersBoundary\(\(\) => chatFolders\), \.\.\.messagesBoundary\(\(\) => messages, \(\) => receipts\),/, 'main.ts serves the folder table');
+});
+
+// MSGR-13.5-DESKTOP: chats.folderUndo, the one new channel (the slot it restores lives in the main process only).
+test('MSGR-13.5 chats.folderUndo: {} in, {schemaVersion, done} out, both REQUIRED; a response without done is refused, not relayed', async () => {
+  assert.deepEqual(capabilities['chats.folderUndo'], { request: {}, response: { schemaVersion: 'number', done: 'boolean' } });
+  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderDelete', 'chats\.folderMove', 'chats\.folderUndo',\n/);
+  const call = (response) => dispatchCapability({ 'chats.folderUndo': () => response }, { senderUrl: entrypoint, entrypoint, channel: 'chats.folderUndo', payload: {} });
+  assert.deepEqual(await call({ schemaVersion: 1, done: false }), { schemaVersion: 1, done: false });
+  for (const off of [{ schemaVersion: 1 }, { schemaVersion: 1, done: 'false' }, { schemaVersion: 1, done: null }, { schemaVersion: 1, done: true, ref: 'x' }]) {
+    await assert.rejects(call(off), /capability refused/, JSON.stringify(off));
+  }
+});
+
+test('MSGR-13.5 chats.folderUndo takes nothing: any field (a ref, a name, an id) refuses the whole call and restores nothing', async () => {
+  const f = await foldersFixture();
+  try {
+    const { ref } = await f.call('chats.folderCreate', { name: 'Work' });
+    await f.call('chats.folderDelete', { ref }); await f.settled();
+    const id = 'aaaaaaaa-0000-4000-8000-000000000001', sends = f.h.sends().length;
+    for (const payload of [{ ref }, { name: 'Work' }, { id }, { ref: 'all' }, null, []]) {
+      await assert.rejects(f.call('chats.folderUndo', payload), /capability refused/, JSON.stringify(payload));
+    }
+    await assert.rejects(f.call('chats.folderUndo', {}, 'https://example.com/'), /capability refused/, 'foreign sender');
+    assert.deepEqual([f.h.sends().length, accountView(f.h.store()).folders], [sends, []], 'nothing restored by a refused call');
+    assert.deepEqual(await f.call('chats.folderUndo'), { schemaVersion: 1, done: true }, 'the well-formed call still can');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-13.5 the fixed tabs cannot be deleted through the dispatcher: chats.folderDelete {ref: all | unread} is refused whole', async () => {
+  const f = await foldersFixture();
+  try {
+    await f.call('chats.folderCreate', { name: 'Work' }); await f.settled();
+    const sends = f.h.sends().length;
+    for (const ref of ['all', 'unread', 'All', '']) await assert.rejects(f.call('chats.folderDelete', { ref }), /capability refused/, ref);
+    assert.deepEqual([(await f.tabs()).map((t) => t.kind), f.h.sends().length, (await f.call('chats.folderUndo')).done], [['all', 'user', 'unread'], sends, false]);
+  } finally { await f.cleanup(); }
 });
 
 test('malformed payloads and a foreign sender are refused before the boundary runs: nothing is written or sent', async () => {
@@ -81,6 +119,8 @@ test('no boundary answer carries an aci, groupId, conversation id or synced fold
     await f.call('chats.folderCreate', { name: 'Home' });
     await f.call('chats.folderReorder', { refs: (await f.tabs()).filter((t) => t.kind === 'user').map((t) => t.ref).reverse().join(' ') });
     await f.tabs(); await f.call('chats.folderRename', { ref: work, name: 'Office' }); await f.tabs();
+    // MSGR-13.5-DESKTOP: the delete and its Undo answer nothing more (and the restored tab only its per-launch ref).
+    await f.call('chats.folderDelete', { ref: work }); await f.tabs(); await f.call('chats.folderUndo'); await f.tabs();
     await f.settled();
     const ids = accountView(f.h.store()).folders.map((x) => x.id);
     const text = f.responses.join('\n');

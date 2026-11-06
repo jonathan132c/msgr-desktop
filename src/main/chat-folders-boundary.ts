@@ -18,6 +18,11 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     writes. Each relayed ref is re-derived against the live folders and rows (chat-folders.ts) and anything unknown,
  *     fixed, duplicated or off-limits refuses the WHOLE write (the dispatcher answers `capability refused`); `done` is
  *     false when unlinked or the store is closed. Each applies locally first, then syncs to the account's other devices.
+ *   - chats.folderUndo {} (MSGR-13.5-DESKTOP): restores the folder the latest chats.folderDelete removed, if that delete is
+ *     still within chat-folders.ts undoWindowMs on the main process's clock (the ONLY authority: the renderer's toast timer
+ *     is cosmetic). It takes nothing: the folder held for Undo never crosses, and nothing the renderer sends can name a
+ *     different one. `done` false = nothing to restore (expired, already used, never deleted, unlinked); a restore the
+ *     converged list no longer admits refuses the whole call. The restored folder has its old id, so its ref is the same.
  */
 export const fixedRefs = Object.freeze({ all: 'all', unread: 'unread' } as const);
 type FolderView = CapabilityContract['chats.folder']['response'];
@@ -27,7 +32,8 @@ const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.len
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const refused = () => new Error('folder change refused');
 
-type Handled = 'chats.folders' | 'chats.folder' | 'chats.folderCreate' | 'chats.folderRename' | 'chats.folderReorder' | 'chats.folderDelete' | 'chats.folderMove';
+type Handled = 'chats.folders' | 'chats.folder' | 'chats.folderCreate' | 'chats.folderRename' | 'chats.folderReorder' | 'chats.folderDelete' | 'chats.folderMove'
+  | 'chats.folderUndo';
 export function chatFoldersBoundary(folders: () => ChatFolders): CapabilityHandlersFor<Handled> {
   /** The per-launch folder-ref key: in memory only, never stored, logged or sent. */
   const key = randomBytes(32);
@@ -64,5 +70,6 @@ export function chatFoldersBoundary(folders: () => ChatFolders): CapabilityHandl
       if (!isRef(rowRef)) throw refused();
       return done(folders().move(rowRef, folderRef === '' ? null : idOf(folderRef)));
     },
+    'chats.folderUndo': () => done(folders().undo()),
   });
 }

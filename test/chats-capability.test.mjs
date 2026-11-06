@@ -20,12 +20,12 @@ test('the registry gains exactly chats.status, chats.list, chats.contact and cha
   const keys = Object.keys(capabilities), at = keys.indexOf('chats.status');
   assert.deepEqual(keys.slice(at, at + 4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start']);
   assert.deepEqual(keys.slice(at + 4), ['search.run', 'search.result', 'messages.open', 'messages.list', 'chats.layout', 'chats.setLayout',
-    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
+    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
     'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
     'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
     'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read',
     'typing.set', 'typing.status', 'messages.edit', 'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete'],
-  'only MSGR-12.13-DESKTOP onboarding (last), MSGR-13.3-DESKTOP search, the MSGR-13.8-DESKTOP layout pair, the MSGR-13.4-DESKTOP folder channels, the MSGR-13.6-DESKTOP request channels, the MSGR-14.1-DESKTOP composer channels, the MSGR-14.10-DESKTOP attachment channels, the MSGR-15.2-DESKTOP safety-number channels, MSGR-14.15-DESKTOP messages.openUrl, MSGR-14.2-DESKTOP messages.read, the MSGR-14.3-DESKTOP typing pair and MSGR-14.6-DESKTOP messages.edit follow them');
+  'only MSGR-12.13-DESKTOP onboarding (last), MSGR-13.3-DESKTOP search, the MSGR-13.8-DESKTOP layout pair, the MSGR-13.4-DESKTOP folder channels (+ MSGR-13.5-DESKTOP chats.folderUndo), the MSGR-13.6-DESKTOP request channels, the MSGR-14.1-DESKTOP composer channels, the MSGR-14.10-DESKTOP attachment channels, the MSGR-15.2-DESKTOP safety-number channels, MSGR-14.15-DESKTOP messages.openUrl, MSGR-14.2-DESKTOP messages.read, the MSGR-14.3-DESKTOP typing pair and MSGR-14.6-DESKTOP messages.edit follow them');
   assert.deepEqual(capabilities['chats.status'], { request: {}, response: { schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number',
     contacts: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['chats.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string',
