@@ -169,6 +169,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * then ONE sealed own-device sentSync timerUpdate) and the default for new chats (ONE sealed own-device privacySync); every
  * ref is re-derived against the rows listed now and the whole call refused on any doubt. messages.list rows gain the `kind`
  * value `system` for a timer-change row. No aci, conversation id or key crosses.
+ * chats.report (MSGR-15.8-DESKTOP, chat-report-boundary.ts, newest last): Report on a direct message request, by the requests
+ * list's opaque row ref only, sent only after the renderer's own confirm; re-derived against the requests listed now and the
+ * whole call refused on any doubt. Applied locally (an on-device report record, this computer's copy of the request's messages
+ * purged, the sender blocked), then ONE sealed own-device blockSync (the published MSGR-7.5-IOS kind, unchanged); nothing is
+ * sent to the requester and no history is uploaded. A done flag out; no aci, conversation id or key crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -297,6 +302,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number' }) as FieldSpec }),
   'chats.setTimer': Object.freeze({ request: Object.freeze({ ref: 'string', seconds: 'number' }) as FieldSpec, response: folderDone }),
   'settings.setDefaultTimer': Object.freeze({ request: Object.freeze({ seconds: 'number' }) as FieldSpec, response: folderDone }),
+  'chats.report': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -388,6 +394,7 @@ export interface CapabilityContract {
   'chats.timer': { request: { ref: string }; response: { schemaVersion: number; found: boolean; seconds: number; label: string; settable: boolean; defaultSeconds: number } };
   'chats.setTimer': { request: { ref: string; seconds: number }; response: FolderDone };
   'settings.setDefaultTimer': { request: { seconds: number }; response: FolderDone };
+  'chats.report': { request: { ref: string }; response: FolderDone };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

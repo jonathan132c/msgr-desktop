@@ -200,13 +200,14 @@ body[data-view="settings"] .link-layout { display: none; }
   background: var(--color-surface); color: var(--color-text); font-size: var(--ws-meta-size); font-weight: 600; }
 /* MSGR-13.6-DESKTOP message requests (no reference artboard, named gap): the summary row is the button that opens them (the
    phone's Main.dc.html row: surface, radius 16, full width); the list reuses the picker's surface panel (.picker) and each
-   request the chat row's avatar + name with a 44 px accent Accept. No new value: every one below is an existing var(). */
+   request the chat row's avatar + name with a 44 px accent Accept. No new value: every one below is an existing var().
+   MSGR-15.8-DESKTOP: Report beside Accept is the Linked devices button (link.css .devices-button), its confirm .folder-confirm. */
 .chat-requests { width: 100%; border: 0; font: inherit; font-size: var(--ws-meta-size); font-weight: 600; text-align: left; cursor: pointer; }
-.chat-requests:focus-visible, .request-accept:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.chat-requests:focus-visible, .request-accept:focus-visible, .request-report:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .request-rows { display: flex; flex-direction: column; gap: var(--ws-gap-xs); max-height: var(--ws-picker-max); overflow-y: auto; }
 .request-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--ws-row-min); padding: 0 var(--space-2); border-radius: var(--radius-3); }
 .request-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.request-accept { flex-shrink: 0; }
+.request-accept, .request-report { flex-shrink: 0; }
 /* The 12.7 Conversations region's plain list is the rows above once the workspace shows: never listed twice. */
 body[data-view="workspace"] #sync-list { display: none; }
 /* The New message recipient picker (no reference artboard): the reference search field (44 px, radius 14, surface) and

@@ -13,7 +13,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const OWN = '6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8', PEER = '11111111-1111-4111-8111-111111111111';
 
 test('the registry gains exactly messages.pin and messages.pins (followed only by MSGR-14.9-DESKTOP\'s three timer channels): opaque refs + flags / an index in; a flag + state, or a count, revision and one row out; no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-6, -3), ['messages.react', 'messages.pin', 'messages.pins']);
+  assert.deepEqual(Object.keys(capabilities).slice(-7, -4), ['messages.react', 'messages.pin', 'messages.pins']);
   assert.deepEqual(capabilities['messages.pin'], { request: { ref: 'string', messageRef: 'string', on: 'boolean', replace: 'boolean' },
     response: { schemaVersion: 'number', applied: 'boolean', state: 'string' } });
   assert.deepEqual(capabilities['messages.pins'], { request: { ref: 'string', index: 'number' },
@@ -28,7 +28,7 @@ test('the registry gains exactly messages.pin and messages.pins (followed only b
 
 test('the preload bridges both channels; main.ts composes pins over the listed chats, the one message path\'s lane and the account sync, and serves the boundary', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer'\]\);/);
+  assert.match(preload, /'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report'\]\);/);
   assert.match(main, /createPins\(\{ members: \(\) => chats\.members\(\), lane: \(\) => messages\.pinLane\(\), emit: \(event\) => accountSync\.emit\(event\) \}\)/);
   assert.match(main, /\.\.\.pinsBoundary\(\(\) => pins, Date\.now\)/);
 });

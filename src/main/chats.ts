@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { acceptedPeers, conversationPins, conversationTimers } from './account-sync-reducers.js';
+import { acceptedPeers, blockedPeers, conversationPins, conversationTimers } from './account-sync-reducers.js';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
 import type { SyncedConversation } from './sync-codec.js';
@@ -33,7 +33,9 @@ import { readApplied, type AppliedState } from './sync.js';
  * conversation counts as ACCEPTED once its synced requestState is 'accepted' OR this account's converged account state holds
  * its peer's accept: key (account-sync-reducers.ts acceptedPeers(): the local or synced acceptSync), so a later phone
  * snapshot still saying pending can never move an accepted chat back to the requests. An unreadable account state accepts
- * nobody: the request stays a request (nothing is sent for one).
+ * nobody: the request stays a request (nothing is sent for one). MSGR-15.8-DESKTOP: a request whose peer the converged
+ * account state blocks (block:<aci> '1': a Report here, or a blockSync from another device) is a request no more, in neither
+ * list, even while a later phone snapshot still says unblocked; a newer unblock (block:<aci> '0') lists it again.
  * MSGR-13.7-DESKTOP: a row's `pinned` is the converged account-state chat pin (account-sync-reducers.ts conversationPins: the
  * local or synced convPinSync, last writer wins) when one exists for its identity, in BOTH directions (so unpinning a chat the
  * phone pinned holds against every later snapshot), else the snapshot's own `pinned` (false for a local start). Delete (this
@@ -68,8 +70,9 @@ export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: s
  * MSGR-13.6-DESKTOP: one listed message request, newest first. `ref` is the same opaque row ref the chat row gets once
  * accepted; `aci` is the peer a DIRECT request is accepted for (null for a group request, which this ticket lists but cannot
  * accept). MAIN PROCESS ONLY: chat-requests.ts resolves the renderer's ref to the peer here; no boundary returns the aci.
+ * MSGR-15.8-DESKTOP: `id` is the conversation id Report purges this computer's copy of the request's messages under.
  */
-export type RequestMember = Readonly<{ ref: string; title: string; kind: ChatKind; aci: string | null }>;
+export type RequestMember = Readonly<{ ref: string; title: string; kind: ChatKind; aci: string | null; id: string }>;
 export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
 export interface ChatsPorts {
   /** The open device store, or null (closed, wiping). */
@@ -115,7 +118,7 @@ type Started = { id: string; recipientAci: string; startedAt: number; timerSecon
 type Contact = { aci: string; ref: string; name: string };
 type Removed = { conversationId: string; removedAt: number };
 type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[]; accepted: ReadonlySet<string>;
-  pins: ReadonlyMap<string, boolean>; removed: Removed[]; timers: ReadonlyMap<string, number> };
+  pins: ReadonlyMap<string, boolean>; removed: Removed[]; timers: ReadonlyMap<string, number>; blocked: ReadonlySet<string> };
 type Conversation = AppliedState['conversations'][number];
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -155,7 +158,7 @@ export function createChats(ports: ChatsPorts): Chats {
     return { store, applied: readApplied(store), activity: readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords),
       started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations), accepted: acceptedPeers(store),
       pins: conversationPins(store), removed: readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations),
-      timers: conversationTimers(store) };
+      timers: conversationTimers(store), blocked: blockedPeers(store) };
   };
   /** MSGR-13.7-DESKTOP: removed here and nothing newer happened in it since (a new message shows it again). */
   const hiddenIn = (v: View) => {
@@ -170,7 +173,9 @@ export function createChats(ports: ChatsPorts): Chats {
   /** Accepted on the phone (synced) or by this account's acceptSync (MSGR-13.6-DESKTOP). */
   const accepted = (v: View, c: Conversation) => c.requestState === 'accepted'
     || (c.kind === 'direct' && c.recipientAci !== undefined && v.accepted.has(c.recipientAci));
-  const isRequest = (v: View, c: Conversation) => c.requestState === 'pending' && !c.blocked && !accepted(v, c);
+  /** MSGR-15.8-DESKTOP: blocked by the synced row's flag OR the converged block:<aci> key (a Report holds against a stale snapshot). */
+  const isRequest = (v: View, c: Conversation) => c.requestState === 'pending' && !c.blocked && !accepted(v, c)
+    && !(c.kind === 'direct' && c.recipientAci !== undefined && v.blocked.has(c.recipientAci));
   const safe = <T>(read: (v: View) => T, none: T): T => { try { const v = view(); return v ? read(v) : none; } catch { return none; } };
   const drafts = (): readonly Draft[] => { try { return ports.drafts(); } catch { return []; } };
   /** Acis that already have a phone-synced direct conversation (any state): a local start for one is superseded. */
@@ -215,7 +220,7 @@ export function createChats(ports: ChatsPorts): Chats {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a.lastActivityAt])), hidden = hiddenIn(v);
     return (v.applied?.conversations ?? []).filter((c) => isRequest(v, c) && !hidden(c.id, activity.get(c.id) ?? null))
       .sort((x, y) => (activity.get(y.id) ?? -1) - (activity.get(x.id) ?? -1) || byText(x.id, y.id))
-      .map((c) => Object.freeze({ ref: chatRef(c.id), title: c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null }));
+      .map((c) => Object.freeze({ ref: chatRef(c.id), title: c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null, id: c.id }));
   }
   const requestsOf = (v: View) => pendingOf(v).length;
   /** MSGR-13.7-DESKTOP: New message re-opens a chat removed here: its tombstone goes (one write), so the row shows again. */

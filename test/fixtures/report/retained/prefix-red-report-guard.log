@@ -1,0 +1,66 @@
+# MSGR-15.8-DESKTOP pre-fix red run of the duplicate-retry guard (fix-cause rubric: the signal before the diff).
+# MSGR_REPORT_GUARD=off = the fixture hands the production service a FROZEN requests list (no re-derivation against the requests listed now).
+# Command: env MSGR_REPORT_GUARD=off node --test test/chat-report.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/report/prefix-red.mjs.
+✔ AC1 Confirm creates ONE report through the existing contract: one own-device blockSync the phone decrypts, the report kept on this computer (370.440042ms)
+✔ AC1 never silently uploads extra history: the richest request history is purged here and none of it reaches the network edge (380.508125ms)
+✖ AC2 duplicate retry is safe: a second Report and two racing Reports send ONE blockSync and record ONE report (318.175084ms)
+✔ AC2 retry after a failure part-way (an injected store-write failure in the purge): nothing was sent, the retry finishes once (380.93625ms)
+✖ AC2 replay and a stale snapshot converge: an echoed / older blockSync is a no-op and a later phone snapshot still saying unblocked never relists it (444.539625ms)
+✔ AC2 offline and restart: Report applies at once, its one send waits in the encrypted outbox, reaches the phone once after a relaunch (231.896333ms)
+✔ refusals: a malformed ref or a group request refuses whole; unlinked answers false; an off-schema account state or report record refuses, writes and sends nothing (190.503ms)
+✔ no identifier crosses: every chats.report / chats.request answer carries no aci, conversation id or report time (238.697875ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 6
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2939.331375
+
+✖ failing tests:
+
+test at test/chat-report.test.mjs:82:1
+✖ AC2 duplicate retry is safe: a second Report and two racing Reports send ONE blockSync and record ONE report (318.175084ms)
+  AssertionError [ERR_ASSERTION]: serialized: the second finds no request
+  + actual - expected
+  
+    [
+  -   false,
+      true,
+  +   true
+    ]
+  
+      at TestContext.<anonymous> (file://<repo>/test/chat-report.test.mjs:87:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ true, true ],
+    expected: [ false, true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-report.test.mjs:119:1
+✖ AC2 replay and a stale snapshot converge: an echoed / older blockSync is a no-op and a later phone snapshot still saying unblocked never relists it (444.539625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   done: true,
+  -   done: false,
+      schemaVersion: 1
+    }
+  
+      at TestContext.<anonymous> (file://<repo>/test/chat-report.test.mjs:131:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, done: true },
+    expected: { schemaVersion: 1, done: false },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
