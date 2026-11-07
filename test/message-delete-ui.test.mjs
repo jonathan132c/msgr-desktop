@@ -5,6 +5,7 @@
 // by the fixture's controlled timers until what it shows changed, bounded and named).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
 import { loadSearchUi } from './fixtures/search/search-ui.mjs';
@@ -116,4 +117,36 @@ test('MSGR-14.7 the quote menu\'s arrows / Home / End move between its two items
     }
     assert.deepEqual(u.calls('messages.delete'), [], 'nothing deleted');
   } finally { await f.cleanup(); }
+});
+
+// The row actions sit in one side column, so a third-slot Delete reaches down into the next row, where that row's own
+// (invisible) Reply / React sit later in the DOM and paint above it. A hidden action must never take the pointer, and the
+// hovered or focused row must stack above its neighbours, so the pointer on row N's Delete reaches row N's Delete.
+test('MSGR-14.7 hidden row actions take no pointer events and the hovered row stacks above the next one', async () => {
+  const css = (await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, s, b]) => ({ sel: s.split(',').map((x) => x.trim()), body: b }));
+  const decl = (has, prop) => rules.filter((r) => has(r.sel))
+    .map((r) => r.body.match(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`))?.[1].trim()).filter(Boolean);
+  for (const action of ['msg-reply', 'msg-react', 'msg-delete']) {
+    assert.deepEqual(decl((s) => s.length === 1 && s[0] === `.${action}`, 'pointer-events'), ['none'], `.${action} is inert while hidden`);
+    const shown = [`.msg:hover .${action}`, `.msg-own:hover .${action}`, `.${action}:focus-visible`];
+    assert.deepEqual(decl((s) => shown.every((x) => s.includes(x)), 'pointer-events'), ['auto'], `.${action} takes the pointer once shown`);
+  }
+  assert.deepEqual(decl((s) => s.includes('.msg-react[aria-expanded="true"]'), 'pointer-events'), ['auto'], 'an open React action stays live');
+  const raised = ['.msg:hover', '.msg-own:hover', '.msg:focus-within', '.msg-own:focus-within'];
+  assert.equal(decl((s) => raised.every((x) => s.includes(x)), 'z-index').length, 1, 'a hovered or focused row stacks above its neighbours');
+  // The actions sit one --ws-gap outside the row's box, and the slots are --ws-gap-xs apart: a pointer crossing either would
+  // leave the row, turning its actions off before it arrives. The hovered row's own ::before bridges the gap and the whole
+  // three-slot column (only while hovered, so an idle row's bridge never takes a neighbour's pointer), and paints BEFORE the
+  // positioned actions, so it never covers them.
+  for (const [row, side] of [['.msg', 'left'], ['.msg-own', 'right']]) {
+    const bridge = (s) => s.includes(`${row}:hover::before`);
+    assert.deepEqual(decl(bridge, 'position'), ['absolute'], `${row}: the bridge is positioned`);
+    assert.deepEqual(decl(bridge, 'top'), ['0'], `${row}: from the first slot's top`);
+    assert.deepEqual(decl(bridge, side), ['100%'], `${row}: on the actions' side`);
+    assert.deepEqual(decl(bridge, 'width'), ['calc(var(--ws-gap) + var(--size-control))'], `${row}: across the gap and the column`);
+    assert.deepEqual(decl(bridge, 'height'), ['calc(3 * var(--size-control) + 2 * var(--ws-gap-xs))'], `${row}: over all three slots`);
+    assert.equal(rules.some((r) => r.sel.some((x) => x.includes('::before') && !x.includes(':hover') && /^\.msg(-own)?(\s|::|$)/.test(x))), false,
+      `${row}: no bridge on an idle row`);
+  }
 });
