@@ -157,6 +157,23 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * then leaves only as libsignal ciphertext (the content-schema `reaction` to the peer, the published sentSync reaction to this
  * account's other devices). A flag and a state out. messages.list rows also carry `reactions` (emoji, count and whether this
  * account reacted, per emoji; never who) and `reactable`. No aci, conversation id, message id or key crosses.
+ * messages.pin and messages.pins (MSGR-14.8-DESKTOP, pins-boundary.ts, newest last): pin / unpin one LIVE message by the same
+ * two opaque refs (+ the on and replace flags; replace only after the user's explicit confirm; no field is named for a PIN), re-derived in the main process and
+ * refused whole on any doubt; a flag and a state (incl. `limit` at three pins) out. The pinned banner of a listed chat by its
+ * row ref + an index: a count (<= 3), a revision, and one pinned message's opaque ref, text and time label. The pin leaves only
+ * as libsignal ciphertext (the content-schema `pin` 1:1, the published sentSync pin to this account's devices). No aci,
+ * conversation id, message id or key crosses.
+ * chats.timer, chats.setTimer and settings.setDefaultTimer (MSGR-14.9-DESKTOP, disappearing-boundary.ts, newest last): a listed
+ * chat's disappearing-message timer by the chat list's opaque row ref (seconds, the board's label, whether it can be changed
+ * here, the account default), its change to one of the phone's presets (applied locally with one timer-change system row,
+ * then ONE sealed own-device sentSync timerUpdate) and the default for new chats (ONE sealed own-device privacySync); every
+ * ref is re-derived against the rows listed now and the whole call refused on any doubt. messages.list rows gain the `kind`
+ * value `system` for a timer-change row. No aci, conversation id or key crosses.
+ * chats.report (MSGR-15.8-DESKTOP, chat-report-boundary.ts, newest last): Report on a direct message request, by the requests
+ * list's opaque row ref only, sent only after the renderer's own confirm; re-derived against the requests listed now and the
+ * whole call refused on any doubt. Applied locally (an on-device report record, this computer's copy of the request's messages
+ * purged, the sender blocked), then ONE sealed own-device blockSync (the published MSGR-7.5-IOS kind, unchanged); nothing is
+ * sent to the requester and no history is uploaded. A done flag out; no aci, conversation id or key crosses.
  * messages.delete (MSGR-14.7-DESKTOP, message-delete-boundary.ts, newest last): Delete for me of one live message, named only by
  * the chat list's opaque row ref and the transcript's opaque message ref; both are re-derived in the main process from the
  * chats listed now and the encrypted history, and any doubt refuses the whole call. The message is removed here (history,
@@ -282,6 +299,15 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', state: 'string', title: 'string', description: 'string', index: 'number' }) as FieldSpec }),
   'messages.react': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string', emoji: 'string', remove: 'boolean' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', reacted: 'boolean', state: 'string' }) as FieldSpec }),
+  'messages.pin': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string', on: 'boolean', replace: 'boolean' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', applied: 'boolean', state: 'string' }) as FieldSpec }),
+  'messages.pins': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', count: 'number', revision: 'string', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string' }) as FieldSpec }),
+  'chats.timer': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number' }) as FieldSpec }),
+  'chats.setTimer': Object.freeze({ request: Object.freeze({ ref: 'string', seconds: 'number' }) as FieldSpec, response: folderDone }),
+  'settings.setDefaultTimer': Object.freeze({ request: Object.freeze({ seconds: 'number' }) as FieldSpec, response: folderDone }),
+  'chats.report': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
   'messages.delete': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', deleted: 'boolean', state: 'string' }) as FieldSpec }),
 });
@@ -369,6 +395,13 @@ export interface CapabilityContract {
   'preview.card': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; state: string; title: string; description: string;
     index: number } };
   'messages.react': { request: { ref: string; messageRef: string; emoji: string; remove: boolean }; response: { schemaVersion: number; reacted: boolean; state: string } };
+  'messages.pin': { request: { ref: string; messageRef: string; on: boolean; replace: boolean }; response: { schemaVersion: number; applied: boolean; state: string } };
+  'messages.pins': { request: { ref: string; index: number }; response: { schemaVersion: number; count: number; revision: string; found: boolean; messageRef: string;
+    text: string; timeLabel: string } };
+  'chats.timer': { request: { ref: string }; response: { schemaVersion: number; found: boolean; seconds: number; label: string; settable: boolean; defaultSeconds: number } };
+  'chats.setTimer': { request: { ref: string; seconds: number }; response: FolderDone };
+  'settings.setDefaultTimer': { request: { seconds: number }; response: FolderDone };
+  'chats.report': { request: { ref: string }; response: FolderDone };
   'messages.delete': { request: { ref: string; messageRef: string }; response: { schemaVersion: number; deleted: boolean; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:

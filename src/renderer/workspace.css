@@ -69,6 +69,11 @@
   --ws-safety-digits-tracking: 1px;
   --ws-reaction-columns: 6;              /* MSGR-14.5: the picker's rows of six, the phone's quick row width (no reference artboard) */
   --ws-safety-qr-max: 200px;            /* MSGR-15.2: the QR fits the details column's card (no reference artboard); painted in link.css's QR pair */
+  --ws-timer-option-min: 150px;          /* MSGR-14.9: DesktopSettings.dc.html default-timer grid: minmax(150px, 1fr), gap 8px */
+  --ws-timer-option-gap: 8px;
+  --ws-timer-option-height: 48px;        /* reference option button min-height 48px, radius 14px, checked border 2px */
+  --ws-timer-option-radius: 14px;
+  --ws-timer-checked-line: 2px;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -195,13 +200,14 @@ body[data-view="settings"] .link-layout { display: none; }
   background: var(--color-surface); color: var(--color-text); font-size: var(--ws-meta-size); font-weight: 600; }
 /* MSGR-13.6-DESKTOP message requests (no reference artboard, named gap): the summary row is the button that opens them (the
    phone's Main.dc.html row: surface, radius 16, full width); the list reuses the picker's surface panel (.picker) and each
-   request the chat row's avatar + name with a 44 px accent Accept. No new value: every one below is an existing var(). */
+   request the chat row's avatar + name with a 44 px accent Accept. No new value: every one below is an existing var().
+   MSGR-15.8-DESKTOP: Report beside Accept is the Linked devices button (link.css .devices-button), its confirm .folder-confirm. */
 .chat-requests { width: 100%; border: 0; font: inherit; font-size: var(--ws-meta-size); font-weight: 600; text-align: left; cursor: pointer; }
-.chat-requests:focus-visible, .request-accept:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.chat-requests:focus-visible, .request-accept:focus-visible, .request-report:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .request-rows { display: flex; flex-direction: column; gap: var(--ws-gap-xs); max-height: var(--ws-picker-max); overflow-y: auto; }
 .request-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--ws-row-min); padding: 0 var(--space-2); border-radius: var(--radius-3); }
 .request-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.request-accept { flex-shrink: 0; }
+.request-accept, .request-report { flex-shrink: 0; }
 /* The 12.7 Conversations region's plain list is the rows above once the workspace shows: never listed twice. */
 body[data-view="workspace"] #sync-list { display: none; }
 /* The New message recipient picker (no reference artboard): the reference search field (44 px, radius 14, surface) and
@@ -261,6 +267,15 @@ body[data-view="workspace"] #sync-list { display: none; }
 .pinned .icon { color: var(--color-accent); }
 .pinned-text { flex: 1; min-width: 0; }
 .pinned-count { font-size: var(--ws-meta-size); color: var(--color-muted); }
+.pinned[hidden] { display: none; }
+/* MSGR-14.8-DESKTOP: the banner's text + count are one button filling the 44 px surface row (pins.js / search.js open the pin). */
+.pinned-open { display: flex; flex: 1; align-items: center; gap: var(--ws-gap); min-width: 0; min-height: var(--size-control); padding: 0; border: 0;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pinned-open .pinned-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pinned-open:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+/* The pin answers for screen readers (#pin-live, pins.js): always in the tree, never hidden, clipped to nothing as .typing-live. */
+.pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Bottom-anchored by the first row's auto margin, not justify-content: flex-end, so a long transcript still scrolls to its top. */
 .transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
   gap: var(--space-3); padding: var(--space-6); }
@@ -595,7 +610,7 @@ button:disabled { cursor: default; }
   box-sizing: border-box; display: flex; align-items: center; gap: var(--ws-gap); padding: var(--space-3); border-radius: var(--radius-3);
   background: var(--color-surface); color: var(--color-muted); font-size: var(--ws-meta-size); }
 .folder-undo-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.folder-undo-live, .reaction-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+.folder-undo-live, .reaction-live, .timer-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
    The hover React action is the Reply action's quiet 44 px icon button, one control below it (in the first slot on a row
@@ -629,6 +644,19 @@ button:disabled { cursor: default; }
 .msg-reaction[data-own="true"] { border-color: var(--color-accent); }
 /* On an own (accent) bubble the border would vanish into it: the cue is an inset ring in the accent over the chip's own surface fill, as .reaction-option[aria-pressed] does. */
 .msg-own .msg-reaction[data-own="true"] { border-color: var(--color-line); box-shadow: inset 0 0 0 var(--ws-line) var(--color-accent); }
+
+/* MSGR-14.9-DESKTOP disappearing messages (timer.js). The header line is Desktop.dc.html's "· disappears after 4 weeks" meta line
+   (.conversation-timer, unchanged); the timer menu reuses the folder menu's surface panel (.folder-menu). Named gap: the design
+   of record has no timer-picker or timer-change system-row artboard; the system row is one centred line of the 13 px muted meta
+   vocabulary. Settings > Disappearing messages is DesktopSettings.dc.html's section: a radiogroup of option buttons in a grid of
+   150 px tracks with 8 px gaps, 48 px tall, 14 px radius, a 1 px line border, the checked one a 2 px accent border on the accent-soft fill. */
+.msg-system { align-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); max-width: var(--ws-bubble-max); text-align: center;
+  font-size: var(--ws-meta-size); color: var(--color-muted); }
+.timer-menu { margin: var(--space-2) var(--space-6) 0; }
+.timer-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--ws-timer-option-min), 1fr)); gap: var(--ws-timer-option-gap); }
+.timer-option { min-height: var(--ws-timer-option-height); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line); border-radius: var(--ws-timer-option-radius);
+  background: var(--color-surface); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.timer-option[aria-checked="true"] { border: var(--ws-timer-checked-line) solid var(--color-accent); background: var(--color-accent-soft); font-weight: 600; }
 
 /* Below 900 px the details column becomes a slide-over: it overlays the conversation and never reflows it. */
 @media (max-width: 899.98px) {

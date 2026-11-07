@@ -183,10 +183,19 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     const msg = messageKey(e.content.targetAuthorAci, e.content.targetTimestamp);
     return deleted(state, msg) ? null : lww(state, `pin:${msg}`, [e.content.timestamp, e.content.unpin ? '0' : '1']);
   },
+  // MSGR-14.9-DESKTOP: a WINNING timer change (local or synced) also writes ONE timer-change system row into the chat it names,
+  // when this computer holds it (the synced direct chat or a listed local start), under the deterministic id
+  // system-timer:<timestamp>:<seconds>: a replay, the phone's echo of the same change or a re-run re-records nothing (a known id
+  // is never stored again), and an older change loses the LWW above, so it adds no row and changes nothing. No existing
+  // message's expiresAt is ever rewritten: a timer applies to messages sent or received after it.
   timerUpdate: (state, e) => {
     if (e.kind !== 'sentSync' || e.content.kind !== 'timerUpdate') return null;
-    const seconds = e.content.expireTimerSeconds;
-    return lww(state, `timer:${e.destinationAci}`, [e.content.timestamp, String(seconds)], conversationField(e.destinationAci, 'timerSeconds', seconds));
+    const seconds = e.content.expireTimerSeconds, at = e.content.timestamp, destination = e.destinationAci;
+    return lww(state, `timer:${destination}`, [at, String(seconds)], async (ports) => {
+      await conversationField(destination, 'timerSeconds', seconds)(ports);
+      const id = directWith(appliedOrNull(ports.store), destination)?.id ?? ports.drafts?.conversationFor('direct', destination) ?? null;
+      if (id !== null) await ports.history?.recordMessageHistory([{ conversationId: id, id: systemTimerId(at, seconds), at, outgoing: false, text: '', expiresAt: null, system: seconds }]);
+    });
   },
   readSync: (state, e, own) => {
     if (e.kind !== 'readSync') return null;
@@ -269,6 +278,15 @@ export function conversationPins(store: Pick<SyncStore, 'get'>): ReadonlyMap<str
   if (note !== null) out.set('noteToSelf:', note[1] === '1');
   return out;
 }
+/** MSGR-14.9-DESKTOP: the history id of the timer-change system row of one converged timerUpdate. */
+export const systemTimerId = (timestamp: number, seconds: number) => `system-timer:${timestamp}:${seconds}`;
+/** MSGR-14.9-DESKTOP: the converged per-chat timers (timer:<peer aci>, LWW), peer aci -> seconds; unreadable = none (fail closed). */
+export function conversationTimers(store: Pick<SyncStore, 'get'>): ReadonlyMap<string, number> {
+  try {
+    return new Map(Object.entries(readAccountState(store).versions).filter(([k, x]) => k.startsWith('timer:') && /^\d{1,10}$/.test(x[1]))
+      .map(([k, x]) => [k.slice(6), Number(x[1])]));
+  } catch { return new Map(); }
+}
 /** MSGR-15.2-DESKTOP: the account-state key of one peer's verified identity (account-wide, never evicted). */
 export const verifyKey = (peerAci: string) => `verify:${peerAci}`;
 /** MSGR-14.1-DESKTOP: the account-state key of one chat's draft. */
@@ -319,4 +337,12 @@ export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
 /** MSGR-13.6-DESKTOP: the accepted peers; an unreadable account state accepts nobody (fail closed: a request stays a request). */
 export function acceptedPeers(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
   try { return new Set(Object.keys(readAccountState(store).versions).filter((k) => k.startsWith('accept:')).map((k) => k.slice(7))); } catch { return new Set(); }
+}
+/**
+ * MSGR-15.8-DESKTOP: the peers the converged account state says are blocked (block:<aci> = '1', the blockSync reducer's
+ * last-writer-wins key: a local Report or Block, or one synced from another device). An unreadable account state blocks
+ * nobody here (the request list reads it; every SEND path fails closed through messages-policy.ts blockedDirect instead).
+ */
+export function blockedPeers(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
+  try { return new Set(Object.entries(readAccountState(store).versions).filter(([k, x]) => k.startsWith('block:') && x[1] === '1').map(([k]) => k.slice(6))); } catch { return new Set(); }
 }

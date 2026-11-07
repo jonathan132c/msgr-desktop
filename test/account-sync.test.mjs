@@ -79,15 +79,17 @@ test('AC1 phone -> desktop: every table row applies once and lands in the store 
     for (const r of table) r.expect(view(h), own);
     const transcript = h.search.transcript(chatRef(aliceConversation), null);
     // MSGR-14.6-DESKTOP: the table's edit (T + 3, within 24 h of its target T + 1) replaces the sent copy's text in place.
-    assert.deepEqual(transcript.messages.map((m) => [m.text, m.outgoing, m.at, m.edited]), [['canary-edit-quartz', true, T + 1, true]],
+    assert.deepEqual(transcript.messages.filter((m) => m.system === null).map((m) => [m.text, m.outgoing, m.at, m.edited]), [['canary-edit-quartz', true, T + 1, true]],
       'the sent copy is in the on-device history, as edited');
+    // MSGR-14.9-DESKTOP: the table's timerUpdate also wrote ONE timer-change system row into the chat it names.
+    assert.deepEqual(transcript.messages.filter((m) => m.system !== null).map((m) => m.system), [300], 'one timer-change system row');
     assert.equal(h.chats.rows().find((r) => r.ref === chatRef(aliceConversation)).lastActivityAt, T + 1, 'the chat\'s activity moved');
     assert.deepEqual([aliceRow(h).timerSeconds, aliceRow(h).blocked], [300, true], 'timer and block land in the synced direct conversation');
     assert.deepEqual(h.sync.status(), { ...h.sync.status(), readReceipts: true, typingIndicators: false, linkPreviews: true });
     assert.equal(readApplied(h.store()).settings.defaultTimerSeconds, 3600);
     // An account-scoped delete of the sent copy removes it from the history once.
     await h.phoneSends([events.deleteSync(T + 20, own, T + 1)]);
-    assert.deepEqual(h.search.transcript(chatRef(aliceConversation), null).messages, []);
+    assert.deepEqual(h.search.transcript(chatRef(aliceConversation), null).messages.filter((m) => m.system === null), []);
     assert.deepEqual(view(h).edits, {}, 'its edit state went with it');
     await h.phoneSends([events.deleteSync(T + 21, own, T + 1), events.edit(alice, T + 22, T + 1, 'late edit')]);
     assert.equal(applied(h).deleteSync, 2, 'a repeated delete is a no-op'); assert.equal(applied(h).edit, 1, 'nothing re-adds a deleted message\'s state');

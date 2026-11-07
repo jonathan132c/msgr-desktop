@@ -1,0 +1,92 @@
+// MSGR-14.9-DESKTOP: the timer capabilities (registry schemas, preload, main.ts wiring, the one renderer caller), whole-call
+// refusals through the production dispatcher, the no-identifier answers and the contract record's published field names
+// against the production codec and the retained MSGR-7.5-IOS producer bytes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { accountStateWire, decodeAccountDocument, encodeAccountDocument } from '../dist/main/account-sync-codec.js';
+import * as boundaryModule from '../dist/main/disappearing-boundary.js';
+import { timerPresets } from '../dist/main/disappearing.js';
+import { capabilities } from '../dist/main/security.js';
+import { ALICE, alice, disappearingFixture } from './fixtures/disappearing/state.mjs';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+const channels = ['chats.timer', 'chats.setTimer', 'settings.setDefaultTimer'];
+
+test('the registry gains exactly chats.timer, chats.setTimer and settings.setDefaultTimer, last: opaque row ref and preset seconds in; no id, aci or key field', () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-4, -1), channels);
+  assert.deepEqual(capabilities['chats.timer'], { request: { ref: 'string' },
+    response: { schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number' } });
+  assert.deepEqual(capabilities['chats.setTimer'], { request: { ref: 'string', seconds: 'number' }, response: { schemaVersion: 'number', done: 'boolean' } });
+  assert.deepEqual(capabilities['settings.setDefaultTimer'], { request: { seconds: 'number' }, response: { schemaVersion: 'number', done: 'boolean' } });
+  for (const c of channels) for (const field of [...Object.keys(capabilities[c].request), ...Object.keys(capabilities[c].response)]) {
+    assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|timestamp/i, `${c}.${field}`);
+  }
+  assert.deepEqual(Object.keys(boundaryModule), ['disappearingBoundary']);
+  assert.deepEqual([...timerPresets], [0, 30, 300, 3600, 28800, 86400, 604800, 2419200], 'DesktopSettings.dc.html Off .. 4 weeks');
+});
+
+test('the preload bridges the three channels; main.ts composes the boundary over the one scheduler, starts it on an unref\'d interval and stops it on quit', async () => {
+  const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
+  assert.match(preload, /'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report'\]\);/);
+  assert.match(main, /\.\.\.disappearingBoundary\(\(\) => disappearing\)/);
+  assert.match(main, /const disappearing = createDisappearing\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', now: Date\.now,\n\s+search: \(\) => search, chats: \(\) => chats, emit: \(event\) => accountSync\.emit\(event\) \}\);/);
+  assert.match(main, /app\.on\('will-quit', \(\) => \{[^\n]*disappearing\.stop\(\);/);
+});
+
+test('timer.js is the only renderer script that invokes the timer channels, only from trusted activations, and reaches no storage, network or log', async () => {
+  const dir = new URL('../src/renderer/', import.meta.url), callers = [];
+  for (const file of (await readdir(dir)).filter((f) => f.endsWith('.js'))) {
+    const text = await readFile(new URL(file, dir), 'utf8');
+    if (channels.some((c) => text.includes(`'${c}'`))) callers.push(file);
+  }
+  assert.deepEqual(callers, ['timer.js']);
+  const timer = await read('src/renderer/timer.js');
+  assert.doesNotMatch(timer, /localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|console\.|innerHTML|outerHTML|insertAdjacentHTML/);
+  assert.equal((timer.match(/if \(!event\.isTrusted/g) ?? []).length, 3, 'the menu button, a menu choice and a Settings choice each refuse a synthetic event');
+});
+
+test('dispatcher refusals: a malformed payload, a non-preset, a malformed ref or a foreign sender refuse the whole call and write nothing', async () => {
+  const d = await disappearingFixture();
+  try {
+    const ref = await d.f.ref(ALICE), puts = d.f.h.puts.length;
+    const bad = [['chats.timer', {}], ['chats.timer', { ref, aci: alice }], ['chats.timer', { ref: 7 }], ['chats.setTimer', { ref }], ['chats.setTimer', { ref, seconds: '30' }],
+      ['chats.setTimer', { ref, seconds: 45 }], ['chats.setTimer', { ref: ref.toUpperCase(), seconds: 30 }], ['settings.setDefaultTimer', { seconds: 3601 }],
+      ['settings.setDefaultTimer', { seconds: 30, chat: ref }]];
+    for (const [channel, payload] of bad) await assert.rejects(d.call(channel, payload), /capability refused/, `${channel} ${JSON.stringify(payload)}`);
+    await assert.rejects(d.call('chats.setTimer', { ref, seconds: 30 }, 'https://evil.example/index.html'), /capability refused/, 'a foreign sender');
+    await d.f.settled('refused');
+    assert.equal(d.f.h.puts.length, puts);
+  } finally { await d.cleanup(); }
+});
+
+test('nothing identifying crosses IPC in a real round trip: the answers carry seconds, labels and flags, never an aci or conversation id', async () => {
+  const d = await disappearingFixture();
+  try {
+    const ref = await d.f.ref(ALICE), answers = [];
+    answers.push(await d.call('chats.timer', { ref }), await d.call('chats.setTimer', { ref, seconds: 30 }), await d.call('chats.timer', { ref: '' }),
+      await d.call('settings.setDefaultTimer', { seconds: 300 }));
+    await d.f.settled('round trip');
+    answers.push(...await d.f.transcript(ALICE));
+    const text = JSON.stringify(answers);
+    for (const secret of [alice, d.f.h.ctx.aci, 'conv-alice', 'system-timer']) assert.equal(text.includes(secret), false, secret);
+  } finally { await d.cleanup(); }
+});
+
+test('the record\'s consumed / emitted fields are the codec\'s published names, and the retained MSGR-7.5-IOS producer bytes decode through them', async () => {
+  const record = await read('contracts/msgr-14-9-desktop.yaml');
+  const fields = [...record.match(/^ {4}fields:\n((?: {4}- .*\n)+)/m)[1].matchAll(/- (\S+)/g)].map((m) => m[1]);
+  for (const f of fields) {
+    assert.ok(Object.hasOwn(accountStateWire, f), `${f} is a published field`);
+    assert.match(record, new RegExp(`^ {6}${f.replace('.', '\\.')}:\\n {8}name: ${accountStateWire[f]}\\n {8}nullable: false\\n {8}optional: false$`, 'm'));
+  }
+  const { vectors } = JSON.parse(await read('test/fixtures/account-sync/ios-vectors.json'));
+  const ours = vectors.filter((v) => v.json.includes('"kind":"timerUpdate"') || v.json.includes('"kind":"privacySync"'));
+  assert.ok(ours.some((v) => v.json.includes('timerUpdate')) && ours.some((v) => v.json.includes('privacySync')), 'the retained producer vectors carry both families');
+  for (const v of ours) {
+    const e = decodeAccountDocument(Buffer.from(v.json, 'utf8'));
+    assert.ok(e, `${v.name} decodes through the production codec`);
+    // What this computer emits for the same values is the producer's exact canonical document (before padding).
+    assert.equal(encodeAccountDocument(e).toString('utf8').replace(/\0+$/, ''), v.json, `${v.name} re-encodes byte-identically`);
+  }
+});

@@ -38,6 +38,10 @@ export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/searc
   'src/renderer/gif.js',
   // MSGR-14.16-DESKTOP: the link preview script the entrypoint loads (it asks a stored card per https row of the transcript).
   'src/renderer/preview.js',
+  // MSGR-14.8-DESKTOP: the pin script the entrypoint loads (it asks the open chat's pinned banner once a second beside the re-derive).
+  'src/renderer/pins.js',
+  // MSGR-14.9-DESKTOP: the system-row sentence search-boundary.ts takes from disappearing.ts and the timer script the entrypoint loads.
+  'src/main/disappearing.ts', 'src/renderer/timer.js',
   // MSGR-14.7-DESKTOP: the Delete for me script the entrypoint loads (every row carries its Delete action).
   'src/renderer/delete.js']);
 

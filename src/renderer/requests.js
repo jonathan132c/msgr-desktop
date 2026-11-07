@@ -1,19 +1,30 @@
 'use strict';
 // Message requests (MSGR-13.6-DESKTOP). A classic deferred script wrapped so it adds no global. Its only authority is the
-// frozen window.msgr.invoke bridge over chats.requests, chats.request and chats.accept (no aci, number, hash or key crosses:
-// a request is its opaque row ref, title, kind and whether Accept applies). The message-request summary row chats.js keeps
-// (#chat-requests, "1 message request") opens the separate requests list (#requests): each request is a row with the chat
-// row's avatar and name ("Unknown" without a title) and, for a direct request, an Accept button. Opening, reading and closing
-// the list send nothing anywhere (the main process answers from the encrypted store); only Accept writes, and it is applied
-// locally and synced to this account's other devices, never sent to the requester. An accepted request leaves the list
-// (chats.js shows it among the chats on its next poll); one that is no longer a request (accepted elsewhere, gone) is
-// dropped with a note, and a failed Accept keeps the row with the reason. Escape or Close returns focus to the summary row;
-// one Accept runs at a time. Text is written with textContent only. Signal: #requests data-state once per list step.
+// frozen window.msgr.invoke bridge over chats.requests, chats.request, chats.accept and (MSGR-15.8-DESKTOP) chats.report (no
+// aci, number, hash or key crosses: a request is its opaque row ref, title, kind and whether Accept applies). The message-
+// request summary row chats.js keeps (#chat-requests, "1 message request") opens the separate requests list (#requests): each
+// request is a row with the chat row's avatar and name ("Unknown" without a title) and, for a direct request, an Accept button
+// and (MSGR-15.8-DESKTOP) a Report button. Opening, reading and closing the list send nothing anywhere (the main process
+// answers from the encrypted store); only Accept and Report write, both applied locally and synced to this account's other
+// devices, never sent to the requester. An accepted request leaves the list (chats.js shows it among the chats on its next
+// poll); one that is no longer a request (accepted elsewhere, gone) is dropped with a note, and a failed Accept keeps the row
+// with the reason. Escape or Close returns focus to the summary row; one Accept or Report runs at a time. Text is written
+// with textContent only. Signal: #requests data-state once per list step.
+// MSGR-15.8-DESKTOP Report (the iOS request panel's "Report", msgr-ios ConversationPresenter): only a TRUSTED click on a row's
+// Report opens the modal #report-confirm (naming the sender; its copy discloses what happens; focus on Cancel, Tab stays
+// inside). Cancel or Escape closes it, sends NOTHING and returns focus to that Report button; only a trusted click on its
+// Report sends ONE chats.report for the ref the dialog was opened on. The outcome is said in #requests-note with the iOS copy:
+// "Blocked and removed. Reports stay on this device for now." (reportedText) or "Could not complete that. Try again."
+// (requestActionFailedText). Signals: #report-confirm data-state (open | closed) and data-answer (cancelled | done | stale |
+// failed). Named gap: no report artboard; the dialog reuses the folder delete confirm (workspace.css .folder-confirm).
 (() => {
   const by = (id) => document.getElementById(id);
   const entry = by('chat-requests'), panel = by('requests'), rows = by('request-rows'), note = by('requests-note'), dismiss = by('requests-close');
   const bridge = window.msgr;
   if (!bridge || !entry || !panel || !rows || !note || !dismiss) return;
+  const confirmBox = by('report-confirm'), confirmName = by('report-name'), confirmCancel = by('report-cancel'), confirmOk = by('report-ok');
+  const reportable = Boolean(confirmBox && confirmName && confirmCancel && confirmOk);
+  const reportedText = 'Blocked and removed. Reports stay on this device for now.', failedText = 'Could not complete that. Try again.';
   const tints = ['', 'orange', 'green', 'blue', 'purple'];
   const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
   const count = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : 0);
@@ -23,6 +34,7 @@
   };
   const say = (text) => { note.hidden = text === ''; note.textContent = text; };
   let session = null, accepting = false;
+  const asking = { ref: null, title: '', opener: null };
 
   const row = (r) => {
     const title = typeof r.title === 'string' && r.title !== '' ? r.title : 'Unknown', tint = tints[parseInt(r.ref.slice(-2), 16) % tints.length] || '';
@@ -34,6 +46,13 @@
       const accept = el('button', 'button-accent request-accept'); accept.type = 'button'; accept.textContent = 'Accept';
       accept.setAttribute('aria-label', `Accept ${title}`); accept.addEventListener('click', () => { void acceptOne(item); });
       item.append(accept);
+      // Report applies to the same direct requests Accept does (a group request has neither here).
+      if (reportable) {
+        const report = el('button', 'devices-button request-report'); report.type = 'button'; report.textContent = 'Report';
+        report.setAttribute('aria-label', `Report ${title}`); report.setAttribute('aria-haspopup', 'dialog');
+        report.addEventListener('click', (event) => { if (event.isTrusted === true) askReport(item, report); });
+        item.append(report);
+      }
     }
     return item;
   };
@@ -60,9 +79,15 @@
   };
   const close = () => {
     if (panel.hidden) return;
+    closeConfirm(false);
     session = null; panel.hidden = true; entry.setAttribute('aria-expanded', 'false'); rows.replaceChildren(); say('');
     entry.focus();
     panel.dataset.state = 'closed';
+  };
+  /** Keep the keyboard in the list: the first remaining request's Accept, else Close. */
+  const refocus = () => {
+    const accepts = [...rows.children].map((n) => [...n.children].find((c) => c.tagName === 'BUTTON')).filter(Boolean);
+    (accepts[0] ?? dismiss).focus();
   };
   async function acceptOne(item) {
     if (accepting || session === null) return;
@@ -72,12 +97,47 @@
       if (session === null) return;
       if (r === null) { say(`Couldn't accept ${item.dataset.title}. Try again.`); panel.dataset.state = 'failed'; return; }
       await load(r.done === true ? 'accepted' : 'stale', r.done === true ? `${item.dataset.title} moved to your chats.` : `${item.dataset.title} is no longer a request.`);
-      // Keep the keyboard in the list: the first remaining request's Accept, else Close.
-      const accepts = [...rows.children].map((n) => [...n.children].find((c) => c.tagName === 'BUTTON')).filter(Boolean);
-      (accepts[0] ?? dismiss).focus();
+      refocus();
+    } finally { accepting = false; }
+  }
+  // Report's confirm: nothing is sent until a trusted click on its Report button; Cancel / Escape send nothing.
+  function askReport(item, opener) {
+    if (accepting || session === null || asking.ref !== null) return;
+    asking.ref = item.dataset.ref; asking.title = item.dataset.title; asking.opener = opener;
+    confirmName.textContent = item.dataset.title; confirmBox.hidden = false; confirmBox.dataset.state = 'open';
+    confirmCancel.focus();
+  }
+  function closeConfirm(restore) {
+    if (!reportable || asking.ref === null) return;
+    const opener = asking.opener;
+    asking.ref = null; asking.title = ''; asking.opener = null; confirmBox.hidden = true; confirmBox.dataset.state = 'closed';
+    if (restore) opener?.focus();
+  }
+  const cancelReport = () => { if (asking.ref === null) return; closeConfirm(true); confirmBox.dataset.answer = 'cancelled'; };
+  async function reportOne(event) {
+    if (event.isTrusted !== true || asking.ref === null || accepting || session === null) return; // a script-made click reports nothing
+    const { ref, title } = asking;
+    closeConfirm(false);
+    accepting = true;
+    try {
+      const r = await bridge.invoke('chats.report', { ref }).catch(() => null);
+      if (session === null) return;
+      if (r === null) { say(failedText); panel.dataset.state = 'failed'; confirmBox.dataset.answer = 'failed'; return; }
+      await load(r.done === true ? 'reported' : 'stale', r.done === true ? reportedText : `${title} is no longer a request.`);
+      confirmBox.dataset.answer = r.done === true ? 'done' : 'stale';
+      refocus();
     } finally { accepting = false; }
   }
   entry.addEventListener('click', () => { if (panel.hidden) void open(); else close(); });
   dismiss.addEventListener('click', close);
   panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); close(); } });
+  if (reportable) {
+    confirmCancel.addEventListener('click', cancelReport);
+    // As the folder confirm: only Escape and Tab are handled; Enter / Space activate the focused button natively (a trusted click).
+    confirmBox.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); cancelReport(); return; }
+      if (event.key === 'Tab') { event.preventDefault(); (event.target === confirmCancel ? confirmOk : confirmCancel).focus(); }
+    });
+    confirmOk.addEventListener('click', (event) => { void reportOne(event); });
+  }
 })();

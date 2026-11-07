@@ -14,6 +14,7 @@ import { canonical, events } from './fixtures/account-sync/phone.mjs';
 import { alice, bob, cara, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
 import { messageFrame, peerDevice, strangerAci, textDoc } from './fixtures/messages/peers.mjs';
 import { readMessagesProgress } from '../dist/main/messages.js';
+import { reportService } from './fixtures/report/state.mjs';
 import { PreKeySignalMessage } from '@signalapp/libsignal-client';
 
 const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club';
@@ -274,6 +275,35 @@ test('AC2 no typing signal before Accept, to a blocked peer, to a group, or whil
     await f.settled('nothing sent');
     assert.deepEqual([f.puts(alice), f.puts(cara), f.groupPuts()], [[], [], []]);
     assert.equal(outboxRecord(f), outboxBefore, 'nothing was stored in the session/outbox for later');
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-15.8-DESKTOP AC2, a NAMED REGRESSION pin (listed apart): typing metadata stays hidden from a REPORTED request sender,
+// even after another device later accepts the request (the row then lists, but the converged block holds every seal). The
+// request half is structural on the base (typing addresses listed rows only); the pin holds it across the Report
+// (the production chat-report.ts over this harness, fixtures/report/state.mjs reportService).
+test('MSGR-15.8 AC2 regression: no typing signal ever leaves to a reported request sender, not even once its chat is accepted elsewhere', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const applied = readApplied(f.h.store()), outboxBefore = outboxRecord(f);
+    await f.h.store().put(syncNamespace, linkedStateRecordId, { ...applied, conversations: applied.conversations.map((c) => (c.recipientAci === cara ? { ...c, blocked: false } : c)) });
+    const request = f.h.chats.pending().find((r) => r.aci === cara);
+    assert.ok(request, 'canary: cara is a pending request');
+    const report = reportService(f.h);
+    assert.equal(await report.report(request.ref), true, 'reported through the production service');
+    await report.settled(); await f.settled('reported');
+    assert.equal(f.h.chats.pending().some((r) => r.aci === cara), false, 'no longer a request');
+    await assert.rejects(f.call('typing.set', { ref: request.ref, active: true }), /capability refused/, 'not a listed chat');
+    // Another device accepts the request later: the row lists again, but the converged block (block:<cara> = 1) holds the seal.
+    await f.h.account.apply({}, encodeAccountDocument({ v: 1, kind: 'acceptSync', timestamp: f.h.clock.now + 1, peerAci: cara }));
+    await f.settled('accepted elsewhere');
+    assert.ok(f.h.chats.members().some((m) => m.aci === cara), 'canary: accepted elsewhere, so the chat is a listed row now');
+    f.advance(typingResendMs);
+    await f.call('typing.set', { ref: request.ref, active: true });
+    await f.settled('typed');
+    assert.deepEqual(f.puts(cara), [], 'nothing ever reached the relay for the reported sender');
+    assert.deepEqual(f.h.mailbox.outbox().filter((e) => e.destinationAci === cara), [], 'nothing addressed to it waits in the outbox');
+    assert.notEqual(outboxRecord(f), outboxBefore, 'canary: the Report did write the outbox (its one own-device blockSync)');
   } finally { await f.cleanup(); }
 });
 

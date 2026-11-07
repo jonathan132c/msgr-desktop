@@ -1,0 +1,56 @@
+// MSGR-15.8-DESKTOP: the registry, preload and composition pins of chats.report, its whole-call refusals through the production
+// dispatcher (forged IPC never reaches the service), and the source pins that keep Report's only outward port the account
+// sync's emit (no sender, no upload route, no deleteSync, no accept).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import * as boundaryModule from '../dist/main/chat-report-boundary.js';
+import * as serviceModule from '../dist/main/chat-report.js';
+import { capabilities } from '../dist/main/security.js';
+import { refs, reportFixture } from './fixtures/report/state.mjs';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+const refused = /capability refused/;
+
+test('the registry gains exactly chats.report, newest last: a row ref in, a done flag out, no id, aci or key field', () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-1), ['chats.report']);
+  assert.deepEqual(capabilities['chats.report'], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
+  assert.deepEqual(Object.keys(boundaryModule), ['chatReportBoundary']);
+  assert.deepEqual(Object.keys(serviceModule).sort(), ['createChatReport', 'maxReports', 'readReports', 'reportsFormat', 'reportsNamespace', 'reportsRecordId']);
+  assert.equal(Object.keys(capabilities).some((c) => /block/i.test(c)), false, 'Block / Unblock is MSGR-15.7-DESKTOP: no channel here');
+});
+
+test('the preload bridges the channel; main.ts composes the service over the production ports and the boundary into the one table', async () => {
+  const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
+  assert.match(preload, /'settings\.setDefaultTimer', 'chats\.report'\]\);/);
+  assert.match(main, /const chatReport = createChatReport\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', pending: \(\) => chats\.pending\(\),/);
+  assert.match(main, /emit: \(event\) => accountSync\.emit\(event\), now: Date\.now \}\);\n\/\/ Typing indicators/);
+  assert.match(main, /\.\.\.chatReportBoundary\(\(\) => chatReport\) \}\)\);/);
+});
+
+test('Report holds no sender: its only outward port is emit, it names no upload route, no deleteSync and never an acceptSync', async () => {
+  const source = await read('src/main/chat-report.ts');
+  assert.doesNotMatch(source, /enqueue|sendNow|httpsAuthed|upload-url|signedTransfer|kind: 'deleteSync'|kind: 'acceptSync'|acceptKey|console\./);
+  assert.match(source, /ports\.emit\(\{ v: 1, kind: 'blockSync', timestamp: Math\.max\(now, stored \+ 1\), peerAci: aci, blocked: true \}\)/);
+  assert.equal([...source.matchAll(/ports\.emit\(/g)].length, 1, 'one emit call site');
+});
+
+test('the renderer reaches Report only through requests.js, after its own confirm', async () => {
+  const source = await read('src/renderer/requests.js');
+  assert.equal([...source.matchAll(/invoke\('chats\.report'/g)].length, 1);
+  for (const file of ['chats.js', 'folders.js', 'compose.js', 'search.js', 'multichat.js']) assert.doesNotMatch(await read(`src/renderer/${file}`), /chats\.report/, file);
+});
+
+test('whole-call refusals: missing, extra, mistyped or array fields and a foreign sender never reach the service', async () => {
+  const f = await reportFixture();
+  try {
+    const puts = f.h.puts.length, net = f.h.requests.length;
+    const bad = [{}, { ref: 1 }, { ref: [refs.dora] }, { ref: refs.dora, aci: 'x' }, { ref: refs.dora, everywhere: true }, { ref: null }];
+    for (const payload of bad) await assert.rejects(f.call('chats.report', payload), refused, JSON.stringify(payload));
+    for (const senderUrl of ['https://example.com/', 'file:///etc/passwd']) await assert.rejects(f.call('chats.report', { ref: refs.dora }, senderUrl), refused, senderUrl);
+    await f.settled('refused');
+    assert.deepEqual([f.h.puts.length - puts, f.h.requests.length - net], [0, 0], 'nothing written, nothing sent');
+    assert.equal(f.reports(), undefined, 'no report record');
+    assert.ok((await f.list()).some((r) => r.ref === refs.dora), 'still a request');
+  } finally { await f.cleanup(); }
+});

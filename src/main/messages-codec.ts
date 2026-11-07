@@ -48,6 +48,12 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     non-string or over-maxEmojiBytes emoji, or a non-boolean remove is null (malformed); an ABSENT remove reads false (the
  *     producer's rule). Whether the emoji is ONE emoji grapheme, and which message it may reach, are the receiver's rules
  *     (reactions.ts), not the codec's.
+ *   - pin {v, kind, timestamp, targetTimestamp, targetAuthorAci, unpin} (MSGR-14.8-DESKTOP, content-schema.md `pin`, MSGR-5.7-IOS;
+ *     vectors "Pin" / "Unpin"; the same nested document MSGR-7.5-IOS sentSync carries): the sender pinned (unpin false) or
+ *     unpinned (unpin true) the message (targetTimestamp, targetAuthorAci) for both sides of the 1:1 chat; `timestamp` is the
+ *     pin's own send time. Written by encodePin() canonical/padded with `unpin` always written; read strictly: a non-integer
+ *     timestamp / targetTimestamp, a non-uuid targetAuthorAci or a non-boolean unpin is null (malformed); an ABSENT unpin reads
+ *     false (the producer's rule). Which message it may reach and the 3-per-chat limit are the receiver's rules (pins.ts).
  * Every other kind is `other` (calls ...: their tickets apply them); nothing here logs.
  */
 export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt', editKind = 'edit', reactionKind = 'reaction';
@@ -55,6 +61,11 @@ export const textKind = 'text', distributionKind = 'senderKeyDistribution', typi
 export const reactionWire = Object.freeze({ v: 'v', 'reaction.kind': 'kind', 'reaction.timestamp': 'timestamp', 'reaction.targetTimestamp': 'targetTimestamp',
   'reaction.targetAuthorAci': 'targetAuthorAci', 'reaction.emoji': 'emoji', 'reaction.remove': 'remove' } as const);
 export const reactionOptional = Object.freeze([] as const);
+/** MSGR-14.8-DESKTOP: the pin document's fields (contract field -> serialized name); it has no optional field (unpin is always written). */
+export const pinKind = 'pin';
+export const pinWire = Object.freeze({ v: 'v', 'pin.kind': 'kind', 'pin.timestamp': 'timestamp', 'pin.targetTimestamp': 'targetTimestamp',
+  'pin.targetAuthorAci': 'targetAuthorAci', 'pin.unpin': 'unpin' } as const);
+export const pinOptional = Object.freeze([] as const);
 /** The reaction emoji's bound in UTF-8 bytes (content-schema.md "Reaction emoji validation"). */
 export const maxEmojiBytes = 64;
 /** MSGR-14.6-DESKTOP: the edit document's fields (contract field -> serialized name); it has no optional field. */
@@ -99,7 +110,8 @@ export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timest
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
 export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
-export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerPin = Readonly<{ kind: 'pin'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; unpin: boolean }>;
+export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -175,6 +187,12 @@ export function encodeReaction(timestamp: number, targetTimestamp: number, targe
   return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: reactionKind, timestamp, targetTimestamp, targetAuthorAci, emoji, remove }), 'utf8'));
 }
 
+/** MSGR-14.8-DESKTOP: the padded canonical bytes of one pin (or, `unpin`, unpin) of the message (targetTimestamp, targetAuthorAci). */
+export function encodePin(timestamp: number, targetTimestamp: number, targetAuthorAci: string, unpin: boolean): Buffer {
+  if (!count(timestamp) || !count(targetTimestamp) || !isLowerUuid(targetAuthorAci) || typeof unpin !== 'boolean') throw new Error('pin refused');
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: pinKind, timestamp, targetTimestamp, targetAuthorAci, unpin }), 'utf8'));
+}
+
 /** One decrypted, padded peer document, or null when it is not a v1 document at all (or a text / distribution that mistypes a field). */
 export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   let value: unknown;
@@ -211,6 +229,11 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     const remove = value.remove === undefined ? false : value.remove;
     if (!count(value.timestamp) || !count(value.targetTimestamp) || !isLowerUuid(value.targetAuthorAci) || !emojiBounded(value.emoji) || typeof remove !== 'boolean') return null;
     return Object.freeze({ kind: 'reaction', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, emoji: value.emoji, remove });
+  }
+  if (value.kind === pinKind) {
+    const unpin = value.unpin === undefined ? false : value.unpin;
+    if (!count(value.timestamp) || !count(value.targetTimestamp) || !isLowerUuid(value.targetAuthorAci) || typeof unpin !== 'boolean') return null;
+    return Object.freeze({ kind: 'pin', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, unpin });
   }
   return Object.freeze({ kind: 'other' });
 }

@@ -223,5 +223,5 @@ test('the theme: Play / Pause takes the file block\'s button rule (workspace.css
   const rules = css.match(/^[^\n]*\.msg-gif-play[^\n]*$/gm) ?? [];
   assert.ok(rules.length >= 3, String(rules.length));
   for (const rule of rules) assert.doesNotMatch(rule, /#[0-9a-f]{3,8}\b|rgba?\(|\d+px/i, `no literal color or size: ${rule}`);
-  assert.match(html, /<script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
+  assert.match(html, /<script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
 });

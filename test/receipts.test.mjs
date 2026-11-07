@@ -10,6 +10,7 @@ import { chatRef } from '../dist/main/chats.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { alice, bob, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
+import { reportService } from './fixtures/report/state.mjs';
 import { messageFrame, peerDevice, textDoc } from './fixtures/messages/peers.mjs';
 
 const ALICE = 'Alice Liddell', GROUP = 'Book club';
@@ -260,6 +261,38 @@ test('AC1 reading one chat leaves the others unread, and a pending request is ne
     assert.deepEqual([await unread(f, ALICE), await unread(f, GROUP)], [0, 1], 'the group chat stays unread');
     assert.equal(accountView(store).receipts[`${bob}:${T}`], undefined);
     assert.deepEqual(f.h.requests.filter((r) => r.path.includes(dana)), []);
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-15.8-DESKTOP AC2, a NAMED REGRESSION pin (listed apart): receipt metadata stays hidden from a REPORTED request sender.
+// Structural on the base for a pending request (receipts gate on accepted rows), so this pins the guarantee across the Report
+// (the production chat-report.ts over this harness, fixtures/report/state.mjs reportService) rather than proving a fix.
+test('MSGR-15.8 AC2 regression: a reported request sender never gets a delivery or read receipt, and its later text is refused before decryption', async () => {
+  const f = await messagesFixture();
+  try {
+    const store = f.h.store(), dana = '55555555-5555-4555-8555-555555555555', d = peerDevice({ aci: dana }), T = f.h.clock.now - 60_000;
+    const applied = readApplied(store), template = applied.conversations.find((c) => c.kind === 'direct');
+    await store.put(syncNamespace, linkedStateRecordId, { ...applied, conversations: [...applied.conversations,
+      { ...template, id: 'conv-dana', recipientAci: dana, requestState: 'pending', blocked: false, title: 'Dana' }] });
+    f.accounts.set(dana, [d]);
+    await f.pairWith(d);
+    await f.deliver([await f.frame(d, textDoc(T, 'quartz-before-report'))]);
+    /** Every sealed history segment the store holds, as text. */
+    const historyText = () => JSON.stringify((store.get('inbox', 'search-manifest')?.conversations ?? [])
+      .map((c, n) => Array.from({ length: c.segments }, (_, s) => store.get('inbox', `search-history-${n}-${s}`) ?? null)));
+    assert.ok(historyText().includes('quartz-before-report'), 'canary: the request\'s text is held before the Report');
+    assert.deepEqual(f.h.requests.filter((r) => r.path.includes(dana)), [], 'canary: a pending request is never acknowledged (13.6 / 14.2)');
+    const report = reportService(f.h);
+    assert.equal(await report.report(chatRef('conv-dana')), true, 'reported through the production service');
+    await report.settled(); await f.settled('reported');
+    await f.deliver([await f.frame(d, textDoc(T + 1, 'quartz-after-report'))]);
+    await assert.rejects(f.call('messages.read', { chatRef: chatRef('conv-dana') }), /capability refused/, 'a reported request is never a listed chat to mark read');
+    await f.settled('after the report');
+    assert.deepEqual(f.h.requests.filter((r) => r.path.includes(dana)), [], 'nothing ever addressed to the reported sender: no bundle fetch, no receipt');
+    assert.deepEqual(f.puts(dana), []);
+    const history = historyText();
+    assert.equal(history.includes('quartz-after-report'), false, 'the blocked sender\'s later text is never recorded');
+    assert.equal(history.includes('quartz-before-report'), false, 'and the request\'s earlier text was purged by the Report');
   } finally { await f.cleanup(); }
 });
 

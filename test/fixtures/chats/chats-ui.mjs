@@ -65,7 +65,7 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
-  reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, deletes: withDeletes = false } = {}) {
+  reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -77,6 +77,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
   const previewSource = withPreview ? await read('preview.js').catch(() => '') : '';
   const reactionsSource = withReactions ? await read('reactions.js').catch(() => '') : '';
+  const pinsSource = withPins ? await read('pins.js').catch(() => '') : '';
+  const timerSource = withTimer ? await read('timer.js').catch(() => '') : '';
+  // MSGR-15.8-DESKTOP: the Report confirm's disclosure, read from the shipped markup (absent before this ticket: '').
+  const reportCopy = withRequests ? ((await read('index.html').catch(() => '')).match(/<p id="report-copy"[^>]*>([^<]*)<\/p>/)?.[1] ?? '') : '';
   const deleteSource = withDeletes ? await read('delete.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
@@ -224,20 +228,28 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   columnSlot._hidden = true; columnClose._hidden = true; columnClose.dataset.column = 'close';
   // index.html's header order: back, avatar, title, the column number, the actions (call, search, details), the column close.
   const conversation = tree(element('section', 'conversation'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
-    'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'), toggleSearch, ...ids('details-toggle'),
+    'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'),
+  // MSGR-14.9-DESKTOP: index.html's header timer button (hidden), between the call button and Search in chat.
+  ...(withTimer ? [element('button', 'conversation-timer-button')] : []), toggleSearch, ...ids('details-toggle'),
   ...(multichat ? [columnClose] : []),
-  chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript'), element('button', 'transcript-jump'),
+  // MSGR-14.8-DESKTOP (`pins`): index.html's banner holds ONE button (#conversation-pinned-open) around its text and count.
+  chatSearch, ...(withPins ? [tree(element('div', 'conversation-pinned'), tree(element('button', 'conversation-pinned-open'), element('span', 'conversation-pinned-text'),
+    element('span', 'conversation-pinned-count')))] : ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count')), ...ids('transcript'), element('button', 'transcript-jump'),
   // MSGR-14.3-DESKTOP: index.html's typing live region and row (aria-hidden, the text and three dots), after the pill.
   ...(withTyping ? typingRow() : []),
   // MSGR-14.4-DESKTOP: index.html's quote chip (author, text, Cancel) and the right-click menu (Reply), before the note.
   ...(withQuotes ? [tree(element('div', 'composer-quote'), tree(element('div'), element('span', 'composer-quote-author'), element('span', 'composer-quote-text')),
-    element('button', 'composer-quote-cancel')), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'), ...(withDeletes ? [menuItem('quote-menu-delete', 'Delete for me')] : []))] : []),
+    element('button', 'composer-quote-cancel')), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'), ...(withPins ? [menuItem('quote-menu-pin', 'Pin')] : []), ...(withDeletes ? [menuItem('quote-menu-delete', 'Delete for me')] : []))] : []),
   // MSGR-14.16-DESKTOP: index.html's link preview chip (Generate preview, the card's title / description, Remove), before the menu.
   ...(withPreview ? [tree(element('div', 'composer-preview'), element('button', 'composer-preview-generate'),
     tree(element('div'), element('span', 'composer-preview-title'), element('span', 'composer-preview-text')), element('button', 'composer-preview-remove'))] : []),
   // MSGR-14.6-DESKTOP: index.html's message menu (hidden; one Edit item) before the note.
-  // MSGR-14.7-DESKTOP: with `deletes: true` its second item, Delete for me (as index.html has it).
-  tree(element('div', 'message-menu'), menuItem('message-menu-edit', 'Edit'), ...(withDeletes ? [menuItem('message-menu-delete', 'Delete for me')] : [])),
+  // MSGR-14.7-DESKTOP: with `deletes: true` its last item, Delete for me (after Pin with `pins: true`) (as index.html has it).
+  tree(element('div', 'message-menu'), menuItem('message-menu-edit', 'Edit'), ...(withPins ? [menuItem('message-menu-pin', 'Pin')] : []), ...(withDeletes ? [menuItem('message-menu-delete', 'Delete for me')] : [])),
+  // MSGR-14.8-DESKTOP: index.html's replace confirm (Cancel, Replace) and the pin live region.
+  ...(withPins ? [tree(element('div', 'pin-replace'), element('button', 'pin-replace-cancel'), element('button', 'pin-replace-confirm')), element('p', 'pin-live')] : []),
+  // MSGR-14.9-DESKTOP: index.html's timer menu (hidden; timer.js fills it) and its always-present polite live region.
+  ...(withTimer ? [element('div', 'timer-menu'), element('p', 'timer-live')] : []),
   // MSGR-14.5-DESKTOP: index.html's six-emoji row (More reactions; reactions.js adds the six), the picker (Close + grid), the live region.
   ...(withReactions ? [tree(element('div', 'reaction-bar'), element('button', 'reaction-more')),
     tree(element('div', 'reaction-picker'), element('button', 'reaction-picker-close'), element('div', 'reaction-grid')), element('p', 'reaction-live')] : []),
@@ -283,7 +295,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     tree(element('div', 'folders-rename'), element('input', 'folders-rename-name'), element('button', 'folders-rename-save'), element('button', 'folders-rename-cancel')),
     tree(element('div'), element('input', 'folders-new-name'), element('button', 'folders-create')), element('p', 'folders-status'))] : [];
   if (folders) { byId.get('folders')._hidden = true; byId.get('folders-rename')._hidden = true; }
-  const page = tree(element('main'), ...ids('link-layout', 'sync'), ...settingsNodes);
+  // MSGR-14.9-DESKTOP: index.html's Settings > Disappearing messages section (hidden until a default is synced).
+  const timerNodes = withTimer ? [tree(element('section', 'timers'), element('div', 'timers-options'), element('p', 'timers-status'))] : [];
+  const page = tree(element('main'), ...ids('link-layout', 'sync'), ...settingsNodes, ...timerNodes);
   byId.get('sync')._hidden = true;
   // MSGR-13.5-DESKTOP: index.html's folder delete confirm (hidden alertdialog: the title's name span, the copy, Cancel, Delete),
   // the always-present polite #folder-undo-live and the hidden Undo toast (text, Undo), after the settings page.
@@ -300,6 +314,16 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       element('p', 'chat-delete-copy'), tree(element('div'), button('chat-delete-cancel', 'Cancel'), button('chat-delete-ok', 'Delete'))));
     chatDialog.setAttribute('role', 'alertdialog'); chatDialog.setAttribute('aria-modal', 'true'); chatDialog._hidden = true;
     overlayNodes.push(dialog, chatDialog, live, toast);
+  }
+  // MSGR-15.8-DESKTOP: with `requests`, index.html's Report confirm (hidden alertdialog: the title's name span, the copy, Cancel,
+  // Report) after the chat delete confirm; its copy is the shipped markup's (requests-ui.test.mjs pins the two equal).
+  if (withRequests) {
+    const button = (id, text) => { const b = element('button', id); b.type = 'button'; b.textContent = text; return b; };
+    const copy = element('p', 'report-copy'); copy.textContent = reportCopy;
+    const reportDialog = tree(element('div', 'report-confirm'), tree(element('div'), tree(element('h2', 'report-title'), element('span', 'report-name')),
+      copy, tree(element('div'), button('report-cancel', 'Cancel'), button('report-ok', 'Report'))));
+    reportDialog.setAttribute('role', 'alertdialog'); reportDialog.setAttribute('aria-modal', 'true'); reportDialog._hidden = true;
+    overlayNodes.push(reportDialog);
   }
   // MSGR-14.7-DESKTOP: with `deletes: true`, index.html's message delete confirm (hidden alertdialog: title, copy, Cancel, Delete);
   // its data-* writes wake until().
@@ -335,7 +359,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     note: searchNote.hidden ? null : searchNote.textContent });
   const showTranscript = () => ({ state: transcriptNode.dataset.state, target: transcriptNode.dataset.target ?? null,
     messages: transcriptNode.children.map((m) => ({ ref: m.dataset.messageRef, own: m.className === 'msg-own', highlighted: m.dataset.highlighted === 'true',
-      text: (m.className === 'msg-own' ? m : m.children[0]).children[0].textContent })) });
+      // MSGR-14.9-DESKTOP: a timer-change system row is one line (div.msg-system > span text + span meta), no bubble.
+      text: m.dataset.kind === 'system' ? m.children[0].textContent : (m.className === 'msg-own' ? m : m.children[0]).children[0].textContent })) });
   const showChatSearch = () => ({ state: chatSearch.dataset.state, open: !chatSearch.hidden, count: byId.get('chat-search-count').textContent,
     expanded: toggleSearch.getAttribute('aria-expanded') });
   watch(results, signals.search, showResults); watch(transcriptNode, signals.transcript, showTranscript); watch(chatSearch, signals.chatSearch, showChatSearch);
@@ -343,9 +368,14 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const showRequestsPanel = () => (withRequests ? { state: byId.get('requests').dataset.state, open: !byId.get('requests').hidden,
     entry: requests.hidden ? null : requests.textContent, expanded: requests.getAttribute('aria-expanded'),
     requests: byId.get('request-rows').children.map((r) => ({ ref: r.dataset.ref, name: r.children[1].textContent, initials: r.children[0].textContent,
-      accept: r.children[2] ? r.children[2].getAttribute('aria-label') : null })),
+      accept: r.children[2] ? r.children[2].getAttribute('aria-label') : null,
+      // MSGR-15.8-DESKTOP: the row's Report button (direct requests), after Accept.
+      report: r.children[3] ? r.children[3].getAttribute('aria-label') : null })),
     note: byId.get('requests-note').hidden ? null : byId.get('requests-note').textContent } : null);
   if (withRequests) watch(byId.get('requests'), signals.requests, showRequestsPanel);
+  // MSGR-15.8-DESKTOP: every data-* write on the Report confirm (state, answer) wakes until().
+  if (withRequests) { const node = byId.get('report-confirm'), plain = node.dataset;
+    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
   // MSGR-13.4-DESKTOP: every data-* write (or delete) on the folder strip, the two menus and the settings section wakes until().
   if (folders) for (const id of ['folder-tabs', 'folder-menu', 'row-menu', 'folders', 'folder-delete-confirm', 'folder-undo', 'chat-delete-confirm']) {
     const node = byId.get(id), plain = node.dataset;
@@ -454,6 +484,28 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     for (const node of [byId.get('reaction-bar'), picker, live]) { const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
     if (reactionsSource !== '') vm.runInContext(reactionsSource, context);
   }
+  // MSGR-14.8-DESKTOP: with `pins: true` the production pin script (src/renderer/pins.js) runs after reactions.js, as in index.html;
+  // every #conversation-pinned / #pin-replace / #pin-live data-* write wakes until(). MSGR_RENDERER_SRC without a pins.js runs nothing.
+  if (withPins) {
+    const live = byId.get('pin-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+    for (const id of ['pin-replace', 'quote-menu-pin', 'message-menu-pin']) if (byId.get(id)) byId.get(id)._hidden = true;
+    for (const id of ['conversation-pinned', 'conversation-pinned-open', 'pin-replace', 'pin-live']) { const node = byId.get(id), plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
+    if (pinsSource !== '') vm.runInContext(pinsSource, context);
+  }
+  // MSGR-14.9-DESKTOP: with `timer: true` the production timer script (src/renderer/timer.js) runs after reactions.js, as in
+  // index.html; every #conversation-timer-button / #timer-menu / #timers data-* write wakes until(). MSGR_RENDERER_SRC without a
+  // timer.js runs nothing for it (the pre-fix renderer).
+  if (withTimer) {
+    const live = byId.get('timer-live');
+    byId.get('conversation-timer-button')._hidden = true; byId.get('timer-menu')._hidden = true; byId.get('timers')._hidden = true;
+    byId.get('conversation-timer-button').setAttribute('aria-expanded', 'false'); byId.get('timer-menu').setAttribute('role', 'menu');
+    byId.get('timers-options').setAttribute('role', 'radiogroup'); byId.get('timers-status').setAttribute('role', 'status');
+    live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+    for (const node of [byId.get('conversation-timer-button'), byId.get('timer-menu'), byId.get('timers')]) {
+      const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+    }
+    if (timerSource !== '') vm.runInContext(timerSource, context);
+  }
   // MSGR-15.2-DESKTOP: with `safety: true` the production safety-number script runs last, as in index.html; every #safety
   // data-* write (state, loads) wakes until(). MSGR_RENDERER_SRC without a safety.js runs nothing for it (the pre-fix renderer).
   if (withSafety) {
@@ -484,7 +536,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', document,
+    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */
