@@ -77,6 +77,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const reactionsSource = withReactions ? await read('reactions.js').catch(() => '') : '';
   const pinsSource = withPins ? await read('pins.js').catch(() => '') : '';
   const timerSource = withTimer ? await read('timer.js').catch(() => '') : '';
+  // MSGR-15.8-DESKTOP: the Report confirm's disclosure, read from the shipped markup (absent before this ticket: '').
+  const reportCopy = withRequests ? ((await read('index.html').catch(() => '')).match(/<p id="report-copy"[^>]*>([^<]*)<\/p>/)?.[1] ?? '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -309,6 +311,16 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     chatDialog.setAttribute('role', 'alertdialog'); chatDialog.setAttribute('aria-modal', 'true'); chatDialog._hidden = true;
     overlayNodes.push(dialog, chatDialog, live, toast);
   }
+  // MSGR-15.8-DESKTOP: with `requests`, index.html's Report confirm (hidden alertdialog: the title's name span, the copy, Cancel,
+  // Report) after the chat delete confirm; its copy is the shipped markup's (requests-ui.test.mjs pins the two equal).
+  if (withRequests) {
+    const button = (id, text) => { const b = element('button', id); b.type = 'button'; b.textContent = text; return b; };
+    const copy = element('p', 'report-copy'); copy.textContent = reportCopy;
+    const reportDialog = tree(element('div', 'report-confirm'), tree(element('div'), tree(element('h2', 'report-title'), element('span', 'report-name')),
+      copy, tree(element('div'), button('report-cancel', 'Cancel'), button('report-ok', 'Report'))));
+    reportDialog.setAttribute('role', 'alertdialog'); reportDialog.setAttribute('aria-modal', 'true'); reportDialog._hidden = true;
+    overlayNodes.push(reportDialog);
+  }
   tree(body, tree(element('div'), rail, workspace, page, ...overlayNodes));
   // The two signals: a Proxy on each dataset records every `state` write with what the list / picker then SHOWS.
   const rowView = (row) => {
@@ -342,9 +354,14 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const showRequestsPanel = () => (withRequests ? { state: byId.get('requests').dataset.state, open: !byId.get('requests').hidden,
     entry: requests.hidden ? null : requests.textContent, expanded: requests.getAttribute('aria-expanded'),
     requests: byId.get('request-rows').children.map((r) => ({ ref: r.dataset.ref, name: r.children[1].textContent, initials: r.children[0].textContent,
-      accept: r.children[2] ? r.children[2].getAttribute('aria-label') : null })),
+      accept: r.children[2] ? r.children[2].getAttribute('aria-label') : null,
+      // MSGR-15.8-DESKTOP: the row's Report button (direct requests), after Accept.
+      report: r.children[3] ? r.children[3].getAttribute('aria-label') : null })),
     note: byId.get('requests-note').hidden ? null : byId.get('requests-note').textContent } : null);
   if (withRequests) watch(byId.get('requests'), signals.requests, showRequestsPanel);
+  // MSGR-15.8-DESKTOP: every data-* write on the Report confirm (state, answer) wakes until().
+  if (withRequests) { const node = byId.get('report-confirm'), plain = node.dataset;
+    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
   // MSGR-13.4-DESKTOP: every data-* write (or delete) on the folder strip, the two menus and the settings section wakes until().
   if (folders) for (const id of ['folder-tabs', 'folder-menu', 'row-menu', 'folders', 'folder-delete-confirm', 'folder-undo', 'chat-delete-confirm']) {
     const node = byId.get(id), plain = node.dataset;

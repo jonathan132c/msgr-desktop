@@ -9,6 +9,8 @@ import { createChatLayout } from '../dist/main/chat-layout.js';
 import { chatLayoutBoundary } from '../dist/main/chat-layout-boundary.js';
 import { createChatRequests } from '../dist/main/chat-requests.js';
 import { chatRequestsBoundary } from '../dist/main/chat-requests-boundary.js';
+import { createChatReport } from '../dist/main/chat-report.js';
+import { chatReportBoundary } from '../dist/main/chat-report-boundary.js';
 import { chatsBoundary } from '../dist/main/chats-boundary.js';
 import { createDiagnosticsHandlers } from '../dist/main/diagnostics.js';
 import { createDisappearing } from '../dist/main/disappearing.js';
@@ -94,6 +96,17 @@ const pinsHandlers = pinsBoundary(() => createPins({ members: () => [], lane: ()
 // MSGR-14.9-DESKTOP: the timer channels over an unlinked computer (nothing listed, nothing to sweep, set or send).
 const timersHandlers = disappearingBoundary(() => createDisappearing({ store: () => null, linked: () => false, now: () => 0, search: () => ({ sweepExpired: refused }),
   chats: () => ({ members: () => [], activity: () => null, recordConversationActivity: refused, settled: async () => {} }), emit: refused }));
+// MSGR-15.8-DESKTOP: chats.report over an unlinked computer (no request listed: nothing recorded, purged or sent).
+const reportHandlers = chatReportBoundary(() => createChatReport({ store: () => null, linked: () => false, pending: () => [],
+  chats: () => ({ activity: () => null, recordConversationActivity: refused, settled: async () => {} }), search: () => ({ deleteConversation: refused }), saveDraft: refused,
+  emit: refused, now: () => 0 }));
+
+test('MSGR-15.8-DESKTOP: on an unlinked computer chats.report is done: false and a malformed ref refuses whole; nothing is recorded or sent', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  const call = (payload) => dispatchCapability(reportHandlers, { senderUrl: entry, entrypoint: entry, channel: 'chats.report', payload });
+  assert.deepEqual(await call({ ref: 'a'.repeat(32) }), { schemaVersion: 1, done: false });
+  await assert.rejects(call({ ref: 'nope' }), /capability refused/);
+});
 
 test('MSGR-14.9-DESKTOP: on an unlinked computer chats.timer finds nothing, a set is done: false, a non-preset refuses whole; nothing is swept or sent', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -129,7 +142,7 @@ test('the native boundary module exports only its capability handler table, hold
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

@@ -1,0 +1,137 @@
+# MSGR-15.8-DESKTOP pre-fix red run on the BASE (fix-cause rubric: the signal before the diff).
+# Base: 3e89b6b (git archive), overlaid with ONLY these test files: test/chat-report.test.mjs, test/chat-report-capability.test.mjs, test/request-report-contract.test.mjs, test/requests-ui.test.mjs, test/chat-requests.test.mjs, test/fixtures/report/state.mjs, test/fixtures/chats/chats-ui.mjs, contracts/msgr-15-8-desktop.yaml; built with the base sources.
+# Command: node --test test/chat-report.test.mjs test/chat-report-capability.test.mjs test/request-report-contract.test.mjs test/requests-ui.test.mjs test/chat-requests.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/report/prefix-red.mjs.
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/chat-report-boundary.js' imported from <base>/test/chat-report-capability.test.mjs
+Did you mean to import "../../dist/main/chat-report-boundary.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/chat-report-boundary.js'
+}
+
+Node.js v26.13.0
+✖ test/chat-report-capability.test.mjs (267.546042ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/chat-report.js' imported from <base>/test/fixtures/report/state.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/chat-report.js'
+}
+
+Node.js v26.13.0
+✖ test/chat-report.test.mjs (275.014542ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/chat-report.js' imported from <base>/test/fixtures/report/state.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/chat-report.js'
+}
+
+Node.js v26.13.0
+✖ test/chat-requests.test.mjs (335.0515ms)
+✔ the proposal exposes only chats.report and no wire; it depends on the published msgr-linked-account-state-v1 (1.606417ms)
+✔ every dependsOn fact is the production decoder's exported name, nullability, optionality and enum spelling (0.239833ms)
+✔ the published MSGR-7.5-IOS inventory is unchanged: no report kind or field joins it (0.581667ms)
+✔ the production encoder writes the independently written canonical blockSync bytes, padded, and decodes them back (0.596375ms)
+✖ the disclosed copy: the iOS strings of record verbatim, and the renderer shows exactly the proposal's copy (7.114084ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/chat-report.js' imported from <base>/test/fixtures/report/state.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/chat-report.js'
+}
+
+Node.js v26.13.0
+✖ test/requests-ui.test.mjs (330.923ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 4
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 347.408209
+
+✖ failing tests:
+
+test at test/chat-report-capability.test.mjs:1:1
+✖ test/chat-report-capability.test.mjs (267.546042ms)
+  'test failed'
+
+test at test/chat-report.test.mjs:1:1
+✖ test/chat-report.test.mjs (275.014542ms)
+  'test failed'
+
+test at test/chat-requests.test.mjs:1:1
+✖ test/chat-requests.test.mjs (335.0515ms)
+  'test failed'
+
+test at test/request-report-contract.test.mjs:59:1
+✖ the disclosed copy: the iOS strings of record verbatim, and the renderer shows exactly the proposal's copy (7.114084ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(script.includes(`const reportedText = '${record.copy.reportedText}', failedText = '${record.copy.requestActionFailedText}';`))
+  
+      at TestContext.<anonymous> (file://<base>/test/request-report-contract.test.mjs:64:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/requests-ui.test.mjs:1:1
+✖ test/requests-ui.test.mjs (330.923ms)
+  'test failed'

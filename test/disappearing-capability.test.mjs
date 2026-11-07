@@ -14,7 +14,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const channels = ['chats.timer', 'chats.setTimer', 'settings.setDefaultTimer'];
 
 test('the registry gains exactly chats.timer, chats.setTimer and settings.setDefaultTimer, last: opaque row ref and preset seconds in; no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-3), channels);
+  assert.deepEqual(Object.keys(capabilities).slice(-4, -1), channels);
   assert.deepEqual(capabilities['chats.timer'], { request: { ref: 'string' },
     response: { schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number' } });
   assert.deepEqual(capabilities['chats.setTimer'], { request: { ref: 'string', seconds: 'number' }, response: { schemaVersion: 'number', done: 'boolean' } });
@@ -28,7 +28,7 @@ test('the registry gains exactly chats.timer, chats.setTimer and settings.setDef
 
 test('the preload bridges the three channels; main.ts composes the boundary over the one scheduler, starts it on an unref\'d interval and stops it on quit', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer'\]\);/);
+  assert.match(preload, /'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report'\]\);/);
   assert.match(main, /\.\.\.disappearingBoundary\(\(\) => disappearing\)/);
   assert.match(main, /const disappearing = createDisappearing\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', now: Date\.now,\n\s+search: \(\) => search, chats: \(\) => chats, emit: \(event\) => accountSync\.emit\(event\) \}\);/);
   assert.match(main, /app\.on\('will-quit', \(\) => \{[^\n]*disappearing\.stop\(\);/);

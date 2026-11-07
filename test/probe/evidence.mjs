@@ -96,7 +96,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-14.16-DESKTOP: the link preview service, its validated fetch, boundary and the worker-only page parser main.ts composes at
   // launch, the message path's split-out progress record, and the preview script the entrypoint loads.
   'src/main/link-preview.ts', 'src/main/link-preview-ports.ts', 'src/main/link-preview-boundary.ts', 'src/main/link-preview-html.ts', 'src/main/messages-progress.ts',
-  'src/renderer/preview.js']);
+  'src/renderer/preview.js',
+  // MSGR-15.8-DESKTOP: the message-request Report service and boundary main.ts composes at launch.
+  'src/main/chat-report.ts', 'src/main/chat-report-boundary.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

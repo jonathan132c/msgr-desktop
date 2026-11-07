@@ -311,3 +311,11 @@ export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
 export function acceptedPeers(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
   try { return new Set(Object.keys(readAccountState(store).versions).filter((k) => k.startsWith('accept:')).map((k) => k.slice(7))); } catch { return new Set(); }
 }
+/**
+ * MSGR-15.8-DESKTOP: the peers the converged account state says are blocked (block:<aci> = '1', the blockSync reducer's
+ * last-writer-wins key: a local Report or Block, or one synced from another device). An unreadable account state blocks
+ * nobody here (the request list reads it; every SEND path fails closed through messages-policy.ts blockedDirect instead).
+ */
+export function blockedPeers(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
+  try { return new Set(Object.entries(readAccountState(store).versions).filter(([k, x]) => k.startsWith('block:') && x[1] === '1').map(([k]) => k.slice(6))); } catch { return new Set(); }
+}

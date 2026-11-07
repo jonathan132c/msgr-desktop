@@ -11,6 +11,7 @@ import { accountView, acceptKey, applyAccountEvent, maxVersions, readAccountStat
 import { decodeAccountDocument, encodeAccountDocument, refusalOf } from '../dist/main/account-sync-codec.js';
 import { readApplied } from '../dist/main/sync.js';
 import { acceptDoc, cara, composeRequests, dora, refs, requestsFixture, requestsSnapshot } from './fixtures/requests/state.mjs';
+import { reportService } from './fixtures/report/state.mjs';
 
 const refused = /capability refused/;
 const conversation = (f, id) => readApplied(f.h.store()).conversations.find((c) => c.id === id);
@@ -165,6 +166,26 @@ test('refusals: a malformed ref or a group request refuses whole; unlinked answe
     await f.settled('refusals');
     assert.deepEqual([f.h.sends().length, f.h.accountPuts()], [sends, puts], 'nothing applied or sent');
     assert.deepEqual(f.h.store().get('profile', 'account-state'), { format: 'msgr-account-state/9', versions: {} }, 'never overwritten');
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-15.8-DESKTOP AC2, a NAMED REGRESSION pin (listed apart): acceptance metadata stays hidden from a REPORTED request sender.
+// Report never accepts, and once reported the request cannot be accepted here (it is no longer listed). Red on the base only
+// for its report half (there is no Report there); the production chat-report.ts runs over this harness (reportService).
+test('MSGR-15.8 AC2 regression: a reported request is never accepted: Accept answers false and emits nothing, no accept: key, never a chat row', async () => {
+  const f = await requestsFixture();
+  try {
+    const report = reportService(f.h);
+    assert.equal(await report.report(refs.dora), true);
+    await report.settled(); await f.settled('reported');
+    assert.deepEqual((await f.phoneGets()).map((d) => d.kind), ['blockSync'], 'the Report sent its block only: no acceptSync');
+    const sends = f.h.sends().length, puts = f.h.accountPuts();
+    assert.deepEqual(await f.call('chats.accept', { ref: refs.dora }), { schemaVersion: 1, done: false }, 'no longer a request');
+    await f.settled('accept after report');
+    assert.deepEqual([f.h.sends().length, f.h.accountPuts()], [sends, puts], 'nothing applied or sent');
+    assert.equal(readAccountState(f.h.store()).versions[acceptKey(dora)], undefined, 'no accept: key');
+    assert.equal(accountView(f.h.store()).accepts.includes(dora), false);
+    assert.equal((await f.rows()).includes(refs.dora), false, 'never a chat row');
   } finally { await f.cleanup(); }
 });
 

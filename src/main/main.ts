@@ -13,6 +13,8 @@ import { createChatLayout } from './chat-layout.js';
 import { chatLayoutBoundary } from './chat-layout-boundary.js';
 import { createChatRequests } from './chat-requests.js';
 import { chatRequestsBoundary } from './chat-requests-boundary.js';
+import { createChatReport } from './chat-report.js';
+import { chatReportBoundary } from './chat-report-boundary.js';
 import { chatsBoundary } from './chats-boundary.js';
 import { createChats } from './chats.js';
 import { createDeliverySession } from './delivery.js';
@@ -284,6 +286,11 @@ const disappearing = createDisappearing({ store: () => openStore, linked: () => 
 const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   ownAci: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }, chats: () => chats, search: () => search,
   saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now });
+// Report a message request (MSGR-15.8-DESKTOP, as MSGR-5.7-IOS: no server route): re-derives the renderer's row ref against the
+// requests listed now, records the report on this computer only, purges this computer's copy of the request's messages (no
+// sender for it), then blocks the sender with ONE blockSync applied locally and sealed to this account's other devices (emit).
+const chatReport = createChatReport({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', pending: () => chats.pending(),
+  chats: () => chats, search: () => search, saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now });
 // Typing indicators (MSGR-14.3-DESKTOP): in memory only. A typing document leaves only while the synced Typing indicators
 // switch is on and delivery is online, sealed by the message path to a listed, unblocked direct chat (never a request);
 // received ones show for 15 s on an unref'd timer, end on stopped / the sender's text, and are cleared on every reconnect.
@@ -425,7 +432,9 @@ void app.whenReady().then(async () => {
     // MSGR-14.8-DESKTOP: pin / unpin by opaque refs (three at most, a fourth only by explicit replacement) and the pinned banner.
     ...pinsBoundary(() => pins, Date.now),
     // MSGR-14.9-DESKTOP: a chat's timer and the default for new chats, by opaque row ref and preset seconds only.
-    ...disappearingBoundary(() => disappearing) }));
+    ...disappearingBoundary(() => disappearing),
+    // MSGR-15.8-DESKTOP: Report on a direct message request by its opaque row ref (local report + purge, one own-device blockSync).
+    ...chatReportBoundary(() => chatReport) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);
