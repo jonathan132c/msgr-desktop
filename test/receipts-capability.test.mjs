@@ -20,7 +20,7 @@ test('the registry gains exactly messages.read {chatRef} -> {done}, after messag
   for (const field of [...Object.keys(capabilities['messages.read'].request), ...Object.keys(capabilities['messages.read'].response)]) {
     assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|timestamp/i, field);
   }
-  assert.match(await read('src/preload/preload.cjs'), /'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react'(, 'messages\.pin', 'messages\.pins')?\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins'\]\);/);
 });
 
 test('messages.read refuses malformed, foreign, unlisted and request refs whole: nothing marked, written or sent', async () => {

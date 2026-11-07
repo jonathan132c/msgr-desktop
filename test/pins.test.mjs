@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chatRef } from '../dist/main/chats.js';
 import { messagesRecordId } from '../dist/main/messages.js';
-import { maxPins } from '../dist/main/pins.js';
+import { maxPins, maxPinSkewMs } from '../dist/main/pins.js';
 import { historyRecordId, manifestRecordId, messageRef as messageRefOf, searchNamespace } from '../dist/main/search.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
@@ -98,6 +98,26 @@ test('AC1 receive: Alice\'s pin (the ENVELOPE sender\'s) and the phone\'s sentSy
     assert.equal(f.messages.refusals().unsupported, dropped + 2, 'both dropped (unsupported)');
     const joined = JSON.stringify(f.responses);
     for (const id of [alice, own, `${own}:${T}`, `${alice}:${P}`, 'conv-alice']) assert.ok(!joined.includes(id), `no identifier crosses: ${id}`);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 a peer\'s pin dated past the clock skew (maxPinSkewMs after this computer\'s now) is dropped, nothing written; one at the bound applies and this desktop can still unpin it', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { ref, T, messageRef } = await sendToAlice(f, 'mine to keep'), own = f.h.ctx.aci, a1 = f.device(alice, 1), skew = maxPinSkewMs;
+    assert.equal(skew, 86_400_000, '24 h of clock skew');
+    const before = stateOf(f), dropped = f.messages.refusals().unsupported;
+    // Number.MAX_SAFE_INTEGER would leave no safe later stamp for an unpin (last-writer-wins): this desktop could never unpin it.
+    await f.deliver([await f.frame(a1, pinDoc(Number.MAX_SAFE_INTEGER, T, own)), await f.frame(a1, pinDoc(f.h.clock.now + skew + 1, T, own))]);
+    assert.equal(stateOf(f), before, 'nothing written for a pin dated past the skew');
+    assert.equal(f.messages.refusals().unsupported, dropped + 2, 'both dropped (unsupported)');
+    assert.equal((await banner(f, ref)).count, 0);
+    await f.deliver([await f.frame(a1, pinDoc(f.h.clock.now + skew, T, own))]);
+    assert.deepEqual((await banner(f, ref)).texts, ['mine to keep'], 'at the bound: applied');
+    assert.deepEqual(await pin(f, ref, messageRef, false), { schemaVersion: 1, applied: true, state: 'queued' }, 'and this desktop unpins it (stored + 1 is a safe stamp)');
+    await f.settled('unpinned');
+    assert.equal((await banner(f, ref)).count, 0, 'unpinned');
   } finally { await f.cleanup(); }
 });
 

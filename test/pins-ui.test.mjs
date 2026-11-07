@@ -78,8 +78,14 @@ test('AC2 a TRUSTED banner activation opens the CORRECT pinned message (outside 
     f.h.clock.now += 1000;
     await f.call('messages.pin', { ref, messageRef: mine, on: true, replace: false }); await f.settled('mine pinned');
     await f.h.phoneSends([phonePin(alice, f.h.clock.now + 5, alice, oldest)]); await f.settled('the oldest pinned');
+    const asks = c.calls('messages.pins').length, polled = Number(c.banner.dataset.polls ?? 0);
     await c.asked('two pins');
     assert.deepEqual(c.shown(), { hidden: false, text: 'the oldest one', count: '1 of 2' });
+    // A moved revision costs one ask per pin (the head, then the second), never a re-ask to paint what was just read.
+    assert.equal(c.calls('messages.pins').length - asks, Number(c.banner.dataset.polls) - polled + 1, 'count asks for a moved revision, no repaint ask');
+    const steady = c.calls('messages.pins').length;
+    await c.asked('steady');
+    assert.equal(c.calls('messages.pins').length - steady, 1, 'an unchanged revision: one ask per poll');
     const opens = c.calls('messages.open').length;
     c.open.click();
     c.open.dispatch('keydown', { key: 'Enter', isTrusted: false });
@@ -93,6 +99,7 @@ test('AC2 a TRUSTED banner activation opens the CORRECT pinned message (outside 
     assert.deepEqual([c.t.dataset.state, c.t.dataset.target, target.dataset.highlighted], ['navigated', target.dataset.messageRef, 'true'], 'the CORRECT message is the target');
     assert.equal(c.view.scrolls.at(-1).node, target, 'scrolled into view');
     assert.deepEqual(c.shown(), { hidden: false, text: 'i answer', count: '2 of 2' }, 'the banner moves on to the next pin');
+    assert.equal(c.calls('messages.pins').length, steady + 1, 'moving on to the next pin asks nothing (the revision\'s answers are kept)');
     const again = c.view.signals.transcript.length;
     c.open.dispatch('keydown', { key: 'Enter', isTrusted: true });
     await c.view.until(() => c.view.signals.transcript.length > again, 'navigated by Enter', STALL_MS); await c.view.idle();
@@ -111,7 +118,7 @@ test('AC1 Pin / Unpin from the message menu: only a TRUSTED choice sends ONE mes
     await c.enter(ALICE);
     await c.asked('opened');
     const bubble = c.row('alice asks');
-    bubble.dispatch('contextmenu', { isTrusted: true, clientX: 10, clientY: 10 });
+    bubble.dispatch('contextmenu', { isTrusted: true, clientX: 10, clientY: 10 }); await c.view.idle();
     assert.deepEqual([menu.hidden, item.hidden, item.textContent], [false, false, 'Pin'], 'the menu offers Pin beside Reply');
     item.click();
     assert.deepEqual(c.calls('messages.pin'), [], 'an untrusted click sends nothing');
@@ -121,13 +128,64 @@ test('AC1 Pin / Unpin from the message menu: only a TRUSTED choice sends ONE mes
     assert.deepEqual([menu.hidden, live.textContent], [true, 'Message pinned'], 'the menu closed; said once');
     await c.asked('after the pin');
     assert.deepEqual(c.shown(), { hidden: false, text: 'alice asks', count: '' });
-    bubble.dispatch('contextmenu', { isTrusted: true, clientX: 10, clientY: 10 });
+    bubble.dispatch('contextmenu', { isTrusted: true, clientX: 10, clientY: 10 }); await c.view.idle();
     assert.equal(item.textContent, 'Unpin', 'a pinned message offers Unpin');
     item.dispatch('click', { isTrusted: true });
     await c.view.until(() => live.dataset.answers === '2', 'unpin answered', STALL_MS); await c.view.idle();
     assert.deepEqual(c.calls('messages.pin').at(-1).on, false);
     await c.asked('after the unpin');
     assert.equal(c.shown().hidden, true);
+  } finally { await finish(f); }
+});
+
+test('AC1 the own-message menu offers Pin / Unpin on EVERY path that opens it (trigger click, Shift+F10, press-and-hold), always for the row it was opened on', async () => {
+  const { f, ref } = await seeded();
+  try {
+    f.h.clock.now += 1000; await f.call('messages.send', { ref, text: 'second own', quoteRef: '' }); await f.settled('sent');
+    const c = await pinning(f), menu = c.view.by('message-menu'), item = c.view.by('message-menu-pin'), live = c.view.by('pin-live');
+    await c.enter(ALICE);
+    await c.asked('opened');
+    const a = c.row('i answer'), b = c.row('second own'), trigger = (row) => row.children.find((n) => n.className === 'msg-actions');
+    trigger(a).dispatch('click', { isTrusted: true }); await c.view.idle();
+    assert.deepEqual([menu.hidden, menu.dataset.state, item.hidden, item.textContent], [false, 'open-click', false, 'Pin'], 'never right-clicked: the trigger click offers Pin');
+    menu.dispatch('keydown', { key: 'Escape' }); await c.view.idle();
+    assert.deepEqual([menu.hidden, item.hidden], [true, true], 'closed: the item goes with the menu');
+    // Right-click A, Escape, then B's trigger: B is what the item acts on.
+    a.dispatch('contextmenu', { isTrusted: true, clientX: 10, clientY: 10 }); await c.view.idle();
+    menu.dispatch('keydown', { key: 'Escape' }); await c.view.idle();
+    trigger(b).dispatch('click', { isTrusted: true }); await c.view.idle();
+    assert.deepEqual([item.hidden, item.textContent], [false, 'Pin']);
+    item.dispatch('click', { isTrusted: true });
+    await c.view.until(() => live.dataset.answers === '1', 'pin answered', STALL_MS); await c.view.idle();
+    assert.deepEqual(c.calls('messages.pin').map((p) => [p.messageRef, p.on]), [[b.dataset.messageRef, true]], 'the row the menu was opened on, not the last right-clicked');
+    await c.asked('after the pin');
+    trigger(b).dispatch('keydown', { key: 'F10', shiftKey: true, isTrusted: true }); await c.view.idle();
+    assert.deepEqual([menu.hidden, menu.dataset.state, item.hidden, item.textContent], [false, 'open-key', false, 'Unpin'], 'Shift+F10: Unpin for the pinned row');
+    menu.dispatch('keydown', { key: 'Escape' }); await c.view.idle();
+    a.dispatch('pointerdown', { isTrusted: true, button: 0 }); c.view.tick(); await c.view.idle();
+    assert.deepEqual([menu.hidden, menu.dataset.state, item.hidden, item.textContent], [false, 'open-hold', false, 'Pin'], 'press-and-hold: Pin for the unpinned row');
+  } finally { await finish(f); }
+});
+
+test('AC1 ArrowUp / ArrowDown / Home / End move through BOTH menus\' items in order and wrap (one owner: Edit is reachable again)', async () => {
+  const { f } = await seeded();
+  try {
+    const c = await pinning(f);
+    await c.enter(ALICE);
+    await c.asked('opened');
+    const at = () => c.view.focused()?.id ?? '';
+    const own = c.row('i answer'), edit = c.view.by('message-menu');
+    own.children.find((n) => n.className === 'msg-actions').dispatch('click', { isTrusted: true }); await c.view.idle();
+    const walk = (menu, keys) => keys.map((key) => { menu.dispatch('keydown', { key }); return at(); });
+    assert.equal(at(), 'message-menu-edit');
+    assert.deepEqual(walk(edit, ['ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'End', 'Home']),
+      ['message-menu-pin', 'message-menu-edit', 'message-menu-pin', 'message-menu-edit', 'message-menu-pin', 'message-menu-edit']);
+    edit.dispatch('keydown', { key: 'Escape' }); await c.view.idle();
+    const quoteMenu = c.view.by('quote-menu');
+    c.row('alice asks').dispatch('contextmenu', { isTrusted: true, clientX: 10, clientY: 10 }); await c.view.idle();
+    assert.equal(at(), 'quote-menu-reply');
+    assert.deepEqual(walk(quoteMenu, ['ArrowDown', 'ArrowDown', 'ArrowUp', 'End', 'Home']),
+      ['quote-menu-pin', 'quote-menu-reply', 'quote-menu-pin', 'quote-menu-pin', 'quote-menu-reply']);
   } finally { await finish(f); }
 });
 
@@ -146,8 +204,13 @@ test('AC1 a fourth pin opens the replace confirm (focus on Cancel): Cancel and a
     item.dispatch('click', { isTrusted: true });
     await c.view.until(() => dialog.dataset.state === 'open', 'the confirm opened', STALL_MS);
     assert.deepEqual([dialog.hidden, c.view.focused(), c.calls('messages.pin').map((p) => p.replace)], [false, c.view.by('pin-replace-cancel'), [false]], 'asked first, focus on Cancel');
+    // aria-modal: Tab and Shift+Tab stay inside (Cancel <-> Replace), as the reaction picker and the viewer keep it.
+    const tabs = [{ key: 'Tab' }, { key: 'Tab' }, { key: 'Tab', shiftKey: true }].map((k) => { const e = dialog.dispatch('keydown', k); return [c.view.focused()?.id, e.defaultPrevented]; });
+    assert.deepEqual(tabs, [['pin-replace-confirm', true], ['pin-replace-cancel', true], ['pin-replace-confirm', true]], 'Tab kept inside the dialog');
+    const replyOf = (row) => row.children.find((n) => n.className === 'msg-reply');
     c.view.by('pin-replace-cancel').click();
     assert.deepEqual([dialog.hidden, dialog.dataset.state, c.calls('messages.pin').length], [true, 'cancelled', 1], 'Cancel sends nothing');
+    assert.equal(c.view.focused(), replyOf(c.row('alice asks')), 'focus goes back to where the action started (the row\'s Reply action, as the menu hands it back), not the composer');
     c.row('alice asks').dispatch('contextmenu', { isTrusted: true, clientX: 10, clientY: 10 });
     item.dispatch('click', { isTrusted: true });
     await c.view.until(() => dialog.dataset.state === 'open', 'asked again', STALL_MS);
@@ -155,6 +218,7 @@ test('AC1 a fourth pin opens the replace confirm (focus on Cancel): Cancel and a
     assert.equal(c.calls('messages.pin').length, 2, 'an untrusted Replace sends nothing');
     const answers = Number(live.dataset.answers);
     c.view.by('pin-replace-confirm').dispatch('click', { isTrusted: true });
+    assert.equal(c.view.focused(), replyOf(c.row('alice asks')), 'Replace also hands focus back where the action started');
     await c.view.until(() => Number(live.dataset.answers) > answers, 'replace answered', STALL_MS); await c.view.idle();
     assert.deepEqual(c.calls('messages.pin').at(-1).replace, true, 'only the trusted Replace replaces');
     await c.asked('replaced');

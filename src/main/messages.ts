@@ -601,7 +601,7 @@ export function createMessages(ports: MessagePorts): Messages {
           if (await applyPeerEdit(ports.history(), verdict.conversation, aci, doc) === 'dropped') refusal = 'unsupported';
         } else if ((doc?.kind === 'reaction' || doc?.kind === 'pin') && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.5-DESKTOP / MSGR-14.8-DESKTOP: the ENVELOPE sender's reaction / pin, only to a live message of its own chat (reactions.ts, pins.ts).
-          if (await (doc.kind === 'reaction' ? applyPeerReaction(ports.history(), verdict.conversation, aci, r.ctx.aci, doc) : applyPeerPin(ports.history(), r.store, verdict.conversation, aci, r.ctx.aci, doc)) === 'dropped') refusal = 'unsupported';
+          if (await (doc.kind === 'reaction' ? applyPeerReaction(ports.history(), verdict.conversation, aci, r.ctx.aci, doc) : applyPeerPin(ports.history(), r.store, verdict.conversation, aci, r.ctx.aci, doc, ports.now())) === 'dropped') refusal = 'unsupported';
         } else if (doc?.kind === 'receipt' && verdict.group === null) {
           const receipts = ports.receipts?.() ?? null;
           if (receipts) await receipts.applyPeer(aci, doc); else refusal = 'unavailable';

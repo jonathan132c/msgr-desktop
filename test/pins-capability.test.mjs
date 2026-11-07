@@ -47,15 +47,18 @@ test('pins.js is the only renderer script that invokes messages.pin / messages.p
 
 test('the limit is the phone\'s three per chat (msgr-ios docs/linked-account-state.md); the view is newest-pinned first, an equal time ordered by key, only \'1\' values, only this chat\'s live messages', () => {
   assert.equal(maxPins, 3);
-  // A history that holds nothing: every candidate is looked up once (by its opaque digest ref) and none is live.
-  const history = { transcript: () => ({ messages: [], focus: -1, revision: '1' }) };
+  // A history that holds nothing: every candidate is looked up once (by its opaque digest ref) and none is live. The lookup
+  // is search.ts quotable() (one live message, no window built): transcript() is never asked, so the open chat's one cached
+  // window (search.ts `framed`, what messages.open's per-second re-derive is served from) is never replaced by a pin lookup.
   const member = { row: { ref: 'r', kind: 'direct' }, aci: PEER, id: 'c' };
   const versions = { [`pin:${OWN}:1`]: [10, '1'], [`pin:${OWN}:2`]: [30, '1'], [`pin:${PEER}:3`]: [30, '1'], [`pin:${PEER}:4`]: [40, '0'],
     [`pin:${OWN}:9`]: [50, '1'], 'pin:22222222-2222-4222-8222-222222222222:5': [60, '1'], [`reaction:${OWN}:1`]: [70, '👍'] };
-  const seen = [];
-  const spy = { transcript: (chat, ref) => { seen.push(ref); return history.transcript(chat, ref); } };
+  const seen = [], windows = [];
+  const spy = { quotable: (chat, ref) => { seen.push([chat, ref]); return null; }, transcript: (chat, ref) => { windows.push(ref); return { messages: [], focus: -1, revision: '1' }; } };
   assert.deepEqual(pinnedIn(versions, spy, member, OWN), [], 'nothing live, nothing listed');
   assert.equal(seen.length, 4, 'only this chat\'s participants\' \'1\' keys are looked up (not the third party, not an unpin, not a reaction)');
+  assert.ok(seen.every(([chat]) => chat === 'r'), 'each in this chat');
+  assert.deepEqual(windows, [], 'no transcript window is built for a pin lookup');
   const group = { row: { ref: 'g', kind: 'group' }, aci: null, id: 'g' };
   assert.deepEqual(pinnedIn(versions, spy, group, OWN), [], 'a group pins nothing (named gap)');
 });

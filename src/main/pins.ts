@@ -19,7 +19,7 @@ import type { SyncStore } from './sync.js';
  *     the value's UTF-8 order; a deleteSync drops the key and a deleted message never gains one again). So duplicates,
  *     replays, out-of-order and offline deliveries converge once, and the phone's sentSync pins land where ours do.
  *   - VIEW (read time, never stored): a chat's pins are the '1'-valued keys naming a LIVE message of that chat in the
- *     encrypted history (search.ts transcript(): a deleted, pruned or expired message is not there), newest-pinned first,
+ *     encrypted history (search.ts quotable(): a deleted, pruned or expired message is not there), newest-pinned first,
  *     an equal pin time ordered by key; the renderer sees at most maxPins of them. A deleted or disappeared pinned message
  *     therefore leaves the banner with NO write, and its text can never surface from here.
  *   - LIMIT: at most maxPins (3) per chat (msgr-ios docs/linked-account-state.md "pin / unpin (at most 3 per chat)"). The
@@ -41,24 +41,36 @@ import type { SyncStore } from './sync.js';
  * Nothing here logs.
  */
 export const maxPins = 3;
+/**
+ * How far past this computer's now a PEER's pin may be dated (24 h of clock skew). Its timestamp is the last-writer-wins
+ * version of the pin key, so one dated further ahead (up to Number.MAX_SAFE_INTEGER) would leave no safe later stamp for
+ * this desktop's unpin; such a pin is dropped (nothing recorded), as a target that is not live here is.
+ */
+export const maxPinSkewMs = 86_400_000;
 export type PinState = SendState | 'limit';
 export type PinResult = Readonly<{ state: PinState }>;
 /** One pinned, live message of a chat: the history's view of it, when it was pinned, and its account-state key. */
 export type PinnedMessage = Readonly<{ message: TranscriptMessage; pinnedAt: number; key: string }>;
 export type PinView = Readonly<{ items: readonly TranscriptMessage[]; revision: string }>;
+type Lookups = Pick<MessageSearch, 'quotable'>;
 type Transcripts = Pick<MessageSearch, 'transcript'>;
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const pinKey = (id: string) => `pin:${id}`;
 
-/** The live message `id` of the chat `conversationId` (listed under `rowRef`), re-derived from the encrypted history, or null. */
-export function liveMessage(history: Transcripts, conversationId: string, rowRef: string, id: string): TranscriptMessage | null {
-  const ref = messageRef(conversationId, id), t = history.transcript(rowRef, ref), m = t && t.focus >= 0 ? t.messages[t.focus] : undefined;
+/**
+ * The live message `id` of the chat `conversationId` (listed under `rowRef`), re-derived from the encrypted history, or null.
+ * Through search.ts quotable(): ONE live (not deleted, pruned or expired), non-view-once message by its opaque ref, over the
+ * chat's cached derive; no transcript window is built and the single cached window messages.open is served from is left
+ * alone. A view-once message never surfaces as a pin (its text is never shown outside its protected viewer).
+ */
+export function liveMessage(history: Lookups, conversationId: string, rowRef: string, id: string): TranscriptMessage | null {
+  const ref = messageRef(conversationId, id), m = history.quotable(rowRef, ref);
   return m && m.id === id && m.messageRef === ref ? m : null;
 }
 /** Whose messages can be pinned in a chat: a direct chat's two participants, Note to Self's own; a group none (named gap). */
 const authorsOf = (member: ChatMember, own: string) => (member.row.kind === 'direct' && member.aci ? [own, member.aci] : member.row.kind === 'noteToSelf' ? [own] : []);
 /** Every live pinned message of the chat, newest-pinned first (equal times: the key sorting later by UTF-8 bytes first). */
-export function pinnedIn(versions: Readonly<Record<string, Version>>, history: Transcripts, member: ChatMember, own: string): readonly PinnedMessage[] {
+export function pinnedIn(versions: Readonly<Record<string, Version>>, history: Lookups, member: ChatMember, own: string): readonly PinnedMessage[] {
   const prefixes = authorsOf(member, own).map((a) => `pin:${a}:`), out: PinnedMessage[] = [];
   for (const [key, v] of Object.entries(versions)) {
     if (v[1] !== '1' || !prefixes.some((p) => key.startsWith(p))) continue;
@@ -72,13 +84,15 @@ type Writer = Pick<SyncStore, 'get' | 'put'>;
 /**
  * Receiver-side: the peer `senderAci`'s decrypted pin in its own chat `conversationId`, to a live message authored by the
  * sender or this account, applied through the account-state `pin` reducer (last-writer-wins). `applied` when it changed the
- * state, `unchanged` for a replay or an older one, `dropped` for another author or a target not live here (nothing recorded).
+ * state, `unchanged` for a replay or an older one, `dropped` for another author, a target not live here or a pin dated more
+ * than maxPinSkewMs after `now` (nothing recorded).
  */
-export async function applyPeerPin(history: Partial<Transcripts> | null, store: Writer, conversationId: string, senderAci: string, ownAci: string, doc: PeerPin)
-  : Promise<'applied' | 'unchanged' | 'dropped'> {
-  if (!history?.transcript || (doc.targetAuthorAci !== senderAci && doc.targetAuthorAci !== ownAci)) return 'dropped';
+export async function applyPeerPin(history: Partial<Lookups> | null, store: Writer, conversationId: string, senderAci: string, ownAci: string, doc: PeerPin,
+  now: number): Promise<'applied' | 'unchanged' | 'dropped'> {
+  if (!history?.quotable || (doc.targetAuthorAci !== senderAci && doc.targetAuthorAci !== ownAci)) return 'dropped';
+  if (!Number.isSafeInteger(now) || doc.timestamp > now + maxPinSkewMs) return 'dropped';
   const id = `${doc.targetAuthorAci}:${doc.targetTimestamp}`;
-  if (!liveMessage(history as Transcripts, conversationId, chatRef(conversationId), id)) return 'dropped';
+  if (!liveMessage(history as Lookups, conversationId, chatRef(conversationId), id)) return 'dropped';
   const content: PinContent = { v: 1, kind: 'pin', timestamp: doc.timestamp, targetTimestamp: doc.targetTimestamp, targetAuthorAci: doc.targetAuthorAci, unpin: doc.unpin };
   return applyAccountEvent({ store, ownAci, history: null, activity: null }, { v: 1, kind: 'sentSync', destinationAci: senderAci, timestamp: doc.timestamp, content });
 }
@@ -126,11 +140,11 @@ export function createPins(ports: PinsPorts): Pins {
     view(rowRef: string): PinView {
       const m = member(rowRef);
       if (!m) throw refused();
-      const lane = ports.lane(), r = lane?.ready() ?? null, history = lane?.history() ?? null;
-      if (!r || !history?.transcript) return empty;
+      const lane = ports.lane(), r = lane?.ready() ?? null, history = (lane?.history() ?? null) as Partial<Lookups> | null;
+      if (!r || !history?.quotable) return empty;
       let versions: Readonly<Record<string, Version>>;
       try { versions = readAccountState(r.store).versions; } catch { return empty; }
-      const items = pinnedIn(versions, history as Transcripts, m, r.ctx.aci).slice(0, maxPins).map((p) => p.message);
+      const items = pinnedIn(versions, history as Lookups, m, r.ctx.aci).slice(0, maxPins).map((p) => p.message);
       if (items.length === 0) return empty;
       const revision = createHash('sha256').update(items.map((x) => `${x.messageRef}\0${x.at}\0${x.text}`).join('\0'), 'utf8').digest('hex').slice(0, 16);
       return Object.freeze({ items: Object.freeze(items), revision });
@@ -138,8 +152,8 @@ export function createPins(ports: PinsPorts): Pins {
     async pin(rowRef: string, ref: string, pin: boolean, replace: boolean): Promise<PinResult> {
       const m = member(rowRef);
       if (!m || !isRef(ref) || typeof pin !== 'boolean' || typeof replace !== 'boolean') throw refused();
-      const lane = ports.lane(), r = lane?.ready() ?? null, history = lane?.history() ?? null;
-      if (!lane || !r || !history?.transcript) return done('unavailable');
+      const lane = ports.lane(), r = lane?.ready() ?? null, history = (lane?.history() ?? null) as Partial<Lookups & Transcripts> | null;
+      if (!lane || !r || !history?.transcript || !history.quotable) return done('unavailable');
       // Named gap: a group envelope carries only text (content-schema.md); never a blocked peer. Both before anything is written.
       if (m.row.kind === 'group' || (m.row.kind === 'direct' && (!m.aci || lane.blocked(r, m.aci)))) { lane.unsupported(); return done('unsupported'); }
       const target = findReactionTarget(history as Transcripts, m.row.ref, ref);
@@ -151,7 +165,7 @@ export function createPins(ports: PinsPorts): Pins {
       if (pin === pinned) return done('queued');
       const stampAfter = (v: Version | undefined) => Math.max(lane.stamp(), (v?.[0] ?? 0) + 1);
       if (pin) {
-        const current = pinnedIn(versions, history as Transcripts, m, own);
+        const current = pinnedIn(versions, history as Lookups, m, own);
         if (current.length >= maxPins) {
           // A fourth pin never silently releases one: refused, unless the user explicitly confirmed replacing the oldest.
           if (!replace) return done('limit');

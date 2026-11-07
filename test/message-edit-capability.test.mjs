@@ -24,7 +24,7 @@ test('the registry gains exactly messages.edit, last: opaque row + message refs 
   assert.equal(capabilities['messages.list'].response.editable, 'boolean');
   assert.equal(capabilities['messages.list'].response.edited, 'boolean');
   // MSGR-12.13-DESKTOP's four onboarding channels follow it.
-  assert.match(await read('src/preload/preload.cjs'), /'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react'(, 'messages\.pin', 'messages\.pins')?\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins'\]\);/);
 });
 
 test('compose.js is the only renderer script that invokes messages.edit, and it reaches no storage, network or log', async () => {
