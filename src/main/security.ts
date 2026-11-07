@@ -179,12 +179,19 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * chats listed now and the encrypted history, and any doubt refuses the whole call. The message is removed here (history,
  * index, attachment records, unread) and leaves only as ONE sealed deleteSync to this account's other devices (the published
  * account-state kind); nothing is sent to the peer. It returns a deleted flag and a state word only; no aci, id or key.
+ * username.status, username.check, username.change, username.copyLink and username.resetLink (MSGR-16.4-DESKTOP,
+ * username-boundary.ts, newest last): Settings > Username. The account's username (nickname + the read-only .NN suffix), the
+ * current opaque MSGR-2.4 link and its QR matrix (both what the screen shows and shares); a nickname's availability (the server
+ * reserves the discriminator), the change of exactly the newest reservation (then ONE sealed own-device usernameSync), Copy (the
+ * main process writes the stored link to the clipboard; the renderer gets a flag) and Reset (a fresh link that replaces the
+ * prior one). No aci, device id, password, reservation token or credential crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
 const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) as FieldSpec;
 const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec;
 const imagePixels = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec;
+const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string', username: 'string' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -310,6 +317,12 @@ export const capabilities = Object.freeze({
   'chats.report': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
   'messages.delete': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', deleted: 'boolean', state: 'string' }) as FieldSpec }),
+  'username.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', nickname: 'string', suffix: 'string', link: 'string', qr: 'string' }) as FieldSpec }),
+  'username.check': Object.freeze({ request: Object.freeze({ nickname: 'string' }) as FieldSpec, response: usernameAnswer }),
+  'username.change': Object.freeze({ request: Object.freeze({ username: 'string' }) as FieldSpec, response: usernameAnswer }),
+  'username.copyLink': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', copied: 'boolean' }) as FieldSpec }),
+  'username.resetLink': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -403,6 +416,11 @@ export interface CapabilityContract {
   'settings.setDefaultTimer': { request: { seconds: number }; response: FolderDone };
   'chats.report': { request: { ref: string }; response: FolderDone };
   'messages.delete': { request: { ref: string; messageRef: string }; response: { schemaVersion: number; deleted: boolean; state: string } };
+  'username.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; nickname: string; suffix: string; link: string; qr: string } };
+  'username.check': { request: { nickname: string }; response: { schemaVersion: number; state: string; username: string } };
+  'username.change': { request: { username: string }; response: { schemaVersion: number; state: string; username: string } };
+  'username.copyLink': { request: Record<string, never>; response: { schemaVersion: number; copied: boolean } };
+  'username.resetLink': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

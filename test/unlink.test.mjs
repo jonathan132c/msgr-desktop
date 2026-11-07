@@ -174,6 +174,22 @@ test('MSGR-12.13: the onboarding record goes with the one wipe: a relinked accou
     assert.notDeepEqual(after.status(), { state: 'done', step: '' }, 'nothing of the old account finishes the new one\'s onboarding');
   } finally { await h.cleanup(); }
 });
+test('MSGR-16.4: the username link record (its link id and fragment key) goes with the one wipe; a relinked account shows no old link', async () => {
+  const h = await unlinkHarness({ deleteStatus: 204 });
+  try {
+    const { readLinkRecord, usernameLinkFormat, usernameLinkNamespace, usernameLinkRecordId } = await import('../dist/main/username.js');
+    const key = Buffer.alloc(32, 7).toString('base64url'), linkId = 'a'.repeat(32);
+    await h.store().put(onboardingNamespace, onboardingRecordId, { format: onboardingFormat, username: 'rowan.42', claimedAt: 1, completedAt: 2 });
+    await h.store().put(usernameLinkNamespace, usernameLinkRecordId, { format: usernameLinkFormat, username: 'rowan.42', linkId, key, mintedAt: 3 });
+    assert.ok(readLinkRecord(h.store()), 'canary: the record is readable before the wipe');
+    h.service.start();
+    await h.sockets.next(0, 'watcher socket opened');
+    assert.equal(await h.service.confirmUnlink(), 'unlinked');
+    await assertWipedAndRelinked(h);
+    assert.deepEqual(await scanForSecrets(h.s.dir, [key, linkId, usernameLinkFormat]), [], 'no link byte of the old account remains on disk');
+    assert.equal(h.store().get(usernameLinkNamespace, usernameLinkRecordId), undefined, 'the record went with the store');
+  } finally { await h.cleanup(); }
+});
 test('MSGR-12.8: an unfinished history import (its record and sealed one-time key) goes with the one wipe; a relink imports nothing of it', async () => {
   const h = await unlinkHarness({ deleteStatus: 204 });
   try {

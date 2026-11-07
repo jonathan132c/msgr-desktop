@@ -1,5 +1,5 @@
 import { canonicalJson } from './sync-codec.js';
-import { familyOf, type DraftScope, type Folder, type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
+import { familyOf, syncedLinkIdPattern, syncedLinkKeyPattern, syncedUsernamePattern, type DraftScope, type Folder, type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
 import type { MessageSearch } from './search.js';
 import type { Chats } from './chats.js';
 import { editInWindow } from './message-edit.js';
@@ -256,7 +256,34 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
   // MSGR-13.7-DESKTOP: a chat's pinned state is last-writer-wins per chat identity (chatpin:<scope>:<target>, "1" / "0"; never the
   // message-scoped pin:<author>:<ts> keys above). chats.ts reads it as an overlay over the snapshot's `pinned` (conversationPins).
   convPinSync: (state, e) => (e.kind !== 'convPinSync' ? null : lww(state, conversationPinKey(e.scope, e.target), [e.timestamp, e.pinned ? '1' : '0'])),
+  // MSGR-16.4-DESKTOP: this account's username, last-writer-wins on the one account-wide key `username` (value nickname.NN).
+  // username.ts reads it FIRST (syncedUsername), over the snapshot's settings.username, so a later snapshot cannot bring back an
+  // older name; the closed initial-state schema is never rewritten.
+  usernameSync: (state, e) => (e.kind !== 'usernameSync' ? null : lww(state, usernameStateKey, [e.timestamp, e.username])),
+  // MSGR-16.4-DESKTOP: the account's ONE opaque username link, last-writer-wins on the account-wide key `usernameLink` (value the
+  // canonical JSON {username, linkId, key}); username.ts shows, copies and draws the newest link of this or any own computer.
+  usernameLinkSync: (state, e) => (e.kind !== 'usernameLinkSync' ? null
+    : lww(state, usernameLinkStateKey, [e.timestamp, canonicalJson({ username: e.username, linkId: e.linkId, key: e.key })])),
 });
+/** MSGR-16.4-DESKTOP: the account-state key of this account's username (account-wide: no ':', never evicted). */
+export const usernameStateKey = 'username';
+/** MSGR-16.4-DESKTOP: the account-state key of this account's current opaque link (account-wide: no ':', never evicted). */
+export const usernameLinkStateKey = 'usernameLink';
+/** MSGR-16.4-DESKTOP: the converged username and its time, or null (none synced; an unreadable account state throws). */
+export function syncedUsername(store: Pick<SyncStore, 'get'>): Version | null {
+  return readAccountState(store).versions[usernameStateKey] ?? null;
+}
+export type SyncedLink = Readonly<{ timestamp: number; username: string; linkId: string; key: string }>;
+/** MSGR-16.4-DESKTOP: the converged link and its time, or null (none synced, or an off-schema value: no link from it); throws as readAccountState. */
+export function syncedUsernameLink(store: Pick<SyncStore, 'get'>): SyncedLink | null {
+  const v = readAccountState(store).versions[usernameLinkStateKey];
+  if (!v) return null;
+  let x: unknown;
+  try { x = JSON.parse(v[1]); } catch { return null; }
+  if (!isObject(x) || Object.keys(x).join() !== 'key,linkId,username' || typeof x.username !== 'string' || !syncedUsernamePattern.test(x.username)
+    || typeof x.linkId !== 'string' || !syncedLinkIdPattern.test(x.linkId) || typeof x.key !== 'string' || !syncedLinkKeyPattern.test(x.key)) return null;
+  return { timestamp: v[0], username: x.username, linkId: x.linkId, key: x.key };
+}
 /** MSGR-13.7-DESKTOP: the account-state key of one chat's pinned state (account-wide, never evicted). */
 export const conversationPinKey = (scope: DraftScope, target: string) => `chatpin:${scope}:${target}`;
 /**

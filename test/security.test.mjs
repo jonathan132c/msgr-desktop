@@ -68,7 +68,9 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
       // MSGR-15.2-DESKTOP: the safety-number script, deferred, so it still runs after every head script (its row listener follows ui.js's).
       ['src="./safety.js" defer', ''],
       // MSGR-14.9-DESKTOP: the timer script, deferred after it (its row listener follows ui.js's).
-      ['src="./timer.js" defer', '']]);
+      ['src="./timer.js" defer', ''],
+      // MSGR-16.4-DESKTOP: Settings > Username, deferred last (it owns only the #username section).
+      ['src="./username.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');

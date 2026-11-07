@@ -72,7 +72,8 @@ export interface AccountSync {
   /** Applied (state-changing) events per published family, and no-ops; `extensions` counts the applied MSGR-13.6-DESKTOP
    * acceptSync documents apart, so the published inventory's counters stay exactly its ten families. Counts only, payload-free. */
   stats(): Readonly<{ applied: Readonly<Record<AccountFamily, number>>; unchanged: number; extensions: Readonly<{ acceptSync: number; draftSync: number; verifySync: number;
-    /** MSGR-13.7-DESKTOP: applied conversation pins. */ convPinSync: number }> }>;
+    /** MSGR-13.7-DESKTOP: applied conversation pins. */ convPinSync: number; /** MSGR-16.4-DESKTOP: applied username changes and links. */ usernameSync: number;
+    usernameLinkSync: number }> }>;
   settled(): Promise<void>;
   stop(): void;
 }
@@ -98,7 +99,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
   const counts = Object.fromEntries(accountRefusals.map((r) => [r, 0])) as Record<AccountRefusal, number>;
   const applied = Object.fromEntries(accountFamilies.map((f) => [f, 0])) as Record<AccountFamily, number>;
   let unchanged = 0;
-  const extensions = { acceptSync: 0, draftSync: 0, verifySync: 0, convPinSync: 0 };
+  const extensions = { acceptSync: 0, draftSync: 0, verifySync: 0, convPinSync: 0, usernameSync: 0, usernameLinkSync: 0 };
   /** Sent documents by outbox entry id (bounded), for a corrected re-send after 409/410. */
   const sent = new Map<string, Buffer>();
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
@@ -118,7 +119,8 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
     try {
       const outcome = await applyAccountEvent(reducerPorts(r), event), family = familyOf(event);
       if (outcome === 'unchanged') unchanged++;
-      else if (family === 'acceptSync' || family === 'draftSync' || family === 'verifySync' || family === 'convPinSync') extensions[family]++;
+      else if (family === 'acceptSync' || family === 'draftSync' || family === 'verifySync' || family === 'convPinSync' || family === 'usernameSync'
+        || family === 'usernameLinkSync') extensions[family]++;
       else applied[family]++;
       return outcome;
     } catch { counts.unavailable++; return null; }
