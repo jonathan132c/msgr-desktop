@@ -163,9 +163,27 @@ export const usernameStateEnums = Object.freeze({ 'usernameSync.kind': usernameS
 /** nickname.NN exactly as msgr-server assigns it (onboarding.ts usernamePattern, repeated here so the codec stays pure). */
 export const syncedUsernamePattern = /^[a-z_][a-z0-9_]{2,31}\.[0-9]{2}$/;
 export type UsernameSync = Readonly<{ v: 1; kind: 'usernameSync'; timestamp: number; username: string }>;
+/**
+ * MSGR-16.4-DESKTOP: msgr-linked-username-link-v1, a sixth desktop-PROPOSED extension on the same channel (same record, same
+ * ignore-until-transcribed rule). The server keeps ONE opaque link per ACCOUNT and every mint replaces it, so a link minted on
+ * one computer must reach the others, or their own mints would kill the links they show. One document:
+ *   usernameLinkSync {v, kind, timestamp, username, linkId, key}: the account's current opaque link (username.ts) is linkId (32
+ *   lowercase hex, as the server answered it) with the 32-byte AES-256-GCM key `key` (unpadded base64url), sealing `username`.
+ *   Last-writer-wins on the one account-wide key `usernameLink`. The key only ever travels inside own-device Signal ciphertext.
+ */
+export const usernameLinkStateKinds = Object.freeze(['usernameLinkSync'] as const);
+export const usernameLinkStateWire = Object.freeze({ v: 'v', 'usernameLinkSync.kind': 'kind', 'usernameLinkSync.timestamp': 'timestamp',
+  'usernameLinkSync.username': 'username', 'usernameLinkSync.linkId': 'linkId', 'usernameLinkSync.key': 'key' } as const);
+export const usernameLinkStateOptional = Object.freeze([] as const);
+export const usernameLinkStateNullable = Object.freeze([] as const);
+export const usernameLinkStateEnums = Object.freeze({ 'usernameLinkSync.kind': usernameLinkStateKinds } as const);
+/** msgr-server LINK_ID_PATTERN, and the canonical unpadded base64url of exactly 32 bytes (43 characters, the last one's low bits 0). */
+export const syncedLinkIdPattern = /^[0-9a-f]{32}$/, syncedLinkKeyPattern = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
+export type UsernameLinkSync = Readonly<{ v: 1; kind: 'usernameLinkSync'; timestamp: number; username: string; linkId: string; key: string }>;
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
-export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync;
-export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind'];
+export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync | UsernameLinkSync;
+export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind']
+  | UsernameLinkSync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -222,9 +240,11 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
   convPinSync: (v) => head(v, 'convPinSync', ['scope', 'target', 'pinned']) && (draftScopes as readonly unknown[]).includes(v.scope) && bool(v.pinned)
     && (v.scope === 'group' ? typeof v.target === 'string' && v.target.length > 0 && v.target.length <= 128 : isLowerUuid(v.target)),
   usernameSync: (v) => head(v, 'usernameSync', ['username']) && typeof v.username === 'string' && syncedUsernamePattern.test(v.username),
+  usernameLinkSync: (v) => head(v, 'usernameLinkSync', ['username', 'linkId', 'key']) && typeof v.username === 'string' && syncedUsernamePattern.test(v.username)
+    && typeof v.linkId === 'string' && syncedLinkIdPattern.test(v.linkId) && typeof v.key === 'string' && syncedLinkKeyPattern.test(v.key),
 };
 const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds,
-  ...usernameStateKinds];
+  ...usernameStateKinds, ...usernameLinkStateKinds];
 function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {

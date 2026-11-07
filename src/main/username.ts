@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import type { UsernameSync } from './account-sync-codec.js';
-import { syncedUsername } from './account-sync-reducers.js';
+import type { UsernameLinkSync, UsernameSync } from './account-sync-codec.js';
+import { syncedUsername, syncedUsernameLink } from './account-sync-reducers.js';
 import type { EmitResult } from './account-sync.js';
 import { maxNicknameInput, nicknamePattern, readOnboardingRecord, usernamePattern } from './onboarding.js';
 import { encodeQr, qrRows } from './qr.js';
@@ -24,7 +24,14 @@ import { maxLinkCiphertextBytes, type UsernameChangeClient, type UsernameLinkCli
  *     fresh link (the server revokes the old one on a username change).
  *   - resetLink(): a fresh key and ONE POST /v1/accounts/username/link; the server REPLACES the link id, so the prior link
  *     resolves 404 from then on. copyLink(): the stored link (never anything derived from the device credentials) through the
- *     injected clipboard port, cleared after copyExpiryMs if it still holds that link (iOS: 60 s).
+ *     injected clipboard port, cleared after copyExpiryMs if it still holds that link (iOS: 60 s), or at once by flushCopy()
+ *     (main.ts: before-quit).
+ *   - The server keeps ONE link per ACCOUNT, so every mint here (background, change or reset) is also emitted as ONE
+ *     usernameLinkSync (msgr-linked-username-link-v1, applied locally first): the shown link is the NEWER of this computer's
+ *     record and the converged account-state `usernameLink` for the current username, so another computer's mint is adopted
+ *     instead of minted over, and only a computer with no link for the current name mints in the background. Two computers
+ *     minting at once converge on the later-stamped link (last-writer-wins); clock skew between them can still pick the one the
+ *     server replaced first (named residual).
  * The link is <server origin>/u/#<linkId>.<key>: the username sealed with AES-256-GCM (node:crypto; metadata crypto like
  * diagnostics-crypto.ts, never message crypto) under a fresh random 32-byte key, nonce(12) || ciphertext || tag(16), sent as
  * unpadded base64url; the key travels only in the URL fragment, which no resolver sends to the server. It is ONE sealed
@@ -57,7 +64,7 @@ export interface UsernamePorts {
   /** The validated server origin the link names, or null. */
   base(): string | null;
   /** account-sync.ts emit: local apply first, then one sealed own-device send. */
-  emit(event: UsernameSync): Promise<EmitResult>;
+  emit(event: UsernameSync | UsernameLinkSync): Promise<EmitResult>;
   clipboard: ClipboardPort;
   timer(fn: () => void, ms: number): () => void;
   now(): number;
@@ -69,6 +76,8 @@ export interface Usernames {
   change(username: string): Promise<Readonly<{ state: ChangeState; username: string }>>;
   resetLink(): Promise<ResetState>;
   copyLink(): boolean;
+  /** Runs a pending Copy's clear NOW (main.ts: before-quit), so a quit inside the 60 s never leaves the link on the clipboard. */
+  flushCopy(): Promise<void>;
   settled(): Promise<void>;
 }
 type LinkRecord = Readonly<{ format: typeof usernameLinkFormat; username: string; linkId: string; key: string; mintedAt: number }>;
@@ -76,6 +85,8 @@ type LinkRecord = Readonly<{ format: typeof usernameLinkFormat; username: string
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const b64url = /^[A-Za-z0-9_-]+$/;
 const refused = () => new Error('username refused');
+/** A reservation token of the server's shape (re-derived on every reserve answer, never trusted from the relay). */
+const tokenPattern = /^[A-Za-z0-9_-]{1,128}$/;
 /** The stored link record: undefined when absent, null when off-schema. */
 export function readLinkRecord(store: Pick<SyncStore, 'get'>): LinkRecord | undefined | null {
   const v = store.get(usernameLinkNamespace, usernameLinkRecordId);
@@ -117,15 +128,29 @@ export function createUsernames(ports: UsernamePorts): Usernames {
   const store = () => { try { return ports.linked() ? ports.store() : null; } catch { return null; } };
   const nameOf = (s: UsernameStore) => { try { return currentUsername(s); } catch { return null; } };
   let issued = 0, latest: { store: UsernameStore; nickname: string; username: string; token: string } | null = null;
-  let minting: Promise<unknown> | null = null, failedAt = -Infinity, clearCopy: (() => void) | null = null;
+  let minting: Promise<unknown> | null = null, failedAt = -Infinity, pendingCopy: Readonly<{ link: string; cancel: () => void }> | null = null;
 
-  /** One mint for the current username (reset: even when the stored link is current). Runs on the serial queue only. */
+  const syncedOf = (s: UsernameStore) => { try { return syncedUsernameLink(s); } catch { return null; } };
+  /**
+   * The account's current link for `name`: the newer of this computer's record and the converged usernameLinkSync (another
+   * computer's mint replaced the server's link, so its link is the live one). undefined: none for this name; null: off-schema.
+   */
+  const linkFor = (s: UsernameStore, name: string): Readonly<{ linkId: string; key: string }> | null | undefined => {
+    const record = readLinkRecord(s);
+    if (record === null) return null;
+    let synced;
+    try { synced = syncedUsernameLink(s); } catch { return null; }
+    const mine = record && record.username === name ? record : null, theirs = synced && synced.username === name ? synced : null;
+    if (theirs && (!mine || theirs.timestamp > mine.mintedAt)) return theirs;
+    return mine ?? undefined;
+  };
+  /** One mint for the current username (reset: even when a current link exists). Runs on the serial queue only. */
   async function mint(reset: boolean): Promise<ResetState> {
     const s = store(), name = s ? nameOf(s) : null;
     if (!s || !name) return 'none';
     const record = readLinkRecord(s);
     if (record === null) throw refused();
-    if (!reset && record && record.username === name) return 'reset';
+    if (!reset && linkFor(s, name) !== undefined) return 'reset';
     const client = ports.links(), base = ports.base();
     if (!client || !base) { failedAt = ports.now(); return 'offline'; }
     const key = random(linkKeyBytes), nonce = random(linkNonceBytes);
@@ -137,20 +162,36 @@ export function createUsernames(ports: UsernamePorts): Usernames {
     if (answer.kind !== 'minted') { failedAt = ports.now(); return 'offline'; }
     // The username or store may have changed while the request was out: the record is written only for what was sealed.
     if (store() !== s || nameOf(s) !== name) throw refused();
-    await s.put(usernameLinkNamespace, usernameLinkRecordId, { format: usernameLinkFormat, username: name, linkId: answer.linkId,
-      key: Buffer.from(key).toString('base64url'), mintedAt: ports.now() });
+    // Stamped after both the record and the converged link, so this mint wins last-writer-wins on every own computer.
+    const linkKey = Buffer.from(key).toString('base64url');
+    const at = Math.max(ports.now(), (syncedOf(s)?.timestamp ?? -1) + 1, (record?.mintedAt ?? -1) + 1);
+    await s.put(usernameLinkNamespace, usernameLinkRecordId, { format: usernameLinkFormat, username: name, linkId: answer.linkId, key: linkKey, mintedAt: at });
+    // The server REPLACED the account's link: this account's other computers adopt this one instead of minting over it.
+    const outcome = await ports.emit({ v: 1, kind: 'usernameLinkSync', timestamp: at, username: name, linkId: answer.linkId, key: linkKey });
+    if (outcome === 'refused' || outcome === 'unlinked') throw refused();
     return 'reset';
   }
   const kick = () => {
     if (minting !== null || ports.now() - failedAt < linkRetryMs) return;
     minting = serial(() => mint(false)).catch(() => { failedAt = ports.now(); }).finally(() => { minting = null; });
   };
-  /** The stored link for the current username, or null (none yet, stale, or off-schema). */
+  /** The account's current link for the current username, or null (none yet: minted in the background; or off-schema). */
   const currentLink = (s: UsernameStore, name: string): string | null => {
-    const record = readLinkRecord(s), base = ports.base();
-    if (record === null) return null;
-    if (!record || record.username !== name) { kick(); return null; }
-    return base ? linkUrl(base, record.linkId, record.key) : null;
+    const l = linkFor(s, name), base = ports.base();
+    if (l === null) return null;
+    if (l === undefined) { kick(); return null; }
+    return base ? linkUrl(base, l.linkId, l.key) : null;
+  };
+  /** The QR matrix of the shown link, encoded once per link (status() is polled; the link changes only on a mint). */
+  let drawn: Readonly<{ link: string; qr: string }> | null = null;
+  const qrOf = (link: string) => { if (drawn?.link !== link) drawn = { link, qr: qrRows(encodeQr(link)) }; return drawn.qr; };
+  /** Clears the clipboard only while it still holds `link` (anything copied since stays); never throws. */
+  const clearIfStill = (link: string): Promise<void> => {
+    let now: string | Promise<string>;
+    try { now = ports.clipboard.readText(); } catch { return Promise.resolve(); }
+    const decide = (text: string) => { if (text === link) ports.clipboard.writeText(''); };
+    if (typeof now === 'string') { try { decide(now); } catch { /* the clipboard refused: nothing more to do */ } return Promise.resolve(); }
+    return Promise.resolve(now).then(decide).catch(() => undefined);
   };
   const split = (name: string) => { const dot = name.lastIndexOf('.'); return { nickname: name.slice(0, dot), suffix: name.slice(dot) }; };
 
@@ -163,7 +204,7 @@ export function createUsernames(ports: UsernamePorts): Usernames {
       if (!name) return Object.freeze({ state: 'none', nickname: '', suffix: '', link: '', qr: '' });
       // The shown link, Copy and the QR are the SAME stored link; one that cannot be drawn is not shown at all.
       let link = currentLink(s, name) ?? '', qr = '';
-      if (link !== '') { try { qr = qrRows(encodeQr(link)); } catch { link = ''; } }
+      if (link !== '') { try { qr = qrOf(link); } catch { link = ''; } }
       return Object.freeze({ state: 'set', ...split(name), link, qr });
     },
     check: async (nickname: string) => {
@@ -180,7 +221,7 @@ export function createUsernames(ports: UsernamePorts): Usernames {
       try { answer = await client.reserve(n); } catch { return { state: 'offline' as const, username: '' }; }
       if (answer.kind !== 'reserved') return { state: answer.kind, username: '' };
       // Re-derived, never trusted from the relay: the server's username must be THIS nickname plus a discriminator.
-      if (!usernamePattern.test(answer.username) || !answer.username.startsWith(`${n}.`) || !/^[A-Za-z0-9_-]{1,128}$/.test(answer.token)) {
+      if (!usernamePattern.test(answer.username) || !answer.username.startsWith(`${n}.`) || !tokenPattern.test(answer.token)) {
         return { state: 'offline' as const, username: '' };
       }
       if (id === issued) latest = { store: s, nickname: n, username: answer.username, token: answer.token };
@@ -198,7 +239,10 @@ export function createUsernames(ports: UsernamePorts): Usernames {
         let again;
         try { again = await client.reserve(reservation.nickname); } catch { again = { kind: 'offline' } as const; }
         if (again.kind !== 'reserved') { if (latest === reservation) latest = null; return { state: again.kind, username: '' }; }
-        if (!usernamePattern.test(again.username) || !again.username.startsWith(`${reservation.nickname}.`)) return { state: 'offline' as const, username: '' };
+        // The same re-derivation check() applies: this nickname plus a discriminator, and a token of the server's shape.
+        if (!usernamePattern.test(again.username) || !again.username.startsWith(`${reservation.nickname}.`) || !tokenPattern.test(again.token)) {
+          return { state: 'offline' as const, username: '' };
+        }
         final = again.username; answer = await confirm(again.token);
         if (answer === 'expired') { if (latest === reservation) latest = null; return { state: 'expired' as const, username: '' }; }
       }
@@ -218,13 +262,18 @@ export function createUsernames(ports: UsernamePorts): Usernames {
       const link = s && name ? currentLink(s, name) : null;
       if (!link) return false;
       ports.clipboard.writeText(link);
-      clearCopy?.();
+      pendingCopy?.cancel();
       // Only the link this Copy wrote is cleared: anything the user copied since stays.
-      clearCopy = ports.timer(() => {
-        clearCopy = null;
-        void Promise.resolve().then(() => ports.clipboard.readText()).then((now) => { if (now === link) ports.clipboard.writeText(''); }, () => undefined);
-      }, copyExpiryMs);
+      const cancel = ports.timer(() => { pendingCopy = null; void clearIfStill(link); }, copyExpiryMs);
+      pendingCopy = { link, cancel };
       return true;
+    },
+    flushCopy: () => {
+      const pending = pendingCopy;
+      if (!pending) return Promise.resolve();
+      pendingCopy = null;
+      pending.cancel();
+      return clearIfStill(pending.link);
     },
     settled: async () => { await queue.catch(() => undefined); },
   });

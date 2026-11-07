@@ -4,6 +4,7 @@
 // never echoed; offline it waits in the encrypted outbox and reaches the phone once on reconnect; a relaunch keeps the
 // converged name and re-sends nothing. FAKES: the harness's network edge, the username relay (fixtures/username/relay.mjs) and
 // the clock. A live phone APPLYING usernameSync is a deferred observation (the published inventory has no such kind yet).
+// Every mint also leaves as ONE usernameLinkSync (the server keeps one link per account), asserted beside the change.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createUsernames } from '../dist/main/username.js';
@@ -40,8 +41,14 @@ test('AC1 sync: a change is applied here first and synced as exactly ONE usernam
     assert.deepEqual(await f.change('rowan'), { state: 'changed', username: 'rowan.42' });
     await f.settled('change synced');
     assert.deepEqual(f.service.status().nickname, 'rowan', 'the view answers the new name');
-    assert.deepEqual(await f.phoneGets(), [doc(f.h.clock.now, 'rowan.42')], 'the phone decrypts exactly one schema-valid usernameSync');
-    assert.equal(f.h.account.stats().extensions.usernameSync, 1);
+    const got = await f.phoneGets();
+    assert.deepEqual(got.filter((d) => d.kind === 'usernameSync'), [doc(f.h.clock.now, 'rowan.42')], 'the phone decrypts exactly one schema-valid usernameSync');
+    // Each mint (the view's first one, then the change's) reaches this account's other devices too, so none of them mints over it
+    // (the server keeps one link per account); the last names exactly the link shown here.
+    const links = got.filter((d) => d.kind === 'usernameLinkSync'), last = links.at(-1);
+    assert.deepEqual(got.map((d) => d.kind), ['usernameLinkSync', 'usernameSync', 'usernameLinkSync'], 'nothing else');
+    assert.deepEqual([last.username, `https://msgr.example/u/#${last.linkId}.${last.key}`], ['rowan.42', f.service.status().link]);
+    assert.deepEqual([f.h.account.stats().extensions.usernameSync, f.h.account.stats().extensions.usernameLinkSync], [1, 2]);
   } finally { await f.cleanup(); }
 });
 
@@ -72,7 +79,7 @@ test('AC1 offline: the change applies at once, its ONE send waits in the encrypt
     assert.equal(f.service.status().nickname, 'rowan', 'applied locally though nothing could be sent');
     assert.equal(f.h.sends().length, sends, 'nothing reached the relay');
     f.h.network.down = false; await f.h.reconnect();
-    assert.deepEqual((await f.phoneGets()).map((d) => [d.kind, d.username]), [['usernameSync', 'rowan.42']], 'sent once after the reconnect');
+    assert.deepEqual((await f.phoneGets()).map((d) => [d.kind, d.username]), [['usernameSync', 'rowan.42'], ['usernameLinkSync', 'rowan.42']], 'each sent once after the reconnect');
     h2 = await f.h.relaunch();
     const again = compose(h2, f.relay);
     await again.settled('relaunch settled');

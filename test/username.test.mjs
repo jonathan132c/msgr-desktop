@@ -8,7 +8,8 @@
 // opens to the username with only its own key; off-schema records fail closed. Live server / phone / OS clipboard: deferred.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readAccountState, syncedUsername } from '../dist/main/account-sync-reducers.js';
+import { readFile } from 'node:fs/promises';
+import { readAccountState, syncedUsername, syncedUsernameLink } from '../dist/main/account-sync-reducers.js';
 import { currentUsername, linkUrl, openUsername, readLinkRecord, usernameLinkFormat, usernameLinkNamespace, usernameLinkRecordId } from '../dist/main/username.js';
 import { linkPath } from '../dist/main/username-ports.js';
 import { readQrV6 } from './fixtures/safety/qr-read.mjs';
@@ -82,6 +83,44 @@ test('AC2 R1 reset invalidates the prior link: ONE POST, the old id resolves 404
   } finally { await f.close(); }
 });
 
+/** Delivers every account-state event `from` emitted since the last call to `to`, through the production reducer (the sealed
+ *  own-device send itself is username-sync.test.mjs's). */
+const forward = async (from, to) => {
+  const { applyAccountEvent } = await import('../dist/main/account-sync-reducers.js');
+  for (const event of from.emitted.splice(0)) await applyAccountEvent({ store: to.store, ownAci: 'x', history: null, activity: null }, event);
+};
+
+test('AC2 R-multi: two computers on one account show, copy and draw ONE live link through a first mint, a change on one and a reset on the other', async (t) => {
+  const relay = usernameRelay(), a = await usernameFixture(t, { relay }), b = await usernameFixture(t, { relay });
+  try {
+    const first = (await minted(a)).link;
+    await forward(a, b);
+    const seen = await minted(b);
+    assert.equal(seen.link, first, 'the second computer shows the link the first minted');
+    assert.equal(posts(a).length, 1, 'and mints none of its own (a mint would replace the shown link)');
+    assert.equal(resolves(a, (await minted(a)).link), 'phone.42', 'the first computer\'s shown link still resolves');
+    await a.call('username.check', { nickname: 'rowan' });
+    a.clock.now = T + 5000;
+    await a.call('username.change', { username: 'rowan.42' });
+    await forward(a, b);
+    b.clock.now = T + 6000;
+    const [la, lb] = [(await minted(a)).link, (await minted(b)).link];
+    assert.equal(lb, la, 'after a change on A, B shows A\'s fresh link');
+    assert.equal(resolves(a, la), 'rowan.42', 'and it resolves');
+    b.clock.now = T + 7000;
+    assert.equal((await b.call('username.resetLink')).state, 'reset');
+    await forward(b, a);
+    const [ra, rb] = [(await minted(a)).link, (await minted(b)).link];
+    assert.equal(ra, rb, 'a reset on B replaces the link A shows too');
+    assert.notEqual(ra, la);
+    assert.equal(resolves(a, la), 404, 'the prior link is dead on both');
+    assert.equal(resolves(a, ra), 'rowan.42', 'the link both show, copy and draw resolves');
+    await a.call('username.copyLink');
+    assert.deepEqual(a.clipboard.writes, [ra]);
+    assert.equal(readQrV6((await a.call('username.status')).qr.split('/')).text, ra);
+  } finally { await a.close(); await b.close(); }
+});
+
 test('AC2 reset offline: nothing stored, the prior link stays shown; an unconfigured build mints nothing', async (t) => {
   const f = await usernameFixture(t);
   try {
@@ -99,9 +138,15 @@ test('AC1 change: reserve then confirm exactly the newest reservation, ONE usern
     assert.deepEqual(await f.call('username.check', { nickname: 'Rowan' }), { schemaVersion: 1, state: 'available', username: 'rowan.42' }, 'lowercased as the server does');
     f.clock.now = T + 5000;
     assert.deepEqual(await f.call('username.change', { username: 'rowan.42' }), { schemaVersion: 1, state: 'changed', username: 'rowan.42' });
-    assert.deepEqual(f.emitted, [{ v: 1, kind: 'usernameSync', timestamp: T + 5000, username: 'rowan.42' }], 'exactly one account-state event');
+    const [firstLink, change, newLink, ...rest] = f.emitted;
+    assert.equal(firstLink.kind, 'usernameLinkSync', 'the first mint was synced too');
+    assert.deepEqual(change, { v: 1, kind: 'usernameSync', timestamp: T + 5000, username: 'rowan.42' }, 'exactly one usernameSync for the change');
+    assert.deepEqual(rest, [], 'then nothing but the re-minted link');
     assert.deepEqual(syncedUsername(f.store), [T + 5000, 'rowan.42'], 'applied through the production reducer');
     const s = await f.call('username.status');
+    assert.deepEqual([newLink.kind, newLink.username, linkUrl(base, newLink.linkId, newLink.key)], ['usernameLinkSync', 'rowan.42', s.link],
+      'the re-minted link is synced as ONE usernameLinkSync naming exactly the shown link');
+    assert.deepEqual(syncedUsernameLink(f.store), { timestamp: newLink.timestamp, username: 'rowan.42', linkId: newLink.linkId, key: newLink.key });
     assert.deepEqual([s.nickname, s.suffix], ['rowan', '.42']);
     assert.equal(resolves(f, old), 404, 'the server revoked the old link with the old username');
     assert.equal(resolves(f, s.link), 'rowan.42', 'the re-minted link names the new username');
@@ -156,6 +201,18 @@ test('AC1 R-expiry: a 410 re-reserves the SAME nickname once and confirms it (th
     assert.equal(f.emitted.length, emitted, 'nothing applied or synced');
     assert.equal(currentUsername(f.store), 'rowan.42');
     await assert.rejects(f.call('username.change', { username: 'mara.42' }), refused, 'the expired reservation is gone: a second change refuses whole');
+  } finally { await f.close(); }
+});
+
+test('AC1 R-expiry token: the 410 re-reserve re-derives the token as check() does: one off the server\'s shape is offline and is never confirmed', async (t) => {
+  const f = await usernameFixture(t);
+  try {
+    await f.call('username.check', { nickname: 'rowan' });
+    f.relay.expireConfirms = 1; f.relay.offShapeTokens = 1;
+    const emitted = f.emitted.length;
+    assert.deepEqual(await f.call('username.change', { username: 'rowan.42' }), { schemaVersion: 1, state: 'offline', username: '' });
+    assert.equal(f.relay.requests.filter((r) => r.path === '/v1/accounts/username/confirm').length, 1, 'only the first (410) confirm was sent');
+    assert.deepEqual([f.emitted.length, currentUsername(f.store)], [emitted, 'phone.42'], 'nothing changed or synced');
   } finally { await f.close(); }
 });
 
@@ -217,5 +274,26 @@ test('copy expiry: the copied link is cleared after 60 s only if the clipboard s
     // The expiry's clipboard read and its conditional clear are promise reactions: one macrotask turn runs them all.
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(f.clipboard.readText(), 'something the user copied since', 'another copy is left alone');
+  } finally { await f.close(); }
+});
+
+test('copy flush (main.ts before-quit): a quit inside the 60 s clears the copied link at once and disarms its timer; another copy stays', async (t) => {
+  const f = await usernameFixture(t);
+  try {
+    const s = await minted(f);
+    await f.service.flushCopy();
+    assert.deepEqual(f.clipboard.writes, [], 'nothing pending: nothing touched');
+    await f.call('username.copyLink');
+    await f.service.flushCopy();
+    assert.deepEqual(f.clipboard.writes, [s.link, ''], 'cleared without waiting for the timer');
+    f.timers.fire();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(f.clipboard.writes, [s.link, ''], 'the disarmed timer clears nothing more');
+    await f.call('username.copyLink');
+    f.clipboard.writeText('something the user copied since');
+    await f.service.flushCopy();
+    assert.equal(f.clipboard.readText(), 'something the user copied since', 'another copy is left alone');
+    const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
+    assert.match(main, /app\.on\('before-quit', \(\) => \{ updater\.stop\(\); void usernamesSettings\.flushCopy\(\); \}\);/, 'main.ts flushes on quit');
   } finally { await f.close(); }
 });

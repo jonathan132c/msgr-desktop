@@ -2,7 +2,8 @@
 // verbatim) in a vm context whose bridge is the production dispatcher (security.ts dispatchCapability) over the production
 // username boundary and service (fixtures/username/state.mjs: real encrypted store, production clients over the relay fake).
 // The #username section is built from the PRODUCTION index.html markup (tags, ids, hidden/disabled attributes and text).
-// FAKES: the DOM (a canvas records its painted modules), the timers (run only on tick()), and the screen-reader model: every
+// FAKES: the DOM (a canvas records its painted modules; body[data-view] as ui.js writes it, moved by setView() with a
+// MutationObserver fake notified on each move), the timers (run only on tick()), and the screen-reader model: every
 // TEXT change of the always-present #username-live region is one announcement. Visibility is MEASURED as the element and
 // every ancestor not hidden. Clicks are trusted unless `untrusted` (a script-made click). Every wait is bounded and named.
 import { readFile } from 'node:fs/promises';
@@ -15,7 +16,7 @@ const source = (file) => readFile(new URL(`../../../src/renderer/${file}`, impor
 const voids = new Set(['input', 'br', 'img', 'meta', 'link']);
 const attrsOf = (text) => Object.fromEntries([...text.matchAll(/([a-z-]+)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? '']));
 
-export async function loadUsernameUi(handlers) {
+export async function loadUsernameUi(handlers, { view = 'settings' } = {}) {
   const [script, html] = await Promise.all([source('username.js'), source('index.html')]);
   const byId = new Map(), announced = [], calls = [], inflight = new Set();
   const element = (tag, id = null, attrs = {}) => {
@@ -48,7 +49,10 @@ export async function loadUsernameUi(handlers) {
     const top = stack[stack.length - 1];
     if (top && text.trim() !== '' && !closing) top.textContent = text.trim();
   }
-  const body = element('body'); body.appendChild(root);
+  // ui.js's body[data-view]: Settings unless the test moves it (view()); the observer fake runs on each data-view write.
+  const body = element('body'); body.appendChild(root); body.dataset.view = view;
+  const observers = [];
+  class MutationObserver { constructor(fn) { this.fn = fn; } observe(target, options) { observers.push({ fn: this.fn, target, options }); } }
   const timers = [];
   const setTimeout = (fn, ms) => { timers.push({ fn, ms, done: false }); return timers.length; };
   const clearTimeout = (handle) => { const t = timers[handle - 1]; if (t) t.done = true; };
@@ -60,8 +64,8 @@ export async function loadUsernameUi(handlers) {
     return answer;
   };
   const docListeners = {};
-  const document = { hidden: false, documentElement: body, getElementById: (id) => byId.get(id) ?? null, addEventListener: (type, fn) => { (docListeners[type] ??= []).push(fn); } };
-  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }) }, document, setTimeout, clearTimeout });
+  const document = { hidden: false, body, documentElement: body, getElementById: (id) => byId.get(id) ?? null, addEventListener: (type, fn) => { (docListeners[type] ??= []).push(fn); } };
+  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }) }, document, setTimeout, clearTimeout, MutationObserver });
   vm.runInContext(script, context);
 
   const by = (id) => byId.get(id);
@@ -79,5 +83,12 @@ export async function loadUsernameUi(handlers) {
   const type = (text) => { const field = by('username-input'); field.value = text; field.dispatch('input'); };
   const click = (id, { untrusted = false } = {}) => { const node = by(id); if (!node.disabled) node.dispatch('click', !untrusted); };
   const used = (channel) => calls.filter((c) => c.channel === channel);
-  return { by, visible, idle, tick, type, click, calls, used, announced, timers };
+  /** Moves body[data-view] as ui.js does, notifying the observers that watch data-view. */
+  const setView = (next) => {
+    body.dataset.view = next;
+    for (const o of observers) if (o.target === body && o.options?.attributeFilter?.includes('data-view')) o.fn([{ type: 'attributes', attributeName: 'data-view' }]);
+  };
+  /** Timers armed and not yet run (the poll and the check debounce). */
+  const pending = () => timers.filter((t) => !t.done).length;
+  return { by, visible, idle, tick, type, click, calls, used, announced, timers, setView, pending };
 }

@@ -47,6 +47,25 @@ test('view: the section shows for an account with a username: the nickname, the 
   } finally { await f.close(); }
 });
 
+test('the 3 s poll runs only while Settings is the view: one read at load elsewhere, then nothing until Settings opens', async (t) => {
+  const f = await usernameFixture(t);
+  try {
+    const u = await loadUsernameUi(f.handlers, { view: 'workspace' });
+    await u.idle('load read');
+    assert.equal(u.used('username.status').length, 1, 'the load read (the section knows its state)');
+    assert.equal(u.pending(), 0, 'no poll armed while the chats are the view');
+    u.tick(); await u.idle('nothing due');
+    assert.equal(u.used('username.status').length, 1, 'no further status call outside Settings');
+    u.setView('settings'); await u.idle('entering Settings');
+    assert.equal(u.used('username.status').length, 2, 'entering Settings reads at once');
+    assert.equal(u.pending(), 1, 'and arms the poll');
+    u.setView('workspace'); u.tick(); await u.idle('the armed poll ran once');
+    assert.equal(u.pending(), 0, 'leaving Settings stops re-arming');
+    u.tick(); await u.idle('nothing due');
+    assert.equal(u.used('username.status').length, 3);
+  } finally { await f.close(); }
+});
+
 test('no username: the section stays hidden (onboarding owns the claim)', async (t) => {
   const { f, u } = await page(t, { username: false });
   try {

@@ -36,7 +36,10 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.
   // MSGR-16.4-DESKTOP's username.copyLink / username.resetLink name the USERNAME link (no device, code or provisioning), so they are left out.
-  assert.deepEqual(Object.keys(capabilities).filter((c) => /link|device|code|provision/i.test(c) && !c.startsWith('username.')), ['link.status', 'link.newCode', 'settings.devices', 'unlink.confirm']);
+  // Exactly two reviewed exemptions by NAME (MSGR-16.4-DESKTOP's opaque username link: no device credential crosses either), never a
+  // namespace, so any later link / device / code channel still has to be reviewed here.
+  const usernameLinkChannels = ['username.copyLink', 'username.resetLink'];
+  assert.deepEqual(Object.keys(capabilities).filter((c) => /link|device|code|provision/i.test(c) && !usernameLinkChannels.includes(c)), ['link.status', 'link.newCode', 'settings.devices', 'unlink.confirm']);
   for (const channel of ['settings.devices', 'unlink.confirm', 'link.newCode']) assert.deepEqual(capabilities[channel].request, {}, channel);
   assert.deepEqual(Object.keys(unlinkBoundaryModule), ['unlinkBoundary']);
 });

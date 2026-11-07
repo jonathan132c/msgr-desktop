@@ -82,6 +82,56 @@ exposes:
     ciphertextEncoding: unpadded base64url
     maxCiphertextBytes: 128
     linkFormat: '<server origin>/u/#<linkId>.<unpadded base64url key>'
+# 3) msgr-linked-username-link-v1: the server keeps ONE link per account and every mint replaces it, so each mint here (the
+#    background mint of a computer with no link for the current name, the one after a change, a Reset) also travels as its own
+#    closed v1 content document on the same own-device channel (as msgr-linked-username-v1 above). Ordering: last-writer-wins on
+#    the account-wide profile/account-state key `usernameLink` (value the canonical JSON {key, linkId, username}); every computer
+#    shows, copies and draws the newer of its own record and that key for the current username, so another computer's mint is
+#    adopted instead of minted over. linkId is 32 lowercase hex; key is the canonical unpadded base64url of the 32-byte link key,
+#    which only ever travels inside own-device Signal ciphertext. Until an iOS ticket transcribes it a phone refuses it as an
+#    unknown kind (ignored).
+- name: msgr-linked-username-link-v1
+  type: mock
+  spec:
+    owner: src/main/account-sync-codec.ts
+    channel: own-device sync envelope (msgr-linked-account-state-v1 transport, MSGR-12.11-DESKTOP account-sync.ts)
+    producerPaths: username.ts mint() (status background mint, change, resetLink) -> account-sync.ts emit()
+    consumerPaths: sync.ts -> account-sync.ts apply() -> account-sync-reducers.ts usernameLinkSync -> username.ts status / copyLink
+    rendererCapability: username.resetLink
+    fields:
+    - v
+    - usernameLinkSync.kind
+    - usernameLinkSync.timestamp
+    - usernameLinkSync.username
+    - usernameLinkSync.linkId
+    - usernameLinkSync.key
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      usernameLinkSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - usernameLinkSync
+      usernameLinkSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      usernameLinkSync.username:
+        name: username
+        nullable: false
+        optional: false
+      usernameLinkSync.linkId:
+        name: linkId
+        nullable: false
+        optional: false
+      usernameLinkSync.key:
+        name: key
+        nullable: false
+        optional: false
 
 serverRoutes:
   reserve: 'PUT /v1/accounts/username/reserve {nickname} -> 200 {username, reservationToken} / 409 DISCRIMINATORS_EXHAUSTED -> no-free-number / 422 INVALID_NICKNAME | NICKNAME_RESERVED -> not-allowed (msgr-ios UsernameManager maps every 422 to nameNotAllowed) / else offline'
@@ -92,8 +142,8 @@ serverRoutes:
 
 localState:
   username: 'the converged account-state key username (usernameSync, LWW) first, then the snapshot''s settings.username, then the finished onboarding record; a later snapshot cannot bring an older name back'
-  link: 'ONE sealed inbox/username-link record msgr-username-link/1 {format, username, linkId, key, mintedAt}; reused across relaunches; a record for another username is stale (no link shown, re-minted in the background); off-schema fails closed and is never overwritten'
-  copy: 'the stored link only (never anything derived from the device credentials), written by the main process to the OS clipboard and cleared after 60 s if the clipboard still holds it (msgr-ios copyExpiry)'
+  link: 'ONE sealed inbox/username-link record msgr-username-link/1 {format, username, linkId, key, mintedAt} (this computer''s last mint) beside the converged account-state key usernameLink (any own computer''s, msgr-linked-username-link-v1); the shown link is the newer of the two for the current username, reused across relaunches; with neither for the current name it is minted in the background; off-schema fails closed and is never overwritten; named residual: two computers minting at once converge on the later-stamped link, which clock skew can make the one the server already replaced'
+  copy: 'the stored link only (never anything derived from the device credentials), written by the main process to the OS clipboard and cleared after 60 s, or at once when the app quits sooner, if the clipboard still holds it (msgr-ios copyExpiry)'
   wipe: 'every record above lives in the encrypted device store and goes with the one wipe (unlink, revocation, idle expiry)'
   noLog: 'nothing in username.ts, username-ports.ts, username-boundary.ts or username.js logs a name, link or key'
 

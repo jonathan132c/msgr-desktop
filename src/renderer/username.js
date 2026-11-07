@@ -10,7 +10,8 @@
 //     Change username; every refusal says the phone's copy verbatim in #username-note.
 //   - Change username, Copy and Reset link and QR code act ONLY on a trusted activation (event.isTrusted: a script-made click
 //     sends nothing). Each answer is said once in #username-live (one always-present polite status region).
-// Re-read every pollMs while visible, on becoming visible and after each action. Text is written with textContent only.
+// Read once at load; re-read every pollMs only while Settings is the view (body[data-view="settings"]) and the page is visible,
+// on entering Settings or becoming visible there, and after each action. Text is written with textContent only.
 // Signals: #username data-state (unavailable | none | set) and data-sends (requests sent by an action), #username-input
 // data-check (the last check's state).
 (() => {
@@ -55,8 +56,12 @@
     copyButton.disabled = s.link === '';
     reset.disabled = busy;
   };
-  const arm = () => { if (timer === null && !document.hidden) timer = setTimeout(() => { timer = null; void load(); }, pollMs); };
+  // The poll runs only while Settings is the view (ui.js body[data-view]) and the page is visible; entering Settings re-reads.
+  const body = document.body;
+  const shown = () => !document.hidden && body.dataset.view === 'settings';
+  const arm = () => { if (timer === null && shown()) timer = setTimeout(() => { timer = null; void load(); }, pollMs); };
   const load = async () => { render(await bridge.invoke('username.status', {}).catch(() => null)); arm(); };
+  if (typeof MutationObserver === 'function') new MutationObserver(() => { if (timer === null && shown()) void load(); }).observe(body, { attributes: true, attributeFilter: ['data-view'] });
 
   const check = async () => {
     const text = input.value, mine = ++checks;
@@ -109,6 +114,6 @@
     const state = r && typeof r.state === 'string' ? r.state : 'offline';
     say(state === 'reset' ? 'Your link and QR code were reset. The old link no longer works.' : failures.offline);
   }));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && timer === null) void load(); });
+  document.addEventListener('visibilitychange', () => { if (timer === null && shown()) void load(); });
   void load();
 })();

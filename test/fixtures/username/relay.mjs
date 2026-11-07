@@ -19,7 +19,8 @@ export function usernameRelay({ username = 'phone.42', taken = [], reserved = []
   const requests = [], reservations = new Map(), links = new Map(), held = new Set([username]);
   let tokens = 0, ids = 0, current = username, linkId = null;
   const relay = {
-    requests, down: false, expireConfirms: 0, current: () => current, linkId: () => linkId,
+    /** `offShapeTokens`: how many next reserves answer a token off the server's shape (a misbehaving relay). */
+    requests, down: false, expireConfirms: 0, offShapeTokens: 0, current: () => current, linkId: () => linkId,
     /** The unauthenticated GET /v1/accounts/username/link/:linkId, as a resolver (a phone or browser holding the link) calls it. */
     resolve(id) { const ct = links.get(id); return ct === undefined ? json(404, { error: { code: 'NOT_FOUND', message: 'no username link with that id' } }) : json(200, { usernameCiphertext: ct }); },
     async send(method, path, auth, body) {
@@ -34,7 +35,9 @@ export function usernameRelay({ username = 'phone.42', taken = [], reserved = []
         const nameOf = (n) => `${nickname}.${String(n).padStart(2, '0')}`;
         let n = 42;
         while (held.has(nameOf(n)) || [...reservations.values()].some((r) => r.username === nameOf(n))) n = n === 99 ? 1 : n + 1;
-        const token = `tok${++tokens}`, name = nameOf(n);
+        const offShape = relay.offShapeTokens > 0;
+        if (offShape) relay.offShapeTokens--;
+        const token = offShape ? `tok ${++tokens}/x` : `tok${++tokens}`, name = nameOf(n);
         reservations.set(token, { username: name });
         return json(200, { username: name, reservationToken: token });
       }
