@@ -3,6 +3,7 @@ import type { Chats } from './chats.js';
 import { timeLabel } from './chats-boundary.js';
 import { noQuote, unavailable, type QuoteAuthors } from './quotes.js';
 import { editWindowMs } from './message-edit.js';
+import { systemRowText } from './disappearing.js';
 import { reactionsValue, summarize } from './reactions.js';
 import { maxQueryLength, maxResults, maxTranscript, type MessageSearch, type SearchHit } from './search.js';
 import type { Receipts } from './receipts.js';
@@ -45,7 +46,9 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     its 24 h repaints without the Edit offer. MSGR-14.5-DESKTOP: `reactions`, the row's reactions as reactions.ts
  *     reactionsValue(summarize()) gives them (`<emoji>:<count>:<1|0 this account's>` space-joined; no reactor identity), and
  *     `reactable` (a direct chat or Note to Self: messages.react applies; a group is the named gap); a reaction change moves
- *     the derive's revision (search.ts), so the row repaints in place.
+ *     the derive's revision (search.ts), so the row repaints in place. MSGR-14.9-DESKTOP: a timer-change system row is `kind`
+ *     system, its text the sentence disappearing.ts systemRowText() gives ("Disappearing messages set to 1 hour"), incoming,
+ *     never quotable, editable or reactable.
  * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
  */
 export const maxSnippet = 120;
@@ -132,6 +135,8 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
         const own = t.messages.filter((m) => m.outgoing), states = r?.states(own.map((m) => m.id)) ?? own.map(() => 'sent' as const);
         const stateOf = new Map(own.map((m, i) => [m.messageRef, states[i] ?? 'sent']));
         built = { key, rows: Object.freeze(t.messages.map((m, i): MessageView => {
+          // MSGR-14.9-DESKTOP: a timer-change system row: kind `system`, its sentence as the text, nothing to quote, edit or react to.
+          if (typeof m.system === 'number') return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: systemRowText(m.system), timeLabel: timeLabel(m.at, at), kind: 'system' });
           const file = files?.row(m.messageRef) ?? null;
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
             state: m.outgoing ? stateOf.get(m.messageRef) ?? 'sent' : '',

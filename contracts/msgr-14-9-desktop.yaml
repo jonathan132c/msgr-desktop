@@ -1,0 +1,111 @@
+# Blackboard contract record for MSGR-14.9-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/disappearing-capability.test.mjs pins the
+# consumed / emitted timerUpdate and privacySync field names to src/main/account-sync-codec.ts and the retained MSGR-7.5-IOS
+# producer bytes.
+key: MSGR-14.9-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). A chat crosses only as
+# the chat list's opaque 32-hex row ref, re-derived in the main process against the chats listed now.
+#   chats.timer {ref} -> {found, seconds, label, settable, defaultSeconds}: the listed chat's timer (settable: a direct chat);
+#     ref '' is the default-only form for Settings (found false, settable once a default is synced).
+#   chats.setTimer {ref, seconds} -> {done}: one of the phone's presets (0, 30, 300, 3600, 28800, 86400, 604800, 2419200), else
+#     refused whole; applied locally (timer:<aci>, the synced row, ONE timer-change system row), then ONE sealed sentSync timerUpdate.
+#   settings.setDefaultTimer {seconds} -> {done}: the default for new chats, a preset; ONE sealed privacySync.
+#   messages.list rows gain the kind value `system` (a timer-change row: its sentence as text; never quotable, editable or reactable).
+# No aci, number, hash, conversation id, message id or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - chats.timer
+    - chats.setTimer
+    - settings.setDefaultTimer
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Desktop exposes no new wire: both documents are PUBLISHED MSGR-7.5-IOS families, emitted and consumed unchanged.
+exposes: []
+
+dependsOn:
+- name: msgr-linked-account-state-v1
+  requires:
+    fields:
+    - sentSync.kind
+    - sentSync.destinationAci
+    - sentSync.timestamp
+    - sentSync.content
+    - timerUpdate.timestamp
+    - timerUpdate.expireTimerSeconds
+    - privacySync.kind
+    - privacySync.timestamp
+    - privacySync.readReceipts
+    - privacySync.typingIndicators
+    - privacySync.linkPreviews
+    - privacySync.defaultTimerSeconds
+    wire:
+      sentSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+      sentSync.destinationAci:
+        name: destinationAci
+        nullable: false
+        optional: false
+      sentSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      sentSync.content:
+        name: content
+        nullable: false
+        optional: false
+      timerUpdate.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      timerUpdate.expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: false
+        optional: false
+      privacySync.kind:
+        name: kind
+        nullable: false
+        optional: false
+      privacySync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      privacySync.readReceipts:
+        name: readReceipts
+        nullable: false
+        optional: false
+      privacySync.typingIndicators:
+        name: typingIndicators
+        nullable: false
+        optional: false
+      privacySync.linkPreviews:
+        name: linkPreviews
+        nullable: false
+        optional: false
+      privacySync.defaultTimerSeconds:
+        name: defaultTimerSeconds
+        nullable: false
+        optional: false
+
+consumes:
+  timerUpdate: 'msgr-linked-account-state-v1 sentSync {destinationAci, timestamp, content: {v, kind timerUpdate, timestamp, expireTimerSeconds}} emitted by chats.setTimer at max(now, stored + 1) through account-sync.ts emit (applied locally first, retained offline, sent once); applied from the phone by the timerUpdate reducer as last-writer-wins per timer:<destinationAci>'
+  privacySync: 'msgr-linked-account-state-v1 privacySync {timestamp, readReceipts, typingIndicators, linkPreviews, defaultTimerSeconds}: all four fields always written, the three switches carried unchanged from the converged value, at max(now, stored + 1); LWW per the whole set'
+  systemRow: 'local only: a WINNING timerUpdate writes ONE history slot {id system-timer:<timestamp>:<seconds>, at, outgoing false, text "", expiresAt null, system <seconds>} into the chat it names; a replay, the echo of the same change or an older change adds none'
+  expiryBasis: 'unchanged: a received message expires at its receipt time + its timer (messages.ts record(): the DesktopSettings.dc.html copy "for them, when they read it" is later still, the read-start countdown being the named gap); a sent one at its timestamp + its timer. No timer change ever rewrites an existing message''s expiresAt, and a known (tombstoned) id is never stored again, so a replay cannot revive or extend expired content.'
+
+localState:
+  sweep: 'disappearing.ts: awaited once at launch after the store opened and BEFORE the link flow exists (main.ts composeLink), then every 60 s on an unref''d interval; per expired message: the history slot tombstoned and its postings dropped (search.ts sweepExpired), inbox/attachment/<messageRef> and inbox/attachment-thumb/<messageRef> set to null, and the chat''s unread count lowered by exactly the expired unread messages (chats.ts recordConversationActivity)'
+  revised: 'this deliberately revises the MSGR-13.7 / 14.10 named gap "stored attachment ciphertext stays until the wipe" for EXPIRED messages: the pointer (the only key) and the thumbnail go with the sweep; the ciphertext file itself stays until the wipe (unopenable), as before'
+  startedTimer: 'chats.ts session/chat-started records gain an optional trailing timerSeconds (the default inherited at start); earlier records stay readable'
+  noLog: 'nothing in disappearing.ts, disappearing-boundary.ts or timer.js logs'
+
+prerequisites:
+  notifications: 'named scope: desktop has no OS notification or tray subsystem yet; the cleared notification surface is the unread / mention badge'
+  groupTimer: 'named gap: the published timerUpdate names a destinationAci only, so a group chat''s (and Note to Self''s) timer is not settable here (settable false)'
+  customTime: 'named gap: Custom time (DesktopSettings.dc.html''s ninth option) has no artboard or capability; another device''s non-preset timer is shown, never set'
+  artboard: 'named gap: no timer-picker or timer-change system-row artboard in Desktop.dc.html; the menu reuses the folder menu panel, the row the meta-line vocabulary'
+  phoneConvergence: 'deferred observation, NOT passed: a live phone applying this computer''s timerUpdate / privacySync and showing its own system row'

@@ -163,6 +163,12 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * row ref + an index: a count (<= 3), a revision, and one pinned message's opaque ref, text and time label. The pin leaves only
  * as libsignal ciphertext (the content-schema `pin` 1:1, the published sentSync pin to this account's devices). No aci,
  * conversation id, message id or key crosses.
+ * chats.timer, chats.setTimer and settings.setDefaultTimer (MSGR-14.9-DESKTOP, disappearing-boundary.ts, newest last): a listed
+ * chat's disappearing-message timer by the chat list's opaque row ref (seconds, the board's label, whether it can be changed
+ * here, the account default), its change to one of the phone's presets (applied locally with one timer-change system row,
+ * then ONE sealed own-device sentSync timerUpdate) and the default for new chats (ONE sealed own-device privacySync); every
+ * ref is re-derived against the rows listed now and the whole call refused on any doubt. messages.list rows gain the `kind`
+ * value `system` for a timer-change row. No aci, conversation id or key crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -287,6 +293,10 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', applied: 'boolean', state: 'string' }) as FieldSpec }),
   'messages.pins': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', count: 'number', revision: 'string', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string' }) as FieldSpec }),
+  'chats.timer': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number' }) as FieldSpec }),
+  'chats.setTimer': Object.freeze({ request: Object.freeze({ ref: 'string', seconds: 'number' }) as FieldSpec, response: folderDone }),
+  'settings.setDefaultTimer': Object.freeze({ request: Object.freeze({ seconds: 'number' }) as FieldSpec, response: folderDone }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -375,6 +385,9 @@ export interface CapabilityContract {
   'messages.pin': { request: { ref: string; messageRef: string; on: boolean; replace: boolean }; response: { schemaVersion: number; applied: boolean; state: string } };
   'messages.pins': { request: { ref: string; index: number }; response: { schemaVersion: number; count: number; revision: string; found: boolean; messageRef: string;
     text: string; timeLabel: string } };
+  'chats.timer': { request: { ref: string }; response: { schemaVersion: number; found: boolean; seconds: number; label: string; settable: boolean; defaultSeconds: number } };
+  'chats.setTimer': { request: { ref: string; seconds: number }; response: FolderDone };
+  'settings.setDefaultTimer': { request: { seconds: number }; response: FolderDone };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

@@ -58,7 +58,9 @@ import { createQuoteAuthors } from './quotes.js';
 import { reactionsBoundary } from './reactions-boundary.js';
 import { createPins } from './pins.js';
 import { pinsBoundary } from './pins-boundary.js';
-import { createMessageSearch, pruneIntervalMs } from './search.js';
+import { createMessageSearch } from './search.js';
+import { createDisappearing } from './disappearing.js';
+import { disappearingBoundary } from './disappearing-boundary.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
@@ -126,6 +128,7 @@ export async function composeLink(): Promise<LinkFlow> {
   const opened = await deviceStore();
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
   openStore = opened.store;
+  await disappearing.sweepNow().catch(() => 0);
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
     store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
     history: (handoff) => historyImport.accept(handoff) });
@@ -268,8 +271,14 @@ const chatRequests = createChatRequests({ store: () => openStore, linked: () => 
   emit: (event) => accountSync.emit(event), now: Date.now });
 // On-device search (MSGR-13.3-DESKTOP): main-process only, over the same store's sealed history and index records. It is
 // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
-// messages are excluded the moment their timer passes and pruned (text + postings) by an unref'd per-minute sweep.
+// messages are excluded the moment their timer passes and purged by the MSGR-14.9-DESKTOP expiry scheduler below.
 const search = createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now });
+// Disappearing messages (MSGR-14.9-DESKTOP): the ONE expiry scheduler, at launch (composeLink awaits it BEFORE the link flow exists,
+// so nothing reports linked, and no workspace, chat list or transcript shows, until what expired while closed is purged) and every minute on
+// an unref'd interval: each expired message's history slot, search postings, attachment pointer and thumbnail, and its share
+// of the chat's unread badge, go. Timer changes apply locally (one system row) and sync as one sealed own-device document.
+const disappearing = createDisappearing({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
+  search: () => search, chats: () => chats, emit: (event) => accountSync.emit(event) });
 // The chat row menu (MSGR-13.7-DESKTOP): Pin / Unpin applies one convPinSync locally and seals it to this account's other devices
 // (emit); Delete (this device only) purges this computer's copy behind a local tombstone and is given no sender at all.
 const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
@@ -414,7 +423,9 @@ void app.whenReady().then(async () => {
     // MSGR-14.5-DESKTOP: reactions by opaque refs, re-derived in the main process, applied locally, sealed 1:1 + the sentSync.
     ...reactionsBoundary(() => messages),
     // MSGR-14.8-DESKTOP: pin / unpin by opaque refs (three at most, a fourth only by explicit replacement) and the pinned banner.
-    ...pinsBoundary(() => pins, Date.now) }));
+    ...pinsBoundary(() => pins, Date.now),
+    // MSGR-14.9-DESKTOP: a chat's timer and the default for new chats, by opaque row ref and preset seconds only.
+    ...disappearingBoundary(() => disappearing) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);
@@ -428,8 +439,7 @@ void app.whenReady().then(async () => {
     void composeLink().then(() => idle.check()).then(() => unlink.start(), () => unlink.start());
     idleTimer = setInterval(() => { void idle.check(); }, checkIntervalMs);
     idleTimer.unref();
-    pruneTimer = setInterval(() => { if (openStore) search.pruneExpired().catch(() => undefined); }, pruneIntervalMs);
-    pruneTimer.unref();
+    disappearing.start((fn, ms) => { const t = setInterval(fn, ms); t.unref(); return () => clearInterval(t); });
   } else link = staticLinkFlow('failed', 'store');
   openWindow();
   updater.start();
@@ -437,5 +447,5 @@ void app.whenReady().then(async () => {
 });
 app.on('before-quit', () => updater.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-let idleTimer: ReturnType<typeof setInterval> | null = null, pruneTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); if (pruneTimer) clearInterval(pruneTimer);void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+let idleTimer: ReturnType<typeof setInterval> | null = null;
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

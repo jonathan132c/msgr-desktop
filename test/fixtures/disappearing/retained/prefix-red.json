@@ -1,0 +1,26 @@
+{
+  "ticket": "MSGR-14.9-DESKTOP",
+  "run": "base",
+  "results": [
+    {
+      "id": "R1 attachment pointer + thumbnail purged with the expired message",
+      "passed": false,
+      "detail": "[\"present\",\"present\"]"
+    },
+    {
+      "id": "R4 the expired message no longer counts as unread",
+      "passed": false,
+      "detail": "unreadCount 1"
+    },
+    {
+      "id": "R2 a launch sweep runs before the link flow (before display)",
+      "passed": false,
+      "detail": "sweep at -1, link flow at 252"
+    },
+    {
+      "id": "R5 the timer capabilities exist",
+      "passed": false,
+      "detail": "chats.timer, chats.setTimer, settings.setDefaultTimer"
+    }
+  ]
+}

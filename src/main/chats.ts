@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { acceptedPeers, conversationPins } from './account-sync-reducers.js';
+import { acceptedPeers, conversationPins, conversationTimers } from './account-sync-reducers.js';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
 import type { SyncedConversation } from './sync-codec.js';
@@ -111,11 +111,11 @@ export interface Chats {
 }
 
 type ActivityEntry = { conversationId: string; lastActivityAt: number; unreadCount: number; mentioned: boolean };
-type Started = { id: string; recipientAci: string; startedAt: number };
+type Started = { id: string; recipientAci: string; startedAt: number; timerSeconds?: number };
 type Contact = { aci: string; ref: string; name: string };
 type Removed = { conversationId: string; removedAt: number };
 type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[]; accepted: ReadonlySet<string>;
-  pins: ReadonlyMap<string, boolean>; removed: Removed[] };
+  pins: ReadonlyMap<string, boolean>; removed: Removed[]; timers: ReadonlyMap<string, number> };
 type Conversation = AppliedState['conversations'][number];
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -125,8 +125,9 @@ const conversationId = (v: unknown): v is string => typeof v === 'string' && v.l
 const unreadable = () => new Error('chat state unreadable');
 const validActivity = (v: unknown): v is ActivityEntry => isObject(v) && keysAre(v, ['conversationId', 'lastActivityAt', 'unreadCount', 'mentioned'])
   && conversationId(v.conversationId) && time(v.lastActivityAt) && time(v.unreadCount) && v.unreadCount <= maxUnread && typeof v.mentioned === 'boolean';
-const validStarted = (v: unknown): v is Started => isObject(v) && keysAre(v, ['id', 'recipientAci', 'startedAt'])
-  && conversationId(v.id) && isLowerUuid(v.recipientAci) && time(v.startedAt);
+// MSGR-14.9-DESKTOP: a start recorded since then also carries the default timer it inherited (an earlier record stays readable).
+const validStarted = (v: unknown): v is Started => isObject(v) && (keysAre(v, ['id', 'recipientAci', 'startedAt']) || (keysAre(v, ['id', 'recipientAci', 'startedAt', 'timerSeconds'])
+  && time(v.timerSeconds))) && conversationId(v.id) && isLowerUuid(v.recipientAci) && time(v.startedAt);
 const validRemoved = (v: unknown): v is Removed => isObject(v) && keysAre(v, ['conversationId', 'removedAt']) && conversationId(v.conversationId) && time(v.removedAt);
 /** missing -> []; off-schema -> throws (fail closed, never overwritten). */
 function readList<T>(store: ChatsStore, id: string, format: string, field: string, valid: (v: unknown) => boolean, max: number): T[] {
@@ -153,7 +154,8 @@ export function createChats(ports: ChatsPorts): Chats {
     if (!store) return null;
     return { store, applied: readApplied(store), activity: readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords),
       started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations), accepted: acceptedPeers(store),
-      pins: conversationPins(store), removed: readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations) };
+      pins: conversationPins(store), removed: readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations),
+      timers: conversationTimers(store) };
   };
   /** MSGR-13.7-DESKTOP: removed here and nothing newer happened in it since (a new message shows it again). */
   const hiddenIn = (v: View) => {
@@ -179,11 +181,15 @@ export function createChats(ports: ChatsPorts): Chats {
     const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
     const synced = (v.applied?.conversations ?? []).filter((c) => accepted(v, c))
       .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null,
-        aci: c.recipientAci ?? null, groupId: c.groupId ?? null, timerSeconds: c.timerSeconds }));
+        aci: c.recipientAci ?? null, groupId: c.groupId ?? null,
+        // MSGR-14.9-DESKTOP: a direct chat's converged timer (timer:<aci>, LWW) over the snapshot's, so an older snapshot cannot undo a change.
+        timerSeconds: c.kind === 'direct' && c.recipientAci ? v.timers.get(c.recipientAci) ?? c.timerSeconds : c.timerSeconds }));
     const taken = directAcis(v);
+    // MSGR-14.9-DESKTOP: a local start keeps the default it inherited when it was started (a later default change applies to NEW chats only).
     const local = v.started.filter((s) => !taken.has(s.recipientAci))
       .map((s) => ({ id: s.id, title: username.get(s.recipientAci) ?? '', kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null,
-        aci: s.recipientAci as string | null, groupId: null as string | null, timerSeconds: v.applied?.settings.defaultTimerSeconds ?? 0 }));
+        aci: s.recipientAci as string | null, groupId: null as string | null,
+        timerSeconds: v.timers.get(s.recipientAci) ?? s.timerSeconds ?? v.applied?.settings.defaultTimerSeconds ?? 0 }));
     const hidden = hiddenIn(v);
     const rows = [...synced, ...local].map((c) => {
       const a = activity.get(c.id), aci = c.kind === 'direct' ? c.aci : null, groupId = c.kind === 'group' ? c.groupId : null;
@@ -244,7 +250,7 @@ export function createChats(ports: ChatsPorts): Chats {
       const known = v.started.find((s) => s.recipientAci === contact.aci);
       if (known) { await reopen(v, known.id); return chatRef(known.id); }
       if (v.started.length >= maxStartedConversations) return null;
-      const started: Started = { id: `desktop-${randomUUID()}`, recipientAci: contact.aci, startedAt: ports.now() };
+      const started: Started = { id: `desktop-${randomUUID()}`, recipientAci: contact.aci, startedAt: ports.now(), timerSeconds: v.applied?.settings.defaultTimerSeconds ?? 0 };
       await v.store.put(chatsNamespace, startedRecordId, { format: startedFormat, started: [...v.started, started] });
       return chatRef(started.id);
     }),
@@ -260,10 +266,15 @@ export function createChats(ports: ChatsPorts): Chats {
       if (!previous && rest.length >= maxActivityRecords) throw new Error('activity refused');
       await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: [...rest, next] });
     }),
-    activity: (id: string) => safe((v) => {
-      const a = v.activity.find((x) => x.conversationId === id);
-      return a ? Object.freeze({ at: a.lastActivityAt, unreadCount: a.unreadCount, mentioned: a.mentioned }) : null;
-    }, null),
+    // MSGR-14.9-DESKTOP: read from the open store whether or not the link already reports ready (the launch expiry sweep runs
+    // before it does, and lowers the unread count of what expired); the writer below never needed the link either.
+    activity: (id: string) => {
+      try {
+        const store = ports.store();
+        const a = store ? readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords).find((x) => x.conversationId === id) : undefined;
+        return a ? Object.freeze({ at: a.lastActivityAt, unreadCount: a.unreadCount, mentioned: a.mentioned }) : null;
+      } catch { return null; }
+    },
     removeLocal: (id: string) => serial(async () => {
       if (!conversationId(id)) throw new Error('remove refused');
       const store = ports.store();

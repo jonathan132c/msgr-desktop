@@ -216,7 +216,15 @@
     }));
     return true;
   };
+  // MSGR-14.9-DESKTOP: a timer-change system row (messages.list kind `system`) is one centred line of text nodes, no bubble or
+  // action: div.msg-system[data-kind=system] > span (the sentence) + span.msg-meta (its time); never quotable.
+  const systemRow = (m) => {
+    const node = el('div', 'msg-system'); node.append(el('span', 'msg-system-text', str(m.text)), el('span', 'msg-meta', str(m.timeLabel)));
+    node.setAttribute('role', 'note'); node.dataset.kind = 'system'; node.dataset.quotable = 'false'; node.dataset.messageRef = str(m.messageRef);
+    return node;
+  };
   const bubble = (m, newest = false) => {
+    if (m.kind === 'system') return systemRow(m);
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
     const parts = m.kind === 'attachment' ? [text, meta, fileBlock(m)] : [text, meta];
@@ -314,7 +322,8 @@
     const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n])), newest = newestOwn(answers);
     const nodes = answers.map((m, i) => {
       const n = known.get(str(m.messageRef));
-      if (n === undefined || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')
+      if (n !== undefined && n.dataset.kind === 'system' && m.kind === 'system') { put(n.children[0], str(m.text)); put(n.children[1], str(m.timeLabel)); return n; }
+      if (n === undefined || (n.dataset.kind === 'system') !== (m.kind === 'system') || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')
         || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)
         || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest);
       const box = n.className === 'msg-own' ? n : n.children[0];
