@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -74,6 +74,9 @@ import { unlinkBoundary } from './unlink-boundary.js';
 import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';
 import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';
 import { updateBoundary } from './update-boundary.js';
+import { createUsernames } from './username.js';
+import { usernameBoundary } from './username-boundary.js';
+import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';
 import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';
 import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';
 
@@ -326,6 +329,17 @@ const safety = createSafetyNumbers({ ready: () => { const ctx = link.context(); 
 const usernames = server.state === 'configured' ? httpsUsernames(observingCompat(httpsAuthed(server.origin, 20000, usernameResponseLimit, compatHeaders),
   (advice) => delivery.incompatible(advice)), () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; }) : null;
 const onboarding = createOnboarding({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', usernames: () => usernames, now: Date.now });
+// Settings > Username (MSGR-16.4-DESKTOP): the change goes through msgr-server's reserve/confirm (mapped as the phone maps it),
+// then ONE usernameSync to this account's other devices (emit); the opaque link (POST /v1/accounts/username/link, the username
+// sealed under a key only its URL fragment carries) is one sealed record of the same store. Copy writes ONLY that stored link
+// to the OS clipboard, from this process; the renderer never gets clipboard authority.
+const deviceAuth = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; };
+const usernameSend = server.state === 'configured' ? observingCompat(httpsAuthed(server.origin, 20000, linkResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)) : null;
+const usernameChange = usernameSend ? httpsUsernameChange(usernameSend, deviceAuth) : null, usernameLinks = usernameSend ? httpsUsernameLink(usernameSend, deviceAuth) : null;
+const usernamesSettings = createUsernames({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', change: () => usernameChange,
+  links: () => usernameLinks, base: () => (server.state === 'configured' ? server.origin : null), emit: (event) => accountSync.emit(event),
+  clipboard: { writeText: (text) => clipboard.writeText(text), readText: () => clipboard.readText() },
+  timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, now: Date.now });
 // Private link previews (MSGR-14.16-DESKTOP): built ONLY here on the sending computer, only on the user's explicit Generate
 // preview with the synced "Generate link previews" setting on, for a direct chat's first https link. The page is fetched in
 // this process over node:https with every hop's resolved address validated first (no private / local target, <= 3
@@ -442,7 +456,9 @@ void app.whenReady().then(async () => {
     // MSGR-15.8-DESKTOP: Report on a direct message request by its opaque row ref (local report + purge, one own-device blockSync).
     ...chatReportBoundary(() => chatReport),
     // MSGR-14.7-DESKTOP: Delete for me by opaque refs, re-derived in the main process, purged here, one sealed deleteSync.
-    ...messageDeleteBoundary(() => messageDeletes) }));
+    ...messageDeleteBoundary(() => messageDeletes),
+    // MSGR-16.4-DESKTOP: Settings > Username (view / check / change, the opaque link's Copy and Reset, its QR).
+    ...usernameBoundary(() => usernamesSettings) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

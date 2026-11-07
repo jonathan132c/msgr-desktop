@@ -15,15 +15,15 @@ import { entrypoint } from './fixtures/unlink/harness.mjs';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const AUTHOR = '11111111-1111-4111-8111-111111111111', CHAT = 'c'.repeat(32), MESSAGE = 'a'.repeat(32), OTHER = 'b'.repeat(32);
 
-test('the registry gains exactly messages.delete, last (after MSGR-14.5-DESKTOP messages.react, MSGR-14.8-DESKTOP messages.pin / messages.pins, the MSGR-14.9-DESKTOP timer channels and MSGR-15.8-DESKTOP chats.report): opaque row + message refs in; a flag and a state out; no id, aci or key field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-1), ['messages.delete']);
+test('the registry gains exactly messages.delete (after MSGR-14.5-DESKTOP messages.react, MSGR-14.8-DESKTOP messages.pin / messages.pins, the MSGR-14.9-DESKTOP timer channels and MSGR-15.8-DESKTOP chats.report; followed only by MSGR-16.4-DESKTOP username.*): opaque row + message refs in; a flag and a state out; no id, aci or key field', async () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-6, -5), ['messages.delete']);
   assert.deepEqual(capabilities['messages.delete'], { request: { ref: 'string', messageRef: 'string' }, response: { schemaVersion: 'number', deleted: 'boolean', state: 'string' } });
   for (const field of [...Object.keys(capabilities['messages.delete'].request), ...Object.keys(capabilities['messages.delete'].response)]) {
     assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|author|timestamp/i, field);
   }
-  assert.match(await read('src/preload/preload.cjs'), /'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink'\]\);/);
   const main = await read('src/main/main.ts');
-  assert.match(main, /\.\.\.messageDeleteBoundary\(\(\) => messageDeletes\) \}\)\);/, 'main.ts serves the channel through the composed service');
+  assert.match(main, /\.\.\.messageDeleteBoundary\(\(\) => messageDeletes\),\n/,'main.ts serves the channel through the composed service');
   assert.match(main, /createMessageDeletes\(\{[^]*?emit: \(event\) => accountSync\.emit\(event\)/, 'its only way out is the account sync');
 });
 

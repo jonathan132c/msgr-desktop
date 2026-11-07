@@ -147,9 +147,25 @@ export const conversationPinOptional = Object.freeze([] as const);
 export const conversationPinNullable = Object.freeze([] as const);
 export const conversationPinEnums = Object.freeze({ 'convPinSync.kind': conversationPinKinds, 'convPinSync.scope': draftScopes } as const);
 export type ConvPinSync = Readonly<{ v: 1; kind: 'convPinSync'; timestamp: number; scope: DraftScope; target: string; pinned: boolean }>;
+/**
+ * MSGR-16.4-DESKTOP: msgr-linked-username-v1, a fifth desktop-PROPOSED extension on the same own-device channel
+ * (contracts/msgr-16-4-desktop.yaml), kept apart exactly like the four above: the published inventory has no username kind
+ * and is unchanged; until an iOS ticket transcribes it a phone refuses it as an unknown kind (ignored), so it converges this
+ * account's OTHER linked computers only. One document:
+ *   usernameSync {v, kind, timestamp, username}: this account's username is now `username` (nickname.NN, as the server
+ *   confirmed it). Last-writer-wins on the one account-wide key `username`; there is no delete in this ticket (named gap).
+ */
+export const usernameStateKinds = Object.freeze(['usernameSync'] as const);
+export const usernameStateWire = Object.freeze({ v: 'v', 'usernameSync.kind': 'kind', 'usernameSync.timestamp': 'timestamp', 'usernameSync.username': 'username' } as const);
+export const usernameStateOptional = Object.freeze([] as const);
+export const usernameStateNullable = Object.freeze([] as const);
+export const usernameStateEnums = Object.freeze({ 'usernameSync.kind': usernameStateKinds } as const);
+/** nickname.NN exactly as msgr-server assigns it (onboarding.ts usernamePattern, repeated here so the codec stays pure). */
+export const syncedUsernamePattern = /^[a-z_][a-z0-9_]{2,31}\.[0-9]{2}$/;
+export type UsernameSync = Readonly<{ v: 1; kind: 'usernameSync'; timestamp: number; username: string }>;
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
-export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync;
-export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'];
+export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync;
+export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -205,8 +221,10 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
     && strictBase64(v.identityKey, verifyKeyLength)?.[0] === 0x05,
   convPinSync: (v) => head(v, 'convPinSync', ['scope', 'target', 'pinned']) && (draftScopes as readonly unknown[]).includes(v.scope) && bool(v.pinned)
     && (v.scope === 'group' ? typeof v.target === 'string' && v.target.length > 0 && v.target.length <= 128 : isLowerUuid(v.target)),
+  usernameSync: (v) => head(v, 'usernameSync', ['username']) && typeof v.username === 'string' && syncedUsernamePattern.test(v.username),
 };
-const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds];
+const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds,
+  ...usernameStateKinds];
 function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {

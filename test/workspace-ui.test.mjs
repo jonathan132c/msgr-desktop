@@ -224,7 +224,10 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     '<input id="onboarding-name" class="onboarding-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="onboarding-help">',
     '<input type="checkbox" id="diagnostics-opt-in" disabled>',
     '<input id="folders-rename-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" aria-label="Folder name">',
-    '<input id="folders-new-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Folder name" aria-label="New folder name">']);
+    '<input id="folders-new-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Folder name" aria-label="New folder name">',
+    // MSGR-16.4-DESKTOP: Settings > Username's field (username.js; the nickname leaves only through username.check to the main
+    // process, which asks the server; shown only for an account with a username).
+    '<input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
   const css = await read('src/renderer/workspace.css'); const tokens = await read('src/renderer/tokens.css');

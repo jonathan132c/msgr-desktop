@@ -56,8 +56,10 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'messages.pin', 'messages.pins',
       // MSGR-14.9-DESKTOP: a chat's disappearing-message timer and the default for new chats.
       'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report',
-      // MSGR-14.7-DESKTOP: Delete for me of one message, newest last.
-      'messages.delete']);
+      // MSGR-14.7-DESKTOP: Delete for me of one message.
+      'messages.delete',
+      // MSGR-16.4-DESKTOP: Settings > Username, newest last.
+      'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

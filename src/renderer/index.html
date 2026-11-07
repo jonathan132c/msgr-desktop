@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css"><link rel="stylesheet" href="./workspace.css"><link rel="stylesheet" href="./onboarding.css">
+<title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css"><link rel="stylesheet" href="./workspace.css"><link rel="stylesheet" href="./onboarding.css"><link rel="stylesheet" href="./username.css">
 <script src="./update.js" defer></script><script src="./link.js" defer></script><script src="./settings.js" defer></script><script src="./footer.js" defer></script><script src="./delivery.js" defer></script><script src="./sync.js" defer></script><script src="./onboarding.js" defer></script><script src="./chats.js" defer></script><script src="./ui.js" defer></script><script src="./search.js" defer></script><script src="./multichat.js" defer></script><script src="./folders.js" defer></script><script src="./transcript.js" defer></script><script src="./requests.js" defer></script><script src="./compose.js" defer></script><script src="./typing.js" defer></script><script src="./quote.js" defer></script><script src="./viewer.js" defer></script><script src="./gif.js" defer></script><script src="./preview.js" defer></script><script src="./reactions.js" defer></script><script src="./pins.js" defer></script><script src="./delete.js" defer></script></head>
 <body data-view="link"><div class="app">
 <nav id="rail" class="rail" data-region="rail" aria-label="App" data-stories="disabled">
@@ -166,6 +166,19 @@
 <div id="folders-rename" class="folders-form" hidden><input id="folders-rename-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" aria-label="Folder name"><button id="folders-rename-save" class="devices-button" type="button">Save</button><button id="folders-rename-cancel" class="devices-button" type="button">Cancel</button></div>
 <div class="folders-form"><input id="folders-new-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Folder name" aria-label="New folder name"><button id="folders-create" class="devices-button" type="button">Create folder</button></div>
 <p id="folders-status" role="status" aria-live="polite"></p></section>
+<!-- MSGR-16.4-DESKTOP Settings > Username, as the board's Username.dc.html (username.js over username.status / check / change / copyLink / resetLink; username.css): the description, "Your username" with the field and its read-only .NN suffix, the hint, the QR card (the current opaque link's code, the link and Copy) and Reset link and QR code. Change username confirms the newest reservation (the phone's Confirm). The link shown, Copy and the QR are the same stored link. Named gaps: Share link (no OS share sheet capability), Delete username and its warning (no delete in this ticket). -->
+<section id="username" class="devices username" aria-labelledby="username-title" data-state="unavailable" hidden><h2 id="username-title">Username</h2>
+<p class="username-lede">Share this instead of your phone number. It is only used to start a chat and never shows as your name in chat lists.</p>
+<div class="username-group"><label for="username-input" class="username-label">Your username</label>
+<div class="username-field"><input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint"><span id="username-suffix" class="username-suffix"></span></div>
+<span id="username-hint" class="username-hint">The two digits are assigned for you so names can't be squatted or guessed.</span>
+<p id="username-note" class="username-note" hidden></p>
+<button id="username-change" class="username-change" type="button" disabled>Change username</button></div>
+<div class="username-card"><canvas id="username-qr" class="username-qr" role="img" aria-label="QR code for your username link" hidden></canvas>
+<span id="username-link" class="username-link"></span>
+<button id="username-copy" class="username-copy" type="button" disabled>Copy</button></div>
+<button id="username-reset" class="username-reset" type="button" disabled>Reset link and QR code</button>
+<p id="username-live" class="username-live" role="status" aria-live="polite" aria-atomic="true"></p></section>
 <!-- MSGR-14.9-DESKTOP Settings > Disappearing messages, as DesktopSettings.dc.html's section: the default timer for new chats as a radiogroup of the phone's presets (timer.js; a trusted choice sends settings.setDefaultTimer). Named gap: Custom time (no custom-timer artboard or capability). -->
 <section id="timers" class="devices" aria-labelledby="timers-title" hidden><h2 id="timers-title">Disappearing messages</h2>
 <p>The default timer for new chats. You can still change it in any chat.</p>
@@ -212,4 +225,4 @@
 </div></div>
 <p id="folder-undo-live" class="folder-undo-live" role="status" aria-live="polite" aria-atomic="true"></p>
 <div id="folder-undo" class="folder-undo" hidden><span id="folder-undo-text" class="folder-undo-text"></span><button id="folder-undo-button" class="button-accent" type="button">Undo</button></div>
-</div><script src="./diagnostics.js"></script><script src="./safety.js" defer></script><script src="./timer.js" defer></script></body></html>
+</div><script src="./diagnostics.js"></script><script src="./safety.js" defer></script><script src="./timer.js" defer></script><script src="./username.js" defer></script></body></html>

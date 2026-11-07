@@ -1,0 +1,107 @@
+# Blackboard contract record for MSGR-16.4-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/username-contract.test.mjs pins the usernameSync schema to the production codec
+# (src/main/account-sync-codec.ts usernameStateWire / usernameStateEnums / usernameStateOptional / usernameStateNullable) and the
+# transcribed route facts and the link format to src/main/username-ports.ts / src/main/username.ts.
+# NO PUBLISHED PRODUCER RECORD exists for the msgr-server routes this ticket consumes (msgr-server/contracts holds only the
+# msgr-1-1x records): the MSGR-2.1 / MSGR-2.4 route facts under serverRoutes are TRANSCRIBED from msgr-server source
+# (src/accounts/username-routes.ts, src/accounts/username-link-routes.ts), as MSGR-12.13-DESKTOP did for MSGR-2.1; a server
+# change there is drift this record cannot detect.
+key: MSGR-16.4-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   username.status {} -> {state, nickname, suffix, link, qr}: read-only (a missing link is minted in the background).
+#   username.check {nickname} -> {state, username}; username.change {username} -> {state, username}.
+#   username.copyLink {} -> {copied}: the main process writes the stored link to the OS clipboard; the text never crosses back.
+#   username.resetLink {} -> {state}: a fresh link replacing the prior one.
+# No aci, device id, password, reservation token or credential crosses.
+exposedSurface:
+  capabilities:
+    - username.status
+    - username.check
+    - username.change
+    - username.copyLink
+    - username.resetLink
+  registrationApi: false
+  recoveryKeyApi: false
+
+# PROPOSED producer facts (desktop is the first producer and consumer).
+# 1) msgr-linked-username-v1: the published msgr-linked-account-state-v1 inventory (MSGR-7.5-IOS) has no username kind, so a
+#    username change made here travels as its own closed v1 content document on the same own-device channel (canonical JSON,
+#    160-byte zero padding, own-device Signal ciphertext inside an own-aci `sync` envelope, applied only after the sync.ts
+#    authorize-before-decrypt checks). Ordering: last-writer-wins on the account-wide profile/account-state key `username`. Until
+#    an iOS ticket transcribes it a phone refuses it as an unknown kind (ignored).
+# 2) msgr-username-link-v1: the opaque link. The username (UTF-8) is sealed with AES-256-GCM under a fresh random 32-byte key and
+#    12-byte nonce: nonce || ciphertext || 16-byte tag, sent to POST /v1/accounts/username/link as unpadded base64url (<= 128
+#    bytes); the link is <server origin>/u/#<linkId>.<unpadded base64url key>. The key travels only in the URL fragment, which a
+#    resolver never sends to the server. The phone of record (msgr-ios UsernameModel.shareLink) still shares the PLAIN
+#    <base>/u/<username> link ("no link secret until MSGR-2.4-SERVER"): a phone cannot resolve this link until an iOS ticket
+#    transcribes it.
+exposes:
+- name: msgr-linked-username-v1
+  type: mock
+  spec:
+    owner: src/main/account-sync-codec.ts
+    channel: own-device sync envelope (msgr-linked-account-state-v1 transport, MSGR-12.11-DESKTOP account-sync.ts)
+    producerPaths: username.ts change() -> account-sync.ts emit()
+    consumerPaths: sync.ts -> account-sync.ts apply() -> account-sync-reducers.ts usernameSync -> username.ts currentUsername
+    rendererCapability: username.change
+    fields:
+    - v
+    - usernameSync.kind
+    - usernameSync.timestamp
+    - usernameSync.username
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      usernameSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - usernameSync
+      usernameSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      usernameSync.username:
+        name: username
+        nullable: false
+        optional: false
+- name: msgr-username-link-v1
+  type: mock
+  spec:
+    owner: src/main/username.ts
+    cipher: AES-256-GCM
+    keyBytes: 32
+    nonceBytes: 12
+    tagBytes: 16
+    sealedLayout: 'nonce || ciphertext || tag'
+    ciphertextEncoding: unpadded base64url
+    maxCiphertextBytes: 128
+    linkFormat: '<server origin>/u/#<linkId>.<unpadded base64url key>'
+
+serverRoutes:
+  reserve: 'PUT /v1/accounts/username/reserve {nickname} -> 200 {username, reservationToken} / 409 DISCRIMINATORS_EXHAUSTED -> no-free-number / 422 INVALID_NICKNAME | NICKNAME_RESERVED -> not-allowed (msgr-ios UsernameManager maps every 422 to nameNotAllowed) / else offline'
+  confirm: 'PUT /v1/accounts/username/confirm {reservationToken} -> 204 confirmed / 410 RESERVATION_EXPIRED -> one re-reserve of the same nickname, then expired / else offline'
+  mint: 'POST /v1/accounts/username/link {usernameCiphertext} -> 200 {linkId: 32 lowercase hex} (replaces the account''s previous link id) / 409 USERNAME_NOT_SET / else offline'
+  resolve: 'GET /v1/accounts/username/link/:linkId (unauthenticated) -> 200 {usernameCiphertext} / 404 for a never-minted, replaced or revoked id; never called by desktop'
+  revoke: 'the server revokes the link on a username change or delete; desktop re-mints after a confirmed change'
+
+localState:
+  username: 'the converged account-state key username (usernameSync, LWW) first, then the snapshot''s settings.username, then the finished onboarding record; a later snapshot cannot bring an older name back'
+  link: 'ONE sealed inbox/username-link record msgr-username-link/1 {format, username, linkId, key, mintedAt}; reused across relaunches; a record for another username is stale (no link shown, re-minted in the background); off-schema fails closed and is never overwritten'
+  copy: 'the stored link only (never anything derived from the device credentials), written by the main process to the OS clipboard and cleared after 60 s if the clipboard still holds it (msgr-ios copyExpiry)'
+  wipe: 'every record above lives in the encrypted device store and goes with the one wipe (unlink, revocation, idle expiry)'
+  noLog: 'nothing in username.ts, username-ports.ts, username-boundary.ts or username.js logs a name, link or key'
+
+prerequisites:
+  onboarding: 'MSGR-12.13-DESKTOP: the claimed username and the MSGR-2.1 client this view reuses'
+  accountSync: 'MSGR-12.11-DESKTOP (MSGR-12.7-DESKTOP blocked-by): the own-device account-state transport usernameSync rides'
+  server: 'MSGR-2.1-SERVER (blocked-by) and MSGR-2.4-SERVER: the reserve/confirm and link routes, transcribed above'
+  phoneTranscription: 'an iOS ticket must transcribe msgr-linked-username-v1 and msgr-username-link-v1 so a phone applies a desktop change and resolves a desktop link; until then the phone ignores the kind and cannot open the link'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/Username.dc.html (board only, not in design/exports); a 390 px phone artboard laid out as a settings section (username.css)'
+  namedGaps: 'Share link (no OS share sheet capability on desktop), Delete username and its Nobody warning (no delete in this ticket), Change username is a button the artboard lacks (the phone confirms in place); the link line shows the real opaque URL, not [YOUR DOMAIN]/u/rowan.42'
+  deferredObservations: 'NOT passed here: a live msgr-server round trip for change, mint and reset; the real OS clipboard; a live phone applying usernameSync or resolving the link; the Electron production-window run; the operator-attended release checks'

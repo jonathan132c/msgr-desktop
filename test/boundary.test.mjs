@@ -46,6 +46,8 @@ import { typingBoundary } from '../dist/main/typing-boundary.js';
 import { createUnlinkService } from '../dist/main/unlink.js';
 import { unlinkBoundary } from '../dist/main/unlink-boundary.js';
 import { updateBoundary } from '../dist/main/update-boundary.js';
+import { createUsernames } from '../dist/main/username.js';
+import { usernameBoundary } from '../dist/main/username-boundary.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
 const idle = { state: 'idle', reason: '', offeredVersion: '', notes: '' };
@@ -105,6 +107,19 @@ const reportHandlers = chatReportBoundary(() => createChatReport({ store: () => 
 // MSGR-14.7-DESKTOP: Delete for me over an unlinked computer (nothing to resolve, purge or send).
 const deleteHandlers = messageDeleteBoundary(() => createMessageDeletes({ ready: () => null, members: () => [], history: () => null, activity: () => null,
   emit: refused, now: () => 0 }));
+// MSGR-16.4-DESKTOP: Settings > Username over an unlinked computer (no username: nothing to check, change, copy or mint).
+const usernameHandlers = usernameBoundary(() => createUsernames({ store: () => null, linked: () => false, change: () => null, links: () => null, base: () => null,
+  emit: refused, clipboard: { writeText: () => { throw new Error('unused'); }, readText: () => '' }, timer: () => () => {}, now: () => 0 }));
+
+test('MSGR-16.4-DESKTOP: on an unlinked computer username.status is unavailable, Copy copies nothing, Reset mints nothing, a check refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  const call = (channel, payload) => dispatchCapability(usernameHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('username.status', {}), { schemaVersion: 1, state: 'unavailable', nickname: '', suffix: '', link: '', qr: '' });
+  assert.deepEqual(await call('username.copyLink', {}), { schemaVersion: 1, copied: false });
+  assert.deepEqual(await call('username.resetLink', {}), { schemaVersion: 1, state: 'none' });
+  await assert.rejects(call('username.check', { nickname: 'rowan' }), /capability refused/);
+  await assert.rejects(call('username.change', { username: 'rowan.42' }), /capability refused/);
+});
 
 test('MSGR-15.8-DESKTOP: on an unlinked computer chats.report is done: false and a malformed ref refuses whole; nothing is recorded or sent', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
@@ -141,13 +156,14 @@ test('the native boundary module exports only its capability handler table, hold
   assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
     && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
-    && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')), ['boundary.status']);
+    && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
+    && !c.startsWith('username.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());
