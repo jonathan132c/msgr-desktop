@@ -438,6 +438,9 @@ button:disabled { cursor: default; }
 .msg-own .msg-delete { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); right: 100%; margin-right: var(--ws-gap); }
 /* After a Reply AND a React action (MSGR-14.5-DESKTOP, which then takes the second slot) it moves one slot lower, never over React. */
 .msg .msg-reply + .msg-react + .msg-delete, .msg-own .msg-reply + .msg-react + .msg-delete { top: calc(2 * (var(--size-control) + var(--ws-gap-xs))); }
+/* A row with neither a Reply nor a React action (a group view-once row, a caption-less group attachment) has Delete as its only
+   action: it takes the first slot, level with the bubble's top, never one control below an empty one. */
+.msg:not(:has(> .msg-reply, > .msg-react)) > .msg-delete, .msg-own:not(:has(> .msg-reply, > .msg-react)) > .msg-delete { top: 0; }
 .msg:hover .msg-delete, .msg-own:hover .msg-delete, .msg-delete:focus-visible { opacity: 1; }
 .msg-delete:hover { background: var(--color-surface); color: var(--color-text); }
 .msg-delete:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }

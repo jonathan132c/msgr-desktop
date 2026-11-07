@@ -100,21 +100,21 @@ async function updateApplied(store: SyncStore, edit: (a: AppliedState) => Applie
 const conversationField = (aci: string, field: 'blocked' | 'timerSeconds' | 'requestState', value: boolean | number | 'accepted') => (ports: ReducerPorts) =>
   updateApplied(ports.store, (a) => ({ ...a, conversations: a.conversations.map((c) => (c.kind === 'direct' && c.recipientAci === aci ? { ...c, [field]: value } : c)) }));
 /**
- * MSGR-14.7-DESKTOP: the chats a deleted message <author>:<ts> can be in, most specific first: the direct chat with the peer it
- * was sent to (its sent: key) or that wrote it (synced, or listed: a locally started chat), Note to Self for this account's own,
- * then every listed synced group, and for this account's own message every listed chat and synced direct chat (an attachment
- * or group message has no sent: key). The deleteSync names no chat; purgeDeleted() stops at the one that holds it.
+ * MSGR-14.7-DESKTOP: the chats a deleted message <author>:<ts> can be in, most specific first. A 1:1 text this account sent (its
+ * sent: key, written only by a 1:1 sentSync text) is in that ONE chat: Note to Self when sent to this account, else the direct
+ * chat with that peer (synced, or listed: a locally started chat). Otherwise: the direct chat with the peer that wrote it, Note
+ * to Self for this account's own, then every listed synced group, and for this account's own message (an attachment or group
+ * message has no sent: key) every listed chat and synced direct chat. The deleteSync names no chat; purgeDeleted() stops at the
+ * one that holds it, so each candidate not holding it costs a scan of its history: the list is kept to where it can be.
  */
 function deleteCandidates(ports: ReducerPorts, author: string, sentTo: string | null, own: string): string[] {
   const applied = appliedOrNull(ports.store), d = ports.drafts ?? null, peer = sentTo ?? (author === own ? null : author);
-  const ids = [peer === null ? null : directWith(applied, peer)?.id ?? null, peer === null ? null : d?.conversationFor('direct', peer) ?? null,
-    author === own ? d?.conversationFor('noteToSelf', own) ?? null : null, ...(applied?.groups ?? []).map((g) => d?.conversationFor('group', g.groupId) ?? null),
-    ...(author === own ? [...(d?.listed?.() ?? []), ...(applied?.conversations ?? []).map((c) => c.id)] : [])];
+  const ids = sentTo === own ? [d?.conversationFor('noteToSelf', own) ?? null]
+    : [peer === null ? null : directWith(applied, peer)?.id ?? null, peer === null ? null : d?.conversationFor('direct', peer) ?? null,
+      ...(sentTo !== null ? [] : [author === own ? d?.conversationFor('noteToSelf', own) ?? null : null,
+        ...(applied?.groups ?? []).map((g) => d?.conversationFor('group', g.groupId) ?? null),
+        ...(author === own ? [...(d?.listed?.() ?? []), ...(applied?.conversations ?? []).map((c) => c.id)] : [])])];
   return [...new Set(ids.filter((id): id is string => id !== null))];
-}
-/** MSGR-14.7-DESKTOP: this account deleted <author>:<ts> (a delete: key); an unreadable account state deletes nothing (never drops a message). */
-export function isDeleted(store: Pick<SyncStore, 'get'> | null, msg: string): boolean {
-  try { return store !== null && readAccountState(store).versions[`delete:${msg}`] !== undefined; } catch { return false; }
 }
 /** MSGR-14.7-DESKTOP: every message id this account deleted (history-import.ts skips them); none when unreadable. */
 export function deletedIds(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {

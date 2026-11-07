@@ -2,7 +2,7 @@ import { maxBatchMessages, maxDeviceId, maxGroupMessages, type DeliveredEnvelope
   type SendAnswer } from './delivery-codec.js';
 import type { DraftScope, LinkedEvent } from './account-sync-codec.js';
 import type { EmitResult } from './account-sync.js';
-import { acceptedPeers, draftKey, isDeleted, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
+import { acceptedPeers, draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
@@ -11,7 +11,7 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
 import { receivedCard, storedCard, type LinkPreviews } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { activeIn, windowed, type Applied } from './messages-group.js';
-import { blockedDirect, typingMayLeave } from './messages-policy.js';
+import { accountVersions, blockedDirect, typingMayLeave, type AccountVersions } from './messages-policy.js';
 import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, readMessagesProgress, sameItem, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
@@ -520,16 +520,18 @@ export function createMessages(ports: MessagePorts): Messages {
     return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0, trusted };
   }
   async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number, quote: string | null = null, viewOnce = false,
-    preview: StoredPreview | null = null) {
+    preview: StoredPreview | null = null, versions: AccountVersions | null = null) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
+    // ONE account-state read serves both the delete check and the reaction replay below (the caller's, when it already read it).
+    const r = ready(), msg = messageKey(author, timestamp), state = versions ?? accountVersions(r);
     // MSGR-14.7-DESKTOP: a message this account deleted (here or on the phone, even before it arrived) is never stored again.
-    if (isDeleted(ports.store(), messageKey(author, timestamp))) return;
-    const fresh = await history.recordMessageHistory([{ conversationId, id: messageKey(author, timestamp), at: timestamp, outgoing: false,
+    if (state?.[`delete:${msg}`] !== undefined) return;
+    const fresh = await history.recordMessageHistory([{ conversationId, id: msg, at: timestamp, outgoing: false,
       text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null, quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}) }]);
     if (fresh === 0) return;
     // MSGR-14.5-DESKTOP: this account's reaction to it, synced before it arrived (an out-of-order backlog), lands now.
-    const r = ready(); try { if (r) await replayOwnReaction(readAccountState(r.store).versions, history, conversationId, messageKey(author, timestamp), r.ctx.aci); } catch { /* fail closed: none */ }
+    try { if (r && state) await replayOwnReaction(state, history, conversationId, msg, r.ctx.aci); } catch { /* fail closed: none */ }
     const before = chats.activity(conversationId);
     await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false });
     // MSGR-14.2-DESKTOP: acknowledged only to a peer whose direct chat is listed (accepted): nothing reaches a pending requester.
@@ -590,13 +592,13 @@ export function createMessages(ports: MessagePorts): Messages {
         } else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
         else if (doc?.kind === 'attachment' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
-          const sink = ports.attachments?.() ?? null;
+          const sink = ports.attachments?.() ?? null, versions = sink ? accountVersions(r) : null;
           if (!sink) refusal = 'unavailable';
-          else if (isDeleted(r.store, messageKey(aci, doc.timestamp))) { /* MSGR-14.7-DESKTOP: deleted for this account: no pointer, no row */ }
+          else if (versions?.[`delete:${messageKey(aci, doc.timestamp)}`] !== undefined) { /* MSGR-14.7-DESKTOP: deleted for this account: no pointer, no row */ }
           // Only an accepted (or locally started) chat downloads unasked; a request's file waits for the user's Try again.
           else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
-            // MSGR-14.4-DESKTOP: a view-once file marks its row view-once: never quotable, never resolved through a quote.
-            await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer, null, doc.attachments.some((a) => a.viewOnce)); }
+            // MSGR-14.4-DESKTOP: a view-once file marks its row view-once: never quotable, never resolved through a quote (the same state read).
+            await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer, null, doc.attachments.some((a) => a.viewOnce), null, versions); }
         } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
           if (await applyPeerEdit(ports.history(), verdict.conversation, aci, doc) === 'dropped') refusal = 'unsupported';

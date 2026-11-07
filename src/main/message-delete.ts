@@ -18,8 +18,8 @@ import { isLowerUuid } from './sync-codec.js';
  *   - deleteForMe(): applied locally FIRST through the account-sync reducers (account-sync.ts emit: the deleteSync reducer
  *     records delete:<author>:<timestamp> once, drops the message's reaction / edit / pin / receipt state and runs
  *     purgeDeleted() below), then ONE sealed own-aci outbox entry to this account's other devices (offline it is retained and
- *     re-sent once on reconnect). The chat it was deleted from is purged again directly (idempotent), so a target the
- *     reducer cannot place (a chat this computer started) is still removed here.
+ *     re-sent once on reconnect). Only when the reducer's purge did not remove it is the chat it was deleted from purged
+ *     directly, so a target the reducer cannot place is still removed here, and a placed one costs no second history pass.
  *   - purgeDeleted(): the deletion's local effect, the SAME for this computer's own delete and the phone's: the history slot
  *     tombstoned and its index postings dropped (search.ts deleteMessage; a tombstoned id is never stored again), the
  *     message's attachment pointer and protected thumbnail records set to null (the pointer held the only key to the stored
@@ -60,6 +60,8 @@ export interface PurgePorts {
   history: Pick<MessageSearch, 'deleteMessage'> | null;
   activity: Readonly<{ recordConversationActivity(id: string, a: Activity): Promise<void>; activity?(id: string): Activity | null }> | null;
 }
+/** The id each history port's last successful purge removed (main.ts hands the reducers and the service the same search). */
+const lastPurged = new WeakMap<object, string>();
 /**
  * Removes the message `id` from the first of `conversations` that holds it live (history, index, attachment pointer + thumbnail,
  * one unread when `unread`); true when one did. Idempotent: an already-removed message changes nothing.
@@ -68,6 +70,7 @@ export async function purgeDeleted(ports: PurgePorts, conversations: readonly st
   if (!ports.history) return false;
   for (const conversationId of conversations) {
     if (!(await ports.history.deleteMessage(conversationId, id))) continue;
+    lastPurged.set(ports.history, id);
     const ref = messageRef(conversationId, id), { store } = ports;
     if (store.get(attachmentNamespace, attachmentRecordId(ref)) !== undefined) await store.put(attachmentNamespace, attachmentRecordId(ref), null);
     if (store.get(thumbNamespace, thumbRecordId(ref)) !== undefined) await store.put(thumbNamespace, thumbRecordId(ref), null);
@@ -117,10 +120,12 @@ export function createMessageDeletes(ports: MessageDeletePorts): MessageDeletes 
       const target = findDeleteTarget(history, m.row.ref, ref);
       if (target === null) throw refused();
       if (target === 'unsupported') return result('unsupported');
+      lastPurged.delete(history);
       const outcome = await ports.emit({ v: 1, kind: 'deleteSync', timestamp: ports.now(), targetAuthorAci: target.authorAci, targetTimestamp: target.timestamp });
       if (outcome === 'refused' || outcome === 'unlinked') return result('unavailable');
-      // The reducer purged it wherever it could place it; the chat it was deleted from is purged here too (a no-op when done).
-      await purgeDeleted({ store: r.store, history, activity: ports.activity() }, [m.id], target.id, false);
+      // The reducer purged it wherever it could place it; only when it did not is the chat it was deleted from purged here (a
+      // second pass over an already tombstoned slot would read the chat's whole history to find nothing).
+      if (lastPurged.get(history) !== target.id) await purgeDeleted({ store: r.store, history, activity: ports.activity() }, [m.id], target.id, false);
       return result('deleted');
     }),
     settled: async () => { await queue.catch(() => undefined); },

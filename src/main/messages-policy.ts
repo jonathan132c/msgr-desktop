@@ -1,10 +1,14 @@
-import { readAccountState } from './account-sync-reducers.js';
+import { readAccountState, type AccountState } from './account-sync-reducers.js';
 import type { ChatMember } from './chats.js';
 import { readApplied, type Ready } from './sync.js';
 import { typingIndicatorsOn } from './typing.js';
 
 // messages.ts's pure send-policy reads (blockedDirect split out unchanged), over the store as it is NOW; every one fails
 // closed (an unreadable state = blocked / may not leave).
+
+export type AccountVersions = AccountState['versions'];
+/** The account state's versions, or null when unlinked or unreadable (then nothing counts as deleted and no reaction replays). */
+export const accountVersions = (r: Ready | null): AccountVersions | null => { try { return r ? readAccountState(r.store).versions : null; } catch { return null; } };
 
 /** A direct peer this computer must not send to, by the same two signals authorize() refuses on (fails closed: blocked). */
 export function blockedDirect(r: Ready, aci: string): boolean {

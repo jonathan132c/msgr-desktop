@@ -112,8 +112,9 @@
   }, { passive: true });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && menu && !menu.hidden) { event.preventDefault(); dismissMenu(); return; }
-    // MSGR-14.7-DESKTOP: the two items (Reply, Delete for me) by the arrows / Home / End while the menu is open.
-    if (menu && !menu.hidden && menuReply && menuDelete && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+    // MSGR-14.7-DESKTOP: the two items (Reply, Delete for me) by the arrows / Home / End, only for a key pressed IN the open menu
+    // (a menu left open while focus moved on, e.g. Tab into the composer, never takes another control's caret keys).
+    if (menu && !menu.hidden && menuReply && menuDelete && menu.contains(event.target) && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
       event.preventDefault(); (event.key === 'Home' || (event.key !== 'End' && event.target === menuDelete) ? menuReply : menuDelete).focus(); return;
     }
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'r') return;

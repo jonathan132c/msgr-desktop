@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { accountEventKinds, accountStateWire, decodeAccountDocument, encodeAccountDocument } from '../dist/main/account-sync-codec.js';
-import { createMessageDeletes, findDeleteTarget } from '../dist/main/message-delete.js';
+import { accountNamespace, accountStateRecordId, applyAccountEvent } from '../dist/main/account-sync-reducers.js';
+import { createMessageDeletes, findDeleteTarget, purgeDeleted } from '../dist/main/message-delete.js';
 import { messageDeleteBoundary } from '../dist/main/message-delete-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
@@ -48,13 +49,17 @@ test('consumed deleteSync: the PUBLISHED closed-inventory kind, written by the p
 });
 
 /** The service over controlled ports: one listed chat CHAT whose transcript holds MESSAGE (<AUTHOR>:<ts>); `emitted` records every event. */
-function service({ ready = true, id = `${AUTHOR}:1800000000000`, outcome = 'sent' } = {}) {
+function service({ ready = true, id = `${AUTHOR}:1800000000000`, outcome = 'sent', reducerPurges = false } = {}) {
   const emitted = [], deleted = [];
   const transcript = (chatRef, ref) => (chatRef === CHAT ? { revision: '1', focus: ref === MESSAGE ? 0 : -1, messages: [{ messageRef: MESSAGE, id, at: 1, text: 't', outgoing: false }] } : null);
   const store = { get: () => undefined, put: async () => { throw new Error('nothing to null'); } };
+  // ONE history port, as main.ts hands the same search instance to the service and to the account-sync reducers.
+  const history = { transcript, deleteMessage: async (c, m) => { deleted.push([c, m]); return true; } };
   const deletes = createMessageDeletes({ ready: () => (ready ? { ownAci: AUTHOR, store } : null), members: () => [{ row: { ref: CHAT }, id: 'conv-1' }],
-    history: () => ({ transcript, deleteMessage: async (c, m) => { deleted.push([c, m]); return true; } }), activity: () => null,
-    emit: async (event) => { emitted.push(event); return outcome; }, now: () => 1_800_000_000_500 });
+    history: () => history, activity: () => null,
+    // `reducerPurges`: the deleteSync reducer's effect (account-sync.ts emit applies it locally first) purges the message itself.
+    emit: async (event) => { emitted.push(event); if (reducerPurges) await purgeDeleted({ store, history, activity: null }, ['conv-1'], id, false); return outcome; },
+    now: () => 1_800_000_000_500 });
   const handlers = messageDeleteBoundary(() => deletes);
   return { emitted, deleted, call: (payload, senderUrl = entrypoint) => dispatchCapability(handlers, { senderUrl, entrypoint, channel: 'messages.delete', payload }) };
 }
@@ -64,6 +69,26 @@ test('the service re-derives the target and emits ONE deleteSync naming its auth
   assert.deepEqual(await s.call({ ref: CHAT, messageRef: MESSAGE }), { schemaVersion: 1, deleted: true, state: 'deleted' });
   assert.deepEqual(s.emitted, [{ v: 1, kind: 'deleteSync', timestamp: 1_800_000_000_500, targetAuthorAci: AUTHOR, targetTimestamp: 1_800_000_000_000 }]);
   assert.deepEqual(s.deleted, [['conv-1', `${AUTHOR}:1800000000000`]]);
+});
+
+test('when the deleteSync reducer already purged the message, the service runs NO second history pass over the chat', async () => {
+  const s = service({ reducerPurges: true });
+  assert.deepEqual(await s.call({ ref: CHAT, messageRef: MESSAGE }), { schemaVersion: 1, deleted: true, state: 'deleted' });
+  assert.deepEqual(s.deleted, [['conv-1', `${AUTHOR}:1800000000000`]], 'one deleteMessage: the reducer\'s; none after it');
+});
+
+test('the deleteSync effect probes only the chats the message can be in: a 1:1 text this account sent (its sent: key) is looked for in that one chat', async () => {
+  const own = AUTHOR, peer = '22222222-2222-4222-8222-222222222222', ts = 1_800_000_000_000;
+  for (const [destination, expected] of [[peer, ['direct:' + peer]], [own, ['noteToSelf:' + own]]]) {
+    const records = new Map([[`${accountNamespace}/${accountStateRecordId}`, { format: 'msgr-account-state/1', versions: { [`sent:${own}:${ts}`]: [ts, destination] } }]]);
+    const store = { get: (ns, id) => records.get(`${ns}/${id}`), put: async (ns, id, v) => { records.set(`${ns}/${id}`, v); } };
+    const probed = [];
+    const history = { recordMessageHistory: async () => 0, deleteMessage: async (c) => { probed.push(c); return false; } };
+    const drafts = { conversationFor: (scope, target) => `${scope}:${target}`, saveDraft: async () => undefined, listed: () => ['listed-1', 'listed-2'] };
+    assert.equal(await applyAccountEvent({ store, ownAci: own, history, activity: null, drafts },
+      { v: 1, kind: 'deleteSync', timestamp: ts + 1, targetAuthorAci: own, targetTimestamp: ts }), 'applied');
+    assert.deepEqual(probed, expected, `sent to ${destination === own ? 'Note to Self' : 'the peer'}: no other listed chat is scanned`);
+  }
 });
 
 test('forged or doubtful requests are refused WHOLE before anything is emitted; unlinked / refused emits are `unavailable`; an unnameable id `unsupported`', async () => {

@@ -93,3 +93,27 @@ test('MSGR-14.7 AC2 context-menu Cancel leaves it intact: Cancel, Escape and an 
     assert.deepEqual(u.t.children.map(textOf).sort(), ['quartz-ui-hers', 'quartz-ui-mine']);
   } finally { await f.cleanup(); }
 });
+
+test('MSGR-14.7 the quote menu\'s arrows / Home / End move between its two items only: with the menu left open, the composer keeps its keys', async () => {
+  const f = await messagesFixture();
+  try {
+    const u = await setup(f), menu = u.view.by('quote-menu'), reply = u.view.by('quote-menu-reply'), del = u.view.by('quote-menu-delete');
+    u.hers.children[0].dispatch('contextmenu', { isTrusted: true });
+    assert.deepEqual([menu.hidden, u.view.focused() === reply], [false, true], 'the menu opened with focus on Reply');
+    // Inside the menu the keys move between its items.
+    assert.equal(reply.dispatch('keydown', { key: 'ArrowDown' }).defaultPrevented, true);
+    assert.equal(u.view.focused(), del, 'ArrowDown: Delete for me');
+    del.dispatch('keydown', { key: 'Home' });
+    assert.equal(u.view.focused(), reply, 'Home: Reply');
+    reply.dispatch('keydown', { key: 'End' });
+    assert.equal(u.view.focused(), del, 'End: Delete for me');
+    // The keyboard user moves on to the composer with the menu still open: its caret keys are its own.
+    // (a non-empty field, so Up is caret movement, never compose.js's edit-the-last-message shortcut)
+    u.field.focus(); u.field.value = 'a draft line'; u.field.dispatch('input');
+    for (const key of ['ArrowUp', 'ArrowDown', 'Home', 'End']) {
+      const e = u.field.dispatch('keydown', { key });
+      assert.deepEqual([key, e.defaultPrevented, u.view.focused() === u.field], [key, false, true], `${key} in the composer is not taken by the open menu`);
+    }
+    assert.deepEqual(u.calls('messages.delete'), [], 'nothing deleted');
+  } finally { await f.cleanup(); }
+});
