@@ -391,7 +391,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   // MSGR-12.13-DESKTOP onboarding and the MSGR-14.12-DESKTOP inline GIF player and the MSGR-14.16-DESKTOP link preview, all external.
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).sort(),
     ['<script src="./chats.js" defer>', '<script src="./compose.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
-      '<script src="./gif.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./preview.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>',
+      '<script src="./gif.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings.js" defer>',
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
       '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
       '<script src="./viewer.js" defer>'],
@@ -473,11 +473,13 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const previewList = [...(preview.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const reactions = await readFile(new URL('contracts/msgr-14-5-desktop.yaml', root), 'utf8');
   const reactionsList = [...(reactions.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const pins = await readFile(new URL('contracts/msgr-14-8-desktop.yaml', root), 'utf8');
+  const pinsList = [...(pins.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const timers = await readFile(new URL('contracts/msgr-14-9-desktop.yaml', root), 'utf8');
   const timersList = [...(timers.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
-    ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...timersList], Object.keys(capabilities));
+    ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

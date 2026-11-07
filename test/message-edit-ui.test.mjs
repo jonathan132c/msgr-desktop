@@ -221,7 +221,7 @@ test('a refused edit is SAID in the composer note (too old / can\'t edit here / 
 
 test('index.html: the message menu (Edit) and the composer\'s hidden Cancel; workspace.css styles them with existing vars only', async () => {
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
-  assert.match(html, /<div id="message-menu" class="folder-menu message-menu" role="menu" aria-label="Message" hidden><button id="message-menu-edit" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Edit<\/button><\/div>/);
+  assert.match(html, /<div id="message-menu" class="folder-menu message-menu" role="menu" aria-label="Message" hidden><button id="message-menu-edit" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Edit<\/button><button id="message-menu-pin" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Pin<\/button><\/div>/);
   assert.match(html, /<button id="composer-send" class="button-accent" type="button" disabled>Send<\/button><button id="composer-cancel" class="composer-cancel" type="button" hidden>Cancel<\/button><\/div>/);
   const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
   const rules = css.split('\n').filter((l) => /message-menu|composer-cancel|msg-actions/.test(l)).join('\n');

@@ -28,7 +28,7 @@ test('the registry gains exactly chats.timer, chats.setTimer and settings.setDef
 
 test('the preload bridges the three channels; main.ts composes the boundary over the one scheduler, starts it on an unref\'d interval and stops it on quit', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'messages\.react', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer'\]\);/);
+  assert.match(preload, /'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer'\]\);/);
   assert.match(main, /\.\.\.disappearingBoundary\(\(\) => disappearing\)/);
   assert.match(main, /const disappearing = createDisappearing\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', now: Date\.now,\n\s+search: \(\) => search, chats: \(\) => chats, emit: \(event\) => accountSync\.emit\(event\) \}\);/);
   assert.match(main, /app\.on\('will-quit', \(\) => \{[^\n]*disappearing\.stop\(\);/);

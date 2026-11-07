@@ -17,6 +17,8 @@ import { createMessages } from '../../../dist/main/messages.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
 import { createQuoteAuthors } from '../../../dist/main/quotes.js';
 import { reactionsBoundary } from '../../../dist/main/reactions-boundary.js';
+import { createPins } from '../../../dist/main/pins.js';
+import { pinsBoundary } from '../../../dist/main/pins-boundary.js';
 import { createReceipts } from '../../../dist/main/receipts.js';
 import { createSafetyNumbers } from '../../../dist/main/safety-numbers.js';
 import { safetyBoundary } from '../../../dist/main/safety-boundary.js';
@@ -155,10 +157,12 @@ function compose(h, state) {
   // before this ticket, so the composer suites' exact wire stays theirs.
   // MSGR-14.4-DESKTOP: the quote attribution composed as main.ts composes it (this account's aci, the store, the listed chats).
   const quotes = createQuoteAuthors({ own: () => h.ctx.aci, store: () => h.store(), members: () => h.chats.members() });
+  // MSGR-14.8-DESKTOP: pins composed as main.ts composes them (the listed chats, the message path's lane, the account sync's emit).
+  const pins = createPins({ members: () => h.chats.members(), lane: () => messages.pinLane(), emit: (event) => h.account.emit(event) });
   const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
-    ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...(state.typing ? typingBoundary(() => typing) : {}),
+    ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now), ...(state.typing ? typingBoundary(() => typing) : {}),
     ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
@@ -176,7 +180,7 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, receipts, typing, safety, previews, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes,
+    h, messages, receipts, typing, safety, previews, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins,
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
     typingTimers: () => typingTimers.filter((t) => !t.cancelled),
     /** Holds every sendNow round trip until release(): `entered` resolves when the first one reaches the relay edge. */

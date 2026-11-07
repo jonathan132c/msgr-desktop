@@ -40,6 +40,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/gif.js',
   // MSGR-14.16-DESKTOP: the link preview script and its (hidden until a draft holds an https link) composer chip.
   'src/renderer/preview.js',
+  // MSGR-14.8-DESKTOP: the pin script the entrypoint loads (it fills and unhides the pinned banner row the probe measures).
+  'src/renderer/pins.js',
   // MSGR-14.9-DESKTOP: the timer script, its (hidden until a direct chat opens) header button and menu, and Settings section.
   'src/renderer/timer.js']);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */

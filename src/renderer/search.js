@@ -423,6 +423,14 @@
     }
     void show(str(row.dataset.ref), '');
   });
+  // MSGR-14.8-DESKTOP: the pinned banner's button (pins.js names the shown pin in its data-message-ref) opens that message of the
+  // open chat by the same navigation as a search result, only on a TRUSTED click or Enter / Space (no held-key repeat).
+  const pinned = by('conversation-pinned-open');
+  const openPinned = () => { const chat = str(pinned.dataset.chatRef), ref = str(pinned.dataset.messageRef); if (chat !== '' && ref !== '' && chat === selectedRef()) void show(chat, ref); };
+  if (pinned) {
+    pinned.addEventListener('click', (event) => { if (event.isTrusted === true) openPinned(); });
+    pinned.addEventListener('keydown', (event) => { if (event.isTrusted === true && !event.repeat && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openPinned(); } });
+  }
   // MSGR-14.15-DESKTOP: a message link opens in the OS default browser ONLY on a user's own activation: a trusted click, or
   // Enter / Space (not a held-key repeat) on the focused link. Nothing else calls messages.openUrl (a receive, a load or a
   // re-derive never does). The request names the link by the shown chat's ref, its message's ref and its index; the main

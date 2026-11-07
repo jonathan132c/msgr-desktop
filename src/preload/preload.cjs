@@ -30,8 +30,10 @@
 // inline player frames by opaque ref (MSGR-14.12-DESKTOP); preview.generate, preview.cancel and preview.card are the composer's
 // explicit Generate preview / Remove for a chat's draft by opaque row ref and a stored card's plain text by opaque refs, never a
 // URL (MSGR-14.16-DESKTOP); messages.react reacts to (or un-reacts from) one live message by opaque row + message refs and the
-// emoji (MSGR-14.5-DESKTOP); chats.timer, chats.setTimer and settings.setDefaultTimer read and set a chat's disappearing-message
-// timer by opaque row ref and the default for new chats, preset seconds only (MSGR-14.9-DESKTOP).
+// emoji (MSGR-14.5-DESKTOP); messages.pin pins / unpins one live message by opaque row + message refs and messages.pins reads a
+// chat's pinned banner by its opaque row ref + index (MSGR-14.8-DESKTOP); chats.timer, chats.setTimer and
+// settings.setDefaultTimer read and set a chat's disappearing-message timer by opaque row ref and the default for new chats,
+// preset seconds only (MSGR-14.9-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -45,6 +47,6 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit',
   'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete', 'chats.pin', 'chats.delete',
   'preview.generate', 'preview.cancel', 'preview.card',
-  'messages.react', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer']);
+  'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
