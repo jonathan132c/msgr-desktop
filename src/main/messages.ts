@@ -16,7 +16,8 @@ import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRe
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
 import { quoteOf } from './quotes.js';
-import { applyPeerReaction, replayOwnReaction, sendReaction, type ReactResult } from './reactions.js';
+import { applyPeerReaction, replayOwnReaction, sendReaction, type ReactLane, type ReactResult } from './reactions.js';
+import { applyPeerPin, type PinLane } from './pins.js';
 import type { Receipts } from './receipts.js';
 import type { SafetyGate } from './safety-numbers.js';
 import { messageRef, type MessageSearch, type StoredPreview } from './search.js';
@@ -90,7 +91,7 @@ import { readApplied, syncNamespace, type Ready, type SyncPorts } from './sync.j
  *     editMessage), seals the content-schema `edit` document through the same 1:1 outbox path as a text (Note to Self: none),
  *     then emits the published sentSync edit; a received 1:1 edit applies only to the envelope sender's own message.
  *   - reactions (MSGR-14.5-DESKTOP; the rules and the send lane are reactions.ts's): react() = sendReaction() over this lane; a
- *     received 1:1 reaction is the envelope sender's, applied only to a live message of its own chat (applyPeerReaction).
+ *     received 1:1 reaction is the envelope sender's, applied only to a live message of its own chat (applyPeerReaction); MSGR-14.8-DESKTOP pins likewise (pins.ts over pinLane(), applyPeerPin).
  *   - link previews (MSGR-14.16-DESKTOP; the policy is link-preview.ts's): every send consumes the chat's staged card (`previews`
  *     take: only while its url is still the text's first https link; a group text never carries one) into the sealed text and
  *     the sentSync content; a received card is recorded (sanitized, search.ts `preview`) only when its url is one of the body's links.
@@ -163,6 +164,7 @@ export interface Messages {
   edit(rowRef: string, messageRef: string, text: string): Promise<EditResult>;
   /** MSGR-14.5-DESKTOP (reactions.ts sendReaction): reacts to (or `remove`s this account's reaction to) the live message `messageRef` of the listed chat `rowRef`; throws on any doubt. */
   react(rowRef: string, messageRef: string, emoji: string, remove: boolean): Promise<ReactResult>;
+  /** MSGR-14.8-DESKTOP: the 1:1 send lane pins.ts seals its content-schema pin documents through (this path's queue, stamps and block rule). */ pinLane(): PinLane;
   /** The chat's saved draft ('' when none); null when `rowRef` is not a chat listed now. */
   draft(rowRef: string): string | null;
   /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */
@@ -597,9 +599,9 @@ export function createMessages(ports: MessagePorts): Messages {
         } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
           if (await applyPeerEdit(ports.history(), verdict.conversation, aci, doc) === 'dropped') refusal = 'unsupported';
-        } else if (doc?.kind === 'reaction' && verdict.conversation !== null && verdict.group === null) {
-          // MSGR-14.5-DESKTOP: the ENVELOPE sender's reaction, only to a live message of its own chat (reactions.ts).
-          if (await applyPeerReaction(ports.history(), verdict.conversation, aci, r.ctx.aci, doc) === 'dropped') refusal = 'unsupported';
+        } else if ((doc?.kind === 'reaction' || doc?.kind === 'pin') && verdict.conversation !== null && verdict.group === null) {
+          // MSGR-14.5-DESKTOP / MSGR-14.8-DESKTOP: the ENVELOPE sender's reaction / pin, only to a live message of its own chat (reactions.ts, pins.ts).
+          if (await (doc.kind === 'reaction' ? applyPeerReaction(ports.history(), verdict.conversation, aci, r.ctx.aci, doc) : applyPeerPin(ports.history(), r.store, verdict.conversation, aci, r.ctx.aci, doc)) === 'dropped') refusal = 'unsupported';
         } else if (doc?.kind === 'receipt' && verdict.group === null) {
           const receipts = ports.receipts?.() ?? null;
           if (receipts) await receipts.applyPeer(aci, doc); else refusal = 'unavailable';
@@ -649,6 +651,8 @@ export function createMessages(ports: MessagePorts): Messages {
     }
     if (draftEmits.size > 0) void track(flushDrafts());
   };
+  const sendLane = (): ReactLane => ({ member, ready: () => (stopped ? null : ready()), history: () => ports.history(), blocked: blockedDirect, stamp, queue, // reactions.ts + pins.ts
+    emit: (event) => { void track(ports.emit(event).catch(() => 'refused')); }, unsupported: () => { counts.unsupported++; } });
 
   return Object.freeze({
     async send(rowRef: string, text: string, quoteRef = ''): Promise<SendResult> {
@@ -722,8 +726,8 @@ export function createMessages(ports: MessagePorts): Messages {
       void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
       return Object.freeze({ state });
     },
-    react: (rowRef: string, ref: string, emoji: string, remove: boolean) => sendReaction({ member, ready: () => (stopped ? null : ready()), history: () => ports.history(),
-      blocked: blockedDirect, stamp, queue, emit: (event) => { void track(ports.emit(event).catch(() => 'refused')); }, unsupported: () => { counts.unsupported++; } }, rowRef, ref, emoji, remove),
+    react: (rowRef: string, ref: string, emoji: string, remove: boolean) => sendReaction(sendLane(), rowRef, ref, emoji, remove),
+    pinLane: () => sendLane(),
     draft(rowRef: string): string | null {
       const m = member(rowRef);
       if (!m) return null;

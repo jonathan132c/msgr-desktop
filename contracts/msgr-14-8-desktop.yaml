@@ -1,0 +1,106 @@
+# Blackboard contract record for MSGR-14.8-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/message-pin-contract.test.mjs pins
+# the schema and the consumed pin document to src/main/messages-codec.ts and the retained MSGR-7.5-IOS producer bytes.
+key: MSGR-14.8-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). A chat crosses only as
+# the chat list's opaque 32-hex row ref and a message only as the transcript's opaque 32-hex message ref; both are
+# re-derived in the main process (the chats listed now; the live encrypted history).
+#   messages.pin {ref, messageRef, on, replace} -> {applied, state}: pin (on true) or unpin one live message. With three
+#     pinned, a pin is answered limit (nothing written or sent) unless replace, which first unpins the oldest-pinned message
+#     explicitly; an unknown or malformed ref, another chat's or a stale (deleted, disappeared) message refuse the whole call;
+#     state queued | waiting | held (applied true), limit, unsupported (a group, a blocked peer) or unavailable.
+#   messages.pins {ref, index} -> {count, revision, found, messageRef, text, timeLabel}: the pinned banner of one listed
+#     chat (at most three live pinned messages, newest-pinned first; read only).
+# No aci, number, hash, conversation id, message id or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - messages.pin
+    - messages.pins
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Desktop is a CONSUMER only: it exposes no new wire.
+exposes: []
+
+# This account's other devices get the pin inside the published MSGR-7.5-IOS sentSync (msgr-linked-account-state-v1, whose
+# closed schema already carries the nested pin), and the phone's pins arrive the same way.
+dependsOn:
+- name: msgr-linked-account-state-v1
+  requires:
+    fields:
+    - sentSync.kind
+    - sentSync.destinationAci
+    - sentSync.timestamp
+    - sentSync.content
+    - pin.timestamp
+    - pin.targetTimestamp
+    - pin.targetAuthorAci
+    - pin.unpin
+    wire:
+      sentSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+      sentSync.destinationAci:
+        name: destinationAci
+        nullable: false
+        optional: false
+      sentSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      sentSync.content:
+        name: content
+        nullable: false
+        optional: false
+      pin.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      pin.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      pin.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      pin.unpin:
+        name: unpin
+        nullable: false
+        optional: false
+
+# The peer document's facts (msgr-ios docs/content-schema.md `pin`; MSGR-5.7-IOS has no published store record, so they are
+# pinned by its vectors against src/main/messages-codec.ts pinWire, not by the gate).
+consumesWire:
+  owner: src/main/messages-codec.ts
+  spec:
+    fields:
+    - v
+    - pin.kind
+    - pin.timestamp
+    - pin.targetTimestamp
+    - pin.targetAuthorAci
+    - pin.unpin
+    vectorPaddedLength: 160
+
+# Transcribed, not proposed: the peer wire is msgr-ios docs/content-schema.md `pin` (MSGR-5.7-IOS; its vectors "Pin" and
+# "Unpin"), the same nested document the published MSGR-7.5-IOS sentSync carries to this account's other devices. No field
+# is added.
+consumes:
+  pin: 'v1 {v, kind, timestamp, targetTimestamp, targetAuthorAci, unpin}, written canonical and padded to 160 as a text is (unpin always written; the vector "Pin" is 149 bytes, padded 160); read strictly (a non-integer timestamp / targetTimestamp, a non-uuid targetAuthorAci or a non-boolean unpin refused as malformed; an absent unpin reads false); sealed 1:1 over the MSGR-14.1-DESKTOP peer sessions into ONE message- outbox entry to every device of the direct peer (409/410 corrected, retained offline)'
+  sentSync: 'msgr-linked-account-state-v1 sentSync {destinationAci, timestamp, content: the pin document} through account-sync.ts emit (applied locally first, retained offline); applied from the phone by the pin reducer as last-writer-wins per pin:<targetAuthorAci>:<targetTimestamp> (1 pinned / 0 unpinned)'
+  limit: 'at most three pinned messages per chat (msgr-ios docs/linked-account-state.md "pin / unpin (at most 3 per chat)"); this computer never releases one silently: a fourth pin is refused (limit) unless the user confirms replacing, which sends an explicit unpin of the oldest pin before the pin; a fourth pin from the peer or the phone shows only the newest three (a read-time display rule, no write)'
+  ordering: 'last-writer-wins per message: the newer pin timestamp, equal ones by the value''s UTF-8 bytes (1 after 0); a deleteSync drops the key and a deleted message never gains one again'
+  authorship: 'a peer pin is the ENVELOPE sender''s, after authorize-before-decrypt, only to a live message of its own direct chat authored by it or this account; a sentSync pin is this account''s'
+
+localState:
+  stored: 'no record of its own: the existing account-state pin:<msg> keys (profile/account-state msgr-account-state/1); the banner is derived at read time over the live sealed history, so a deleted or expired pinned message leaves it with no write'
+  noLog: 'nothing in pins.ts, pins-boundary.ts, messages.ts, search.js or pins.js logs'
+
+prerequisites:
+  groupPin: 'named gap: the content schema (Group messages) makes anything but a text in a group envelope Unsupported, so a group message is not pinned (unsupported) and a received group-envelope pin is counted unsupported'
+  artboard: 'the banner is the Desktop.dc.html pinned row (index.html conversation-pinned, workspace.css .pinned); named gap: no message-menu or replace-confirm artboard (the folder menu and folder delete confirm vocabularies are reused)'
+  phoneConvergence: 'the peer and sentSync wire is transcribed from msgr-ios and the retained MSGR-7.5-IOS producer bytes; a live phone applying this computer''s pin (and the reverse, including the phone''s receiver-side release of a fourth pin) is a deferred attended two-device observation, not established here'

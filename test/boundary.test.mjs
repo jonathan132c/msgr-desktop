@@ -27,6 +27,8 @@ import { createOnboarding } from '../dist/main/onboarding.js';
 import { onboardingBoundary } from '../dist/main/onboarding-boundary.js';
 import { staticLinkFlow } from '../dist/main/provisioning.js';
 import { reactionsBoundary } from '../dist/main/reactions-boundary.js';
+import { createPins } from '../dist/main/pins.js';
+import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
 import { createSafetyNumbers } from '../dist/main/safety-numbers.js';
@@ -85,6 +87,8 @@ const previewHandlers = linkPreviewBoundary(() => createLinkPreviews({ enabled: 
 // MSGR-14.5-DESKTOP: messages.react over the same unlinked message path (nothing listed, nothing written or sent).
 const reactionsHandlers = reactionsBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
   received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
+// MSGR-14.8-DESKTOP: messages.pin / messages.pins over no listed chat and no lane (every ref refused, nothing written or sent).
+const pinsHandlers = pinsBoundary(() => createPins({ members: () => [], lane: () => null, emit: refused }), () => 0);
 
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
@@ -109,7 +113,7 @@ test('the native boundary module exports only its capability handler table, hold
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers, previewHandlers, reactionsHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

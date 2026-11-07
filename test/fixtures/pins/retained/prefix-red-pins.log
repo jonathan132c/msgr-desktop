@@ -1,0 +1,106 @@
+# MSGR-14.8-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: eb31518c116d51725abbc2b5888f4bd5b84b07b2 (git archive), overlaid with ONLY these test files: test/pins.test.mjs, test/pins-capability.test.mjs, test/pins-ui.test.mjs, test/message-pin-contract.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/contracts/pin-receipts.json; built with the base sources.
+# Command: node --test test/pins.test.mjs test/pins-capability.test.mjs test/pins-ui.test.mjs test/message-pin-contract.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/pins/prefix-red.mjs.
+file://<base>/test/message-pin-contract.test.mjs:12
+import { decodePeerDocument, encodePin, pinOptional, pinWire } from '../dist/main/messages-codec.js';
+                             ^^^^^^^^^
+SyntaxError: The requested module '../dist/main/messages-codec.js' does not provide an export named 'encodePin'
+    at #asyncInstantiate (node:internal/modules/esm/module_job:463:21)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:561:5)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.13.0
+✖ test/message-pin-contract.test.mjs (172.45025ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/pins-boundary.js' imported from <base>/test/pins-capability.test.mjs
+Did you mean to import "../../dist/main/pins-boundary.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/pins-boundary.js'
+}
+
+Node.js v26.13.0
+✖ test/pins-capability.test.mjs (169.300875ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/pins.js' imported from <base>/test/fixtures/messages/harness.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/pins.js'
+}
+
+Node.js v26.13.0
+✖ test/pins-ui.test.mjs (219.935083ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/pins.js' imported from <base>/test/pins.test.mjs
+Did you mean to import "../../dist/main/pins.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/pins.js'
+}
+
+Node.js v26.13.0
+✖ test/pins.test.mjs (219.496625ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 229.580625
+
+✖ failing tests:
+
+test at test/message-pin-contract.test.mjs:1:1
+✖ test/message-pin-contract.test.mjs (172.45025ms)
+  'test failed'
+
+test at test/pins-capability.test.mjs:1:1
+✖ test/pins-capability.test.mjs (169.300875ms)
+  'test failed'
+
+test at test/pins-ui.test.mjs:1:1
+✖ test/pins-ui.test.mjs (219.935083ms)
+  'test failed'
+
+test at test/pins.test.mjs:1:1
+✖ test/pins.test.mjs (219.496625ms)
+  'test failed'

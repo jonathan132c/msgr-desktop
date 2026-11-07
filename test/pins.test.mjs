@@ -1,0 +1,294 @@
+// MSGR-14.8-DESKTOP AC1 + AC2 through the production path: messages.pin / messages.pins through the production dispatcher ->
+// pins-boundary.ts -> pins.ts -> account-sync.ts emit (the `pin` reducer over the real encrypted profile/account-state, then the
+// published sentSync pin to the real-libsignal phone) -> messages.ts pinLane() (the sealed content-schema `pin` document through
+// the real outbox / delivery session to Alice's real-libsignal devices); the banner view is derived at read time over the real
+// search.ts history (fixtures/messages/harness.mjs). The receive side is real libsignal frames from Alice through
+// authorize-before-decrypt and the phone's sentSync pins / deleteSync through the account-state reducers. Only the network edge
+// and the clock are controlled (f.h.clock.now is every module's injected `now`); every wait is on a production settled() signal.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chatRef } from '../dist/main/chats.js';
+import { messagesRecordId } from '../dist/main/messages.js';
+import { maxPins } from '../dist/main/pins.js';
+import { historyRecordId, manifestRecordId, messageRef as messageRefOf, searchNamespace } from '../dist/main/search.js';
+import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
+import { canonical, events } from './fixtures/account-sync/phone.mjs';
+import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
+import { alice, bob, cara, entrypoint, messagesFixture } from './fixtures/messages/harness.mjs';
+import { peerDevice, textDoc } from './fixtures/messages/peers.mjs';
+
+const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club';
+const pinDoc = (timestamp, targetTimestamp, targetAuthorAci, unpin = false) => ({ v: 1, kind: 'pin', timestamp, targetTimestamp, targetAuthorAci, unpin });
+const phonePin = (destinationAci, timestamp, targetAuthorAci, targetTimestamp, unpin = false) =>
+  ({ v: 1, kind: 'sentSync', destinationAci, timestamp, content: pinDoc(timestamp, targetTimestamp, targetAuthorAci, unpin) });
+const egress = (f) => [...f.h.requests.map((r) => `${r.path} ${r.body ?? ''}`), ...f.h.acks].join('\n');
+/** Every sealed history record (manifest + segments) and the account state, decrypted: byte-compared to prove "nothing written". */
+function stateOf(f) {
+  const store = f.h.store(), manifest = store.get(searchNamespace, manifestRecordId);
+  const segments = (manifest?.conversations ?? []).flatMap((c, n) => Array.from({ length: c.segments }, (_, s) => store.get(searchNamespace, historyRecordId(n, s))));
+  return JSON.stringify({ manifest, segments, account: store.get('profile', 'account-state') });
+}
+/** The message path's retained sends (nothing queued for a refused call). */
+const retained = (f) => JSON.stringify(f.h.store().get('profile', messagesRecordId)?.outbound ?? []);
+async function untimed(f) {
+  const store = f.h.store(), a = readApplied(store);
+  await store.put(syncNamespace, linkedStateRecordId, { ...a, conversations: a.conversations.map((c) => (c.kind === 'direct' && c.recipientAci === alice ? { ...c, timerSeconds: 0 } : c)) });
+  await f.settled('untimed');
+}
+/** Sends `text` to Alice at the controlled now (1 s later than the last); both her devices and the phone read what it produced. */
+async function sendToAlice(f, text) {
+  f.h.clock.now += 1000;
+  const ref = await f.ref(ALICE), T = f.h.clock.now, answer = await f.call('messages.send', { ref, text, quoteRef: '' });
+  await f.settled('sent');
+  for (const n of [1, 2]) await f.reads(f.device(alice, n));
+  await f.h.phoneReads();
+  return { ref, T, messageRef: answer.messageRef };
+}
+const pin = (f, ref, messageRef, on = true, replace = false) => f.call('messages.pin', { ref, messageRef, on, replace });
+/** The banner as the renderer reads it: every index of messages.pins. */
+async function banner(f, ref) {
+  const head = await f.call('messages.pins', { ref, index: 0 }), items = [];
+  for (let index = 0; index < head.count; index++) items.push(await f.call('messages.pins', { ref, index }));
+  return { count: head.count, revision: head.revision, texts: items.map((x) => x.text), refs: items.map((x) => x.messageRef) };
+}
+const aliceReads = async (f) => [(await f.reads(f.device(alice, 1))).map((d) => d.text), (await f.reads(f.device(alice, 2))).map((d) => d.text)];
+
+test('AC1 pin / unpin: each Alice device decrypts the published pin document once, the phone its sentSync pin, and the banner shows (then drops) the message', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { ref, T, messageRef } = await sendToAlice(f, 'quartz-lantern-pinned'), own = f.h.ctx.aci;
+    assert.deepEqual(await banner(f, ref), { count: 0, revision: '0', texts: [], refs: [] }, 'nothing pinned yet');
+    for (const unpin of [false, true]) {
+      f.h.clock.now += 1000;
+      const P = f.h.clock.now;
+      assert.deepEqual(await pin(f, ref, messageRef, !unpin), { schemaVersion: 1, applied: true, state: 'queued' });
+      await f.settled('pinned');
+      const doc = pinDoc(P, T, own, unpin);
+      assert.deepEqual(await aliceReads(f), [[canonical(doc)], [canonical(doc)]], 'each Alice device decrypts it once');
+      assert.deepEqual(await f.h.phoneReads(), [canonical({ v: 1, kind: 'sentSync', destinationAci: alice, timestamp: P, content: doc })], 'the phone gets ONE sentSync pin');
+      const b = await banner(f, ref);
+      assert.deepEqual([b.count, b.texts, b.refs], unpin ? [0, [], []] : [1, ['quartz-lantern-pinned'], [messageRef]]);
+    }
+    const quiet = { state: stateOf(f), requests: f.h.requests.length };
+    assert.deepEqual(await pin(f, ref, messageRef, false), { schemaVersion: 1, applied: true, state: 'queued' }, 'unpinning an unpinned message is a no-op');
+    await f.settled('no-op');
+    assert.deepEqual([stateOf(f), f.h.requests.length], [quiet.state, quiet.requests], 'a no-op writes and sends nothing');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 receive: Alice\'s pin (the ENVELOPE sender\'s) and the phone\'s sentSync pin update the banner; one naming a third party or an unknown message is dropped, nothing written', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { ref, T } = await sendToAlice(f, 'my words'), own = f.h.ctx.aci, a1 = f.device(alice, 1), P = f.h.clock.now - 60_000;
+    await f.deliver([await f.frame(a1, textDoc(P, 'alice words'))]);
+    f.h.clock.now += 1000;
+    await f.deliver([await f.frame(a1, pinDoc(f.h.clock.now, T, own))]);
+    assert.deepEqual((await banner(f, ref)).texts, ['my words'], 'Alice pinned my message');
+    await f.h.phoneSends([phonePin(alice, f.h.clock.now + 5, alice, P)]);
+    await f.settled('phone pin');
+    assert.deepEqual((await banner(f, ref)).texts, ['alice words', 'my words'], 'the phone pinned hers: newest-pinned first');
+    const before = stateOf(f), dropped = f.messages.refusals().unsupported;
+    await f.deliver([await f.frame(a1, pinDoc(f.h.clock.now + 9, P, bob)), await f.frame(a1, pinDoc(f.h.clock.now + 9, T + 999, own))]);
+    assert.equal(stateOf(f), before, 'nothing written for a third party\'s or an unknown message');
+    assert.equal(f.messages.refusals().unsupported, dropped + 2, 'both dropped (unsupported)');
+    const joined = JSON.stringify(f.responses);
+    for (const id of [alice, own, `${own}:${T}`, `${alice}:${P}`, 'conv-alice']) assert.ok(!joined.includes(id), `no identifier crosses: ${id}`);
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 converges: a duplicate frame, Alice\'s other device, an older unpin after a newer pin and an equal-time tie (pin wins, either order) leave ONE identical state, across a relaunch', async () => {
+  const f = await messagesFixture();
+  let g = f;
+  try {
+    await untimed(f);
+    const one = await sendToAlice(f, 'first'), two = await sendToAlice(f, 'second'), own = f.h.ctx.aci, a1 = f.device(alice, 1), a2 = f.device(alice, 2), R = f.h.clock.now + 10_000;
+    const newer = await f.frame(a1, pinDoc(R + 2, one.T, own));
+    await f.deliver([newer, newer]);
+    await f.deliver([await f.frame(a2, pinDoc(R + 2, one.T, own))]);
+    await f.deliver([await f.frame(a1, pinDoc(R + 1, one.T, own, true))]);              // older unpin after the newer pin
+    // Equal timestamps: '1' sorts after '0' by UTF-8 bytes (the account state's tie-break), whichever lands first.
+    await f.h.phoneSends([phonePin(alice, R + 5, own, two.T, true), phonePin(alice, R + 5, own, two.T, false)]);
+    await f.h.phoneSends([phonePin(alice, R + 5, own, two.T, true)]);
+    await f.settled('ties');
+    const settled = stateOf(f), view = await banner(f, one.ref);
+    assert.deepEqual(view.texts, ['second', 'first']);
+    await f.deliver([newer]);
+    assert.equal(stateOf(f), settled, 'a replay changes nothing');
+    g = await f.relaunch();
+    assert.deepEqual(await banner(g, one.ref), view, 'the same banner after a relaunch');
+    assert.deepEqual(JSON.parse(stateOf(g)).account, JSON.parse(settled).account, 'the account state is byte-identical');
+  } finally { await g.cleanup(); }
+});
+
+test('AC1 limit: with three pins a fourth is answered `limit` and writes / sends NOTHING (the third as positive control); replace unpins the oldest EXPLICITLY, then pins', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const own = f.h.ctx.aci, sent = [];
+    for (const text of ['one', 'two', 'three', 'four']) sent.push(await sendToAlice(f, text));
+    const ref = sent[0].ref;
+    for (const s of sent.slice(0, maxPins)) {
+      f.h.clock.now += 1000;
+      assert.equal((await pin(f, ref, s.messageRef)).state, 'queued', 'the first three are taken');
+      await f.settled('pinned'); await aliceReads(f); await f.h.phoneReads();
+    }
+    assert.deepEqual((await banner(f, ref)).texts, ['three', 'two', 'one']);
+    f.h.clock.now += 1000;
+    const before = { state: stateOf(f), requests: f.h.requests.length, retained: retained(f) };
+    assert.deepEqual(await pin(f, ref, sent[3].messageRef), { schemaVersion: 1, applied: false, state: 'limit' });
+    await f.settled('limit');
+    assert.deepEqual([stateOf(f), f.h.requests.length, retained(f)], [before.state, before.requests, before.retained], 'nothing written or retained, nothing at the network edge');
+    assert.deepEqual((await banner(f, ref)).texts, ['three', 'two', 'one'], 'no pin silently lost');
+    const R = f.h.clock.now;
+    assert.deepEqual(await pin(f, ref, sent[3].messageRef, true, true), { schemaVersion: 1, applied: true, state: 'queued' });
+    await f.settled('replaced');
+    const docs = [canonical(pinDoc(R, sent[0].T, own, true)), canonical(pinDoc(R + 1, sent[3].T, own))];
+    assert.deepEqual(await aliceReads(f), [docs, docs], 'an explicit unpin of the oldest, then the pin, each decrypted once');
+    assert.deepEqual((await f.h.phoneReads()).map((d) => JSON.parse(d).content), docs.map((d) => JSON.parse(d)), 'the phone gets both, in order');
+    assert.deepEqual((await banner(f, ref)).texts, ['four', 'three', 'two'], 'three pins, the right ones');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 offline: a pin made offline shows at once and leaves ONCE on reconnect', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { ref, T, messageRef } = await sendToAlice(f, 'offline pin'), own = f.h.ctx.aci;
+    f.h.clock.now += 1000;
+    const P = f.h.clock.now, ok = () => f.puts(alice).filter((p) => p.status === 200).length, sentBefore = ok();
+    f.h.network.down = true; f.h.disconnect();
+    const answer = await pin(f, ref, messageRef);
+    assert.deepEqual([answer.applied, ['queued', 'waiting'].includes(answer.state)], [true, true], answer.state);
+    await f.settled('offline pin');
+    assert.equal(ok(), sentBefore, 'nothing reached the relay');
+    assert.deepEqual((await banner(f, ref)).texts, ['offline pin'], 'shown at once');
+    f.h.network.down = false; await f.h.reconnect(); await f.settled('reconnected');
+    await f.h.reconnect(); await f.settled('reconnected again');
+    assert.equal(ok(), sentBefore + 1, 'one pin batch accepted');
+    assert.deepEqual((await f.reads(f.device(alice, 1))).map((d) => d.text), [canonical(pinDoc(P, T, own))], 'Alice decrypts it once');
+    assert.equal((await f.h.phoneReads()).filter((d) => d.includes('"kind":"pin"')).length, 1, 'the phone gets one sentSync pin');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.8 R1 DELETED pinned message: a deleteSync drops it from the banner with no answer carrying its text (decrypted history + data-dir scans); a pin of it is refused whole and a late one never re-adds it', async () => {
+  const f = await messagesFixture();
+  const control = await mkdtemp(join(tmpdir(), 'msgr-pin-scan-'));
+  try {
+    await untimed(f);
+    const body = 'quartz-lantern-deleted-pin', kept = await sendToAlice(f, 'kept pin'), gone = await sendToAlice(f, body), own = f.h.ctx.aci, a1 = f.device(alice, 1), ref = kept.ref;
+    for (const s of [kept, gone]) { f.h.clock.now += 1000; await pin(f, ref, s.messageRef); await f.settled('pinned'); }
+    await aliceReads(f); await f.h.phoneReads();
+    const before = await banner(f, ref);
+    assert.deepEqual(before.texts, [body, 'kept pin'], 'positive control: both pinned');
+    await writeFile(join(control, 'plain.bin'), Buffer.from(body));
+    assert.equal((await scanForSecrets(control, [body])).length, 1, 'canary: the scanner finds the planted body');
+    f.responses.length = 0;
+    await f.h.phoneSends([events.deleteSync(f.h.clock.now, own, gone.T)]);
+    await f.settled('deleted');
+    const after = await banner(f, ref);
+    assert.deepEqual([after.count, after.texts], [1, ['kept pin']], 'the deleted pin is gone from the banner');
+    assert.notEqual(after.revision, before.revision, 'the revision moved (the renderer repaints)');
+    assert.equal(JSON.stringify(f.responses).includes(body), false, 'no answer carries the deleted text');
+    assert.equal(stateOf(f).includes(body), false, 'nor does the decrypted history or account state');
+    assert.deepEqual(await scanForSecrets(f.h.linked.s.dir, [body]), [], 'nothing in the clear at rest');
+    assert.equal(f.h.store().get('profile', 'account-state').versions[`pin:${own}:${gone.T}`], undefined, 'the delete dropped the pin key');
+    const quiet = { state: stateOf(f), peer: f.puts(alice).length };
+    await assert.rejects(pin(f, ref, gone.messageRef), /capability refused/, 'refused whole');
+    await f.deliver([await f.frame(a1, pinDoc(f.h.clock.now + 5, gone.T, own))]);
+    await f.h.phoneSends([phonePin(alice, f.h.clock.now + 6, own, gone.T)]);
+    await f.settled('late pins');
+    assert.deepEqual([stateOf(f), f.puts(alice).length], [quiet.state, quiet.peer], 'nothing written, nothing sealed: a deleted message never re-gains a pin');
+  } finally { await rm(control, { recursive: true, force: true }); await f.cleanup(); }
+});
+
+test('MSGR-14.8 R2 EXPIRED pinned message (disappearing timer, not a delete): listed at expiresAt - 1 ms, gone at expiresAt with NO write (not even a prune) and no text in the answer', async () => {
+  const f = await messagesFixture();
+  try {
+    // Alice's synced chat keeps its 1 h timer: the message expires an hour after it was sent.
+    const body = 'quartz-lantern-expiring-pin', { ref, T, messageRef } = await sendToAlice(f, body);
+    f.h.clock.now += 1000;
+    await pin(f, ref, messageRef); await f.settled('pinned');
+    f.h.clock.now = T + 3_600_000 - 1;
+    assert.deepEqual((await banner(f, ref)).texts, [body], 'positive control: still listed one millisecond before');
+    f.h.clock.now = T + 3_600_000;
+    const puts = f.h.puts.length, state = stateOf(f);
+    f.responses.length = 0;
+    const b = await banner(f, ref);
+    assert.deepEqual([b.count, b.texts], [0, []], 'gone at expiresAt');
+    assert.equal(JSON.stringify(f.responses).includes(body), false, 'no text in any answer');
+    assert.deepEqual([f.h.puts.length, stateOf(f)], [puts, state], 'read-time exclusion: no store write at all');
+    await assert.rejects(pin(f, ref, messageRef, false), /capability refused/, 'an expired message is not a target');
+  } finally { await f.cleanup(); }
+});
+
+test('AC1 persists encrypted: no pin document or target id in the clear at rest or on the wire (the scanner first proven on planted plaintext)', async () => {
+  const f = await messagesFixture();
+  const control = await mkdtemp(join(tmpdir(), 'msgr-pin-egress-'));
+  try {
+    await untimed(f);
+    const { ref, T, messageRef } = await sendToAlice(f, 'scan around my pin'), own = f.h.ctx.aci;
+    f.h.clock.now += 1000;
+    assert.equal((await pin(f, ref, messageRef)).applied, true);
+    await f.settled('pinned');
+    const needles = [`${own}:${T}`, '"kind":"pin"', `pin:${own}`];
+    await writeFile(join(control, 'plain.bin'), Buffer.from(needles.join(' ')));
+    assert.equal((await scanForSecrets(control, needles)).length, needles.length, 'canary: the scanner finds each planted needle');
+    assert.deepEqual(await scanForSecrets(f.h.linked.s.dir, needles), [], 'nothing in the clear at rest');
+    const wire = egress(f);
+    for (const needle of needles) assert.equal(wire.includes(needle), false, needle);
+  } finally { await rm(control, { recursive: true, force: true }); await f.cleanup(); }
+});
+
+test('AC1 privacy + forged IPC: a pending request is never a listed row; malformed refs, another chat\'s message, mistyped flags, an extended payload or a foreign sender are refused WHOLE; nothing written or sent', async () => {
+  const f = await messagesFixture();
+  try {
+    const store = f.h.store(), a = readApplied(store);
+    await store.put(syncNamespace, linkedStateRecordId, { ...a, conversations: a.conversations.map((c) => (c.id === 'conv-cara' ? { ...c, blocked: false, requestState: 'pending' } : c)) });
+    const c1 = peerDevice({ aci: cara }), C = f.h.clock.now - 60_000;
+    f.accounts.set(cara, [c1]);
+    await f.pairWith(c1);
+    await f.deliver([await f.frame(c1, textDoc(C, 'hello from a request'))]);
+    await untimed(f);
+    const { ref, messageRef } = await sendToAlice(f, 'mine'), self = await f.ref(SELF);
+    const before = { state: stateOf(f), requests: f.h.requests.length };
+    const refused = [[{ ref: chatRef('conv-cara'), messageRef: messageRefOf('conv-cara', `${cara}:${C}`), on: true, replace: false }],
+      [{ ref: self, messageRef, on: true, replace: false }], [{ ref, messageRef: 'f'.repeat(32), on: true, replace: false }],
+      [{ ref: 'f'.repeat(32), messageRef, on: true, replace: false }], [{ ref, messageRef: 'nope', on: true, replace: false }],
+      [{ ref, messageRef, on: 'yes', replace: false }], [{ ref, messageRef, on: true }], [{ ref, messageRef, on: true, replace: false, author: alice }],
+      [{ ref, messageRef, on: true, replace: false }, 'https://evil.example/']];
+    for (const [payload, sender = entrypoint] of refused) await assert.rejects(f.call('messages.pin', payload, sender), /capability refused/, JSON.stringify(payload));
+    for (const payload of [{ ref: 'f'.repeat(32), index: 0 }, { ref, index: -1 }, { ref, index: 0.5 }, { ref }, { ref: chatRef('conv-cara'), index: 0 }]) {
+      await assert.rejects(f.call('messages.pins', payload), /capability refused/, JSON.stringify(payload));
+    }
+    await f.settled('refused');
+    assert.deepEqual([stateOf(f), f.h.requests.length], [before.state, before.requests]);
+    assert.deepEqual(f.puts(cara), [], 'nothing ever reached the requester');
+  } finally { await f.cleanup(); }
+});
+
+test('Note to Self pins locally and to this account\'s other devices only; a group message is unsupported (named gap), nothing written', async () => {
+  const f = await messagesFixture();
+  try {
+    const self = await f.ref(SELF), note = await f.call('messages.send', { ref: self, text: 'note to pin', quoteRef: '' });
+    await f.settled('noted'); await f.h.phoneReads();
+    f.h.clock.now += 1000;
+    const peerPuts = () => f.h.requests.filter((r) => r.method === 'PUT' && r.path.startsWith('/v1/messages/') && !r.path.endsWith(f.h.ctx.aci)).length, peers = peerPuts();
+    assert.deepEqual(await pin(f, self, note.messageRef), { schemaVersion: 1, applied: true, state: 'queued' });
+    await f.settled('noted pin');
+    assert.equal(peerPuts(), peers, 'no peer is addressed');
+    const synced = (await f.h.phoneReads()).map((d) => JSON.parse(d));
+    assert.deepEqual(synced.map((d) => [d.destinationAci, d.content.kind, d.content.unpin, d.content.targetAuthorAci]), [[f.h.ctx.aci, 'pin', false, f.h.ctx.aci]]);
+    assert.deepEqual((await banner(f, self)).texts, ['note to pin']);
+    const group = await f.ref(GROUP), sent = await f.call('messages.send', { ref: group, text: 'to the group', quoteRef: '' });
+    await f.settled('group sent');
+    const before = { state: stateOf(f), requests: f.h.requests.length };
+    assert.deepEqual(await pin(f, group, sent.messageRef), { schemaVersion: 1, applied: false, state: 'unsupported' });
+    await f.settled('group refused');
+    assert.deepEqual([stateOf(f), f.h.requests.length], [before.state, before.requests]);
+  } finally { await f.cleanup(); }
+});

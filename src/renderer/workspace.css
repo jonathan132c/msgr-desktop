@@ -261,6 +261,15 @@ body[data-view="workspace"] #sync-list { display: none; }
 .pinned .icon { color: var(--color-accent); }
 .pinned-text { flex: 1; min-width: 0; }
 .pinned-count { font-size: var(--ws-meta-size); color: var(--color-muted); }
+.pinned[hidden] { display: none; }
+/* MSGR-14.8-DESKTOP: the banner's text + count are one button filling the 44 px surface row (pins.js / search.js open the pin). */
+.pinned-open { display: flex; flex: 1; align-items: center; gap: var(--ws-gap); min-width: 0; min-height: var(--size-control); padding: 0; border: 0;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pinned-open .pinned-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pinned-open:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+/* The pin answers for screen readers (#pin-live, pins.js): always in the tree, never hidden, clipped to nothing as .typing-live. */
+.pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Bottom-anchored by the first row's auto margin, not justify-content: flex-end, so a long transcript still scrolls to its top. */
 .transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
   gap: var(--space-3); padding: var(--space-6); }

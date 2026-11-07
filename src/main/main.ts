@@ -56,6 +56,8 @@ import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDe
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { createQuoteAuthors } from './quotes.js';
 import { reactionsBoundary } from './reactions-boundary.js';
+import { createPins } from './pins.js';
+import { pinsBoundary } from './pins-boundary.js';
 import { createMessageSearch, pruneIntervalMs } from './search.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
@@ -310,6 +312,9 @@ const onboarding = createOnboarding({ store: () => openStore, linked: () => link
 const linkPreviews = createLinkPreviews({ enabled: () => linkPreviewsOn(openStore),
   direct: (ref) => { const m = chats.members().find((x) => x.row.ref === ref); return m ? m.row.kind === 'direct' : null; },
   fetchPage: previewFetcher(), parse: (page) => media.preview(page) });
+// Pinned messages (MSGR-14.8-DESKTOP): the converged account-state pin keys over the live history (read time); a pin is applied
+// locally and synced to this account's devices (emit), then sealed 1:1 to the peer over the message path's lane. At most three.
+const pins = createPins({ members: () => chats.members(), lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event) });
 const quoteAuthors = createQuoteAuthors({ own: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; },
   store: () => openStore, members: () => chats.members() });
 function composeUnlink(): UnlinkService {
@@ -407,7 +412,9 @@ void app.whenReady().then(async () => {
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()),
     ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats),
     // MSGR-14.5-DESKTOP: reactions by opaque refs, re-derived in the main process, applied locally, sealed 1:1 + the sentSync.
-    ...reactionsBoundary(() => messages) }));
+    ...reactionsBoundary(() => messages),
+    // MSGR-14.8-DESKTOP: pin / unpin by opaque refs (three at most, a fourth only by explicit replacement) and the pinned banner.
+    ...pinsBoundary(() => pins, Date.now) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

@@ -225,7 +225,8 @@ test('index.html: the row, the picker and the live region are in the markup, rea
   assert.match(html, /<div id="reaction-bar" class="folder-menu reaction-bar" role="toolbar" aria-label="React" hidden><button id="reaction-more" class="reaction-more" type="button" aria-label="More reactions" aria-haspopup="dialog" aria-controls="reaction-picker" tabindex="-1">/);
   assert.match(html, /<div id="reaction-picker" class="picker reaction-picker" role="dialog" aria-modal="true" aria-labelledby="reaction-picker-title" hidden>/);
   assert.match(html, /<p id="reaction-live" class="reaction-live" role="status" aria-live="polite" aria-atomic="true"><\/p>/);
-  assert.match(html, /<script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><\/head>/);
+  // MSGR-14.8-DESKTOP: pins.js follows it (its menu items extend quote.js's / compose.js's menus, not the reaction row).
+  assert.match(html, /<script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script>(<script src="\.\/pins\.js" defer><\/script>)?<\/head>/);
   assert.match(html, /Named gap: the design of record has no reaction artboard/);
   const block = css.slice(css.indexOf('/* MSGR-14.5-DESKTOP reactions'), css.indexOf('/* Below 900 px'));
   assert.ok(block.length > 0);

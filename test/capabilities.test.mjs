@@ -51,7 +51,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-14.16-DESKTOP: the composer's Generate preview / Remove and a stored card's text, newest last.
       'preview.generate', 'preview.cancel', 'preview.card',
       // MSGR-14.5-DESKTOP: a reaction to one live message by opaque refs, newest last.
-      'messages.react']);
+      'messages.react',
+      // MSGR-14.8-DESKTOP: pin / unpin one live message by opaque refs and a chat's pinned banner, newest last.
+      'messages.pin', 'messages.pins']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

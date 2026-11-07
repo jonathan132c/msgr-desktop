@@ -15,7 +15,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const padded = (text) => pad(Buffer.from(text, 'utf8'));
 
 test('the registry gains exactly messages.edit, last: opaque row + message refs and the text in; a flag and a state out; no id, aci or key field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-11, -10), ['messages.edit']);
+  assert.deepEqual(Object.keys(capabilities).slice(-13, -12), ['messages.edit']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins
   assert.deepEqual(capabilities['messages.edit'], { request: { ref: 'string', messageRef: 'string', text: 'string' },
     response: { schemaVersion: 'number', edited: 'boolean', state: 'string' } });
   for (const field of [...Object.keys(capabilities['messages.edit'].request), ...Object.keys(capabilities['messages.edit'].response)]) {
@@ -24,7 +24,7 @@ test('the registry gains exactly messages.edit, last: opaque row + message refs 
   assert.equal(capabilities['messages.list'].response.editable, 'boolean');
   assert.equal(capabilities['messages.list'].response.edited, 'boolean');
   // MSGR-12.13-DESKTOP's four onboarding channels follow it.
-  assert.match(await read('src/preload/preload.cjs'), /'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react'(, 'messages\.pin', 'messages\.pins')?\]\);/);
 });
 
 test('compose.js is the only renderer script that invokes messages.edit, and it reaches no storage, network or log', async () => {
