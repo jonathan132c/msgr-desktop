@@ -17,6 +17,7 @@ import { historyRecordId, manifestRecordId, messageRef as messageRefOf, searchNa
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
+import { attachmentsFixture } from './fixtures/attachments/harness.mjs';
 import { alice, bob, cara, entrypoint, messagesFixture } from './fixtures/messages/harness.mjs';
 import { peerDevice, textDoc } from './fixtures/messages/peers.mjs';
 
@@ -244,6 +245,37 @@ test('MSGR-14.8 R2 EXPIRED pinned message (disappearing timer, not a delete): li
     assert.deepEqual([f.h.puts.length, stateOf(f)], [puts, state], 'read-time exclusion: no store write at all');
     await assert.rejects(pin(f, ref, messageRef, false), /capability refused/, 'an expired message is not a target');
   } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.8 R3 VIEW-ONCE message: a forged messages.pin naming it is refused WHOLE (no pin: key, nothing sealed, retained or sent); an ordinary message of the same chat as positive control', async () => {
+  const a = await attachmentsFixture();
+  try {
+    // The view-once receive of quotes.test.mjs: Alice's view-once photo (captioned) through the production attachment path.
+    const f = a.f, a1 = f.device(alice, 1), T = a.h.clock.now - 60_000, caption = 'canary-view-once-pin';
+    await f.pairWith(a1);
+    const once = a.peerUpload(Buffer.from('view once photo bytes'), { timestamp: T, fileName: 'photo.jpg', contentType: 'image/jpeg' });
+    once.attachments[0].viewOnce = true; once.body = caption;
+    await f.deliver([await f.frame(a1, once)]);
+    await f.deliver([await f.frame(a1, textDoc(T + 1, 'plain words'))]);
+    await a.settled('received');
+    const rows = await a.transcript(ALICE), by = (text) => rows.find((r) => r.text === text), ref = await f.ref(ALICE);
+    assert.deepEqual([by(caption).kind, by(caption).quotable, by('plain words').quotable], ['attachment', false, true]);
+    await f.h.phoneReads();
+    const before = { state: stateOf(f), retained: retained(f), peer: f.puts(alice).length, requests: f.h.requests.length };
+    await assert.rejects(pin(f, ref, by(caption).messageRef), /capability refused/, 'a view-once message is not a pin target');
+    await f.settled('refused');
+    assert.equal(f.h.store().get('profile', 'account-state')?.versions?.[`pin:${alice}:${T}`], undefined, 'no pin: key written');
+    assert.deepEqual([stateOf(f), retained(f), f.puts(alice).length, f.h.requests.length], [before.state, before.retained, before.peer, before.requests],
+      'nothing written, retained or sealed; nothing at the network edge');
+    assert.deepEqual(await f.h.phoneReads(), [], 'no sentSync pin to this account\'s devices');
+    // Positive control: the ordinary message of the same chat pins (both directions sealed, the banner lists it).
+    f.h.clock.now += 1000;
+    assert.deepEqual(await pin(f, ref, by('plain words').messageRef), { schemaVersion: 1, applied: true, state: 'queued' });
+    await f.settled('pinned');
+    assert.equal(f.h.store().get('profile', 'account-state').versions[`pin:${alice}:${T + 1}`]?.[1], '1');
+    assert.equal(f.puts(alice).length, before.peer + 1, 'the control pin is sealed to Alice');
+    assert.deepEqual((await banner(f, ref)).texts, ['plain words']);
+  } finally { await a.cleanup(); }
 });
 
 test('AC1 persists encrypted: no pin document or target id in the clear at rest or on the wire (the scanner first proven on planted plaintext)', async () => {

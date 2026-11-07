@@ -5,7 +5,7 @@ import { applyAccountEvent, readAccountState, type Version } from './account-syn
 import { chatRef, type ChatMember } from './chats.js';
 import { encodePin, type PeerPin } from './messages-codec.js';
 import type { SendState } from './messages.js';
-import { findReactionTarget, idParts, type ReactLane } from './reactions.js';
+import { idParts, type ReactLane } from './reactions.js';
 import { messageRef, type MessageSearch, type TranscriptMessage } from './search.js';
 import type { SyncStore } from './sync.js';
 
@@ -30,7 +30,7 @@ import type { SyncStore } from './sync.js';
  *     three without relying on any receiver-side release. A peer's or the phone's fourth pin still shows only the newest
  *     three (the derived view's cap: a display rule, no write).
  *   - SENDING (messages.pin): the chat is re-derived from the rows listed NOW (a pending request is never one) and the
- *     target from the LIVE encrypted history by opaque refs; any doubt refuses the whole call. A group is `unsupported` (the
+ *     target from the LIVE encrypted history by opaque refs through quotable() (never a view-once message, as VIEW); any doubt refuses the whole call. A group is `unsupported` (the
  *     named gap: content-schema.md lets a group envelope carry only text), and so is a blocked peer, both before anything is
  *     written. Each change is applied locally first through account-sync.ts emit (the reducer, then ONE sealed own-device
  *     sentSync pin), then, for a direct chat, the content-schema pin is sealed 1:1 through the message outbox (messages.ts
@@ -53,7 +53,6 @@ export type PinResult = Readonly<{ state: PinState }>;
 export type PinnedMessage = Readonly<{ message: TranscriptMessage; pinnedAt: number; key: string }>;
 export type PinView = Readonly<{ items: readonly TranscriptMessage[]; revision: string }>;
 type Lookups = Pick<MessageSearch, 'quotable'>;
-type Transcripts = Pick<MessageSearch, 'transcript'>;
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const pinKey = (id: string) => `pin:${id}`;
 
@@ -152,12 +151,14 @@ export function createPins(ports: PinsPorts): Pins {
     async pin(rowRef: string, ref: string, pin: boolean, replace: boolean): Promise<PinResult> {
       const m = member(rowRef);
       if (!m || !isRef(ref) || typeof pin !== 'boolean' || typeof replace !== 'boolean') throw refused();
-      const lane = ports.lane(), r = lane?.ready() ?? null, history = (lane?.history() ?? null) as Partial<Lookups & Transcripts> | null;
-      if (!lane || !r || !history?.transcript || !history.quotable) return done('unavailable');
+      const lane = ports.lane(), r = lane?.ready() ?? null, history = (lane?.history() ?? null) as Partial<Lookups> | null;
+      if (!lane || !r || !history?.quotable) return done('unavailable');
       // Named gap: a group envelope carries only text (content-schema.md); never a blocked peer. Both before anything is written.
       if (m.row.kind === 'group' || (m.row.kind === 'direct' && (!m.aci || lane.blocked(r, m.aci)))) { lane.unsupported(); return done('unsupported'); }
-      const target = findReactionTarget(history as Transcripts, m.row.ref, ref);
-      if (!target) throw refused();
+      // The target through the read side's own lookup (search.ts quotable()): a deleted, expired or VIEW-ONCE message is no
+      // target, so nothing is ever pinned that view() could not list (and the renderer could not unpin).
+      const target = history.quotable(m.row.ref, ref);
+      if (!target || target.messageRef !== ref || !idParts(target.id)) throw refused();
       let versions: Readonly<Record<string, Version>>;
       try { versions = readAccountState(r.store).versions; } catch { return done('unavailable'); }
       const own = r.ctx.aci, stored = versions[pinKey(target.id)], pinned = stored?.[1] === '1';
