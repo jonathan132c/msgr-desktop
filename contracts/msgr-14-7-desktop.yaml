@@ -1,0 +1,37 @@
+# Blackboard contract record for MSGR-14.7-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/message-delete-capability.test.mjs pins
+# the schema and the consumed deleteSync document to src/main/account-sync-codec.ts.
+key: MSGR-14.7-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated). A chat crosses only as
+# the chat list's opaque 32-hex row ref and a message only as the transcript's opaque 32-hex message ref; both are
+# re-derived in the main process (the chats listed now; the encrypted history).
+#   messages.delete {ref, messageRef} -> {deleted, state}: Delete for me of ANY live message of that chat (own or a peer's,
+#     text or attachment). An unknown or malformed ref, a message of another chat, or one already deleted or disappeared
+#     refuses the whole call; state deleted (deleted true), unavailable (unlinked, store closed, account state unreadable:
+#     nothing removed) or unsupported (a message whose id no deleteSync can name).
+# No aci, number, hash, conversation id, message id, timestamp or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - messages.delete
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Transcribed, not proposed: the own-device wire is the PUBLISHED msgr-linked-account-state-v1 deleteSync (MSGR-7.5-IOS,
+# already consumed by MSGR-12.11-DESKTOP, contracts/msgr-12-11-desktop.yaml). No kind, field or inventory change.
+consumes:
+  deleteSync: 'msgr-linked-account-state-v1 deleteSync {v, kind, timestamp, targetAuthorAci, targetTimestamp} through account-sync.ts emit: applied locally first by the deleteSync reducer (delete once: delete:<author>:<ts> recorded, the reaction / edit / pin / receipt state dropped), retained offline, then ONE sealed own-aci outbox entry to every other own device'
+  peer: 'nothing: no content-schema document, request or outbox entry is addressed to the peer or a group; the other people keep their copy'
+
+localState:
+  stored: 'the msgr-message-history/1 slot is tombstoned and its msgr-search-index/1 postings dropped (search.ts deleteMessage; a tombstoned id is never stored again); the inbox/attachment/<messageRef> and inbox/attachment-thumb/<messageRef> records set to null; an unread incoming message''s count taken off session/chat-activity'
+  resurrection: 'messages.ts record(), the account-state text reducer and history-import.ts skip any <author>:<ts> with a delete: key, so a redelivered, replayed, re-imported or late-arriving copy (a deleteSync that came first) is never stored'
+  quotes: 'a quote of the deleted message resolves unavailable at read time (quotes are references only; no quoted text is cached)'
+  noLog: 'nothing in message-delete.ts, message-delete-boundary.ts, account-sync-reducers.ts, delete.js or search.js logs'
+
+prerequisites:
+  notification: 'named gap: desktop has no OS notification code (tray / notifications not built), so there is no notification to dismiss; the unread count is the only notification-like state, and it is cleared'
+  attachmentCiphertext: 'named gap: the stored attachment ciphertext stays until the one wipe (unopenable: its pointer, the only key, is gone)'
+  artboard: 'named gap: no message-menu or delete-confirm artboard; the dialog reuses the folder confirm, the row action the Reply action''s icon button'
+  phoneConvergence: 'a live phone applying this computer''s deleteSync, and this computer applying a live phone''s (MSGR-5.7-IOS), is a deferred cross-device observation, not established here'

@@ -1,0 +1,147 @@
+# MSGR-14.7-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 93a8e35b6547e5f9b161068063c5118b8b54d2e1 (git archive), overlaid with ONLY these test files: test/message-delete-sync.test.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-14.7 test/message-delete-sync.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/message-delete/prefix-red.mjs.
+✔ MSGR-14.7 R1 (pin) a peer message the phone deleted stays deleted when its envelope is redelivered under a NEW guid (688.809666ms)
+✖ MSGR-14.7 R2 a deleteSync that arrives BEFORE its message (deleted on the phone first) keeps the later-arriving envelope out (602.157875ms)
+✖ MSGR-14.7 R3 a deleteSync of this account's message in Note to Self or a group (no synced direct chat to place it in) removes it (463.444042ms)
+✖ MSGR-14.7 R4 a deleteSync of an attachment message nulls its attachment pointer record with the row (318.011041ms)
+✖ MSGR-14.7 R5 a history import never brings back a message this account deleted (121.192833ms)
+✖ MSGR-14.7 R6 a deleteSync of an unread incoming message takes its unread count off the chat (575.032291ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 1
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2922.812
+
+✖ failing tests:
+
+test at test/message-delete-sync.test.mjs:36:1
+✖ MSGR-14.7 R2 a deleteSync that arrives BEFORE its message (deleted on the phone first) keeps the later-arriving envelope out (602.157875ms)
+  AssertionError [ERR_ASSERTION]: only the message that was not deleted is stored
+  + actual - expected
+  
+    [
+  +   'quartz-r2-late',
+      'quartz-r2-other'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-delete-sync.test.mjs:44:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'quartz-r2-late', 'quartz-r2-other' ],
+    expected: [ 'quartz-r2-other' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-delete-sync.test.mjs:49:1
+✖ MSGR-14.7 R3 a deleteSync of this account's message in Note to Self or a group (no synced direct chat to place it in) removes it (463.444042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   [
+  +     'quartz-r3-note'
+  +   ],
+  +   [
+  +     'quartz-r3-group'
+  +   ]
+  -   [],
+  -   []
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-delete-sync.test.mjs:58:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'quartz-r3-note' ], [ 'quartz-r3-group' ] ],
+    expected: [ [], [] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-delete-sync.test.mjs:63:1
+✖ MSGR-14.7 R4 a deleteSync of an attachment message nulls its attachment pointer record with the row (318.011041ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   {
+  +     attachmentState: 'sent',
+  +     editable: false,
+  +     edited: false,
+  +     fileLabel: 'r4.pdf',
+  +     found: true,
+  +     kind: 'attachment',
+  +     messageRef: 'a697dc2374bac7a66682115e264cba06',
+  +     outgoing: true,
+  +     quotable: true,
+  +     quoteRef: '',
+  +     quoteSender: '',
+  +     quoteState: '',
+  +     quoteText: '',
+  +     schemaVersion: 1,
+  +     sender: 'You',
+  +     sizeLabel: '21 bytes',
+  +     state: 'sent',
+  +     text: 'quartz r4 caption',
+  +     timeLabel: '01:15'
+  +   }
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/message-delete-sync.test.mjs:76:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { schemaVersion: 1, found: true, messageRef: 'a697dc2374bac7a66682115e264cba06', text: 'quartz r4 caption', timeLabel: '01:15', outgoing: true, state: 'sent', kind: 'attachment', fileLabel: 'r4.pdf', sizeLabel: '21 bytes', attachmentState: 'sent', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '', sender: 'You', quotable: true } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-delete-sync.test.mjs:81:1
+✖ MSGR-14.7 R5 a history import never brings back a message this account deleted (121.192833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'garnet-r5-deleted',
+      'garnet-r5-kept'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-delete-sync.test.mjs:91:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'garnet-r5-deleted', 'garnet-r5-kept' ],
+    expected: [ 'garnet-r5-kept' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-delete-sync.test.mjs:95:1
+✖ MSGR-14.7 R6 a deleteSync of an unread incoming message takes its unread count off the chat (575.032291ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/message-delete-sync.test.mjs:106:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

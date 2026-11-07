@@ -174,6 +174,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * whole call refused on any doubt. Applied locally (an on-device report record, this computer's copy of the request's messages
  * purged, the sender blocked), then ONE sealed own-device blockSync (the published MSGR-7.5-IOS kind, unchanged); nothing is
  * sent to the requester and no history is uploaded. A done flag out; no aci, conversation id or key crosses.
+ * messages.delete (MSGR-14.7-DESKTOP, message-delete-boundary.ts, newest last): Delete for me of one live message, named only by
+ * the chat list's opaque row ref and the transcript's opaque message ref; both are re-derived in the main process from the
+ * chats listed now and the encrypted history, and any doubt refuses the whole call. The message is removed here (history,
+ * index, attachment records, unread) and leaves only as ONE sealed deleteSync to this account's other devices (the published
+ * account-state kind); nothing is sent to the peer. It returns a deleted flag and a state word only; no aci, id or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -303,6 +308,8 @@ export const capabilities = Object.freeze({
   'chats.setTimer': Object.freeze({ request: Object.freeze({ ref: 'string', seconds: 'number' }) as FieldSpec, response: folderDone }),
   'settings.setDefaultTimer': Object.freeze({ request: Object.freeze({ seconds: 'number' }) as FieldSpec, response: folderDone }),
   'chats.report': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
+  'messages.delete': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', deleted: 'boolean', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -395,6 +402,7 @@ export interface CapabilityContract {
   'chats.setTimer': { request: { ref: string; seconds: number }; response: FolderDone };
   'settings.setDefaultTimer': { request: { seconds: number }; response: FolderDone };
   'chats.report': { request: { ref: string }; response: FolderDone };
+  'messages.delete': { request: { ref: string; messageRef: string }; response: { schemaVersion: number; deleted: boolean; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

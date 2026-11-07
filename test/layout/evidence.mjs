@@ -43,7 +43,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-14.8-DESKTOP: the pin script the entrypoint loads (it fills and unhides the pinned banner row the probe measures).
   'src/renderer/pins.js',
   // MSGR-14.9-DESKTOP: the timer script, its (hidden until a direct chat opens) header button and menu, and Settings section.
-  'src/renderer/timer.js']);
+  'src/renderer/timer.js',
+  // MSGR-14.7-DESKTOP: the Delete for me script and its (closed) confirm dialog; every row's Delete action beside the bubble.
+  'src/renderer/delete.js']);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
 

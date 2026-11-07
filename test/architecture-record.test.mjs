@@ -147,9 +147,11 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(timersOwned, ['chats.timer', 'chats.setTimer', 'settings.setDefaultTimer'], 'MSGR-14.9-DESKTOP owns the disappearing-message timers');
   const reportOwned = await owned('msgr-15-8-desktop.yaml');
   assert.deepEqual(reportOwned, ['chats.report'], 'MSGR-15.8-DESKTOP owns Report on a message request');
+  const deleteOwned = await owned('msgr-14-7-desktop.yaml');
+  assert.deepEqual(deleteOwned, ['messages.delete'], 'MSGR-14.7-DESKTOP owns Delete for me');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
     ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
-    ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned], Object.keys(capabilities));
+    ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned, ...deleteOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

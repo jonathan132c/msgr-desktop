@@ -12,8 +12,8 @@ import { refs, reportFixture } from './fixtures/report/state.mjs';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const refused = /capability refused/;
 
-test('the registry gains exactly chats.report, newest last: a row ref in, a done flag out, no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-1), ['chats.report']);
+test('the registry gains exactly chats.report (followed only by MSGR-14.7-DESKTOP messages.delete): a row ref in, a done flag out, no id, aci or key field', () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-2, -1), ['chats.report']);
   assert.deepEqual(capabilities['chats.report'], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
   assert.deepEqual(Object.keys(boundaryModule), ['chatReportBoundary']);
   assert.deepEqual(Object.keys(serviceModule).sort(), ['createChatReport', 'maxReports', 'readReports', 'reportsFormat', 'reportsNamespace', 'reportsRecordId']);
@@ -22,10 +22,10 @@ test('the registry gains exactly chats.report, newest last: a row ref in, a done
 
 test('the preload bridges the channel; main.ts composes the service over the production ports and the boundary into the one table', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'settings\.setDefaultTimer', 'chats\.report'\]\);/);
+  assert.match(preload, /'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete'\]\);/);
   assert.match(main, /const chatReport = createChatReport\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', pending: \(\) => chats\.pending\(\),/);
   assert.match(main, /emit: \(event\) => accountSync\.emit\(event\), now: Date\.now \}\);\n\/\/ Typing indicators/);
-  assert.match(main, /\.\.\.chatReportBoundary\(\(\) => chatReport\) \}\)\);/);
+  assert.match(main, /\.\.\.chatReportBoundary\(\(\) => chatReport\),\n/); // MSGR-14.7-DESKTOP's messages.delete is served after it
 });
 
 test('Report holds no sender: its only outward port is emit, it names no upload route, no deleteSync and never an acceptSync', async () => {

@@ -54,7 +54,9 @@
 // or opening another chat invokes NOTHING and puts the prior draft back. While editing nothing is saved as the draft and no
 // typing is reported. A refused edit is said in #composer-note (too old: the 24 h window; can't edit here; couldn't save).
 // Signals: #composer data-mode compose | edit, data-state edited | expired | unsupported | failed and data-edits (answered
-// edits); #message-menu data-state open-context | open-hold | open-key | open-click | closed.
+// edits); #message-menu data-state open-context | open-hold | open-key | open-click | closed. MSGR-14.7-DESKTOP: the menu's second
+// item, Delete for me (#message-menu-delete, arrows / Home / End move between the two), on a trusted click closes the menu and
+// hands the row to its own Delete action (search.js button.msg-delete), whose confirm delete.js shows; nothing is invoked here.
 (() => {
   const by = (id) => document.getElementById(id);
   const composer = by('composer'), field = by('composer-field'), sendButton = by('composer-send'), rows = by('chat-rows'), note = by('composer-note');
@@ -252,7 +254,11 @@
   // MSGR-14.6-DESKTOP: editing an own message.
   const toldEdit = Object.freeze({ expired: "This message can't be edited any more. Messages can be edited for 24 hours.", unsupported: "Can't edit messages in this chat.",
     failed: "Couldn't save the edit. Your text is still here. Try again.", held: 'Edit not sent yet: the safety number with this contact changed. Review and accept it in Details to send.', editing: 'Editing your message. Press Escape to cancel.' });
-  const menu = by('message-menu'), menuEdit = by('message-menu-edit');
+  // MSGR-14.7-DESKTOP: the menu's second item, Delete for me, hands the row to its Delete action (delete.js confirms first).
+  const menu = by('message-menu'), menuEdit = by('message-menu-edit'), menuDelete = by('message-menu-delete');
+  const menuItems = [menuEdit, menuDelete].filter((n) => n !== null);
+  let menuAt = 0;
+  const focusItem = (i) => { menuAt = (i + menuItems.length) % menuItems.length; menuItems[menuAt]?.focus(); };
   /** The own bubble (a direct child of #transcript) `node` is in, or null. */
   const ownBubble = (node) => { const row = node?.closest?.('[data-message-ref]') ?? null; return row && transcript && row.parentNode === transcript && row.className === 'msg-own' ? row : null; };
   const editable = (row) => row !== null && row.dataset.editable === 'true';
@@ -303,7 +309,7 @@
   const openMenu = (row, how) => {
     if (!menu || !menuEdit || !editable(row) || ref === '') return;
     if (menuRow && menuRow !== row) actionsOf(menuRow)?.setAttribute('aria-expanded', 'false');
-    menuRow = row; menu.hidden = false; menu.dataset.state = `open-${how}`; actionsOf(row)?.setAttribute('aria-expanded', 'true'); menuEdit.focus();
+    menuRow = row; menu.hidden = false; menu.dataset.state = `open-${how}`; actionsOf(row)?.setAttribute('aria-expanded', 'true'); focusItem(0);
   };
   /** The own bubble whose menu trigger `node` is, or null. */
   const triggerRow = (node) => { const row = ownBubble(node); return row !== null && actionsOf(row) === node ? row : null; };
@@ -337,9 +343,16 @@
     menu.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); return; }
       if (event.key === 'Tab') { closeMenu(false); return; }
-      if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) { event.preventDefault(); menuEdit.focus(); }
+      if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault(); focusItem(event.key === 'Home' ? 0 : event.key === 'End' ? -1 : menuAt + (event.key === 'ArrowDown' ? 1 : -1));
+      }
     });
     menuEdit.addEventListener('click', () => { const row = menuRow; closeMenu(false); if (row && row.parentNode === transcript) beginEdit(row); });
+    if (menuDelete) menuDelete.addEventListener('click', (event) => {
+      if (event.isTrusted !== true) return;
+      const row = menuRow; closeMenu(false);
+      if (row && row.parentNode === transcript) Array.from(row.children).find((c) => c.className === 'msg-delete')?.click();
+    });
     // A press anywhere outside the open menu closes it; the release of a hold that opened it, and the click on the trigger
     // that opened it, do not.
     document.addEventListener('click', (event) => {

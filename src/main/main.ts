@@ -40,6 +40,8 @@ import { bindScreenLock, bindWindow, createMediaProtection } from './media-prote
 import { nativeBoundary } from './native-boundary.js';
 import { createMessages, type Messages } from './messages.js';
 import { messagesBoundary } from './messages-boundary.js';
+import { createMessageDeletes } from './message-delete.js';
+import { messageDeleteBoundary } from './message-delete-boundary.js';
 import { createOnboarding } from './onboarding.js';
 import { onboardingBoundary } from './onboarding-boundary.js';
 import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';
@@ -286,6 +288,10 @@ const disappearing = createDisappearing({ store: () => openStore, linked: () => 
 const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   ownAci: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }, chats: () => chats, search: () => search,
   saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now });
+// Delete for me (MSGR-14.7-DESKTOP): the message re-derived from the listed chat's encrypted history, removed here through the
+// account-state deleteSync reducer (applied locally first) and sealed to this account's other devices only; never to the peer.
+const messageDeletes = createMessageDeletes({ ready: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' && openStore ? { ownAci: c.aci, store: openStore } : null; },
+  members: () => chats.members(), history: () => search, activity: () => chats, emit: (event) => accountSync.emit(event), now: Date.now });
 // Report a message request (MSGR-15.8-DESKTOP, as MSGR-5.7-IOS: no server route): re-derives the renderer's row ref against the
 // requests listed now, records the report on this computer only, purges this computer's copy of the request's messages (no
 // sender for it), then blocks the sender with ONE blockSync applied locally and sealed to this account's other devices (emit).
@@ -434,7 +440,9 @@ void app.whenReady().then(async () => {
     // MSGR-14.9-DESKTOP: a chat's timer and the default for new chats, by opaque row ref and preset seconds only.
     ...disappearingBoundary(() => disappearing),
     // MSGR-15.8-DESKTOP: Report on a direct message request by its opaque row ref (local report + purge, one own-device blockSync).
-    ...chatReportBoundary(() => chatReport) }));
+    ...chatReportBoundary(() => chatReport),
+    // MSGR-14.7-DESKTOP: Delete for me by opaque refs, re-derived in the main process, purged here, one sealed deleteSync.
+    ...messageDeleteBoundary(() => messageDeletes) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

@@ -98,7 +98,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/link-preview.ts', 'src/main/link-preview-ports.ts', 'src/main/link-preview-boundary.ts', 'src/main/link-preview-html.ts', 'src/main/messages-progress.ts',
   'src/renderer/preview.js',
   // MSGR-15.8-DESKTOP: the message-request Report service and boundary main.ts composes at launch.
-  'src/main/chat-report.ts', 'src/main/chat-report-boundary.ts']);
+  'src/main/chat-report.ts', 'src/main/chat-report-boundary.ts',
+  // MSGR-14.7-DESKTOP: the Delete for me service and boundary main.ts composes at launch, and the delete confirm script.
+  'src/main/message-delete.ts', 'src/main/message-delete-boundary.ts', 'src/renderer/delete.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

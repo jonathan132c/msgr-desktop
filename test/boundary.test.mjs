@@ -19,6 +19,8 @@ import { deliveryBoundary } from '../dist/main/delivery-boundary.js';
 import { idleBoundary } from '../dist/main/idle-boundary.js';
 import { createAttachments } from '../dist/main/attachments.js';
 import { attachmentsBoundary } from '../dist/main/attachments-boundary.js';
+import { createMessageDeletes } from '../dist/main/message-delete.js';
+import { messageDeleteBoundary } from '../dist/main/message-delete-boundary.js';
 import { createMessages } from '../dist/main/messages.js';
 import { messagesBoundary } from '../dist/main/messages-boundary.js';
 import { createIdleExpiry } from '../dist/main/idle-expiry.js';
@@ -100,6 +102,9 @@ const timersHandlers = disappearingBoundary(() => createDisappearing({ store: ()
 const reportHandlers = chatReportBoundary(() => createChatReport({ store: () => null, linked: () => false, pending: () => [],
   chats: () => ({ activity: () => null, recordConversationActivity: refused, settled: async () => {} }), search: () => ({ deleteConversation: refused }), saveDraft: refused,
   emit: refused, now: () => 0 }));
+// MSGR-14.7-DESKTOP: Delete for me over an unlinked computer (nothing to resolve, purge or send).
+const deleteHandlers = messageDeleteBoundary(() => createMessageDeletes({ ready: () => null, members: () => [], history: () => null, activity: () => null,
+  emit: refused, now: () => 0 }));
 
 test('MSGR-15.8-DESKTOP: on an unlinked computer chats.report is done: false and a malformed ref refuses whole; nothing is recorded or sent', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
@@ -142,7 +147,7 @@ test('the native boundary module exports only its capability handler table, hold
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

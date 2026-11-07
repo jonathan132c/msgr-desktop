@@ -4,6 +4,7 @@ import type { MessageSearch } from './search.js';
 import type { Chats } from './chats.js';
 import { editInWindow } from './message-edit.js';
 import { replayOwnReaction, validEmoji } from './reactions.js';
+import { purgeDeleted } from './message-delete.js';
 import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
 
 /**
@@ -43,6 +44,8 @@ export type ActivityPort = Pick<Chats, 'recordConversationActivity'> & Partial<P
 export interface DraftPort {
   conversationFor(scope: DraftScope, target: string): string | null;
   saveDraft(conversationId: string, text: string, updatedAt: number): Promise<void>;
+  /** MSGR-14.7-DESKTOP: every listed chat's conversation id (where a deleted message of this account may be). */
+  listed?(): readonly string[];
 }
 export interface ReducerPorts {
   store: SyncStore;
@@ -96,6 +99,27 @@ async function updateApplied(store: SyncStore, edit: (a: AppliedState) => Applie
 }
 const conversationField = (aci: string, field: 'blocked' | 'timerSeconds' | 'requestState', value: boolean | number | 'accepted') => (ports: ReducerPorts) =>
   updateApplied(ports.store, (a) => ({ ...a, conversations: a.conversations.map((c) => (c.kind === 'direct' && c.recipientAci === aci ? { ...c, [field]: value } : c)) }));
+/**
+ * MSGR-14.7-DESKTOP: the chats a deleted message <author>:<ts> can be in, most specific first. A 1:1 text this account sent (its
+ * sent: key, written only by a 1:1 sentSync text) is in that ONE chat: Note to Self when sent to this account, else the direct
+ * chat with that peer (synced, or listed: a locally started chat). Otherwise: the direct chat with the peer that wrote it, Note
+ * to Self for this account's own, then every listed synced group, and for this account's own message (an attachment or group
+ * message has no sent: key) every listed chat and synced direct chat. The deleteSync names no chat; purgeDeleted() stops at the
+ * one that holds it, so each candidate not holding it costs a scan of its history: the list is kept to where it can be.
+ */
+function deleteCandidates(ports: ReducerPorts, author: string, sentTo: string | null, own: string): string[] {
+  const applied = appliedOrNull(ports.store), d = ports.drafts ?? null, peer = sentTo ?? (author === own ? null : author);
+  const ids = sentTo === own ? [d?.conversationFor('noteToSelf', own) ?? null]
+    : [peer === null ? null : directWith(applied, peer)?.id ?? null, peer === null ? null : d?.conversationFor('direct', peer) ?? null,
+      ...(sentTo !== null ? [] : [author === own ? d?.conversationFor('noteToSelf', own) ?? null : null,
+        ...(applied?.groups ?? []).map((g) => d?.conversationFor('group', g.groupId) ?? null),
+        ...(author === own ? [...(d?.listed?.() ?? []), ...(applied?.conversations ?? []).map((c) => c.id)] : [])])];
+  return [...new Set(ids.filter((id): id is string => id !== null))];
+}
+/** MSGR-14.7-DESKTOP: every message id this account deleted (history-import.ts skips them); none when unreadable. */
+export function deletedIds(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
+  try { return new Set(Object.keys(readAccountState(store).versions).filter((k) => k.startsWith('delete:')).map((k) => k.slice(7))); } catch { return new Set(); }
+}
 /** MSGR-13.6-DESKTOP: the account-state key of an accepted message request (one per peer, account-wide, never evicted). */
 export const acceptKey = (peerAci: string) => `accept:${peerAci}`;
 
@@ -191,14 +215,17 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     };
     return { set, drop: [], effect };
   },
-  deleteSync: (state, e) => {
+  // MSGR-14.7-DESKTOP: the same effect for the phone's delete and this computer's own (message-delete.ts emits it): the message
+  // is purged from whichever chat holds it (a direct chat, synced or locally started, Note to Self or a group), with its
+  // attachment records and, for an unread incoming one, its unread count; the key stops every writer from storing it again.
+  deleteSync: (state, e, own) => {
     if (e.kind !== 'deleteSync') return null;
     const msg = messageKey(e.targetAuthorAci, e.targetTimestamp);
     if (deleted(state, msg)) return null;
-    const destination = state.versions[`sent:${msg}`]?.[1] ?? e.targetAuthorAci;
+    const unread = e.targetAuthorAci !== own && rankOf(state.versions[`receipt:${msg}`]?.[1]) < receiptRank.read;
+    const sentTo = state.versions[`sent:${msg}`]?.[1] ?? null;
     return { set: { [`delete:${msg}`]: [e.timestamp, '1'] }, drop: ['reaction', 'edit', 'pin', 'receipt'].map((k) => `${k}:${msg}`), effect: async (ports) => {
-      const conversation = directWith(appliedOrNull(ports.store), destination);
-      if (conversation) await ports.history?.deleteMessage(conversation.id, msg);
+      await purgeDeleted(ports, deleteCandidates(ports, e.targetAuthorAci, sentTo, own), msg, unread);
     } };
   },
   blockSync: (state, e) => (e.kind !== 'blockSync' ? null

@@ -426,14 +426,27 @@ button:disabled { cursor: default; }
 .msg-quote:focus-visible, .msg-reply:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-own .msg-quote:focus-visible { outline-color: var(--color-on-accent); }
 .msg-reply { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
-  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
+  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0;
+  pointer-events: none; }
 /* The row hugs its bubble (never stretched across the column), so the Reply action sits right beside it; the row's cap
    keeps room for that action plus its gap inside the transcript, so it never overflows it at any width. */
 .msg { position: relative; align-self: flex-start; max-width: min(var(--ws-bubble-max), calc(100% - var(--size-control) - var(--ws-gap))); }
 .msg-own { max-width: min(var(--ws-own-max), calc(100% - var(--size-control) - var(--ws-gap))); }
 .msg .msg-reply { position: absolute; top: 0; left: 100%; margin-left: var(--ws-gap); }
 .msg-own .msg-reply { position: absolute; top: 0; right: 100%; margin-right: var(--ws-gap); }
-.msg:hover .msg-reply, .msg-own:hover .msg-reply, .msg-reply:focus-visible { opacity: 1; }
+.msg:hover .msg-reply, .msg-own:hover .msg-reply, .msg-reply:focus-visible { opacity: 1; pointer-events: auto; }
+/* A hidden row action (Reply, React, Delete) takes no pointer events (keyboard focus is unaffected), and the hovered or focused
+   row stacks above its neighbours: a lower-slot action reaches into the next row, whose own hidden actions come later in the DOM
+   and would otherwise sit over it and take the pointer from it. */
+.msg:hover, .msg-own:hover, .msg:focus-within, .msg-own:focus-within { z-index: 1; }
+/* The actions sit one --ws-gap outside the row's box and the slots are --ws-gap-xs apart, so a pointer crossing either would
+   leave the row and turn its actions off before it arrives. The HOVERED row's ::before bridges the gap and the whole
+   three-slot column (an idle row has none, so it never takes a neighbour's pointer); it paints before the positioned
+   actions, so it never covers them. */
+.msg:hover::before { content: ""; position: absolute; top: 0; left: 100%; width: calc(var(--ws-gap) + var(--size-control));
+  height: calc(3 * var(--size-control) + 2 * var(--ws-gap-xs)); }
+.msg-own:hover::before { content: ""; position: absolute; top: 0; right: 100%; width: calc(var(--ws-gap) + var(--size-control));
+  height: calc(3 * var(--size-control) + 2 * var(--ws-gap-xs)); }
 .msg-reply:hover { background: var(--color-surface); color: var(--color-text); }
 .composer-quote { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;
   padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
@@ -443,6 +456,24 @@ button:disabled { cursor: default; }
 .composer-quote-cancel { background: none; }
 .quote-menu { position: fixed; z-index: 3; margin: 0; }
 .column-preview .msg-reply { display: none; }
+/* MSGR-14.7-DESKTOP Delete for me (no message-menu or delete-confirm artboard, named gap; no new value). The row's Delete action
+   (search.js button.msg-delete) is the Reply action's 44 px quiet icon button, in the same column beside the bubble one control
+   lower, so the row's width cap is unchanged; shown on hover or keyboard focus, always in the Tab order, gone in a preview
+   column. Its confirm is the folder confirm (.folder-confirm); the menus' item is the folder menu's 44 px item. */
+.msg-delete { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
+  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0;
+  pointer-events: none; }
+.msg .msg-delete { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); left: 100%; margin-left: var(--ws-gap); }
+.msg-own .msg-delete { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); right: 100%; margin-right: var(--ws-gap); }
+/* After a Reply AND a React action (MSGR-14.5-DESKTOP, which then takes the second slot) it moves one slot lower, never over React. */
+.msg .msg-reply + .msg-react + .msg-delete, .msg-own .msg-reply + .msg-react + .msg-delete { top: calc(2 * (var(--size-control) + var(--ws-gap-xs))); }
+/* A row with neither a Reply nor a React action (a group view-once row, a caption-less group attachment) has Delete as its only
+   action: it takes the first slot, level with the bubble's top, never one control below an empty one. */
+.msg:not(:has(> .msg-reply, > .msg-react)) > .msg-delete, .msg-own:not(:has(> .msg-reply, > .msg-react)) > .msg-delete { top: 0; }
+.msg:hover .msg-delete, .msg-own:hover .msg-delete, .msg-delete:focus-visible { opacity: 1; pointer-events: auto; }
+.msg-delete:hover { background: var(--color-surface); color: var(--color-text); }
+.msg-delete:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.column-preview .msg-delete { display: none; }
 .column-preview .msg-quote { cursor: inherit; }
 /* MSGR-14.16-DESKTOP link previews (Desktop.dc.html has no link-preview artboard: named gap; every value an existing token or
    --ws- name). The composer's chip is the quote chip's 44 px surface row (.composer-quote) holding a quiet 44 px Generate
@@ -588,12 +619,13 @@ button:disabled { cursor: default; }
    full picker is the New message picker's panel holding six columns of the same buttons; a bubble's reactions are pills
    (the chip vocabulary at the meta size) under its text, this account's one outlined in the accent (iOS's pill). */
 .msg-react { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
-  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
+  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0;
+  pointer-events: none; }
 .msg .msg-react { position: absolute; top: 0; left: 100%; margin-left: var(--ws-gap); }
 .msg-own .msg-react { position: absolute; top: 0; right: 100%; margin-right: var(--ws-gap); }
 /* Only below a Reply action does it take the second slot; a row with no Reply (view-once, caption-less) keeps it first. */
 .msg .msg-reply + .msg-react, .msg-own .msg-reply + .msg-react { top: calc(var(--size-control) + var(--ws-gap-xs)); }
-.msg:hover .msg-react, .msg-own:hover .msg-react, .msg-react:focus-visible, .msg-react[aria-expanded="true"] { opacity: 1; }
+.msg:hover .msg-react, .msg-own:hover .msg-react, .msg-react:focus-visible, .msg-react[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
 .msg-react:hover { background: var(--color-surface); color: var(--color-text); }
 .msg-react:focus-visible, .reaction-option:focus-visible, .reaction-more:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .column-preview .msg-react { display: none; }
