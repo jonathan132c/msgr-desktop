@@ -17,6 +17,8 @@
   max-width: var(--username-column);
   display: flex; flex-direction: column; gap: var(--space-4);
 }
+/* The display above beats the UA's [hidden] default: username.js hides the section unless the status is `set`. */
+.username[hidden] { display: none; }
 .username-lede { margin: 0; color: var(--color-muted); line-height: var(--username-lede-leading); }
 .username-group { display: flex; flex-direction: column; gap: 6px; }
 .username-label { font-size: var(--username-label-font); font-weight: 600; letter-spacing: var(--username-label-tracking); text-transform: uppercase; color: var(--color-muted); }

@@ -73,6 +73,24 @@ test('no username: the section stays hidden (onboarding owns the claim)', async 
   } finally { await f.close(); }
 });
 
+test('hidden really hides: every username.css class rule that sets display on an element username.js hides has a [hidden] { display: none } rule', async () => {
+  // The fixture's visible() reads only the DOM `hidden` property; an author `display` rule beats the UA's [hidden] default, so
+  // the shipped CSS is checked here: #username (display: flex) must not render on the link screen or for status none/unavailable.
+  const css = (await readFile(new URL('../src/renderer/username.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, sel, body]) => ({ sels: sel.split(',').map((s) => s.trim()), body }));
+  const display = (body) => /(?:^|;)\s*display\s*:\s*([^;]+)/.exec(body)?.[1]?.trim() ?? null;
+  for (const id of ['username', 'username-note', 'username-qr']) {
+    const classes = new RegExp(`id="${id}" class="([^"]+)"`).exec(html)?.[1]?.split(/\s+/) ?? [];
+    assert.ok(classes.length > 0, `index.html carries #${id} with a class`);
+    for (const cls of classes) {
+      const shows = rules.some((r) => r.sels.includes(`.${cls}`) && display(r.body) !== null && display(r.body) !== 'none');
+      if (!shows) continue;
+      assert.ok(rules.some((r) => r.sels.includes(`.${cls}[hidden]`) && display(r.body) === 'none'), `username.css: .${cls}[hidden] { display: none } (#${id} is hidden by username.js)`);
+    }
+  }
+});
+
 test('AC1 driven change: typing drops the reservation, ONE debounced check shows the reserved .NN, a trusted Change changes it and says so once', async (t) => {
   const { f, u } = await page(t);
   try {
