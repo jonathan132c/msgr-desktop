@@ -11,6 +11,8 @@ import { createChatRequests } from '../dist/main/chat-requests.js';
 import { chatRequestsBoundary } from '../dist/main/chat-requests-boundary.js';
 import { chatsBoundary } from '../dist/main/chats-boundary.js';
 import { createDiagnosticsHandlers } from '../dist/main/diagnostics.js';
+import { createDisappearing } from '../dist/main/disappearing.js';
+import { disappearingBoundary } from '../dist/main/disappearing-boundary.js';
 import { deliveryBoundary } from '../dist/main/delivery-boundary.js';
 import { idleBoundary } from '../dist/main/idle-boundary.js';
 import { createAttachments } from '../dist/main/attachments.js';
@@ -85,6 +87,20 @@ const previewHandlers = linkPreviewBoundary(() => createLinkPreviews({ enabled: 
 // MSGR-14.5-DESKTOP: messages.react over the same unlinked message path (nothing listed, nothing written or sent).
 const reactionsHandlers = reactionsBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
   received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
+// MSGR-14.9-DESKTOP: the timer channels over an unlinked computer (nothing listed, nothing to sweep, set or send).
+const timersHandlers = disappearingBoundary(() => createDisappearing({ store: () => null, linked: () => false, now: () => 0, search: () => ({ sweepExpired: refused }),
+  chats: () => ({ members: () => [], activity: () => null, recordConversationActivity: refused, settled: async () => {} }), emit: refused }));
+
+test('MSGR-14.9-DESKTOP: on an unlinked computer chats.timer finds nothing, a set is done: false, a non-preset refuses whole; nothing is swept or sent', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
+  const call = (channel, payload) => dispatchCapability(timersHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('chats.timer', { ref }), { schemaVersion: 1, found: false, seconds: 0, label: '', settable: false, defaultSeconds: 0 });
+  assert.deepEqual(await call('chats.timer', { ref: '' }), { schemaVersion: 1, found: false, seconds: 0, label: '', settable: false, defaultSeconds: 0 });
+  assert.deepEqual(await call('chats.setTimer', { ref, seconds: 30 }), { schemaVersion: 1, done: false });
+  assert.deepEqual(await call('settings.setDefaultTimer', { seconds: 30 }), { schemaVersion: 1, done: false });
+  await assert.rejects(call('chats.setTimer', { ref, seconds: 31 }), /capability refused/);
+  await assert.rejects(call('chats.timer', { ref: 'nope' }), /capability refused/);
+});
 
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
@@ -109,7 +125,7 @@ test('the native boundary module exports only its capability handler table, hold
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers, previewHandlers, reactionsHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers, reactionsHandlers, timersHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

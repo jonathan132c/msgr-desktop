@@ -13,8 +13,8 @@ import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222';
 
-test('the registry gains exactly messages.react, last: opaque row + message refs, the emoji and a remove flag in; a flag and a state out; no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-1), ['messages.react']);
+test('the registry gains exactly messages.react (followed only by MSGR-14.9-DESKTOP\'s three timer channels): opaque row + message refs, the emoji and a remove flag in; a flag and a state out; no id, aci or key field', () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-4, -3), ['messages.react']);
   assert.deepEqual(capabilities['messages.react'], { request: { ref: 'string', messageRef: 'string', emoji: 'string', remove: 'boolean' },
     response: { schemaVersion: 'number', reacted: 'boolean', state: 'string' } });
   for (const field of [...Object.keys(capabilities['messages.react'].request), ...Object.keys(capabilities['messages.react'].response)]) {
@@ -26,7 +26,7 @@ test('the registry gains exactly messages.react, last: opaque row + message refs
 
 test('the preload bridges messages.react; main.ts composes the boundary over the one message path and gives the list view this account\'s aci', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react'\]\);/);
+  assert.match(preload, /'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', /);
   assert.match(main, /\.\.\.reactionsBoundary\(\(\) => messages\)/);
   assert.match(main, /searchBoundary\(\(\) => search, \(\) => chats, Date\.now, \(\) => receipts, \(\) => attachments, \(\) => quoteAuthors,\n\s+\(\) => \{ const c = link\.context\(\); return c\.state === 'ready-for-initial-sync' \? c\.aci : null; \}\)/);
 });

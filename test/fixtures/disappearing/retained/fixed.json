@@ -1,0 +1,26 @@
+{
+  "ticket": "MSGR-14.9-DESKTOP",
+  "run": "fixed",
+  "results": [
+    {
+      "id": "R1 attachment pointer + thumbnail purged with the expired message",
+      "passed": true,
+      "detail": "[null,null]"
+    },
+    {
+      "id": "R4 the expired message no longer counts as unread",
+      "passed": true,
+      "detail": "unreadCount 0"
+    },
+    {
+      "id": "R2 a launch sweep runs before the link flow (before display)",
+      "passed": true,
+      "detail": "sweep at 522, link flow at 551"
+    },
+    {
+      "id": "R5 the timer capabilities exist",
+      "passed": true,
+      "detail": "all present"
+    }
+  ]
+}

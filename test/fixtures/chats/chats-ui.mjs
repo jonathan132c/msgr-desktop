@@ -63,7 +63,7 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
-  reducedMotion = false, preview: withPreview = false, reactions: withReactions = false } = {}) {
+  reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, timer: withTimer = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -75,6 +75,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
   const previewSource = withPreview ? await read('preview.js').catch(() => '') : '';
   const reactionsSource = withReactions ? await read('reactions.js').catch(() => '') : '';
+  const timerSource = withTimer ? await read('timer.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -221,7 +222,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   columnSlot._hidden = true; columnClose._hidden = true; columnClose.dataset.column = 'close';
   // index.html's header order: back, avatar, title, the column number, the actions (call, search, details), the column close.
   const conversation = tree(element('section', 'conversation'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
-    'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'), toggleSearch, ...ids('details-toggle'),
+    'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'),
+  // MSGR-14.9-DESKTOP: index.html's header timer button (hidden), between the call button and Search in chat.
+  ...(withTimer ? [element('button', 'conversation-timer-button')] : []), toggleSearch, ...ids('details-toggle'),
   ...(multichat ? [columnClose] : []),
   chatSearch, ...ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'transcript'), element('button', 'transcript-jump'),
   // MSGR-14.3-DESKTOP: index.html's typing live region and row (aria-hidden, the text and three dots), after the pill.
@@ -234,6 +237,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     tree(element('div'), element('span', 'composer-preview-title'), element('span', 'composer-preview-text')), element('button', 'composer-preview-remove'))] : []),
   // MSGR-14.6-DESKTOP: index.html's message menu (hidden; one Edit item) before the note.
   tree(element('div', 'message-menu'), menuItem('message-menu-edit', 'Edit')),
+  // MSGR-14.9-DESKTOP: index.html's timer menu (hidden; timer.js fills it) and its always-present polite live region.
+  ...(withTimer ? [element('div', 'timer-menu'), element('p', 'timer-live')] : []),
   // MSGR-14.5-DESKTOP: index.html's six-emoji row (More reactions; reactions.js adds the six), the picker (Close + grid), the live region.
   ...(withReactions ? [tree(element('div', 'reaction-bar'), element('button', 'reaction-more')),
     tree(element('div', 'reaction-picker'), element('button', 'reaction-picker-close'), element('div', 'reaction-grid')), element('p', 'reaction-live')] : []),
@@ -279,7 +284,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     tree(element('div', 'folders-rename'), element('input', 'folders-rename-name'), element('button', 'folders-rename-save'), element('button', 'folders-rename-cancel')),
     tree(element('div'), element('input', 'folders-new-name'), element('button', 'folders-create')), element('p', 'folders-status'))] : [];
   if (folders) { byId.get('folders')._hidden = true; byId.get('folders-rename')._hidden = true; }
-  const page = tree(element('main'), ...ids('link-layout', 'sync'), ...settingsNodes);
+  // MSGR-14.9-DESKTOP: index.html's Settings > Disappearing messages section (hidden until a default is synced).
+  const timerNodes = withTimer ? [tree(element('section', 'timers'), element('div', 'timers-options'), element('p', 'timers-status'))] : [];
+  const page = tree(element('main'), ...ids('link-layout', 'sync'), ...settingsNodes, ...timerNodes);
   byId.get('sync')._hidden = true;
   // MSGR-13.5-DESKTOP: index.html's folder delete confirm (hidden alertdialog: the title's name span, the copy, Cancel, Delete),
   // the always-present polite #folder-undo-live and the hidden Undo toast (text, Undo), after the settings page.
@@ -321,7 +328,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     note: searchNote.hidden ? null : searchNote.textContent });
   const showTranscript = () => ({ state: transcriptNode.dataset.state, target: transcriptNode.dataset.target ?? null,
     messages: transcriptNode.children.map((m) => ({ ref: m.dataset.messageRef, own: m.className === 'msg-own', highlighted: m.dataset.highlighted === 'true',
-      text: (m.className === 'msg-own' ? m : m.children[0]).children[0].textContent })) });
+      // MSGR-14.9-DESKTOP: a timer-change system row is one line (div.msg-system > span text + span meta), no bubble.
+      text: m.dataset.kind === 'system' ? m.children[0].textContent : (m.className === 'msg-own' ? m : m.children[0]).children[0].textContent })) });
   const showChatSearch = () => ({ state: chatSearch.dataset.state, open: !chatSearch.hidden, count: byId.get('chat-search-count').textContent,
     expanded: toggleSearch.getAttribute('aria-expanded') });
   watch(results, signals.search, showResults); watch(transcriptNode, signals.transcript, showTranscript); watch(chatSearch, signals.chatSearch, showChatSearch);
@@ -440,6 +448,20 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     for (const node of [byId.get('reaction-bar'), picker, live]) { const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
     if (reactionsSource !== '') vm.runInContext(reactionsSource, context);
   }
+  // MSGR-14.9-DESKTOP: with `timer: true` the production timer script (src/renderer/timer.js) runs after reactions.js, as in
+  // index.html; every #conversation-timer-button / #timer-menu / #timers data-* write wakes until(). MSGR_RENDERER_SRC without a
+  // timer.js runs nothing for it (the pre-fix renderer).
+  if (withTimer) {
+    const live = byId.get('timer-live');
+    byId.get('conversation-timer-button')._hidden = true; byId.get('timer-menu')._hidden = true; byId.get('timers')._hidden = true;
+    byId.get('conversation-timer-button').setAttribute('aria-expanded', 'false'); byId.get('timer-menu').setAttribute('role', 'menu');
+    byId.get('timers-options').setAttribute('role', 'radiogroup'); byId.get('timers-status').setAttribute('role', 'status');
+    live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+    for (const node of [byId.get('conversation-timer-button'), byId.get('timer-menu'), byId.get('timers')]) {
+      const plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+    }
+    if (timerSource !== '') vm.runInContext(timerSource, context);
+  }
   // MSGR-15.2-DESKTOP: with `safety: true` the production safety-number script runs last, as in index.html; every #safety
   // data-* write (state, loads) wakes until(). MSGR_RENDERER_SRC without a safety.js runs nothing for it (the pre-fix renderer).
   if (withSafety) {
@@ -467,7 +489,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
+    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */
