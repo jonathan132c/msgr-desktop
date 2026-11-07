@@ -15,8 +15,8 @@ const textOf = (n) => (n.className === 'msg-own' ? n : n.children[0]).children[0
 const deleteOf = (n) => n.children.find((k) => k.className === 'msg-delete') ?? null;
 
 /** Alice's chat open in the production UI with one own message and one of hers. */
-async function setup(f) {
-  const view = await loadSearchUi(f, { composer: true, quotes: true, deletes: true });
+async function setup(f, extra = {}) {
+  const view = await loadSearchUi(f, { composer: true, quotes: true, deletes: true, ...extra });
   assert.ok(view.composeLoaded && view.quoteLoaded && view.deleteLoaded, 'compose.js, quote.js and delete.js ran');
   await view.rendered(1);
   const t = view.by('transcript'), box = view.by('message-delete-confirm'), field = view.by('composer-field'), composer = view.by('composer');
@@ -115,6 +115,25 @@ test('MSGR-14.7 the quote menu\'s arrows / Home / End move between its two items
       const e = u.field.dispatch('keydown', { key });
       assert.deepEqual([key, e.defaultPrevented, u.view.focused() === u.field], [key, false, true], `${key} in the composer is not taken by the open menu`);
     }
+    assert.deepEqual(u.calls('messages.delete'), [], 'nothing deleted');
+  } finally { await f.cleanup(); }
+});
+
+// Review PRRT_kwDOVVY93c602Ucp: with pins.js loaded the quote menu shows THREE items (Reply, Pin, Delete for me). pins.js's menu
+// listener is the one arrow-key owner; quote.js's document listener runs after it and must defer (defaultPrevented), or it
+// re-focuses Reply / Delete for me and Pin is unreachable by keyboard (the items are tabindex=-1).
+test('MSGR-14.7 with pins.js loaded the quote menu\'s arrows reach Pin: Reply -> Pin -> Delete for me -> Reply, Up from Delete is Pin, Home / End', async () => {
+  const f = await messagesFixture();
+  try {
+    const u = await setup(f, { pins: true });
+    assert.ok(u.view.pinsLoaded, 'pins.js ran');
+    const reply = u.view.by('quote-menu-reply'), pin = u.view.by('quote-menu-pin');
+    u.hers.children[0].dispatch('contextmenu', { isTrusted: true, clientX: 10, clientY: 10 }); await u.view.idle();
+    assert.deepEqual([u.view.by('quote-menu').hidden, pin.hidden, u.view.focused() === reply], [false, false, true], 'the menu shows Pin, focus on Reply');
+    const key = (k) => { const e = u.view.focused().dispatch('keydown', { key: k }); assert.equal(e.defaultPrevented, true, `${k} taken`); return u.view.focused()?.id ?? ''; };
+    assert.deepEqual(['ArrowDown', 'ArrowDown', 'ArrowDown'].map(key), ['quote-menu-pin', 'quote-menu-delete', 'quote-menu-reply'], 'ArrowDown walks every shown item and wraps');
+    assert.deepEqual(['End', 'ArrowUp', 'ArrowUp', 'ArrowUp'].map(key), ['quote-menu-delete', 'quote-menu-pin', 'quote-menu-reply', 'quote-menu-delete'], 'ArrowUp from Delete for me is Pin, and wraps');
+    assert.deepEqual(['Home'].map(key), ['quote-menu-reply'], 'Home: the first shown item');
     assert.deepEqual(u.calls('messages.delete'), [], 'nothing deleted');
   } finally { await f.cleanup(); }
 });

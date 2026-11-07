@@ -112,10 +112,15 @@
   }, { passive: true });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && menu && !menu.hidden) { event.preventDefault(); dismissMenu(); return; }
-    // MSGR-14.7-DESKTOP: the two items (Reply, Delete for me) by the arrows / Home / End, only for a key pressed IN the open menu
-    // (a menu left open while focus moved on, e.g. Tab into the composer, never takes another control's caret keys).
-    if (menu && !menu.hidden && menuReply && menuDelete && menu.contains(event.target) && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
-      event.preventDefault(); (event.key === 'Home' || (event.key !== 'End' && event.target === menuDelete) ? menuReply : menuDelete).focus(); return;
+    // MSGR-14.7-DESKTOP: the arrows / Home / End move through the menu's VISIBLE items in order and wrap, only for a key pressed
+    // IN the open menu (a menu left open while focus moved on, e.g. Tab into the composer, never takes another control's caret
+    // keys), and only when no earlier handler took it (defaultPrevented: pins.js's menu listener owns the keys while it runs).
+    if (menu && !menu.hidden && !event.defaultPrevented && menu.contains(event.target) && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+      const items = Array.from(menu.children).filter((c) => !c.hidden), n = items.length, i = items.indexOf(event.target);
+      if (n === 0) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? n - 1 : event.key === 'ArrowDown' ? (i + 1) % n : (Math.max(i, 0) - 1 + n) % n;
+      items[next].focus(); return;
     }
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'r') return;
     if (document.body.dataset.view !== 'workspace' || event.target?.tagName === 'INPUT') return;
