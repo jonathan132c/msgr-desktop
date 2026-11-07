@@ -525,8 +525,7 @@ export function createMessages(ports: MessagePorts): Messages {
     preview: StoredPreview | null = null, versions: AccountVersions | null = null) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
-    // ONE account-state read serves both the delete check and the reaction replay below (the caller's, when it already read it).
-    const r = ready(), msg = messageKey(author, timestamp), state = versions ?? accountVersions(r);
+    const r = ready(), msg = messageKey(author, timestamp), state = versions ?? accountVersions(r); // ONE read: the delete check + the reaction replay
     // MSGR-14.7-DESKTOP: a message this account deleted (here or on the phone, even before it arrived) is never stored again.
     if (state?.[`delete:${msg}`] !== undefined) return;
     const fresh = await history.recordMessageHistory([{ conversationId, id: msg, at: timestamp, outgoing: false,
@@ -538,9 +537,7 @@ export function createMessages(ports: MessagePorts): Messages {
     await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false });
     // MSGR-14.2-DESKTOP: acknowledged only to a peer whose direct chat is listed (accepted): nothing reaches a pending requester.
     if (members().some((m) => m.row.kind === 'direct' && m.aci === author && m.id === conversationId)) {
-      const list = deliveries.get(author) ?? [];
-      if (list.length < maxReceiptTimestamps) deliveries.set(author, [...list, timestamp]);
-    }
+      const list = deliveries.get(author) ?? []; if (list.length < maxReceiptTimestamps) deliveries.set(author, [...list, timestamp]); }
   }
   // Delivery receipts owed for the texts this handled batch recorded, per peer (sent once the batch is through, on the lane).
   const deliveries = new Map<string, number[]>();
@@ -550,15 +547,13 @@ export function createMessages(ports: MessagePorts): Messages {
   async function receipt(r: Ready, peerAci: string, type: ReceiptType, timestamps: readonly number[]): Promise<boolean> {
     if (blockedDirect(r, peerAci)) { counts.unsupported++; return false; }
     const doc = encodeReceipt(type, [...new Set(timestamps)].sort((a, b) => a - b));
-    const item: Retained = { peerAci, timestamp: stamp(), doc: doc.toString('base64') };
-    doc.fill(0);
+    const item: Retained = { peerAci, timestamp: stamp(), doc: doc.toString('base64') }; doc.fill(0);
     if (await deliverAny(r, item)) return true;
     await retain(r, item);
     return false;
   }
   async function flushDeliveries(): Promise<void> {
-    const r = ready(), owed = [...deliveries];
-    deliveries.clear();
+    const r = ready(), owed = [...deliveries]; deliveries.clear();
     if (r) for (const [aci, timestamps] of owed) await receipt(r, aci, 'delivery', timestamps).catch(() => false);
   }
   async function process(e: DeliveredEnvelope): Promise<void> {

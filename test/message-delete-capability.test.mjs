@@ -15,13 +15,13 @@ import { entrypoint } from './fixtures/unlink/harness.mjs';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const AUTHOR = '11111111-1111-4111-8111-111111111111', CHAT = 'c'.repeat(32), MESSAGE = 'a'.repeat(32), OTHER = 'b'.repeat(32);
 
-test('the registry gains exactly messages.delete, last (after MSGR-14.5-DESKTOP messages.react): opaque row + message refs in; a flag and a state out; no id, aci or key field', async () => {
+test('the registry gains exactly messages.delete, last (after MSGR-14.5-DESKTOP messages.react, MSGR-14.8-DESKTOP messages.pin / messages.pins, the MSGR-14.9-DESKTOP timer channels and MSGR-15.8-DESKTOP chats.report): opaque row + message refs in; a flag and a state out; no id, aci or key field', async () => {
   assert.deepEqual(Object.keys(capabilities).slice(-1), ['messages.delete']);
   assert.deepEqual(capabilities['messages.delete'], { request: { ref: 'string', messageRef: 'string' }, response: { schemaVersion: 'number', deleted: 'boolean', state: 'string' } });
   for (const field of [...Object.keys(capabilities['messages.delete'].request), ...Object.keys(capabilities['messages.delete'].response)]) {
     assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|author|timestamp/i, field);
   }
-  assert.match(await read('src/preload/preload.cjs'), /'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.delete'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete'\]\);/);
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.messageDeleteBoundary\(\(\) => messageDeletes\) \}\)\);/, 'main.ts serves the channel through the composed service');
   assert.match(main, /createMessageDeletes\(\{[^]*?emit: \(event\) => accountSync\.emit\(event\)/, 'its only way out is the account sync');
@@ -35,7 +35,7 @@ test('delete.js is the only renderer script that invokes messages.delete, and it
   const source = await read('src/renderer/delete.js');
   assert.doesNotMatch(source, /console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML/);
   assert.match(source, /event\.isTrusted !== true \|\| asking === null\) return;/, 'only a trusted Delete click deletes');
-  assert.match(await read('src/renderer/index.html'), /<script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
+  assert.match(await read('src/renderer/index.html'), /<script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
 });
 
 test('consumed deleteSync: the PUBLISHED closed-inventory kind, written by the production codec and read back strictly; no kind or field added', () => {
@@ -49,7 +49,7 @@ test('consumed deleteSync: the PUBLISHED closed-inventory kind, written by the p
 });
 
 /** The service over controlled ports: one listed chat CHAT whose transcript holds MESSAGE (<AUTHOR>:<ts>); `emitted` records every event. */
-function service({ ready = true, id = `${AUTHOR}:1800000000000`, outcome = 'sent', reducerPurges = false } = {}) {
+function service({ ready = true, id = `${AUTHOR}:1800000000000`, outcome = 'sent', reducerPurges = false, candidates = ['conv-1'] } = {}) {
   const emitted = [], deleted = [];
   const transcript = (chatRef, ref) => (chatRef === CHAT ? { revision: '1', focus: ref === MESSAGE ? 0 : -1, messages: [{ messageRef: MESSAGE, id, at: 1, text: 't', outgoing: false }] } : null);
   const store = { get: () => undefined, put: async () => { throw new Error('nothing to null'); } };
@@ -58,7 +58,7 @@ function service({ ready = true, id = `${AUTHOR}:1800000000000`, outcome = 'sent
   const deletes = createMessageDeletes({ ready: () => (ready ? { ownAci: AUTHOR, store } : null), members: () => [{ row: { ref: CHAT }, id: 'conv-1' }],
     history: () => history, activity: () => null,
     // `reducerPurges`: the deleteSync reducer's effect (account-sync.ts emit applies it locally first) purges the message itself.
-    emit: async (event) => { emitted.push(event); if (reducerPurges) await purgeDeleted({ store, history, activity: null }, ['conv-1'], id, false); return outcome; },
+    emit: async (event) => { emitted.push(event); if (reducerPurges) await purgeDeleted({ store, history, activity: null }, candidates, id, false); return outcome; },
     now: () => 1_800_000_000_500 });
   const handlers = messageDeleteBoundary(() => deletes);
   return { emitted, deleted, call: (payload, senderUrl = entrypoint) => dispatchCapability(handlers, { senderUrl, entrypoint, channel: 'messages.delete', payload }) };
@@ -75,6 +75,13 @@ test('when the deleteSync reducer already purged the message, the service runs N
   const s = service({ reducerPurges: true });
   assert.deepEqual(await s.call({ ref: CHAT, messageRef: MESSAGE }), { schemaVersion: 1, deleted: true, state: 'deleted' });
   assert.deepEqual(s.deleted, [['conv-1', `${AUTHOR}:1800000000000`]], 'one deleteMessage: the reducer\'s; none after it');
+});
+
+test('MSGR-14.7 AC1: the same <author>:<ts> live in another chat (a peer reusing its timestamp) is never deleted; only the chat it was deleted from loses it', async () => {
+  // The reducer's candidates put the peer's direct chat ahead of the group the user deleted from; both hold the id live.
+  const s = service({ reducerPurges: true, candidates: ['conv-direct', 'conv-1'] });
+  assert.deepEqual(await s.call({ ref: CHAT, messageRef: MESSAGE }), { schemaVersion: 1, deleted: true, state: 'deleted' });
+  assert.deepEqual(s.deleted, [['conv-1', `${AUTHOR}:1800000000000`]], 'the selected chat purged, the other chat\'s message untouched');
 });
 
 test('the deleteSync effect probes only the chats the message can be in: a 1:1 text this account sent (its sent: key) is looked for in that one chat', async () => {
