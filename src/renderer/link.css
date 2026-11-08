@@ -4,8 +4,9 @@
    values the token export does not carry are named once below, so they can be swapped for tokens later. Fonts fall back
    to system-ui: the renderer CSP forbids the reference's remote font stylesheet. */
 :root {
-  --link-page-padding: 48px 24px;        /* reference page padding */
-  --link-layout-max: 980px;              /* reference content width */
+  --link-page-inset: 24px;               /* reference page inline padding */
+  --link-page-padding: 48px var(--link-page-inset); /* reference page padding */
+  --link-layout-max: 980px;              /* reference content width (inside the padding) */
   --link-layout-gap: 48px;
   --link-intro-gap: 24px;                /* = --space-6 */
   --link-title-size: 3rem;
@@ -23,8 +24,13 @@
   --link-qr-dark: #111A00;
   --link-qr-placeholder: #3A4546;
 }
-main.link-page { max-width: var(--link-layout-max); width: 100%; box-sizing: border-box; padding: var(--link-page-padding); }
-.link-layout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--link-layout-gap); }
+/* Override shell.css's main cap: the reference pads the page and caps only the centered inner layout. */
+main.link-page { max-width: none; width: 100%; box-sizing: border-box; padding: var(--link-page-padding); }
+.link-layout { max-width: var(--link-layout-max); margin-inline: auto;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--link-layout-gap); }
+/* Siblings keep the old page's inner width, including any padding of their own, and the same centered position. */
+main.link-page > :not(.link-layout) { max-width: calc(var(--link-layout-max) - 2 * var(--link-page-inset));
+  box-sizing: border-box; margin-inline: auto; }
 .link-intro { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: var(--link-intro-gap); }
 .link-intro h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--link-title-size);
   line-height: var(--link-title-line); letter-spacing: var(--link-title-tracking); text-wrap: balance; color: var(--color-text); }

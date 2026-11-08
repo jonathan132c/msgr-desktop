@@ -113,11 +113,14 @@ never used. An unconfigured build (no release trust root) makes no update reques
 The first-run screen is the board's `design/msgr/DesktopLink.dc.html` (`src/renderer/index.html`, every visual value in
 `src/renderer/link.css` over `tokens.css`, behavior in `src/renderer/link.js`). It shows a QR code for
 `msgr://link?address=<provisioning address>&key=<unpadded base64url public key>` and a "Show a new code" button; nothing is
-typed on the computer. The main process owns the whole flow (`src/main/provisioning.ts`):
+typed on the computer. The reference's 48px 24px padding surrounds a centered inner layout capped at 980px of content.
+The main process owns the whole flow (`src/main/provisioning.ts`):
 
 - a fresh ephemeral key from the pinned native libsignal module (`@signalapp/libsignal-client` 0.105.0, the version the
   iOS producer links; `src/main/link-native.ts`) and a provisioning address from the server socket
-  (`wss://<origin>/v1/provisioning/address`). "Show a new code" discards the old key and closes its socket;
+  (`wss://<origin>/v1/provisioning/address`). "Show a new code" discards the old key and closes its socket. An
+  unanswered code expires on the desktop's own timer after 10 minutes (the screen says so), whether or not the server
+  has closed the socket yet. When secure storage cannot open, no code can be shown, so the button is not offered;
 - the phone's relayed envelope is opened natively (X25519 + HKDF-SHA256 `msgr-provisioning` + AES-256-GCM, the MSGR-7.3-IOS
   contract; its pinned vector is `test/fixtures/provisioning/ios-vector.json`) and must carry exactly `v`, `aci`,
   `identityKeyPair`, `linkCode` and an optional `profileKey`. Tampered, expired (10 minutes), replayed or otherwise invalid
@@ -139,5 +142,8 @@ The server origin is build-time configuration, never source: set `MSGR_SERVER_CO
 `npm run contract:link-receipts -- --kit <gantry checkout> --instance <MSGR board dir>` rewrites
 `test/fixtures/contracts/link-receipts.json` (contract_gate.py on an isolated store, both directions);
 `test/link-contract.test.mjs` fails until it is re-run after a proposal change.
+
+The four follow-up fixes and their pending validation are recorded in
+[`docs/evidence/link-review-msgr-11.59-desktop.md`](docs/evidence/link-review-msgr-11.59-desktop.md).
 
 License: AGPL-3.0-only, consistent with the other MSGR repositories.

@@ -323,26 +323,31 @@ test('AC2 crash store: records are single-line, owner-only and bounded so a cras
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-// Absence scan over the production main process: no network or analytics path exists, so with default settings
-// there is nothing that COULD send an analytics/crash request (not merely a request that happens to fail).
+// Absence scan over the production main process: only the reviewed update/link/delivery modules below may match
+// these network patterns; diagnostics have no network or analytics path, even with crash collection enabled.
 const networkPatterns = [/\bnet\.(request|fetch)\b/, /\bfetch\s*\(/, /\bhttps?\.(request|get)\b/, /from ['"](node:)?https?['"]/,
-  /\bsubmitURL\b/, /uploadToServer\s*:\s*true/, /setUploadToServer/, /import[^;]*\b(analytics|telemetry|sentry|segment|mixpanel)\b/i];
+  /\bsubmitURL\b/, /uploadToServer\s*:\s*true/, /setUploadToServer/, /import[^;]*\b(analytics|telemetry|sentry|segment|mixpanel)\b/i,
+  /\bnew\s+WebSocket\b|\bwss:\/\/|from ['"]ws['"]/];
 const networkHits = (text) => networkPatterns.filter((p) => p.test(text)).map(String);
-test('AC1 no request: the scan catches a planted network or upload call (not vacuous)', () => {
+test('AC1 no request: the scan catches a planted network, socket or upload call (not vacuous)', () => {
   for (const planted of ["net.request('https://x')", "await fetch('https://x')", "https.request(opts)", "import https from 'node:https'",
-    "crashReporter.start({ submitURL: 'https://x', uploadToServer: true })", "import { init } from 'analytics'"]) {
+    "crashReporter.start({ submitURL: 'https://x', uploadToServer: true })", "import { init } from 'analytics'",
+    "new WebSocket('wss://x')", "const socket = new WebSocket(url)", "open(`wss://${host}/v1/websocket`)", "import WebSocket from 'ws'"]) {
     assert.notDeepEqual(networkHits(planted), [], planted);
   }
 });
 // The one reviewed network path is MSGR-16.17-DESKTOP's signed-update boundary: a main-process https GET of the
 // operator-configured update feed and artifact only (an unconfigured build, the default, never touches the network:
-// test/release-config.test.mjs). It is pinned to exactly its known hits, so any other network, upload or analytics
-// call anywhere in the main process still fails, and no diagnostics module may reach it. The second reviewed path is
-// MSGR-12.6-DESKTOP's device link: link-ports' main-process https PUT /v1/devices/link to the server origin from
-// dist/server-config.json only (unconfigured by default: no request). The third is MSGR-12.9-DESKTOP's unlink-ports
-// (DELETE /v1/devices/:id and the 401 probe, same origin, only while linked). All are pinned to exactly their known hits.
+// test/release-config.test.mjs). The second reviewed path is MSGR-12.6-DESKTOP's device link: link-ports'
+// main-process https PUT /v1/devices/link and its unauthenticated wss provisioning socket, both to the server origin
+// from dist/server-config.json only (unconfigured by default: no request). The third is MSGR-12.9-DESKTOP's
+// unlink-ports: the authenticated wss /v1/websocket watcher (which MSGR-12.12-DESKTOP delivery rides), DELETE
+// /v1/devices/:id and the 401 probe, same origin, only while linked. Each is pinned to exactly its known hits, sockets
+// included (the last pattern), so an unlisted module acquiring a matched network, socket, upload or analytics call
+// fails the scan, and no diagnostics module may reach these paths.
+const socketPattern = String(networkPatterns.at(-1));
 const updateNetwork = Object.freeze({ updater: [String(networkPatterns[1])], 'update-ports': [String(networkPatterns[3])],
-  'link-ports': [String(networkPatterns[3])], 'unlink-ports': [String(networkPatterns[3])] });
+  'link-ports': [String(networkPatterns[3]), socketPattern], 'unlink-ports': [String(networkPatterns[3]), socketPattern] });
 test('AC1 no request: the compiled main process and its sources contain no network, upload or analytics call', async () => {
   const files = [];
   for (const [dir, ext] of [['src/main/', '.ts'], ['dist/main/', '.js']]) {

@@ -12,7 +12,8 @@ import { encodeQr, qrRows } from './qr.js';
  * nothing (MSGR-12.5/12.7/12.12-DESKTOP own those). Steps:
  *   1. newCode(): a fresh native ephemeral key, a fresh provisioning address from the server socket, and the QR
  *      msgr://link?address=…&key=…; the previous code's key is discarded and its socket closed, so it can never open
- *      an envelope again ("Show a new code" invalidates the old code).
+ *      an envelope again ("Show a new code" invalidates the old code). The desktop's own timer (ports.timer) expires an
+ *      unanswered code after codeLifetimeMs, independently of the server closing its socket.
  *   2. The relayed envelope is opened natively and validated (v/aci/identityKeyPair/linkCode/optional profileKey).
  *      Tampered, expired (older than codeLifetimeMs on the injected clock) or replayed envelopes cannot link.
  *   3. registrationId and the device password are generated natively; PUT /v1/devices/link spends the one-time link code.
@@ -24,7 +25,7 @@ import { encodeQr, qrRows } from './qr.js';
 export const linkStates = Object.freeze(['unconfigured', 'connecting', 'waiting', 'linking', 'ready-for-initial-sync', 'failed'] as const);
 export type LinkState = (typeof linkStates)[number];
 export const linkReasons = Object.freeze(['', 'device-limit', 'expired', 'replayed', 'invalid-envelope', 'account-mismatch',
-  'network', 'server', 'store', 'already-linked'] as const);
+  'network', 'server', 'store', 'store-write', 'already-linked'] as const);
 export type LinkReason = (typeof linkReasons)[number];
 /** The refusal copy the link screen shows for an account at the 5-device limit. */
 export const deviceLimitMessage = 'This account already has 5 linked devices';
@@ -48,6 +49,11 @@ export interface LinkPorts {
   putLink(body: string): Promise<{ status: number; body: Uint8Array }>;
   store: LinkedDeviceStore;
   now(): number;
+  /**
+   * Schedules `fn` after `ms` and returns its cancel. REQUIRED: the desktop's own expiry of an unanswered code
+   * (codeLifetimeMs after it was shown), so the screen and its poll never wait on the server closing the socket.
+   */
+  timer(fn: () => void, ms: number): () => void;
   deviceName?: string;
   /** Called once the flow reaches ready-for-initial-sync by linking (MSGR-12.9-DESKTOP starts its revocation watcher). */
   onLinked?: () => void;
@@ -79,12 +85,13 @@ export function staticLinkFlow(state: 'unconfigured' | 'connecting' | 'failed', 
 export function createLinkFlow(ports: LinkPorts): LinkFlow {
   let state: LinkState = 'connecting', reason: LinkReason = '', uri = '', qr = '';
   let generation = 0, issuedAt = 0, key: EphemeralProvisioningKey | null = null, channel: ProvisioningChannel | null = null;
-  let inFlight: Promise<void> = Promise.resolve();
+  let inFlight: Promise<void> = Promise.resolve(), cancelExpiry: (() => void) | null = null;
   const seen = new Set<string>();
   const status = (): LinkStatus => Object.freeze({ state, reason, qr: state === 'waiting' ? qr : '', uri: state === 'waiting' ? uri : '' });
   const context = (): LinkedDeviceContext => readLinkedDevice(ports.store, ports.native);
   const fail = (why: LinkReason) => { state = 'failed'; reason = why; };
   const retire = () => {
+    cancelExpiry?.(); cancelExpiry = null;
     key?.discard(); key = null;
     channel?.close(); channel = null;
     uri = ''; qr = '';
@@ -93,7 +100,8 @@ export function createLinkFlow(ports: LinkPorts): LinkFlow {
 
   async function receive(gen: number, ch: ProvisioningChannel, held: EphemeralProvisioningKey): Promise<void> {
     const frame = await ch.next();
-    if (gen !== generation) return;
+    // A pending frame must not replace the desktop timer's terminal expiry after its key was retired.
+    if (gen !== generation || state !== 'waiting') return;
     // The server closes an unprovisioned socket after ten minutes: that code is dead, so the screen says so.
     if (frame === null) { retire(); fail('expired'); return; }
     const envelope = decodeEnvelope(frame);
@@ -134,9 +142,10 @@ export function createLinkFlow(ports: LinkPorts): LinkFlow {
     try {
       await ports.store.put(linkedDeviceNamespace, linkedDeviceRecordId, linkedDeviceRecord({ aci: linked.aci, deviceId: linked.deviceId,
         registrationId, identityKeyPair: plaintext.identityKeyPair, profileKey: plaintext.profileKey, deviceName, devicePassword: password }));
-    } catch { fail('store'); return; }
+    } catch { fail('store-write'); return; }
     const ready = context().state === 'ready-for-initial-sync';
-    state = ready ? 'ready-for-initial-sync' : 'failed'; reason = ready ? '' : 'store';
+    // Unlike a store that could not open (static failed/store), this flow can still generate a fresh code.
+    state = ready ? 'ready-for-initial-sync' : 'failed'; reason = ready ? '' : 'store-write';
     if (ready) { try { ports.onLinked?.(); } catch { /* the link itself stands */ } }
   }
 
@@ -161,6 +170,9 @@ export function createLinkFlow(ports: LinkPorts): LinkFlow {
       key = fresh; channel = opened; issuedAt = ports.now();
       uri = linkUri(opened.address, fresh.publicKey); qr = qrRows(encodeQr(uri));
       state = 'waiting';
+      // The desktop expires its own code: an unanswered code dies at codeLifetimeMs even if the server never closes the
+      // socket. retire() (a relayed frame, stop() or a fresh code) cancels it, and a stale firing changes nothing.
+      cancelExpiry = ports.timer(() => { if (gen === generation && state === 'waiting') { retire(); fail('expired'); } }, codeLifetimeMs);
       inFlight = receive(gen, opened, fresh).catch(() => { if (gen === generation) { retire(); fail('server'); } });
       return status();
     },

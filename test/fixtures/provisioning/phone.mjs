@@ -45,14 +45,20 @@ export function fakeChannel(address) {
     get closed() { return closed; },
   };
 }
-/** Controlled ports: channels are recorded, putLink answers from `respond`, time from `clock`. */
+/**
+ * Controlled ports: channels are recorded, putLink answers from `respond`, time from `clock`. Every scheduled timer is
+ * recorded as {fn, ms, cancelled} and never runs by itself: fireTimer(i) runs it on demand (even after a cancel, so a
+ * test can prove a stale firing changes nothing).
+ */
 export function controlledPorts({ native, store, respond, clock = { now: 1_700_000_000_000 } }) {
-  const channels = [], puts = [];
+  const channels = [], puts = [], timers = [];
   let counter = 0;
   return {
-    channels, puts, clock,
+    channels, puts, clock, timers,
+    fireTimer: (i) => timers[i].fn(),
     ports: {
       native, store, now: () => clock.now,
+      timer: (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return () => { t.cancelled = true; }; },
       openChannel: async () => {
         const address = Buffer.alloc(16, ++counter).toString('base64url');
         const channel = fakeChannel(address); channels.push(channel); return channel;

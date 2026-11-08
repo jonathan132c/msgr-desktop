@@ -17,7 +17,8 @@
     'invalid-envelope': 'That link could not be verified. Show a new code.',
     'account-mismatch': 'That link was for another account. Show a new code.',
     network: 'Could not reach the server. Show a new code.', server: 'Linking did not finish. Show a new code.',
-    store: 'Secure storage on this computer is unavailable.', 'already-linked': 'This computer is already linked.' };
+    store: 'Secure storage on this computer is unavailable.', 'store-write': 'Secure storage on this computer is unavailable.',
+    'already-linked': 'This computer is already linked.' };
   const paint = (qr) => {
     const rows = qr === '' ? [] : qr.split('/');
     canvas.hidden = rows.length === 0; placeholder.hidden = rows.length > 0;
@@ -32,7 +33,8 @@
   const render = (s) => {
     status.textContent = s.state === 'failed' ? (reasons[s.reason] ?? messages.unavailable) : (messages[s.state] ?? messages.unavailable);
     paint(s.state === 'waiting' ? s.qr : '');
-    button.hidden = !(s.state === 'waiting' || s.state === 'failed' || s.state === 'connecting');
+    // A store that refused to open cannot show a code; a commit failure (store-write) keeps the active flow's retry.
+    button.hidden = !(s.state === 'waiting' || (s.state === 'failed' && s.reason !== 'store') || s.state === 'connecting');
     button.disabled = s.state === 'connecting';
     region.dataset.state = s.state; region.dataset.reason = s.reason ?? '';
   };
