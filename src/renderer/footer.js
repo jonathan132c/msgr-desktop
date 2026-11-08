@@ -4,8 +4,9 @@
 // left before the relay's 45-day idle unlink; it renews nothing). The footer reproduces the design of record's chat-list
 // footer (design/msgr/Desktop.dc.html): "Linked to your phone. This computer unlinks after 45 days without use." From day
 // 38 it switches to the warning copy naming the days left (data-warn), and the launch banner shows from the FIRST linked
-// answer this script receives, which is the app launch (or the window reload after a wipe). Text is written with textContent,
-// only when it changes, so a poll does not re-announce the same text in the live region.
+// answer this script receives, which is the app launch (or the window reload after a wipe). While visible, the banner's
+// day count follows later polls (MSGR-11.117-DESKTOP). Text is written with textContent only when it changes, so a poll
+// does not re-announce the same text in the live region.
 (() => {
   const footer = document.getElementById('idle-footer');
   if (!footer) return;
@@ -30,8 +31,8 @@
     if (!launched && shown) {
       launched = true;
       banner.hidden = !warn;
-      if (warn) write(bannerText, s.state === 'warning' ? launch(left) : expired);
     } else if (!warn) banner.hidden = true;
+    if (!banner.hidden && warn) write(bannerText, s.state === 'warning' ? launch(left) : expired);
     footer.dataset.state = s.state;
   };
   const bridge = window.msgr;

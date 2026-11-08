@@ -49,6 +49,14 @@ digest of the current launch sources (`test/probe/evidence.mjs`). If you change 
 sources without re-running the probe, the gate fails. An OS floor with no report is shown as
 a todo (incomplete evidence) and is never counted as passed.
 
+The idle warning (`src/renderer/footer.js`, MSGR-11.117-DESKTOP) refreshes an already-visible launch banner's
+day count on successful `idle.status` polls, including singular-day and expired copy. Unchanged text causes no
+repeated live-region write. The first linked response still decides launch visibility; renewal hides the banner,
+and later warnings update only the footer. `test/idle-capability.test.mjs` covers these transitions in one session
+through the production idle service, boundary, dispatcher and renderer script. This correction needs a fresh
+native probe report because `footer.js` participates in the launch digest. Node regressions do not establish
+native layout, real timer delivery or live relay expiry; deferred OS/device/service observations remain incomplete.
+
 The MSGR board is the implementation source of truth. The full desktop spec lives under
 `docs/product/desktop-spec.md`. Shared design exports are maintained on the MSGR board.
 
