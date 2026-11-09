@@ -28,7 +28,9 @@
 //     opens nothing) and Delete (this device only), which opens the #chat-delete-confirm dialog (focus on Cancel; Cancel /
 //     Escape / a script-made click send nothing; only a TRUSTED Delete click sends chats.delete, once). Every action targets
 //     the ref the menu was opened on, never a row index. Signals: #row-menu data-action / data-acted, #chat-delete-confirm
-//     data-state / data-answer.
+//     data-state / data-answer. MSGR-15.7-DESKTOP: for a DIRECT row, Block / Unblock (#row-menu-block), shown and labelled from
+//     ONE chats.blockStatus for the opened ref; the menu writes that ref on #row-menu data-ref and block.js does the rest (its
+//     confirm, trusted clicks only).
 //   - Settings > Chat folders (#folders): the folders in order with their chat count, Edit (rename inline in #folders-rename:
 //     Enter saves, Escape cancels; the field is a plain text input), drag-to-reorder (dragstart/dragover/drop) and the
 //     keyboard equivalent (Move up / Move down, or Alt+ArrowUp / Alt+ArrowDown on a folder), and create (#folders-new-name +
@@ -58,8 +60,10 @@
   const act = { pin: by('row-menu-pin'), read: by('row-menu-read'), window: by('row-menu-window'), remove: by('row-menu-delete') };
   const rowActions = by('row-menu-actions'), chatBox = by('chat-delete-confirm'), chatName = by('chat-delete-name');
   const chatCancel = by('chat-delete-cancel'), chatOk = by('chat-delete-ok'), multiToggle = by('multi-toggle');
+  // MSGR-15.7-DESKTOP: Block / Unblock for a direct row (block.js acts on it; absent markup: no such item).
+  act.block = by('row-menu-block');
   const actions = rowActions && act.pin && act.read && act.window && act.remove && chatBox && chatName && chatCancel && chatOk
-    ? [act.pin, act.read, act.window, act.remove] : [];
+    ? [act.pin, act.read, act.window, ...(act.block ? [act.block] : []), act.remove] : [];
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const count = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
@@ -195,8 +199,20 @@
     rowItems.replaceChildren(...choices);
     // MSGR-13.7-DESKTOP: Pin or Unpin from the row's own converged state; Open in new window only where multi-chat runs.
     if (actions.length) { const pinned = row.dataset.pinned === 'true'; write(act.pin, pinned ? 'Unpin' : 'Pin'); act.pin.dataset.onTop = String(!pinned); act.window.hidden = !multiToggle || !adds; }
+    rowMenu.dataset.ref = ref;
+    if (actions.length && act.block) labelBlock(ref, row.dataset.kind === 'direct');
     showMenu(rowMenu, ref, row, how);
   };
+  // MSGR-15.7-DESKTOP: the item shows only for a direct row, once ONE chats.blockStatus for the ref the menu was opened on said
+  // known (Block / Unblock from its answer); an answer for a menu opened since is dropped.
+  function labelBlock(ref, direct) {
+    act.block.hidden = true; delete act.block.dataset.blocked;
+    if (!direct) return;
+    void bridge.invoke('chats.blockStatus', { ref }).catch(() => null).then((s) => {
+      if (!s || s.known !== true || open.node !== rowMenu || open.ref !== ref) return;
+      write(act.block, s.blocked === true ? 'Unblock' : 'Block'); act.block.dataset.blocked = String(s.blocked === true); act.block.hidden = false;
+    });
+  }
   const menuKeys = (node) => (event) => {
     const list = entries(node).filter((b) => !b.disabled), at = list.indexOf(event.target);
     const moves = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 };
@@ -350,6 +366,7 @@
     const b = up(event.target, rowActions, (n) => n.parentNode === rowActions), ref = open.ref, opener = open.opener;
     if (!b || b.disabled || b.hidden || ref === null) return;
     closeMenu(rowMenu, false);
+    if (b === act.block) return; // MSGR-15.7-DESKTOP: block.js opened its confirm from the item's own click (before this bubbled here)
     if (b === act.remove) askChatDelete(ref, opener); else void chatAction(b, ref);
   });
   const chatAsking = { ref: null, opener: null };

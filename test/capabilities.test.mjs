@@ -59,7 +59,7 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-14.7-DESKTOP: Delete for me of one message.
       'messages.delete',
       // MSGR-16.4-DESKTOP: Settings > Username, newest last.
-      'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink']);
+      'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink', 'chats.blockStatus', 'chats.block', 'chats.unblock']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

@@ -9,7 +9,7 @@ import * as unlinkBoundaryModule from '../dist/main/unlink-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { pendingRevocationFile, readPendingRevocation } from '../dist/main/wipe.js';
 import { snapshotTree } from './fixtures/fake-secret-store.mjs';
-import { unlinkHarness } from './fixtures/unlink/harness.mjs';
+import { unlinkHarness, within } from './fixtures/unlink/harness.mjs';
 import { drain, loadSettingsUi } from './fixtures/unlink/settings-ui.mjs';
 
 const { unlinkBoundary } = unlinkBoundaryModule;
@@ -31,7 +31,7 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image', 'attachments.animation',
     'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read',
     'typing.set', 'typing.status', 'messages.edit', 'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete',
-    'chats.pin', 'chats.delete', 'preview.generate', 'preview.cancel', 'preview.card', 'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete', 'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink']);
+    'chats.pin', 'chats.delete', 'preview.generate', 'preview.cancel', 'preview.card', 'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete', 'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink', 'chats.blockStatus', 'chats.block', 'chats.unblock']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.
@@ -62,6 +62,30 @@ test('AC3: settings.devices shows this computer only, read-only, with no id, cre
     assert.equal(h.deletes.length + h.wipes.items.length, 0, 'a refused request never reaches the unlink');
     assert.equal((await call(boundaryFor(h, true), 'settings.devices')).remoteRevocationPending, true);
   } finally { await h.cleanup(); }
+});
+test('MSGR-11.114: dispatcher returns failed for an unlinked confirmation', async () => {
+  const h = await unlinkHarness();
+  try {
+    const canary = { retained: 'unlink-dispatcher-canary' };
+    await h.store().put('session', 'unlink-confirm-canary', canary);
+    h.ports.context = () => ({ state: 'unlinked' });
+    const handlers = unlinkBoundary({ context: () => h.ports.context(), unlink: () => h.service, pendingRevocation: async () => false });
+    const before = await snapshotTree(h.s.dir), state = h.service.state();
+    const pages = h.pages.map((page) => ({ url: page.url, loads: [...page.loads] }));
+    const viewBefore = await call(handlers, 'settings.devices', {}, entry);
+    assert.deepEqual(viewBefore, { schemaVersion: 1, state: 'unlinked', deviceName: '', remoteRevocationPending: false });
+    assert.deepEqual(await within(call(handlers, 'unlink.confirm', {}, entry), 'dispatcher refused unlinked confirmation'),
+      { schemaVersion: 1, state: 'failed' });
+    assert.deepEqual(await call(handlers, 'settings.devices', {}, entry), viewBefore, 'the settings view is unchanged');
+    assert.equal(h.service.state(), state, 'the service state is unchanged');
+    assert.deepEqual(h.marks, [], 'no durable unlink marker');
+    assert.deepEqual(h.deletes, [], 'no DELETE'); assert.deepEqual(h.probes, [], 'no probe');
+    assert.deepEqual(h.wipes.items, [], 'no shared wipe'); assert.deepEqual(h.steps, [], 'no wipe steps');
+    assert.deepEqual(h.authUse, [], 'no authenticated work'); assert.deepEqual(h.relinked.items, [], 'no relink');
+    assert.deepEqual(h.pages.map((page) => ({ url: page.url, loads: [...page.loads] })), pages, 'no window reset');
+    assert.deepEqual(h.store().get('session', 'unlink-confirm-canary'), canary, 'the canary remains readable');
+    assert.deepEqual(await snapshotTree(h.s.dir), before, 'every stored byte is unchanged');
+  } finally { h.service.stop(); await h.cleanup(); }
 });
 test('AC2: unlink.confirm through the production dispatcher revokes, runs the shared wipe and reports unlinked', async () => {
   const h = await unlinkHarness({ deleteStatus: 204 });

@@ -1,0 +1,91 @@
+# Blackboard contract record for MSGR-15.7-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/chat-block-capability.test.mjs pins
+# the schema; test/block-contract.test.mjs pins the dependsOn entry to the production codec (src/main/account-sync-codec.ts
+# accountStateWire / accountStateEnums / accountStateOptional / accountStateNullable), the retained MSGR-7.5-IOS blockSync
+# bytes, the transcribed server route facts to src/main/chat-block-ports.ts and the published inventory as unchanged.
+key: MSGR-15.7-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated). A person crosses only as
+# the chat list's or the requests list's opaque 32-hex row ref, re-derived in the main process against what is listed now.
+#   chats.blockStatus {ref} -> {known, blocked}: read-only; known is false when the ref is no listed direct chat / request.
+#   chats.block {ref} -> {done, state} / chats.unblock {ref} -> {done, state}: sent only after the renderer's own confirm
+#     (Cancel / Escape send nothing); a malformed ref or a group / Note to Self refuses the whole call. state: done | unchanged
+#     | offline | limit | unavailable.
+# No aci, number, hash, conversation id, message id or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - chats.blockStatus
+    - chats.block
+    - chats.unblock
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Desktop exposes no new wire. Block / Unblock follow MSGR-5.7-IOS (msgr-ios ConversationRequestActions.block / unblock): the
+# server's block list FIRST, then the local flag, then the PUBLISHED MSGR-7.5-IOS blockSync, emitted unchanged (no kind or
+# field added).
+exposes: []
+
+dependsOn:
+- name: msgr-linked-account-state-v1
+  requires:
+    fields:
+    - blockSync.kind
+    - blockSync.timestamp
+    - blockSync.peerAci
+    - blockSync.blocked
+    wire:
+      blockSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - blockSync
+      blockSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      blockSync.peerAci:
+        name: peerAci
+        nullable: false
+        optional: false
+      blockSync.blocked:
+        name: blocked
+        nullable: false
+        optional: false
+
+consumes:
+  blockSync: 'msgr-linked-account-state-v1 blockSync {v, kind, timestamp, peerAci, blocked} emitted ONCE per Block / Unblock, only after the server answered 204, at max(now, stored block:<peerAci> + 1) through account-sync.ts emit: applied locally first by the production blockSync reducer (block:<peerAci> = 1 / 0, last-writer-wins, account-wide; the synced direct row''s blocked flag), then one sealed own-aci sync outbox entry to this account''s OTHER devices (offline: retained, sent once on the next authenticated connect); never addressed to the peer'
+  serverBlocks: 'msgr-server MSGR-2.5 block list, TRANSCRIBED (no published producer contract record exists for it, as for the MSGR-2.1 / 2.4 routes in msgr-16-4-desktop.yaml) from msgr-server src/accounts/block-routes.ts: PUT /v1/accounts/blocks/<aci> (no body, device Basic auth) -> 204 (idempotent) | 409 BLOCK_LIMIT_REACHED (MAX_BLOCKS 1024) | 400 self-block; DELETE /v1/accounts/blocks/<aci> -> 204 (idempotent); the blocker is always the authenticated account; the target aci is never logged by the server; a batch from a sender the recipient blocked answers 200 but is stored, notified and logged nowhere (src/messages)'
+
+serverRoutes:
+  source: 'msgr-server src/accounts/block-routes.ts (MSGR-2.5-SERVER), transcribed; an upstream route change is invisible to this repo''s gate until re-transcribed'
+  path: /v1/accounts/blocks
+  block: 'PUT /v1/accounts/blocks/<aci> -> 204 done | 409 limit | anything else offline'
+  unblock: 'DELETE /v1/accounts/blocks/<aci> -> 204 done | anything else offline'
+  list: 'GET /v1/accounts/blocks -> 200 {blocks} (NOT called by desktop; named gap below)'
+
+copy:
+  blockTitle: Block
+  unblockTitle: Unblock
+  blockedText: You blocked this person
+  requestActionFailedText: Could not complete that. Try again.
+  iosSource: 'msgr-ios ConversationPresenter blockTitle / unblockTitle / blockedText / requestActionFailedText (MSGR-5.7-IOS); the confirm copy and the answers in block-live are desktop-proposed (iOS''s contact profile asks Block <name>? before blocking)'
+
+localState:
+  block: 'profile/account-state block:<aci> (blockSync reducer, last-writer-wins) and the synced direct row''s blocked flag (shape unchanged); THE block rule (messages-policy.ts blockDecides): the key decides whenever it exists, the flag only for a peer no blockSync named, so a later phone snapshot can neither undo a newer Unblock nor a newer Block (named regression R1)'
+  enforcement: 'blocked = no send (messages.ts send / attachment / edit / reaction / pin / receipt: unsupported, nothing written or fetched), no typing (messages-policy.ts typingMayLeave re-checked on the lane), no read or delivery receipt (receipts.ts), and every envelope from the peer refused before decryption with nothing written (messages.ts authorize)'
+  pendingRequest: 'blocking a pending request writes no accept: key and sends nothing to the requester; it leaves both lists (chats.ts)'
+  noResurrection: 'Block / Unblock write no history or system row; Unblock of a reported peer (MSGR-15.8) relists the request with no messages: the purge''s tombstones stay (named regression R2)'
+  explicitOnly: 'only chats.unblock (block.js, after a trusted click in its block-confirm dialog) writes block:<aci> 0 from this computer; no receive, Accept or send path unblocks'
+  noLog: 'nothing in chat-block.ts, chat-block-ports.ts, chat-block-boundary.ts or block.js logs'
+
+prerequisites:
+  requests: 'MSGR-13.6-DESKTOP (blocked-by): the requests list, its opaque refs and chats.ts pending()'
+  accountSync: 'MSGR-12.11-DESKTOP (blocked-by): the own-device account-state transport the blockSync rides, and its blockSync reducer'
+  calls: 'named gap: calls are not built on desktop (no call path to stop here); the server-side block covers call envelopes like every other batch'
+  launchReconcile: 'named gap: GET /v1/accounts/blocks (iOS''s launch reconcile, server wins) is not called by desktop'
+  reportServerBlock: 'named gap: MSGR-15.8-DESKTOP Report still does not call PUT /v1/accounts/blocks (its retained one-own-aci-PUT network edge is unchanged)'
+  blockedRequestUnblock: 'named gap: a blocked pending request is in neither list, so desktop offers no Unblock for it (the phone can)'
+  designArtboard: 'Desktop.dc.html has no block, unblock or confirm artboard; the details section reuses the details column''s card rows, the request Block the Linked devices button (link.css .devices-button) and the confirm the folder delete confirm (workspace.css .folder-confirm); named gap for design review'
+  deferredObservations: 'NOT passed here: a live phone applying this computer''s blockSync and unblock, a live msgr-server block round trip, a live iOS side-by-side of the copy, and every OS / device / signing proof; they need their declared verification stage'

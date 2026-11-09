@@ -70,7 +70,9 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
       // MSGR-14.9-DESKTOP: the timer script, deferred after it (its row listener follows ui.js's).
       ['src="./timer.js" defer', ''],
       // MSGR-16.4-DESKTOP: Settings > Username, deferred last (it owns only the #username section).
-      ['src="./username.js" defer', '']]);
+      ['src="./username.js" defer', ''],
+      // MSGR-15.7-DESKTOP: Block / Unblock, deferred last (its row listener follows ui.js's; it owns #block and #block-confirm).
+      ['src="./block.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
