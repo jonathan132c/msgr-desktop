@@ -55,7 +55,10 @@ export type UnlinkState = 'unlinked' | 'watching' | 'unlinking' | 'wiped' | 'sto
 export interface UnlinkService {
   /** Starts the revocation watcher when this computer is linked; idempotent. */
   start(): void;
-  /** Unlink this computer (confirmed): remote revocation attempt, then the wipe. */
+  /**
+   * Unlink this computer (confirmed): remote revocation attempt, then the wipe. Joins a wipe already in flight;
+   * otherwise refuses contexts other than ready-for-initial-sync and unreadable without stopping work or changing state.
+   */
   confirmUnlink(): Promise<'unlinked' | 'failed'>;
   /**
    * Relay idle expiry (MSGR-12.10-DESKTOP): 45 days without use. The relay has already unlinked this device, so nothing
@@ -122,7 +125,9 @@ export function createUnlinkService(ports: UnlinkPorts): UnlinkService {
     },
     async confirmUnlink(): Promise<'unlinked' | 'failed'> {
       if (wiping) return wiping;
-      const current = ports.context(), ctx = current.state === 'ready-for-initial-sync' ? current : null;
+      const current = ports.context();
+      if (current.state !== 'ready-for-initial-sync' && current.state !== 'unreadable') return 'failed';
+      const ctx = current.state === 'ready-for-initial-sync' ? current : null;
       halt(); state = 'unlinking';
       // Unreadable: no id or credential to send with, so the revocation stays owed for an unknown device id.
       let pending: PendingRevocation = current.state === 'unreadable' ? 'unknown' : null;
