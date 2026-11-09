@@ -17,9 +17,9 @@ import { readLinkedDevice } from '../dist/main/identity-adapter.js';
 import { backoffMs, jitteredMs, remoteDoneStatuses, stableOpenMs, wipeSequence } from '../dist/main/unlink.js';
 import { classifyClose, httpsDeleteDevice, httpsProbe, revokedCloseCodes, watchSocket } from '../dist/main/unlink-ports.js';
 import { completeWipeAtStartup, nodeWipeFs, pendingRevocationFile, readPendingRevocation, wipeMarkerFile, wipeMarkerFormat } from '../dist/main/wipe.js';
-import { filesUnder, scanForSecrets } from './fixtures/fake-secret-store.mjs';
+import { filesUnder, scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
 import { aci } from './fixtures/provisioning/phone.mjs';
-import { entrypoint, unlinkHarness } from './fixtures/unlink/harness.mjs';
+import { entrypoint, unlinkHarness, within } from './fixtures/unlink/harness.mjs';
 
 const secretsOf = (h) => [h.ctx.deviceAuth().password, h.ctx.identityKeyPair().toString('base64'), h.ctx.profileKey().toString('base64'),
   h.ctx.identityKeyPair(), h.ctx.aci, h.phone.code];
@@ -119,6 +119,81 @@ test('AC1: a refused reconnect whose probe answers 401 UNAUTHORIZED (revoked whi
     assert.deepEqual(h.wipes.items, [null]);
     await assertWipedAndRelinked(h);
   } finally { await h.cleanup(); }
+});
+test('MSGR-11.114: unlinked confirmation refuses without changing local state', async () => {
+  const h = await unlinkHarness();
+  try {
+    const canary = { retained: 'unlink-confirm-canary' };
+    await h.store().put('session', 'unlink-confirm-canary', canary);
+    const record = h.store().get('protocol', 'linked-device');
+    // Control only the context port: the real encrypted store still holds linked identity and canary data.
+    h.ports.context = () => ({ state: 'unlinked' });
+    const before = await snapshotTree(h.s.dir), state = h.service.state();
+    const pages = h.pages.map((page) => ({ url: page.url, loads: [...page.loads] }));
+    assert.equal(await within(h.service.confirmUnlink(), 'unlinked confirmation refused'), 'failed');
+    assert.equal(h.service.state(), state, 'refusal leaves the service state unchanged');
+    assert.deepEqual(h.marks, [], 'no durable unlink marker');
+    assert.deepEqual(h.deletes, [], 'no DELETE'); assert.deepEqual(h.probes, [], 'no probe');
+    assert.deepEqual(h.wipes.items, [], 'no shared wipe'); assert.deepEqual(h.steps, [], 'no wipe steps');
+    assert.deepEqual(h.authUse, [], 'no authenticated work'); assert.deepEqual(h.relinked.items, [], 'no relink');
+    assert.deepEqual(h.pages.map((page) => ({ url: page.url, loads: [...page.loads] })), pages, 'no window reset');
+    assert.deepEqual(h.store().get('session', 'unlink-confirm-canary'), canary, 'the canary remains readable');
+    assert.deepEqual(h.store().get('protocol', 'linked-device'), record, 'the linked record remains readable');
+    assert.deepEqual(await snapshotTree(h.s.dir), before, 'every stored byte is unchanged');
+  } finally { h.service.stop(); await h.cleanup(); }
+});
+test('MSGR-11.114: refused confirmation preserves the watcher', async () => {
+  const h = await unlinkHarness();
+  try {
+    let current = h.ctx;
+    h.ports.context = () => current;
+    h.service.start();
+    const first = await h.sockets.next(0, 'watcher socket opened before refusal');
+    const before = await snapshotTree(h.s.dir), state = h.service.state();
+    current = { state: 'unlinked' };
+    assert.equal(await within(h.service.confirmUnlink(), 'confirmation refused while watching'), 'failed');
+    assert.equal(first.closed, false, 'refusal does not halt the socket');
+    assert.equal(h.service.state(), state, 'refusal leaves the watcher state unchanged');
+    assert.deepEqual(h.marks, [], 'no durable unlink marker');
+    assert.deepEqual(h.deletes, [], 'no DELETE'); assert.deepEqual(h.probes, [], 'no probe');
+    assert.deepEqual(h.wipes.items, [], 'no shared wipe'); assert.deepEqual(h.steps, [], 'no wipe steps');
+    assert.deepEqual(await snapshotTree(h.s.dir), before, 'every stored byte is unchanged');
+    current = h.ctx;
+    first.end('network', 1006, true);
+    const wait = await h.delays.next(0, 'preserved watcher requested reconnect backoff');
+    assert.equal(wait.ms, backoffMs(0)); wait.release();
+    const second = await h.sockets.next(1, 'preserved watcher reconnected');
+    assert.equal(second.auth.username, first.auth.username, 'the watcher generation survives the refusal');
+    assert.deepEqual(h.authUse.map((use) => use.port), ['watch', 'watch']);
+    assert.deepEqual(h.wipes.items, [], 'reconnecting still never wipes');
+  } finally {
+    h.service.stop(); for (const wait of h.delays.items) wait.release();
+    await h.cleanup();
+  }
+});
+test('MSGR-11.114: confirmation joins an existing wipe after context becomes unlinked', async () => {
+  const h = await unlinkHarness();
+  let release, entered, confirming, joining;
+  const barrier = new Promise((resolve) => { release = resolve; });
+  const wiped = new Promise((resolve) => { entered = resolve; });
+  const wipe = h.ports.wipe;
+  h.ports.wipe = async (pending) => { await wipe(pending); entered(); await barrier; };
+  try {
+    confirming = h.service.confirmUnlink();
+    await within(wiped, 'shared wipe and relink completed while confirmation is held');
+    assert.equal(h.link().context().state, 'unlinked');
+    joining = h.service.confirmUnlink();
+    release();
+    assert.deepEqual(await within(Promise.all([confirming, joining]), 'both confirmations joined the wipe'), ['unlinked', 'unlinked']);
+    assert.deepEqual(h.marks, [{ deviceId: h.ctx.deviceId, deletesBefore: 0 }], 'one marker before the DELETE');
+    assert.equal(h.deletes.length, 1, 'one DELETE'); assert.deepEqual(h.wipes.items, [null], 'one shared wipe');
+    await assertWipedAndRelinked(h);
+    assert.equal(h.relinked.items.length, 1, 'one reset and relink sequence');
+  } finally {
+    release(); h.service.stop();
+    try { await within(Promise.all([confirming, joining]), 'outstanding confirmations finished'); }
+    finally { await h.cleanup(); }
+  }
 });
 test('AC2: Confirm revokes this device with its own auth, then runs the SAME wipe; nothing is owed after a 204', async () => {
   const h = await unlinkHarness({ deleteStatus: 204 });
