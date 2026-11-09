@@ -4,7 +4,7 @@ import { attachmentFormat, attachmentNamespace, attachmentRecordId, storedAttach
 import type { Chats } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { sealedLength } from './attachments-codec.js';
-import { decodeDecision, decodeIndex, decodeManifest, indexPartIndex, maxIndexBytes, mediaFits, openPart, partDigest, partKey, partNonceHex, verifyPart,
+import { decodeDecision, decodeIndex, decodeManifest, expirySeconds, indexPartIndex, maxIndexBytes, mediaFits, openPart, partDigest, partKey, partNonceHex, verifyPart,
   type HistoryManifest, type ManifestMedia } from './history-codec.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import { decodeEnvelope } from './link-codec.js';
@@ -22,7 +22,8 @@ import type { DeviceAuth } from './unlink.js';
  *      opened). No frame within decisionWaitMs (the injected timer: the phone's Cancel sends nothing), a closed channel,
  *      a refused envelope, `startFresh`, or a decision whose aci / deviceId / linkCode is not this device's own all end
  *      with NOTHING imported (a terminal record carrying no key). A `transfer` at or after its expiresAt on this clock is
- *      refused before anything is downloaded or decrypted.
+ *      refused before anything is downloaded or decrypted; so is one whose expiresAt lies further ahead than the producer's
+ *      one-day expiry plus maxDecisionSkewMs (`refused`, its key never stored; MSGR-11.96-DESKTOP).
  *   2. An accepted transfer is ONE sealed record of the encrypted store, inbox/history-import msgr-history-import/1: the
  *      archive id, the 32-byte one-time archive key (sealed at rest by the store, so an authenticated retry after a
  *      relaunch can resume), the index pointer and a per-part fetched bitmap. It never carries a chunk of plaintext.
@@ -45,6 +46,14 @@ import type { DeviceAuth } from './unlink.js';
 export const historyNamespace = 'inbox' as const, historyRecordId = 'history-import', historyFormat = 'msgr-history-import/1';
 /** How long the link session waits for the phone's decision before starting with no history (the phone's Cancel). */
 export const decisionWaitMs = 15 * 60_000;
+/**
+ * How far ahead of this clock the phone's clock may be (MSGR-11.96-DESKTOP): a transfer whose expiresAt lies past
+ * now + expirySeconds * 1000 + this is refused before anything is stored, so the sealed one-time key is at rest for at
+ * most a day and an hour. No producer publishes a skew; one hour tolerates an ordinary drift, not a forged far expiry.
+ */
+export const maxDecisionSkewMs = 60 * 60_000;
+/** Finished parts whose fetched bits are persisted together (MSGR-11.96-DESKTOP): progress I/O is O(parts / this), not O(parts). */
+export const markFlushEvery = 16;
 /** The index part's sealed size bound (its size is not listed anywhere before it is fetched). */
 export const maxIndexSealedBytes = sealedLength(maxIndexBytes);
 export const historyOutcomes = Object.freeze(['', 'imported', 'start-fresh', 'timeout', 'closed', 'refused', 'expired', 'decrypt'] as const);
@@ -103,7 +112,7 @@ const transportFailed = Symbol('transport');
 
 export function createHistoryImport(ports: HistoryPorts): HistoryImport {
   let stopped = false, waiting: HistoryHandoff | null = null, cancelWait: (() => void) | null = null, abandon: (() => void) | null = null, failure: '' | 'transport' = '';
-  let chain: Promise<void> = Promise.resolve();
+  let chain: Promise<void> = Promise.resolve(), queued: Promise<void> | null = null;
   const aborts = new AbortController();
   const serial = (work: () => Promise<void>): Promise<void> => { const p = chain.then(work).catch(() => undefined); chain = p; return p; };
   const release = (h: HistoryHandoff) => { h.key.discard(); h.channel.close(); };
@@ -126,6 +135,9 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
       if (decision.aci !== h.aci || decision.deviceId !== h.deviceId || decision.linkCode !== h.linkCode) { await finish('refused'); return; }
       if (decision.decision === 'startFresh') { await finish('start-fresh'); return; }
       if (ports.now() >= decision.expiresAt) { await finish('expired', decision.archiveId); return; }
+      // MSGR-11.96-DESKTOP: the producer sets expiresAt = createdAt + expirySeconds * 1000, so one further away than that
+      // (plus the allowed clock skew) is not a fresh decision: refused, and its key is never stored.
+      if (decision.expiresAt > ports.now() + expirySeconds * 1000 + maxDecisionSkewMs) { await finish('refused'); return; }
       await write({ format: historyFormat, state: 'importing', outcome: '', failure: '', archiveId: decision.archiveId, archiveKey: decision.archiveKey.toString('base64'),
         indexAttachmentId: decision.indexAttachmentId, indexDigest: decision.indexDigest.toString('base64'), expiresAt: decision.expiresAt, parts: null, fetched: '' });
     } finally { key?.fill(0); }
@@ -139,7 +151,7 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
   async function download(auth: DeviceAuth, attachmentId: string, limit: number, exact: number | null, digest: Buffer): Promise<Buffer | null | typeof transportFailed> {
     let sealed: Buffer;
     try { sealed = await ports.transfer.get(await ports.routes.downloadUrl(auth, attachmentId), limit, aborts.signal); } catch { return transportFailed; }
-    return (exact === null || sealed.length === exact) && partDigest(sealed).equals(digest) ? sealed : null;
+    return (exact === null || sealed.length === exact) && (await partDigest(sealed)).equals(digest) ? sealed : null;
   }
 
   async function run(): Promise<void> {
@@ -163,7 +175,15 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
       }
       const parts = current.parts as PartRecord[];
       const fetched = () => current.fetched;
-      const mark = (i: number) => progress({ fetched: `${fetched().slice(0, i)}1${fetched().slice(i + 1)}` });
+      // MSGR-11.96-DESKTOP: a finished part's bit is set in memory and the whole record re-sealed once per markFlushEvery
+      // parts, with the transport-failure write and before apply (a crash re-fetches at most the unflushed tail:
+      // putAttachment is idempotent, a flushed part is never fetched again).
+      let unflushed = 0;
+      const flush = async () => { if (unflushed > 0) { unflushed = 0; await progress({}); } };
+      const mark = async (i: number) => {
+        current = { ...current, fetched: `${fetched().slice(0, i)}1${fetched().slice(i + 1)}` };
+        if (++unflushed >= markFlushEvery) await flush();
+      };
       /** Fetches + verifies part i unless already done; 'ok' | 'transport' | 'decrypt'. */
       const fetchPart = async (i: number, plaintextSize: number | null): Promise<'ok' | 'transport' | 'decrypt'> => {
         if (fetched()[i] === '1') return 'ok';
@@ -171,7 +191,7 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
         const sealed = await download(auth, p.attachmentId, p.size, p.size, Buffer.from(p.digest, 'base64'));
         if (sealed === transportFailed) return 'transport';
         if (sealed === null) return 'decrypt';
-        const size = verifyPart(archiveKey, i, sealed);
+        const size = await verifyPart(archiveKey, i, sealed);
         if (size === null || (plaintextSize !== null && size !== plaintextSize)) return 'decrypt';
         await store.putAttachment(storedAttachmentId(p.attachmentId), sealed);
         await mark(i);
@@ -179,7 +199,8 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
       };
       const fail = async (why: 'transport' | 'decrypt') => {
         if (why === 'decrypt') { await finish('decrypt', current.archiveId); return; }
-        failure = 'transport'; await write({ ...current, failure: 'transport' });
+        // This write carries every bit set in memory so far (the pending batch is flushed with it).
+        failure = 'transport'; unflushed = 0; await write({ ...current, failure: 'transport' });
       };
       const manifestResult = await fetchPart(0, null);
       if (manifestResult !== 'ok') { await fail(manifestResult); return; }
@@ -193,6 +214,7 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
         const result = await fetchPart(m.part, m.size);
         if (result !== 'ok') { await fail(result); return; }
       }
+      await flush();
       await apply(ctx.aci, manifest, media, parts, archiveKey);
       failure = '';
       await finish('imported', current.archiveId);
@@ -281,8 +303,16 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
       handoff.channel.next().then((next) => settle(next), () => settle(null));
       void serial(async () => decide(handoff, await frame));
     },
-    // While a decision is pending there is nothing to resume (and no resume queues behind it).
-    resume: () => (waiting ? Promise.resolve() : serial(run)),
+    // While a decision is pending there is nothing to resume (and no resume queues behind it). MSGR-11.96-DESKTOP: resumes
+    // that arrive while a run is queued but not yet started share it (every received envelope calls this), so a burst costs
+    // one run; the slot clears as the run starts, so a resume during a run still queues exactly one fresh run after it.
+    resume(): Promise<void> {
+      if (waiting) return Promise.resolve();
+      if (queued) return queued;
+      const next = serial(async () => { if (queued === next) queued = null; await run(); });
+      queued = next;
+      return next;
+    },
     status(): HistoryStatus {
       if (waiting) return Object.freeze({ state: 'waiting', outcome: '', failure: '' });
       const r = record();

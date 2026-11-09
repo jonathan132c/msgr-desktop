@@ -37,7 +37,9 @@
 // renderer's own confirm (MSGR-15.8-DESKTOP); messages.delete is Delete for me of one message by opaque row + message refs
 // (MSGR-14.7-DESKTOP); username.status, username.check, username.change, username.copyLink and
 // username.resetLink are Settings > Username: the account's username, its current opaque link and QR, a nickname check, the
-// change of the newest reservation, Copy (the main process writes the clipboard) and Reset of the link (MSGR-16.4-DESKTOP).
+// change of the newest reservation, Copy (the main process writes the clipboard) and Reset of the link (MSGR-16.4-DESKTOP);
+// chats.blockStatus, chats.block and chats.unblock read and change whether a direct chat or request is blocked, by its opaque
+// row ref after the renderer's own confirm (MSGR-15.7-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -52,6 +54,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete', 'chats.pin', 'chats.delete',
   'preview.generate', 'preview.cancel', 'preview.card',
   'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete',
-  'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink']);
+  'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',
+  'chats.blockStatus', 'chats.block', 'chats.unblock']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

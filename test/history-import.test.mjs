@@ -10,6 +10,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attachmentRecordId, storedAttachmentId } from '../dist/main/attachments.js';
+import { expirySeconds } from '../dist/main/history-codec.js';
 import { decisionWaitMs, historyFormat } from '../dist/main/history-import.js';
 import { messageRef } from '../dist/main/search.js';
 import { peerOpen } from './fixtures/attachments/harness.mjs';
@@ -17,6 +18,7 @@ import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { historyHarness } from './fixtures/history/harness.mjs';
 import { dayMs, phonePartKey, sealDecision } from './fixtures/history/phone.mjs';
 import { otherAci as peer } from './fixtures/provisioning/phone.mjs';
+import { within } from './fixtures/unlink/harness.mjs';
 
 const member = '11111111-2222-4333-8444-555555555555';
 const marker = (n) => `garnet-history-${n}`;
@@ -236,6 +238,88 @@ test('stop() during a pending decision releases the key and settles at once, eve
   await h.settled('stopped during the decision wait');
   assert.equal(session.holder.discarded, true); assert.equal(silent.closed, true); assert.equal(h.timers[0].cancelled, true);
   await nothingImported(h, s, 'stopped'); assert.deepEqual(h.net.calls, []);
+}));
+
+// MSGR-11.96-DESKTOP (review nits of MSGR-12.8-DESKTOP). The two new constants are read without a named import so the
+// pre-fix tree fails these tests one by one instead of failing this whole module at load.
+const { markFlushEvery, maxDecisionSkewMs } = await import('../dist/main/history-import.js');
+
+test('MSGR-11.96 R2: a transfer whose expiresAt lies past this clock\'s expiry window is refused before any download, holding no key', async () => {
+  const windowMs = expirySeconds * 1000 + (maxDecisionSkewMs ?? 0);
+  // The far-future archive is self-consistent (the phone's createdAt a day ahead), so only the decision bound can refuse it.
+  for (const [name, ahead] of [['two days ahead', 2 * dayMs], ['one millisecond past the window', windowMs + 1]]) {
+    await withHarness(async (h) => {
+      const now = h.clock.now, s = story(now), a = h.archive({ ...s, createdAt: now + ahead - expirySeconds * 1000 }), session = h.session();
+      assert.equal(a.expiresAt, now + ahead);
+      await h.run(session, h.decision(session, a));
+      assert.deepEqual(h.service.status(), { state: 'done', outcome: 'refused', failure: '' }, `${name}: refused (binding class), not expired`);
+      assert.deepEqual(h.net.calls, [], `${name}: no route, no object request`);
+      await nothingImported(h, s, name);
+      assert.deepEqual(await scanForSecrets(h.dir, [a.archiveKey, a.archiveKey.toString('base64')]), [], `${name}: the archive key never reached the store`);
+    });
+  }
+  // Positive control: exactly at the window's edge (the phone's clock ahead by the allowed skew) it imports.
+  await withHarness(async (h) => {
+    const now = h.clock.now, s = story(now), a = h.archive({ ...s, createdAt: now + (maxDecisionSkewMs ?? 0) }), session = h.session();
+    assert.equal(a.expiresAt, now + windowMs);
+    await h.run(session, h.decision(session, a));
+    assert.equal(h.service.status().outcome, 'imported');
+  });
+});
+
+/** An archive of `n` parts: the manifest + n - 1 small media files, every message inside the window. */
+function manyParts(now, n) {
+  const messages = [], media = [];
+  for (let i = 1; i < n; i++) {
+    messages.push({ conversationId: 'c1', direction: 'incoming', id: `m${i}`, senderAci: peer, timestamp: now - i * 1000 });
+    media.push({ messageId: `m${i}`, contentType: 'image/jpeg', bytes: mediaBytes(`many-${i}`, 64) });
+  }
+  return { conversations: [{ id: 'c1', kind: 'direct', peerAci: peer, title: 'Ana' }], messages, media };
+}
+
+test('MSGR-11.96 R4: the fetched-part bitmap is persisted in batches, not one whole-record rewrite per part; a transport failure still persists every finished part', async () => {
+  const n = 40, every = markFlushEvery ?? 1;
+  await withHarness(async (h) => {
+    let puts = 0;
+    h.faults.put = (_ns, id) => { if (id === 'history-import') puts += 1; return false; };
+    const a = h.archive(manyParts(h.clock.now, n)), session = h.session();
+    await h.run(session, h.decision(session, a));
+    assert.equal(h.service.status().outcome, 'imported');
+    assert.equal(a.parts.length, n);
+    // importing + index + one per batch + the final partial batch + the terminal record
+    assert.ok(puts <= Math.ceil(n / every) + 3 && puts < n / 4, `${puts} progress-record writes for ${n} parts (one per part before the fix: ${n + 3})`);
+    assert.ok(every > 1 && every < n / 2, 'a batch flushes several parts at once, and more than once over this archive');
+  });
+  await withHarness(async (h) => {
+    const a = h.archive(manyParts(h.clock.now, n)), session = h.session();
+    h.net.faults.get.add(a.parts[25].attachmentId);
+    await h.run(session, h.decision(session, a));
+    assert.equal(h.service.status().failure, 'transport');
+    assert.equal(h.record().fetched, `${'1'.repeat(25)}${'0'.repeat(n - 25)}`, 'every part finished before the failure is recorded, mid-batch');
+    await h.restart();
+    h.net.faults.get.clear();
+    const before = h.net.calls.length;
+    await h.service.resume();
+    assert.equal(h.service.status().outcome, 'imported');
+    assert.equal(new Set(h.net.calls.slice(before).map((c) => c.id)).size, n - 25, 'only the unfinished parts are fetched again');
+  });
+});
+
+test('MSGR-11.96 R5: resume() calls that pile up while a run is queued share it: the manifest is read and decrypted once, and a later resume still runs', async () => withHarness(async (h) => {
+  const s = story(h.clock.now), a = h.archive(s), session = h.session();
+  h.net.faults.get.add(a.parts[3].attachmentId);
+  await h.run(session, h.decision(session, a));
+  assert.equal(h.service.status().failure, 'transport');
+  const manifestId = storedAttachmentId(a.parts[0].attachmentId), manifestReads = () => h.reads.filter((id) => id === manifestId).length;
+  const start = manifestReads();
+  // One received envelope's worth of resumes (delivery's received + connected ports) before the queued run starts.
+  await within(Promise.all([1, 2, 3, 4, 5].map(() => h.service.resume())), 'five resumes', 60000);
+  assert.equal(manifestReads() - start, 1, 'the five resumes ran the import once');
+  assert.equal(h.service.status().failure, 'transport', 'the media part is still unreachable');
+  h.net.faults.get.clear();
+  await within(h.service.resume(), 'a resume after the shared run', 60000);
+  assert.equal(manifestReads() - start, 2, 'a resume after that run finished starts a fresh run');
+  assert.equal(h.service.status().outcome, 'imported');
 }));
 
 test('AC2 initial state first: an accepted transfer waits until the initial state applied, then imports', async () => withHarness(async (h) => {

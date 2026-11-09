@@ -6,7 +6,7 @@
 // available, and finishing onboarding. It writes #onboarding[data-state] (undecided | onboarding | done) only from an answer
 // of onboarding.status (or a finished onboarding.complete); ui.js turns that into the view. The steps go in order: username
 // (no Skip: Continue stays disabled while the field is empty, being checked, invalid, taken or unreachable, and an answer for
-// an older text is dropped), then profile setup and find contacts, each with Skip; skipping both finishes onboarding with only
+// an older text is dropped; an unreachable check is asked again by the status poll, MSGR-11.95-DESKTOP), then profile setup and find contacts, each with Skip; skipping both finishes onboarding with only
 // the username. Text is written with textContent only. No answer, no write: a failed status poll changes nothing.
 (() => {
   const by = (id) => document.getElementById(id);
@@ -27,7 +27,7 @@
     failed: 'Can’t finish right now. Try again.',
   };
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-  let step = '', reserved = '', asked = 0, debounce = null, busy = false;
+  let step = '', reserved = '', asked = 0, debounce = null, busy = false, inflight = 0;
   // The step's field or heading takes focus once #onboarding is actually shown: ui.js unhides it from a MutationObserver (a
   // microtask after data-state is written), and a hidden element cannot take focus, so a step shown first is focused then.
   const focusStep = () => {
@@ -51,7 +51,9 @@
   const check = () => {
     debounce = null;
     const text = name.value, ticket = ++asked;
+    inflight++;
     bridge.invoke('onboarding.username', { nickname: text }).then((r) => {
+      inflight--;
       if (ticket !== asked || name.value !== text || step !== 'username') return;
       if (r.state === 'available' && typeof r.username === 'string' && r.username !== '') {
         reserved = r.username; next.disabled = false; write(next, `Continue as ${r.username}`);
@@ -59,7 +61,14 @@
       } else if (r.state === 'invalid') setField('invalid', copy.rule, true);
       else if (r.state === 'unavailable') setField('unavailable', copy.unavailable, true);
       else setField('offline', copy.offline, true);
-    }, () => { if (ticket === asked && name.value === text) setField('offline', copy.offline, true); });
+    }, () => { inflight--; if (ticket === asked && name.value === text) setField('offline', copy.offline, true); });
+  };
+  // An unreachable server is asked again by the status poll (at most once a second, never while a check is in flight), for
+  // the unchanged text only: not while typing, claiming, or holding a reservation the claim could not confirm (Continue
+  // claims that one again). The field stays `offline` until an answer, so the help text is not re-announced each poll.
+  const retry = () => {
+    if (step === 'username' && field.dataset.state === 'offline' && name.value !== '' && reserved === '' && debounce === null
+      && !busy && inflight === 0) check();
   };
   name.addEventListener('input', () => {
     asked++; reset();
@@ -101,6 +110,7 @@
       const at = order.indexOf(s.step === 'profile' ? 'profile' : 'username');
       root.dataset.state = 'onboarding';
       if (step === '' || order.indexOf(step) < at) show(order[at]);
+      retry();
     } else if (s.state === 'done') { stop(); root.dataset.state = 'done'; }
     else if (s.state === 'undecided') root.dataset.state = 'undecided';
   };
