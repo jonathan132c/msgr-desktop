@@ -39,6 +39,11 @@ import type { DeviceAuth } from './unlink.js';
  *   4. apply: the closed document (sync-codec decodeLinkedState) is merged by key (contacts.aci, groups.groupId,
  *      conversations.id; a later snapshot's row replaces the earlier one) and the settings replaced, in ONE store put,
  *      so a replayed, repeated or re-requested snapshot never duplicates a row and a partial one never applies.
+ * MSGR-11.124-DESKTOP: after an apply, an ignored chunk or transport no-op writes no progress (which would re-seal the
+ * whole profile, including the snapshot). Only the in-memory cursor advances until the next meaningful progress write
+ * or start()'s checkpoint. Own-device ratchet writes and account-port dispatch/checkpointing are still required; a newer
+ * response still assembles, validates and merges. An uncheckpointed no-op may be replayed on restart; already-consumed
+ * ciphertext follows the existing decrypt-refusal path without changing the applied snapshot.
  * MSGR-12.11-DESKTOP: this coordinator stays the ONE decryptor of own-device `sync` envelopes; an authorized, decrypted document
  * of any other kind is handed to the `account` port (account-sync.ts) before its guid is recorded, and exclusive() lets that
  * module seal its own sends on this serial queue, so the own-device ratchets are never used concurrently.
@@ -311,9 +316,12 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     const progress = readProgress(store);
     if (progress.processed.includes(envelope.guid)) { if (!gap) handled = envelope.guid; return; }
     const spent: Pending[] = [];
-    const finish = async (refusal: SyncRefusal | null, update?: (p: Progress) => Promise<void>) => {
+    const finish = async (refusal: SyncRefusal | null, update?: (p: Progress) => Promise<boolean>) => {
       if (refusal) counts[refusal]++;
-      if (update) await update(progress);
+      const changed = update ? await update(progress) : true;
+      // An explicit no-op after completion needs no profile rewrite. Never bypass an account dispatch or an accepted
+      // chunk, and never checkpoint past a gap; only the next real write (or startup replay) makes this cursor durable.
+      if (!changed && applied(store)) { if (!gap) handled = envelope.guid; return; }
       progress.processed = [...progress.processed, envelope.guid].slice(-rememberedEnvelopes);
       if (!gap) { progress.cursor = envelope.guid; handled = envelope.guid; }
       await store.put(syncNamespace, syncProgressRecordId, progress);
@@ -340,16 +348,16 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     }
     opened.plaintext.fill(0);
     if (!doc) return finish('malformed');
-    if (doc.kind !== 'chunk') return finish(null);
+    if (doc.kind !== 'chunk') return finish(null, async () => false);
     if (envelope.sourceDeviceId !== primaryDeviceId) return finish('not-primary');
     let completed = false;
     await finish(null, async (progress) => {
       const key = { timestamp: doc.timestamp, snapshotId: doc.snapshotId }, p = progress.pending;
-      if (progress.done.includes(doc.snapshotId)) return;
+      if (progress.done.includes(doc.snapshotId)) return false;
       if (p && p.snapshotId === doc.snapshotId) {
-        if (p.total !== doc.total || p.received[doc.index] === '1') return;
+        if (p.total !== doc.total || p.received[doc.index] === '1') return false;
       } else {
-        if (progress.latest && compare(key, progress.latest) < 0) return;
+        if (progress.latest && compare(key, progress.latest) < 0) return false;
         if (p) { progress.done = [...progress.done, p.snapshotId].slice(-rememberedSnapshots); spent.push(p); }
         progress.pending = { timestamp: doc.timestamp, snapshotId: doc.snapshotId, total: doc.total, received: '0'.repeat(doc.total) };
         progress.latest = key;
@@ -360,6 +368,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       q.received = `${q.received.slice(0, doc.index)}1${q.received.slice(doc.index + 1)}`;
       progress.unanswered = 0;
       completed = await complete(store, progress, spent);
+      return true;
     });
     if (completed) { cancel?.(); cancel = null; } else if (!applied(store)) arm(store);
   }
