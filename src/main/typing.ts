@@ -16,7 +16,10 @@ import { readApplied, type SyncStore } from './sync.js';
  *     409/410 re-send (MSGR-14.18-DESKTOP), so a change applied in between still stops it (`sent` counts the request only).
  *   - inbound (received): per chat and sender, from messages.ts after its authorize-before-decrypt (own aci, blocked,
  *     unknown sender, non-member refused before decryption). A `started` older than typingShowMs (a replayed backlog) is
- *     ignored; a `stopped`, or the sender's text, ends it at once and cancels its expiry timer.
+ *     ignored; a `stopped`, or the sender's text or (MSGR-14.17-DESKTOP) attachment message, ends it at once and cancels its
+ *     expiry timer. MSGR-14.17-DESKTOP: the sentAt of each sender's last stop per chat is remembered (in memory, cleared with
+ *     the indicators by reset() and stop()), and a `started` whose sentAt is not newer than it is ignored, so a start that
+ *     arrives after its own stop never revives the indicator.
  *   - reset(): every authenticated (re)connect and a wipe clear every shown indicator (a peer still typing sends `started`
  *     again within typingResendMs), so nothing seen before a disconnect persists past it.
  *   - status(rowRef): only for a chat the chat list shows NOW (a request or an unknown ref shows nothing). The phrase is the
@@ -69,6 +72,8 @@ export function createTyping(ports: TypingPorts): Typing {
   const inFlight = new Set<Promise<unknown>>();
   // conversation id -> sender aci -> when it started and its expiry timer.
   const shown = new Map<string, Map<string, { at: number; cancel: () => void }>>();
+  // MSGR-14.17-DESKTOP: conversation id + sender aci -> the sentAt of that sender's last stop in that chat.
+  const lastStopped = new Map<string, number>();
   const members = (): readonly ChatMember[] => { try { return ports.members(); } catch { return []; } };
   const member = (rowRef: string) => (isRef(rowRef) ? members().find((m) => m.row.ref === rowRef) ?? null : null);
 
@@ -112,7 +117,10 @@ export function createTyping(ports: TypingPorts): Typing {
     },
     received(conversationId: string, senderAci: string, action: TypingAction, sentAt: number): void {
       if (stopped || typeof conversationId !== 'string' || typeof senderAci !== 'string') return;
+      const key = `${conversationId}\u0000${senderAci}`, stoppedAt = lastStopped.get(key);
+      if (action === 'started' && stoppedAt !== undefined && sentAt <= stoppedAt) return;
       clear(conversationId, senderAci);
+      if (action === 'stopped' && Number.isSafeInteger(sentAt) && (stoppedAt === undefined || sentAt > stoppedAt)) lastStopped.set(key, sentAt);
       if (action !== 'started' || !Number.isSafeInteger(sentAt) || ports.now() - sentAt >= typingShowMs) return;
       const chat = shown.get(conversationId) ?? new Map<string, { at: number; cancel: () => void }>();
       shown.set(conversationId, chat);
@@ -129,9 +137,9 @@ export function createTyping(ports: TypingPorts): Typing {
         : members().find((x) => x.row.kind === 'direct' && x.aci === aci)?.row.title ?? someone;
       return Object.freeze({ active: true, phrase: `${who || someone} is typing` });
     },
-    reset(): void { for (const chat of shown.values()) for (const e of chat.values()) e.cancel(); shown.clear(); },
+    reset(): void { for (const chat of shown.values()) for (const e of chat.values()) e.cancel(); shown.clear(); lastStopped.clear(); },
     stats: (): TypingStats => Object.freeze({ ...stats }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
-    stop(): void { stopped = true; cancelIdle?.(); cancelIdle = null; out = null; for (const chat of shown.values()) for (const e of chat.values()) e.cancel(); shown.clear(); },
+    stop(): void { stopped = true; cancelIdle?.(); cancelIdle = null; out = null; for (const chat of shown.values()) for (const e of chat.values()) e.cancel(); shown.clear(); lastStopped.clear(); },
   });
 }
