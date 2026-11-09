@@ -41,6 +41,9 @@ function recordingFs(failAt = -1) {
 
 // MSGR-11.115-DESKTOP: observe the low-level operations of the SAME writer nodeWipeFs uses, rather than replacing it
 // with a fake atomic-write algorithm. These signals bound waits on actual effects; no fixed sleeps or microtask ticks.
+// The directory sync is platform-conditional (skipped only on win32), so every non-win32 case pins its platform and the
+// suite reads the same on any CI OS.
+const posix = 'linux';
 const atomicStages = ['temp.open', 'temp.write', 'temp.sync', 'temp.close', 'rename', 'directory.open', 'directory.sync', 'directory.close'];
 const atomicEvents = atomicStages.flatMap((stage) => [stage, `${stage}.done`]);
 const atomicDir = join('profile', 'nested');
@@ -113,25 +116,25 @@ function directorySyncRefused(target, code = 'EIO') {
         sync: async () => { state.failures++; throw error; }, close: () => handle.close(),
       } : handle;
     },
-  }) } };
+  }, posix) } };
 }
 
 test('MSGR-11.115 R1: production writeAtomic syncs the temporary file, renames, then syncs and closes the parent directory', async () => {
   assert.equal(nodeWipeFs.writeAtomic, writeAtomic, 'production uses the writer under test directly');
   const f = atomicFs(), text = JSON.stringify({ format: wipeMarkerFormat, deviceId: 4 });
-  await writeAtomic(atomicPath, text, f.fs);
+  await writeAtomic(atomicPath, text, f.fs, posix);
   assert.deepEqual(f.events, atomicEvents, 'every operation completes before the next one starts');
   assert.deepEqual(f.opens, [[`${atomicPath}.tmp`, 'w', 0o600], [dirname(atomicPath), 'r', undefined]]);
   assert.deepEqual(f.writes, [[text, 'utf8']]);
   assert.deepEqual(f.renames, [[`${atomicPath}.tmp`, atomicPath]]);
 });
 test('MSGR-11.115 R2: atomic writer completion waits for directory sync and close independently', async () => {
-  const f = await driveDirectoryBarriers((f) => writeAtomic(atomicPath, 'marker', f.fs));
+  const f = await driveDirectoryBarriers((f) => writeAtomic(atomicPath, 'marker', f.fs, posix));
   assert.deepEqual(f.events, [...atomicEvents, 'complete']);
 });
 test('MSGR-11.115 R2: recordUnlinkIntent completes only after the production writer finishes directory sync and close', async () => {
   const f = await driveDirectoryBarriers((f) => recordUnlinkIntent(atomicDir, 4, {
-    writeAtomic: (path, text) => writeAtomic(path, text, f.fs),
+    writeAtomic: (path, text) => writeAtomic(path, text, f.fs, posix),
     rm: async () => { assert.fail('an unlink intent deletes nothing'); },
   }));
   assert.deepEqual(f.events, [...atomicEvents, 'complete']);
@@ -139,7 +142,7 @@ test('MSGR-11.115 R2: recordUnlinkIntent completes only after the production wri
 });
 test('MSGR-11.115 R2: wipe deletion starts only after the marker writer finishes directory sync and close', async () => {
   const f = await driveDirectoryBarriers((f) => wipeDeviceState(atomicDir, null, {
-    writeAtomic: (path, text) => writeAtomic(path, text, f.fs),
+    writeAtomic: (path, text) => writeAtomic(path, text, f.fs, posix),
     rm: async (path, options) => { f.events.push(['rm', path, options]); },
   }));
   assert.deepEqual(f.events, [...atomicEvents,
@@ -163,7 +166,7 @@ for (const [failAt, expected] of atomicFailures) {
   for (const code of failAt.startsWith('directory.') ? ['EIO', 'EPERM', 'EINVAL', 'ENOTSUP'] : ['EIO']) {
     test(`MSGR-11.115 R3: ${failAt} ${code} rejects completion, attempts handle cleanup and stops later operations`, async () => {
       const f = atomicFs({ failAt, code });
-      await assert.rejects(writeAtomic(atomicPath, 'marker', f.fs), (error) => error === f.error);
+      await assert.rejects(writeAtomic(atomicPath, 'marker', f.fs, posix), (error) => error === f.error);
       assert.deepEqual(f.calls, expected);
       assert.deepEqual(f.completed, expected.filter((stage) => stage !== failAt));
       assert.deepEqual(f.calls.filter((stage) => stage.endsWith('.close')), f.acquired.map((kind) => `${kind}.close`),
@@ -184,6 +187,48 @@ for (const code of ['EIO', 'EPERM', 'EINVAL', 'ENOTSUP']) {
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 }
+// win32: a directory handle cannot be fsynced there (libuv FlushFileBuffers on a read-only directory handle fails with
+// EPERM), so the writer skips ONLY the directory step on win32. Modelled here by a directory open that refuses with EPERM.
+test('MSGR-11.115 R5: on win32 writeAtomic syncs the temporary file and renames it, never opening the directory', async () => {
+  const f = atomicFs({ failAt: 'directory.open', code: 'EPERM' }), text = JSON.stringify({ format: wipeMarkerFormat, deviceId: 4 });
+  await writeAtomic(atomicPath, text, f.fs, 'win32');
+  assert.deepEqual(f.events, atomicEvents.slice(0, atomicEvents.indexOf('rename.done') + 1));
+  assert.deepEqual(f.opens, [[`${atomicPath}.tmp`, 'w', 0o600]], 'only the temporary file is opened');
+  assert.deepEqual(f.renames, [[`${atomicPath}.tmp`, atomicPath]]);
+});
+/** The real writer over the real file system on win32, with a directory open that refuses with EPERM as Windows would. */
+function win32Fs() {
+  const state = { directoryOpens: 0 };
+  const lowLevel = { rename, open: async (file, flags, mode) => {
+    if (flags === 'r') { state.directoryOpens++; throw Object.assign(new Error('directory handle refused'), { code: 'EPERM' }); }
+    return open(file, flags, mode);
+  } };
+  return { state, fs: { ...nodeWipeFs, writeAtomic: (path, text) => writeAtomic(path, text, lowLevel, 'win32') } };
+}
+test('MSGR-11.115 R5: on win32 the unlink intent, an owed wipe and the startup wipe all complete', async () => {
+  const s = await seededStore();
+  try {
+    s.store.close();
+    const w = win32Fs();
+    await recordUnlinkIntent(s.dir, 4, w.fs);
+    assert.deepEqual(JSON.parse(await readFile(join(s.dir, wipeMarkerFile), 'utf8')), { format: wipeMarkerFormat, deviceId: 4 });
+    assert.equal(await completeWipeAtStartup(s.dir, w.fs), true, 'startup records the owed revocation and deletes the store');
+    assert.deepEqual(await relative(s.dir), [pendingRevocationFile]);
+    assert.deepEqual(await readPendingRevocation(s.dir), { deviceId: 4 });
+    assert.deepEqual(await scanForSecrets(s.dir, s.needles), []);
+    assert.equal(w.state.directoryOpens, 0, 'no directory handle was opened on win32');
+  } finally { await s.cleanup(); }
+  const t = await seededStore();
+  try {
+    t.store.close();
+    const w = win32Fs();
+    await wipeDeviceState(t.dir, 5, w.fs);
+    assert.deepEqual(await relative(t.dir), [pendingRevocationFile], 'store and marker gone, the owed revocation recorded');
+    assert.deepEqual(await readPendingRevocation(t.dir), { deviceId: 5 });
+    assert.deepEqual(await scanForSecrets(t.dir, t.needles), []);
+    assert.equal(w.state.directoryOpens, 0);
+  } finally { await t.cleanup(); }
+});
 test('MSGR-11.115 R4: default nodeWipeFs creates and replaces the unlink marker with its exact schema', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'msgr-wipe-durability-'));
   try {
