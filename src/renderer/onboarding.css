@@ -31,6 +31,7 @@
   --ob-action-height: 52px;              /* reference primary action */
   --ob-action-size: 16px;
   --ob-line: 1px;
+  --ob-focus: 2px;                       /* keyboard focus ring width (the board has no focus state; MSGR-11.95-DESKTOP) */
   --ob-body-size: 15px;                  /* reference frame type size */
 }
 body[data-view="onboarding"] main.link-page { display: none; }
@@ -58,6 +59,9 @@ body[data-view="onboarding"] { place-items: start center; }
   background: var(--color-surface); border: var(--ob-line) solid var(--color-line); font-family: var(--font-mono); font-size: var(--ob-field-size); }
 .onboarding-field[data-state="available"] { border-color: var(--color-accent); }
 .onboarding-field[data-state="invalid"], .onboarding-field[data-state="unavailable"] { border-color: var(--color-warn); }
+/* The input draws no outline of its own; the field shows keyboard focus with an outline (not the border, which says the
+   state), so it reads in every data-state and shifts nothing. */
+.onboarding-field:focus-within { outline: var(--ob-focus) solid var(--color-accent); outline-offset: var(--ob-line); }
 .onboarding-input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--color-text); font: inherit; }
 .onboarding-disc { color: var(--color-muted); }
 .onboarding-field[data-state="available"] .onboarding-disc { color: var(--color-accent); }
