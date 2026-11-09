@@ -63,15 +63,17 @@ export async function historyHarness({ now = 1_800_000_000_000, applied = true, 
   // The history writer the service gets: the real one, each call's batch recorded (how many it found new).
   const history = { recordMessageHistory: async (batch) => { const fresh = await search.recordMessageHistory(batch); recorded.push({ size: batch.length, fresh }); return fresh; } };
   // The store the service gets: the real one; `faults.put(ns, id, value)` true makes that one write reject (a crash before it landed).
-  const faults = { put: null };
-  const serviceStore = () => Object.freeze({ get: (ns, id) => store.get(ns, id), getAttachment: (id) => store.getAttachment(id), putAttachment: (id, b) => store.putAttachment(id, b),
+  // `reads`: every stored-ciphertext id the service reads back (the manifest is read, then decrypted, once per run).
+  const faults = { put: null }, reads = [];
+  const serviceStore = () => Object.freeze({ get: (ns, id) => store.get(ns, id), getAttachment: (id) => { reads.push(id); return store.getAttachment(id); },
+    putAttachment: (id, b) => store.putAttachment(id, b),
     put: (ns, id, v) => (faults.put?.(ns, id, v) ? Promise.reject(new Error('injected store write failure')) : store.put(ns, id, v)) });
   const compose = () => createHistoryImport({ context, store: serviceStore, routes: attachmentRoutes(net.send), transfer: signedTransfer(net.requester),
     history: () => history, activity: () => chats, applied: () => flags.applied, now: () => clock.now,
     timer: (fn, ms) => { const t = { ms, cancelled: false, fired: false, fire: () => { if (!t.cancelled && !t.fired) { t.fired = true; fn(); } } }; timers.push(t); return () => { t.cancelled = true; }; } });
   let service = compose();
   const h = {
-    linked, ctx, clock, flags, timers, net, search, chats, recorded, faults, dir: linked.s.dir, store: () => store, get service() { return service; },
+    linked, ctx, clock, flags, timers, net, search, chats, recorded, faults, reads, dir: linked.s.dir, store: () => store, get service() { return service; },
     /** A link session as the link flow hands it over: a REAL native link-session key's one-decision holder + its open channel. */
     session({ linkCode = linked.phone.code, aci = ctx.aci, deviceId = ctx.deviceId } = {}) {
       const key = linkNative.ephemeral();
