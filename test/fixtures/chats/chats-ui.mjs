@@ -65,7 +65,8 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
-  reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false } = {}) {
+  reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
+  block: withBlock = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -82,6 +83,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-15.8-DESKTOP: the Report confirm's disclosure, read from the shipped markup (absent before this ticket: '').
   const reportCopy = withRequests ? ((await read('index.html').catch(() => '')).match(/<p id="report-copy"[^>]*>([^<]*)<\/p>/)?.[1] ?? '') : '';
   const deleteSource = withDeletes ? await read('delete.js').catch(() => '') : '';
+  // MSGR-15.7-DESKTOP: the Block / Unblock script and the confirm's two disclosures, read from the shipped markup ('' before it).
+  const blockSource = withBlock ? await read('block.js').catch(() => '') : '';
+  const blockHtml = withBlock ? await read('index.html').catch(() => '') : '';
+  const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -216,8 +221,11 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     tree(element('div', 'folder-menu'), menuItem('folder-menu-edit', 'Edit'), menuItem('folder-menu-reorder', 'Reorder'), menuItem('folder-menu-delete', 'Delete')),
     // MSGR-13.7-DESKTOP: index.html's chat actions group (Pin, Mark as read, Open in new window, Delete) before Move to folder.
     tree(element('div', 'row-menu'), tree(element('div', 'row-menu-actions'), menuItem('row-menu-pin', 'Pin'), menuItem('row-menu-read', 'Mark as read'),
-      menuItem('row-menu-window', 'Open in new window'), menuItem('row-menu-delete', 'Delete (this device only)')), element('p', 'row-menu-label'), element('div', 'row-menu-items'))] : [];
+      menuItem('row-menu-window', 'Open in new window'), ...(withBlock ? [menuItem('row-menu-block', 'Block')] : []), menuItem('row-menu-delete', 'Delete (this device only)')),
+    element('p', 'row-menu-label'), element('div', 'row-menu-items'))] : [];
   if (folders) { byId.get('folder-menu')._hidden = true; byId.get('row-menu')._hidden = true; }
+  // MSGR-15.7-DESKTOP: index.html's row menu Block item starts hidden (folders.js shows it for a direct row).
+  if (folders && withBlock) byId.get('row-menu-block')._hidden = true;
   const list = tree(element('aside', 'chat-list'), tree(element('div'), ...(multichat ? [multiToggle] : []), compose), picker, tree(element('label'), searchField),
     ...(multichat ? [multiHint] : []), results, searchNote, ...folderNodes, ...ids('ws-banner-slot', 'ws-sync-slot'), requests, ...requestNodes, ...rowsWrap, ...ids('ws-delivery-slot', 'ws-footer-slot'));
   const toggleSearch = element('button', 'conversation-search'); toggleSearch.disabled = true; toggleSearch.setAttribute('aria-expanded', 'false');
@@ -289,7 +297,14 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     byId.get('safety-note').setAttribute('role', 'status'); byId.get('safety-note').setAttribute('aria-live', 'polite');
     safetyNodes.push(section);
   }
-  tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...ids('details-title', 'details-close'), ...safetyNodes));
+  // MSGR-15.7-DESKTOP: with `block: true`, index.html's #block section in #details (hidden): the state value and the Block button.
+  const blockNodes = [];
+  if (withBlock) {
+    const section = tree(element('section', 'block'), element('span', 'block-state'), element('button', 'block-open'));
+    section._hidden = true; byId.get('block-open').textContent = 'Block'; byId.get('block-open').setAttribute('aria-haspopup', 'dialog');
+    blockNodes.push(section);
+  }
+  tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...ids('details-title', 'details-close'), ...safetyNodes, ...blockNodes));
   // index.html's Settings > Chat folders section (MSGR-13.4-DESKTOP), hidden until linked.
   const settingsNodes = folders ? [tree(element('section', 'folders'), element('ul', 'folders-list'),
     tree(element('div', 'folders-rename'), element('input', 'folders-rename-name'), element('button', 'folders-rename-save'), element('button', 'folders-rename-cancel')),
@@ -335,7 +350,25 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     const plain = dialog.dataset; dialog.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
     overlayNodes.push(dialog);
   }
+  // MSGR-15.7-DESKTOP: with `block: true`, index.html's Block confirm (hidden alertdialog: verb + name spans, the two disclosures
+  // read from the shipped markup, Cancel, Block) and the always-present polite #block-live.
+  if (withBlock) {
+    const button = (id, text) => { const b = element('button', id); b.type = 'button'; b.textContent = text; return b; };
+    const copyBlock = element('p', 'block-copy-block'), copyUnblock = element('p', 'block-copy-unblock');
+    copyBlock.textContent = blockCopy('block-copy-block'); copyUnblock.textContent = blockCopy('block-copy-unblock'); copyUnblock._hidden = true;
+    const dialog = tree(element('div', 'block-confirm'), tree(element('div'), tree(element('h2', 'block-title-confirm'), element('span', 'block-verb'), element('span', 'block-name')),
+      tree(element('div', 'block-copy'), copyBlock, copyUnblock), tree(element('div'), button('block-cancel', 'Cancel'), button('block-ok', 'Block'))));
+    dialog.setAttribute('role', 'alertdialog'); dialog.setAttribute('aria-modal', 'true'); dialog._hidden = true;
+    const live = element('p', 'block-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+    overlayNodes.push(dialog, live);
+  }
   tree(body, tree(element('div'), rail, workspace, page, ...overlayNodes));
+  // MSGR-15.7-DESKTOP: every data-* write on the Block confirm and the details section wakes until() and reaches attributeFilter
+  // observers (requests.js observes #block-confirm data-acted).
+  if (withBlock) for (const id of ['block-confirm', 'block']) {
+    const node = byId.get(id), plain = node.dataset;
+    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); attributed(node, k); notify(); return true; } });
+  }
   // The two signals: a Proxy on each dataset records every `state` write with what the list / picker then SHOWS.
   const rowView = (row) => {
     const [avatar, text] = row.children, [top, bottom] = text.children, [name, time] = top.children, [preview, mention, badge] = bottom.children;
@@ -516,6 +549,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-14.7-DESKTOP: with `deletes: true` the production Delete for me script (src/renderer/delete.js) runs last, as in
   // index.html. MSGR_RENDERER_SRC without a delete.js runs nothing for it (the pre-fix renderer).
   if (withDeletes && deleteSource !== '') vm.runInContext(deleteSource, context);
+  // MSGR-15.7-DESKTOP: with `block: true` the production Block / Unblock script runs last, as in index.html.
+  if (withBlock && blockSource !== '') vm.runInContext(blockSource, context);
 
   // `ms` (optional) widens the stall bound for a wait behind a real main-process round trip.
   // Bounded and named (a stall detector, never a sleep): 20 s (was the shared 5 s within() default), because an answer behind a wait
@@ -536,7 +571,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', document,
+    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

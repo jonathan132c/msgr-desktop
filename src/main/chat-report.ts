@@ -30,8 +30,10 @@ import { isLowerUuid } from './sync-codec.js';
  * step is idempotent); once the block applied, a duplicate or racing Report finds no request and does nothing (false), so one
  * Report never sends two blockSyncs or writes two report records. A reported peer is blocked and never accepted, so no
  * delivery / read receipt or typing indicator can address it (receipts.ts / messages-policy.ts read the same block), and
- * Report never touches the accept: key. Named gap: the server-side block (iOS's PUT /accounts/blocks/{aci}) has no desktop
- * client (MSGR-15.7-DESKTOP); the phone's reconcile of a desktop blockSync is a deferred observation. Nothing here logs.
+ * Report never touches the accept: key. Named gap: Report does not yet call the server-side block (iOS's PUT
+ * /accounts/blocks/{aci}); since MSGR-15.7-DESKTOP desktop has that client (chat-block-ports.ts, used by Block / Unblock), and
+ * Report keeps its MSGR-15.8 one-own-aci-PUT network edge until a ticket re-pins it. The phone's reconcile of a desktop blockSync
+ * is a deferred observation. Nothing here logs.
  */
 export const reportsNamespace = 'session', reportsRecordId = 'reports', reportsFormat = 'msgr-reports/1';
 /** Bounds the local report record (a relay or a bug cannot grow it without limit). */

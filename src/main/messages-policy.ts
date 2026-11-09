@@ -10,12 +10,21 @@ export type AccountVersions = AccountState['versions'];
 /** The account state's versions, or null when unlinked or unreadable (then nothing counts as deleted and no reaction replays). */
 export const accountVersions = (r: Ready | null): AccountVersions | null => { try { return r ? readAccountState(r.store).versions : null; } catch { return null; } };
 
-/** A direct peer this computer must not send to, by the same two signals authorize() refuses on (fails closed: blocked). */
+type Conversations = NonNullable<ReturnType<typeof readApplied>>['conversations'];
+/**
+ * MSGR-15.7-DESKTOP: THE block rule every reader shares (authorize(), the senders below, receipts.ts, chats.ts, chat-block.ts).
+ * The converged block:<aci> account-state key (blockSync, last-writer-wins) DECIDES whenever it exists, in both directions; the
+ * synced direct conversation's `blocked` flag decides only for a peer no blockSync ever named. So a later phone snapshot still
+ * carrying a stale flag can neither undo a newer Unblock (block:<aci> '0') nor a newer Block (named regression R1).
+ */
+export function blockDecides(versions: AccountVersions, conversations: Conversations, aci: string): boolean {
+  const key = versions[`block:${aci}`];
+  if (key !== undefined) return key[1] === '1';
+  return conversations.some((c) => c.kind === 'direct' && c.recipientAci === aci && c.blocked);
+}
+/** A direct peer this computer must not send to, by the same rule authorize() refuses on (fails closed: blocked). */
 export function blockedDirect(r: Ready, aci: string): boolean {
-  try {
-    if (readAccountState(r.store).versions[`block:${aci}`]?.[1] === '1') return true;
-    return (readApplied(r.store)?.conversations ?? []).some((c) => c.kind === 'direct' && c.recipientAci === aci && c.blocked);
-  } catch { return true; }
+  try { return blockDecides(readAccountState(r.store).versions, readApplied(r.store)?.conversations ?? [], aci); } catch { return true; }
 }
 /**
  * MSGR-14.18-DESKTOP: whether a typing document may leave to `aci` NOW, re-checked on the lane immediately before it is sealed
