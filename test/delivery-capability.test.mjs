@@ -31,7 +31,7 @@ test('the registry gains exactly delivery.status: no input; a state and two coun
     'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image', 'attachments.animation',
     'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read',
     'typing.set', 'typing.status', 'messages.edit', 'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete',
-    'chats.pin', 'chats.delete', 'preview.generate', 'preview.cancel', 'preview.card', 'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete', 'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink']);
+    'chats.pin', 'chats.delete', 'preview.generate', 'preview.cancel', 'preview.card', 'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete', 'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink', 'chats.blockStatus', 'chats.block', 'chats.unblock']);
   assert.deepEqual(capabilities['delivery.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', pending: 'number', parked: 'number' } });
   assert.deepEqual(Object.keys(deliveryBoundaryModule), ['deliveryBoundary']);
   const handlers = deliveryBoundary(() => ({ status: () => ({ state: 'offline', pending: 0, parked: 0 }) }));

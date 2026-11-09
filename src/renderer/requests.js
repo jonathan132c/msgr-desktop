@@ -17,6 +17,9 @@
 // "Blocked and removed. Reports stay on this device for now." (reportedText) or "Could not complete that. Try again."
 // (requestActionFailedText). Signals: #report-confirm data-state (open | closed) and data-answer (cancelled | done | stale |
 // failed). Named gap: no report artboard; the dialog reuses the folder delete confirm (workspace.css .folder-confirm).
+// MSGR-15.7-DESKTOP Block: a direct request also gets button.request-block (the iOS "Block"); block.js owns what it does (its
+// ONE #block-confirm, trusted clicks only, chats.block); this script only renders it and re-reads an open list when block.js
+// moves #block-confirm data-acted. Blocking a request acknowledges nothing to the sender.
 (() => {
   const by = (id) => document.getElementById(id);
   const entry = by('chat-requests'), panel = by('requests'), rows = by('request-rows'), note = by('requests-note'), dismiss = by('requests-close');
@@ -24,6 +27,8 @@
   if (!bridge || !entry || !panel || !rows || !note || !dismiss) return;
   const confirmBox = by('report-confirm'), confirmName = by('report-name'), confirmCancel = by('report-cancel'), confirmOk = by('report-ok');
   const reportable = Boolean(confirmBox && confirmName && confirmCancel && confirmOk);
+  // MSGR-15.7-DESKTOP: block.js's confirm; a direct request's Block opens it, and an answered block reloads this list.
+  const blockBox = by('block-confirm'), blockable = Boolean(blockBox);
   const reportedText = 'Blocked and removed. Reports stay on this device for now.', failedText = 'Could not complete that. Try again.';
   const tints = ['', 'orange', 'green', 'blue', 'purple'];
   const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
@@ -52,6 +57,12 @@
         report.setAttribute('aria-label', `Report ${title}`); report.setAttribute('aria-haspopup', 'dialog');
         report.addEventListener('click', (event) => { if (event.isTrusted === true) askReport(item, report); });
         item.append(report);
+      }
+      // MSGR-15.7-DESKTOP: Block (the iOS request sheet's "Block"); block.js opens its confirm on a trusted click of it.
+      if (blockable) {
+        const block = el('button', 'devices-button request-block'); block.type = 'button'; block.textContent = 'Block';
+        block.setAttribute('aria-label', `Block ${title}`); block.setAttribute('aria-haspopup', 'dialog');
+        item.append(block);
       }
     }
     return item;
@@ -140,4 +151,9 @@
     });
     confirmOk.addEventListener('click', (event) => { void reportOne(event); });
   }
+  // MSGR-15.7-DESKTOP: each answered Block / Unblock (block.js moves #block-confirm data-acted) re-reads an open list; a blocked
+  // request leaves it (block.js says the answer in #block-live).
+  if (blockable && typeof MutationObserver === 'function') new MutationObserver(() => {
+    if (session !== null && !accepting) void load('blocked').then(refocus);
+  }).observe(blockBox, { attributeFilter: ['data-acted'] });
 })();

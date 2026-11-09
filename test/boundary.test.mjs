@@ -47,6 +47,8 @@ import { createUnlinkService } from '../dist/main/unlink.js';
 import { unlinkBoundary } from '../dist/main/unlink-boundary.js';
 import { updateBoundary } from '../dist/main/update-boundary.js';
 import { createUsernames } from '../dist/main/username.js';
+import { createChatBlock } from '../dist/main/chat-block.js';
+import { chatBlockBoundary } from '../dist/main/chat-block-boundary.js';
 import { usernameBoundary } from '../dist/main/username-boundary.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
@@ -110,6 +112,18 @@ const deleteHandlers = messageDeleteBoundary(() => createMessageDeletes({ ready:
 // MSGR-16.4-DESKTOP: Settings > Username over an unlinked computer (no username: nothing to check, change, copy or mint).
 const usernameHandlers = usernameBoundary(() => createUsernames({ store: () => null, linked: () => false, change: () => null, links: () => null, base: () => null,
   emit: refused, clipboard: { writeText: () => { throw new Error('unused'); }, readText: () => '' }, timer: () => () => {}, now: () => 0 }));
+// MSGR-15.7-DESKTOP: Block / Unblock over an unlinked computer (nothing listed: no server request, nothing applied or sent).
+const blockHandlers = chatBlockBoundary(() => createChatBlock({ store: () => null, linked: () => false, members: () => [], pending: () => [],
+  client: () => ({ block: refused, unblock: refused }), emit: refused, now: () => 0 }));
+
+test('MSGR-15.7-DESKTOP: on an unlinked computer chats.blockStatus is unknown, Block / Unblock are done: false (unavailable), a malformed ref refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
+  const call = (channel, payload) => dispatchCapability(blockHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('chats.blockStatus', { ref }), { schemaVersion: 1, known: false, blocked: false });
+  assert.deepEqual(await call('chats.block', { ref }), { schemaVersion: 1, done: false, state: 'unavailable' });
+  assert.deepEqual(await call('chats.unblock', { ref }), { schemaVersion: 1, done: false, state: 'unavailable' });
+  for (const channel of ['chats.blockStatus', 'chats.block', 'chats.unblock']) await assert.rejects(call(channel, { ref: 'nope' }), /capability refused/);
+});
 
 test('MSGR-16.4-DESKTOP: on an unlinked computer username.status is unavailable, Copy copies nothing, Reset mints nothing, a check refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
@@ -163,7 +177,7 @@ test('the native boundary module exports only its capability handler table, hold
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

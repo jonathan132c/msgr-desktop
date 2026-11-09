@@ -11,7 +11,7 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
 import { receivedCard, storedCard, type LinkPreviews } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, windowed } from './messages-group.js';
-import { accountVersions, blockedDirect, typingMayLeave, type AccountVersions } from './messages-policy.js';
+import { accountVersions, blockDecides, blockedDirect, typingMayLeave, type AccountVersions } from './messages-policy.js';
 import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, readMessagesProgress, sameItem, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
@@ -493,10 +493,10 @@ export function createMessages(ports: MessagePorts): Messages {
     let applied: ReturnType<typeof readApplied>, account: ReturnType<typeof readAccountState>;
     try { applied = readApplied(r.store); account = readAccountState(r.store); } catch { return 'unavailable'; }
     const aci = e.sourceAci, convs = applied?.conversations ?? [];
-    if (account.versions[`block:${aci}`]?.[1] === '1') return 'blocked';
-    // Both block signals refuse every envelope, group ones included: a peer blocked by its direct conversation's flag alone.
+    // A blocked peer's every envelope is refused, group ones included: MSGR-15.7-DESKTOP blockDecides (the block:<aci> key decides
+    // when present, else its direct conversation's flag), so a stale snapshot flag never outlives a newer Unblock.
+    if (blockDecides(account.versions, convs, aci)) return 'blocked';
     const direct = convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
-    if (direct?.blocked) return 'blocked';
     if (e.groupId !== undefined) {
       const conv = convs.find((c) => c.kind === 'group' && c.groupId === e.groupId);
       if (!conv || !activeIn(applied, e.groupId, aci)) return 'unknown-sender';

@@ -15,6 +15,9 @@ import { createChatRequests } from './chat-requests.js';
 import { chatRequestsBoundary } from './chat-requests-boundary.js';
 import { createChatReport } from './chat-report.js';
 import { chatReportBoundary } from './chat-report-boundary.js';
+import { createChatBlock } from './chat-block.js';
+import { chatBlockBoundary } from './chat-block-boundary.js';
+import { httpsChatBlocks } from './chat-block-ports.js';
 import { chatsBoundary } from './chats-boundary.js';
 import { createChats } from './chats.js';
 import { createDeliverySession } from './delivery.js';
@@ -340,6 +343,11 @@ const usernamesSettings = createUsernames({ store: () => openStore, linked: () =
   links: () => usernameLinks, base: () => (server.state === 'configured' ? server.origin : null), emit: (event) => accountSync.emit(event),
   clipboard: { writeText: (text) => clipboard.writeText(text), readText: () => clipboard.readText() },
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, now: Date.now });
+// Block / Unblock (MSGR-15.7-DESKTOP, as MSGR-5.7-IOS): msgr-server's block list first (PUT / DELETE /v1/accounts/blocks/<aci> over
+// this device's auth), and only after its 2xx the local block and ONE blockSync sealed to this account's other devices (emit).
+const blockClient = usernameSend ? httpsChatBlocks(usernameSend, deviceAuth) : null;
+const chatBlock = createChatBlock({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', members: () => chats.members(),
+  pending: () => chats.pending(), client: () => blockClient, emit: (event) => accountSync.emit(event), now: Date.now });
 // Private link previews (MSGR-14.16-DESKTOP): built ONLY here on the sending computer, only on the user's explicit Generate
 // preview with the synced "Generate link previews" setting on, for a direct chat's first https link. The page is fetched in
 // this process over node:https with every hop's resolved address validated first (no private / local target, <= 3
@@ -458,7 +466,9 @@ void app.whenReady().then(async () => {
     // MSGR-14.7-DESKTOP: Delete for me by opaque refs, re-derived in the main process, purged here, one sealed deleteSync.
     ...messageDeleteBoundary(() => messageDeletes),
     // MSGR-16.4-DESKTOP: Settings > Username (view / check / change, the opaque link's Copy and Reset, its QR).
-    ...usernameBoundary(() => usernamesSettings) }));
+    ...usernameBoundary(() => usernamesSettings),
+    // MSGR-15.7-DESKTOP: Block / Unblock a direct chat or request by its opaque row ref (server first, then one own-device blockSync).
+    ...chatBlockBoundary(() => chatBlock) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

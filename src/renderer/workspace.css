@@ -610,7 +610,12 @@ button:disabled { cursor: default; }
   box-sizing: border-box; display: flex; align-items: center; gap: var(--ws-gap); padding: var(--space-3); border-radius: var(--radius-3);
   background: var(--color-surface); color: var(--color-muted); font-size: var(--ws-meta-size); }
 .folder-undo-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.folder-undo-live, .reaction-live, .timer-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+/* MSGR-15.7-DESKTOP Block / Unblock (block.js; no block artboard, named gap): #block is the details column's section (heading,
+   the 16 px surface card's 44 px row, a 44 px button); its confirm is .folder-confirm above; #block-live is clipped like #typing-live. */
+.block { display: flex; flex-direction: column; gap: var(--space-2); }
+.block-action { align-self: flex-start; }
+.block-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.folder-undo-live, .reaction-live, .timer-live, .block-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
    The hover React action is the Reply action's quiet 44 px icon button, one control below it (in the first slot on a row
