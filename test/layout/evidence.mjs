@@ -47,7 +47,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-14.7-DESKTOP: the Delete for me script and its (closed) confirm dialog; every row's Delete action beside the bubble.
   'src/renderer/delete.js',
   // MSGR-16.4-DESKTOP: Settings > Username's script and theme file (the section is hidden outside Settings for an account with a username).
-  'src/renderer/username.js', 'src/renderer/username.css']);
+  'src/renderer/username.js', 'src/renderer/username.css',
+  // MSGR-15.7-DESKTOP: the Block / Unblock script, its (hidden) details section and its (closed) confirm dialog.
+  'src/renderer/block.js']);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
 

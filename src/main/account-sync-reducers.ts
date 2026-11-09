@@ -371,5 +371,12 @@ export function acceptedPeers(store: Pick<SyncStore, 'get'>): ReadonlySet<string
  * nobody here (the request list reads it; every SEND path fails closed through messages-policy.ts blockedDirect instead).
  */
 export function blockedPeers(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
-  try { return new Set(Object.entries(readAccountState(store).versions).filter(([k, x]) => k.startsWith('block:') && x[1] === '1').map(([k]) => k.slice(6))); } catch { return new Set(); }
+  return new Set([...blockKeys(store)].filter(([, blocked]) => blocked).map(([aci]) => aci));
+}
+/**
+ * MSGR-15.7-DESKTOP: every peer a blockSync ever named, with its converged state (block:<aci> '1' = true, '0' = false). Where a
+ * key exists it decides over the synced row's flag (messages-policy.ts blockDecides). Unreadable: none.
+ */
+export function blockKeys(store: Pick<SyncStore, 'get'>): ReadonlyMap<string, boolean> {
+  try { return new Map(Object.entries(readAccountState(store).versions).filter(([k]) => k.startsWith('block:')).map(([k, x]) => [k.slice(6), x[1] === '1'])); } catch { return new Map(); }
 }

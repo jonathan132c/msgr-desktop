@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { acceptedPeers, blockedPeers, conversationPins, conversationTimers } from './account-sync-reducers.js';
+import { acceptedPeers, blockKeys, conversationPins, conversationTimers } from './account-sync-reducers.js';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
 import type { SyncedConversation } from './sync-codec.js';
@@ -35,7 +35,8 @@ import { readApplied, type AppliedState } from './sync.js';
  * snapshot still saying pending can never move an accepted chat back to the requests. An unreadable account state accepts
  * nobody: the request stays a request (nothing is sent for one). MSGR-15.8-DESKTOP: a request whose peer the converged
  * account state blocks (block:<aci> '1': a Report here, or a blockSync from another device) is a request no more, in neither
- * list, even while a later phone snapshot still says unblocked; a newer unblock (block:<aci> '0') lists it again.
+ * list, even while a later phone snapshot still says unblocked; a newer unblock (block:<aci> '0') lists it again, even while a
+ * later snapshot still says blocked (MSGR-15.7-DESKTOP: where a block:<aci> key exists it decides, messages-policy.ts blockDecides).
  * MSGR-13.7-DESKTOP: a row's `pinned` is the converged account-state chat pin (account-sync-reducers.ts conversationPins: the
  * local or synced convPinSync, last writer wins) when one exists for its identity, in BOTH directions (so unpinning a chat the
  * phone pinned holds against every later snapshot), else the snapshot's own `pinned` (false for a local start). Delete (this
@@ -118,7 +119,7 @@ type Started = { id: string; recipientAci: string; startedAt: number; timerSecon
 type Contact = { aci: string; ref: string; name: string };
 type Removed = { conversationId: string; removedAt: number };
 type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[]; accepted: ReadonlySet<string>;
-  pins: ReadonlyMap<string, boolean>; removed: Removed[]; timers: ReadonlyMap<string, number>; blocked: ReadonlySet<string> };
+  pins: ReadonlyMap<string, boolean>; removed: Removed[]; timers: ReadonlyMap<string, number>; blocks: ReadonlyMap<string, boolean> };
 type Conversation = AppliedState['conversations'][number];
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -158,7 +159,7 @@ export function createChats(ports: ChatsPorts): Chats {
     return { store, applied: readApplied(store), activity: readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords),
       started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations), accepted: acceptedPeers(store),
       pins: conversationPins(store), removed: readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations),
-      timers: conversationTimers(store), blocked: blockedPeers(store) };
+      timers: conversationTimers(store), blocks: blockKeys(store) };
   };
   /** MSGR-13.7-DESKTOP: removed here and nothing newer happened in it since (a new message shows it again). */
   const hiddenIn = (v: View) => {
@@ -173,9 +174,14 @@ export function createChats(ports: ChatsPorts): Chats {
   /** Accepted on the phone (synced) or by this account's acceptSync (MSGR-13.6-DESKTOP). */
   const accepted = (v: View, c: Conversation) => c.requestState === 'accepted'
     || (c.kind === 'direct' && c.recipientAci !== undefined && v.accepted.has(c.recipientAci));
-  /** MSGR-15.8-DESKTOP: blocked by the synced row's flag OR the converged block:<aci> key (a Report holds against a stale snapshot). */
-  const isRequest = (v: View, c: Conversation) => c.requestState === 'pending' && !c.blocked && !accepted(v, c)
-    && !(c.kind === 'direct' && c.recipientAci !== undefined && v.blocked.has(c.recipientAci));
+  /**
+   * MSGR-15.8-DESKTOP / MSGR-15.7-DESKTOP: blocked by THE block rule (messages-policy.ts blockDecides): the converged block:<aci>
+   * key decides whenever one exists (a Report or Block holds against a stale snapshot, and so does a newer Unblock), else the
+   * synced row's flag.
+   */
+  const blockedIn = (v: View, c: Conversation) => (c.kind === 'direct' && c.recipientAci !== undefined && v.blocks.has(c.recipientAci)
+    ? v.blocks.get(c.recipientAci) === true : c.blocked);
+  const isRequest = (v: View, c: Conversation) => c.requestState === 'pending' && !blockedIn(v, c) && !accepted(v, c);
   const safe = <T>(read: (v: View) => T, none: T): T => { try { const v = view(); return v ? read(v) : none; } catch { return none; } };
   const drafts = (): readonly Draft[] => { try { return ports.drafts(); } catch { return []; } };
   /** Acis that already have a phone-synced direct conversation (any state): a local start for one is superseded. */
@@ -211,7 +217,7 @@ export function createChats(ports: ChatsPorts): Chats {
   const rowsOf = (v: View): ChatRow[] => membersOf(v).map((m) => m.row);
   function contactsOf(v: View): Contact[] {
     const conversations = v.applied?.conversations ?? [];
-    const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (c.blocked || !accepted(v, c))).map((c) => c.recipientAci));
+    const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (blockedIn(v, c) || !accepted(v, c))).map((c) => c.recipientAci));
     const titled = new Map(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && c.title).map((c) => [c.recipientAci, c.title as string]));
     return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci), name: titled.get(c.aci) ?? c.username ?? '' }))
       .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));

@@ -3,6 +3,7 @@ import { maxReadTimestamps, type LinkedEvent } from './account-sync-codec.js';
 import { applyAccountEvent, messageKey, rankOf, readAccountState, receiptRank, type ActivityPort, type HistoryPort } from './account-sync-reducers.js';
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerReceipt, ReceiptType } from './messages-codec.js';
+import { blockedDirect } from './messages-policy.js';
 import type { MessageSearch } from './search.js';
 import { readApplied, type Ready, type SyncPorts } from './sync.js';
 
@@ -67,13 +68,8 @@ export function createReceipts(ports: ReceiptPorts): Receipts {
   };
   /** The synced readReceipts switch; anything unreadable is OFF (no read signal leaves on doubt). */
   const readReceiptsOn = (r: Ready) => { try { return readApplied(r.store)?.settings.readReceipts === true; } catch { return false; } };
-  /** Blocked by its block:<aci> key or its synced direct conversation's flag (fails closed: blocked). */
-  const blocked = (r: Ready, aci: string) => {
-    try {
-      if (readAccountState(r.store).versions[`block:${aci}`]?.[1] === '1') return true;
-      return (readApplied(r.store)?.conversations ?? []).some((c) => c.kind === 'direct' && c.recipientAci === aci && c.blocked);
-    } catch { return true; }
-  };
+  /** Blocked by THE block rule (MSGR-15.7-DESKTOP messages-policy.ts blockedDirect: the block:<aci> key decides when present, else the synced flag; fails closed). */
+  const blocked = (r: Ready, aci: string) => blockedDirect(r, aci);
   return Object.freeze({
     async applyPeer(peerAci: string, receipt: PeerReceipt) {
       const r = ready();

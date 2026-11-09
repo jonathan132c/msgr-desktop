@@ -185,6 +185,11 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * reserves the discriminator), the change of exactly the newest reservation (then ONE sealed own-device usernameSync), Copy (the
  * main process writes the stored link to the clipboard; the renderer gets a flag) and Reset (a fresh link that replaces the
  * prior one). No aci, device id, password, reservation token or credential crosses.
+ * chats.blockStatus, chats.block and chats.unblock (MSGR-15.7-DESKTOP, chat-block-boundary.ts, newest last): whether a listed
+ * direct chat / request is blocked, and Block / Unblock of it by its opaque row ref only (sent only after the renderer's own
+ * confirm); re-derived against the chats / requests listed now, the whole call refused on any doubt. The server's block list
+ * first (PUT / DELETE /v1/accounts/blocks, main process), then the local block and ONE sealed own-device blockSync (the
+ * published MSGR-7.5-IOS kind, unchanged); nothing is sent to the peer. Flags and a state word out; no aci, id or key crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -192,6 +197,7 @@ const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) a
 const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec;
 const imagePixels = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec;
 const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string', username: 'string' }) as FieldSpec;
+const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -323,6 +329,9 @@ export const capabilities = Object.freeze({
   'username.change': Object.freeze({ request: Object.freeze({ username: 'string' }) as FieldSpec, response: usernameAnswer }),
   'username.copyLink': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', copied: 'boolean' }) as FieldSpec }),
   'username.resetLink': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
+  'chats.blockStatus': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', known: 'boolean', blocked: 'boolean' }) as FieldSpec }),
+  'chats.block': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: blockAnswer }),
+  'chats.unblock': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: blockAnswer }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -421,6 +430,9 @@ export interface CapabilityContract {
   'username.change': { request: { username: string }; response: { schemaVersion: number; state: string; username: string } };
   'username.copyLink': { request: Record<string, never>; response: { schemaVersion: number; copied: boolean } };
   'username.resetLink': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
+  'chats.blockStatus': { request: { ref: string }; response: { schemaVersion: number; known: boolean; blocked: boolean } };
+  'chats.block': { request: { ref: string }; response: { schemaVersion: number; done: boolean; state: string } };
+  'chats.unblock': { request: { ref: string }; response: { schemaVersion: number; done: boolean; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
