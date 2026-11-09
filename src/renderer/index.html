@@ -100,7 +100,7 @@
 <!-- MSGR-12.13-DESKTOP: onboarding for a linked account without a username (onboarding.js over onboarding.status / username / claim / complete; ui.js shows it only in body[data-view="onboarding"]). Three steps in order, as the board's OnboardUsername / OnboardProfile / OnboardContacts artboards (design/msgr/Onboard*.dc.html, phone frames; the desktop page of record was not fetched): the username step has NO Skip (the ticket makes it unskippable) and its Continue stays disabled until the server reports the name available; profile setup and find contacts each have Skip. Named gaps: no desktop onboarding artboard in design/exports (the steps are a centred column in onboarding.css); profile name/photo fields wait for a desktop profile write path (MSGR-15.1-DESKTOP), so step 2 offers Skip only; desktop never reads an address book (contacts are matched on the phone), so step 3 has no Allow contacts access; no Back from a claimed username. -->
 <section id="onboarding" class="onboarding" aria-label="Set up your account" hidden>
 <div id="onboarding-username" class="onboarding-step" role="group" aria-labelledby="onboarding-username-title">
-<div class="onboarding-bar"><div class="onboarding-progress" role="img" aria-label="Step 1 of 3"><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick"></span><span class="onboarding-tick"></span></div></div>
+<div class="onboarding-bar"><div class="onboarding-progress" role="img" aria-label="Step 1 of 3" aria-hidden="true"><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick"></span><span class="onboarding-tick"></span></div></div>
 <div class="onboarding-intro"><span class="onboarding-kicker">Step 1 of 3</span><h1 id="onboarding-username-title" class="onboarding-title" tabindex="-1">Pick a username</h1>
 <p class="onboarding-lede">Share this instead of your phone number. It is only used to start a chat and never shows as your name in chat lists.</p></div>
 <div class="onboarding-field-group"><label for="onboarding-name" class="onboarding-label">Username</label>
@@ -111,13 +111,13 @@
 <div class="onboarding-actions"><button id="onboarding-next" class="onboarding-primary" type="button" disabled>Continue</button></div>
 </div>
 <div id="onboarding-profile" class="onboarding-step" role="group" aria-labelledby="onboarding-profile-title" hidden>
-<div class="onboarding-bar"><div class="onboarding-progress" role="img" aria-label="Step 2 of 3"><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick"></span></div><button id="onboarding-profile-skip" class="onboarding-skip" type="button">Skip</button></div>
+<div class="onboarding-bar"><div class="onboarding-progress" role="img" aria-label="Step 2 of 3" aria-hidden="true"><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick"></span></div><button id="onboarding-profile-skip" class="onboarding-skip" type="button">Skip</button></div>
 <div class="onboarding-intro"><span class="onboarding-kicker">Step 2 of 3</span><h1 id="onboarding-profile-title" class="onboarding-title" tabindex="-1">Set up your profile</h1>
 <p class="onboarding-lede">Your name and photo are end-to-end encrypted. Only people you message can see them.</p></div>
 <p class="onboarding-help">You can add your name and photo later. Until then, people see your username.</p>
 </div>
 <div id="onboarding-contacts" class="onboarding-step" role="group" aria-labelledby="onboarding-contacts-title" hidden>
-<div class="onboarding-bar"><div class="onboarding-progress" role="img" aria-label="Step 3 of 3"><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick" data-on="true"></span></div><button id="onboarding-contacts-skip" class="onboarding-skip" type="button">Skip</button></div>
+<div class="onboarding-bar"><div class="onboarding-progress" role="img" aria-label="Step 3 of 3" aria-hidden="true"><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick" data-on="true"></span><span class="onboarding-tick" data-on="true"></span></div><button id="onboarding-contacts-skip" class="onboarding-skip" type="button">Skip</button></div>
 <div class="onboarding-intro"><span class="onboarding-kicker">Step 3 of 3</span><h1 id="onboarding-contacts-title" class="onboarding-title" tabindex="-1">Find people you know</h1>
 <p class="onboarding-lede">See which of your contacts already use the app, without handing over your address book.</p></div>
 <div class="onboarding-card"><p class="onboarding-note"><strong>Matched on your phone.</strong> <span>Numbers are scrambled before anything is sent.</span></p>

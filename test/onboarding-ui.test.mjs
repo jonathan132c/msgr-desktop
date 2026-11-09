@@ -221,3 +221,129 @@ test('AC5: after onboarding completes, quitting and relaunching goes straight to
     assert.deepEqual(last.client.calls, []);
   } finally { await h.cleanup(); }
 });
+
+// MSGR-11.95-DESKTOP: the three review nits from MSGR-12.13-DESKTOP. Each nit's test was red on the pre-fix renderer
+// (the kept-reservation test excepted: it pins existing behavior the retry must not break).
+const usernameCalls = (ui) => ui.calls.filter((c) => c.channel === 'onboarding.username').length;
+const reserves = (stub) => stub.calls.filter((c) => c.op === 'reserve').length;
+/** One poll round: wait until the next poll is armed (the signal), fire it, then wait until it and what it started answered. */
+const pollRound = async (ui, name) => {
+  await ui.until(() => ui.scheduled() > 0, `${name}: next poll armed`);
+  ui.tick();
+  await ui.idle(`${name}: poll answered`);
+};
+/** The username step showing `rowan` answered offline (the server unreachable), the stub left offline. */
+async function offlineCheck(h, stub) {
+  const w = await window(h, stub);
+  await settle(w.ui, () => w.ui.body.dataset.view === 'onboarding', 'onboarding view');
+  w.ui.type('rowan'); w.ui.tick();
+  await w.ui.until(() => w.ui.by('onboarding-field').dataset.state === 'offline', 'offline answer');
+  await w.ui.idle('offline answer handled');
+  return w;
+}
+
+test('MSGR-11.95 nit 1: the username field shows a visible keyboard focus indicator (a token-coloured outline on the field)', async () => {
+  const css = await readFile(new URL('../src/renderer/onboarding.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.onboarding-field:focus-within \{([^}]*)\}/);
+  assert.ok(rule, 'a .onboarding-field:focus-within rule exists (the input itself keeps outline: 0)');
+  assert.match(rule[1], /outline: var\(--ob-focus\) solid var\(--color-accent\);/, 'a visible outline in the accent token, its width a named reference value');
+  assert.match(css, /--ob-focus: [1-9]\d*px;/, 'the width is non-zero');
+  assert.ok(css.indexOf('.onboarding-field:focus-within') > css.indexOf('.onboarding-field[data-state="unavailable"]'),
+    'declared after the data-state border rules, so it shows whatever the field\'s state');
+});
+
+test('MSGR-11.95 nit 3: each step\'s position is announced once (the progress graphic is aria-hidden; the visible kicker remains)', async () => {
+  const html = await indexHtml();
+  for (const n of [1, 2, 3]) {
+    const groups = html.match(new RegExp(`<div class="onboarding-progress"[^>]*Step ${n} of 3[^>]*>`, 'g')) ?? [];
+    assert.equal(groups.length, 1, `step ${n}: one progress group`);
+    assert.match(groups[0], /aria-hidden="true"/, `step ${n}: the progress group is hidden from screen readers`);
+    assert.equal(html.split(`<span class="onboarding-kicker">Step ${n} of 3</span>`).length - 1, 1, `step ${n}: the kicker still says it once`);
+  }
+});
+
+test('MSGR-11.95 nit 2: an offline username check is retried by the status poll without editing the field', async () => {
+  const h = await linkedComputer({ applied: { username: false } });
+  try {
+    const stub = usernameStub({ offline: true });
+    const { ui } = await offlineCheck(h, stub);
+    const next = ui.by('onboarding-next');
+    assert.equal(next.disabled, true);
+    stub.offline = false;
+    await settle(ui, () => next.disabled === false, 'the server back: the poll retried the unchanged text');
+    assert.equal(ui.by('onboarding-field').dataset.state, 'available');
+    assert.equal(next.textContent, 'Continue as rowan.42');
+    assert.equal(ui.by('onboarding-name').value, 'rowan', 'the field was never edited');
+    ui.click('onboarding-next');
+    await ui.until(() => ui.shown('onboarding-profile'), 'profile step');
+    const before = reserves(stub);
+    await pollRound(ui, 'after the username step');
+    assert.equal(reserves(stub), before, 'no check once the username step is left');
+  } finally { await h.cleanup(); }
+});
+
+test('MSGR-11.95 nit 2: the retry rides the poll: one check per poll while offline, never two in flight', async () => {
+  const h = await linkedComputer({ applied: { username: false } });
+  try {
+    const stub = usernameStub({ offline: true });
+    const { ui } = await offlineCheck(h, stub);
+    for (let i = 0; i < 3; i++) {
+      const before = usernameCalls(ui);
+      await pollRound(ui, `offline poll ${i}`);
+      assert.equal(usernameCalls(ui) - before, 1, `poll ${i}: exactly one retry`);
+      assert.equal(ui.by('onboarding-field').dataset.state, 'offline');
+    }
+    stub.hold = true;
+    const before = usernameCalls(ui);
+    await ui.until(() => ui.scheduled() > 0, 'next poll armed'); ui.tick();
+    await stub.waitParked(1, 'the retry reached the server edge and is held');
+    await ui.until(() => ui.scheduled() > 0, 'the following poll armed'); ui.tick();
+    await ui.until(() => ui.scheduled() > 0, 'that poll answered (the one after it armed)');
+    assert.equal(usernameCalls(ui) - before, 1, 'a poll while a check is in flight starts no second one');
+    stub.hold = false; stub.parked[0].release();
+    await ui.idle('the held retry answered');
+    await pollRound(ui, 'after the held retry');
+    assert.equal(usernameCalls(ui) - before, 2, 'retries resume once it answered');
+  } finally { await h.cleanup(); }
+});
+
+test('MSGR-11.95 nit 2: a reservation the claim could not confirm is kept and never re-checked; Continue claims it again', async () => {
+  const h = await linkedComputer({ applied: { username: false } });
+  try {
+    const stub = usernameStub();
+    const { ui } = await window(h, stub);
+    await settle(ui, () => ui.body.dataset.view === 'onboarding', 'onboarding view');
+    const next = ui.by('onboarding-next');
+    ui.type('rowan'); ui.tick();
+    await ui.until(() => next.disabled === false, 'available');
+    stub.confirmAnswer = 'offline';
+    ui.click('onboarding-next');
+    await ui.until(() => ui.by('onboarding-field').dataset.state === 'offline' && next.disabled === false, 'claim unreachable');
+    for (let i = 0; i < 3; i++) await pollRound(ui, `kept reservation poll ${i}`);
+    assert.equal(reserves(stub), 1, 'no new reservation replaced the kept one');
+    assert.equal(next.disabled, false); assert.equal(next.textContent, 'Continue as rowan.42');
+    stub.confirmAnswer = 'confirmed';
+    ui.click('onboarding-next');
+    await ui.until(() => ui.shown('onboarding-profile'), 'the same reservation claimed');
+    assert.deepEqual(stub.calls.filter((c) => c.op === 'confirm').map((c) => c.token), ['token-1', 'token-1']);
+  } finally { await h.cleanup(); }
+});
+
+test('MSGR-11.95 nit 2: an answer for an older text is still dropped when it comes from a retry', async () => {
+  const h = await linkedComputer({ applied: { username: false } });
+  try {
+    const stub = usernameStub({ offline: true });
+    const { ui } = await offlineCheck(h, stub);
+    const next = ui.by('onboarding-next');
+    stub.offline = false; stub.hold = true;
+    await ui.until(() => ui.scheduled() > 0, 'next poll armed'); ui.tick();
+    await stub.waitParked(1, 'the retry of rowan is held at the server edge');
+    stub.hold = false;
+    ui.type('mara'); ui.tick();
+    await ui.until(() => next.disabled === false, 'mara available');
+    stub.parked[0].release();
+    await ui.idle('the retry\'s rowan answer arrived and was handled');
+    assert.equal(next.textContent, 'Continue as mara.42', 'the retry\'s answer for the older text was dropped');
+    assert.equal(ui.by('onboarding-field').dataset.state, 'available');
+  } finally { await h.cleanup(); }
+});
