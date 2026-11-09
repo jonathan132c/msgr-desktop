@@ -1,7 +1,7 @@
 import { createHash, randomBytes, type Hash } from 'node:crypto';
 import type { AttachmentDialogs, AttachmentRoutes, PickedFile, SignedTransfer } from './attachment-ports.js';
-import { attachmentMaxBytes, chunkPlaintextBytes, createChunkSealer, encodeAttachment, fitsCap, keyBytes, maxContentType, maxFileName, nonceBytes, openChunks, sealedLength,
-  type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
+import { attachmentMaxBytes, chunkPlaintextBytes, createChunkSealer, encodeAttachment, fitsCap, keyBytes, maxContentType, maxFileName, nonceBytes, openChunks, openedLength,
+  sealedDigest, sealedLength, yieldTurn, type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
 import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaResult } from './media-decoder.js';
@@ -187,19 +187,11 @@ export function sizeLabel(bytes: number): string {
 const sanitizable = (kind: ReturnType<typeof imageKind>) => kind === 'jpeg' || kind === 'png' || kind === 'gif';
 /** Keeps freshly sealed chunks and feeds each to the staged file's running digest (one chunk at a time, as it is sealed). */
 const keep = (s: Staged, chunks: readonly Buffer[]) => { for (const c of chunks) { s.hash.update(c); s.sealed.push(c); } };
-/** One turn of the event loop: long work over a 100 MiB file yields between 1 MiB steps, so IPC keeps being answered. */
-const yieldTurn = () => new Promise<void>((resolve) => { setImmediate(resolve); });
-/** The digest, then every chunk opened (and zeroed) one at a time, yielding between steps; true when it opens to exactly `file.size` bytes. */
+/** The digest, then every chunk opened (and zeroed) one at a time, yielding between steps (attachments-codec.ts); true when it opens to exactly `file.size` bytes. */
 async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
-  const hash = createHash('sha256');
-  for (let at = 0; at < sealed.length; at += chunkPlaintextBytes) { hash.update(sealed.subarray(at, at + chunkPlaintextBytes)); await yieldTurn(); }
-  if (!hash.digest().equals(Buffer.from(file.digest, 'base64'))) return false;
+  if (!(await sealedDigest(sealed)).equals(Buffer.from(file.digest, 'base64'))) return false;
   const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
-  let total = 0;
-  try {
-    for (const plain of openChunks(key, nonce, sealed)) { total += plain.length; plain.fill(0); await yieldTurn(); }
-    return total === file.size;
-  } catch { return false; } finally { key.fill(0); nonce.fill(0); }
+  try { return (await openedLength(key, nonce, sealed)) === file.size; } finally { key.fill(0); nonce.fill(0); }
 }
 /**
  * A stored file's whole plaintext, opened chunk by chunk, yielding between chunks (a 100 MiB Save never holds the main

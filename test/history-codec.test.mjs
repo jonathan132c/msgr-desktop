@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hkdf, PublicKey } from '@signalapp/libsignal-client';
 import { decisionFields, decisionOptional, decisionValues, decisionWire, decodeDecision, decodeIndex, decodeManifest, encodeDecision, expirySeconds, historyPartInfo,
-  historyTransferInfo, indexPartIndex, mediaWindowDays, openPart, partKey, partNonceHex, verifyPart } from '../dist/main/history-codec.js';
+  historyTransferInfo, indexPartIndex, mediaWindowDays, openPart, partDigest, partKey, partNonceHex, verifyPart } from '../dist/main/history-codec.js';
 import { decodeEnvelope, decodePlaintext } from '../dist/main/link-codec.js';
 import { historyKeyFrom, openEnvelope, openHistoryEnvelope } from '../dist/main/link-native.js';
 import { canonical, decisionJson, fixturePrivateKey, indexIndex, phonePartKey, provenance, schema, schemaText, sealDecision, sealPart, sha256, vectors } from './fixtures/history/phone.mjs';
@@ -84,13 +84,14 @@ test('archive: the production part keys equal the published part 0 / part 1 / in
   assert.equal(indexPartIndex, indexIndex); assert.equal(partNonceHex, schema.archive.partNonceHex); assert.equal(historyPartInfo, 'msgr-history-part');
 });
 
-test('archive: every published sealed part opens through the production codec to the exact manifest, media and index bytes', () => {
+test('archive: every published sealed part opens through the production codec to the exact manifest, media and index bytes', async () => {
   const part0 = b64(ar.part0Base64), part1 = b64(ar.part1Base64), index = b64(ar.indexBase64);
   assert.deepEqual([sha256(part0).toString('hex'), sha256(part1).toString('hex'), sha256(index).toString('hex')], [ar.part0Sha256, ar.part1Sha256, ar.indexSha256]);
   assert.equal(openPart(archiveKey, 0, part0).toString('utf8'), ar.manifest);
   assert.equal(openPart(archiveKey, 1, part1).toString('hex'), ar.part1PlaintextHex);
   assert.equal(openPart(archiveKey, indexPartIndex, index).toString('utf8'), ar.index);
-  assert.equal(verifyPart(archiveKey, 1, part1), 3);
+  assert.equal(await verifyPart(archiveKey, 1, part1), 3);
+  assert.deepEqual(await partDigest(part1), sha256(part1));
   const decodedIndex = decodeIndex(Buffer.from(ar.index));
   assert.deepEqual(decodedIndex.parts.map((p) => [p.index, p.size, p.digest.toString('hex')]), [[0, part0.length, ar.part0Sha256], [1, part1.length, ar.part1Sha256]]);
   const manifest = decodeManifest(Buffer.from(ar.manifest), decodedIndex.parts.length);
@@ -105,7 +106,7 @@ test('archive: every published sealed part opens through the production codec to
   assert.equal(canonical(JSON.parse(ar.manifest)), ar.manifest); assert.equal(canonical(JSON.parse(ar.index)), ar.index);
 });
 
-test('archive: a tampered, truncated, swapped or re-keyed part never opens', () => {
+test('archive: a tampered, truncated, swapped or re-keyed part never opens', async () => {
   const part0 = b64(ar.part0Base64), part1 = b64(ar.part1Base64);
   const flipped = Buffer.from(part0); flipped[10] ^= 1;
   assert.throws(() => openPart(archiveKey, 0, flipped), 'a flipped byte');
@@ -113,7 +114,8 @@ test('archive: a tampered, truncated, swapped or re-keyed part never opens', () 
   assert.throws(() => openPart(archiveKey, 0, part1), 'part 1 in part 0\'s place (its key is part 0\'s)');
   assert.throws(() => openPart(archiveKey, 1, part0), 'swapped the other way');
   assert.throws(() => openPart(Buffer.alloc(32, 0x45), 0, part0), 'another archive key');
-  assert.equal(verifyPart(archiveKey, 1, Buffer.concat([part1, Buffer.alloc(1)])), null, 'appended bytes');
+  assert.equal(await verifyPart(archiveKey, 1, Buffer.concat([part1, Buffer.alloc(1)])), null, 'appended bytes');
+  assert.equal(await verifyPart(archiveKey, 0, part1), null, 'a part under another part\'s key');
 });
 
 test('archive: the closed index and manifest refuse an unknown field, a wrong spelling, a dangling reference or a widened media window', () => {
@@ -134,6 +136,33 @@ test('archive: the closed index and manifest refuse an unknown field, a wrong sp
     'short digest': (d) => { d.parts[0].digest = Buffer.alloc(31).toString('base64'); }, 'no parts': (d) => { d.parts = []; } })) {
     const d = structuredClone(ix); fn(d); assert.equal(decodeIndex(Buffer.from(canonical(d))), null, name);
   }
+});
+
+test('MSGR-11.96 R1: the manifest\'s createdAt is tied to its expiresAt by the producer rule (expiresAt = createdAt + expirySeconds * 1000)', () => {
+  const m = JSON.parse(ar.manifest);
+  const manifest = (fn) => { const d = structuredClone(m); fn(d); return Buffer.from(canonical(d)); };
+  assert.equal(m.expiresAt, m.createdAt + expirySeconds * 1000, 'the published vector keeps the tie');
+  assert.ok(decodeManifest(Buffer.from(ar.manifest), 2), 'the exact tie decodes (positive control)');
+  // Each mutation keeps the 46-day mediaCutoff window satisfied, so only the createdAt / expiresAt tie can refuse it.
+  for (const [name, fn] of [['expiresAt + 1 ms', (d) => { d.expiresAt += 1; }], ['expiresAt - 1 ms', (d) => { d.expiresAt -= 1; }],
+    ['createdAt + 1 ms', (d) => { d.createdAt += 1; }], ['createdAt a day earlier', (d) => { d.createdAt -= 86_400_000; }]]) {
+    assert.equal(decodeManifest(manifest(fn), 2), null, name);
+  }
+});
+
+test('MSGR-11.96 R3: a multi-chunk part\'s digest and chunk verify yield to the event loop between 1 MiB steps', async () => {
+  const plain = Buffer.alloc(3 * 1_048_576 + 100, 0x61), sealed = sealPart(archiveKey, 1, plain);
+  let ticks = 0, on = true;
+  const tick = () => { if (on) { ticks += 1; setImmediate(tick); } };
+  try {
+    setImmediate(tick);
+    const digest = await partDigest(sealed);
+    assert.ok(ticks > 0, `the event loop turned while the part was hashed (ticks ${ticks})`);
+    assert.deepEqual(digest, sha256(sealed), 'the sliced digest is the SHA-256 of the whole ciphertext');
+    const before = ticks;
+    assert.equal(await verifyPart(archiveKey, 1, sealed), plain.length, 'every chunk opens to the plaintext length');
+    assert.ok(ticks > before, `the event loop turned while the chunks were opened (ticks ${ticks - before})`);
+  } finally { on = false; }
 });
 
 test('the codec\'s exported wire facts are the published contract\'s: field order, optional set, enum spelling, window and expiry', () => {
