@@ -118,7 +118,8 @@ test('AC2 screen readers ANNOUNCE one phrase: an always-present live region whos
     await u.poll('stopped');
     assert.deepEqual([u.row.hidden, live.hidden, live.textContent], [true, false, ''], 'the phrase goes with the row; the region stays in the tree');
     assert.deepEqual(typingAnnounced(), [`${ALICE} is typing`], 'emptying the region announces nothing');
-    await f.deliver([await f.frame(a1, typingDoc('started', f.h.clock.now + 1))]);
+    // Dated after the stop (MSGR-14.17-DESKTOP: a start not newer than the sender's last stop is ignored).
+    await f.deliver([await f.frame(a1, typingDoc('started', f.h.clock.now + 1), { timestamp: f.h.clock.now + 1 })]);
     await u.poll('again');
     assert.deepEqual(typingAnnounced(), [`${ALICE} is typing`, `${ALICE} is typing`], 'a new start is one new announcement');
     assert.equal(u.row.dataset.phrases, '2');

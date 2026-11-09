@@ -121,8 +121,14 @@ function compose(h, state) {
   const typingTimers = [];
   const typingTimer = (fn, ms) => { const t = { at: h.clock.now + ms, fn, cancelled: false }; typingTimers.push(t); return () => { t.cancelled = true; }; };
   // MSGR-14.3-DESKTOP: a scenario may hold the ephemeral sendNow (holdSendNow) to see what waits behind its round trip.
-  let held = null;
-  const sendNow = async (input) => { const gate = held; if (gate) { gate.enter(); await gate.released; } return h.session.sendNow(input); };
+  // MSGR-14.17-DESKTOP: or hold only the NEXT one (holdNextSendNow), letting every later round trip pass.
+  let held = null, heldNext = null;
+  const sendNow = async (input) => {
+    const gate = held ?? heldNext;
+    if (gate === heldNext) heldNext = null;
+    if (gate) { gate.enter(); await gate.released; }
+    return h.session.sendNow(input);
+  };
   // MSGR-14.18-DESKTOP: the message path's lane is the initial sync's serial queue (sync.ts exclusive), unchanged; a scenario
   // may wait for the message path's NEXT job to be queued on it (laneQueued), e.g. behind a job holdLane() keeps on it.
   const laneWaiters = [];
@@ -196,6 +202,14 @@ function compose(h, state) {
       const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
       held = { enter, released };
       return { entered, release: () => { held = null; release(); } };
+    },
+    /** MSGR-14.17-DESKTOP: holds ONLY the next sendNow round trip until release() (later ones pass): `entered` resolves when it reaches the relay edge. */
+    holdNextSendNow() {
+      let enter, release;
+      const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
+      const gate = { enter, released };
+      heldNext = gate;
+      return { entered, release: () => { if (heldNext === gate) heldNext = null; release(); } };
     },
     /**
      * MSGR-14.18-DESKTOP: holds the serial lane (the SAME sync.ts exclusive queue messages.ts seals on) with another job:
