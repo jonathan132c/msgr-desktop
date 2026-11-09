@@ -4,6 +4,8 @@
 // (holdLane / laneQueued; no production file), builds it with the base sources, runs the MSGR-14.18 tests there and writes
 // retained/prefix-red-typing.log (the command, the base, the host, and the node:test output, absolute paths redacted), then
 // removes ./.prefix-red. Nothing here is part of `npm run check`; the log is retained once.
+// MSGR-14.17-DESKTOP: an optional second argument names the test tag (default MSGR-14.18, its log name unchanged);
+// `... <base-commit> MSGR-14.17` runs the MSGR-14.17 tests (holdNextSendNow) and writes retained/prefix-red-typing-msgr-14-17.log.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -11,11 +13,14 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const base = process.argv[2];
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '')) { process.stderr.write('usage: node test/fixtures/typing/prefix-red.mjs <base-commit>\n'); process.exit(2); }
+const pattern = process.argv[3] ?? 'MSGR-14.18';
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-14.18', 'MSGR-14.17'].includes(pattern)) {
+  process.stderr.write('usage: node test/fixtures/typing/prefix-red.mjs <base-commit> [MSGR-14.18 | MSGR-14.17]\n'); process.exit(2);
+}
 export const suites = ['test/typing.test.mjs'];
-/** The test-only files overlaid on the base: the suite and the message harness holding the lane. */
+/** The test-only files overlaid on the base: the suite and the message harness holding the lane / the next relay round trip. */
 const overlay = [...suites, 'test/fixtures/messages/harness.mjs'];
-const pattern = 'MSGR-14.18';
+const ticket = `${pattern}-DESKTOP`, log = pattern === 'MSGR-14.18' ? 'prefix-red-typing.log' : `prefix-red-typing-${pattern.toLowerCase().replace('.', '-')}.log`;
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });
@@ -29,13 +34,13 @@ try {
   if (build.status !== 0) throw new Error(`base build failed:\n${build.stdout}${build.stderr}`);
   const run = spawnSync(process.execPath, ['--test', `--test-name-pattern=${pattern}`, ...suites], { cwd: work, encoding: 'utf8', timeout: 900_000 });
   const redact = (s) => s.split(work).join('<base>/').split(root).join('<repo>/');
-  const header = ['# MSGR-14.18-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).',
+  const header = [`# ${ticket} pre-fix red run (fix-cause rubric: the signal before the diff).`,
     `# Base: ${base} (git archive), overlaid with ONLY these test files: ${overlay.join(', ')}; built with the base sources.`,
     `# Command: node --test --test-name-pattern=${pattern} ${suites.join(' ')}   (exit ${run.status}${run.signal ? `, signal ${run.signal}` : ''})`,
     `# Host: ${platform()}-${arch()}, node ${process.version}. Absolute paths redacted. Written by test/fixtures/typing/prefix-red.mjs.`, ''];
   await mkdir(new URL('retained/', import.meta.url), { recursive: true });
-  await writeFile(new URL('retained/prefix-red-typing.log', import.meta.url), `${header.join('\n')}${redact(run.stdout)}${redact(run.stderr)}`);
-  process.stdout.write(`pre-fix run exit ${run.status}; wrote test/fixtures/typing/retained/prefix-red-typing.log\n`);
+  await writeFile(new URL(`retained/${log}`, import.meta.url), `${header.join('\n')}${redact(run.stdout)}${redact(run.stderr)}`);
+  process.stdout.write(`pre-fix run exit ${run.status}; wrote test/fixtures/typing/retained/${log}\n`);
 } finally {
   await rm(work, { recursive: true, force: true });
 }

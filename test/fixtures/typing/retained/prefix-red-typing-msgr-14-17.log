@@ -1,0 +1,105 @@
+# MSGR-14.17-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 954357da (git archive), overlaid with ONLY these test files: test/typing.test.mjs, test/fixtures/messages/harness.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-14.17 test/typing.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/typing/prefix-red.mjs.
+✖ MSGR-14.17 AC1 a peer's started (sentAt T) received AFTER its stopped (sentAt T+1) leaves typing.status inactive; in order, a newer start still shows (378.970375ms)
+✖ MSGR-14.17 AC2 one character typed and deleted within 1 s, the started PUT held at the relay: the capture records started before stopped (642.3155ms)
+✖ MSGR-14.17 AC3 a peer shown typing, then their attachment message received: typing.status inactive at once, with no clock advance (640.70975ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1821.246125
+
+✖ failing tests:
+
+test at test/typing.test.mjs:515:1
+✖ MSGR-14.17 AC1 a peer's started (sentAt T) received AFTER its stopped (sentAt T+1) leaves typing.status inactive; in order, a newer start still shows (378.970375ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: the start that arrived after its own stop revived the indicator
+  + actual - expected
+  
+    {
+  +   active: true,
+  +   phrase: 'Alice Liddell is typing',
+  -   active: false,
+  -   phrase: '',
+      schemaVersion: 1
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/typing.test.mjs:520:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, active: true, phrase: 'Alice Liddell is typing' },
+    expected: { schemaVersion: 1, active: false, phrase: '' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/typing.test.mjs:533:1
+✖ MSGR-14.17 AC2 one character typed and deleted within 1 s, the started PUT held at the relay: the capture records started before stopped (642.3155ms)
+  AssertionError [ERR_ASSERTION]: nothing reached the relay while the started is held
+  + actual - expected
+  
+  + [
+  +   {
+  +     body: {
+  +       messages: [
+  +         {
+  +           content: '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',
+  +           destinationDeviceId: 1,
+  +           destinationRegistrationId: 7001,
+  +           type: 'typing'
+  +         },
+  +         {
+  +           content: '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',
+  +           destinationDeviceId: 2,
+  +           destinationRegistrationId: 7002,
+  +           type: 'typing'
+  +         }
+  +       ],
+  +       timestamp: 1800000900400
+  +     },
+  +     status: 200
+  +   }
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/typing.test.mjs:551:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ { status: 200, body: [Object] } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/typing.test.mjs:564:1
+✖ MSGR-14.17 AC3 a peer shown typing, then their attachment message received: typing.status inactive at once, with no clock advance (640.70975ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: the indicator outlived the sent file
+  + actual - expected
+  
+    {
+  +   active: true,
+  +   phrase: 'Alice Liddell is typing',
+  -   active: false,
+  -   phrase: '',
+      schemaVersion: 1
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/typing.test.mjs:577:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, active: true, phrase: 'Alice Liddell is typing' },
+    expected: { schemaVersion: 1, active: false, phrase: '' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

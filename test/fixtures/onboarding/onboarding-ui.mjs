@@ -18,16 +18,19 @@ export const entry = 'file:///app/dist/renderer/index.html';
 const source = (file) => readFile(new URL(`../../../src/renderer/${file}`, import.meta.url), 'utf8');
 export const indexHtml = () => source('index.html');
 
-/** The username client behind the onboarding service: `taken` names are unavailable; `hold` parks reserve answers until released. */
+/**
+ * The username client behind the onboarding service: `taken` names are unavailable; `hold` parks reserve answers until
+ * released; `offline` (initialized from the option, read at each answer, so a test can bring the server back) answers offline.
+ */
 export function usernameStub({ taken = [], offline = false } = {}) {
   const calls = [], parked = [], parkWaiters = [];
   let tokens = 0;
-  const stub = { calls, parked, hold: false, confirmAnswer: 'confirmed',
+  const stub = { calls, parked, hold: false, offline, confirmAnswer: 'confirmed',
     /** Resolves once `n` reserve answers are parked (the signal that a held check reached the server edge). */
     waitParked: (n, name) => within(new Promise((resolve) => { if (parked.length >= n) resolve(); else parkWaiters.push({ n, resolve }); }), name),
     reserve(nickname) {
       calls.push({ op: 'reserve', nickname });
-      const answer = offline ? { kind: 'offline' } : taken.includes(nickname) ? { kind: 'unavailable' }
+      const answer = stub.offline ? { kind: 'offline' } : taken.includes(nickname) ? { kind: 'unavailable' }
         : { kind: 'reserved', username: `${nickname}.42`, token: `token-${++tokens}` };
       if (!stub.hold) return Promise.resolve(answer);
       return new Promise((resolve) => {
@@ -108,7 +111,8 @@ export async function loadOnboardingUi({ sync, onboarding }) {
   const window = { matchMedia: () => ({ matches: true, addEventListener() {} }) };
   class MutationObserver { constructor(fn) { this.fn = fn; } observe(target, options) { observers.push({ target, filter: options.attributeFilter ?? [], fn: this.fn }); } }
   const timers = [];
-  const setTimeout = (fn, ms) => { const t = { fn, ms, done: false }; timers.push(t); return timers.length; };
+  // Arming a timer is a signal too (`until(() => scheduled() > 0)`: the next poll is due), so a wait never guesses a turn.
+  const setTimeout = (fn, ms) => { const t = { fn, ms, done: false }; timers.push(t); changed(); return timers.length; };
   const clearTimeout = (handle) => { const t = timers[handle - 1]; if (t) t.done = true; };
   const handlers = { ...syncBoundary(sync), ...onboardingBoundary(onboarding) };
   const calls = [], inflight = new Set();
@@ -156,6 +160,8 @@ export async function loadOnboardingUi({ sync, onboarding }) {
   const type = (text) => { const field = by('onboarding-name'); field.value = text; field.dispatch('input'); };
   /** A trusted click; a disabled button gets none, as in a browser. */
   const click = (id) => { const node = by(id); if (!node.disabled) node.dispatch('click'); };
-  return { by, body, visible, until, tick, idle, settle, type, click, calls, log, focused: () => focused,
+  /** Timers armed and not yet run (the poll's next round, the username debounce). */
+  const scheduled = () => timers.filter((t) => !t.done).length;
+  return { by, body, visible, until, tick, idle, settle, type, click, calls, log, scheduled, focused: () => focused,
     shown: (id) => visible(by(id)) && (id !== 'onboarding' || body.dataset.view === 'onboarding') };
 }
