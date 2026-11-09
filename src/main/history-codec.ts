@@ -1,5 +1,5 @@
-import { createHash, hkdfSync } from 'node:crypto';
-import { attachmentMaxBytes, nonceBytes, openChunked, openChunks, sealedLength } from './attachments-codec.js';
+import { hkdfSync } from 'node:crypto';
+import { attachmentMaxBytes, nonceBytes, openChunked, openedLength, sealedDigest, sealedLength } from './attachments-codec.js';
 import { canonicalJson, isLowerUuid, strictBase64 } from './sync-codec.js';
 
 /**
@@ -19,6 +19,7 @@ import { canonicalJson, isLowerUuid, strictBase64 } from './sync-codec.js';
  *   - index and manifest: canonical JSON (sorted keys, no whitespace, `/` unescaped), closed objects; decoded strictly the
  *     same way (the canonical re-encoding must equal the bytes).
  * The v1 provisioning envelope (link-codec.ts) is unchanged: it never carries an archive key. Nothing here logs; a refusal is null.
+ * No I/O; partDigest() and verifyPart() are async only to yield the event loop between 1 MiB steps (MSGR-11.96-DESKTOP).
  */
 export const historyVersion = 1;
 export const historyTransferInfo = 'msgr-history-transfer';
@@ -122,18 +123,23 @@ export function partKey(archiveKey: Uint8Array, index: number): Buffer {
   return Buffer.from(hkdfSync('sha256', archiveKey, Buffer.alloc(0), info, 32));
 }
 const zeroNonce = () => Buffer.alloc(nonceBytes);
-/** The base64 SHA-256 of a part's ciphertext (what the index and indexDigest carry). */
-export const partDigest = (sealed: Uint8Array): Buffer => createHash('sha256').update(sealed).digest();
+/**
+ * The SHA-256 of a part's ciphertext (what the index and indexDigest carry), hashed in 1 MiB slices with an event-loop turn
+ * between them (MSGR-11.96-DESKTOP: a 100 MiB part never holds the main process for the whole hash).
+ */
+export const partDigest = (sealed: Uint8Array): Promise<Buffer> => sealedDigest(sealed);
 /** Opens one whole part (in memory; the caller zeroes it); throws (no detail) on any tampered, truncated or swapped chunk. */
 export function openPart(archiveKey: Uint8Array, index: number, sealed: Uint8Array): Buffer {
   const key = partKey(archiveKey, index);
   try { return openChunked(key, zeroNonce(), sealed); } finally { key.fill(0); }
 }
-/** Verifies one part chunk by chunk without keeping its plaintext (each chunk zeroed); its plaintext length, or null. */
-export function verifyPart(archiveKey: Uint8Array, index: number, sealed: Uint8Array): number | null {
+/**
+ * Verifies one part chunk by chunk without keeping its plaintext (each chunk zeroed, an event-loop turn after each): its
+ * plaintext length, or null. The same yielding verify as attachments.ts (attachments-codec.ts openedLength).
+ */
+export async function verifyPart(archiveKey: Uint8Array, index: number, sealed: Uint8Array): Promise<number | null> {
   const key = partKey(archiveKey, index);
-  let total = 0;
-  try { for (const plain of openChunks(key, zeroNonce(), sealed)) { total += plain.length; plain.fill(0); } return total; } catch { return null; } finally { key.fill(0); }
+  try { return await openedLength(key, zeroNonce(), sealed); } finally { key.fill(0); }
 }
 
 /** The opened index part: {archiveId, parts: [{attachmentId, digest, index, size}], v: 1}, indices exactly 0..n-1 in order. */
@@ -177,11 +183,15 @@ function decodeMessage(m: unknown): ManifestMessage | null {
  * The opened manifest (part 0) of an index with `parts` parts, or null: the closed producer shape, every message in a listed
  * conversation, ids unique, every media file naming a listed message and a distinct part 1..parts-1, and a mediaCutoff
  * no earlier than 46 days (the 45-day window plus the decision's one-day expiry) before createdAt and not after it.
+ * MSGR-11.96-DESKTOP: createdAt is tied to expiresAt by the producer's rule (schema policy.expiry: expiresAt = createdAt +
+ * expirySeconds * 1000), so with history-import.ts pinning expiresAt to the decision's (itself bounded by this clock) the
+ * cutoff check never rests on a createdAt the producer could set freely.
  */
 export function decodeManifest(bytes: Uint8Array, parts: number): HistoryManifest | null {
   const v = parse(bytes, attachmentMaxBytes);
   if (!isObject(v) || !closed(v, manifestFields) || v.v !== historyVersion || !isLowerUuid(v.aci) || !isLowerUuid(v.archiveId) || !count(v.deviceId)
     || !count(v.createdAt) || !count(v.expiresAt) || !count(v.mediaCutoff) || !Array.isArray(v.conversations) || !Array.isArray(v.media) || !Array.isArray(v.messages)
+    || v.expiresAt !== v.createdAt + expirySeconds * 1000
     || v.mediaCutoff > v.createdAt || v.mediaCutoff < v.createdAt - (mediaWindowDays + 1) * dayMs || !canonical(bytes, v)) return null;
   const conversations = (v.conversations as unknown[]).map(decodeConversation), messages = (v.messages as unknown[]).map(decodeMessage);
   const media = (v.media as unknown[]).map((m) => decodeMedia(m, parts));

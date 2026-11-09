@@ -3,6 +3,7 @@
 // delivery session, the synced Typing indicators switch), every call through the production dispatcher. Time is ONLY the
 // harness clock: advance() moves it and fires each due typing timer through its own callback (the production expiry path).
 // Every wait is on a production settled() signal, bounded and named.
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeAccountDocument } from '../dist/main/account-sync-codec.js';
@@ -75,7 +76,10 @@ test('AC1 the sender\'s text ends its typing; a replayed start older than 15 s i
     await f.deliver([await f.frame(a1, typingDoc('started', T))]);
     await f.deliver([await f.frame(a1, textDoc(T + 1, 'here it is'))]);
     assert.equal((await status(f, ALICE)).active, false, 'the text ended it');
-    await f.deliver([await f.frame(a1, typingDoc('started', T - typingShowMs), { timestamp: T - typingShowMs })]);
+    // MSGR-14.17-DESKTOP: a start not newer than the text's stop is ignored anyway, so the replays below are dated after it.
+    f.advance(2 * typingShowMs);
+    const stale = f.h.clock.now - typingShowMs;
+    await f.deliver([await f.frame(a1, typingDoc('started', stale), { timestamp: stale })]);
     assert.equal((await status(f, ALICE)).active, false, 'a stale start is ignored');
     // The positive control: 1 ms inside the 15 s window, the same replayed start shows, so it was the age that hid it.
     const fresh = f.h.clock.now - typingShowMs + 1;
@@ -365,12 +369,13 @@ test('MSGR-14.23 AC3 a `typing`-tagged envelope renders the indicator in BOTH by
     const forms = [], form = (t) => forms.push(t);
     await f.deliver([await f.frame(a1, typingDoc('started', T), { type: 'typing', form })]);
     assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: true, phrase: `${ALICE} is typing` }, 'pre-fix red anchor: a typing-tagged envelope was never decrypted');
-    await f.deliver([await f.frame(a1, typingDoc('stopped', T + 1), { type: 'typing', form })]);
+    await f.deliver([await f.frame(a1, typingDoc('stopped', T + 1), { type: 'typing', form, timestamp: T + 1 })]);
     assert.equal((await status(f, ALICE)).active, false, 'a typing-tagged stopped clears it');
     // Confirm Alice's session: this computer sends her a text she opens, so her next seal is a SignalMessage.
     await f.call('messages.send', { ref: await f.ref(ALICE), text: 'confirm the session', quoteRef: '' }); await f.settled('text sent');
     await f.reads(a1);
-    await f.deliver([await f.frame(a1, typingDoc('started', f.h.clock.now), { type: 'typing', form })]);
+    // Dated after the stop (MSGR-14.17-DESKTOP: a start not newer than the sender's last stop is ignored).
+    await f.deliver([await f.frame(a1, typingDoc('started', T + 2), { type: 'typing', form, timestamp: T + 2 })]);
     assert.deepEqual(forms, ['prekey', 'prekey', 'ciphertext'], 'both byte forms were delivered under the typing tag');
     assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: true, phrase: `${ALICE} is typing` }, 'the SignalMessage form renders it');
     assert.equal(f.typing.stats().shown, 2);
@@ -393,8 +398,8 @@ test('MSGR-14.23 AC3 a `typing`-tagged envelope between two texts: shown, the re
   const { f, a1, T } = await withAlice();
   let g = null;
   try {
-    const frames = [await f.frame(a1, textDoc(T, 'before typing')), await f.frame(a1, typingDoc('started', T + 1), { type: 'typing' }),
-      await f.frame(a1, textDoc(T + 2, 'after typing'))];
+    const frames = [await f.frame(a1, textDoc(T, 'before typing'), { timestamp: T }), await f.frame(a1, typingDoc('started', T + 1), { type: 'typing', timestamp: T + 1 }),
+      await f.frame(a1, textDoc(T + 2, 'after typing'), { timestamp: T + 2 })];
     await f.deliver(frames);
     assert.equal(f.typing.stats().shown, 1, 'pre-fix red anchor: the typing-tagged envelope was skipped');
     const progress = readMessagesProgress(f.h.store());
@@ -497,4 +502,79 @@ test('MSGR-14.18 AC2 a typing document answered 409, then the peer blocked befor
     f.h.disconnect(); await f.h.reconnect(); await f.settled('reconnected');
     assert.deepEqual(f.puts(alice).map((p) => p.status), [409], 'nothing for that document leaves after a reconnect either');
   } finally { relay.release(); if (lane) await lane.release().catch(() => undefined); await f.cleanup(); }
+});
+
+// MSGR-14.17-DESKTOP (tests named MSGR-14.17): a typing indicator never outlives the sender's stop or a sent file. Each case
+// runs through the production receive / send path (real libsignal peers, the controlled relay fake) and was red on the
+// pre-fix base (fixtures/typing/prefix-red.mjs <base> MSGR-14.17, retained/prefix-red-typing-msgr-14-17.log).
+const idle = { schemaVersion: 1, active: false, phrase: '' };
+/** A content-schema attachment document (the producer's fields; its pointer is never fetched: the sink is the scenario's). */
+const attachmentDoc = (timestamp) => ({ v: 1, kind: 'attachment', timestamp, attachments: [{ attachmentId: randomUUID(), contentType: 'application/octet-stream',
+  digest: Buffer.alloc(32, 1).toString('base64'), key: Buffer.alloc(32, 2).toString('base64'), nonce: Buffer.alloc(12, 3).toString('base64'), size: 64, viewOnce: false }] });
+
+test('MSGR-14.17 AC1 a peer\'s started (sentAt T) received AFTER its stopped (sentAt T+1) leaves typing.status inactive; in order, a newer start still shows', async () => {
+  const { f, a1, T } = await withAlice();
+  try {
+    await f.deliver([await f.frame(a1, typingDoc('stopped', T + 1), { timestamp: T + 1 })]);
+    await f.deliver([await f.frame(a1, typingDoc('started', T), { timestamp: T })]);
+    assert.deepEqual(await status(f, ALICE), idle, 'pre-fix red anchor: the start that arrived after its own stop revived the indicator');
+    assert.equal(f.typingTimers().length, 0, 'no expiry timer was armed for it');
+    await f.deliver([await f.frame(a1, typingDoc('started', T + 1), { timestamp: T + 1 })]);
+    assert.deepEqual(await status(f, ALICE), idle, 'a start at the same sentAt as the stop is not newer either');
+    // The other order (positive control): a start newer than the stop shows, and its own later stop clears it.
+    await f.deliver([await f.frame(a1, typingDoc('started', T + 2), { timestamp: T + 2 })]);
+    assert.deepEqual(await status(f, ALICE), { schemaVersion: 1, active: true, phrase: `${ALICE} is typing` }, 'a newer start shows');
+    await f.deliver([await f.frame(a1, typingDoc('stopped', T + 3), { timestamp: T + 3 })]);
+    assert.deepEqual(await status(f, ALICE), idle, 'its stop clears it');
+    assert.equal(f.typing.stats().expired, 0, 'nothing here was the expiry timer');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.17 AC2 one character typed and deleted within 1 s, the started PUT held at the relay: the capture records started before stopped', async () => {
+  const f = await messagesFixture({ typing: true });
+  let relay = null;
+  try {
+    // Alice's device set learned first (a text's 409 + corrected re-send), so each typing document is ONE batch to [1, 2].
+    await f.call('messages.send', { ref: await f.ref(ALICE), text: 'before typing', quoteRef: '' }); await f.settled('text delivered');
+    await aliceReads(f);
+    const before = f.puts(alice).length;
+    relay = f.holdNextSendNow();
+    const typed = set(f, ALICE, true);
+    await within(relay.entered, 'the started PUT reached the relay edge (held, unanswered)');
+    f.advance(400);
+    const queued = f.laneQueued(), deleted = set(f, ALICE, false);
+    await within(queued, 'the stopped seal is queued on the lane');
+    // A later lane job runs only once the stopped was sealed and staged; one macrotask turn then drains its continuations.
+    const barrier = f.holdLane();
+    await within(barrier.entered, 'the lane passed the stopped seal'); await within(barrier.release(), 'the barrier job finished');
+    await new Promise((resolve) => { setImmediate(resolve); });
+    assert.deepEqual(f.puts(alice).slice(before), [], 'nothing reached the relay while the started is held');
+    relay.release();
+    assert.deepEqual(await within(typed, 'the started answered'), { schemaVersion: 1, signalled: true });
+    assert.deepEqual(await within(deleted, 'the stopped answered'), { schemaVersion: 1, signalled: true });
+    await f.settled('both delivered');
+    assert.deepEqual(f.puts(alice).slice(before).map((p) => p.status), [200, 200], 'two batches, each delivered');
+    for (const n of [1, 2]) {
+      const actions = (await f.reads(f.device(alice, n))).map((d) => JSON.parse(d.text)).map((d) => `${d.kind}:${d.action}`);
+      assert.deepEqual(actions, ['typing:started', 'typing:stopped'], `pre-fix red anchor: the stopped overtook the held started (device ${n})`);
+    }
+  } finally { relay?.release(); await f.cleanup(); }
+});
+
+test('MSGR-14.17 AC3 a peer shown typing, then their attachment message received: typing.status inactive at once, with no clock advance', async () => {
+  const { f, a1, T } = await withAlice();
+  try {
+    await f.deliver([await f.frame(a1, typingDoc('started', T))]);
+    assert.equal((await status(f, ALICE)).active, true, 'positive control: shown typing');
+    // A refused attachment (no sink composed: `unavailable`) ends nothing.
+    const unavailable = f.messages.refusals().unavailable;
+    await f.deliver([await f.frame(a1, attachmentDoc(T + 1), { timestamp: T + 1 })]);
+    assert.deepEqual([f.messages.refusals().unavailable - unavailable, (await status(f, ALICE)).active], [1, true], 'a refused attachment leaves the indicator');
+    const recorded = [];
+    f.h.hooks.attachments = () => ({ received: async (_ref, doc) => { recorded.push(doc.timestamp); }, holds: () => false });
+    await f.deliver([await f.frame(a1, attachmentDoc(T + 2), { timestamp: T + 2 })]);
+    assert.deepEqual(recorded, [T + 2], 'the attachment was accepted through the production receive path');
+    assert.deepEqual(await status(f, ALICE), idle, 'pre-fix red anchor: the indicator outlived the sent file');
+    assert.deepEqual([f.typingTimers().length, f.typing.stats().expired], [0, 0], 'its expiry timer cancelled, never fired (no advance)');
+  } finally { await f.cleanup(); }
 });

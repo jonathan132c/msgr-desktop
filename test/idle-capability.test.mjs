@@ -1,7 +1,8 @@
 // MSGR-12.10-DESKTOP AC1: the footer and the launch UI. Inactivity under 38 days shows the design of record's normal
 // footer and no launch warning; from day 38 through expiry the footer changes to the warning (text + data-warn) and the
 // launch banner shows on the FIRST answer. Driven through the production registry, idle boundary, dispatcher and footer
-// script (src/renderer/footer.js) over the production idle expiry with an injected clock.
+// script (src/renderer/footer.js) over the production idle expiry with an injected clock. MSGR-11.117-DESKTOP keeps an
+// already-visible banner's countdown current across polls without changing the launch visibility decision.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -9,6 +10,7 @@ import * as idleBoundaryModule from '../dist/main/idle-boundary.js';
 import { createIdleExpiry, dayMs, idleUseFormat } from '../dist/main/idle-expiry.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { loadFooterUi } from './fixtures/unlink/footer-ui.mjs';
+import { within } from './fixtures/unlink/harness.mjs';
 
 const { idleBoundary } = idleBoundaryModule;
 const entry = 'file:///app/dist/renderer/index.html';
@@ -76,6 +78,72 @@ test('AC1: from exactly day 38 the launch shows the warning in the footer AND th
     assert.equal(shown.bannerHidden, false, 'the launch banner shows');
     assert.match(shown.banner, new RegExp(`unlinks in ${left === 1 ? '1 day' : `${left} days`}`));
   }
+});
+test('MSGR-11.117: visible banner day count refreshes in one session', async () => {
+  const p = production(T0 + 38 * dayMs);
+  const ui = await loadFooterUi((channel) => p.call(channel));
+  await ui.rendered(1); await ui.scheduled(1);
+  const footer = ui.nodes['idle-footer'], banner = ui.nodes['idle-banner'], bannerText = ui.nodes['idle-banner-text'];
+  assert.deepEqual(ui.log[0], { state: 'warning', footerHidden: false,
+    text: 'Linked to your phone. This computer unlinks in 7 days unless it connects to the internet.', warn: 'true', bannerHidden: false,
+    banner: 'This computer has not connected for a while. It unlinks in 7 days unless it connects to the internet; you would then link it again with a new code.' });
+  // Observe the live-region write itself, including a successful poll whose count has not changed.
+  const writes = []; let current = bannerText.textContent;
+  Object.defineProperty(bannerText, 'textContent', { get: () => current, set: (value) => { current = value; writes.push(value); } });
+  const sixFooter = 'Linked to your phone. This computer unlinks in 6 days unless it connects to the internet.';
+  const sixBanner = 'This computer has not connected for a while. It unlinks in 6 days unless it connects to the internet; you would then link it again with a new code.';
+  const oneFooter = 'Linked to your phone. This computer unlinks in 1 day unless it connects to the internet.';
+  const oneBanner = 'This computer has not connected for a while. It unlinks in 1 day unless it connects to the internet; you would then link it again with a new code.';
+  const expired = 'This computer was not used for 45 days, so it is being unlinked.';
+  let renders = 1;
+  for (const [day, state, text, copy, writeCount] of [
+    [39, 'warning', sixFooter, sixBanner, 1],
+    [39, 'warning', sixFooter, sixBanner, 1],
+    [44, 'warning', oneFooter, oneBanner, 2],
+    [45, 'expired', expired, expired, 3],
+  ]) {
+    p.clock.wall = T0 + day * dayMs;
+    assert.equal(ui.tick(), 1, `day ${day}: the queued production poll runs`);
+    renders++; await ui.rendered(renders); await ui.scheduled(renders);
+    assert.deepEqual(ui.log[renders - 1], { state, footerHidden: false, text, warn: 'true', bannerHidden: false, banner: copy },
+      `day ${day}: the visible banner and footer show the current status in the same session`);
+    assert.equal(writes.length, writeCount, `day ${day}: only changed banner text is written`);
+    assert.equal(ui.nodes['idle-footer'], footer); assert.equal(ui.nodes['idle-banner'], banner);
+    assert.equal(ui.nodes['idle-banner-text'], bannerText, 'the existing banner text node is reused');
+    assert.equal(ui.pending(), 1); assert.equal(ui.timers[0].ms, 60000, 'linked polling cadence is preserved');
+  }
+  assert.deepEqual(writes, [sixBanner, oneBanner, expired]);
+});
+test('MSGR-11.117: renewal hides the banner without reopening it on later warnings', async () => {
+  const p = production(T0 + 38 * dayMs);
+  const ui = await loadFooterUi((channel) => p.call(channel));
+  await ui.rendered(1); await ui.scheduled(1);
+  assert.equal(ui.log[0].bannerHidden, false, 'the first linked warning shows the launch banner');
+  await p.idle.recordUse();
+  assert.equal(ui.tick(), 1); await ui.rendered(2); await ui.scheduled(2);
+  assert.deepEqual([ui.log[1].state, ui.log[1].footerHidden, ui.log[1].text, ui.log[1].warn, ui.log[1].bannerHidden],
+    ['ok', false, normal, undefined, true], 'authenticated renewal restores the normal footer and hides the banner');
+  p.clock.wall += 38 * dayMs;
+  assert.equal(ui.tick(), 1); await ui.rendered(3); await ui.scheduled(3);
+  assert.deepEqual([ui.log[2].state, ui.log[2].footerHidden, ui.log[2].text, ui.log[2].warn, ui.log[2].bannerHidden],
+    ['warning', false, 'Linked to your phone. This computer unlinks in 7 days unless it connects to the internet.', 'true', true],
+    'later warnings update the footer without reopening the launch banner');
+});
+test('MSGR-11.117: a failed poll hides a shown banner and ends polling', async () => {
+  const p = production(T0 + 38 * dayMs);
+  const ui = await loadFooterUi(async (channel, n) => {
+    if (n > 1) throw new Error('ipc down');
+    return p.call(channel);
+  });
+  await ui.rendered(1); await ui.scheduled(1);
+  assert.deepEqual([ui.log[0].state, ui.log[0].footerHidden, ui.log[0].bannerHidden], ['warning', false, false]);
+  assert.equal(ui.tick(), 1); await ui.rendered(2);
+  // The rejection has rendered; one bounded event-loop turn completes the terminal (non-)schedule.
+  await within(new Promise((resolve) => setImmediate(resolve)), 'failed footer poll schedule completed');
+  assert.deepEqual([ui.log[1].state, ui.log[1].footerHidden, ui.log[1].text, ui.log[1].warn, ui.log[1].bannerHidden],
+    ['unavailable', true, '', undefined, true]);
+  assert.equal(ui.pending(), 0, 'the failed poll does not rearm a timer');
+  assert.equal(ui.calls.length, 2, 'only the launch request and failed poll ran');
 });
 test('AC1: a running window crossing day 38 changes the footer (a measured state change), and the launch banner stays a launch signal', async () => {
   const p = production(T0 + 38 * dayMs - 60000);

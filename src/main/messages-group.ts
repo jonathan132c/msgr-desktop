@@ -1,6 +1,11 @@
-import type { readApplied } from './sync.js';
+import type { PeerSessions } from './link-native.js';
+import type { Progress } from './messages-progress.js';
+import { readApplied, type Ready } from './sync.js';
 
-/** messages.ts group-send helpers (MSGR-14.1-DESKTOP), split out of messages.ts unchanged; pure, no state, nothing logs. */
+/**
+ * messages.ts group-send helpers (MSGR-14.1-DESKTOP), split out of messages.ts unchanged; pure, no state, nothing logs.
+ * MSGR-14.17-DESKTOP moved membersOf / rosterOf / devicesOf / sendableGroup / needInstall here unchanged (messages.ts's size gate).
+ */
 /** `fn` over `items`, at most `limit` at a time (one slice after another), results in order; stops after a slice with a `failed` result. */
 export async function windowed<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>, failed: (r: R) => boolean): Promise<R[]> {
   const out: R[] = [];
@@ -13,3 +18,22 @@ export const activeIn = (applied: Applied, groupId: string | null | undefined, a
   const group = applied?.groups.find((g) => g.groupId === groupId), conv = applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId);
   return !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
 };
+/** The synced group's active member acis (always the synced membership, so a later sync's removal counts); null when unknown. */
+export function membersOf(r: Ready, groupId: string): string[] | null {
+  let group: NonNullable<Applied>['groups'][number] | undefined;
+  try { group = readApplied(r.store)?.groups.find((g) => g.groupId === groupId); } catch { return null; }
+  return group ? group.members.filter((m) => m.role !== 'pending').map((m) => m.aci) : null;
+}
+/** The acis addressed: the synced active members, less those a 409 said have no device left (`absent`); never anyone else. */
+export const rosterOf = (r: Ready, progress: Progress, groupId: string) => membersOf(r, groupId)?.filter((a) => !(progress.absent[groupId] ?? []).includes(a)) ?? null;
+export const devicesOf = (progress: Progress, aci: string) => progress.devices[aci] ?? [1];
+/** A group this computer may send to: synced, its conversation unblocked, this account an active (not pending) member. */
+export function sendableGroup(r: Ready, groupId: string | null | undefined): boolean {
+  try { return activeIn(readApplied(r.store), groupId, r.ctx.aci); } catch { return false; }
+}
+/** The devices of `aci` whose session must be (re)installed from a bundle before sealing (1:1 seals and the group hand-off). */
+export async function needInstall(peers: PeerSessions, progress: Progress, aci: string): Promise<number[]> {
+  const refresh = progress.refresh[aci] ?? [], out: number[] = [];
+  for (const d of progress.devices[aci] ?? [1]) if (refresh.includes(d) || !(await peers.hasSession(aci, d))) out.push(d);
+  return out;
+}

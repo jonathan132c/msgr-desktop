@@ -10,7 +10,7 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
   type ReceiptType, type TypingAction } from './messages-codec.js';
 import { receivedCard, storedCard, type LinkPreviews } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
-import { activeIn, windowed, type Applied } from './messages-group.js';
+import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, windowed } from './messages-group.js';
 import { accountVersions, blockedDirect, typingMayLeave, type AccountVersions } from './messages-policy.js';
 import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, readMessagesProgress, sameItem, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
@@ -223,12 +223,6 @@ export function createMessages(ports: MessagePorts): Messages {
     if (!bundles.has(key)) bundles.set(key, ports.fetchBundle(r.ctx.deviceAuth(), aci, d).catch(() => null));
     return bundles.get(key) as Promise<WireBundle | null>;
   };
-  /** The devices of `aci` whose session must be (re)installed from a bundle before sealing. */
-  async function needInstall(peers: PeerSessions, progress: Progress, aci: string): Promise<number[]> {
-    const refresh = progress.refresh[aci] ?? [], out: number[] = [];
-    for (const d of progress.devices[aci] ?? [1]) if (refresh.includes(d) || !(await peers.hasSession(aci, d))) out.push(d);
-    return out;
-  }
   type Sealed = { devices: readonly number[]; messages: OutgoingMessage[]; sends: number };
   const none = (reason: MessageRefusal, kind: typeof failure = 'other'): null => { fail(reason, kind); return null; };
   /** Seals `item` to every device of its peer (installing sessions first); null (with `failure` set) when it cannot. Runs on the lane. */
@@ -266,7 +260,7 @@ export function createMessages(ports: MessagePorts): Messages {
     if (!s) return false;
     const aci = item.peerAci, { devices, messages } = s;
     // A typing item's 409/410 re-send (resend, on the lane): staged here, its network wait never holds the lane.
-    if (transient.has(item)) { await stageNow(r, item, devices); void sendStaged(item, messages); return true; }
+    if (transient.has(item)) { await stageNow(r, item, devices); void sendOrdered(item, messages); return true; }
     const id = `${messageIdPrefix}${item.timestamp}-${s.sends + 1}`;
     try { await ports.enqueue({ id, destinationAci: aci, timestamp: item.timestamp, messages }); } catch { return fail('network', 'offline'); }
     remember(id, item);
@@ -308,18 +302,12 @@ export function createMessages(ports: MessagePorts): Messages {
     return track(ports.sendNow({ id: typingId(item), destinationAci: item.peerAci, timestamp: item.timestamp, messages })
       .then((answer) => answer !== null && (answer.kind === 'sent' || answer.kind === 'mismatched-devices' || answer.kind === 'stale-devices'), () => false));
   }
-  /** The synced group's active member acis (always the synced membership, so a later sync's removal counts); null when unknown. */
-  function membersOf(r: Ready, groupId: string): string[] | null {
-    let group: NonNullable<Applied>['groups'][number] | undefined;
-    try { group = readApplied(r.store)?.groups.find((g) => g.groupId === groupId); } catch { return null; }
-    return group ? group.members.filter((m) => m.role !== 'pending').map((m) => m.aci) : null;
-  }
-  /** The acis addressed: the synced active members, less those a 409 said have no device left (`absent`); never anyone else. */
-  const rosterOf = (r: Ready, progress: Progress, groupId: string) => membersOf(r, groupId)?.filter((a) => !(progress.absent[groupId] ?? []).includes(a)) ?? null;
-  const devicesOf = (progress: Progress, aci: string) => progress.devices[aci] ?? [1];
-  /** A group this computer may send to: synced, its conversation unblocked, this account an active (not pending) member. */
-  function sendableGroup(r: Ready, groupId: string | null | undefined): boolean {
-    try { return activeIn(readApplied(r.store), groupId, r.ctx.aci); } catch { return false; }
+  /** MSGR-14.17-DESKTOP: one peer's typing round trips (first sends, 409/410 re-sends) leave one after another (a stopped never overtakes its started), off the lane; a failed one never blocks the next. */
+  const typingTail = new Map<string, Promise<boolean>>();
+  function sendOrdered(item: Retained, messages: OutgoingMessage[]): Promise<boolean> {
+    const aci = item.peerAci, next = track((typingTail.get(aci) ?? Promise.resolve(false)).catch(() => false).then(() => sendStaged(item, messages)));
+    typingTail.set(aci, next); void next.finally(() => { if (typingTail.get(aci) === next) typingTail.delete(aci); }).catch(() => undefined);
+    return next;
   }
   /**
    * Hands this device's sender key to every member device lacking it (1:1), then queues ONE group entry of the text
@@ -596,6 +584,8 @@ export function createMessages(ports: MessagePorts): Messages {
           else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
             // MSGR-14.4-DESKTOP: a view-once file marks its row view-once: never quotable, never resolved through a quote (the same state read).
             await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer, null, doc.attachments.some((a) => a.viewOnce), null, versions); }
+          // MSGR-14.17-DESKTOP: an accepted attachment message ends the sender's typing as a text does (also when deleted for me: they sent it); never a refused one.
+          if (sink) ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
         } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
           if (await applyPeerEdit(ports.history(), verdict.conversation, aci, doc) === 'dropped') refusal = 'unsupported';
@@ -760,7 +750,7 @@ export function createMessages(ports: MessagePorts): Messages {
         if (s) await stageNow(r, item, s.devices);
         return s;
       }).catch(() => null);
-      return staged ? sendStaged(item, staged.messages) : false;
+      return staged ? sendOrdered(item, staged.messages) : false;
     },
     draftPort: (): DraftPort => Object.freeze({
       conversationFor: (scope: DraftScope, target: string) => {
@@ -794,6 +784,6 @@ export function createMessages(ports: MessagePorts): Messages {
     }).catch(() => false),
     refusals: () => Object.freeze({ ...counts }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
-    stop: () => { stopped = true; cancelIdle?.(); cancelIdle = null; typing = null; sent.clear(); draftEmits.clear(); retryAfter.clear(); deliveries.clear(); },
+    stop: () => { stopped = true; cancelIdle?.(); cancelIdle = null; typing = null; sent.clear(); draftEmits.clear(); retryAfter.clear(); deliveries.clear(); typingTail.clear(); },
   });
 }

@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import { canonicalJson, pad, syncDocumentVersion } from './sync-codec.js';
 
 /**
@@ -19,6 +19,8 @@ import { canonicalJson, pad, syncDocumentVersion } from './sync-codec.js';
  *     size/duration -> Unsupported (null here). Written canonical and padded like every content document.
  *   - POST /v1/attachments/upload-url {contentLength} -> {attachmentId, uploadUrl, uploadHeaders{content-length}}; GET
  *     /v1/attachments/:id/download-url -> {downloadUrl}. A URL that is not https (or carries credentials) is refused.
+ *   - the ONE yielding verify (MSGR-11.96-DESKTOP): sealedDigest() and openedLength() step 1 MiB at a time with an
+ *     event-loop turn between steps; attachments.ts and history-codec.ts both verify through them.
  * Nothing here logs; errors carry no content, key or URL.
  */
 export const attachmentKind = 'attachment';
@@ -137,6 +139,25 @@ export function* openChunks(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Arr
     try { plain = openChunk(key, nonce, i, i === chunks - 1, sealed.subarray(i * step, Math.min(sealed.length, (i + 1) * step))); } catch { throw refused(); }
     yield plain;
   }
+}
+/** One turn of the event loop: long work over a 100 MiB file yields between 1 MiB steps, so IPC keeps being answered. */
+export const yieldTurn = () => new Promise<void>((resolve) => { setImmediate(resolve); });
+/** The SHA-256 of a sealed output, hashed in 1 MiB slices with an event-loop turn after each (attachments and history parts). */
+export async function sealedDigest(sealed: Uint8Array): Promise<Buffer> {
+  const hash = createHash('sha256');
+  for (let at = 0; at < sealed.length; at += chunkPlaintextBytes) { hash.update(sealed.subarray(at, at + chunkPlaintextBytes)); await yieldTurn(); }
+  return hash.digest();
+}
+/**
+ * Opens every chunk of a sealed output one at a time, zeroing each plaintext and yielding after it, without keeping any of
+ * it: the total plaintext length, or null when any chunk refuses to open. The caller owns (and zeroes) key and nonce.
+ */
+export async function openedLength(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Array): Promise<number | null> {
+  let total = 0;
+  try {
+    for (const plain of openChunks(key, nonce, sealed)) { total += plain.length; plain.fill(0); await yieldTurn(); }
+    return total;
+  } catch { return null; }
 }
 /** Opens a whole sealed output; throws (no detail) on any reordered, dropped, truncated, appended or tampered chunk. */
 export function openChunked(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Array): Buffer {
