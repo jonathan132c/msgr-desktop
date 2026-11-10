@@ -168,7 +168,8 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * here, the account default), its change to one of the phone's presets (applied locally with one timer-change system row,
  * then ONE sealed own-device sentSync timerUpdate) and the default for new chats (ONE sealed own-device privacySync); every
  * ref is re-derived against the rows listed now and the whole call refused on any doubt. messages.list rows gain the `kind`
- * value `system` for a timer-change row. No aci, conversation id or key crosses.
+ * value `system` for a timer-change row. No aci, conversation id or key crosses. MSGR-11.109-DESKTOP: chats.timer also answers
+ * disappearing.ts's presets and their labels, and the two setters the exact sentence to announce, so the renderer holds no copy.
  * chats.report (MSGR-15.8-DESKTOP, chat-report-boundary.ts, newest last): Report on a direct message request, by the requests
  * list's opaque row ref only, sent only after the renderer's own confirm; re-derived against the requests listed now and the
  * whole call refused on any doubt. Applied locally (an on-device report record, this computer's copy of the request's messages
@@ -198,6 +199,8 @@ const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean',
 const imagePixels = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec;
 const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string', username: 'string' }) as FieldSpec;
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
+/** MSGR-11.109-DESKTOP: a timer set's answer carries the sentence disappearing.ts owns ('' when not done). */
+const timerSet = Object.freeze({ schemaVersion: 'number', done: 'boolean', announcement: 'string' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -317,9 +320,10 @@ export const capabilities = Object.freeze({
   'messages.pins': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', count: 'number', revision: 'string', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string' }) as FieldSpec }),
   'chats.timer': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number' }) as FieldSpec }),
-  'chats.setTimer': Object.freeze({ request: Object.freeze({ ref: 'string', seconds: 'number' }) as FieldSpec, response: folderDone }),
-  'settings.setDefaultTimer': Object.freeze({ request: Object.freeze({ seconds: 'number' }) as FieldSpec, response: folderDone }),
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number',
+      presets: 'string', presetLabels: 'string' }) as FieldSpec }),
+  'chats.setTimer': Object.freeze({ request: Object.freeze({ ref: 'string', seconds: 'number' }) as FieldSpec, response: timerSet }),
+  'settings.setDefaultTimer': Object.freeze({ request: Object.freeze({ seconds: 'number' }) as FieldSpec, response: timerSet }),
   'chats.report': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
   'messages.delete': Object.freeze({ request: Object.freeze({ ref: 'string', messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', deleted: 'boolean', state: 'string' }) as FieldSpec }),
@@ -337,6 +341,7 @@ export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
 type LinkView = { schemaVersion: number; state: string; reason: string; qr: string };
 type FolderDone = { schemaVersion: number; done: boolean };
+type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 export interface CapabilityContract {
@@ -420,9 +425,10 @@ export interface CapabilityContract {
   'messages.pin': { request: { ref: string; messageRef: string; on: boolean; replace: boolean }; response: { schemaVersion: number; applied: boolean; state: string } };
   'messages.pins': { request: { ref: string; index: number }; response: { schemaVersion: number; count: number; revision: string; found: boolean; messageRef: string;
     text: string; timeLabel: string } };
-  'chats.timer': { request: { ref: string }; response: { schemaVersion: number; found: boolean; seconds: number; label: string; settable: boolean; defaultSeconds: number } };
-  'chats.setTimer': { request: { ref: string; seconds: number }; response: FolderDone };
-  'settings.setDefaultTimer': { request: { seconds: number }; response: FolderDone };
+  'chats.timer': { request: { ref: string }; response: { schemaVersion: number; found: boolean; seconds: number; label: string; settable: boolean; defaultSeconds: number;
+    presets: string; presetLabels: string } };
+  'chats.setTimer': { request: { ref: string; seconds: number }; response: TimerSet };
+  'settings.setDefaultTimer': { request: { seconds: number }; response: TimerSet };
   'chats.report': { request: { ref: string }; response: FolderDone };
   'messages.delete': { request: { ref: string; messageRef: string }; response: { schemaVersion: number; deleted: boolean; state: string } };
   'username.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; nickname: string; suffix: string; link: string; qr: string } };

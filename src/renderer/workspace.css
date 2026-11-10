@@ -657,7 +657,9 @@ button:disabled { cursor: default; }
    150 px tracks with 8 px gaps, 48 px tall, 14 px radius, a 1 px line border, the checked one a 2 px accent border on the accent-soft fill. */
 .msg-system { align-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); max-width: var(--ws-bubble-max); text-align: center;
   font-size: var(--ws-meta-size); color: var(--color-muted); }
-.timer-menu { margin: var(--space-2) var(--space-6) 0; }
+/* MSGR-11.109-DESKTOP: the menu is positioned by its trigger (timer.js places it under #conversation-timer-button, end-aligned),
+   as .reaction-bar / .quote-menu are, never in the conversation flow above the composer. */
+.timer-menu { position: fixed; z-index: 3; margin: 0; }
 .timer-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--ws-timer-option-min), 1fr)); gap: var(--ws-timer-option-gap); }
 .timer-option { min-height: var(--ws-timer-option-height); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line); border-radius: var(--ws-timer-option-radius);
   background: var(--color-surface); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }

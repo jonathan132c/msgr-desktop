@@ -6,19 +6,24 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { accountStateWire, decodeAccountDocument, encodeAccountDocument } from '../dist/main/account-sync-codec.js';
 import * as boundaryModule from '../dist/main/disappearing-boundary.js';
-import { timerPresets } from '../dist/main/disappearing.js';
+import * as disappearingApi from '../dist/main/disappearing.js';
 import { capabilities } from '../dist/main/security.js';
 import { ALICE, alice, disappearingFixture } from './fixtures/disappearing/state.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const channels = ['chats.timer', 'chats.setTimer', 'settings.setDefaultTimer'];
+// A namespace import, so the MSGR-11.109-DESKTOP pre-fix run (fixtures/disappearing/prefix-red.mjs) reaches each case on the
+// base, whose module does not export presetLabels / defaultTimerText yet, instead of failing at module load.
+const { timerPresets, systemRowText, timerLabel } = disappearingApi;
+const presetLabels = disappearingApi.presetLabels ?? [], defaultTimerText = disappearingApi.defaultTimerText ?? (() => '');
 
 test('the registry gains exactly chats.timer, chats.setTimer and settings.setDefaultTimer, last: opaque row ref and preset seconds in; no id, aci or key field', () => {
   assert.deepEqual(Object.keys(capabilities).slice(-13, -10), channels); // then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
+  // MSGR-11.109-DESKTOP: chats.timer also answers the canonical presets + labels, each setter the sentence to announce.
   assert.deepEqual(capabilities['chats.timer'], { request: { ref: 'string' },
-    response: { schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number' } });
-  assert.deepEqual(capabilities['chats.setTimer'], { request: { ref: 'string', seconds: 'number' }, response: { schemaVersion: 'number', done: 'boolean' } });
-  assert.deepEqual(capabilities['settings.setDefaultTimer'], { request: { seconds: 'number' }, response: { schemaVersion: 'number', done: 'boolean' } });
+    response: { schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number', presets: 'string', presetLabels: 'string' } });
+  assert.deepEqual(capabilities['chats.setTimer'], { request: { ref: 'string', seconds: 'number' }, response: { schemaVersion: 'number', done: 'boolean', announcement: 'string' } });
+  assert.deepEqual(capabilities['settings.setDefaultTimer'], { request: { seconds: 'number' }, response: { schemaVersion: 'number', done: 'boolean', announcement: 'string' } });
   for (const c of channels) for (const field of [...Object.keys(capabilities[c].request), ...Object.keys(capabilities[c].response)]) {
     assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|timestamp/i, `${c}.${field}`);
   }
@@ -43,7 +48,34 @@ test('timer.js is the only renderer script that invokes the timer channels, only
   assert.deepEqual(callers, ['timer.js']);
   const timer = await read('src/renderer/timer.js');
   assert.doesNotMatch(timer, /localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|console\.|innerHTML|outerHTML|insertAdjacentHTML/);
-  assert.equal((timer.match(/if \(!event\.isTrusted/g) ?? []).length, 3, 'the menu button, a menu choice and a Settings choice each refuse a synthetic event');
+  assert.equal((timer.match(/if \(!event\.isTrusted/g) ?? []).length, 4, 'the menu button, a menu choice, a Settings click and a Settings key each refuse a synthetic event');
+});
+
+test('MSGR-11.109 AC6: disappearing.ts is the sole executable owner of the presets, labels and announcement wording; timer.js holds no copy', async () => {
+  const timer = await read('src/renderer/timer.js'), owner = await read('src/main/disappearing.ts');
+  assert.doesNotMatch(timer, /\b(?:28800|604800|2419200|86400)\b/, 'no preset seconds table');
+  for (const label of ['30 seconds', '5 minutes', '1 hour', '8 hours', '1 week', '4 weeks', "'Off'"]) assert.equal(timer.includes(label), false, `no label ${label}`);
+  assert.doesNotMatch(timer, /Disappearing messages (?:set to|turned off)|New chats: \$\{/, 'no announcement sentence template');
+  assert.match(owner, /export const presetLabels = Object\.freeze\(\['Off', '30 seconds', '5 minutes', '1 hour', '8 hours', '1 day', '1 week', '4 weeks'\] as const\);/);
+  assert.equal([...presetLabels].length, timerPresets.length, 'a label per preset, index for index');
+  assert.deepEqual([...presetLabels], timerPresets.map(timerLabel));
+  assert.equal(systemRowText(300), 'Disappearing messages set to 5 minutes', 'the wording is unchanged by the move');
+  assert.equal(systemRowText(0), 'Disappearing messages turned off');
+  assert.equal(defaultTimerText(604800), 'New chats: 1 week');
+});
+
+test('MSGR-11.109 AC6: through the production dispatcher every chats.timer form answers the canonical presets; each landed set answers its exact sentence', async () => {
+  const d = await disappearingFixture();
+  try {
+    const ref = await d.f.ref(ALICE), presets = timerPresets.join(' '), labels = presetLabels.join('\n');
+    for (const payload of [{ ref }, { ref: '' }, { ref: 'f'.repeat(32) }]) {
+      const t = await d.call('chats.timer', payload);
+      assert.deepEqual([t.presets, t.presetLabels], [presets, labels], JSON.stringify(payload));
+    }
+    assert.deepEqual(await d.call('chats.setTimer', { ref, seconds: 0 }), { schemaVersion: 1, done: true, announcement: systemRowText(0) });
+    assert.deepEqual(await d.call('settings.setDefaultTimer', { seconds: 300 }), { schemaVersion: 1, done: true, announcement: defaultTimerText(300) });
+    await d.f.settled('sets');
+  } finally { await d.cleanup(); }
 });
 
 test('dispatcher refusals: a malformed payload, a non-preset, a malformed ref or a foreign sender refuse the whole call and write nothing', async () => {

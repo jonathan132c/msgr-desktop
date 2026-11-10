@@ -1,0 +1,316 @@
+# MSGR-11.109-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 3fe0b02e809f (git archive), overlaid with ONLY these test files: test/reactions-capability.test.mjs, test/disappearing-capability.test.mjs, test/disappearing-ui.test.mjs; built with the base sources.
+# Command: node --test test/reactions-capability.test.mjs test/disappearing-capability.test.mjs test/disappearing-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/disappearing/prefix-red.mjs.
+✖ the registry gains exactly chats.timer, chats.setTimer and settings.setDefaultTimer, last: opaque row ref and preset seconds in; no id, aci or key field (1.322875ms)
+✔ the preload bridges the three channels; main.ts composes the boundary over the one scheduler, starts it on an unref'd interval and stops it on quit (1.979458ms)
+✖ timer.js is the only renderer script that invokes the timer channels, only from trusted activations, and reaches no storage, network or log (3.311041ms)
+✖ MSGR-11.109 AC6: disappearing.ts is the sole executable owner of the presets, labels and announcement wording; timer.js holds no copy (0.582208ms)
+✖ MSGR-11.109 AC6: through the production dispatcher every chats.timer form answers the canonical presets; each landed set answers its exact sentence (939.072958ms)
+✔ dispatcher refusals: a malformed payload, a non-preset, a malformed ref or a foreign sender refuse the whole call and write nothing (594.91275ms)
+✔ nothing identifying crosses IPC in a real round trip: the answers carry seconds, labels and flags, never an aci or conversation id (620.849375ms)
+✔ the record's consumed / emitted fields are the codec's published names, and the retained MSGR-7.5-IOS producer bytes decode through them (1.410542ms)
+✔ AC2 the header: the timer line and the button for a direct chat; only a TRUSTED choice sends ONE chats.setTimer, says it once and adds ONE system row (1209.425125ms)
+✔ AC2 Escape closes the timer menu with focus measured back on the button, sending nothing (572.300041ms)
+✔ AC2 Settings > Disappearing messages: the presets as radios, the synced default checked; only a trusted choice sends ONE settings.setDefaultTimer (401.233334ms)
+✔ AC1 while running: an expired row's very node leaves #transcript on the re-derive after the scheduler's tick; the live row keeps its node (624.2965ms)
+✖ MSGR-11.109 AC2: the header menu opens under its trigger, end-aligned (measured from the button's rect); the shipped CSS takes it out of the flow (175.685791ms)
+✖ MSGR-11.109 AC3: a chat switch through the real row click shows the destination's KNOWN timer line before its two chats.timer answers; a late answer for the previous chat never paints (184.989459ms)
+✖ MSGR-11.109 AC4: the Settings radiogroup roves one tabindex 0; trusted arrows / Home / End move AND select through the click's one settings.setDefaultTimer, persisted (167.787875ms)
+✖ MSGR-11.109 AC5: Tab and Shift+Tab leaving the menu close it without taking the key; arrows, Home, End, Escape and an outside click still work, each alone (185.13575ms)
+✖ MSGR-11.109 AC6: the rendered options and both announcements are disappearing.ts's own values through the live dispatcher; relayed values are rendered as given (197.869166ms)
+✖ MSGR-11.109 AC7: Settings says the recipient's countdown starts on receipt (the sender's on send), never on read (0.58575ms)
+✔ the registry gains exactly messages.react (followed only by MSGR-14.8-DESKTOP messages.pin / messages.pins, MSGR-14.9-DESKTOP's three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*): opaque row + message refs, the emoji and a remove flag in; a flag and a state out; no id, aci or key field (0.86625ms)
+✔ the preload bridges messages.react; main.ts composes the boundary over the one message path and gives the list view this account's aci (1.908542ms)
+✔ MSGR-11.109 AC1: the preload pin rejects an appended, an inserted or an unparsed channel; the old prefix-anchored pattern let an insertion through (0.607292ms)
+✔ reactions.js is the only renderer script that invokes messages.react, and it reaches no storage, network or log; its emoji lists are the main process's (3.271291ms)
+✔ one emoji grapheme, at most 64 UTF-8 bytes (content-schema.md "Reaction emoji validation"); every list emoji passes (0.75375ms)
+✔ per-reactor last-writer-wins, the account state's rule exactly (newer, else the later UTF-8 emoji); removal is a dated entry; the reactor bound refuses (0.497791ms)
+✔ the renderer sees only emoji, counts and whether this account reacted: most first, removals hidden; ids parse back to author and time (0.24225ms)
+✔ nothing identifying crosses IPC in a real round trip: messages.react answers a flag and a state; the rows a summary (1898.918791ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 16
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6389.722041
+
+✖ failing tests:
+
+test at test/disappearing-capability.test.mjs:20:1
+✖ the registry gains exactly chats.timer, chats.setTimer and settings.setDefaultTimer, last: opaque row ref and preset seconds in; no id, aci or key field (1.322875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    {
+      request: {
+        ref: 'string'
+      },
+      response: {
+  ...
+        label: 'string',
+  -     presetLabels: 'string',
+  -     presets: 'string',
+        schemaVersion: 'number',
+        seconds: 'number',
+        settable: 'boolean'
+      }
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/disappearing-capability.test.mjs:23:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number' } },
+    expected: { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number', presets: 'string', presetLabels: 'string' } },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/disappearing-capability.test.mjs:42:1
+✖ timer.js is the only renderer script that invokes the timer channels, only from trusted activations, and reaches no storage, network or log (3.311041ms)
+  AssertionError [ERR_ASSERTION]: the menu button, a menu choice, a Settings click and a Settings key each refuse a synthetic event
+  
+  3 !== 4
+  
+      at TestContext.<anonymous> (file://<base>/test/disappearing-capability.test.mjs:51:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 4,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/disappearing-capability.test.mjs:54:1
+✖ MSGR-11.109 AC6: disappearing.ts is the sole executable owner of the presets, labels and announcement wording; timer.js holds no copy (0.582208ms)
+  AssertionError [ERR_ASSERTION]: no preset seconds table
+      at TestContext.<anonymous> (file://<base>/test/disappearing-capability.test.mjs:56:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '\'use strict\';\n// Disappearing-message timers (MSGR-14.9-DESKTOP): a classic deferred script (CSP script-src \'self\') wrapped so it adds no\n// global. Its only authority is window.msgr.invoke over chats.timer / chats.setTimer / settings.setDefaultTimer, naming a chat\n// only by the selected #chat-rows row\'s opaque ref (as typing.js does); the main process re-derives the ref and accepts only\n// the phone\'s preset seconds.\n//   - The header: Desktop.dc.html\'s meta line under the name ("disappears after 4 weeks"; #conversation-timer-line, hidden\n//     while the timer is off) and the timer button (#conversation-timer-button, shown only for a chat whose timer can be set\n//     here: a direct chat). A TRUSTED click opens #timer-menu (menuitemradio per preset, the current one checked and focused;\n//     ArrowUp / ArrowDown / Home / End move, Escape closes and returns focus); only a trusted choice sends ONE chats.setTimer,\n//     and #timer-live (one always-present polite region) says the answer once. Named gap: no timer-picker artboard.\n//   - Settings > Disappearing messages (#timers, DesktopSettings.dc.html): the default for new chats as a radiogroup of the\n//     presets, shown once a default is synced (chats.timer\'s default-only form, ref \'\'); only a trusted choice sends ONE\n//     settings.setDefaultTimer; #timers-status says the answer.\n// Re-read on a chat switch, on becoming visible and every pollMs while visible. Text is written with textContent only.\n// Signals: #conversation-timer-button data-seconds, #timers data-default, #timer-menu data-sends / #timers data-sends (requests sent).\n(() => {\n  const by = (id) => document.getElementById(id);\n  const rows = by(\'chat-rows\'), button = by(\'conversation-timer-button\'), menu = by(\'timer-menu\'), live = by(\'timer-live\');\n  const line = by(\'conversation-timer-line\'), lineText = by(\'conversation-timer\'), section = by(\'timers\'), options = by(\'timers-options\'), status = by(\'timers-status\');\n  if (!rows || !button || !menu || !live || !line || !lineText) return;\n  const bridge = window.msgr;\n  if (!bridge) return;\n  const pollMs = 3000;\n  const presets = Object.freeze([[0, \'Off\'], [30, \'30 seconds\'], [300, \'5 minutes\'], [3600, \'1 hour\'], [28800, \'8 hours\'], [86400, \'1 day\'], [604800, \'1 week\'], [2419200, \'4 weeks\']]);\n  const say = (seconds, label) => (seconds === 0 ? \'Disappearing messages turned off\' : `Disappearing messages set to ${label}`);\n  const labelOf = (seconds) => presets.find(([s]) => s === seconds)?.[1] ?? \'\';\n  const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute(\'aria-selected\') === \'true\')?.dataset.ref ?? \'\';\n  const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };\n  let shownRef = \'\', current = 0, asks = 0, timer = null, menuSends = 0, defaultSends = 0;\n\n  const paintHeader = (t) => {\n    const on = t !== null && t.found === true && t.seconds > 0;\n    write(lineText, on ? `disappears after ${String(t.label)}` : \'\'); line.hidden = !on;\n    button.hidden = !(t !== null && t.found === true && t.settable === true);\n    current = t !== null && t.found === true ? t.seconds : 0; button.dataset.seconds = String(current);\n  };\n  const paintDefault = (d) => {\n    if (!section || !options) return;\n    section.hidden = !(d !== null && d.settable === true);\n    if (section.hidden) return;\n    section.dataset.default = String(d.defaultSeconds);\n    if (options.children.length !== presets.length) {\n      options.replaceChildren(...presets.map(([seconds, label]) => {\n        const b = document.createElement(\'button\'); b.type = \'button\'; b.className = \'timer-option\'; b.setAttribute(\'role\', \'radio\');\n        b.dataset.seconds = String(seconds); b.textContent = label; return b;\n      }));\n    }\n    for (const b of Array.from(options.children)) b.setAttribute(\'aria-checked\', String(Number(b.dataset.seconds) === d.defaultSeconds));\n  };\n  const arm = () => { if (timer === null && !document.hidden) timer = setTimeout(() => { timer = null; void ask(); }, pollMs); };\n  const ask = async () => {\n    const ref = selectedRef(), mine = ++asks;\n    const [t, d] = await Promise.all([ref === \'\' ? null : bridge.invoke(\'chats.timer\', { ref }).catch(() => null), bridge.invoke(\'chats.timer\', { ref: \'\' }).catch(() => null)]);\n    if (mine !== asks) return;\n    if (selectedRef() === ref) { shownRef = ref; paintHeader(t); }\n    paintDefault(d);\n    arm();\n  };\n\n  const items = () => Array.from(menu.children);\n  const closeMenu = (focus) => { if (menu.hidden) return; menu.hidden = true; button.setAttribute(\'aria-expanded\', \'false\'); if (focus) button.focus(); };\n  const openMenu = () => {\n    menu.replaceChildren(...presets.map(([seconds, label]) => {\n      const b = document.createElement(\'button\'); b.type = \'button\'; b.className = \'folder-menu-item\'; b.setAttribute(\'role\', \'menuitemradio\'); b.tabIndex = -1;\n      b.dataset.seconds = String(seconds); b.setAttribute(\'aria-checked\', String(seconds === current)); b.textContent = label; return b;\n    }));\n    menu.hidden = false; button.setAttribute(\'aria-expanded\', \'true\');\n    (items().find((b) => b.getAttribute(\'aria-checked\') === \'true\') ?? items()[0])?.focus();\n  };\n  button.addEventListener(\'click\', (event) => { if (!event.isTrusted) return; if (menu.hidden) openMenu(); else closeMenu(true); });\n  menu.addEventListener(\'keydown\', (event) => {\n    const list = items(), at = list.indexOf(event.target);\n    const move = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[event.key];\n    if (event.key === \'Escape\') { event.preventDefault(); closeMenu(true); return; }\n    if (move !== undefined && list.length > 0) { event.preventDefault(); list[(move + list.length) % list.length].focus(); }\n  });\n  menu.addEventListener(\'click\', async (event) => {\n    const item = event.target.closest(\'[data-seconds]\');\n    if (!event.isTrusted || item === null || item.parentNode !== menu) return;\n    const ref = shownRef, seconds = Number(item.dataset.seconds);\n    closeMenu(true);\n    if (ref === \'\' || ref !== selectedRef()) return;\n    menu.dataset.sends = String(++menuSends);\n    const r = await bridge.invoke(\'chats.setTimer\', { ref, seconds }).catch(() => null);\n    live.textContent = r && r.done === true ? say(seconds, labelOf(seconds)) : \'The timer could not be changed\';\n    void ask();\n  });\n  document.addEventListener(\'click\', (event) => { if (!menu.hidden && !menu.contains(event.target) && event.target !== button && !button.contains(event.target)) closeMenu(false); });\n  if (options && status && section) {\n    options.addEventListener(\'click\', async (event) => {\n      const b = event.target.closest(\'[data-seconds]\');\n      if (!event.isTrusted || b === null || b.parentNode !== options) return;\n      const seconds = Number(b.dataset.seconds);\n      section.dataset.sends = String(++defaultSends);\n      const r = await bridge.invoke(\'settings.setDefaultTimer\', { seconds }).catch(() => null);\n      status.textContent = r && r.done === true ? `New chats: ${labelOf(seconds)}` : \'The default timer could not be changed\';\n      void ask();\n    });\n  }\n  rows.addEventListener(\'click\', () => { closeMenu(false); if (timer !== null) { clearTimeout(timer); timer = null; } void ask(); });\n  document.addEventListener(\'visibilitychange\', () => { if (!document.hidden && timer === null) void ask(); });\n  void ask();\n})();\n',
+    expected: /\b(?:28800|604800|2419200|86400)\b/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+
+test at test/disappearing-capability.test.mjs:67:1
+✖ MSGR-11.109 AC6: through the production dispatcher every chats.timer form answers the canonical presets; each landed set answers its exact sentence (939.072958ms)
+  AssertionError [ERR_ASSERTION]: {"ref":"a30443bfbc09c6077cf6da1e70d06298"}
+  + actual - expected
+  
+    [
+  +   undefined,
+  +   undefined
+  -   '0 30 300 3600 28800 86400 604800 2419200',
+  -   ''
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/disappearing-capability.test.mjs:73:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ undefined, undefined ],
+    expected: [ '0 30 300 3600 28800 86400 604800 2419200', '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/disappearing-ui.test.mjs:123:1
+✖ MSGR-11.109 AC2: the header menu opens under its trigger, end-aligned (measured from the button's rect); the shipped CSS takes it out of the flow (175.685791ms)
+  AssertionError [ERR_ASSERTION]: right edge on the trigger's right edge, top on its bottom
+  + actual - expected
+  
+    [
+  +   undefined,
+  +   undefined
+  -   '1020px',
+  -   '52px'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/disappearing-ui.test.mjs:132:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ undefined, undefined ],
+    expected: [ '1020px', '52px' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/disappearing-ui.test.mjs:144:1
+✖ MSGR-11.109 AC3: a chat switch through the real row click shows the destination's KNOWN timer line before its two chats.timer answers; a late answer for the previous chat never paints (184.989459ms)
+  AssertionError [ERR_ASSERTION]: shown at once from what Alice's chat last answered, not cleared
+  + actual - expected
+  
+    [
+  +   true,
+  +   ''
+  -   false,
+  -   'disappears after 1 hour'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/disappearing-ui.test.mjs:161:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ true, '' ],
+    expected: [ false, 'disappears after 1 hour' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/disappearing-ui.test.mjs:179:1
+✖ MSGR-11.109 AC4: the Settings radiogroup roves one tabindex 0; trusted arrows / Home / End move AND select through the click's one settings.setDefaultTimer, persisted (167.787875ms)
+  AssertionError [ERR_ASSERTION]: one roving tabindex: the checked radio
+  + actual - expected
+  
+    [
+  -   -1,
+  -   -1,
+  -   -1,
+  -   -1,
+  -   -1,
+  -   -1,
+      0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0
+  -   -1
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/disappearing-ui.test.mjs:187:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [
+      0, 0, 0, 0,
+      0, 0, 0, 0
+    ],
+    expected: [
+      -1, -1, -1, -1,
+      -1, -1,  0, -1
+    ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/disappearing-ui.test.mjs:220:1
+✖ MSGR-11.109 AC5: Tab and Shift+Tab leaving the menu close it without taking the key; arrows, Home, End, Escape and an outside click still work, each alone (185.13575ms)
+  AssertionError [ERR_ASSERTION]: Tab closes, the platform moves focus on
+  + actual - expected
+  
+    [
+  -   true,
+  -   'false',
+      false,
+  +   'true',
+  +   false
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/disappearing-ui.test.mjs:230:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ false, 'true', false ],
+    expected: [ true, 'false', false ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/disappearing-ui.test.mjs:249:1
+✖ MSGR-11.109 AC6: the rendered options and both announcements are disappearing.ts's own values through the live dispatcher; relayed values are rendered as given (197.869166ms)
+  AssertionError [ERR_ASSERTION]: the header menu
+  + actual - expected
+  
+    [
+      [
+        0,
+  +     'Off'
+  -     undefined
+      ],
+      [
+        30,
+  +     '30 seconds'
+  -     undefined
+      ],
+      [
+        300,
+  +     '5 minutes'
+  -     undefined
+      ],
+      [
+        3600,
+  +     '1 hour'
+  -     undefined
+      ],
+      [
+        28800,
+  +     '8 hours'
+  -     undefined
+      ],
+      [
+        86400,
+  +     '1 day'
+  -     undefined
+      ],
+      [
+        604800,
+  +     '1 week'
+  -     undefined
+      ],
+      [
+        2419200,
+  +     '4 weeks'
+  -     undefined
+      ]
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/disappearing-ui.test.mjs:259:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 0, 'Off' ], [ 30, '30 seconds' ], [ 300, '5 minutes' ], [ 3600, '1 hour' ], [ 28800, '8 hours' ], [ 86400, '1 day' ], [ 604800, '1 week' ], [ 2419200, '4 weeks' ] ],
+    expected: [ [ 0, undefined ], [ 30, undefined ], [ 300, undefined ], [ 3600, undefined ], [ 28800, undefined ], [ 86400, undefined ], [ 604800, undefined ], [ 2419200, undefined ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/disappearing-ui.test.mjs:284:1
+✖ MSGR-11.109 AC7: Settings says the recipient's countdown starts on receipt (the sender's on send), never on read (0.58575ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '<p>For you the countdown starts when you send; for them, when they read it. Timers under 1 day are never backed up.</p>'
+  - '<p>For you the countdown starts when you send; for them, when they receive it. Timers under 1 day are never backed up.</p>'
+  
+      at TestContext.<anonymous> (file://<base>/test/disappearing-ui.test.mjs:287:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '<p>For you the countdown starts when you send; for them, when they read it. Timers under 1 day are never backed up.</p>',
+    expected: '<p>For you the countdown starts when you send; for them, when they receive it. Timers under 1 day are never backed up.</p>',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -35,7 +35,8 @@ import { readApplied } from './sync.js';
  */
 /** The phone's preset timers (DesktopSettings.dc.html "Disappearing messages": Off .. 4 weeks; Custom time is the named gap). */
 export const timerPresets = Object.freeze([0, 30, 300, 3600, 28800, 86400, 604800, 2419200] as const);
-const presetLabels = Object.freeze(['Off', '30 seconds', '5 minutes', '1 hour', '8 hours', '1 day', '1 week', '4 weeks']);
+/** Each preset's board label, index for index (MSGR-11.109-DESKTOP: exported so chats.timer hands the renderer these, never a copy). */
+export const presetLabels = Object.freeze(['Off', '30 seconds', '5 minutes', '1 hour', '8 hours', '1 day', '1 week', '4 weeks'] as const);
 export const sweepIntervalMs = 60_000;
 /** Encrypted inbox journal: identifiers only, retained BEFORE history loses the cleanup references. Each sweep admits
  * only what fits beside pending work; a full journal drains without scanning history. Pending work is never evicted. */
@@ -52,6 +53,8 @@ export function timerLabel(seconds: number): string {
 }
 /** The timer-change system row's text (search-boundary.ts messages.list). */
 export const systemRowText = (seconds: number) => (seconds === 0 ? 'Disappearing messages turned off' : `Disappearing messages set to ${timerLabel(seconds)}`);
+/** The sentence Settings announces after a new default for new chats lands (MSGR-11.109-DESKTOP: owned here, not by timer.js). */
+export const defaultTimerText = (seconds: number) => `New chats: ${timerLabel(seconds)}`;
 
 export type DisappearingStore = Pick<DeviceStore, 'get' | 'put'>;
 export interface DisappearingPorts {
