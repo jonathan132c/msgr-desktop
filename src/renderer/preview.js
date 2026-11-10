@@ -14,8 +14,10 @@
 //     sends plain text while it is still being made), so once a send was answered the chip is cleared. A preview that could
 //     not be made is said in #composer-note: the message will go without one.
 //   - Transcript: every message row of the ACTIVE #transcript whose text holds an https link is asked ONCE per text over
-//     preview.card (by the selected chat's ref and the row's message ref) and a stored card is rendered INTO the bubble as
-//     div.msg-preview (title / description as textContent only, never HTML), from stored data only: nothing is fetched. A trusted
+//     preview.card (by the selected chat's ref and the row's message ref; a chat switch during an ask drops its answer and
+//     asks nothing more for the previous chat, MSGR-11.103-DESKTOP) and a stored card is rendered INTO the bubble as its FIRST
+//     child, div.msg-preview, before the text in DOM, focus and reading order as it shows (no CSS order; MSGR-11.103-DESKTOP)
+//     (title / description as textContent only, never HTML), from stored data only: nothing is fetched. A trusted
 //     click or Enter / Space on it asks the existing messages.openUrl with the card link's index (the main process re-derives
 //     and opens it in the OS browser); a card outside #transcript (a multi-chat preview column) opens nothing.
 // Signals (attributes only): #composer-preview data-state none | offer | loading | ready and data-answers (answered generates);
@@ -138,6 +140,8 @@
   if (!transcript) return;
   const boxOf = (row) => (row.className === 'msg-own' ? row : row.className === 'msg' ? row.children[0] ?? null : null);
   const cardOf = (box) => Array.from(box.children).find((c) => c.className === 'msg-preview') ?? null;
+  // The message text: the bubble's first child that is not its (leading) card.
+  const textOf = (box) => Array.from(box.children).find((c) => c.className !== 'msg-preview')?.textContent ?? '';
   const inTranscript = (node) => { for (let e = node; e; e = e.parentNode) if (e === transcript) return true; return false; };
   const open = (card, event) => {
     if (event.isTrusted !== true || !inTranscript(card)) return;
@@ -158,26 +162,36 @@
     card.setAttribute('aria-label', `Link preview: ${[t.textContent, d.textContent].filter((s) => s !== '').join('. ')}. Open link`);
     card.addEventListener('click', (event) => open(card, event));
     card.addEventListener('keydown', (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.repeat !== true) { event.preventDefault?.(); open(card, event); } });
-    // After the text and meta line (search.js keeps children[0] / [1] / [2] in place); workspace.css orders it above the text.
-    box.insertBefore(card, box.children[2] ?? null);
+    // MSGR-11.103-DESKTOP: the bubble's FIRST child, so DOM, focus and reading order put it before the text exactly where it
+    // shows (no CSS order); search.js / quote.js / compose.js read the text, meta and file after a leading card.
+    box.insertBefore(card, box.children[0] ?? null);
   };
-  let scanning = false, again = false;
-  /** Asks each shown row's card once per text (one at a time), dropping a card whose text changed (an edit drops it). */
+  let scanning = false, again = false, stale = null;
+  /** Asks each shown row's card once per text (one at a time), dropping a card whose text changed (an edit drops it).
+   * MSGR-11.103-DESKTOP: another chat opened while an ask was awaited ends this pass: that answer is dropped (never rendered),
+   * its row unmarked so it is asked again once shown, and nothing more is asked for the previous chat: the rows still shown
+   * belong to the load the pass began on (#transcript data-load), so no pass runs again until a newer load (search.js's
+   * load, a failed one, or multichat.js's kept hand-back) has landed, which the observer below sees. A row no longer in
+   * #transcript is never asked. */
   const scan = async () => {
     if (scanning) { again = true; return; }
     scanning = true;
     try {
       do {
         again = false;
+        const load = transcript.dataset.load ?? '';
+        if (stale !== null && load === stale) break;
+        stale = null;
         const chat = selectedRef();
         for (const row of Array.from(transcript.children)) {
-          const box = boxOf(row), body = box?.children[0]?.textContent ?? '';
-          if (!box || row.dataset.previewText === body) continue;
+          const box = boxOf(row), body = box ? textOf(box) : '';
+          if (!box || row.parentNode !== transcript || row.dataset.previewText === body) continue;
           row.dataset.previewText = body;
           cardOf(box)?.remove();
           if (chat === '' || !httpsLink(body) || row.dataset.kind === 'attachment') continue;
           const a = await bridge.invoke('preview.card', { chatRef: chat, messageRef: String(row.dataset.messageRef ?? '') }).catch(() => null);
           transcript.dataset.cards = String(++cards);
+          if (selectedRef() !== chat) { delete row.dataset.previewText; stale = load; again = true; break; }
           if (a && a.state === 'card' && row.parentNode === transcript && row.dataset.previewText === body && cardOf(box) === null) render(box, a);
         }
       } while (again);

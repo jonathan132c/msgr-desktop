@@ -479,7 +479,10 @@ button:disabled { cursor: default; }
    preview button (the composer Cancel's outline, at the meta size) or the made card's title (600) over its muted one-line
    description, with the same 44 px Remove. A message's card is the quoted block's vocabulary (.msg-quote: the accent edge on
    the surface fill inside an incoming bubble, the on-accent edge inside an own one, the meta size, the pinned banner's 14 px
-   radius) placed above the text, after a quote; its description is clamped to three lines like a quote's text. */
+   radius) placed above the text, after a quote; its description is clamped to three lines like a quote's text. MSGR-11.103-DESKTOP:
+   the card is the bubble's first child in the DOM (preview.js), so it carries no `order`: card and text show in DOM, focus and
+   reading order. On a reply the quote (`order: -2`, appended last by search.js) still SHOWS above the card while it comes after
+   the card, text and meta in DOM / focus order; that card/quote mismatch predates this ticket and is not resolved here. */
 .composer-preview { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;
   padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
 .composer-preview-generate { flex-shrink: 0; min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
@@ -490,7 +493,7 @@ button:disabled { cursor: default; }
 .composer-preview-title { font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer-preview-text { color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer-preview-remove { background: none; }
-.msg-preview { order: -1; display: flex; flex-direction: column; gap: var(--ws-gap-xs); padding: var(--space-2) var(--space-3);
+.msg-preview { display: flex; flex-direction: column; gap: var(--ws-gap-xs); padding: var(--space-2) var(--space-3);
   border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface);
   font-size: var(--ws-meta-size); color: var(--color-text); cursor: pointer; }
 .msg-own .msg-preview { border-left-color: var(--color-on-accent); background: none; color: inherit; }

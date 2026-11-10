@@ -271,7 +271,8 @@
     if (!editable(row) || ref === '' || sending) return false;
     if (editing === null) { void save(); reportTyping(ref, false); editing = { chat: ref, messageRef: row.dataset.messageRef, draft: field.value }; }
     else editing.messageRef = row.dataset.messageRef;
-    field.value = row.children[0]?.textContent ?? ''; grow();
+    // The bubble's text, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP).
+    field.value = Array.from(row.children).find((c) => c.className !== 'msg-preview')?.textContent ?? ''; grow();
     composer.dataset.mode = 'edit'; sendButton.textContent = 'Save'; if (cancelButton) cancelButton.hidden = false;
     say(toldEdit.editing); field.focus(); update();
     return true;

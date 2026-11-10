@@ -151,8 +151,10 @@
   // MSGR-14.6-DESKTOP: an own text message the main process says is still editable (under 24 h) carries data-editable and a
   // trailing button.msg-actions, the menu trigger (compose.js opens the menu from it and asks for the edit; the main process
   // re-checks everything then). The bubble itself stays plain content (its text, links and meta line are read as they are,
-  // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta.
+  // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta (after a leading card: lead()).
   const actionsOf = (node) => Array.from(node.children).find((c) => c.className === 'msg-actions') ?? null;
+  // MSGR-11.103-DESKTOP: preview.js puts a stored link-preview card FIRST in the bubble; text / meta / file follow it.
+  const lead = (box) => (box.children[0]?.className === 'msg-preview' ? 1 : 0);
   const markEditable = (node, m) => {
     const on = m.outgoing === true && m.editable === true && m.kind !== 'attachment', button = actionsOf(node);
     if (!on) { delete node.dataset.editable; if (button !== null) button.remove(); return; }
@@ -268,7 +270,7 @@
   const thumbs = new Set();
   let protectedNow = false, thumbPasses = 0, painting = false;
   const thumbEdge = 160;
-  const fileBox = (n) => (n.dataset.kind === 'attachment' ? (n.className === 'msg-own' ? n : n.children[0])?.children[2] ?? null : null);
+  const fileBox = (n) => { const box = n.dataset.kind === 'attachment' ? (n.className === 'msg-own' ? n : n.children[0]) : null; return box?.children[2 + lead(box)] ?? null; };
   const signalThumbs = () => { transcript.dataset.thumbs = String(++thumbPasses); };
   const clearThumbs = () => {
     if (thumbs.size === 0) return;
@@ -339,13 +341,13 @@
       if (n === undefined || (n.dataset.kind === 'system') !== (m.kind === 'system') || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')
         || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)
         || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest);
-      const box = n.className === 'msg-own' ? n : n.children[0];
+      const box = n.className === 'msg-own' ? n : n.children[0], o = lead(box);
       // A changed text is rendered again (links rebuilt), never flattened into one text run.
-      if (box.children[0].textContent !== str(m.text)) { renderText(box.children[0], str(m.text)); changed = true; }
-      put(box.children[1], metaText(m, i === newest));
+      if (box.children[o].textContent !== str(m.text)) { renderText(box.children[o], str(m.text)); changed = true; }
+      put(box.children[1 + o], metaText(m, i === newest));
       if (n.className === 'msg-own' && n.dataset.state !== ownState(m)) { n.dataset.state = ownState(m); changed = true; }
       if (n.className === 'msg-own') markEditable(n, m);
-      if (m.kind === 'attachment') { const file = box.children[2], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
+      if (m.kind === 'attachment') { const file = box.children[2 + o], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
       // MSGR-14.4-DESKTOP: a quote whose original went away (or came back into reach) repaints in place.
       const q = Array.from(box.children).find((c) => c.className === 'msg-quote');
       if (q) { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }
