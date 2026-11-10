@@ -92,7 +92,7 @@
     for (const id of ['composer-quote-author', 'composer-quote-text']) { const n = by(id); if (n) n.textContent = ''; }
     chip.hidden = true; chip.dataset.quoteRef = ''; chip.dataset.quoteChat = ''; chip.dataset.state = 'cleared';
   };
-  let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, loads = 0, typingIn = '';
+  let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, saving = 0, loads = 0, typingIn = '';
   // Attachments: the files waiting their turn, whether one is in flight, and the staged refs of failed uploads ({ref, chat}).
   let queue = [], attaching = false, retries = [], attachments = 0, fileSaves = 0, fileRetries = 0;
   // MSGR-14.6-DESKTOP: the edit in progress ({chat, messageRef, draft: the field's text before editing}), or null.
@@ -123,7 +123,10 @@
     if (timer !== null) { clearTimeout(timer); timer = null; }
     const p = pending; pending = null;
     if (p === null) return Promise.resolve();
-    return bridge.invoke('drafts.set', p).catch(() => null).then(() => { composer.dataset.saves = String(++saves); });
+    // preview.js waits for earlier saves before persisting an explicit Generate snapshot. This matters even when that
+    // snapshot equals the old saved value: Messages.saveDraft() may otherwise answer before an older write completes.
+    composer.dataset.saving = String(++saving);
+    return bridge.invoke('drafts.set', p).catch(() => null).then(() => { composer.dataset.saves = String(++saves); composer.dataset.saving = String(--saving); });
   };
   const schedule = () => {
     if (ref === '') return;

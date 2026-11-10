@@ -93,7 +93,7 @@ const actionsHandlers = chatActionsBoundary(() => createChatActions({ store: () 
 
 // MSGR-14.16-DESKTOP: the link preview channels over no listed chat, previews off and a fetch / parse that must never run.
 const previewHandlers = linkPreviewBoundary(() => createLinkPreviews({ enabled: () => false, direct: () => null, fetchPage: refused, parse: refused }),
-  () => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }));
+  () => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), () => null, () => 0);
 // MSGR-14.5-DESKTOP: messages.react over the same unlinked message path (nothing listed, nothing written or sent).
 const reactionsHandlers = reactionsBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
   received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));

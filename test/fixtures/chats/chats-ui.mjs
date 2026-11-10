@@ -426,6 +426,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     observe(target, options) {
       if (options.childList) childObservers.push({ target, fn: this.fn, queued: false });
       if (options.attributeFilter) observers.push({ target, filter: options.attributeFilter, fn: this.fn, queued: false });
+    }
+    disconnect() {
+      for (const list of [childObservers, observers]) for (let i = list.length - 1; i >= 0; i--) if (list[i].fn === this.fn) list.splice(i, 1);
     } }
   class ResizeObserver { constructor(fn) { this.fn = fn; this.targets = new Set(); resizers.push(this); }
     observe(target) { this.targets.add(target); } unobserve(target) { this.targets.delete(target); } disconnect() { this.targets.clear(); } }

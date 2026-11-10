@@ -454,7 +454,7 @@ void app.whenReady().then(async () => {
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()),
-    ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats),
+    ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats, (ref) => messages.draft(ref), () => performance.now()),
     // MSGR-14.5-DESKTOP: reactions by opaque refs, re-derived in the main process, applied locally, sealed 1:1 + the sentSync.
     ...reactionsBoundary(() => messages),
     // MSGR-14.8-DESKTOP: pin / unpin by opaque refs (three at most, a fourth only by explicit replacement) and the pinned banner.

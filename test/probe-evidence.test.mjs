@@ -4,6 +4,7 @@
 // being gated: change any launch source without re-running the probe and this suite goes red.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { launchDigest, osFloors, redact, reportName, reportsDir, repoRoot, requiredChecks, ticket } from './probe/evidence.mjs';
 
@@ -36,6 +37,24 @@ for (const { name, report } of reports) {
   test(`${name}: the report carries no host-absolute path`, async () => {
     const text = await readFile(new URL(name, reportsDir), 'utf8');
     assert.equal(redact(text), text); assert.doesNotMatch(text, /\/Users\/|\/home\/|[A-Za-z]:[\\/]+Users[\\/]/);
+  });
+  test(`${name}: preview appearance is derived from measured colors, cursor, shared-token height and retained screenshots`, async () => {
+    const c = report.checks.find((c) => c.name === 'preview: loading Generate is visibly disabled at the shared control height, with Remove and Send usable');
+    assert.ok(c, 'run npm run probe to measure the production preview controls');
+    const { offer, loading, screenshots } = c.observed;
+    assert.equal(offer.state, 'offer'); assert.equal(offer.visible, true); assert.equal(offer.disabled, false);
+    assert.equal(offer.color, offer.text); assert.equal(offer.cursor, 'pointer'); assert.equal(offer.height, offer.control);
+    assert.equal(loading.state, 'loading'); assert.equal(loading.visible, true); assert.equal(loading.disabled, true);
+    assert.equal(loading.color, loading.muted); assert.notEqual(loading.color, offer.color); assert.equal(loading.cursor, 'default');
+    assert.ok(loading.control > 0); assert.equal(loading.height, loading.control); assert.equal(loading.control, offer.control);
+    assert.equal(loading.remove, true); assert.equal(loading.send, true); assert.equal(loading.focus, 'composer-preview-remove');
+    assert.deepEqual(screenshots.map((s) => s.file), ['offer', 'loading'].map((phase) => `${report.platform}-${report.arch}-preview-${phase}.png`));
+    for (const s of screenshots) {
+      const bytes = await readFile(new URL(s.file, reportsDir));
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), s.sha256);
+      assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+      assert.ok(bytes.readUInt32BE(16) > 0 && bytes.readUInt32BE(20) > 0, 'a nonempty rendered screenshot');
+    }
   });
 }
 // MSGR-16.17-DESKTOP: every named update case carries measured UI evidence, and the contract names that check.

@@ -29,11 +29,16 @@ async function fixture({ on = true } = {}) {
   return { f, s };
 }
 const textsFor = async (f, device) => (await f.reads(device)).map((d) => d.text).filter((t) => JSON.parse(t).kind === 'text');
+/** As in the explicit production composer action, persist the authoritative draft before asking to generate. */
+async function generate(f, ref, text = TEXT) {
+  assert.equal((await f.call('drafts.set', { ref, text })).saved, true);
+  return f.call('preview.generate', { ref, text });
+}
 
 test('AC1 off by default (the synced switch is off in the phone\'s state): Generate preview answers off and fetches nothing', async () => {
   const { f, s } = await fixture({ on: false });
   try {
-    assert.deepEqual(await f.call('preview.generate', { ref: await f.ref(ALICE), text: TEXT }), { schemaVersion: 1, state: 'off', title: '', description: '' });
+    assert.deepEqual(await generate(f, await f.ref(ALICE)), { schemaVersion: 1, state: 'off', title: '', description: '' });
     assert.deepEqual(s.fetched, []);
   } finally { await f.cleanup(); }
 });
@@ -44,7 +49,7 @@ test('AC1 the sender builds the card; each Alice device decrypts the canonical t
     const ref = await f.ref(ALICE);
     for (const d of [1, 2]) await f.reads(f.device(alice, d)).catch(() => []);
     await f.h.phoneReads();
-    assert.deepEqual(await f.call('preview.generate', { ref, text: TEXT }), { schemaVersion: 1, state: 'ready', title: TITLE, description: DESCRIPTION });
+    assert.deepEqual(await generate(f, ref), { schemaVersion: 1, state: 'ready', title: TITLE, description: DESCRIPTION });
     assert.deepEqual(s.fetched, [URL1], 'one fetch, of the draft\'s first https link');
     const sent = await f.call('messages.send', { ref, text: TEXT, quoteRef: '' });
     await f.settled('sent with a card');
@@ -67,7 +72,7 @@ test('AC1 a card rides only while its link is still the text\'s first https link
   const { f } = await fixture();
   try {
     const ref = await f.ref(ALICE);
-    await f.call('preview.generate', { ref, text: TEXT });
+    await generate(f, ref);
     await f.call('messages.send', { ref, text: 'changed my mind: https://other.example/', quoteRef: '' });
     await f.settled('sent');
     const [text] = await textsFor(f, f.device(alice, 1));
@@ -80,7 +85,7 @@ test('AC2 a refused / failed preview never blocks the send: the text leaves byte
   try {
     const ref = await f.ref(ALICE);
     s.failNext();
-    assert.deepEqual(await f.call('preview.generate', { ref, text: TEXT }), { schemaVersion: 1, state: 'failed', title: '', description: '' });
+    assert.deepEqual(await generate(f, ref), { schemaVersion: 1, state: 'failed', title: '', description: '' });
     const sent = await f.call('messages.send', { ref, text: TEXT, quoteRef: '' });
     await f.settled('sent plain');
     assert.deepEqual([sent.sent, sent.state], [true, 'queued']);
@@ -93,7 +98,7 @@ test('AC2 a refused / failed preview never blocks the send: the text leaves byte
 test('AC1 a group gets no card (the published rule): Generate preview answers none and fetches nothing', async () => {
   const { f, s } = await fixture();
   try {
-    assert.equal((await f.call('preview.generate', { ref: await f.ref(GROUP), text: TEXT })).state, 'none');
+    assert.equal((await generate(f, await f.ref(GROUP))).state, 'none');
     assert.deepEqual(s.fetched, []);
   } finally { await f.cleanup(); }
 });
@@ -119,7 +124,7 @@ test('AC2 nothing leaks: the card and text never reach the relay in the clear, t
   const { f } = await fixture();
   try {
     const ref = await f.ref(ALICE);
-    await f.call('preview.generate', { ref, text: TEXT });
+    await generate(f, ref);
     await f.call('messages.send', { ref, text: TEXT, quoteRef: '' });
     await f.settled('sent');
     const egress = JSON.stringify(f.h.requests);

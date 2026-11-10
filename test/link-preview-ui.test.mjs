@@ -4,29 +4,51 @@
 // fetch and parse are a promise the test settles), links-boundary.ts and search.ts, every message written by the production
 // writer recordMessageHistory(). The Generate preview offer, its trusted-only activation, the card chip, Remove / chat switch,
 // failure wording in #composer-note, the chip cleared by an answered send, and a STORED card rendered from data only (text
-// nodes) with its trusted-only open through messages.openUrl. Every wait is a named, bounded until().
+// nodes) with its trusted-only open through messages.openUrl. Waits use named, bounded DOM and fetch-entry signals.
 process.env.TZ = 'UTC';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLinkPreviews } from '../dist/main/link-preview.js';
 import { linkPreviewBoundary } from '../dist/main/link-preview-boundary.js';
+import { messageLinks } from '../dist/main/links.js';
 import { linksBoundary } from '../dist/main/links-boundary.js';
+import { createMessages } from '../dist/main/messages.js';
+import { messagesBoundary } from '../dist/main/messages-boundary.js';
+import { createMailbox, draftsRecordId, mailboxNamespace } from '../dist/main/outbox.js';
 import { messageRef } from '../dist/main/search.js';
+import { within } from './fixtures/unlink/harness.mjs';
 import { T } from './fixtures/search/state.mjs';
 import { loadMultiTranscriptUi, loadTranscriptUi, multiTranscriptFixture, transcriptFixture } from './fixtures/transcript/transcript-ui.mjs';
 
 const MARA = 'Mara Okafor', PRIYA = 'Priya Lal', URL1 = 'https://news.example/a';
 const CARD = { url: URL1, title: 'Shown title', description: 'Shown description' };
 
-async function previewUi({ fail = false, empty = false } = {}) {
+async function previewUi({ empty = false, enabled = true, quotes = false, draftPut = null } = {}) {
   const f = await transcriptFixture({ long: 0 });
-  const pages = [];
-  const previews = createLinkPreviews({ enabled: () => true,
+  const setting = { enabled }, clock = { now: 0 };
+  const pages = [], pageWaiters = new Map();
+  const page = (index, name = `page fetch ${index + 1} entered`) => within(new Promise((resolve) => {
+    if (pages[index]) resolve(pages[index]); else pageWaiters.set(index, resolve);
+  }), name, 20000);
+  const previews = createLinkPreviews({ enabled: () => setting.enabled,
     direct: (ref) => { const m = f.chats.members().find((x) => x.row.ref === ref); return m ? m.row.kind === 'direct' : null; },
-    fetchPage: (url, signal) => new Promise((resolve, reject) => { pages.push({ url, resolve, reject, signal }); signal.addEventListener('abort', () => reject(new Error('preview cancelled'))); }),
+    fetchPage: (url, signal) => new Promise((resolve, reject) => {
+      const p = { url, resolve, reject, signal }, index = pages.length; pages.push(p);
+      pageWaiters.get(index)?.(p); pageWaiters.delete(index);
+      signal.addEventListener('abort', () => reject(new Error('preview cancelled')));
+    }),
     parse: async () => ({ title: 'Made title', description: 'Made description' }) });
+  // Real draft saving and reading through messages.ts / messages-boundary.ts over the encrypted mailbox. The message's
+  // peers are unavailable in this composer harness: sends are retained, never networked, and still consume staged cards.
+  // A draft-write seam holds or rejects the actual store put, after Messages.saveDraft's unchanged check.
+  const store = f.h.store(), draftStore = { get: (ns, id) => store.get(ns, id), put: (ns, id, value) => draftPut(store, ns, id, value) };
+  const mailbox = draftPut ? createMailbox(() => draftStore) : f.h.mailbox;
+  const messages = createMessages({ context: () => f.h.context(), store: () => f.h.store(), peers: () => null,
+    fetchBundle: async () => null, enqueue: async () => {}, sendNow: async () => null, received: () => [], now: () => f.clock.now,
+    history: () => f.search, chats: () => f.chats, mailbox: () => mailbox, emit: async () => 'refused', exclusive: (work) => work(),
+    previews: () => previews, typing: () => {}, timer: () => () => {} });
   const opened = [];
-  f.handlers = { ...f.handlers, ...linkPreviewBoundary(() => previews, () => f.search, () => f.chats),
+  f.handlers = { ...f.handlers, ...messagesBoundary(() => messages), ...linkPreviewBoundary(() => previews, () => f.search, () => f.chats, (ref) => messages.draft(ref), () => clock.now),
     ...linksBoundary(() => f.search, () => f.chats, async (url) => { opened.push(url); }, () => 10_000 + opened.length * 2000) };
   // Stored before the view loads: one message with a card (as messages.ts records a sent or received one), one without.
   const at = T - 1000;
@@ -35,14 +57,15 @@ async function previewUi({ fail = false, empty = false } = {}) {
     { conversationId: 'conv-mara', id: 'text-1', at: at + 2, outgoing: false, text: 'no link at all', expiresAt: null },
     // A peer card that names nothing (url only): kept by the codec, never shown.
     ...(empty ? [{ conversationId: 'conv-mara', id: 'empty-1', at: at + 3, outgoing: false, text: 'bare https://bare.example/x', expiresAt: null, preview: { url: 'https://bare.example/x', title: null, description: null } }] : [])]);
-  const view = await loadTranscriptUi(f, { composer: true, preview: true });
+  const view = await loadTranscriptUi(f, { composer: true, preview: true, quotes });
   const chip = view.by('composer-preview'), field = view.by('composer-field');
   const type = (text) => { field.value = text; field.dispatch('input'); };
   const asks = (channel) => view.calls.filter((c) => c.channel === channel).map((c) => JSON.parse(c.payload));
   const refOf = (title) => view.rows.children.find((r) => r.dataset.title === title).dataset.ref;
   const shows = () => ({ state: chip.dataset.state, hidden: chip.hidden, title: view.by('composer-preview-title').textContent, text: view.by('composer-preview-text').textContent,
     generate: !view.by('composer-preview-generate').hidden, remove: !view.by('composer-preview-remove').hidden });
-  return { f, view, chip, field, type, asks, refOf, shows, pages, opened, fail, cleanup: () => f.cleanup() };
+  return { f, view, chip, field, type, asks, refOf, shows, pages, page, opened, setting, clock, messages,
+    cleanup: async () => { previews.stop(); messages.stop(); await view.idle(); await messages.settled(); await f.cleanup(); } };
 }
 
 test('the offer follows the draft: Generate preview only while it holds an https link; a script click asks nothing', async () => {
@@ -64,8 +87,8 @@ test('a trusted Generate asks once by the open chat\'s ref with the draft, shows
     await u.view.open(MARA);
     u.type(`see ${URL1}`);
     u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await u.page(0, 'the main process fetches the page');
     assert.deepEqual(u.asks('preview.generate'), [{ ref: u.refOf(MARA), text: `see ${URL1}` }]);
-    await u.view.until(() => u.pages.length === 1, 'the main process fetches the page');
     assert.deepEqual([u.shows().state, u.shows().title], ['loading', 'Generating preview…']);
     assert.equal(u.pages[0].url, URL1);
     u.pages[0].resolve(Buffer.from('<title>x</title>'));
@@ -83,13 +106,19 @@ test('a failed preview is SAID in #composer-note (role=status) and the offer ret
     await u.view.open(MARA);
     u.type(`see ${URL1}`);
     u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
-    await u.view.until(() => u.pages.length === 1, 'fetch started');
+    await u.page(0, 'fetch started');
     u.pages[0].reject(new Error('preview refused'));
     await u.view.until(() => Number(u.chip.dataset.answers ?? 0) === 1, 'the generate was answered');
     const note = u.view.by('composer-note');
     assert.deepEqual([note.hidden, note.textContent, note.getAttribute('role')], [false, 'Couldn\'t make a link preview. Your message will send without one.', 'status']);
     assert.equal(u.shows().state, 'offer');
     assert.equal(u.view.by('composer-send').disabled, false, 'Send stays usable');
+    u.clock.now = 1000;
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await u.page(1, 'ordinary failure permits another explicit attempt after the throttle interval');
+    u.pages[1].resolve(Buffer.from('page'));
+    await u.view.until(() => u.shows().state === 'ready', 'ordinary failure retry completed');
+    assert.equal(u.asks('preview.generate').length, 2);
   } finally { await u.cleanup(); }
 });
 
@@ -99,7 +128,7 @@ test('a chat switch drops the made card (preview.cancel for the chat it was made
     await u.view.open(MARA);
     u.type(`see ${URL1}`);
     u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
-    await u.view.until(() => u.pages.length === 1, 'fetch started');
+    await u.page(0, 'fetch started');
     u.pages[0].resolve(Buffer.from('x'));
     await u.view.until(() => u.chip.dataset.state === 'ready', 'card shown');
     await u.view.open(PRIYA);
@@ -115,7 +144,7 @@ test('an answered send clears the chip (the main process consumed or dropped the
     await u.view.open(MARA);
     u.type(`see ${URL1}`);
     u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
-    await u.view.until(() => u.pages.length === 1, 'fetch started');
+    await u.page(0, 'fetch started');
     // Send while the fetch is still running: the send is asked at once, not after the preview.
     u.view.by('composer-send').click();
     assert.equal(u.asks('messages.send').length, 1, 'the send went out with the fetch in flight');
@@ -154,7 +183,7 @@ test('a STORED card renders from data only (text nodes) and opens only on a trus
 async function made(u, text) {
   u.type(text);
   u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
-  await u.view.until(() => u.pages.length === 1, 'fetch started');
+  await u.page(0, 'fetch started');
   u.pages[0].resolve(Buffer.from('<title>x</title>'));
   await u.view.until(() => u.chip.dataset.state === 'ready', 'card shown');
 }
@@ -203,7 +232,7 @@ test('keyboard focus moves to Remove while the preview is made (the Generate but
     generate.dispatch('click', { isTrusted: true });
     assert.equal(u.view.focused(), remove, 'focus is not dropped to the body when Generate is disabled');
     assert.equal(note.textContent, 'Generating link preview…');
-    await u.view.until(() => u.pages.length === 1, 'fetch started');
+    await u.page(0, 'fetch started');
     u.pages[0].resolve(Buffer.from('<title>x</title>'));
     await u.view.until(() => u.chip.dataset.state === 'ready', 'card shown');
     assert.equal(u.view.focused(), remove, 'focus stays on Remove once the card shows');
@@ -227,7 +256,7 @@ test('a STORED card moved into a multi-chat preview column is inert (out of the 
   const f = await multiTranscriptFixture({ long: 0 });
   try {
     const previews = createLinkPreviews({ enabled: () => true, direct: () => true, fetchPage: async () => Buffer.from(''), parse: async () => ({ title: null, description: null }) });
-    f.handlers = { ...f.handlers, ...linkPreviewBoundary(() => previews, () => f.search, () => f.chats),
+    f.handlers = { ...f.handlers, ...linkPreviewBoundary(() => previews, () => f.search, () => f.chats, () => null, () => 0),
       ...linksBoundary(() => f.search, () => f.chats, async () => {}, () => 10_000) };
     await f.search.recordMessageHistory([{ conversationId: 'conv-mara', id: 'card-1', at: T - 1000, outgoing: false, text: `look ${URL1} here`, expiresAt: null, preview: { ...CARD } }]);
     const cardRef = messageRef('conv-mara', 'card-1');
@@ -260,5 +289,265 @@ test('preview.card reads one stored message without re-framing the open transcri
     assert.equal(u.f.search.transcript(chatRef, null), framed, 'the frame is reused while nothing changed');
     for (const id of ['card-1', 'plain-1']) await u.f.call('preview.card', { chatRef, messageRef: messageRef('conv-mara', id) });
     assert.equal(u.f.search.transcript(chatRef, null), framed, 'card asks never evict the transcript frame');
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.131 immediate Generate saves the draft before the 400 ms debounce and stays disabled through save and fetch', async () => {
+  const u = await previewUi();
+  let release;
+  try {
+    await u.view.open(MARA);
+    const save = u.f.handlers['drafts.set'], gate = new Promise((resolve) => { release = resolve; });
+    u.f.handlers['drafts.set'] = async (p) => { await gate; return save(p); };
+    u.type(`see ${URL1}`);
+    const generate = u.view.by('composer-preview-generate'), remove = u.view.by('composer-preview-remove');
+    generate.dispatch('click', { isTrusted: true });
+    generate.dispatch('click', { isTrusted: true });
+    assert.deepEqual([generate.disabled, remove.hidden, u.view.by('composer-send').disabled], [true, false, false]);
+    assert.equal(u.view.focused(), remove);
+    await u.view.until(() => u.asks('drafts.set').length === 1, 'explicit action saving, debounce not fired');
+    assert.deepEqual(u.asks('preview.generate'), [], 'no fetch before a successful save');
+    release();
+    await u.page(0, 'generation started after draft save');
+    assert.equal(u.messages.draft(u.refOf(MARA)), `see ${URL1}`);
+    assert.equal(generate.disabled, true);
+    assert.equal(u.asks('preview.generate').length, 1, 'duplicate activation was ignored');
+    u.pages[0].resolve(Buffer.from('page'));
+    await u.view.until(() => u.shows().state === 'ready', 'generation completed');
+    assert.equal(u.view.focused(), remove);
+  } finally { release?.(); await u.cleanup(); }
+});
+
+test('MSGR-11.131 Generate waits on an earlier composer save before saving its snapshot, even when reverting to the persisted text', async () => {
+  const u = await previewUi();
+  let release;
+  try {
+    await u.view.open(MARA);
+    await u.f.call('drafts.set', { ref: u.refOf(MARA), text: `see ${URL1}` });
+    const save = u.f.handlers['drafts.set'], gate = new Promise((resolve) => { release = resolve; });
+    let first = true;
+    u.f.handlers['drafts.set'] = async (p) => { if (first) { first = false; await gate; } return save(p); };
+    u.type('earlier pending text');
+    const debounce = u.view.timers.find((t) => t.ms === 400);
+    assert.ok(debounce, 'the production composer debounce is armed');
+    u.view.timers.splice(u.view.timers.indexOf(debounce), 1); debounce.fn();
+    await u.view.until(() => u.view.by('composer').dataset.saving === '1', 'earlier save entered');
+    u.type(`see ${URL1}`);
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    assert.equal(u.view.by('composer-preview-generate').disabled, true);
+    release();
+    await u.page(0, 'the current persisted snapshot was generated');
+    assert.deepEqual(u.asks('drafts.set').map((p) => p.text), ['earlier pending text', `see ${URL1}`]);
+    assert.equal(u.messages.draft(u.refOf(MARA)), `see ${URL1}`);
+    u.pages[0].resolve(Buffer.from('page'));
+    await u.view.until(() => u.shows().state === 'ready', 'reverted text generated successfully');
+  } finally { release?.(); await u.cleanup(); }
+});
+
+for (const rejected of [false, true]) test(`MSGR-11.131 reverting during Generate's ${rejected ? 'rejected' : 'committed'} draft write restores the latest text on reopen`, async () => {
+  const original = `see ${URL1}`, snapshot = `changed ${URL1}`, writes = [];
+  let enter, release, answered, reverted, held = false, revertAnswer = null;
+  const entered = new Promise((resolve) => { enter = resolve; }), gate = new Promise((resolve) => { release = resolve; });
+  const snapshotAnswered = new Promise((resolve) => { answered = resolve; }), revertRequested = new Promise((resolve) => { reverted = resolve; });
+  const u = await previewUi({ draftPut: async (store, ns, id, value) => {
+    if (ns === mailboxNamespace && id === draftsRecordId) {
+      const text = value.drafts.find((d) => d.conversationId === 'conv-mara')?.text ?? '';
+      writes.push(text);
+      if (text === snapshot && !held) {
+        held = true; enter(); await gate;
+        if (rejected) throw new Error('injected draft write failure');
+      }
+    }
+    await store.put(ns, id, value);
+  } });
+  try {
+    const ref = u.refOf(MARA), composer = u.view.by('composer');
+    await u.f.call('drafts.set', { ref, text: original });
+    await u.view.open(MARA);
+    await u.view.until(() => composer.dataset.draft === ref, 'the persisted draft was restored before Generate');
+    assert.equal(u.field.value, original);
+    const save = u.f.handlers['drafts.set'];
+    u.f.handlers['drafts.set'] = async (p) => {
+      const result = save(p);
+      if (p.ref === ref && p.text === original) reverted();
+      try {
+        const answer = await result;
+        if (p.ref === ref && p.text === original) revertAnswer = answer;
+        return answer;
+      } finally { if (p.ref === ref && p.text === snapshot) answered(); }
+    };
+    u.type(snapshot);
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await within(entered, 'Generate reached the actual draft store write', 20000);
+    assert.equal(u.messages.draft(ref), original, 'the held write has not replaced the persisted value');
+    u.type(original); // The first HTTPS link stays the same, so preview cancellation cannot hide the race.
+    const debounce = u.view.timers.find((t) => t.ms === 400);
+    assert.ok(debounce, 'the production composer debounce is armed for the revert');
+    u.view.timers.splice(u.view.timers.indexOf(debounce), 1); debounce.fn();
+    await within(revertRequested, 'the debounce submitted the revert while Generate was writing', 20000);
+    release();
+    await within(snapshotAnswered, 'the held Generate save was answered', 20000);
+    await u.view.until(() => composer.dataset.saves === '1' && composer.dataset.saving === '0', 'the reverted draft save was answered');
+    assert.equal(revertAnswer?.saved, true, 'a rejected earlier write does not poison the save queue');
+    assert.equal(u.messages.draft(ref), original, 'the later revert wins after the Generate write settles');
+    assert.deepEqual(writes, rejected ? [original, snapshot] : [original, snapshot, original], 'the unchanged check runs after the earlier write, including failure');
+    await u.view.open(PRIYA);
+    await u.view.open(MARA);
+    await u.view.until(() => composer.dataset.draft === ref, 'the latest draft was restored on reopening the chat');
+    assert.equal(u.field.value, original, 'reopening preserves the user\'s revert');
+    assert.equal(createMailbox(() => u.f.h.store()).drafts().find((d) => d.conversationId === 'conv-mara')?.text, original,
+      'a fresh mailbox also reads the latest text from encrypted storage');
+  } finally { release(); await u.cleanup(); }
+});
+
+for (const failure of ['unsaved', 'rejected']) test(`MSGR-11.131 ${failure} draft save fetches nothing and allows retry`, async () => {
+  const u = await previewUi();
+  try {
+    await u.view.open(MARA);
+    const save = u.f.handlers['drafts.set'];
+    u.f.handlers['drafts.set'] = async () => { if (failure === 'rejected') throw new Error('draft refused'); return { schemaVersion: 1, saved: false }; };
+    u.type(`see ${URL1}`);
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await u.view.until(() => u.chip.dataset.answers === '1', 'unsuccessful save handled');
+    assert.deepEqual(u.asks('preview.generate'), []);
+    assert.equal(u.pages.length, 0);
+    assert.equal(u.shows().state, 'offer');
+    assert.match(u.view.by('composer-note').textContent, /Couldn't make a link preview/);
+    u.f.handlers['drafts.set'] = save;
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await u.page(0, 'retry after a successful save');
+  } finally { await u.cleanup(); }
+});
+
+for (const action of ['remove', 'edit link', 'chat switch', 'send']) test(`MSGR-11.131 ${action} during saving prevents a late generation`, async () => {
+  const u = await previewUi();
+  let release;
+  try {
+    await u.view.open(MARA);
+    const save = u.f.handlers['drafts.set'], gate = new Promise((resolve) => { release = resolve; });
+    u.f.handlers['drafts.set'] = async (p) => { await gate; return save(p); };
+    u.type(`see ${URL1}`);
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await u.view.until(() => u.asks('drafts.set').length === 1, 'explicit save in flight');
+    if (action === 'remove') u.view.by('composer-preview-remove').click();
+    else if (action === 'edit link') u.type('changed https://other.example/b');
+    else if (action === 'chat switch') await u.view.open(PRIYA);
+    else {
+      u.view.by('composer-send').click();
+      await u.view.until(() => u.view.by('composer').dataset.sends === '1', 'send answered while preview save is held');
+    }
+    release(); await u.view.idle();
+    assert.deepEqual(u.asks('preview.generate'), [], 'cancelled snapshot never starts generation');
+    assert.equal(u.pages.length, 0);
+    assert.notEqual(u.shows().state, 'ready');
+  } finally { release?.(); await u.cleanup(); }
+});
+
+test('MSGR-11.131 off is remembered across input, answered-send reevaluation and chat switches, with no page fetch', async () => {
+  const u = await previewUi({ enabled: false });
+  try {
+    await u.view.open(MARA);
+    u.type(`see ${URL1}`);
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await u.view.until(() => u.chip.dataset.answers === '1', 'off answer handled');
+    assert.equal(u.shows().state, 'none');
+    assert.match(u.view.by('composer-note').textContent, /Link previews are off/);
+    u.type(`different words ${URL1}`); assert.equal(u.shows().state, 'none');
+    u.view.by('composer-send').click();
+    await u.view.until(() => u.view.by('composer').dataset.sends === '1', 'plain send answered');
+    u.type(`again ${URL1}`); assert.equal(u.shows().state, 'none');
+    await u.view.open(PRIYA);
+    u.type(`another chat ${URL1}`); assert.equal(u.shows().state, 'none');
+    assert.equal(u.asks('preview.generate').length, 1);
+    assert.equal(u.pages.length, 0);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.131 a stale off answer cannot disable offers in a newer chat context', async () => {
+  const u = await previewUi();
+  let release;
+  try {
+    await u.view.open(MARA);
+    u.f.handlers['preview.generate'] = () => new Promise((resolve) => { release = () => resolve({ schemaVersion: 1, state: 'off', title: '', description: '' }); });
+    u.type(`see ${URL1}`);
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await u.view.until(() => u.asks('preview.generate').length === 1, 'generate awaiting its answer');
+    await u.view.open(PRIYA); u.type(`new context ${URL1}`);
+    release(); await u.view.idle();
+    assert.equal(u.shows().state, 'offer');
+    u.type(`still eligible ${URL1}`); assert.equal(u.shows().state, 'offer');
+  } finally { release?.(); await u.cleanup(); }
+});
+
+test('MSGR-11.131 composer eligibility agrees with links.ts, including loose-check false positives and mixed links', async () => {
+  const u = await previewUi();
+  try {
+    await u.view.open(MARA);
+    const cases = ['https://127.1/a', 'https://0x7f000001/a', 'https://user:pass@news.example/a', 'https://bad-.example/a', 'https://bad..example/a',
+      'https://news.example:65536/a', 'https://news.example:123456/a', 'https://news.example:port/a', 'https://news.example:65535/a', `https://news.example/${'x'.repeat(2048)}`, 'prefix(https://news.example/a',
+      '(https://news.example/a).', 'HTTPS://NEWS.EXAMPLE/a', 'https://bad-.example/a https://news.example/a',
+      'https://127.1/a http://news.example/a', '<https://news.example/a>', 'http://news.example/a', 'no link'];
+    for (const text of cases) {
+      u.type(text);
+      const eligible = messageLinks(text).some((l) => /^https:/i.test(l.url));
+      assert.equal(u.shows().state, eligible ? 'offer' : 'none', `grammar agreement, case ${cases.indexOf(text)}`);
+    }
+    assert.equal(u.asks('preview.generate').length, 0, 'evaluation alone never generates');
+    assert.equal(u.pages.length, 0);
+  } finally { await u.cleanup(); }
+});
+
+for (const state of ['loading', 'ready']) test(`MSGR-11.131 quote and ${state} preview: first Escape removes only the quote, second cancels the preview`, async () => {
+  const u = await previewUi({ quotes: true });
+  try {
+    await u.view.open(MARA);
+    const row = u.view.by('transcript').children.find((r) => r.dataset.messageRef === messageRef('conv-mara', 'card-1'));
+    row.children.find((n) => n.className === 'msg-reply').click();
+    await u.view.until(() => u.view.by('composer-quote').dataset.quotes === '1', 'quote selected by the production action');
+    u.type(`see ${URL1}`);
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await u.page(0, 'preview fetch running');
+    if (state === 'ready') { u.pages[0].resolve(Buffer.from('page')); await u.view.until(() => u.shows().state === 'ready', 'preview staged'); }
+    const first = u.field.dispatch('keydown', { key: 'Escape' });
+    assert.equal(first.defaultPrevented, true);
+    assert.equal(u.view.by('composer-quote').hidden, true);
+    assert.equal(u.shows().state, state, 'handled Escape leaves preview alone');
+    assert.equal(u.pages[0].signal.aborted, false);
+    assert.deepEqual(u.asks('preview.cancel'), []);
+    u.field.dispatch('keydown', { key: 'Escape' });
+    assert.equal(u.shows().state, 'offer');
+    await u.view.until(() => u.pages[0].signal.aborted, 'unhandled Escape aborts the preview');
+    assert.equal(u.asks('preview.cancel').length, 1);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.131 already-handled Escape and edit-mode Escape preserve the preview; ordinary Escape still cancels', async () => {
+  const u = await previewUi();
+  try {
+    await u.view.open(MARA); await made(u, `see ${URL1}`);
+    u.field.dispatch('keydown', { key: 'Escape', defaultPrevented: true });
+    assert.equal(u.shows().state, 'ready');
+    u.view.by('composer').dataset.mode = 'edit';
+    u.field.dispatch('keydown', { key: 'Escape' });
+    assert.equal(u.shows().state, 'ready');
+    assert.deepEqual(u.asks('preview.cancel'), []);
+    u.view.by('composer').dataset.mode = 'compose';
+    u.field.dispatch('keydown', { key: 'Escape' });
+    assert.equal(u.shows().state, 'offer');
+    assert.equal(u.asks('preview.cancel').length, 1);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.131 the explicit save never persists edit-mode text as the chat draft', async () => {
+  const u = await previewUi();
+  try {
+    await u.view.open(MARA);
+    u.view.by('composer').dataset.mode = 'edit';
+    u.type(`editing a message with ${URL1}`);
+    u.view.by('composer-preview-generate').dispatch('click', { isTrusted: true });
+    await u.view.idle();
+    assert.deepEqual(u.asks('drafts.set'), []);
+    assert.deepEqual(u.asks('preview.generate'), []);
+    assert.equal(u.messages.draft(u.refOf(MARA)), '');
   } finally { await u.cleanup(); }
 });
