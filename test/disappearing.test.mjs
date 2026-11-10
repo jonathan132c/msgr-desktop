@@ -559,10 +559,12 @@ test('AC2 changing the chat timer: applied here, ONE phone-decrypted timerUpdate
   const d = await disappearingFixture();
   try {
     const ref = await d.f.ref(ALICE);
-    assert.deepEqual(await d.call('chats.timer', { ref }), { schemaVersion: 1, found: true, seconds: 3600, label: '1 hour', settable: true, defaultSeconds: (await d.call('chats.timer', { ref: '' })).defaultSeconds });
+    assert.deepEqual(await d.call('chats.timer', { ref }), { schemaVersion: 1, found: true, seconds: 3600, label: '1 hour', settable: true, defaultSeconds: (await d.call('chats.timer', { ref: '' })).defaultSeconds,
+      presets: timerPresets.join(' '), presetLabels: timerPresets.map(timerLabel).join('\n') });
     d.f.h.clock.now += 1000;
     const at = d.f.h.clock.now;
-    assert.deepEqual(await d.call('chats.setTimer', { ref, seconds: 300 }), { schemaVersion: 1, done: true });
+    // MSGR-11.109-DESKTOP: the answer carries the exact sentence the system row shows (disappearing.ts systemRowText).
+    assert.deepEqual(await d.call('chats.setTimer', { ref, seconds: 300 }), { schemaVersion: 1, done: true, announcement: systemRowText(300) });
     await d.f.settled('timer synced');
     const docs = timerUpdates(await d.phoneGets());
     assert.deepEqual(docs, [{ v: 1, kind: 'sentSync', destinationAci: alice, timestamp: at, content: { v: 1, kind: 'timerUpdate', timestamp: at, expireTimerSeconds: 300 } }]);
@@ -570,7 +572,7 @@ test('AC2 changing the chat timer: applied here, ONE phone-decrypted timerUpdate
     const rows = await d.f.transcript(ALICE);
     assert.deepEqual(rows.map((r) => [r.kind, r.text, r.quotable, r.editable, r.reactable]), [['system', systemRowText(300), false, false, false]]);
     assert.equal(systemRowText(300), 'Disappearing messages set to 5 minutes');
-    assert.deepEqual(await d.call('chats.setTimer', { ref, seconds: 300 }), { schemaVersion: 1, done: true });
+    assert.deepEqual(await d.call('chats.setTimer', { ref, seconds: 300 }), { schemaVersion: 1, done: true, announcement: systemRowText(300) });
     await d.f.settled('no-op');
     assert.deepEqual(timerUpdates(await d.phoneGets()), [], 'unchanged: nothing sent');
     assert.equal((await d.f.transcript(ALICE)).length, 1, 'and no second row');
@@ -626,9 +628,9 @@ test('AC2 refusals: a non-preset, a forged or malformed ref refuse whole with no
       await assert.rejects(d.call('chats.setTimer', payload), /capability refused/, JSON.stringify(payload));
     }
     await assert.rejects(d.call('settings.setDefaultTimer', { seconds: 7 }), /capability refused/);
-    assert.deepEqual(await d.call('chats.setTimer', { ref: 'f'.repeat(32), seconds: 30 }), { schemaVersion: 1, done: false }, 'a well-formed ref no longer listed');
+    assert.deepEqual(await d.call('chats.setTimer', { ref: 'f'.repeat(32), seconds: 30 }), { schemaVersion: 1, done: false, announcement: '' }, 'a well-formed ref no longer listed');
     assert.equal((await d.call('chats.timer', { ref: group })).settable, false);
-    assert.deepEqual(await d.call('chats.setTimer', { ref: group, seconds: 30 }), { schemaVersion: 1, done: false });
+    assert.deepEqual(await d.call('chats.setTimer', { ref: group, seconds: 30 }), { schemaVersion: 1, done: false, announcement: '' });
     await d.f.settled('refusals');
     assert.deepEqual([d.f.h.puts.length, d.f.h.requests.length], [puts, sends], 'nothing written, nothing sent');
   } finally { await d.cleanup(); }
@@ -641,13 +643,14 @@ test('AC2 the default timer: ONE phone-decrypted privacySync with the other thre
     const target = before.defaultSeconds === 86400 ? 604800 : 86400, settings = readApplied(d.f.h.store()).settings;
     assert.ok(timerPresets.includes(target));
     d.f.h.clock.now += 1000;
-    assert.deepEqual(await d.call('settings.setDefaultTimer', { seconds: target }), { schemaVersion: 1, done: true });
+    assert.deepEqual(await d.call('settings.setDefaultTimer', { seconds: target }), { schemaVersion: 1, done: true, announcement: `New chats: ${timerLabel(target)}` });
     await d.f.settled('default synced');
     const privacy = (await d.phoneGets()).filter((x) => x.kind === 'privacySync');
     assert.equal(privacy.length, 1);
     assert.deepEqual(privacy[0], { v: 1, kind: 'privacySync', timestamp: d.f.h.clock.now, readReceipts: settings.readReceipts, typingIndicators: settings.typingIndicators,
       linkPreviews: settings.linkPreviews, defaultTimerSeconds: target });
-    assert.deepEqual(await d.call('chats.timer', { ref: '' }), { schemaVersion: 1, found: false, seconds: 0, label: timerLabel(target), settable: true, defaultSeconds: target });
+    assert.deepEqual(await d.call('chats.timer', { ref: '' }), { schemaVersion: 1, found: false, seconds: 0, label: timerLabel(target), settable: true, defaultSeconds: target,
+      presets: timerPresets.join(' '), presetLabels: timerPresets.map(timerLabel).join('\n') });
     assert.equal((await d.call('chats.timer', { ref: alices })).seconds, 3600, 'the existing chat keeps its own timer');
     assert.deepEqual((await d.f.transcript(ALICE)).filter((r) => r.kind === 'system'), [], 'a default change writes no system row');
     // New message to a contact with no thread yet: the new chat inherits the default.
@@ -673,7 +676,7 @@ test('AC2 offline: a timer change is applied at once, retained, and sent exactly
   try {
     const ref = await d.f.ref(ALICE);
     d.f.h.disconnect();
-    assert.deepEqual(await d.call('chats.setTimer', { ref, seconds: 28800 }), { schemaVersion: 1, done: true });
+    assert.deepEqual(await d.call('chats.setTimer', { ref, seconds: 28800 }), { schemaVersion: 1, done: true, announcement: systemRowText(28800) });
     await d.f.settled('offline change');
     assert.equal((await d.call('chats.timer', { ref })).seconds, 28800);
     assert.deepEqual(timerUpdates(await d.phoneGets()), []);

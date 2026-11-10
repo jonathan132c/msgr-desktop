@@ -52,13 +52,25 @@ re-run; the layout sources are unchanged). The repository's `npm run check` acce
 passing receipt. These checks do not resolve any deferred live-phone, OS/signed-build or contract-gate
 observation below. The workflow owns staging, commit and the eventual PR description's accounting for both nits.
 
+## MSGR-11.109-DESKTOP pre-fix red and fixed runs
+
+- `prefix-red-msgr-11-109.log`: `node test/fixtures/disappearing/prefix-red.mjs MSGR-11.109 <base>` (base 3fe0b02e809f,
+  git archive, overlaid with ONLY `test/reactions-capability.test.mjs`, `test/disappearing-capability.test.mjs` and
+  `test/disappearing-ui.test.mjs`, built with the base sources). Red, each on its own assertion: AC2 the menu has no
+  trigger-derived position and the CSS is the in-flow margin rule; AC3 the destination's known timer line is hidden at the
+  switch; AC4 no roving tabindex; AC5 Tab leaves the menu open; AC6 the renderer's own table / sentences (source pin, the
+  registry's answer fields, the rendered options vs the canonical values); AC7 the "when they read it" copy. AC1 is a
+  test-only fix (the production preload list was already right): its signal is the in-test control showing the old
+  prefix-anchored pattern accepting a channel inserted before `preview.generate`, which the full-list pin rejects.
+- `fixed-msgr-11-109.log`: the same three suites with `--fixed` over this change: every case green.
+
 ## Named scope and gaps
 
 - Notifications: desktop has no OS notification or tray subsystem yet. The notification surface the sweep clears is the
   chat list's unread / mention badge. No OS-notification evidence is claimed.
-- Expiry basis: a received message still expires at its receipt time + its timer (the board copy says "for them, when they
-  read it": the read-start countdown is a named gap). No timer change rewrites an existing message's expiry, and an expired
-  (tombstoned) id is never stored again.
+- Expiry basis: a received message expires at its receipt time + its timer, a sent one at its send time + its timer; since
+  MSGR-11.109-DESKTOP the Settings copy says so ("for them, when they receive it"; the behavior did not change). No timer
+  change rewrites an existing message's expiry, and an expired (tombstoned) id is never stored again.
 - The stored attachment ciphertext file stays until the wipe (unopenable once its pointer, the only key, is nulled).
 - No timer-picker or system-row artboard in Desktop.dc.html; Custom time (DesktopSettings.dc.html's ninth option) has no
   capability; group and Note to Self timers are not settable here (the published timerUpdate names a destinationAci only).

@@ -145,10 +145,12 @@ test('MSGR-15.8-DESKTOP: on an unlinked computer chats.report is done: false and
 test('MSGR-14.9-DESKTOP: on an unlinked computer chats.timer finds nothing, a set is done: false, a non-preset refuses whole; nothing is swept or sent', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
   const call = (channel, payload) => dispatchCapability(timersHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
-  assert.deepEqual(await call('chats.timer', { ref }), { schemaVersion: 1, found: false, seconds: 0, label: '', settable: false, defaultSeconds: 0 });
-  assert.deepEqual(await call('chats.timer', { ref: '' }), { schemaVersion: 1, found: false, seconds: 0, label: '', settable: false, defaultSeconds: 0 });
-  assert.deepEqual(await call('chats.setTimer', { ref, seconds: 30 }), { schemaVersion: 1, done: false });
-  assert.deepEqual(await call('settings.setDefaultTimer', { seconds: 30 }), { schemaVersion: 1, done: false });
+  // MSGR-11.109-DESKTOP: every chats.timer form carries disappearing.ts's presets and labels; a set that is not done announces nothing.
+  const presets = '0 30 300 3600 28800 86400 604800 2419200', presetLabels = 'Off\n30 seconds\n5 minutes\n1 hour\n8 hours\n1 day\n1 week\n4 weeks';
+  assert.deepEqual(await call('chats.timer', { ref }), { schemaVersion: 1, found: false, seconds: 0, label: '', settable: false, defaultSeconds: 0, presets, presetLabels });
+  assert.deepEqual(await call('chats.timer', { ref: '' }), { schemaVersion: 1, found: false, seconds: 0, label: '', settable: false, defaultSeconds: 0, presets, presetLabels });
+  assert.deepEqual(await call('chats.setTimer', { ref, seconds: 30 }), { schemaVersion: 1, done: false, announcement: '' });
+  assert.deepEqual(await call('settings.setDefaultTimer', { seconds: 30 }), { schemaVersion: 1, done: false, announcement: '' });
   await assert.rejects(call('chats.setTimer', { ref, seconds: 31 }), /capability refused/);
   await assert.rejects(call('chats.timer', { ref: 'nope' }), /capability refused/);
 });

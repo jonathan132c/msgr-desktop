@@ -1,4 +1,4 @@
-import { timerLabel, type Disappearing } from './disappearing.js';
+import { defaultTimerText, presetLabels, systemRowText, timerLabel, timerPresets, type Disappearing } from './disappearing.js';
 import type { CapabilityHandlersFor } from './security.js';
 
 /**
@@ -12,17 +12,32 @@ import type { CapabilityHandlersFor } from './security.js';
  *     false when it is no longer listed or not a direct chat. Applied locally (one timer-change system row), then ONE sealed
  *     own-device sentSync timerUpdate.
  *   - settings.setDefaultTimer {seconds}: the default for NEW chats, a preset; ONE sealed own-device privacySync.
+ * MSGR-11.109-DESKTOP: disappearing.ts is the ONE owner of the presets, their labels and the announcement wording, so every
+ * chats.timer answer (each form) also carries the presets (`presets`: the seconds, space-joined, in order) and their labels
+ * (`presetLabels`: newline-joined, index for index), and each setter's answer the exact sentence to announce (`announcement`:
+ * systemRowText for a chat, defaultTimerText for the default; '' when not done). timer.js renders only these.
  */
+const presets = timerPresets.join(' '), labels = presetLabels.join('\n');
+
 export function disappearingBoundary(service: () => Disappearing): CapabilityHandlersFor<'chats.timer' | 'chats.setTimer' | 'settings.setDefaultTimer'> {
   return Object.freeze({
     'chats.timer': ({ ref }: { ref: string }) => {
       // ref '' is the default-only form (Settings): found false, the default when one is synced.
-      if (ref === '') { const d = service().defaultTimer(); return { schemaVersion: 1, found: false, seconds: 0, label: d === null ? '' : timerLabel(d), settable: d !== null, defaultSeconds: d ?? 0 }; }
+      if (ref === '') {
+        const d = service().defaultTimer();
+        return { schemaVersion: 1, found: false, seconds: 0, label: d === null ? '' : timerLabel(d), settable: d !== null, defaultSeconds: d ?? 0, presets, presetLabels: labels };
+      }
       const t = service().timer(ref);
-      return t ? { schemaVersion: 1, found: true, seconds: t.seconds, label: timerLabel(t.seconds), settable: t.settable, defaultSeconds: t.defaultSeconds }
-        : { schemaVersion: 1, found: false, seconds: 0, label: '', settable: false, defaultSeconds: 0 };
+      return t ? { schemaVersion: 1, found: true, seconds: t.seconds, label: timerLabel(t.seconds), settable: t.settable, defaultSeconds: t.defaultSeconds, presets, presetLabels: labels }
+        : { schemaVersion: 1, found: false, seconds: 0, label: '', settable: false, defaultSeconds: 0, presets, presetLabels: labels };
     },
-    'chats.setTimer': async ({ ref, seconds }: { ref: string; seconds: number }) => ({ schemaVersion: 1, done: await service().setChatTimer(ref, seconds) }),
-    'settings.setDefaultTimer': async ({ seconds }: { seconds: number }) => ({ schemaVersion: 1, done: await service().setDefaultTimer(seconds) }),
+    'chats.setTimer': async ({ ref, seconds }: { ref: string; seconds: number }) => {
+      const done = await service().setChatTimer(ref, seconds);
+      return { schemaVersion: 1, done, announcement: done ? systemRowText(seconds) : '' };
+    },
+    'settings.setDefaultTimer': async ({ seconds }: { seconds: number }) => {
+      const done = await service().setDefaultTimer(seconds);
+      return { schemaVersion: 1, done, announcement: done ? defaultTimerText(seconds) : '' };
+    },
   });
 }
