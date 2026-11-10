@@ -1,0 +1,60 @@
+# MSGR-11.103-DESKTOP pre-fix red run (darwin-arm64, 2026-11-10)
+# Sources: the branch base 88b0884c7d0ccc8d0037ef4ccae6885a9ca2e4f9 (src/renderer/preview.js, search.js, quote.js,
+# compose.js, workspace.css unmodified), built with `npm run build`; only test/link-preview-ui.test.mjs carried the new
+# and updated assertions. Commands ran through the kit's test_lifecycle.py wrapper from the ticket worktree.
+# Output is copied verbatim from the two runs below (exit 1 each).
+
+$ npm run build
+> msgr-desktop@0.1.0 build
+> tsc && node scripts/copy-ui.mjs && node scripts/release-config.mjs && node scripts/server-config.mjs
+
+$ node --test --test-reporter=spec --test-name-pattern=MSGR-11.103 test/link-preview-ui.test.mjs
+✖ MSGR-11.103 a chat switch while preview.card is awaited stops asking for the previous chat and applies no stale answer (500.857792ms)
+✖ MSGR-11.103 a row whose card ask was abandoned by a column switch is asked again when its column is handed back (multi-chat) (403.338833ms)
+✖ MSGR-11.103 a stored card comes BEFORE its message text in DOM, focus and reading order, and no CSS order rule reverses that (422.774416ms)
+ℹ tests 3
+ℹ pass 0
+ℹ fail 3
+
+test at test/link-preview-ui.test.mjs:582:1
+  AssertionError [ERR_ASSERTION]: once another chat is selected the old scan asks nothing more for the previous chat
+  + actual - expected
+    [
+      'ce316ed8adc2c2e27d6009ab97002990',
+  +   'cc4c0fa8cb69a79c31a8cb17c0247906',
+  +   '44ba5bda1fc1add1d41b83a224dc71cd'
+    ]
+
+test at test/link-preview-ui.test.mjs:605:1
+  AssertionError [ERR_ASSERTION]: nothing more is asked for the column that left
+  + actual - expected
+    [
+      'ce316ed8adc2c2e27d6009ab97002990',
+  +   '44ba5bda1fc1add1d41b83a224dc71cd'
+    ]
+
+test at test/link-preview-ui.test.mjs:634:1
+  AssertionError [ERR_ASSERTION]: card-1: DOM order is the card, then its text
+  + actual - expected
+    [
+  +   2,
+      0,
+  -   1
+    ]
+
+$ node --test --test-reporter=spec --test-name-pattern=renders.from.data.only test/link-preview-ui.test.mjs
+✖ a STORED card renders from data only (text nodes) and opens only on a trusted activation, through messages.openUrl by refs + index (419.745375ms)
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+
+test at test/link-preview-ui.test.mjs:160:1
+  AssertionError [ERR_ASSERTION]: the card leads the bubble
+    actual: false, expected: true
+
+# Reading: finding 1 (stale scan) is red on its own assertion in both the single-column and the multi-chat path: the old
+# scan kept asking preview.card with the previous chat's ref after the switch. Finding 2 (card order) is red on the measured
+# DOM index (card at children[2], after the text and meta). The order test stops at its first failing assertion, so its
+# later clauses (focus stops, the shipped-CSS `order` pin, the quote/edit text readers) were not individually observed red
+# on the base; the stale-answer-not-applied and return-to-chat clauses of the single-column test pass on the base as well
+# (search.js rebuilds the rows of a re-opened chat), and are kept as guards, not as red evidence.

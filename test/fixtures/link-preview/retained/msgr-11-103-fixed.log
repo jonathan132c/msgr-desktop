@@ -1,0 +1,39 @@
+# MSGR-11.103-DESKTOP fixed run (darwin-arm64, 2026-11-10)
+# Sources: this change over base 88b0884c7d0ccc8d0037ef4ccae6885a9ca2e4f9 (src/renderer/preview.js, search.js, quote.js,
+# compose.js, workspace.css), built with `npm run build`. Commands ran through the kit's test_lifecycle.py wrapper from the
+# ticket worktree. Output copied verbatim (exit 0 each).
+
+$ npm run build
+> msgr-desktop@0.1.0 build
+> tsc && node scripts/copy-ui.mjs && node scripts/release-config.mjs && node scripts/server-config.mjs
+
+$ node --test --test-reporter=spec test/link-preview-ui.test.mjs
+✔ a STORED card renders from data only (text nodes) and opens only on a trusted activation, through messages.openUrl by refs + index (379.081666ms)
+✔ MSGR-11.103 a chat switch while preview.card is awaited stops asking for the previous chat and applies no stale answer (435.618ms)
+✔ MSGR-11.103 a row whose card ask was abandoned by a column switch is asked again when its column is handed back (multi-chat) (405.58225ms)
+✔ MSGR-11.103 a stored card comes BEFORE its message text in DOM, focus and reading order, and no CSS order rule reverses that (424.657459ms)
+(and the file's 28 other tests, all passing)
+ℹ tests 32
+ℹ pass 32
+ℹ fail 0
+
+$ node --test test/search-ui.test.mjs test/multichat-ui.test.mjs test/links-ui.test.mjs test/transcript-ui.test.mjs test/attachments-ui.test.mjs test/quote-ui.test.mjs test/compose-ui.test.mjs test/message-edit-ui.test.mjs test/reactions-ui.test.mjs test/attachments-thumbs-ui.test.mjs test/media-viewer-ui.test.mjs test/gif-ui.test.mjs test/workspace-ui.test.mjs test/lint-coverage.test.mjs test/message-delete-ui.test.mjs test/pins-ui.test.mjs
+ℹ tests 155
+ℹ pass 155
+ℹ fail 0
+
+$ node --test test/links.test.mjs test/link-preview-capability.test.mjs test/message-edit-capability.test.mjs test/messages-capability.test.mjs test/typing-capability.test.mjs test/chats-capability.test.mjs test/requests-ui.test.mjs test/disappearing-ui.test.mjs test/onboarding-ui.test.mjs test/safety-ui.test.mjs test/typing-ui.test.mjs test/attachments-capability.test.mjs test/link-preview-messages.test.mjs test/link-preview.test.mjs
+ℹ tests 114
+ℹ pass 114
+ℹ fail 0
+
+# Electron (pinned runtime, `node node_modules/electron/install.js`): the changed renderer sources are in three digest-gated
+# evidence sets, re-run on this host and retained by their own scripts (never hand-edited):
+$ npm run layout            -> layout pass: 51/51 (test/layout/reports/darwin-arm64.json + width PNGs)
+$ npm run probe             -> probe pass: 86/86 (test/probe/reports/darwin-arm64.json + preview PNGs)
+$ npm run bench:transcript  -> test/fixtures/transcript/retained/bench-darwin-arm64.json
+$ node --test test/workspace-layout.test.mjs test/probe-evidence.test.mjs test/transcript-bench.test.mjs test/search-bench.test.mjs
+ℹ tests 40
+ℹ pass 38
+ℹ fail 0
+ℹ todo 2   (pre-existing: no Windows / Linux launch report; evidence incomplete)

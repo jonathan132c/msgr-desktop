@@ -5,9 +5,12 @@
 // writer recordMessageHistory(). The Generate preview offer, its trusted-only activation, the card chip, Remove / chat switch,
 // failure wording in #composer-note, the chip cleared by an answered send, and a STORED card rendered from data only (text
 // nodes) with its trusted-only open through messages.openUrl. Waits use named, bounded DOM and fetch-entry signals.
+// MSGR-11.103-DESKTOP: the transcript scan across a chat / column switch with a held preview.card answer, and the card's
+// order (first in the bubble: DOM, focus, reading; no CSS order in the shipped stylesheet).
 process.env.TZ = 'UTC';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createLinkPreviews } from '../dist/main/link-preview.js';
 import { linkPreviewBoundary } from '../dist/main/link-preview-boundary.js';
 import { messageLinks } from '../dist/main/links.js';
@@ -23,7 +26,7 @@ import { loadMultiTranscriptUi, loadTranscriptUi, multiTranscriptFixture, transc
 const MARA = 'Mara Okafor', PRIYA = 'Priya Lal', URL1 = 'https://news.example/a';
 const CARD = { url: URL1, title: 'Shown title', description: 'Shown description' };
 
-async function previewUi({ empty = false, enabled = true, quotes = false, draftPut = null } = {}) {
+async function previewUi({ empty = false, enabled = true, quotes = false, draftPut = null, more = [] } = {}) {
   const f = await transcriptFixture({ long: 0 });
   const setting = { enabled }, clock = { now: 0 };
   const pages = [], pageWaiters = new Map();
@@ -56,7 +59,9 @@ async function previewUi({ empty = false, enabled = true, quotes = false, draftP
     { conversationId: 'conv-mara', id: 'plain-1', at: at + 1, outgoing: true, text: 'https://no-card.example/ and nothing stored', expiresAt: null },
     { conversationId: 'conv-mara', id: 'text-1', at: at + 2, outgoing: false, text: 'no link at all', expiresAt: null },
     // A peer card that names nothing (url only): kept by the codec, never shown.
-    ...(empty ? [{ conversationId: 'conv-mara', id: 'empty-1', at: at + 3, outgoing: false, text: 'bare https://bare.example/x', expiresAt: null, preview: { url: 'https://bare.example/x', title: null, description: null } }] : [])]);
+    ...(empty ? [{ conversationId: 'conv-mara', id: 'empty-1', at: at + 3, outgoing: false, text: 'bare https://bare.example/x', expiresAt: null, preview: { url: 'https://bare.example/x', title: null, description: null } }] : []),
+    // MSGR-11.103: extra stored rows a test names (e.g. more https rows, another chat's card), at + 10 onwards.
+    ...more.map((m, i) => ({ conversationId: 'conv-mara', at: at + 10 + i, outgoing: false, expiresAt: null, ...m }))]);
   const view = await loadTranscriptUi(f, { composer: true, preview: true, quotes });
   const chip = view.by('composer-preview'), field = view.by('composer-field');
   const type = (text) => { field.value = text; field.dispatch('input'); };
@@ -167,7 +172,9 @@ test('a STORED card renders from data only (text nodes) and opens only on a trus
     assert.ok(card, 'the card is in the bubble');
     assert.deepEqual(card.children.map((c) => [c.className, c.textContent]), [['msg-preview-title', CARD.title], ['msg-preview-text', CARD.description]]);
     assert.deepEqual([card.tabIndex, card.getAttribute('role'), 'href' in card], [0, 'link', false]);
-    assert.equal(box.children[0].textContent, `look ${URL1} here`, 'the message text is unchanged');
+    // MSGR-11.103: the card is the bubble's FIRST child, the message text right after it.
+    assert.ok(box.children[0] === card, 'the card leads the bubble');
+    assert.equal(box.children[1].textContent, `look ${URL1} here`, 'the message text is unchanged');
     const plain = t.children.find((n) => n.dataset.messageRef === messageRef('conv-mara', 'plain-1'));
     assert.equal(plain.children.some((c) => c.className === 'msg-preview'), false, 'a message without a stored card shows none');
     card.dispatch('click'); card.dispatch('keydown', { key: 'Enter' });
@@ -549,5 +556,121 @@ test('MSGR-11.131 the explicit save never persists edit-mode text as the chat dr
     assert.deepEqual(u.asks('drafts.set'), []);
     assert.deepEqual(u.asks('preview.generate'), []);
     assert.equal(u.messages.draft(u.refOf(MARA)), '');
+  } finally { await u.cleanup(); }
+});
+
+// MSGR-11.103-DESKTOP: the production transcript scan across a chat switch, and the stored card's place in its bubble.
+const URL2 = 'https://news.example/b', URL3 = 'https://other.example/c';
+const CARD2 = { url: URL2, title: 'Second title', description: 'Second description' };
+const PRIYA_CARD = { url: URL3, title: 'Priya title', description: 'Priya description' };
+const cardOfRow = (row) => (row?.className === 'msg-own' ? row : row?.children[0])?.children.find((c) => c.className === 'msg-preview') ?? null;
+const rowIn = (log, conversationId, id) => log.children.find((r) => r.dataset.messageRef === messageRef(conversationId, id));
+/** Holds the FIRST preview.card ask (the production handler answers it only once released); every later ask is answered at once. */
+function holdFirstCard(f) {
+  const real = f.handlers['preview.card'];
+  let entered, release = null;
+  const first = new Promise((resolve) => { entered = resolve; });
+  f.handlers['preview.card'] = (p) => {
+    if (release !== null) return real(p);
+    const gate = new Promise((resolve) => { release = resolve; });
+    entered(p);
+    return gate.then(() => real(p));
+  };
+  return { first: within(first, 'the first preview.card ask is held', 20000), release: () => release?.() };
+}
+const twoChats = [{ id: 'card-2', text: `second ${URL2}`, preview: { ...CARD2 } },
+  { conversationId: 'conv-priya', id: 'priya-card', text: `from priya ${URL3}`, preview: { ...PRIYA_CARD } }];
+
+test('MSGR-11.103 a chat switch while preview.card is awaited stops asking for the previous chat and applies no stale answer', async () => {
+  const u = await previewUi({ more: twoChats });
+  const hold = holdFirstCard(u.f);
+  try {
+    const t = u.view.by('transcript'), mara = u.refOf(MARA);
+    await u.view.open(MARA);
+    const first = await hold.first;
+    assert.equal(first.chatRef, mara, 'the held ask is the previous chat\'s');
+    const heldRow = t.children.find((r) => r.dataset.messageRef === first.messageRef);
+    await u.view.open(PRIYA);
+    hold.release();
+    await u.view.idle(); assert.ok(cardOfRow(rowIn(t, 'conv-priya', 'priya-card')) !== null, 'the open chat\'s card rendered');
+    await u.view.idle();
+    assert.deepEqual(u.asks('preview.card').filter((a) => a.chatRef === mara).map((a) => a.messageRef), [first.messageRef],
+      'once another chat is selected the old scan asks nothing more for the previous chat');
+    assert.ok(cardOfRow(heldRow) === null, 'the stale answer was not applied to the row it was asked for');
+    assert.deepEqual(t.children.filter((r) => cardOfRow(r) !== null).map((r) => r.dataset.messageRef), [messageRef('conv-priya', 'priya-card')],
+      'the current transcript shows only its own chat\'s card');
+    await u.view.open(MARA);
+    await u.view.idle(); assert.ok(['card-1', 'card-2'].every((id) => cardOfRow(rowIn(t, 'conv-mara', id)) !== null), 'the previous chat\'s cards once it is open again');
+  } finally { hold.release(); await u.cleanup(); }
+});
+
+test('MSGR-11.103 a row whose card ask was abandoned by a column switch is asked again when its column is handed back (multi-chat)', async () => {
+  const f = await multiTranscriptFixture({ long: 0 });
+  let hold = null;
+  try {
+    const previews = createLinkPreviews({ enabled: () => true, direct: () => true, fetchPage: async () => Buffer.from(''), parse: async () => ({ title: null, description: null }) });
+    f.handlers = { ...f.handlers, ...linkPreviewBoundary(() => previews, () => f.search, () => f.chats, () => null, () => 0) };
+    await f.search.recordMessageHistory([{ conversationId: 'conv-mara', id: 'card-1', at: T - 1000, outgoing: false, text: `look ${URL1} here`, expiresAt: null, preview: { ...CARD } },
+      ...twoChats.map((m, i) => ({ conversationId: 'conv-mara', at: T - 999 + i, outgoing: false, expiresAt: null, ...m }))]);
+    hold = holdFirstCard(f);
+    const view = await loadMultiTranscriptUi(f, { preview: true });
+    const asks = () => view.calls.filter((c) => c.channel === 'preview.card').map((c) => JSON.parse(c.payload));
+    await view.open(MARA);
+    const first = await hold.first;
+    view.toggle();
+    const n = view.signals.transcript.length;
+    view.add(PRIYA);
+    await view.until(() => view.signals.transcript.length > n, 'Priya loaded'); await view.settled('Priya load');
+    hold.release();
+    await view.idle(); assert.ok(cardOfRow(rowIn(view.t, 'conv-priya', 'priya-card')) !== null, 'the active column\'s card rendered');
+    await view.idle();
+    assert.deepEqual(asks().filter((a) => a.chatRef === first.chatRef).map((a) => a.messageRef), [first.messageRef], 'nothing more is asked for the column that left');
+    const m = view.signals.transcript.length;
+    view.column(MARA).click();
+    await view.until(() => view.signals.transcript.length > m, 'Mara handed back'); await view.settled('kept hand-back');
+    await view.idle();
+    for (const id of ['card-1', 'card-2']) assert.ok(cardOfRow(rowIn(view.t, 'conv-mara', id)) !== null, `${id}: its card shows once its column is active again`);
+  } finally { hold?.release(); await f.cleanup(); }
+});
+
+test('MSGR-11.103 a stored card comes BEFORE its message text in DOM, focus and reading order, and no CSS order rule reverses that', async () => {
+  const u = await previewUi({ quotes: true, more: [{ id: 'own-card', outgoing: true, text: `mine ${URL2} too`, preview: { ...CARD2 } }] });
+  try {
+    await u.view.open(MARA);
+    const t = u.view.by('transcript'), row = (id) => rowIn(t, 'conv-mara', id);
+    const cases = [['card-1', `look ${URL1} here`, CARD], ['own-card', `mine ${URL2} too`, CARD2]];
+    await u.view.idle(); assert.ok(cases.every(([id]) => cardOfRow(row(id)) !== null), 'both stored cards rendered');
+    const order = () => {
+      for (const [id, text, card] of cases) {
+        const r = row(id), box = r.className === 'msg-own' ? r : r.children[0], c = cardOfRow(r);
+        assert.deepEqual([box.children.indexOf(c), box.children.findIndex((k) => k.className === '' && k.textContent === text)], [0, 1], `${id}: DOM order is the card, then its text`);
+        // Focus follows DOM order (no positive tabindex promotes anything): the card is the bubble's first stop, before the text's links.
+        const stops = [], walk = (n) => { for (const k of n.children ?? []) { if (typeof k.tabIndex === 'number' && k.tabIndex >= 0) stops.push(k); walk(k); } };
+        walk(box);
+        assert.ok(stops[0] === c, `${id}: the card is the first focus stop`);
+        assert.ok(stops.some((s) => s.className === 'msg-link'), `${id}: the text's link is a later stop`);
+        assert.ok(stops.every((s) => s.tabIndex === 0), `${id}: no positive tabindex reorders focus`);
+        // Assistive reading order follows DOM order: nothing re-points it.
+        for (const k of [box, ...box.children]) for (const a of ['aria-flowto', 'aria-owns']) assert.equal(k.getAttribute?.(a) ?? null, null, `${id}: no ${a}`);
+        assert.equal(c.getAttribute('aria-label'), `Link preview: ${card.title}. ${card.description}. Open link`);
+      }
+    };
+    order();
+    // search.js keeps the text / meta in place behind a leading card: a re-derive that changed the window rewrites neither bubble.
+    await u.f.receive('a later line');
+    await u.view.poll();
+    order();
+    // The text readers skip the card: Reply quotes the message text, Up edits the own message's text.
+    row('card-1').children.find((n) => n.className === 'msg-reply').click();
+    await u.view.until(() => u.view.by('composer-quote').dataset.quotes === '1', 'the quote was picked by the row action');
+    assert.equal(u.view.by('composer-quote-text').textContent, `look ${URL1} here`, 'the quote chip quotes the text, never the card');
+    assert.equal(row('own-card').dataset.editable, 'true');
+    u.field.value = ''; u.field.dispatch('keydown', { key: 'ArrowUp' });
+    assert.equal(u.field.value, `mine ${URL2} too`, 'Up edits the own message\'s text, never the card\'s');
+    // The shipped stylesheet: no rule on .msg-preview carries an `order` (flex order would make the visual sequence differ from DOM).
+    const css = (await readFile(new URL('../dist/renderer/workspace.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel]) => sel.split(',').some((s) => /\.msg-preview(?![\w-])/.test(s)));
+    assert.ok(rules.length > 0, 'the card has its rules');
+    for (const [, sel, body] of rules) assert.doesNotMatch(body, /(^|;)\s*order\s*:/, `${sel.trim()}: no CSS order reverses the card's DOM position`);
   } finally { await u.cleanup(); }
 });

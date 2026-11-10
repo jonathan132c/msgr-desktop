@@ -35,7 +35,8 @@
     for (let n = node; n && n !== transcript; n = n.parentNode) if (n.parentNode === transcript) return n.dataset?.messageRef ? n : null;
     return null;
   };
-  const textOf = (row) => ((row.className === 'msg-own' ? row : row.children[0])?.children[0]?.textContent ?? '');
+  // The bubble's text: its first child, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP).
+  const textOf = (row) => Array.from((row.className === 'msg-own' ? row : row.children[0])?.children ?? []).find((c) => c.className !== 'msg-preview')?.textContent ?? '';
   const quotable = (row) => row !== null && row.parentNode === transcript && row.dataset.quotable !== 'false' && textOf(row).trim() !== '';
   /** The chip's author: the row's sender exactly as messages.list attributes it (search.js data-sender), so a group member is
    * named as the sent quote will name them; only a row without that name falls back (You / the direct chat's title / Someone). */
