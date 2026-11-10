@@ -270,10 +270,14 @@ test('index.html: the row, the picker and the live region are in the markup, rea
   assert.ok(block.length > 0);
   assert.doesNotMatch(block.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,8}\b|\d+px|rgb\(/i, 'no raw colour or pixel value: tokens and --ws- names only');
   assert.match(css, /--ws-reaction-columns: 6;/);
-  // The React action takes the first slot unless a Reply action sits above it (a view-once / caption-less row has none).
+  // The React action takes the first slot; beside a Reply action (a view-once / caption-less row has none) it sits level with
+  // it one control further out (MSGR-11.132-DESKTOP), never below it, and no row or bubble is given extra height for it.
   assert.match(block, /\.msg \.msg-react \{ position: absolute; top: 0; left: 100%;/);
   assert.match(block, /\.msg-own \.msg-react \{ position: absolute; top: 0; right: 100%;/);
-  assert.match(block, /\.msg \.msg-reply \+ \.msg-react, \.msg-own \.msg-reply \+ \.msg-react \{ top: calc\(var\(--size-control\) \+ var\(--ws-gap-xs\)\); \}/);
+  assert.match(block, /\.msg \.msg-reply \+ \.msg-react \{ margin-left: calc\(var\(--ws-gap\) \+ var\(--size-control\) \+ var\(--ws-gap-xs\)\); \}/);
+  assert.match(block, /\.msg-own \.msg-reply \+ \.msg-react \{ margin-right: calc\(var\(--ws-gap\) \+ var\(--size-control\) \+ var\(--ws-gap-xs\)\); \}/);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\.msg-reply \+ \.msg-react[^{]*\{[^}]*\btop:/, 'React is never pushed below Reply');
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /:has\(> \.msg-reply \+ \.msg-react\)[^{]*\{[^}]*min-height/, 'no row is stretched for the action pair');
   // This account's chip on an own (accent) bubble: an inset accent ring over the chip's own surface fill, never on-accent.
   assert.match(block, /\.msg-own \.msg-reaction\[data-own="true"\] \{ border-color: var\(--color-line\); box-shadow: inset 0 0 0 var\(--ws-line\) var\(--color-accent\); \}/);
 });

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "904f59b5c3144c516569dff4356afb0d93a375711c30d48daf0f5d8921626fa5",
-  "startedAt": "2026-11-10T09:47:17.150Z",
+  "sourceDigest": "9bdd62f5d72c6a2cf10465b0d5209dcf249b5267cafa5c5598b6d38599f7d3c1",
+  "startedAt": "2026-11-10T11:21:35.081Z",
   "result": "pass",
   "checks": [
     {
@@ -1302,54 +1302,81 @@
           },
           "row": {
             "x": 416,
-            "y": 464,
+            "y": 547,
             "w": 67,
-            "h": 90,
+            "h": 60,
             "right": 483,
-            "bottom": 554,
+            "bottom": 607,
             "shown": true
           },
           "next": {
             "x": 416,
-            "y": 566,
+            "y": 619,
             "w": 67,
-            "h": 90,
+            "h": 60,
             "right": 483,
-            "bottom": 656,
+            "bottom": 678,
+            "shown": true
+          },
+          "baseline": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "baselineBubble": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "bubble": {
+            "x": 416,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 607,
             "shown": true
           },
           "reply": {
             "x": 493,
-            "y": 464,
+            "y": 547,
             "w": 44,
             "h": 44,
             "right": 537,
-            "bottom": 508,
+            "bottom": 591,
             "shown": true
           },
           "react": {
-            "x": 493,
-            "y": 510,
+            "x": 539,
+            "y": 547,
             "w": 44,
             "h": 44,
-            "right": 537,
-            "bottom": 554,
+            "right": 583,
+            "bottom": 591,
             "shown": true
           },
           "delete": {
             "x": 493,
-            "y": 556,
+            "y": 593,
             "w": 44,
             "h": 44,
             "right": 537,
-            "bottom": 600,
+            "bottom": 637,
             "shown": true
           },
           "controlSize": 44,
           "slotGap": 2,
           "rowGap": 12,
           "padding": 0,
-          "minHeight": 90,
+          "minHeight": null,
           "idle": [
             {
               "action": "first-reply",
@@ -1414,54 +1441,81 @@
           },
           "row": {
             "x": 889,
-            "y": 464,
+            "y": 547,
             "w": 67,
-            "h": 90,
+            "h": 60,
             "right": 956,
-            "bottom": 554,
+            "bottom": 607,
             "shown": true
           },
           "next": {
             "x": 889,
-            "y": 566,
+            "y": 619,
             "w": 67,
-            "h": 90,
+            "h": 60,
             "right": 956,
-            "bottom": 656,
+            "bottom": 678,
+            "shown": true
+          },
+          "baseline": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "baselineBubble": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "bubble": {
+            "x": 889,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 607,
             "shown": true
           },
           "reply": {
             "x": 835,
-            "y": 464,
+            "y": 547,
             "w": 44,
             "h": 44,
             "right": 879,
-            "bottom": 508,
+            "bottom": 591,
             "shown": true
           },
           "react": {
-            "x": 835,
-            "y": 510,
+            "x": 789,
+            "y": 547,
             "w": 44,
             "h": 44,
-            "right": 879,
-            "bottom": 554,
+            "right": 833,
+            "bottom": 591,
             "shown": true
           },
           "delete": {
             "x": 835,
-            "y": 556,
+            "y": 593,
             "w": 44,
             "h": 44,
             "right": 879,
-            "bottom": 600,
+            "bottom": 637,
             "shown": true
           },
           "controlSize": 44,
           "slotGap": 2,
           "rowGap": 12,
           "padding": 24,
-          "minHeight": 66,
+          "minHeight": null,
           "idle": [
             {
               "action": "first-reply",
@@ -4538,54 +4592,81 @@
           },
           "row": {
             "x": 416,
-            "y": 464,
+            "y": 547,
             "w": 67,
-            "h": 90,
+            "h": 60,
             "right": 483,
-            "bottom": 554,
+            "bottom": 607,
             "shown": true
           },
           "next": {
             "x": 416,
-            "y": 566,
+            "y": 619,
             "w": 67,
-            "h": 90,
+            "h": 60,
             "right": 483,
-            "bottom": 656,
+            "bottom": 678,
+            "shown": true
+          },
+          "baseline": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "baselineBubble": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "bubble": {
+            "x": 416,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 607,
             "shown": true
           },
           "reply": {
             "x": 493,
-            "y": 464,
+            "y": 547,
             "w": 44,
             "h": 44,
             "right": 537,
-            "bottom": 508,
+            "bottom": 591,
             "shown": true
           },
           "react": {
-            "x": 493,
-            "y": 510,
+            "x": 539,
+            "y": 547,
             "w": 44,
             "h": 44,
-            "right": 537,
-            "bottom": 554,
+            "right": 583,
+            "bottom": 591,
             "shown": true
           },
           "delete": {
             "x": 493,
-            "y": 556,
+            "y": 593,
             "w": 44,
             "h": 44,
             "right": 537,
-            "bottom": 600,
+            "bottom": 637,
             "shown": true
           },
           "controlSize": 44,
           "slotGap": 2,
           "rowGap": 12,
           "padding": 0,
-          "minHeight": 90,
+          "minHeight": null,
           "idle": [
             {
               "action": "first-reply",
@@ -4650,54 +4731,81 @@
           },
           "row": {
             "x": 889,
-            "y": 464,
+            "y": 547,
             "w": 67,
-            "h": 90,
+            "h": 60,
             "right": 956,
-            "bottom": 554,
+            "bottom": 607,
             "shown": true
           },
           "next": {
             "x": 889,
-            "y": 566,
+            "y": 619,
             "w": 67,
-            "h": 90,
+            "h": 60,
             "right": 956,
-            "bottom": 656,
+            "bottom": 678,
+            "shown": true
+          },
+          "baseline": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "baselineBubble": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "bubble": {
+            "x": 889,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 607,
             "shown": true
           },
           "reply": {
             "x": 835,
-            "y": 464,
+            "y": 547,
             "w": 44,
             "h": 44,
             "right": 879,
-            "bottom": 508,
+            "bottom": 591,
             "shown": true
           },
           "react": {
-            "x": 835,
-            "y": 510,
+            "x": 789,
+            "y": 547,
             "w": 44,
             "h": 44,
-            "right": 879,
-            "bottom": 554,
+            "right": 833,
+            "bottom": 591,
             "shown": true
           },
           "delete": {
             "x": 835,
-            "y": 556,
+            "y": 593,
             "w": 44,
             "h": 44,
             "right": 879,
-            "bottom": 600,
+            "bottom": 637,
             "shown": true
           },
           "controlSize": 44,
           "slotGap": 2,
           "rowGap": 12,
           "padding": 24,
-          "minHeight": 66,
+          "minHeight": null,
           "idle": [
             {
               "action": "first-reply",

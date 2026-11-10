@@ -465,8 +465,7 @@ button:disabled { cursor: default; }
   pointer-events: none; }
 .msg .msg-delete { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); left: 100%; margin-left: var(--ws-gap); }
 .msg-own .msg-delete { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); right: 100%; margin-right: var(--ws-gap); }
-/* After a Reply AND a React action (MSGR-14.5-DESKTOP, which then takes the second slot) it moves one slot lower, never over React. */
-.msg .msg-reply + .msg-react + .msg-delete, .msg-own .msg-reply + .msg-react + .msg-delete { top: calc(2 * (var(--size-control) + var(--ws-gap-xs))); }
+/* After a Reply AND a React action it keeps this second slot too: React sits level with Reply (MSGR-11.132-DESKTOP), never over Delete. */
 /* A row with neither a Reply nor a React action (a group view-once row, a caption-less group attachment) has Delete as its only
    action: it takes the first slot, level with the bubble's top, never one control below an empty one. */
 .msg:not(:has(> .msg-reply, > .msg-react)) > .msg-delete, .msg-own:not(:has(> .msg-reply, > .msg-react)) > .msg-delete { top: 0; }
@@ -618,8 +617,8 @@ button:disabled { cursor: default; }
 .folder-undo-live, .reaction-live, .timer-live, .block-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
-   The hover React action is the Reply action's quiet 44 px icon button, one control below it (in the first slot on a row
-   with no Reply); the six-emoji row is the folder
+   The hover React action is the Reply action's quiet 44 px icon button, level with it one control further out (in the first
+   slot on a row with no Reply); the six-emoji row is the folder
    menu's surface panel laid out as a row of 44 px emoji buttons (the reference chip radius) with More reactions last; the
    full picker is the New message picker's panel holding six columns of the same buttons; a bubble's reactions are pills
    (the chip vocabulary at the meta size) under its text, this account's one outlined in the accent (iOS's pill). */
@@ -628,12 +627,19 @@ button:disabled { cursor: default; }
   pointer-events: none; }
 .msg .msg-react { position: absolute; top: 0; left: 100%; margin-left: var(--ws-gap); }
 .msg-own .msg-react { position: absolute; top: 0; right: 100%; margin-right: var(--ws-gap); }
-/* Only below a Reply action does it take the second slot; a row with no Reply (view-once, caption-less) keeps it first. */
-.msg .msg-reply + .msg-react, .msg-own .msg-reply + .msg-react { top: calc(var(--size-control) + var(--ws-gap-xs)); }
-/* MSGR-11.132-DESKTOP: reserve both controls' footprint on short rows. Own bubbles use content-box sizing, so subtract
-   their vertical padding; the outer height still holds both slots. Rows without this action pair keep their geometry. */
-.msg:has(> .msg-reply + .msg-react) { min-height: calc(2 * var(--size-control) + var(--ws-gap-xs)); }
-.msg-own:has(> .msg-reply + .msg-react) { min-height: calc(2 * var(--size-control) + var(--ws-gap-xs) - 2 * var(--space-3)); }
+/* MSGR-11.132-DESKTOP: beside a Reply action it takes the first slot's second column (one --ws-gap-xs past Reply, away from
+   the bubble), so on the shortest row both controls stay level with the bubble and within its height, and neither the row
+   nor its painted bubble grows; a row with no Reply (view-once, caption-less) keeps it in the first column. Such a row's
+   width cap keeps room for both columns, and its hover bridge spans them; in a preview column (both actions hidden) the
+   single-action cap is kept. */
+.msg .msg-reply + .msg-react { margin-left: calc(var(--ws-gap) + var(--size-control) + var(--ws-gap-xs)); }
+.msg-own .msg-reply + .msg-react { margin-right: calc(var(--ws-gap) + var(--size-control) + var(--ws-gap-xs)); }
+.msg:has(> .msg-reply + .msg-react) { max-width: min(var(--ws-bubble-max), calc(100% - 2 * var(--size-control) - var(--ws-gap) - var(--ws-gap-xs))); }
+.msg-own:has(> .msg-reply + .msg-react) { max-width: min(var(--ws-own-max), calc(100% - 2 * var(--size-control) - var(--ws-gap) - var(--ws-gap-xs))); }
+.column-preview .msg:has(> .msg-reply + .msg-react) { max-width: min(var(--ws-bubble-max), calc(100% - var(--size-control) - var(--ws-gap))); }
+.column-preview .msg-own:has(> .msg-reply + .msg-react) { max-width: min(var(--ws-own-max), calc(100% - var(--size-control) - var(--ws-gap))); }
+.msg:has(> .msg-reply + .msg-react):hover::before, .msg-own:has(> .msg-reply + .msg-react):hover::before {
+  width: calc(var(--ws-gap) + 2 * var(--size-control) + var(--ws-gap-xs)); }
 .msg:hover .msg-react, .msg-own:hover .msg-react, .msg-react:focus-visible, .msg-react[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
 .msg-react:hover { background: var(--color-surface); color: var(--color-text); }
 .msg-react:focus-visible, .reaction-option:focus-visible, .reaction-more:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }

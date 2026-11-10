@@ -383,8 +383,10 @@ async function probeReactionActions({ win, run, until }) {
     for (const kind of ['msg', 'msg-own']) {
       await run(`(() => { const p = window.__reactionProbe, t = document.getElementById('transcript');
         t.replaceChildren(p.row('${kind}', 'first'), p.row('${kind}', 'next')); t.scrollTop = t.scrollHeight; return true; })()`, `${kind}: adjacent short rows`);
-      const m = await run(`(() => { const L = window.__layout, t = document.getElementById('transcript'), [row, next] = t.children, cs = getComputedStyle(row);
-        return { kind: '${kind}', transcript: L.box(t), row: L.box(row), next: L.box(next), reply: L.box(row.querySelector('.msg-reply')),
+      const m = await run(`(() => { const L = window.__layout, p = window.__reactionProbe, t = document.getElementById('transcript'), [row, next] = t.children, cs = getComputedStyle(row);
+        const plain = p.row('${kind}', 'baseline', false, false); t.append(plain); const baseline = L.box(plain), baselineBubble = L.box('${kind}' === 'msg' ? plain.children[0] : plain); plain.remove();
+        return { kind: '${kind}', transcript: L.box(t), row: L.box(row), next: L.box(next), baseline, baselineBubble,
+          bubble: L.box('${kind}' === 'msg' ? row.querySelector('.msg-bubble') : row), reply: L.box(row.querySelector('.msg-reply')),
           react: L.box(row.querySelector('.msg-react')), delete: L.box(row.querySelector('.msg-delete')),
           controlSize: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--size-control')),
           slotGap: parseFloat(cs.getPropertyValue('--ws-gap-xs')), rowGap: parseFloat(getComputedStyle(t).rowGap),
@@ -431,8 +433,9 @@ async function probeReactionActions({ win, run, until }) {
   check('MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing', scenes.length === 2 && scenes.every((m) =>
     m.reply.h === m.controlSize && m.react.h === m.controlSize && contains(m.reply, { ...m.transcript, y: m.row.y, bottom: m.row.bottom })
     && contains(m.react, { ...m.transcript, y: m.row.y, bottom: m.row.bottom }) && contains(m.row, m.transcript) && contains(m.next, m.transcript)
-    && near(m.row.h, 2 * m.controlSize + m.slotGap, 1) && near(m.next.y - m.row.bottom, m.rowGap, 1)
-    && near(m.react.y - m.reply.bottom, m.slotGap, 1) && near(m.delete.y - m.row.y, 2 * (m.controlSize + m.slotGap), 1)), scenes);
+    && m.row.h === m.baseline.h && m.bubble.h === m.baselineBubble.h && near(m.next.y - m.row.bottom, m.rowGap, 1)
+    && m.react.y === m.row.y && m.reply.y === m.row.y && near(m.kind === 'msg' ? m.react.x - m.reply.right : m.reply.x - m.react.right, m.slotGap, 1)
+    && near(m.delete.y - m.row.y, m.controlSize + m.slotGap, 1)), scenes);
   check('MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row', scenes.length === 2 && scenes.every((m) =>
     m.bridge.hovered && m.bridge.pointerEvents === 'auto' && m.hit.react && !m.hit.nextHovered && m.hit.nextReplyPointerEvents === 'none'
     && m.hit.deliveredMove === 'first-react' && m.hit.deliveredDown === 'first-react' && m.hit.deliveredClick === 'first-react'), scenes.map((m) => ({ kind: m.kind, bridge: m.bridge, hit: m.hit })));

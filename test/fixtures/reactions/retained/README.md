@@ -13,9 +13,12 @@ The three reaction review repairs use the existing reducer and renderer paths:
 - Invalid non-removal emoji returns no reducer change before account-state LWW selection, including when the text has not
   arrived. Removal still ignores its wire emoji and retains a dated tombstone. The phone-sync regressions compare history
   and account-state bytes and cover a valid older reaction after a newer invalid one, replay and stale additions after removal.
-- Only rows with adjacent Reply and React actions reserve two control heights plus the existing slot gap. Own bubbles
-  subtract their vertical content-box padding from that minimum. Short affected rows gain height; control sizes, the
-  transcript gap, Delete placement, hidden pointer suppression, hover bridging and preview behavior keep their existing rules.
+- On rows with adjacent Reply and React actions, React sits level with Reply in the first slot, one slot gap further from
+  the bubble, so both controls stay within the shortest row without any row or painted bubble growing (review round 1: a
+  min-height had stretched short bubbles from 60 to 90 px, and preview-column rows with both actions hidden). Delete takes
+  the second slot below Reply, as on rows with only one of them. Such a row's width cap keeps room for both columns and its
+  hover bridge spans them; preview columns keep the single-action cap. Control sizes, the transcript gap, hidden pointer
+  suppression and the other rows' geometry keep their existing rules.
 - A bubbling Escape closes an open reaction bar even when focus remains in the Edit or Reply menu and that menu already
   prevented the default. Four named renderer regressions use exactly one Escape from the focused menu item. The Reply menu
   has no hold opener; its hold regression keeps the menu open from a preceding right-click while the reaction hold fires.

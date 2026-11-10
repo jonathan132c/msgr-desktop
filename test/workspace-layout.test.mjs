@@ -117,24 +117,25 @@ for (const { name, report } of reports) {
     assert.deepEqual(m.ticks.map((t) => t.box.h), [4, 4, 4]);
     assert.equal(m.field.box.h, 56); assert.equal(m.next.box.h, 52); assert.equal(m.next.disabled, true); assert.equal(m.skips, 0);
   });
-  test(`MSGR-11.132-DESKTOP ${name}: short Reply/React rows contain both full-size controls, preserving Delete placement and row spacing`, () => {
+  test(`MSGR-11.132-DESKTOP ${name}: short Reply/React rows contain both full-size controls level with the bubble, with no added row or bubble height`, () => {
     const { scenes, controls } = report.measurements.reactionActions;
     assert.deepEqual(scenes.map((m) => m.kind), ['msg', 'msg-own']);
     const inside = (r, outer) => r.x >= outer.x - 1 && r.right <= outer.right + 1 && r.y >= outer.y - 1 && r.bottom <= outer.bottom + 1;
     for (const m of scenes) {
       assert.equal(m.controlSize, 44, 'the existing shared control token');
       assert.equal(m.slotGap, 2); assert.equal(m.rowGap, 12);
-      assert.ok(near(m.row.h, 2 * m.controlSize + m.slotGap, 1), `${m.kind}: the short row reserves both slots`);
-      assert.ok(near(m.minHeight + m.padding, 2 * m.controlSize + m.slotGap, 1), `${m.kind}: own content-box padding is accounted for`);
+      assert.equal(m.row.h, m.baseline.h, `${m.kind}: the row keeps the height of the same row without actions`);
+      assert.equal(m.bubble.h, m.baselineBubble.h, `${m.kind}: the painted bubble is not stretched`);
+      assert.ok(m.row.h >= m.controlSize, `${m.kind}: the shortest row still holds a full control`);
       assert.ok(inside(m.row, m.transcript) && inside(m.next, m.transcript), 'the adjacent rows fit inside the transcript');
       for (const a of [m.reply, m.react]) {
         assert.ok(a.shown); assert.equal(a.h, m.controlSize); assert.equal(a.w, m.controlSize);
         assert.ok(a.y >= m.row.y && a.bottom <= m.row.bottom + 1, `${m.kind}: action stays within its row vertically`);
         assert.ok(inside(a, m.transcript), `${m.kind}: action stays inside the transcript`);
       }
-      assert.equal(m.reply.y, m.row.y);
-      assert.ok(near(m.react.y - m.reply.bottom, m.slotGap, 1));
-      assert.ok(near(m.delete.y - m.row.y, 2 * (m.controlSize + m.slotGap), 1), 'Delete keeps its existing third slot');
+      assert.equal(m.reply.y, m.row.y); assert.equal(m.react.y, m.row.y, `${m.kind}: React sits level with Reply`);
+      assert.ok(near(m.kind === 'msg' ? m.react.x - m.reply.right : m.reply.x - m.react.right, m.slotGap, 1), `${m.kind}: React one slot gap further out`);
+      assert.ok(near(m.delete.y - m.row.y, m.controlSize + m.slotGap, 1), 'Delete takes the second slot, below Reply');
       assert.ok(near(m.next.y - m.row.bottom, m.rowGap, 1), 'the existing inter-row gap is preserved');
     }
     assert.deepEqual(controls.map((m) => [m.kind, m.mode]), [['msg', 'no-reply'], ['msg', 'no-react'], ['msg-own', 'no-reply'], ['msg-own', 'no-react']]);
