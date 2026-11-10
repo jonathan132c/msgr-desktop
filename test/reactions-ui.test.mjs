@@ -147,7 +147,39 @@ test('AC2 the full picker: More reactions opens a modal grid of 24; arrows move 
   } finally { await finish(f); }
 });
 
-test('AC2 right-click and press-and-hold: beside quote.js\'s Reply menu (or compose.js\'s Edit menu) the row opens WITHOUT taking their focus; trusted only', async () => {
+for (const menu of ['message-menu', 'quote-menu']) for (const opener of ['right-click', 'hold']) {
+  test(`MSGR-11.132-DESKTOP ${menu}/${opener}: one Escape from the focused menu item closes the reaction bar and restores React focus`, async () => {
+    const f = await seeded();
+    try {
+      const c = await reacting(f);
+      await c.open(ALICE);
+      const mine = menu === 'message-menu', bubble = c.row(mine ? 'i answer' : 'alice asks'), action = reactOf(bubble);
+      const text = mine ? bubble.children[0] : bubble.children[0].children[0], item = c.view.by(mine ? 'message-menu-edit' : 'quote-menu-reply');
+      if (mine) await c.rederive(() => bubble.dataset.editable === 'true', 'own bubble editable');
+      // quote.js has no hold opener: keep its real right-click menu open while the reaction hold fires beside it.
+      if (opener === 'right-click' || !mine) text.dispatch('contextmenu', { clientX: 10, clientY: 10, isTrusted: true });
+      if (opener === 'hold') {
+        const previous = new Set(c.view.timers.map((t) => t.id));
+        text.dispatch('pointerdown', { button: 0, clientX: 10, clientY: 10, isTrusted: true });
+        const holds = c.view.timers.filter((t) => !previous.has(t.id) && t.ms === 500);
+        assert.equal(holds.length, mine ? 2 : 1, 'the actual production hold callbacks are armed');
+        for (const timer of holds) { c.view.timers.splice(c.view.timers.indexOf(timer), 1); timer.fn(); }
+        await c.view.until(() => c.bar.dataset.state === 'open-hold', 'reaction hold callback opened the bar', STALL_MS);
+        text.dispatch('pointerup', { button: 0, isTrusted: true });
+      }
+      // Node identity is compared as a boolean: a failing deepEqual over the fixture's cyclic DOM nodes never finishes its diff.
+      assert.deepEqual([c.bar.hidden, c.bar.dataset.state, c.view.by(menu).hidden, c.view.focused() === item, action.getAttribute('aria-expanded')],
+        [false, opener === 'hold' ? 'open-hold' : 'open-context', false, true, 'true'], 'the other menu retains actual focus');
+      const escape = c.key(c.view.focused(), 'Escape');
+      assert.deepEqual([escape.defaultPrevented, c.bar.hidden, c.bar.dataset.state, action.getAttribute('aria-expanded'), c.view.focused() === action],
+        [true, true, 'closed', 'false', true], 'one Escape dismisses the bar even after the other menu handled it');
+      assert.equal(c.view.by(menu).hidden, true, 'the same Escape also dismisses the other menu');
+      assert.deepEqual(c.calls(), [], 'opening and dismissing sends no reaction');
+    } finally { await finish(f); }
+  });
+}
+
+test('MSGR-11.132-DESKTOP untrusted pointer openers and cancelled holds never open the reaction bar', async () => {
   const f = await seeded();
   try {
     const c = await reacting(f);
@@ -155,19 +187,23 @@ test('AC2 right-click and press-and-hold: beside quote.js\'s Reply menu (or comp
     const theirs = c.row('alice asks'), mine = c.row('i answer');
     theirs.children[0].children[0].dispatch('contextmenu', { clientX: 10, clientY: 10 });
     assert.equal(c.bar.hidden, true, 'an untrusted right-click opens no row');
-    theirs.children[0].children[0].dispatch('contextmenu', { clientX: 10, clientY: 10, isTrusted: true });
-    assert.deepEqual([c.bar.dataset.state, c.view.by('quote-menu').hidden, c.view.focused()], ['open-context', false, c.view.by('quote-menu-reply')], 'the Reply menu keeps the focus');
-    c.view.root.dispatch('keydown', { key: 'Escape' }); c.key(c.bar, 'Escape');
+    // quote.js accepts that contextmenu independently; dismiss its menu from its focused item.
+    c.key(c.view.focused(), 'Escape');
+    theirs.children[0].children[0].dispatch('pointerdown', { button: 0 });
+    assert.equal(c.view.timers.some((t) => t.ms === 500), false, 'an untrusted hold arms no reaction timer');
     await c.rederive(() => mine.dataset.editable === 'true', 'own bubble editable');
-    mine.children[0].dispatch('contextmenu', { isTrusted: true });
-    assert.deepEqual([c.bar.dataset.state, c.view.by('message-menu').hidden, c.view.focused()], ['open-context', false, c.view.by('message-menu-edit')], 'the Edit menu keeps the focus');
-    c.view.by('message-menu').dispatch('keydown', { key: 'Escape' }); c.key(c.bar, 'Escape');
-    // Press-and-hold on the incoming text: the hold timer (the fixture's controlled timers) opens the row.
-    theirs.children[0].children[0].dispatch('pointerdown', { button: 0, isTrusted: true });
-    await c.view.until(() => c.view.timers.length > 0, 'a hold timer armed');
-    c.view.tick();
-    assert.equal(c.bar.dataset.state, 'open-hold');
-    assert.deepEqual(c.calls(), [], 'opening never sends');
+    for (const bubble of [theirs, mine]) for (const type of ['pointerup', 'pointerleave', 'pointercancel']) {
+      const text = bubble === mine ? bubble.children[0] : bubble.children[0].children[0], previous = new Set(c.view.timers.map((t) => t.id));
+      text.dispatch('pointerdown', { button: 0, isTrusted: true });
+      const holds = c.view.timers.filter((t) => !previous.has(t.id) && t.ms === 500);
+      assert.equal(holds.length, bubble === mine ? 2 : 1, `${type}: production hold timers armed`);
+      text.dispatch(type, { button: 0, isTrusted: true });
+      assert.ok(holds.every((t) => !c.view.timers.includes(t)), `${type}: cancelled before expiry`);
+      c.view.tick(); await c.view.idle();
+      assert.equal(c.bar.hidden, true, `${type}: no bar after running the remaining timers`);
+      assert.equal(c.view.by('message-menu').hidden, true, `${type}: no Edit menu`);
+    }
+    assert.deepEqual(c.calls(), [], 'cancelled or untrusted holds send nothing');
   } finally { await finish(f); }
 });
 
@@ -184,13 +220,15 @@ test('AC2 the six-emoji row is placed at its target on EVERY open path: the Reac
     c.key(c.view.focused(), 'Escape');
     mine.children[0].dispatch('contextmenu', { clientX: 300, clientY: 400, isTrusted: true });
     assert.deepEqual([c.bar.dataset.state, ...placed()], ['open-context', '300px', '400px'], 'a right-click opens it at the pointer');
-    c.view.root.dispatch('keydown', { key: 'Escape' }); c.view.by('message-menu').dispatch('keydown', { key: 'Escape' }); c.key(c.bar, 'Escape');
+    c.key(c.view.focused(), 'Escape');
     c.key(reactOf(theirs), 'Enter');
     assert.deepEqual([c.bar.dataset.state, ...placed()], ['open-key', ...at(theirs)], 'a key opens it at ITS action, not where the last right-click was');
     c.key(c.view.focused(), 'Escape');
     theirs.children[0].children[0].dispatch('pointerdown', { button: 0, clientX: 7, clientY: 33, isTrusted: true });
-    await c.view.until(() => c.view.timers.length > 0, 'a hold timer armed');
-    c.view.tick();
+    const holds = c.view.timers.filter((t) => t.ms === 500);
+    assert.equal(holds.length, 1, 'the reaction hold timer armed');
+    for (const timer of holds) { c.view.timers.splice(c.view.timers.indexOf(timer), 1); timer.fn(); }
+    await c.view.until(() => c.bar.dataset.state === 'open-hold', 'reaction hold timer opened the bar', STALL_MS);
     assert.deepEqual([c.bar.dataset.state, ...placed()], ['open-hold', '7px', '33px'], 'a hold opens it at the pressed point');
   } finally { await finish(f); }
 });

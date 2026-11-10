@@ -154,6 +154,11 @@
     if (event.key === 'Tab') { closeBar(false); return; }
     roam(event, barItems(), 0);
   });
+  // MSGR-11.132-DESKTOP: context/hold can leave focus in the co-open Edit or Reply menu. Its Escape handler may have
+  // already prevented the default; the same bubbling key still dismisses this bar and restores the React action.
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !bar.hidden) { event.preventDefault(); closeBar(true); }
+  });
   picker.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { event.preventDefault(); closePicker(true); return; }
     // Tab stays inside the dialog: the active emoji and Close.

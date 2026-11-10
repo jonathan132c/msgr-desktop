@@ -12,7 +12,7 @@ import { accountReducers } from '../dist/main/account-sync-reducers.js';
 import { nextReactions } from '../dist/main/reactions.js';
 import { decodePeerDocument, encodeReaction, maxEmojiBytes, reactionOptional, reactionWire } from '../dist/main/messages-codec.js';
 import { pad } from '../dist/main/sync-codec.js';
-import { vectorByName, vectors } from './fixtures/account-sync/phone.mjs';
+import { canonical, events, vectorByName, vectors } from './fixtures/account-sync/phone.mjs';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
 
 const padded = (text) => pad(Buffer.from(text, 'utf8'));
@@ -59,6 +59,37 @@ test('the retained MSGR-7.5-IOS producer bytes: the sentSync reaction decodes th
   }
   // The slot's per-reactor rule decides the same winner (reactions.ts supersedes = the account state's).
   assert.equal(nextReactions(nextReactions(undefined, own, '🎉', 1800000001000), own, '👍', 1800000001000)[own][1], vectors.conflict.winner === 'b' ? '👍' : '🎉');
+});
+
+test('MSGR-11.132-DESKTOP invalid emoji is a decoded sentSync semantic no-op before LWW selection', () => {
+  const own = '99999999-9999-4999-8999-999999999999', key = `reaction:${author}:4`;
+  for (const emoji of ['not-emoji', '👍👍', '']) {
+    const event = decodeAccountDocument(padded(canonical(events.reaction(author, 100, author, 4, emoji))));
+    assert.ok(event, 'the closed wire shape is valid: this is not a malformed document');
+    for (const versions of [{}, { [key]: [5, '👍'] }, { [key]: [6, ''] }]) {
+      const state = Object.freeze({ format: 'msgr-account-state/1', versions: Object.freeze(versions) }), before = JSON.stringify(state);
+      assert.equal(accountReducers.reaction(state, event, own), null, `invalid ${JSON.stringify(emoji)} has no change or history effect`);
+      assert.equal(JSON.stringify(state), before, 'the existing version is untouched');
+    }
+  }
+});
+
+test('MSGR-11.132-DESKTOP valid UTF-8 ties and removals retain the published account LWW rule', async () => {
+  const own = '99999999-9999-4999-8999-999999999999', key = `reaction:${author}:4`, state = (versions) => ({ format: 'msgr-account-state/1', versions });
+  const event = (emoji, remove = false, at = 10) => decodeAccountDocument(padded(canonical(events.reaction(author, at, author, 4, emoji, remove))));
+  const [low, high] = ['👍', '🎉'].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  for (const [first, second] of [[low, high], [high, low]]) {
+    const one = accountReducers.reaction(state({}), event(first), own);
+    const two = accountReducers.reaction(state(one.set), event(second), own);
+    assert.deepEqual((two ?? one).set[key], [10, high], 'same winner in both arrival orders');
+  }
+  const removal = accountReducers.reaction(state({ [key]: [9, high] }), event('not-emoji', true), own);
+  assert.deepEqual(removal.set[key], [10, ''], 'remove ignores its emoji and records a dated tombstone');
+  const writes = [];
+  await removal.effect({ store: { get: () => undefined }, ownAci: own, activity: null,
+    drafts: { conversationFor: () => 'direct-chat' }, history: { reactToMessage: async (...args) => { writes.push(args); } } });
+  assert.deepEqual(writes, [['direct-chat', `${author}:4`, own, null, 10]], 'removal still clears history');
+  assert.equal(accountReducers.reaction(state(removal.set), event(high, false, 9), own), null, 'a stale add cannot revive it');
 });
 
 test('record: owns exactly messages.react, exposes no wire, depends on the published account state for the reaction fields the codec writes, names its gaps', async () => {

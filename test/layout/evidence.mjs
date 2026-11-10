@@ -12,8 +12,9 @@ import { readFile } from 'node:fs/promises';
 // position measured before/after composer growth, a resize, an image load and multi-chat relayout (test/layout/anchor.mjs);
 // MSGR-13.4-DESKTOP with the chat-folder tab strip (the design's All | Work | Family | Unread pills) and folders.js;
 // MSGR-13.6-DESKTOP with the message-request summary row as a button, the (closed) requests panel markup and requests.js;
-// MSGR-14.1-DESKTOP with the real multi-line composer field (compose.js) measured at one line and grown.
-export const ticket = 'MSGR-14.1-DESKTOP';
+// MSGR-14.1-DESKTOP with the real multi-line composer field (compose.js) measured at one line and grown;
+// MSGR-11.132-DESKTOP with short Reply/React rows, hover-bridge pointer delivery and unaffected single-slot controls.
+export const ticket = 'MSGR-11.132-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -39,7 +40,7 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-14.12-DESKTOP: the inline GIF player script the entrypoint loads.
   'src/renderer/gif.js',
   // MSGR-14.16-DESKTOP: the link preview script and its (hidden until a draft holds an https link) composer chip.
-  'src/renderer/preview.js',
+  'src/renderer/preview.js', 'src/renderer/reactions.js',
   // MSGR-14.8-DESKTOP: the pin script the entrypoint loads (it fills and unhides the pinned banner row the probe measures).
   'src/renderer/pins.js',
   // MSGR-14.9-DESKTOP: the timer script, its (hidden until a direct chat opens) header button and menu, and Settings section.
@@ -118,6 +119,10 @@ export const requiredChecks = Object.freeze([
   'rail and details controls resolve to the shared tokens',
   'Stories is not rendered while disabled and renders with its label when enabled',
   'the theme toggle switches the shared tokens to light and back',
+  'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',
+  'MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row',
+  'MSGR-11.132: idle hidden row actions do not intercept pointer targets',
+  'MSGR-11.132: rows without Reply or React keep their height and first or second action slot',
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',

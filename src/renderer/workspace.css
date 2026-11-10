@@ -630,6 +630,10 @@ button:disabled { cursor: default; }
 .msg-own .msg-react { position: absolute; top: 0; right: 100%; margin-right: var(--ws-gap); }
 /* Only below a Reply action does it take the second slot; a row with no Reply (view-once, caption-less) keeps it first. */
 .msg .msg-reply + .msg-react, .msg-own .msg-reply + .msg-react { top: calc(var(--size-control) + var(--ws-gap-xs)); }
+/* MSGR-11.132-DESKTOP: reserve both controls' footprint on short rows. Own bubbles use content-box sizing, so subtract
+   their vertical padding; the outer height still holds both slots. Rows without this action pair keep their geometry. */
+.msg:has(> .msg-reply + .msg-react) { min-height: calc(2 * var(--size-control) + var(--ws-gap-xs)); }
+.msg-own:has(> .msg-reply + .msg-react) { min-height: calc(2 * var(--size-control) + var(--ws-gap-xs) - 2 * var(--space-3)); }
 .msg:hover .msg-react, .msg-own:hover .msg-react, .msg-react:focus-visible, .msg-react[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
 .msg-react:hover { background: var(--color-surface); color: var(--color-text); }
 .msg-react:focus-visible, .reaction-option:focus-visible, .reaction-more:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }

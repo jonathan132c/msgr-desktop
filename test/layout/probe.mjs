@@ -233,6 +233,7 @@ async function probe(win) {
   const back = { label: await themeLabel(), bg: await bg() };
   check('the theme toggle switches the shared tokens to light and back', start.bg === expected[startMode] && flipped.bg === expected[other] && back.bg === start.bg
     && flipped.label === (other === 'light' ? 'Switch to dark mode' : 'Switch to light mode') && back.label === start.label, { startMode, start, flipped, back });
+  await probeReactionActions({ win, run, until });
   await shot(1280);
 
   // 800: the details slide-over. Crossing below 900 px re-applies the default (closed), so it never starts out covering.
@@ -339,6 +340,107 @@ async function probe(win) {
   await shot(1599);
 
   await probeAnchors({ run, until, resize, click, check, report, widths });
+}
+
+/** MSGR-11.132-DESKTOP: short rows shaped exactly as search.js renders them (messages.list text / caption-less file,
+ * Reply then React then Delete). No bridge is installed. Electron input traverses the existing hover bridge and delivers
+ * pointer events; this is controlled geometry / hit-target evidence, not an attended OS right-click or physical hold. */
+async function probeReactionActions({ win, run, until }) {
+  await run(`(() => {
+    const t = document.getElementById('transcript'), saved = [...t.childNodes], scrollTop = t.scrollTop;
+    const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+    const row = (kind, id, reply = true, react = true, file = false) => {
+      const n = el('div', kind), b = kind === 'msg-own' ? n : el('div', 'msg-bubble'); n.dataset.layoutRow = id;
+      b.append(el('span', '', file ? '' : 'Okay'), el('span', 'msg-meta', '13:40'));
+      if (file) { const f = el('span', 'msg-file'); f.append(el('span', 'msg-file-name', 'File.pdf'), el('span', 'msg-file-size', '1 KB')); b.append(f); }
+      if (b !== n) n.append(b);
+      for (const action of [...(reply ? ['reply'] : []), ...(react ? ['react'] : []), 'delete']) {
+        const a = el('button', 'msg-' + action, action); a.type = 'button'; a.dataset.action = action; a.dataset.layoutAction = id + '-' + action;
+        a.setAttribute('aria-label', action === 'delete' ? 'Delete for me' : action === 'reply' ? 'Reply' : 'React');
+        if (action === 'react') { a.setAttribute('aria-controls', 'reaction-bar'); a.setAttribute('aria-expanded', 'false'); }
+        n.append(a);
+      }
+      return n;
+    };
+    const p = { saved, scrollTop, row, moves: 0, downs: [], clicks: [] };
+    p.move = (e) => { p.moves++; p.last = { x: e.clientX, y: e.clientY, target: e.target.closest('[data-layout-action]')?.dataset.layoutAction ?? null }; };
+    p.down = (e) => p.downs.push(e.target.closest('[data-layout-action]')?.dataset.layoutAction ?? null);
+    p.click = (e) => p.clicks.push(e.target.closest('[data-layout-action]')?.dataset.layoutAction ?? null);
+    document.addEventListener('pointermove', p.move); document.addEventListener('pointerdown', p.down); document.addEventListener('click', p.click);
+    window.__reactionProbe = p; return true;
+  })()`, 'install short reaction row fixture');
+  const measurements = { scenes: [], controls: [] };
+  const move = async (x, y, name) => {
+    x = Math.round(x); y = Math.round(y);
+    const before = await run('window.__reactionProbe.moves', `${name}: pointer signal before`);
+    win.webContents.sendInputEvent({ type: 'mouseMove', x, y });
+    await until(`window.__reactionProbe.moves > ${before} && window.__reactionProbe.last.x === ${x} && window.__reactionProbe.last.y === ${y}`, name);
+  };
+  const contains = (b, outer) => b.x >= outer.x - 1 && b.right <= outer.right + 1 && b.y >= outer.y - 1 && b.bottom <= outer.bottom + 1;
+  win.focus();
+  try {
+    await until('document.hasFocus()', 'reaction pointer probe window focused');
+    for (const kind of ['msg', 'msg-own']) {
+      await run(`(() => { const p = window.__reactionProbe, t = document.getElementById('transcript');
+        t.replaceChildren(p.row('${kind}', 'first'), p.row('${kind}', 'next')); t.scrollTop = t.scrollHeight; return true; })()`, `${kind}: adjacent short rows`);
+      const m = await run(`(() => { const L = window.__layout, t = document.getElementById('transcript'), [row, next] = t.children, cs = getComputedStyle(row);
+        return { kind: '${kind}', transcript: L.box(t), row: L.box(row), next: L.box(next), reply: L.box(row.querySelector('.msg-reply')),
+          react: L.box(row.querySelector('.msg-react')), delete: L.box(row.querySelector('.msg-delete')),
+          controlSize: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--size-control')),
+          slotGap: parseFloat(cs.getPropertyValue('--ws-gap-xs')), rowGap: parseFloat(getComputedStyle(t).rowGap),
+          padding: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), minHeight: parseFloat(cs.minHeight) }; })()`, `${kind}: short row rectangles`);
+      await move(m.transcript.x + 2, m.transcript.y + 2, `${kind}: pointer outside rows`);
+      m.idle = await run(`(() => { const L = window.__layout, t = document.getElementById('transcript');
+        return [...t.querySelectorAll('button')].map((a) => { const r = L.box(a), cs = getComputedStyle(a); return { action: a.dataset.layoutAction,
+          opacity: cs.opacity, pointerEvents: cs.pointerEvents, hit: document.elementFromPoint(r.x + r.w / 2, r.y + r.h / 2) === a }; }); })()`, `${kind}: hidden actions do not intercept`);
+      const y = m.react.y + m.react.h / 2, rowY = m.row.y + m.row.h / 2, edge = kind === 'msg' ? m.row.right : m.row.x, direction = kind === 'msg' ? 1 : -1;
+      await move(edge - direction, rowY, `${kind}: pointer enters the short row`);
+      await until("document.querySelector('[data-layout-row=first]').matches(':hover')", `${kind}: row hover revealed actions`);
+      const bridgeX = (edge + (kind === 'msg' ? m.react.x : m.react.right)) / 2;
+      await move(bridgeX, rowY, `${kind}: cross hover bridge`);
+      await move(bridgeX, y, `${kind}: follow hover bridge to React height`);
+      m.bridge = await run(`(() => { const row = document.querySelector('[data-layout-row=first]'); return { hovered: row.matches(':hover'),
+        pointerEvents: getComputedStyle(row.querySelector('.msg-react')).pointerEvents }; })()`, `${kind}: hover bridge state`);
+      await move(m.react.x + m.react.w / 2, y, `${kind}: pointer reaches React`);
+      m.hit = await run(`(() => { const row = document.querySelector('[data-layout-row=first]'), next = document.querySelector('[data-layout-row=next]'), a = row.querySelector('.msg-react'), r = a.getBoundingClientRect();
+        return { react: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === a, nextHovered: next.matches(':hover'),
+          nextReplyPointerEvents: getComputedStyle(next.querySelector('.msg-reply')).pointerEvents, deliveredMove: window.__reactionProbe.last.target }; })()`, `${kind}: React hit target`);
+      const counts = await run('[window.__reactionProbe.downs.length, window.__reactionProbe.clicks.length]', `${kind}: pointer activation signals before`);
+      const point = { x: Math.round(m.react.x + m.react.w / 2), y: Math.round(y), button: 'left', clickCount: 1 };
+      win.webContents.sendInputEvent({ type: 'mouseDown', ...point });
+      win.webContents.sendInputEvent({ type: 'mouseUp', ...point });
+      await until(`window.__reactionProbe.downs.length > ${counts[0]} && window.__reactionProbe.clicks.length > ${counts[1]}`, `${kind}: injected pointerdown and click delivered`);
+      [m.hit.deliveredDown, m.hit.deliveredClick] = await run(`[window.__reactionProbe.downs[${counts[0]}], window.__reactionProbe.clicks[${counts[1]}]]`, `${kind}: delivered pointerdown and click targets`);
+      measurements.scenes.push(m);
+    }
+    measurements.controls = await run(`(() => { const L = window.__layout, p = window.__reactionProbe, t = document.getElementById('transcript'), out = [];
+      for (const kind of ['msg', 'msg-own']) for (const mode of ['no-reply', 'no-react']) {
+        const noReply = mode === 'no-reply', baseline = p.row(kind, 'baseline', false, false, noReply), control = p.row(kind, 'control', !noReply, noReply, noReply);
+        t.replaceChildren(baseline, control); t.scrollTop = t.scrollHeight;
+        const a = control.querySelector(noReply ? '.msg-react' : '.msg-reply');
+        out.push({ kind, mode, baseline: L.box(baseline), row: L.box(control), action: L.box(a), delete: L.box(control.querySelector('.msg-delete')) });
+      }
+      return out; })()`, 'no-Reply and no-React control geometry');
+  } finally {
+    await run(`(() => { const p = window.__reactionProbe, t = document.getElementById('transcript');
+      document.removeEventListener('pointermove', p.move); document.removeEventListener('pointerdown', p.down); document.removeEventListener('click', p.click);
+      t.replaceChildren(...p.saved); t.scrollTop = p.scrollTop; delete window.__reactionProbe; return true; })()`, 'restore sample transcript after reaction measurements');
+  }
+  report.measurements.reactionActions = measurements;
+  const scenes = measurements.scenes;
+  check('MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing', scenes.length === 2 && scenes.every((m) =>
+    m.reply.h === m.controlSize && m.react.h === m.controlSize && contains(m.reply, { ...m.transcript, y: m.row.y, bottom: m.row.bottom })
+    && contains(m.react, { ...m.transcript, y: m.row.y, bottom: m.row.bottom }) && contains(m.row, m.transcript) && contains(m.next, m.transcript)
+    && near(m.row.h, 2 * m.controlSize + m.slotGap, 1) && near(m.next.y - m.row.bottom, m.rowGap, 1)
+    && near(m.react.y - m.reply.bottom, m.slotGap, 1) && near(m.delete.y - m.row.y, 2 * (m.controlSize + m.slotGap), 1)), scenes);
+  check('MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row', scenes.length === 2 && scenes.every((m) =>
+    m.bridge.hovered && m.bridge.pointerEvents === 'auto' && m.hit.react && !m.hit.nextHovered && m.hit.nextReplyPointerEvents === 'none'
+    && m.hit.deliveredMove === 'first-react' && m.hit.deliveredDown === 'first-react' && m.hit.deliveredClick === 'first-react'), scenes.map((m) => ({ kind: m.kind, bridge: m.bridge, hit: m.hit })));
+  check('MSGR-11.132: idle hidden row actions do not intercept pointer targets', scenes.length === 2 && scenes.every((m) => m.idle.length === 6
+    && m.idle.every((a) => a.opacity === '0' && a.pointerEvents === 'none' && !a.hit)), scenes.map((m) => ({ kind: m.kind, idle: m.idle })));
+  check('MSGR-11.132: rows without Reply or React keep their height and first or second action slot', measurements.controls.length === 4 && measurements.controls.every((m) =>
+    m.row.h === m.baseline.h && m.action.h === scenes[0].controlSize && m.action.y === m.row.y
+    && near(m.delete.y - m.row.y, scenes[0].controlSize + scenes[0].slotGap, 1)), measurements.controls);
 }
 
 async function main() {

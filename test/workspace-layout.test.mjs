@@ -117,6 +117,46 @@ for (const { name, report } of reports) {
     assert.deepEqual(m.ticks.map((t) => t.box.h), [4, 4, 4]);
     assert.equal(m.field.box.h, 56); assert.equal(m.next.box.h, 52); assert.equal(m.next.disabled, true); assert.equal(m.skips, 0);
   });
+  test(`MSGR-11.132-DESKTOP ${name}: short Reply/React rows contain both full-size controls, preserving Delete placement and row spacing`, () => {
+    const { scenes, controls } = report.measurements.reactionActions;
+    assert.deepEqual(scenes.map((m) => m.kind), ['msg', 'msg-own']);
+    const inside = (r, outer) => r.x >= outer.x - 1 && r.right <= outer.right + 1 && r.y >= outer.y - 1 && r.bottom <= outer.bottom + 1;
+    for (const m of scenes) {
+      assert.equal(m.controlSize, 44, 'the existing shared control token');
+      assert.equal(m.slotGap, 2); assert.equal(m.rowGap, 12);
+      assert.ok(near(m.row.h, 2 * m.controlSize + m.slotGap, 1), `${m.kind}: the short row reserves both slots`);
+      assert.ok(near(m.minHeight + m.padding, 2 * m.controlSize + m.slotGap, 1), `${m.kind}: own content-box padding is accounted for`);
+      assert.ok(inside(m.row, m.transcript) && inside(m.next, m.transcript), 'the adjacent rows fit inside the transcript');
+      for (const a of [m.reply, m.react]) {
+        assert.ok(a.shown); assert.equal(a.h, m.controlSize); assert.equal(a.w, m.controlSize);
+        assert.ok(a.y >= m.row.y && a.bottom <= m.row.bottom + 1, `${m.kind}: action stays within its row vertically`);
+        assert.ok(inside(a, m.transcript), `${m.kind}: action stays inside the transcript`);
+      }
+      assert.equal(m.reply.y, m.row.y);
+      assert.ok(near(m.react.y - m.reply.bottom, m.slotGap, 1));
+      assert.ok(near(m.delete.y - m.row.y, 2 * (m.controlSize + m.slotGap), 1), 'Delete keeps its existing third slot');
+      assert.ok(near(m.next.y - m.row.bottom, m.rowGap, 1), 'the existing inter-row gap is preserved');
+    }
+    assert.deepEqual(controls.map((m) => [m.kind, m.mode]), [['msg', 'no-reply'], ['msg', 'no-react'], ['msg-own', 'no-reply'], ['msg-own', 'no-react']]);
+    for (const m of controls) {
+      assert.equal(m.row.h, m.baseline.h, `${m.kind}/${m.mode}: no added row height`);
+      assert.equal(m.action.h, 44); assert.equal(m.action.y, m.row.y, 'the remaining action stays in its first slot');
+      assert.ok(near(m.delete.y - m.row.y, 46, 1), 'Delete stays in its second slot');
+    }
+  });
+  test(`MSGR-11.132-DESKTOP ${name}: React receives actual injected pointer events across the hover bridge and idle actions intercept nothing`, () => {
+    const { scenes } = report.measurements.reactionActions;
+    assert.equal(scenes.length, 2);
+    for (const m of scenes) {
+      assert.equal(m.bridge.hovered, true); assert.equal(m.bridge.pointerEvents, 'auto');
+      assert.equal(m.hit.react, true, `${m.kind}: elementFromPoint reaches React`);
+      assert.equal(m.hit.deliveredMove, 'first-react'); assert.equal(m.hit.deliveredDown, 'first-react');
+      assert.equal(m.hit.deliveredClick, 'first-react');
+      assert.equal(m.hit.nextHovered, false); assert.equal(m.hit.nextReplyPointerEvents, 'none');
+      assert.deepEqual(m.idle.map((a) => a.action), ['first-reply', 'first-react', 'first-delete', 'next-reply', 'next-react', 'next-delete']);
+      for (const a of m.idle) { assert.equal(a.opacity, '0'); assert.equal(a.pointerEvents, 'none'); assert.equal(a.hit, false); }
+    }
+  });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));
     for (const file of report.screenshots) {
