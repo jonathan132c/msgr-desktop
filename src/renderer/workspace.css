@@ -484,6 +484,7 @@ button:disabled { cursor: default; }
   padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
 .composer-preview-generate { flex-shrink: 0; min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
   border-radius: var(--ws-control-radius); background: none; color: var(--color-text); font: inherit; font-size: var(--ws-meta-size); font-weight: 600; cursor: pointer; }
+.composer-preview-generate:disabled { color: var(--color-muted); cursor: default; }
 .composer-preview-generate:focus-visible, .composer-preview-remove:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .composer-preview-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ws-gap-xs); padding: var(--space-2) 0; font-size: var(--ws-meta-size); }
 .composer-preview-title { font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

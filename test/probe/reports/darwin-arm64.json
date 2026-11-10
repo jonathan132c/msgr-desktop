@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "19fcfc9277001d517c22a60771cd67911cf256fb2d33966dcbec3351598c8151",
-  "startedAt": "2026-11-10T11:26:08.892Z",
+  "sourceDigest": "f280c9fb283900fadd7c9c8149718b7fbc6c1b936c0eea6f746b1d68c0b46f79",
+  "startedAt": "2026-11-10T20:35:07.863Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -827,6 +827,86 @@
       }
     },
     {
+      "name": "preview: trusted Generate saves the authoritative draft and starts exactly one controlled fetch",
+      "pass": true,
+      "observed": {
+        "generate": 1,
+        "draftMatched": true,
+        "fetches": 1
+      }
+    },
+    {
+      "name": "preview: loading Generate is visibly disabled at the shared control height, with Remove and Send usable",
+      "pass": true,
+      "observed": {
+        "offer": {
+          "view": "workspace",
+          "state": "offer",
+          "disabled": false,
+          "visible": true,
+          "height": 44,
+          "color": "rgb(238, 241, 236)",
+          "cursor": "pointer",
+          "control": 44,
+          "muted": "rgb(155, 167, 166)",
+          "text": "rgb(238, 241, 236)",
+          "remove": false,
+          "send": true,
+          "focus": "composer-field",
+          "quote": true,
+          "quotes": 1,
+          "answers": 0,
+          "sends": 0,
+          "selected": "8c7e98c319bb32aca38d2c017733ba0d",
+          "rows": 5,
+          "draft": "8c7e98c319bb32aca38d2c017733ba0d"
+        },
+        "loading": {
+          "view": "workspace",
+          "state": "loading",
+          "disabled": true,
+          "visible": true,
+          "height": 44,
+          "color": "rgb(155, 167, 166)",
+          "cursor": "default",
+          "control": 44,
+          "muted": "rgb(155, 167, 166)",
+          "text": "rgb(238, 241, 236)",
+          "remove": true,
+          "send": true,
+          "focus": "composer-preview-remove",
+          "quote": true,
+          "quotes": 1,
+          "answers": 0,
+          "sends": 0,
+          "selected": "8c7e98c319bb32aca38d2c017733ba0d",
+          "rows": 5,
+          "draft": "8c7e98c319bb32aca38d2c017733ba0d"
+        },
+        "screenshots": [
+          {
+            "file": "darwin-arm64-preview-offer.png",
+            "sha256": "36fc716a68a54452f7828ab268bdb7064a342f4a8b5e0a8026db069f0990e619"
+          },
+          {
+            "file": "darwin-arm64-preview-loading.png",
+            "sha256": "89ec55e3db34ad1dd202c87ea8f57130edbd599b26d95de21e3d6b7d4405a29a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "preview: quote-handled Escape preserves the loading preview and an unhandled Escape cancels it",
+      "pass": true,
+      "observed": {
+        "firstState": "loading",
+        "quoteAfterFirst": false,
+        "secondState": "offer",
+        "cancellations": 1,
+        "aborted": true
+      }
+    },
+    {
       "name": "media: the production decoder forks the media worker as a separate utility process (own pid)",
       "pass": true,
       "observed": {
@@ -928,6 +1008,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-10T11:26:18.591Z",
+  "finishedAt": "2026-11-10T20:35:17.091Z",
   "result": "pass"
 }

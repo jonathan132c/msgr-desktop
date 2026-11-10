@@ -1,0 +1,50 @@
+# MSGR-11.131-DESKTOP fixed (green) run
+# date: 2026-11-10, host: darwin-arm64, node --test (TAP reporter, summarized; host paths removed)
+# source: branch base HEAD 68d81d84ef97edc9244c58a3b4428239174dd039 + this ticket's working-tree diff, then: npm run build
+# command: node --test --test-timeout=60000 test/link-preview-capability.test.mjs test/link-preview-ui.test.mjs
+# exit: 0
+ok 1 - the registry gains exactly preview.generate, preview.cancel and preview.card (...)
+ok 2 - the preload bridges the three channels; main.ts composes the boundary, the validated fetch and the worker parse
+ok 3 - the renderer reaches previews only through preview.js: the three channels and the existing messages.openUrl, never a URL
+ok 4 - valid calls answer only state and plain text; a stored card answers its link index for messages.openUrl
+ok 5 - whole-call refusals: missing, extra, mistyped fields, malformed or unlisted refs and a foreign sender never reach the service
+ok 6 - MSGR-11.131 draft binding: absent, foreign, changed text and substituted links refuse before generation or throttle reservation
+ok 7 - MSGR-11.131 IPC throttle: repeated, concurrent, changed-draft, other-chat and cancel requests cannot repeat HTTPS fetches inside 1000 ms
+ok 8 - MSGR-11.131 throttle: a failed fetch still consumes its allowance and a valid retry works after the interval
+ok 9 .. ok 20 - the existing MSGR-14.16 composer / card regressions (preserved behavior)
+ok 21 - MSGR-11.131 immediate Generate saves the draft before the 400 ms debounce and stays disabled through save and fetch
+ok 22 - MSGR-11.131 Generate waits on an earlier composer save before saving its snapshot, even when reverting to the persisted text
+ok 23 - MSGR-11.131 reverting during Generate's committed draft write restores the latest text on reopen
+ok 24 - MSGR-11.131 reverting during Generate's rejected draft write restores the latest text on reopen
+ok 25 - MSGR-11.131 unsaved draft save fetches nothing and allows retry
+ok 26 - MSGR-11.131 rejected draft save fetches nothing and allows retry
+ok 27 - MSGR-11.131 remove during saving prevents a late generation
+ok 28 - MSGR-11.131 edit link during saving prevents a late generation
+ok 29 - MSGR-11.131 chat switch during saving prevents a late generation
+ok 30 - MSGR-11.131 send during saving prevents a late generation
+ok 31 - MSGR-11.131 off is remembered across input, answered-send reevaluation and chat switches, with no page fetch
+ok 32 - MSGR-11.131 a stale off answer cannot disable offers in a newer chat context
+ok 33 - MSGR-11.131 composer eligibility agrees with links.ts, including loose-check false positives and mixed links
+ok 34 - MSGR-11.131 quote and loading preview: first Escape removes only the quote, second cancels the preview
+ok 35 - MSGR-11.131 quote and ready preview: first Escape removes only the quote, second cancels the preview
+ok 36 - MSGR-11.131 already-handled Escape and edit-mode Escape preserve the preview; ordinary Escape still cancels
+ok 37 - MSGR-11.131 the explicit save never persists edit-mode text as the chat draft
+# tests 37
+# pass 37
+# fail 0
+#
+# Also green on the same build (separate runs, spec/dot reporters):
+#   node --test test/link-preview-messages.test.mjs test/link-preview.test.mjs test/links.test.mjs test/quote-ui.test.mjs
+#     test/compose-ui.test.mjs test/boundary.test.mjs test/capabilities.test.mjs test/security.test.mjs
+#     test/design-tokens.test.mjs test/lint-coverage.test.mjs test/link-preview-fetch.test.mjs test/drafts.test.mjs
+#     test/messages-capability.test.mjs                                   -> 0 failures
+#   npm run layout                                                         -> layout pass: 51/51 (report regenerated)
+#   node --test test/workspace-layout.test.mjs test/probe-evidence.test.mjs -> 25 pass, 0 fail, 2 todo (Windows / Linux
+#     launch evidence absent: pre-existing, incomplete, never passed)
+# Launch probe (test/probe/reports/darwin-arm64.json, Electron 45.0.0, result pass, current launch-source digest):
+#   preview: trusted Generate saves the authoritative draft and starts exactly one controlled fetch -> generate 1, fetches 1
+#   preview: loading Generate is visibly disabled ... -> offer color = text token rgb(238, 241, 236), cursor pointer, 44 px;
+#     loading disabled, color = muted token rgb(155, 167, 166), cursor default, 44 px = control token; Remove and Send usable
+#   preview: quote-handled Escape preserves the loading preview and an unhandled Escape cancels it -> 1 cancellation, aborted
+# Controlled fixtures only: live iOS convergence, a real-site fetch, the real utilityProcess preview parse and attended
+# release checks remain pending (not passed).

@@ -1,0 +1,65 @@
+# MSGR-11.131-DESKTOP pre-fix red run (behavioral)
+# date: 2026-11-10, host: darwin-arm64, node --test (TAP reporter, summarized; host paths removed)
+# baseline: the seven production sources of this ticket restored from the branch base HEAD 68d81d84ef97edc9244c58a3b4428239174dd039
+#   (git restore --source=HEAD --worktree -- src/main/link-preview-boundary.ts src/main/main.ts src/main/messages.ts
+#    src/main/messages-policy.ts src/renderer/compose.js src/renderer/preview.js src/renderer/workspace.css)
+#   with the ticket's NEW tests and fixtures kept, then: npm run build
+# command: node --test --test-timeout=60000 test/link-preview-capability.test.mjs test/link-preview-ui.test.mjs
+# exit: 1
+ok 1 - the registry gains exactly preview.generate, preview.cancel and preview.card (...)
+not ok 2 - the preload bridges the three channels; main.ts composes the boundary, the validated fetch and the worker parse
+  # source pin (structural, not behavioral): main.ts does not compose messages.draft / performance.now into linkPreviewBoundary
+ok 3 - the renderer reaches previews only through preview.js: the three channels and the existing messages.openUrl, never a URL
+ok 4 - valid calls answer only state and plain text; a stored card answers its link index for messages.openUrl
+not ok 5 - whole-call refusals: missing, extra, mistyped fields, malformed or unlisted refs and a foreign sender never reach the service
+  # Missing expected rejection: preview.generate for a ref with no saved draft reached the service
+not ok 6 - MSGR-11.131 draft binding: absent, foreign, changed text and substituted links refuse before generation or throttle reservation
+  # Missing expected rejection: no authoritative draft
+not ok 7 - MSGR-11.131 IPC throttle: repeated, concurrent, changed-draft, other-chat and cancel requests cannot repeat HTTPS fetches inside 1000 ms
+  # timed out waiting for: capability preview.generate answered
+not ok 8 - MSGR-11.131 throttle: a failed fetch still consumes its allowance and a valid retry works after the interval
+  # Expected values to be strictly equal
+ok 9 .. ok 20 - the existing MSGR-14.16 composer / card regressions (preserved behavior)
+not ok 21 - MSGR-11.131 immediate Generate saves the draft before the 400 ms debounce and stays disabled through save and fetch
+  # timed out waiting for: explicit action saving, debounce not fired
+not ok 22 - MSGR-11.131 Generate waits on an earlier composer save before saving its snapshot, even when reverting to the persisted text
+  # timed out waiting for: earlier save entered
+not ok 23 - MSGR-11.131 reverting during Generate's committed draft write restores the latest text on reopen
+  # timed out waiting for: Generate reached the actual draft store write
+not ok 24 - MSGR-11.131 reverting during Generate's rejected draft write restores the latest text on reopen
+  # timed out waiting for: Generate reached the actual draft store write
+not ok 25 - MSGR-11.131 unsaved draft save fetches nothing and allows retry
+  # timed out waiting for: unsuccessful save handled
+not ok 26 - MSGR-11.131 rejected draft save fetches nothing and allows retry
+  # timed out waiting for: unsuccessful save handled
+not ok 27 - MSGR-11.131 remove during saving prevents a late generation
+  # timed out waiting for: explicit save in flight
+not ok 28 - MSGR-11.131 edit link during saving prevents a late generation
+  # timed out waiting for: explicit save in flight
+not ok 29 - MSGR-11.131 chat switch during saving prevents a late generation
+  # timed out waiting for: explicit save in flight
+not ok 30 - MSGR-11.131 send during saving prevents a late generation
+  # timed out waiting for: explicit save in flight
+not ok 31 - MSGR-11.131 off is remembered across input, answered-send reevaluation and chat switches, with no page fetch
+  # Expected values to be strictly equal
+ok 32 - MSGR-11.131 a stale off answer cannot disable offers in a newer chat context
+  # preservation check: the base never disabled offers, so it passes here by construction
+not ok 33 - MSGR-11.131 composer eligibility agrees with links.ts, including loose-check false positives and mixed links
+  # grammar agreement, case 0
+not ok 34 - MSGR-11.131 quote and loading preview: first Escape removes only the quote, second cancels the preview
+  # handled Escape leaves preview alone
+not ok 35 - MSGR-11.131 quote and ready preview: first Escape removes only the quote, second cancels the preview
+  # handled Escape leaves preview alone
+not ok 36 - MSGR-11.131 already-handled Escape and edit-mode Escape preserve the preview; ordinary Escape still cancels
+  # Expected values to be strictly equal
+not ok 37 - MSGR-11.131 the explicit save never persists edit-mode text as the chat draft
+  # timed out waiting for: every bridge call answered
+# tests 37
+# pass 16
+# fail 21
+# cancelled 0
+# todo 0
+#
+# Not covered by this node run: the loading Generate's disabled APPEARANCE (computed color / cursor). The disabled property
+# already existed on the base (a preservation check); the appearance is measured only in the real Electron window by
+# `npm run probe` (test/probe/link-preview.mjs), whose pre-CSS run was not captured. See msgr-11-131-fixed.log.
