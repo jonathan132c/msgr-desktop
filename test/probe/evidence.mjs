@@ -96,7 +96,7 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-14.16-DESKTOP: the link preview service, its validated fetch, boundary and the worker-only page parser main.ts composes at
   // launch, the message path's split-out progress record, and the preview script the entrypoint loads.
   'src/main/link-preview.ts', 'src/main/link-preview-ports.ts', 'src/main/link-preview-boundary.ts', 'src/main/link-preview-html.ts', 'src/main/messages-progress.ts',
-  'src/renderer/preview.js',
+  'src/renderer/preview.js', 'test/probe/link-preview.mjs', 'test/fixtures/chats/state.mjs',
   // MSGR-15.8-DESKTOP: the message-request Report service and boundary main.ts composes at launch.
   'src/main/chat-report.ts', 'src/main/chat-report-boundary.ts',
   // MSGR-14.7-DESKTOP: the Delete for me service and boundary main.ts composes at launch, and the delete confirm script.
@@ -197,6 +197,10 @@ export const requiredChecks = Object.freeze([
   'onboarding AC4: profile setup and find contacts each show one Skip; skipping both lands on the main screen with only the username stored',
   'onboarding AC5: a relaunched Electron process over the same store goes straight to the main screen (onboarding never routed)',
   'onboarding AC2: a linked account whose synced settings carry a username lands on the main screen and onboarding is never routed',
+  // MSGR-11.131-DESKTOP: actual rendered appearance and the two features' Escape interaction through trusted input.
+  'preview: trusted Generate saves the authoritative draft and starts exactly one controlled fetch',
+  'preview: loading Generate is visibly disabled at the shared control height, with Remove and Send usable',
+  'preview: quote-handled Escape preserves the loading preview and an unhandled Escape cancels it',
   // MSGR-14.20-DESKTOP: the REAL utilityProcess media worker and the window media protection (test/probe/media.mjs).
   'media: the production decoder forks the media worker as a separate utility process (own pid)',
   'canary: ps -E reads the launch environment of the probe process',

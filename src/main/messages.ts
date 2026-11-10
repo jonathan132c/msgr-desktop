@@ -196,6 +196,7 @@ const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a 
 export function createMessages(ports: MessagePorts): Messages {
   let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null;
   const inFlight = new Set<Promise<unknown>>();
+  let draftSaves: Promise<unknown> = Promise.resolve();
   const counts = Object.fromEntries(messageRefusals.map((r) => [r, 0])) as Record<MessageRefusal, number>;
   const sent = new Map<string, Outbound>();
   // MSGR-14.3-DESKTOP: typing items: sent through sendNow (never the outbox), re-sent at once after a 409/410 like a text (bounded), never retained.
@@ -723,16 +724,22 @@ export function createMessages(ports: MessagePorts): Messages {
       if (!m) return null;
       try { return ports.mailbox()?.drafts().find((d) => d.conversationId === m.id)?.text ?? ''; } catch { return ''; }
     },
-    async saveDraft(rowRef: string, text: string): Promise<boolean> {
-      const m = member(rowRef);
-      if (!m || typeof text !== 'string' || text.length > maxDraftLength) throw new Error('draft refused');
-      const r = ready(), mailbox = ports.mailbox();
-      if (!r || !mailbox || stopped) return false;
-      const current = mailbox.drafts().find((d) => d.conversationId === m.id)?.text ?? '';
-      if (current === text) return true;
-      await mailbox.saveDraft(m.id, text, ports.now());
-      queueDraft(m, r.ctx.aci, text);
-      return true;
+    saveDraft(rowRef: string, text: string): Promise<boolean> {
+      // The mailbox cache changes only after persistence. Serialize the unchanged check too: a later revert must not
+      // be acknowledged against the old value while an explicit Generate snapshot is still being written.
+      const next = draftSaves.then(async () => {
+        const m = member(rowRef);
+        if (!m || typeof text !== 'string' || text.length > maxDraftLength) throw new Error('draft refused');
+        const r = ready(), mailbox = ports.mailbox();
+        if (!r || !mailbox || stopped) return false;
+        const current = mailbox.drafts().find((d) => d.conversationId === m.id)?.text ?? '';
+        if (current === text) return true;
+        await mailbox.saveDraft(m.id, text, ports.now());
+        queueDraft(m, r.ctx.aci, text);
+        return true;
+      });
+      draftSaves = next.catch(() => undefined);
+      return track(next);
     },
     async typing(rowRef: string, action: TypingAction): Promise<boolean> {
       const m = member(rowRef);

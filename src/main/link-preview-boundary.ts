@@ -15,17 +15,28 @@ import type { CapabilityHandlersFor } from './security.js';
  *     of a listed chat (search.ts quotable(), which leaves the transcript() frame alone), as plain text, and `index` = its
  *     link's index in the message's text (for the existing messages.openUrl, which re-derives the URL itself); -1 / '' when
  *     the message has no card or its card names nothing (no title and no description).
- * Every ref is re-derived; a malformed or unknown one refuses the whole call ('preview refused', no detail). Nothing logs.
+ * Generation must match the listed chat's authoritative saved draft exactly. URLs are derived from that saved value by
+ * link-preview.ts, never from an independent renderer URL. One allowance per boundary per second (monotonic clock), reserved
+ * before generation starts: concurrent calls, cancellation, changed text and other chats cannot bypass it. Throttling answers
+ * failed without detail. Every ref is re-derived; an unknown ref or draft mismatch refuses the whole call. Nothing logs.
  */
 const isRef = (v: string) => /^[0-9a-f]{32}$/.test(v);
 const refused = () => new Error('preview refused');
+const minGenerateIntervalMs = 1000;
 
-export function linkPreviewBoundary(previews: () => LinkPreviews, search: () => MessageSearch, chats: () => Chats)
+export function linkPreviewBoundary(previews: () => LinkPreviews, search: () => MessageSearch, chats: () => Chats,
+  draft: (ref: string) => string | null, now: () => number)
   : CapabilityHandlersFor<'preview.generate' | 'preview.cancel' | 'preview.card'> {
+  let last = Number.NEGATIVE_INFINITY;
   return Object.freeze({
     'preview.generate': async ({ ref, text }: { ref: string; text: string }) => {
-      if (!isRef(ref)) throw refused();
-      const a = await previews().generate(ref, text);
+      if (!isRef(ref) || !chats().rows().some((r) => r.ref === ref)) throw refused();
+      const saved = draft(ref);
+      if (saved === null || saved !== text) throw refused();
+      const at = now();
+      if (!Number.isFinite(at) || at - last < minGenerateIntervalMs) return { schemaVersion: 1, state: 'failed', title: '', description: '' };
+      last = at;
+      const a = await previews().generate(ref, saved);
       return { schemaVersion: 1, state: a.state, title: a.title, description: a.description };
     },
     'preview.cancel': ({ ref }: { ref: string }) => {

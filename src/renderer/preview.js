@@ -1,8 +1,8 @@
 'use strict';
 // Private link previews (MSGR-14.16-DESKTOP): a classic deferred script (CSP script-src 'self') wrapped so it adds no global,
-// loaded after compose.js. Its only authority is window.msgr.invoke over preview.generate / preview.cancel / preview.card and
+// loaded after compose.js. Its only authority is window.msgr.invoke over drafts.set / preview.generate / preview.cancel / preview.card and
 // the existing messages.openUrl; it names chats and messages only by opaque refs and never handles a URL (no link text is sent
-// that the composer does not already hold: the draft itself). It never stores or logs anything.
+// that the composer does not already hold: the draft itself). It never stores locally or logs anything.
 //   - Composer: while a DIRECT chat's draft holds an https link, #composer-preview offers Generate preview (the phone of
 //     record's explicit action, MSGR-5.13-IOS; a group or Note to Self never gets a card, so it is never offered there). Only a
 //     TRUSTED click asks preview.generate {ref, text}; the main process decides everything (the synced "Generate link previews"
@@ -63,7 +63,7 @@
     return found;
   };
   const firstHttps = (s) => messageLinks(String(s)).find((l) => /^https:/i.test(l.url))?.url ?? null;
-  let ref = '', asked = 0, answers = 0, cards = 0, staged = null;
+  let ref = '', asked = 0, answers = 0, cards = 0, staged = null, off = false;
   const show = (state, t = '', d = '') => {
     chip.dataset.state = state; chip.hidden = state === 'none';
     title.textContent = state === 'loading' ? 'Generating preview…' : t; text.textContent = d;
@@ -73,20 +73,35 @@
   const busy = () => chip.dataset.state === 'ready' || chip.dataset.state === 'loading';
   /** The offer follows the draft: Generate preview while a DIRECT chat's draft holds an https link and nothing is staged or
    * being made (a group or Note to Self never gets a card, so it is never offered there). */
-  const offer = () => { if (busy()) return; show(ref !== '' && selected()?.dataset.kind === 'direct' && httpsLink(field.value) ? 'offer' : 'none'); };
+  const offer = () => { if (busy()) return; show(!off && ref !== '' && selected()?.dataset.kind === 'direct' && firstHttps(field.value) !== null ? 'offer' : 'none'); };
   /** Drops the staged card of `chat` (and any fetch for it) in the main process; nothing is said. */
   const cancel = (chat) => { asked++; if (chat !== '') void bridge.invoke('preview.cancel', { ref: chat }).catch(() => null); };
   generate.addEventListener('click', async (event) => {
-    if (event.isTrusted !== true || ref === '' || chip.dataset.state !== 'offer') return;
+    // compose.js keeps an edited message separate from the chat draft: this explicit save must never persist edit text.
+    if (event.isTrusted !== true || ref === '' || chip.dataset.state !== 'offer' || composer?.dataset.mode === 'edit') return;
     const chat = ref, mine = ++asked, draft = String(field.value);
     show('loading'); staged = firstHttps(draft);
     // Generate is disabled now and hidden once the card shows: keyboard focus moves to Remove (shown in both states).
     remove.focus(); say('Generating link preview…');
-    const a = await bridge.invoke('preview.generate', { ref: chat, text: draft }).catch(() => null);
+    // The normal composer save is debounced. Persist this explicit action's snapshot first; main independently compares it
+    // with Messages.draft(). First wait on the composer's own save signal, including an earlier write still in flight.
+    if (composer && Number(composer.dataset.saving ?? 0) > 0) await new Promise((resolve) => {
+      const observer = new MutationObserver(() => { if (Number(composer.dataset.saving ?? 0) === 0) { observer.disconnect(); resolve(); } });
+      observer.observe(composer, { attributes: true, attributeFilter: ['data-saving'] });
+    });
+    const current = () => mine === asked && ref === chat && firstHttps(field.value) === staged && composer?.dataset.state !== 'sending';
+    if (!current()) return;
+    const saved = await bridge.invoke('drafts.set', { ref: chat, text: draft }).catch(() => null);
+    // Never start a fetch for an action cancelled while saving, a sent message, another chat, or an edited first link.
+    if (!current()) return;
+    const a = saved?.saved === true ? await bridge.invoke('preview.generate', { ref: chat, text: draft }).catch(() => null) : null;
     chip.dataset.answers = String(++answers);
     // A Remove, a chat switch, a send or an edited link meanwhile made this answer stale: it shows and says nothing.
     if (mine !== asked || ref !== chat) return;
     const state = a && typeof a.state === 'string' ? a.state : 'failed';
+    // The synced setting applies to this linked renderer session. Only a current answer may disable further offers;
+    // reloading/relinking creates a fresh context, and a stale answer cannot change a newer chat or action.
+    if (state === 'off') off = true;
     if (state === 'ready') {
       const t = String(a.title ?? ''), d = String(a.description ?? '');
       show('ready', t, d); say(`Link preview added: ${t || d}. It will be sent with your message.`);
@@ -99,7 +114,7 @@
   });
   remove.addEventListener('click', () => { if (ref === '') return; cancel(ref); show('none'); offer(); unsay(); field.focus(); });
   field.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !busy() || composer?.dataset.mode === 'edit') return;
+    if (event.key !== 'Escape' || event.defaultPrevented || !busy() || composer?.dataset.mode === 'edit') return;
     cancel(ref); show('none'); offer(); unsay();
   });
   field.addEventListener('input', () => {

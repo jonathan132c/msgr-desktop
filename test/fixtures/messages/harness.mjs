@@ -72,6 +72,7 @@ export async function messagesHarness({ paired = true, aliceDevices = 2, extraMe
 
 function compose(h, state) {
   const { accounts, rosters } = state;
+  const previewClock = { now: 0 };
   // GET /v1/keys over the production httpsKeyBundle, counted: every call, and how many were in flight at once (each answer
   // is held for one event-loop turn, as a real round trip is, so fetches started together are seen together).
   const fetches = { calls: 0, inFlight: 0, peak: 0 }, keyBundle = httpsKeyBundle(h.http);
@@ -176,7 +177,7 @@ function compose(h, state) {
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now), ...(state.typing ? typingBoundary(() => typing) : {}),
-    ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats) : {}) });
+    ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
@@ -225,7 +226,7 @@ function compose(h, state) {
     /** MSGR-14.18-DESKTOP: resolves when the message path queues its next job on the lane. */
     laneQueued: () => new Promise((resolve) => { laneWaiters.push(resolve); }),
     /** Moves the controlled clock by `ms` and fires every typing timer now due through its OWN callback (the production expiry path). */
-    advance(ms) { h.clock.now += ms; const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length; },
+    advance(ms) { h.clock.now += ms; previewClock.now += ms; const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length; },
     device: (aci, n = 1) => accounts.get(aci)[n - 1],
     /** The production peer session layer over this computer's store (link-native peerSessions), as messages.ts gets it. */
     peerLayer: () => messagePeers({ ctx: h.context(), store: h.store() }),
