@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { chatRef } from '../dist/main/chats.js';
-import { createMessageSearch, historyRecordId, indexRecordId, manifestRecordId, messageRef, searchNamespace, shardOf, tokenize } from '../dist/main/search.js';
+import { createMessageSearch, historyRecordId, indexFormat, indexRecordId, manifestRecordId, maxResults, messageRef, searchNamespace, segmentSize, shardOf, tokenize } from '../dist/main/search.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { T, searchFixture, history, plaintextNeedles } from './fixtures/search/state.mjs';
 
@@ -107,6 +107,164 @@ test('AC2 disappearing messages: excluded once the timer passes (no write needed
     assert.equal(f.h.store().get(searchNamespace, shard).postings.some(([token]) => token === 'quokka'), false, 'and its postings');
     assert.equal(await f.search.pruneExpired(), 0, 'idempotent');
     assert.deepEqual(found(f.search.query('zephyr', { chatRef: chatRef('conv-jonas') })), [refOf('conv-jonas', 'j1')], 'the chat\'s other message stays');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.133 batching: shared shard written once', { timeout: 60_000 }, async () => {
+  const f = await searchFixture();
+  try {
+    const store = f.h.store(), reads = [], writes = [];
+    const spy = { get(ns, id) { reads.push(id); return store.get(ns, id); }, async put(ns, id, value) { await store.put(ns, id, value); writes.push(id); } };
+    f.search = createMessageSearch({ store: () => spy, linked: () => true, now: () => f.clock.now });
+    const conversations = ['conv-mara', 'conv-priya'];
+    const batch = conversations.flatMap((conversationId) => Array.from({ length: segmentSize + 2 }, (_, i) => ({
+      conversationId, id: `shared-id-${i}`, at: T - (segmentSize + 3 - i) * 1000, outgoing: i % 3 === 1,
+      text: i === 2 ? '' : [0, 1, segmentSize].includes(i) ? 'quokka quartz' : 'quokka quiet',
+      expiresAt: [0, 1, segmentSize].includes(i) ? T : null, ...(i === 2 ? { system: 30 } : {}),
+    })));
+    batch.push({ conversationId: 'conv-jonas', id: 'unaffected', at: T - 1, outgoing: false, text: 'quokka quill', expiresAt: null });
+    await f.search.recordMessageHistory(batch);
+    const manifest = store.get(searchNamespace, manifestRecordId), unchanged = store.get(searchNamespace, historyRecordId(2, 0));
+    const expectedRemoved = [], expectedPostings = new Map(), liveLocators = [];
+    // Independently derive exact surviving locators and incoming ranks from the seeded inputs (ids repeat across chats).
+    for (const [n, c] of manifest.conversations.entries()) {
+      const messages = batch.filter((m) => m.conversationId === c.id);
+      const incoming = messages.filter((m) => !m.outgoing && m.system === undefined).sort((a, b) => b.at - a.at || b.id.localeCompare(a.id));
+      for (const [i, m] of messages.entries()) {
+        if (m.expiresAt !== null && m.expiresAt <= T) {
+          expectedRemoved.push({ conversationId: c.id, messageRef: messageRef(c.id, m.id), incomingRank: m.outgoing ? null : incoming.indexOf(m) });
+          continue;
+        }
+        const loc = `${m.at.toString(36).padStart(11, '0')}.${n}.${Math.floor(i / segmentSize)}.${i % segmentSize}`;
+        for (const token of tokenize(m.text)) {
+          const list = expectedPostings.get(token) ?? []; list.push(loc); expectedPostings.set(token, list);
+        }
+        if (m.text) liveLocators.push({ loc, ref: refOf(c.id, m.id) });
+      }
+    }
+    const affectedHistories = conversations.flatMap((_id, n) => [historyRecordId(n, 0), historyRecordId(n, 1)]);
+    const shard = indexRecordId(shardOf('quokka'));
+    assert.ok(['quartz', 'quiet', 'quill'].every((token) => shardOf(token) === shardOf('quokka')), 'shared prefixes share ONE shard');
+    reads.length = 0; writes.length = 0;
+    let retained = null;
+    const removed = await f.search.sweepExpired(async (messages) => {
+      assert.deepEqual(writes, [], 'callback is before the first destructive write');
+      assert.equal(reads.filter((id) => id === shard).length, 1, 'affected shard already validated');
+      retained = messages;
+    });
+    // Capture counts before query/transcript assertions add reads of their own.
+    assert.equal(reads.filter((id) => id === shard).length, 1, 'one read per affected index shard');
+    assert.deepEqual(writes, [...affectedHistories, shard], 'each affected segment and shared shard written ONCE');
+    assert.deepEqual(removed, expectedRemoved, 'conversation-specific opaque refs and pre-sweep incoming ranks');
+    assert.deepEqual(retained, expectedRemoved);
+    assert.equal(removed.length, 6);
+    assert.notEqual(messageRef(conversations[0], 'shared-id-0'), messageRef(conversations[1], 'shared-id-0'));
+    assert.deepEqual(store.get(searchNamespace, manifestRecordId), manifest, 'manifest was not rewritten');
+    assert.deepEqual(store.get(searchNamespace, historyRecordId(2, 0)), unchanged, 'unaffected history untouched');
+    for (const [n, c] of manifest.conversations.entries()) {
+      const expected = batch.filter((m) => m.conversationId === c.id).map(({ conversationId: _id, ...m }) =>
+        m.expiresAt !== null && m.expiresAt <= T ? { id: m.id } : m);
+      for (let s = 0; s < c.segments; s++) {
+        assert.deepEqual(store.get(searchNamespace, historyRecordId(n, s)).messages, expected.slice(s * segmentSize, (s + 1) * segmentSize), 'exact tombstones and surviving slots');
+      }
+    }
+    assert.deepEqual(store.get(searchNamespace, shard), { format: indexFormat, postings: [...expectedPostings].map(([token, locs]) => [token, locs.join(' ')]) });
+    const expectedHits = liveLocators.sort((a, b) => a.loc < b.loc ? 1 : a.loc > b.loc ? -1 : 0).slice(0, maxResults).map((m) => m.ref);
+    assert.deepEqual(found(f.search.query('quokka')), expectedHits);
+    assert.deepEqual(f.search.query('quartz'), [], 'expired-only postings removed');
+    assert.equal((await results(f, 'quokka')).length, maxResults, 'same history and results through production dispatcher');
+    writes.length = 0;
+    assert.deepEqual(await f.search.sweepExpired(async () => { assert.fail('no callback for a no-op sweep'); }), []);
+    assert.deepEqual(writes, [], 'a second sweep rewrites nothing');
+    assert.equal(await f.search.recordMessageHistory(batch), 0, 'replayed ids cannot revive the tombstones');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.133 batching: corrupt affected shard refuses every conversation before writes', { timeout: 60_000 }, async () => {
+  const f = await searchFixture();
+  try {
+    const store = f.h.store(), writes = [], spy = { get: (...args) => store.get(...args), async put(ns, id, value) { writes.push(id); await store.put(ns, id, value); } };
+    const search = createMessageSearch({ store: () => spy, linked: () => true, now: () => T });
+    assert.notEqual(shardOf('alpha'), shardOf('quokka'));
+    await search.recordMessageHistory([
+      { conversationId: 'conv-mara', id: 'same-id', at: T - 2, outgoing: false, text: 'alpha', expiresAt: T },
+      { conversationId: 'conv-priya', id: 'same-id', at: T - 1, outgoing: false, text: 'quokka', expiresAt: T },
+    ]);
+    const histories = [historyRecordId(0, 0), historyRecordId(1, 0)].map((id) => store.get(searchNamespace, id));
+    const bad = { format: indexFormat, postings: [['quokka', 'not-a-locator']] }, shard = indexRecordId(shardOf('quokka'));
+    await store.put(searchNamespace, shard, bad);
+    writes.length = 0;
+    await assert.rejects(search.sweepExpired(async () => { assert.fail('journal callback must follow validation'); }), /search state refused/);
+    assert.deepEqual(writes, [], 'a later conversation cannot fail after an earlier one wrote');
+    assert.deepEqual([historyRecordId(0, 0), historyRecordId(1, 0)].map((id) => store.get(searchNamespace, id)), histories);
+    assert.deepEqual(store.get(searchNamespace, shard), bad, 'corrupt shard never overwritten');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.133 capacity: bounded sweeps retain exact refs, ranks and shared-shard batching', { timeout: 60_000 }, async () => {
+  const f = await searchFixture();
+  try {
+    const store = f.h.store(), reads = [], writes = [];
+    const spy = { get(ns, id) { reads.push(id); return store.get(ns, id); }, async put(ns, id, value) { writes.push(id); await store.put(ns, id, value); } };
+    const search = createMessageSearch({ store: () => spy, linked: () => true, now: () => T });
+    const batch = [
+      { conversationId: 'conv-mara', id: 'same', at: T - 4, outgoing: false, text: 'quokka', expiresAt: T },
+      { conversationId: 'conv-mara', id: 'own', at: T - 3, outgoing: true, text: 'quokka', expiresAt: T },
+      { conversationId: 'conv-mara', id: 'live', at: T - 1, outgoing: false, text: 'quokka', expiresAt: null },
+      { conversationId: 'conv-priya', id: 'same', at: T - 4, outgoing: false, text: 'quokka', expiresAt: T },
+      { conversationId: 'conv-priya', id: 'next', at: T - 3, outgoing: false, text: 'quokka', expiresAt: T },
+      { conversationId: 'conv-priya', id: 'live', at: T - 1, outgoing: false, text: 'quokka', expiresAt: null },
+      { conversationId: 'conv-priya', id: 'system', at: T, outgoing: false, text: '', expiresAt: null, system: 30 },
+      { conversationId: 'conv-jonas', id: 'same', at: T - 2, outgoing: false, text: 'quokka', expiresAt: T },
+    ];
+    await search.recordMessageHistory(batch);
+    const manifest = store.get(searchNamespace, manifestRecordId), shard = indexRecordId(shardOf('quokka'));
+    const expectedHistory = (n, removed) => batch.filter((m) => m.conversationId === manifest.conversations[n].id)
+      .map(({ conversationId: _id, ...m }) => removed.has(messageRef(manifest.conversations[n].id, m.id)) ? { id: m.id } : m);
+    const expectedPostings = (removed) => manifest.conversations.flatMap((c, n) => batch.filter((m) => m.conversationId === c.id)
+      .flatMap((m, i) => m.text && !removed.has(messageRef(c.id, m.id))
+        ? [`${m.at.toString(36).padStart(11, '0')}.${n}.${Math.floor(i / segmentSize)}.${i % segmentSize}`] : [])).join(' ');
+    reads.length = 0; writes.length = 0;
+    for (const limit of [-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, '1']) {
+      await assert.rejects(search.sweepExpired(undefined, limit), /search state refused/);
+    }
+    assert.deepEqual(await search.sweepExpired(async () => { assert.fail('a full journal admits no tombstones'); }, 0), []);
+    assert.deepEqual([reads, writes], [[], []], 'invalid or zero capacity does no history scan or reindex preparation');
+    let retained = null;
+    const first = await search.sweepExpired(async (messages) => {
+      assert.deepEqual(writes, [], 'journal retention still precedes destructive writes');
+      assert.equal(reads.filter((id) => id === shard).length, 1, 'shared shard validated once before retention');
+      retained = messages;
+    }, 3);
+    assert.deepEqual(first, [
+      { conversationId: 'conv-mara', messageRef: messageRef('conv-mara', 'same'), incomingRank: 1 },
+      { conversationId: 'conv-mara', messageRef: messageRef('conv-mara', 'own'), incomingRank: null },
+      { conversationId: 'conv-priya', messageRef: messageRef('conv-priya', 'same'), incomingRank: 2 },
+    ]);
+    assert.deepEqual(retained, first, 'retained refs exactly match the bounded tombstones');
+    assert.deepEqual(writes, [historyRecordId(0, 0), historyRecordId(1, 0), shard]);
+    assert.equal(reads.includes(historyRecordId(2, 0)), false, 'capacity stops preparation before the next conversation');
+    const removed = new Set(first.map((m) => m.messageRef));
+    for (let n = 0; n < manifest.conversations.length; n++) assert.deepEqual(store.get(searchNamespace, historyRecordId(n, 0)).messages, expectedHistory(n, removed));
+    assert.equal(new Map(store.get(searchNamespace, shard).postings).get('quokka'), expectedPostings(removed));
+    assert.deepEqual(found(search.query('quokka')), [refOf('conv-priya', 'live'), refOf('conv-mara', 'live')], 'deferred expired postings never surface');
+
+    reads.length = 0; writes.length = 0;
+    const second = await search.sweepExpired(undefined, 2);
+    assert.deepEqual(second, [
+      { conversationId: 'conv-priya', messageRef: messageRef('conv-priya', 'next'), incomingRank: 1 },
+      { conversationId: 'conv-jonas', messageRef: messageRef('conv-jonas', 'same'), incomingRank: 0 },
+    ], 'later batches rank the remaining incoming messages correctly');
+    assert.deepEqual(writes, [historyRecordId(1, 0), historyRecordId(2, 0), shard]);
+    assert.equal(reads.filter((id) => id === shard).length, 1);
+    for (const m of second) removed.add(m.messageRef);
+    for (let n = 0; n < manifest.conversations.length; n++) assert.deepEqual(store.get(searchNamespace, historyRecordId(n, 0)).messages, expectedHistory(n, removed));
+    assert.equal(new Map(store.get(searchNamespace, shard).postings).get('quokka'), expectedPostings(removed));
+    assert.deepEqual(store.get(searchNamespace, manifestRecordId), manifest);
+    writes.length = 0;
+    assert.deepEqual(await search.sweepExpired(undefined, 3), []);
+    assert.deepEqual(writes, []);
+    assert.equal(await search.recordMessageHistory(batch), 0, 'replay cannot revive either bounded batch');
   } finally { await f.cleanup(); }
 });
 

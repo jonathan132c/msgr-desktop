@@ -37,6 +37,10 @@ import { readApplied } from './sync.js';
 export const timerPresets = Object.freeze([0, 30, 300, 3600, 28800, 86400, 604800, 2419200] as const);
 const presetLabels = Object.freeze(['Off', '30 seconds', '5 minutes', '1 hour', '8 hours', '1 day', '1 week', '4 weeks']);
 export const sweepIntervalMs = 60_000;
+/** Encrypted inbox journal: identifiers only, retained BEFORE history loses the cleanup references. Each sweep admits
+ * only what fits beside pending work; a full journal drains without scanning history. Pending work is never evicted. */
+export const cleanupNamespace = 'inbox', cleanupRecordId = 'disappearing-cleanup', cleanupFormat = 'msgr-disappearing-cleanup/1';
+export const maxCleanupMessages = 100_000;
 /** The board's label of a timer ("1 hour"); a non-preset (another device's custom time) in whole units. */
 export function timerLabel(seconds: number): string {
   const i = (timerPresets as readonly number[]).indexOf(seconds);
@@ -79,6 +83,15 @@ export interface Disappearing {
 const refused = () => new Error('timer refused');
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const isPreset = (v: unknown): v is number => typeof v === 'number' && (timerPresets as readonly number[]).includes(v);
+function readCleanup(store: DisappearingStore): string[] {
+  const v = store.get(cleanupNamespace, cleanupRecordId);
+  if (v === undefined) return [];
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) throw refused();
+  const r = v as Record<string, unknown>;
+  if (Object.keys(r).join() !== 'format,messages' || r.format !== cleanupFormat || !Array.isArray(r.messages)
+    || r.messages.length > maxCleanupMessages || !r.messages.every(isRef) || new Set(r.messages).size !== r.messages.length) throw refused();
+  return r.messages as string[];
+}
 
 export function createDisappearing(ports: DisappearingPorts): Disappearing {
   let queue: Promise<unknown> = Promise.resolve(), cancel: (() => void) | null = null;
@@ -93,12 +106,15 @@ export function createDisappearing(ports: DisappearingPorts): Disappearing {
   const sweep = async (): Promise<number> => {
     const store = ports.store();
     if (!store) return 0;
-    const removed = await ports.search().sweepExpired();
-    if (removed.length === 0) return 0;
-    for (const { messageRef } of removed) {
-      if (store.get(attachmentNamespace, attachmentRecordId(messageRef)) !== undefined) await store.put(attachmentNamespace, attachmentRecordId(messageRef), null);
-      if (store.get(thumbNamespace, thumbRecordId(messageRef)) !== undefined) await store.put(thumbNamespace, thumbRecordId(messageRef), null);
-    }
+    let pending = readCleanup(store);
+    const removed = await ports.search().sweepExpired(async (messages) => {
+      pending = [...new Set([...pending, ...messages.map((m) => m.messageRef)])];
+      if (pending.length > maxCleanupMessages) throw refused();
+      await store.put(cleanupNamespace, cleanupRecordId, { format: cleanupFormat, messages: pending });
+    }, maxCleanupMessages - pending.length);
+    if (removed.length === 0 && pending.length === 0) return 0;
+    // Only NEW tombstones lower unread. Settle this before attachment cleanup can throw; a cleanup-only retry must
+    // never subtract again (another incoming message may have arrived in the meantime).
     const chats = ports.chats();
     for (const id of new Set(removed.map((r) => r.conversationId))) {
       const before = chats.activity(id);
@@ -109,6 +125,15 @@ export function createDisappearing(ports: DisappearingPorts): Disappearing {
       await chats.recordConversationActivity(id, { at: before.at, unreadCount, mentioned: unreadCount > 0 && before.mentioned });
     }
     await chats.settled();
+    // Drain even when search returned []. Both nulls are idempotent; acknowledge only after every record was purged.
+    // On a pointer, thumbnail or acknowledgement failure the encrypted journal still names all unfinished work.
+    for (const messageRef of pending) {
+      for (const [ns, id] of [[attachmentNamespace, attachmentRecordId(messageRef)], [thumbNamespace, thumbRecordId(messageRef)]] as const) {
+        const value = store.get(ns, id);
+        if (value !== undefined && value !== null) await store.put(ns, id, null);
+      }
+    }
+    if (pending.length > 0) await store.put(cleanupNamespace, cleanupRecordId, { format: cleanupFormat, messages: [] });
     return removed.length;
   };
 

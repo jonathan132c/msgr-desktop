@@ -134,8 +134,11 @@ export interface MessageSearch {
   deleteConversation(conversationId: string): Promise<readonly string[]>;
   /** Removes every message whose disappearing timer has passed; resolves to how many. */
   pruneExpired(): Promise<number>;
-  /** MSGR-14.9-DESKTOP: pruneExpired() that also says WHICH messages went (the sweep purges their attachment records and unread share). */
-  sweepExpired(): Promise<readonly PrunedMessage[]>;
+  /** MSGR-14.9-DESKTOP: names only newly tombstoned messages. Optional beforeWrite runs after validation, before any
+   * destructive write, on the search queue (must not call search writers); disappearing.ts retains cleanup refs there.
+   * limit bounds new tombstones to available cleanup capacity; zero skips history/index work. Unselected expiry stays
+   * hidden at read time and is eligible on the next sweep. Without a limit, removes every expired message. */
+  sweepExpired(beforeWrite?: (messages: readonly PrunedMessage[]) => Promise<void>, limit?: number): Promise<readonly PrunedMessage[]>;
   /** Resolves when every queued write has finished. */
   settled(): Promise<void>;
 }
@@ -294,26 +297,30 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     if (manifest) await store.put(searchNamespace, manifestRecordId, { format: manifestFormat, conversations: manifest });
   };
   /** Tombstones the slots `pick` selects (all reads first), removing each message's postings; resolves to how many. */
-  const tombstone = async (store: SearchStore, targets: readonly { n: number; c: Conversation }[], pick: (m: Stored) => boolean, one: boolean, ids: string[] = []) => {
+  const tombstone = async (store: SearchStore, targets: readonly { n: number; c: Conversation }[], pick: (m: Stored) => boolean, one: boolean, ids: string[] = [],
+    beforeWrite?: () => Promise<void>, limit = Number.MAX_SAFE_INTEGER) => {
     const segments = new Map<string, Segment>(), changes = new Map<number, Map<string, { add: string[]; drop: Set<string> }>>();
+    const bound = one ? 1 : limit;
     let removed = 0;
     scan: for (const { n, c } of targets) {
       for (let s = 0; s < c.segments; s++) {
         const segment = readSegment(store, n, s, c.id);
         segment.messages.forEach((m, slot) => {
-          if (one && removed > 0) return;
+          if (removed >= bound) return;
           if (!isLive(m) || !pick(m)) return;
           segment.messages[slot] = { id: m.id };
           const loc = locator(m.at, n, s, slot);
           for (const token of tokenize(m.text)) change(changes, token).drop.add(loc);
           segments.set(historyRecordId(n, s), segment); removed++; ids.push(m.id);
         });
-        if (one && removed > 0) break scan;
+        if (removed >= bound) break scan;
       }
     }
     if (removed === 0) return 0;
+    const shards = reindex(store, changes);
+    await beforeWrite?.();
     // The tombstone lands before the index changes: a query re-verifies the slot, so a failed index write still hides it.
-    await writeAll(store, segments, reindex(store, changes), null);
+    await writeAll(store, segments, shards, null);
     return removed;
   };
 
@@ -523,21 +530,28 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     }),
     // MSGR-14.9-DESKTOP: the same tombstoning, one write, after a read-only pass that ranks each affected chat's incoming
     // messages newest first (so the sweep can take exactly the expired ones' share out of the chat's unread count).
-    sweepExpired: () => serial(async () => {
-      const store = writable(), now = ports.now(), targets: { n: number; c: Conversation }[] = [], ranks = new Map<string, number>(), out: PrunedMessage[] = [];
-      readManifest(store).forEach((c, n) => {
+    sweepExpired: (beforeWrite?: (messages: readonly PrunedMessage[]) => Promise<void>, limit = Number.MAX_SAFE_INTEGER) => serial(async () => {
+      if (!time(limit)) throw refused();
+      if (limit === 0) return Object.freeze([]);
+      const store = writable(), now = ports.now(), targets: { n: number; c: Conversation }[] = [], out: PrunedMessage[] = [];
+      for (const [n, c] of readManifest(store).entries()) {
+        if (out.length === limit) break;
         const all: Stored[] = [];
         for (let s = 0; s < c.segments; s++) for (const m of readSegment(store, n, s, c.id).messages) if (isLive(m)) all.push(m);
-        if (!all.some((m) => expired(m, now))) return;
+        if (!all.some((m) => expired(m, now))) continue;
         targets.push({ n, c });
-        all.filter((m) => !m.outgoing && m.system === undefined).sort((a, b) => b.at - a.at || byText(b.id, a.id)).forEach((m, i) => ranks.set(`${n}\0${m.id}`, i));
-      });
-      for (const { n, c } of targets) {
-        const ids: string[] = [];
-        await tombstone(store, [{ n, c }], (m) => expired(m, now), false, ids);
-        for (const id of ids) out.push(Object.freeze({ conversationId: c.id, messageRef: messageRef(c.id, id), incomingRank: ranks.get(`${n}\0${id}`) ?? null }));
+        const ranks = new Map(all.filter((m) => !m.outgoing && m.system === undefined)
+          .sort((a, b) => b.at - a.at || byText(b.id, a.id)).map((m, i) => [m.id, i]));
+        for (const m of all) {
+          if (out.length === limit) break;
+          if (expired(m, now)) out.push(Object.freeze({ conversationId: c.id, messageRef: messageRef(c.id, m.id), incomingRank: ranks.get(m.id) ?? null }));
+        }
       }
-      return Object.freeze(out);
+      const removed = Object.freeze(out);
+      // ONE shared reindex/writeAll across every conversation, even when they share tokens or shard prefixes.
+      // Both passes select in history order, so the bound preserves exactly the refs retained by beforeWrite.
+      await tombstone(store, targets, (m) => expired(m, now), false, [], beforeWrite ? () => beforeWrite(removed) : undefined, removed.length);
+      return removed;
     }),
     settled: async () => { await queue.catch(() => undefined); },
   });

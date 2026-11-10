@@ -9,6 +9,49 @@
 - The behavior suites are `test/disappearing.test.mjs`, `test/disappearing-capability.test.mjs` and
   `test/disappearing-ui.test.mjs` (`npm run check`; node:test output per run).
 
+## MSGR-11.133-DESKTOP implementation handoff
+
+Both assigned nits are addressed individually in this diff; neither is declined:
+
+- Attachment cleanup recovery: `disappearing.ts` retains opaque message refs in the encrypted
+  `inbox/disappearing-cleanup` record (`msgr-disappearing-cleanup/1`, exactly `format` and `messages`) before search writes
+  any tombstone. The optional typed `sweepExpired(beforeWrite, limit)` hook runs after all affected history/index validation,
+  on the search writer's queue. A journal write failure prevents tombstoning; malformed records refuse without overwrite.
+  Only cleanup identifiers are retained, with no content or attachment keys. At most 100,000 unique refs are accepted;
+  each sweep admits only as many new tombstones as fit beside retained work. A full journal skips history/index work
+  and drains retained cleanup; additional expirations remain hidden at read time and enter a later bounded sweep.
+  Pending refs are never evicted, and malformed or oversized persisted journals still refuse. Both attachment records are
+  nulled idempotently before the journal is acknowledged with an empty list. Later production sweeps drain it even when
+  search returns no newly tombstoned messages, including after a real store reopen. Unread subtraction applies only to
+  newly tombstoned messages and settles before attachment cleanup can fail; cleanup retries never subtract it again.
+  `test/disappearing.test.mjs` adds named MSGR-11.133 regressions for pointer/thumbnail failures, repeated retries with
+  another receive between them, reopen, acknowledgement failure, journal persistence failure, malformed state, merging
+  later expirations, outgoing/already-read unread controls, send/receipt expiry bases and explicit scheduler stop.
+  Capacity regressions cover full and nearly full journals with repeated controlled cleanup failures, later expirations,
+  and 100,001 simultaneous expirations through production history writes and successive bounded sweeps. Assertions pin
+  retained refs, journal sizes, tombstones/postings, attachment records, unread counts and preserved live controls.
+- Shared-index batching: `search.ts` gathers every affected conversation's refs and incoming ranks in a read-only pass,
+  then calls the shared tombstone/reindex/writeAll path once. `test/search.test.mjs` adds the named shared-shard regression
+  with two conversations spanning multiple history segments, equal ids across conversations, incoming/outgoing/system
+  controls and an unaffected conversation sharing the same shard. It asserts one affected-shard read/write, one write per
+  affected segment, exact tombstones and remaining posting locators, refs/ranks, production search results, no manifest
+  rewrite and a no-op retry. A corrupt later conversation's affected shard must refuse the entire batch before any write.
+  A bounded multi-conversation regression also pins exact retained refs and incoming ranks across batches, one shared-shard
+  write per batch, deferred expiry filtering, and no history scan or reindex preparation when cleanup capacity is zero.
+
+Targeted runs on darwin-arm64 after a fresh `npm run build`: `test/disappearing.test.mjs`, `test/search.test.mjs`, the
+disappearing/search capability and UI suites, `test/transcript-ui.test.mjs`, `test/security.test.mjs`, the message-delete and
+chat-actions suites, and the separate attachment controls (`failed download`, `tampered object`, `stop()`) in
+`test/attachments.test.mjs`. No pre-fix red run of the new MSGR-11.133 regressions was retained: the historical MSGR-14.9
+`prefix-red.json` / `fixed.json` above are not evidence for them.
+
+The source change invalidated the retained bench digests; `npm run bench:search` and `npm run bench:transcript` were re-run
+on this host (genuine measurements, not edited), and `test/search-bench.test.mjs`, `test/transcript-bench.test.mjs`,
+`test/probe-evidence.test.mjs` and `test/workspace-layout.test.mjs` pass against the current sources (the probe report was
+re-run; the layout sources are unchanged). The repository's `npm run check` acceptance remains pending the controller's
+passing receipt. These checks do not resolve any deferred live-phone, OS/signed-build or contract-gate
+observation below. The workflow owns staging, commit and the eventual PR description's accounting for both nits.
+
 ## Named scope and gaps
 
 - Notifications: desktop has no OS notification or tray subsystem yet. The notification surface the sweep clears is the
