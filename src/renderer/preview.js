@@ -166,27 +166,32 @@
     // shows (no CSS order); search.js / quote.js / compose.js read the text, meta and file after a leading card.
     box.insertBefore(card, box.children[0] ?? null);
   };
-  let scanning = false, again = false;
+  let scanning = false, again = false, stale = null;
   /** Asks each shown row's card once per text (one at a time), dropping a card whose text changed (an edit drops it).
    * MSGR-11.103-DESKTOP: another chat opened while an ask was awaited ends this pass: that answer is dropped (never rendered),
-   * its row unmarked so it is asked again once shown, nothing more is asked for the previous chat, and the scan restarts
-   * for the chat open now. */
+   * its row unmarked so it is asked again once shown, and nothing more is asked for the previous chat: the rows still shown
+   * belong to the load the pass began on (#transcript data-load), so no pass runs again until a newer load (search.js's
+   * load, a failed one, or multichat.js's kept hand-back) has landed, which the observer below sees. A row no longer in
+   * #transcript is never asked. */
   const scan = async () => {
     if (scanning) { again = true; return; }
     scanning = true;
     try {
       do {
         again = false;
+        const load = transcript.dataset.load ?? '';
+        if (stale !== null && load === stale) break;
+        stale = null;
         const chat = selectedRef();
         for (const row of Array.from(transcript.children)) {
           const box = boxOf(row), body = box ? textOf(box) : '';
-          if (!box || row.dataset.previewText === body) continue;
+          if (!box || row.parentNode !== transcript || row.dataset.previewText === body) continue;
           row.dataset.previewText = body;
           cardOf(box)?.remove();
           if (chat === '' || !httpsLink(body) || row.dataset.kind === 'attachment') continue;
           const a = await bridge.invoke('preview.card', { chatRef: chat, messageRef: String(row.dataset.messageRef ?? '') }).catch(() => null);
           transcript.dataset.cards = String(++cards);
-          if (selectedRef() !== chat) { delete row.dataset.previewText; again = true; break; }
+          if (selectedRef() !== chat) { delete row.dataset.previewText; stale = load; again = true; break; }
           if (a && a.state === 'card' && row.parentNode === transcript && row.dataset.previewText === body && cardOf(box) === null) render(box, a);
         }
       } while (again);

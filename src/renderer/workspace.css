@@ -480,7 +480,9 @@ button:disabled { cursor: default; }
    description, with the same 44 px Remove. A message's card is the quoted block's vocabulary (.msg-quote: the accent edge on
    the surface fill inside an incoming bubble, the on-accent edge inside an own one, the meta size, the pinned banner's 14 px
    radius) placed above the text, after a quote; its description is clamped to three lines like a quote's text. MSGR-11.103-DESKTOP:
-   the card is the bubble's first child in the DOM (preview.js), so it carries no `order`: visual, DOM, focus and reading order agree. */
+   the card is the bubble's first child in the DOM (preview.js), so it carries no `order`: card and text show in DOM, focus and
+   reading order. On a reply the quote (`order: -2`, appended last by search.js) still SHOWS above the card while it comes after
+   the card, text and meta in DOM / focus order; that card/quote mismatch predates this ticket and is not resolved here. */
 .composer-preview { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;
   padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
 .composer-preview-generate { flex-shrink: 0; min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);

@@ -604,6 +604,37 @@ test('MSGR-11.103 a chat switch while preview.card is awaited stops asking for t
   } finally { hold.release(); await u.cleanup(); }
 });
 
+test('MSGR-11.103 while the next chat still loads, the old chat\'s rows (still shown) are never asked under the new chat\'s ref', async () => {
+  const u = await previewUi({ more: twoChats });
+  const hold = holdFirstCard(u.f);
+  let releaseOpen = () => {};
+  try {
+    const t = u.view.by('transcript'), priya = u.refOf(PRIYA);
+    await u.view.open(MARA);
+    await hold.first;
+    // The next chat's load is held at messages.open, so #transcript keeps showing the previous chat's rows meanwhile.
+    const realOpen = u.f.handlers['messages.open'];
+    let entered;
+    const openEntered = within(new Promise((resolve) => { entered = resolve; }), 'the next chat\'s messages.open is held', 20000);
+    const gate = new Promise((resolve) => { releaseOpen = resolve; });
+    u.f.handlers['messages.open'] = (p) => (p.chatRef === priya ? (entered(), gate.then(() => realOpen(p))) : realOpen(p));
+    const n = u.view.signals.transcript.length;
+    u.view.row(PRIYA).click();
+    await openEntered;
+    hold.release();
+    await u.view.until(() => t.dataset.cards === '1', 'the held answer arrived (and was dropped)');
+    releaseOpen();
+    await u.view.until(() => u.view.signals.transcript.length > n, 'the next chat loaded'); await u.view.settled('Priya load');
+    await u.view.idle(); assert.ok(cardOfRow(rowIn(t, 'conv-priya', 'priya-card')) !== null, 'the open chat\'s card rendered');
+    await u.view.idle();
+    const mara = new Set(['card-1', 'plain-1', 'card-2'].map((id) => messageRef('conv-mara', id)));
+    assert.deepEqual(u.asks('preview.card').filter((a) => a.chatRef === priya && mara.has(a.messageRef)), [],
+      'no previous-chat row is asked under the new chat\'s ref during its load');
+    assert.deepEqual(u.asks('preview.card').filter((a) => a.chatRef === priya).map((a) => a.messageRef), [messageRef('conv-priya', 'priya-card')],
+      'the new chat asks only its own row once it shows');
+  } finally { releaseOpen(); hold.release(); await u.cleanup(); }
+});
+
 test('MSGR-11.103 a row whose card ask was abandoned by a column switch is asked again when its column is handed back (multi-chat)', async () => {
   const f = await multiTranscriptFixture({ long: 0 });
   let hold = null;
