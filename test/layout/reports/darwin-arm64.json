@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-14.1-DESKTOP",
+  "ticket": "MSGR-11.132-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "8c81f64f37fa1ca9b3bef5c0b0fb112c3015be566c103617397e596ffedeb7d6",
-  "startedAt": "2026-11-10T12:11:07.163Z",
+  "sourceDigest": "f3bcfe51f6ff79c9b1eab69a4e6a377c57b2f190560d7a8c8be109243140bcc7",
+  "startedAt": "2026-11-10T20:34:58.824Z",
   "result": "pass",
   "checks": [
     {
@@ -1284,6 +1284,580 @@
           "bg": "rgb(15, 19, 21)"
         }
       }
+    },
+    {
+      "name": "MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing",
+      "pass": true,
+      "observed": [
+        {
+          "kind": "msg",
+          "transcript": {
+            "x": 392,
+            "y": 132,
+            "w": 588,
+            "h": 570,
+            "right": 980,
+            "bottom": 702,
+            "shown": true
+          },
+          "row": {
+            "x": 416,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 607,
+            "shown": true
+          },
+          "next": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "baseline": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "baselineBubble": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "bubble": {
+            "x": 416,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 607,
+            "shown": true
+          },
+          "reply": {
+            "x": 493,
+            "y": 547,
+            "w": 44,
+            "h": 44,
+            "right": 537,
+            "bottom": 591,
+            "shown": true
+          },
+          "react": {
+            "x": 539,
+            "y": 547,
+            "w": 44,
+            "h": 44,
+            "right": 583,
+            "bottom": 591,
+            "shown": true
+          },
+          "delete": {
+            "x": 493,
+            "y": 593,
+            "w": 44,
+            "h": 44,
+            "right": 537,
+            "bottom": 637,
+            "shown": true
+          },
+          "controlSize": 44,
+          "slotGap": 2,
+          "rowGap": 12,
+          "padding": 0,
+          "minHeight": null,
+          "idle": [
+            {
+              "action": "first-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            }
+          ],
+          "bridge": {
+            "hovered": true,
+            "pointerEvents": "auto"
+          },
+          "hit": {
+            "react": true,
+            "nextHovered": false,
+            "nextReplyPointerEvents": "none",
+            "deliveredMove": "first-react",
+            "deliveredDown": "first-react",
+            "deliveredClick": "first-react"
+          }
+        },
+        {
+          "kind": "msg-own",
+          "transcript": {
+            "x": 392,
+            "y": 132,
+            "w": 588,
+            "h": 570,
+            "right": 980,
+            "bottom": 702,
+            "shown": true
+          },
+          "row": {
+            "x": 889,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 607,
+            "shown": true
+          },
+          "next": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "baseline": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "baselineBubble": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "bubble": {
+            "x": 889,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 607,
+            "shown": true
+          },
+          "reply": {
+            "x": 835,
+            "y": 547,
+            "w": 44,
+            "h": 44,
+            "right": 879,
+            "bottom": 591,
+            "shown": true
+          },
+          "react": {
+            "x": 789,
+            "y": 547,
+            "w": 44,
+            "h": 44,
+            "right": 833,
+            "bottom": 591,
+            "shown": true
+          },
+          "delete": {
+            "x": 835,
+            "y": 593,
+            "w": 44,
+            "h": 44,
+            "right": 879,
+            "bottom": 637,
+            "shown": true
+          },
+          "controlSize": 44,
+          "slotGap": 2,
+          "rowGap": 12,
+          "padding": 24,
+          "minHeight": null,
+          "idle": [
+            {
+              "action": "first-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            }
+          ],
+          "bridge": {
+            "hovered": true,
+            "pointerEvents": "auto"
+          },
+          "hit": {
+            "react": true,
+            "nextHovered": false,
+            "nextReplyPointerEvents": "none",
+            "deliveredMove": "first-react",
+            "deliveredDown": "first-react",
+            "deliveredClick": "first-react"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row",
+      "pass": true,
+      "observed": [
+        {
+          "kind": "msg",
+          "bridge": {
+            "hovered": true,
+            "pointerEvents": "auto"
+          },
+          "hit": {
+            "react": true,
+            "nextHovered": false,
+            "nextReplyPointerEvents": "none",
+            "deliveredMove": "first-react",
+            "deliveredDown": "first-react",
+            "deliveredClick": "first-react"
+          }
+        },
+        {
+          "kind": "msg-own",
+          "bridge": {
+            "hovered": true,
+            "pointerEvents": "auto"
+          },
+          "hit": {
+            "react": true,
+            "nextHovered": false,
+            "nextReplyPointerEvents": "none",
+            "deliveredMove": "first-react",
+            "deliveredDown": "first-react",
+            "deliveredClick": "first-react"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MSGR-11.132: idle hidden row actions do not intercept pointer targets",
+      "pass": true,
+      "observed": [
+        {
+          "kind": "msg",
+          "idle": [
+            {
+              "action": "first-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            }
+          ]
+        },
+        {
+          "kind": "msg-own",
+          "idle": [
+            {
+              "action": "first-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "MSGR-11.132: rows without Reply or React keep their height and first or second action slot",
+      "pass": true,
+      "observed": [
+        {
+          "kind": "msg",
+          "mode": "no-reply",
+          "baseline": {
+            "x": 416,
+            "y": 501,
+            "w": 123,
+            "h": 83,
+            "right": 539,
+            "bottom": 584,
+            "shown": true
+          },
+          "row": {
+            "x": 416,
+            "y": 596,
+            "w": 123,
+            "h": 83,
+            "right": 539,
+            "bottom": 678,
+            "shown": true
+          },
+          "action": {
+            "x": 549,
+            "y": 596,
+            "w": 44,
+            "h": 44,
+            "right": 593,
+            "bottom": 640,
+            "shown": true
+          },
+          "delete": {
+            "x": 549,
+            "y": 642,
+            "w": 44,
+            "h": 44,
+            "right": 593,
+            "bottom": 686,
+            "shown": true
+          }
+        },
+        {
+          "kind": "msg",
+          "mode": "no-react",
+          "baseline": {
+            "x": 416,
+            "y": 541,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 600,
+            "shown": true
+          },
+          "row": {
+            "x": 416,
+            "y": 612,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 672,
+            "shown": true
+          },
+          "action": {
+            "x": 493,
+            "y": 612,
+            "w": 44,
+            "h": 44,
+            "right": 537,
+            "bottom": 656,
+            "shown": true
+          },
+          "delete": {
+            "x": 493,
+            "y": 658,
+            "w": 44,
+            "h": 44,
+            "right": 537,
+            "bottom": 702,
+            "shown": true
+          }
+        },
+        {
+          "kind": "msg-own",
+          "mode": "no-reply",
+          "baseline": {
+            "x": 833,
+            "y": 501,
+            "w": 123,
+            "h": 83,
+            "right": 956,
+            "bottom": 584,
+            "shown": true
+          },
+          "row": {
+            "x": 833,
+            "y": 596,
+            "w": 123,
+            "h": 83,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "action": {
+            "x": 779,
+            "y": 596,
+            "w": 44,
+            "h": 44,
+            "right": 823,
+            "bottom": 640,
+            "shown": true
+          },
+          "delete": {
+            "x": 779,
+            "y": 642,
+            "w": 44,
+            "h": 44,
+            "right": 823,
+            "bottom": 686,
+            "shown": true
+          }
+        },
+        {
+          "kind": "msg-own",
+          "mode": "no-react",
+          "baseline": {
+            "x": 889,
+            "y": 541,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 600,
+            "shown": true
+          },
+          "row": {
+            "x": 889,
+            "y": 612,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 672,
+            "shown": true
+          },
+          "action": {
+            "x": 835,
+            "y": 612,
+            "w": 44,
+            "h": 44,
+            "right": 879,
+            "bottom": 656,
+            "shown": true
+          },
+          "delete": {
+            "x": 835,
+            "y": 658,
+            "w": 44,
+            "h": 44,
+            "right": 879,
+            "bottom": 702,
+            "shown": true
+          }
+        }
+      ]
     },
     {
       "name": "800: crossing below 900 px closes the details by default",
@@ -4001,6 +4575,450 @@
       "rowsBg": [
         "rgb(23, 28, 31)",
         "rgb(23, 28, 31)"
+      ]
+    },
+    "reactionActions": {
+      "scenes": [
+        {
+          "kind": "msg",
+          "transcript": {
+            "x": 392,
+            "y": 132,
+            "w": 588,
+            "h": 570,
+            "right": 980,
+            "bottom": 702,
+            "shown": true
+          },
+          "row": {
+            "x": 416,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 607,
+            "shown": true
+          },
+          "next": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "baseline": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "baselineBubble": {
+            "x": 416,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 678,
+            "shown": true
+          },
+          "bubble": {
+            "x": 416,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 607,
+            "shown": true
+          },
+          "reply": {
+            "x": 493,
+            "y": 547,
+            "w": 44,
+            "h": 44,
+            "right": 537,
+            "bottom": 591,
+            "shown": true
+          },
+          "react": {
+            "x": 539,
+            "y": 547,
+            "w": 44,
+            "h": 44,
+            "right": 583,
+            "bottom": 591,
+            "shown": true
+          },
+          "delete": {
+            "x": 493,
+            "y": 593,
+            "w": 44,
+            "h": 44,
+            "right": 537,
+            "bottom": 637,
+            "shown": true
+          },
+          "controlSize": 44,
+          "slotGap": 2,
+          "rowGap": 12,
+          "padding": 0,
+          "minHeight": null,
+          "idle": [
+            {
+              "action": "first-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            }
+          ],
+          "bridge": {
+            "hovered": true,
+            "pointerEvents": "auto"
+          },
+          "hit": {
+            "react": true,
+            "nextHovered": false,
+            "nextReplyPointerEvents": "none",
+            "deliveredMove": "first-react",
+            "deliveredDown": "first-react",
+            "deliveredClick": "first-react"
+          }
+        },
+        {
+          "kind": "msg-own",
+          "transcript": {
+            "x": 392,
+            "y": 132,
+            "w": 588,
+            "h": 570,
+            "right": 980,
+            "bottom": 702,
+            "shown": true
+          },
+          "row": {
+            "x": 889,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 607,
+            "shown": true
+          },
+          "next": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "baseline": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "baselineBubble": {
+            "x": 889,
+            "y": 619,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "bubble": {
+            "x": 889,
+            "y": 547,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 607,
+            "shown": true
+          },
+          "reply": {
+            "x": 835,
+            "y": 547,
+            "w": 44,
+            "h": 44,
+            "right": 879,
+            "bottom": 591,
+            "shown": true
+          },
+          "react": {
+            "x": 789,
+            "y": 547,
+            "w": 44,
+            "h": 44,
+            "right": 833,
+            "bottom": 591,
+            "shown": true
+          },
+          "delete": {
+            "x": 835,
+            "y": 593,
+            "w": 44,
+            "h": 44,
+            "right": 879,
+            "bottom": 637,
+            "shown": true
+          },
+          "controlSize": 44,
+          "slotGap": 2,
+          "rowGap": 12,
+          "padding": 24,
+          "minHeight": null,
+          "idle": [
+            {
+              "action": "first-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "first-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-reply",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-react",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            },
+            {
+              "action": "next-delete",
+              "opacity": "0",
+              "pointerEvents": "none",
+              "hit": false
+            }
+          ],
+          "bridge": {
+            "hovered": true,
+            "pointerEvents": "auto"
+          },
+          "hit": {
+            "react": true,
+            "nextHovered": false,
+            "nextReplyPointerEvents": "none",
+            "deliveredMove": "first-react",
+            "deliveredDown": "first-react",
+            "deliveredClick": "first-react"
+          }
+        }
+      ],
+      "controls": [
+        {
+          "kind": "msg",
+          "mode": "no-reply",
+          "baseline": {
+            "x": 416,
+            "y": 501,
+            "w": 123,
+            "h": 83,
+            "right": 539,
+            "bottom": 584,
+            "shown": true
+          },
+          "row": {
+            "x": 416,
+            "y": 596,
+            "w": 123,
+            "h": 83,
+            "right": 539,
+            "bottom": 678,
+            "shown": true
+          },
+          "action": {
+            "x": 549,
+            "y": 596,
+            "w": 44,
+            "h": 44,
+            "right": 593,
+            "bottom": 640,
+            "shown": true
+          },
+          "delete": {
+            "x": 549,
+            "y": 642,
+            "w": 44,
+            "h": 44,
+            "right": 593,
+            "bottom": 686,
+            "shown": true
+          }
+        },
+        {
+          "kind": "msg",
+          "mode": "no-react",
+          "baseline": {
+            "x": 416,
+            "y": 541,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 600,
+            "shown": true
+          },
+          "row": {
+            "x": 416,
+            "y": 612,
+            "w": 67,
+            "h": 60,
+            "right": 483,
+            "bottom": 672,
+            "shown": true
+          },
+          "action": {
+            "x": 493,
+            "y": 612,
+            "w": 44,
+            "h": 44,
+            "right": 537,
+            "bottom": 656,
+            "shown": true
+          },
+          "delete": {
+            "x": 493,
+            "y": 658,
+            "w": 44,
+            "h": 44,
+            "right": 537,
+            "bottom": 702,
+            "shown": true
+          }
+        },
+        {
+          "kind": "msg-own",
+          "mode": "no-reply",
+          "baseline": {
+            "x": 833,
+            "y": 501,
+            "w": 123,
+            "h": 83,
+            "right": 956,
+            "bottom": 584,
+            "shown": true
+          },
+          "row": {
+            "x": 833,
+            "y": 596,
+            "w": 123,
+            "h": 83,
+            "right": 956,
+            "bottom": 678,
+            "shown": true
+          },
+          "action": {
+            "x": 779,
+            "y": 596,
+            "w": 44,
+            "h": 44,
+            "right": 823,
+            "bottom": 640,
+            "shown": true
+          },
+          "delete": {
+            "x": 779,
+            "y": 642,
+            "w": 44,
+            "h": 44,
+            "right": 823,
+            "bottom": 686,
+            "shown": true
+          }
+        },
+        {
+          "kind": "msg-own",
+          "mode": "no-react",
+          "baseline": {
+            "x": 889,
+            "y": 541,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 600,
+            "shown": true
+          },
+          "row": {
+            "x": 889,
+            "y": 612,
+            "w": 67,
+            "h": 60,
+            "right": 956,
+            "bottom": 672,
+            "shown": true
+          },
+          "action": {
+            "x": 835,
+            "y": 612,
+            "w": 44,
+            "h": 44,
+            "right": 879,
+            "bottom": 656,
+            "shown": true
+          },
+          "delete": {
+            "x": 835,
+            "y": 658,
+            "w": 44,
+            "h": 44,
+            "right": 879,
+            "bottom": 702,
+            "shown": true
+          }
+        }
       ]
     },
     "800-crossed": {

@@ -204,7 +204,7 @@ test('eviction never drops an acceptance: past maxVersions the oldest MESSAGE ke
   for (let i = 0; i < maxVersions - 1; i++) versions[`reaction:${cara}:${i + 10}`] = [i + 10, 'x'];
   await store.put('profile', 'account-state', { format: 'msgr-account-state/1', versions });
   const ports = { store, ownAci: cara, history: null, activity: null };
-  const reaction = { v: 1, kind: 'sentSync', destinationAci: cara, timestamp: 9e12, content: { v: 1, kind: 'reaction', timestamp: 9e12, targetTimestamp: 5, targetAuthorAci: cara, emoji: 'y', remove: false } };
+  const reaction = { v: 1, kind: 'sentSync', destinationAci: cara, timestamp: 9e12, content: { v: 1, kind: 'reaction', timestamp: 9e12, targetTimestamp: 5, targetAuthorAci: cara, emoji: '\u{1F44D}', remove: false } };
   assert.equal(await applyAccountEvent(ports, reaction), 'applied');
   const kept = readAccountState(store).versions;
   assert.equal(Object.keys(kept).length, maxVersions);

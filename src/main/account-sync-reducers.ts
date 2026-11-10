@@ -152,7 +152,10 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     if (e.kind !== 'sentSync' || e.content.kind !== 'reaction') return null;
     const content = e.content, destination = e.destinationAci, msg = messageKey(content.targetAuthorAci, content.targetTimestamp);
     const emoji = content.remove ? null : content.emoji;
-    const effect = emoji !== null && !validEmoji(emoji) ? null : async (ports: ReducerPorts) => {
+    // MSGR-11.132-DESKTOP: an invalid addition is no change at all, including ordering state; it must not suppress a
+    // legitimate older reaction or poison reaction-before-text replay. Removal ignores the wire emoji as before.
+    if (emoji !== null && !validEmoji(emoji)) return null;
+    const effect = async (ports: ReducerPorts) => {
       const id = (destination === own ? null : directWith(appliedOrNull(ports.store), destination)?.id)
         ?? ports.drafts?.conversationFor(destination === own ? 'noteToSelf' : 'direct', destination) ?? null;
       if (id !== null && (content.targetAuthorAci === own || content.targetAuthorAci === destination)) {

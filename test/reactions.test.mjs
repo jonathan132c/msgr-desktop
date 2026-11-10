@@ -147,6 +147,82 @@ test('AC1 across devices: the phone\'s sentSync reaction marks the message as th
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-11.132-DESKTOP invalid phone additions change neither account LWW state nor history, with absent or existing reactions', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { T } = await sendToAlice(f, 'invalid reaction target'), own = f.h.ctx.aci, key = `reaction:${own}:${T}`, R = T + 1000;
+    for (const existing of [false, true]) {
+      if (existing) { await f.h.phoneSends([events.reaction(alice, R, own, T, '👍')]); await f.settled('valid phone addition'); }
+      const before = stateOf(f), puts = f.h.accountPuts(), refusals = f.h.account.refusals(), unchanged = f.h.account.stats().unchanged;
+      const invalid = ['not-emoji', '👍👍', ''];
+      await f.h.phoneSends(invalid.map((emoji, i) => events.reaction(alice, R + 10 + i, own, T, emoji)));
+      await f.settled('invalid phone additions ignored');
+      assert.equal(stateOf(f), before, 'byte-identical history and account state, not just an unchanged visible chip');
+      assert.equal(f.h.accountPuts(), puts, 'no ordering-state write');
+      assert.deepEqual(f.h.account.refusals(), refusals, 'authenticated semantic no-ops, not malformed or unauthorized documents');
+      assert.equal(f.h.account.stats().unchanged, unchanged + invalid.length);
+      assert.deepEqual(f.h.store().get('profile', 'account-state')?.versions[key], existing ? [R, '👍'] : undefined);
+      assert.deepEqual(shown(await f.transcript(ALICE)), [['invalid reaction target', existing ? '👍:1:1' : '']]);
+    }
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.132-DESKTOP a newer invalid phone addition cannot suppress a later-arriving valid lower-timestamp reaction', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { T } = await sendToAlice(f, 'valid reaction wins'), own = f.h.ctx.aci, R = T + 1000, before = stateOf(f);
+    await f.h.phoneSends([events.reaction(alice, R + 100, own, T, 'invalid')]);
+    await f.settled('newer invalid addition ignored');
+    assert.equal(stateOf(f), before, 'invalid addition must not win the account-state key');
+    const valid = events.reaction(alice, R, own, T, '🎉');
+    await f.h.phoneSends([valid]); await f.settled('older valid addition applied');
+    assert.deepEqual(f.h.store().get('profile', 'account-state').versions[`reaction:${own}:${T}`], [R, '🎉']);
+    assert.deepEqual(shown(await f.transcript(ALICE)), [['valid reaction wins', '🎉:1:1']]);
+    const applied = stateOf(f);
+    await f.h.phoneSends([valid]); await f.settled('valid addition replayed');
+    assert.equal(stateOf(f), applied, 'one reaction, unchanged on a new-guid replay');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.132-DESKTOP invalid phone reaction before text cannot poison the valid reaction replay', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const own = f.h.ctx.aci, T = f.h.clock.now - 30_000, R = T + 1000, before = stateOf(f);
+    await f.h.phoneSends([events.reaction(alice, R + 100, own, T, '👍👍')]);
+    await f.settled('invalid reaction before text ignored');
+    assert.equal(stateOf(f), before, 'no reaction key even while its target is absent');
+    await f.h.phoneSends([events.reaction(alice, R, own, T, '🔥')]);
+    await f.settled('valid reaction retained before text');
+    assert.deepEqual(f.h.store().get('profile', 'account-state').versions[`reaction:${own}:${T}`], [R, '🔥']);
+    await f.h.phoneSends([events.text(alice, T, 'text after reaction')]);
+    await f.settled('text replays valid reaction');
+    assert.deepEqual(shown(await f.transcript(ALICE)), [['text after reaction', '🔥:1:1']]);
+    const applied = stateOf(f);
+    await f.h.phoneSends([events.text(alice, T, 'text after reaction'), events.reaction(alice, R, own, T, '🔥')]);
+    await f.settled('text and reaction replayed');
+    assert.equal(stateOf(f), applied, 'one text and one reaction after replay');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.132-DESKTOP phone removal ignores its emoji, keeps its tombstone and rejects a stale valid addition', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { T } = await sendToAlice(f, 'removed reaction'), own = f.h.ctx.aci, R = T + 1000;
+    await f.h.phoneSends([events.reaction(alice, R, own, T, '👍'), events.reaction(alice, R + 2, own, T, 'not-emoji', true)]);
+    await f.settled('phone removal applied');
+    assert.deepEqual(f.h.store().get('profile', 'account-state').versions[`reaction:${own}:${T}`], [R + 2, '']);
+    assert.deepEqual(shown(await f.transcript(ALICE)), [['removed reaction', '']]);
+    const removed = stateOf(f);
+    await f.h.phoneSends([events.reaction(alice, R + 1, own, T, '🎉'), events.reaction(alice, R + 3, own, T, 'invalid')]);
+    await f.settled('stale add and invalid newer add ignored');
+    assert.equal(stateOf(f), removed, 'the dated removal survives both additions');
+  } finally { await f.cleanup(); }
+});
+
 test('AC1 persists encrypted: no reaction or target id in the clear at rest or on the wire (the scanner first proven on planted plaintext)', async () => {
   const f = await messagesFixture();
   const control = await mkdtemp(join(tmpdir(), 'msgr-reaction-scan-'));
