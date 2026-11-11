@@ -223,7 +223,8 @@ export const linkNative: LinkNative = Object.freeze({
  *     MSGR-11.123-DESKTOP): a session save (every signalEncrypt / signalDecrypt) re-seals only that small record, never
  *     the `protocol` namespace (linked identity, ~100 EC + ~100 Kyber prekey records, reuse protection). Sessions an
  *     earlier build kept in the single protocol/signal-sessions map are still READ (a missing record falls back to it;
- *     a null one never does) and never rewritten; an off-schema record fails closed and is never overwritten;
+ *     a null one never does), and the save that moves a device per record removes its entry from that map once (the
+ *     map a null tombstone once empty); an off-schema record fails closed and is never overwritten;
  *   - this device's prekeys live in protocol/prekey-state. EC consumption first persists protocol/prekeys-used
  *     protection, then deletes the private EC record and its pending upload id (last-resort Kyber is reusable by
  *     design): key consumption, the one protocol write a PreKeySignalMessage decrypt still makes.
@@ -233,7 +234,7 @@ export const linkNative: LinkNative = Object.freeze({
 export interface ProtocolBacking { get(namespace: 'protocol' | 'inbox', id: string): unknown; put(namespace: 'protocol' | 'inbox', id: string, value: unknown): Promise<void> }
 export const ownSessionNamespace = 'inbox', ownSessionFormat = 'msgr-own-session/1';
 export const ownSessionRecordId = (deviceId: number) => `own-session/${deviceId}`;
-/** The earlier single-record layout of own-device sessions (read only, never written). */
+/** The earlier single-record layout of own-device sessions (read as a fallback; written only to remove a migrated device). */
 export const signalSessionsRecordId = 'signal-sessions', signalSessionsFormat = 'msgr-signal-sessions/1';
 export { usedPrekeysRecordId, usedPrekeysFormat } from './prekeys.js';
 export type InstallResult = 'installed' | 'foreign-identity' | 'invalid';
@@ -248,9 +249,23 @@ export interface OwnDeviceSessions {
   open(deviceId: number, content: string): Promise<OpenResult>;
 }
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** Own-device session state over `store`: one sealed record per device, a miss falling back to the earlier map (read once). */
+/**
+ * Own-device session state over `store`: one sealed record per device, a miss falling back to the earlier map (read once).
+ * The migration completes per device: the save that seals a device's record then removes that device's entry from the
+ * earlier map (ONE protocol write, once; the map dropped as a null tombstone when it empties), so no stale SessionRecord
+ * outlives its move. A leftover entry beside an existing record (an interrupted migration) goes on the next save; an
+ * off-schema map is never rewritten.
+ */
 function ownSessionState(store: ProtocolBacking) {
   let legacy: Record<string, unknown> | null = null;
+  const legacyMap = (): Record<string, unknown> => {
+    if (!legacy) {
+      const old = store.get('protocol', signalSessionsRecordId);
+      if (old !== undefined && old !== null && (!isRecord(old) || old.format !== signalSessionsFormat || !isRecord(old.sessions))) throw new Error('sessions unreadable');
+      legacy = isRecord(old) ? old.sessions as Record<string, unknown> : {};
+    }
+    return legacy;
+  };
   const read = (device: number): string | undefined => {
     const value = store.get(ownSessionNamespace, ownSessionRecordId(device));
     if (value === null) return undefined;
@@ -260,15 +275,18 @@ function ownSessionState(store: ProtocolBacking) {
       }
       return value.value;
     }
-    if (!legacy) {
-      const old = store.get('protocol', signalSessionsRecordId);
-      if (old !== undefined && (!isRecord(old) || old.format !== signalSessionsFormat || !isRecord(old.sessions))) throw new Error('sessions unreadable');
-      legacy = old === undefined ? {} : old.sessions as Record<string, unknown>;
-    }
-    const found = Object.hasOwn(legacy, String(device)) ? legacy[String(device)] : undefined;
+    const map = legacyMap(), found = Object.hasOwn(map, String(device)) ? map[String(device)] : undefined;
     return typeof found === 'string' ? found : undefined;
   };
-  const write = (device: number, value: string) => store.put(ownSessionNamespace, ownSessionRecordId(device), { format: ownSessionFormat, value });
+  const write = async (device: number, value: string) => {
+    await store.put(ownSessionNamespace, ownSessionRecordId(device), { format: ownSessionFormat, value });
+    let map: Record<string, unknown>;
+    try { map = legacyMap(); } catch { return; }
+    if (!Object.hasOwn(map, String(device))) return;
+    const rest = Object.fromEntries(Object.entries(map).filter(([key]) => key !== String(device)));
+    await store.put('protocol', signalSessionsRecordId, Object.keys(rest).length === 0 ? null : { format: signalSessionsFormat, sessions: rest });
+    legacy = rest;
+  };
   return { read, write };
 }
 type StoredKey = { id: number; record: string };
@@ -452,7 +470,7 @@ export interface PeerSessions {
   groupSeal(groupId: string, padded: Uint8Array): Promise<string | null>;
   /**
    * The registration id of the session this device holds with (aci, deviceId): a peer session, or for this account's own
-   * aci the own-device session (inbox/own-session/<deviceId>, else the earlier protocol/signal-sessions map; read only);
+   * aci the own-device session (inbox/own-session/<deviceId>, else the earlier protocol/signal-sessions map; never written here);
    * null when there is none.
    */
   registration(aci: string, deviceId: number): Promise<number | null>;

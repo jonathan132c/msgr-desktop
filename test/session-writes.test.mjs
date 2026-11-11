@@ -4,7 +4,9 @@
 // production link flow, the delivery session, the coordinator, link-native.ts ownDeviceSessions over real libsignal on
 // both ends); writes observed at the store's put (h.puts, or a recording wrapper over the same real store) and as the
 // sealed protocol.rec file on disk. The earlier protocol/signal-sessions map stays READABLE (a missing record falls back
-// to it) and is never written again. Pre-fix red run: fixtures/sync/prefix-red.mjs -> fixtures/sync/retained/.
+// to it); a device's entry is removed from it ONCE, by the save that moves that device's session per record (the map
+// dropped as a null tombstone once empty), so no stale SessionRecord stays at rest and no later save rewrites protocol.
+// Pre-fix red run: fixtures/sync/prefix-red.mjs -> fixtures/sync/retained/.
 // Every wait is on a production settled() signal, bounded and named.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +39,7 @@ const phoneBundle = (h) => decodeKeyBundle(Buffer.from(JSON.stringify(h.phone.bu
  * A store as an earlier build left it: the phone session ONLY in protocol/signal-sessions (msgr-signal-sessions/1). The
  * session is made by the production layer over a scratch backing, then written in that map's exact shape.
  */
-async function legacyOnly(h) {
+async function legacyOnly(h, extra = []) {
   const scratch = new Map();
   const mem = { get: (ns, id) => structuredClone(scratch.get(`${ns}/${id}`)), put: async (ns, id, v) => { scratch.set(`${ns}/${id}`, structuredClone(v)); } };
   const made = syncSessions({ ctx: h.context(), store: mem });
@@ -45,7 +47,7 @@ async function legacyOnly(h) {
   const first = await made.seal(1, pad160(Buffer.from('first under the earlier layout')));
   const raw = scratch.get(`inbox/${ownSessionId(1)}`)?.value ?? scratch.get(`protocol/${signalSessionsRecordId}`)?.sessions?.['1'];
   assert.equal(typeof raw, 'string', 'the scratch session exists');
-  const legacy = { format: signalSessionsFormat, sessions: { 1: raw } };
+  const legacy = { format: signalSessionsFormat, sessions: Object.fromEntries([[1, raw], ...extra.map((d) => [d, raw])]) };
   await h.store().put('protocol', signalSessionsRecordId, legacy);
   return { first, legacy, raw };
 }
@@ -103,21 +105,24 @@ test('MSGR-11.123 positive control: a PreKeySignalMessage decrypt still consumes
   } finally { await h.cleanup(); }
 });
 
-test('MSGR-11.123 migration: a session held only in the earlier map stays readable, and a save never rewrites that map', async () => {
+test('MSGR-11.123 migration: a session held only in the earlier map stays readable, and its save removes it from that map once', async () => {
   let h = await syncHarness();
   try {
-    const { first, legacy } = await legacyOnly(h);
-    const legacyFile = await protocolBytes(h);
+    const { first } = await legacyOnly(h);
     assert.equal(await sessionsOf(h).hasSession(1), true, 'readable through the fallback');
     assert.equal(await messagePeers({ ctx: h.context(), store: h.store() }).registration(h.ctx.aci, 1), h.phone.registrationId, 'registration() reads it too');
     assert.equal(await h.phone.open(h.ctx.deviceId, first.content), 'first under the earlier layout');
     const log = [];
     const second = await sessionsOf(h, log).seal(1, pad160(Buffer.from('second, saved per record')));
-    assert.deepEqual(log, [{ ns: 'inbox', id: ownSessionId(1) }], 'the save lands per record only');
-    assert.deepEqual(h.store().get('protocol', signalSessionsRecordId), legacy, 'the earlier map is unchanged');
-    assert.deepEqual(await protocolBytes(h), legacyFile, 'the sealed protocol file is byte-identical');
+    assert.deepEqual(log, [{ ns: 'inbox', id: ownSessionId(1) }, { ns: 'protocol', id: signalSessionsRecordId }],
+      'the save lands per record, then ONE protocol write drops the migrated entry');
+    assert.equal(h.store().get('protocol', signalSessionsRecordId), null, 'the emptied earlier map is dropped: no stale SessionRecord at rest');
+    const migrated = await protocolBytes(h);
     // The per-record value wins over the stale earlier copy: read from it, this seal would repeat `second`'s counter.
-    const third = await sessionsOf(h).seal(1, pad160(Buffer.from('third, from the per-record session')));
+    const later = [];
+    const third = await sessionsOf(h, later).seal(1, pad160(Buffer.from('third, from the per-record session')));
+    assert.deepEqual(later, [{ ns: 'inbox', id: ownSessionId(1) }], 'a later save writes per record only: the migration ran once');
+    assert.deepEqual(await protocolBytes(h), migrated, 'the sealed protocol file is byte-identical after the migration');
     assert.equal(await h.phone.open(h.ctx.deviceId, second.content), 'second, saved per record');
     assert.equal(await h.phone.open(h.ctx.deviceId, third.content), 'third, from the per-record session');
     const stored = h.store().get(native.ownSessionNamespace ?? 'inbox', ownSessionId(1));
@@ -126,9 +131,29 @@ test('MSGR-11.123 migration: a session held only in the earlier map stays readab
     assert.deepEqual(await scanForSecrets(h.linked.s.dir, privateNeedles([Buffer.from(stored.value, 'base64')])), [], 'the record is sealed at rest');
     h = await h.restart();
     assert.equal(await sessionsOf(h).hasSession(1), true, 'readable after a relaunch');
-    const fourth = await sessionsOf(h).seal(1, pad160(Buffer.from('fourth, after a relaunch')));
+    const relaunched = [];
+    const fourth = await sessionsOf(h, relaunched).seal(1, pad160(Buffer.from('fourth, after a relaunch')));
     assert.equal(await h.phone.open(h.ctx.deviceId, fourth.content), 'fourth, after a relaunch');
-    assert.deepEqual(h.store().get('protocol', signalSessionsRecordId), legacy, 'still unchanged after a relaunch');
+    assert.deepEqual(relaunched, [{ ns: 'inbox', id: ownSessionId(1) }], 'per record only after a relaunch too');
+    assert.equal(h.store().get('protocol', signalSessionsRecordId), null, 'still dropped after a relaunch');
+  } finally { await h.cleanup(); }
+});
+
+test('MSGR-11.123 migration: only the saved device leaves the earlier map; a leftover entry beside a per-record one goes on the next save', async () => {
+  const h = await syncHarness();
+  try {
+    const { legacy, raw } = await legacyOnly(h, [3]);
+    const log = [];
+    await sessionsOf(h, log).seal(1, pad160(Buffer.from('device 1 migrates')));
+    assert.deepEqual(log, [{ ns: 'inbox', id: ownSessionId(1) }, { ns: 'protocol', id: signalSessionsRecordId }]);
+    assert.deepEqual(h.store().get('protocol', signalSessionsRecordId), { format: signalSessionsFormat, sessions: { 3: raw } }, 'device 3 stays in the map');
+    assert.equal(await sessionsOf(h).hasSession(3), true, 'device 3 still reads through the fallback');
+    // An interrupted migration (the per-record write landed, the map write did not): the stale entry goes on the next save.
+    await h.store().put('protocol', signalSessionsRecordId, legacy);
+    const again = [];
+    await sessionsOf(h, again).seal(1, pad160(Buffer.from('the per-record session wins')));
+    assert.deepEqual(again, [{ ns: 'inbox', id: ownSessionId(1) }, { ns: 'protocol', id: signalSessionsRecordId }]);
+    assert.deepEqual(h.store().get('protocol', signalSessionsRecordId), { format: signalSessionsFormat, sessions: { 3: raw } }, 'the leftover entry is gone');
   } finally { await h.cleanup(); }
 });
 
