@@ -1,0 +1,54 @@
+key: MSGR-11.126-DESKTOP
+exposedSurface:
+  capabilities:
+    - sync.conversations
+  registrationApi: false
+  recoveryKeyApi: false
+conversationListing:
+  process: main
+  boundary: src/main/sync-boundary.ts
+  dispatcher: src/main/security.ts
+  renderer: src/renderer/sync.js
+  requestFields: []
+  response:
+    schemaVersion: 1
+    rows:
+      type: array
+      maxItems: 500
+      dense: true
+      extraProperties: false
+      item:
+        title:
+          type: string
+          maxCodeUnits: 4096
+          emptyWhenOmitted: true
+        kind:
+          type: string
+          enum:
+            - direct
+            - group
+            - noteToSelf
+        onTop:
+          type: boolean
+      itemExtraProperties: false
+  order: accepted only, pinned first, then lexicographic conversation id
+  snapshotValidation: complete current snapshot on every read, including rows beyond the response limit
+  viewCache: false
+  writes: false
+  sends: false
+  identifiersAndKeys: never exposed
+  failure: existing coordinator empty collection for unreadable or unlinked state; generic capability refusal for off-schema responses
+  compatibility: sync.status and sync.conversation unchanged and owned by MSGR-12.7-DESKTOP
+proof:
+  tests: test/sync-capability.test.mjs
+  workRegression: MSGR-11.126 bounded listing work
+  rowCounts:
+    - 1
+    - 10
+    - 500
+  observation: production renderer and preload in a VM over real dispatcher, encrypted store and coordinator; forwarding snapshot-parse and conversation-sort observations
+  rebuildingRefresh: two full validations (status plus collection), one conversation sort, one collection IPC, no indexed IPC
+  unchangedPoll: one status validation, no conversation sort or collection IPC
+  limits: pass counts bound repeated reconstruction, not constant computational cost or pixel geometry
+exposes: []
+dependsOn: []

@@ -436,6 +436,9 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const deliveryList = [...(delivery.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const sync = await readFile(new URL('contracts/msgr-12-7-desktop.yaml', root), 'utf8');
   const syncList = [...(sync.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const collection = await readFile(new URL('contracts/msgr-11-126-desktop.yaml', root), 'utf8');
+  const collectionList = [...(collection.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(collectionList, ['sync.conversations']);
   const chats = await readFile(new URL('contracts/msgr-13-2-desktop.yaml', root), 'utf8');
   const chatsList = [...(chats.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const search = await readFile(new URL('contracts/msgr-13-3-desktop.yaml', root), 'utf8');
@@ -488,7 +491,7 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const usernameList = [...(username.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const block = await readFile(new URL('contracts/msgr-15-7-desktop.yaml', root), 'utf8');
   const blockList = [...(block.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
-  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList,
+  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
     ...blockList], Object.keys(capabilities));

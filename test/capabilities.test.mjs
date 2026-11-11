@@ -32,7 +32,7 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
   // messages.edit (MSGR-14.6-DESKTOP), last; safety.status, safety.verify and safety.accept (MSGR-15.2-DESKTOP) after attachments.image.
   assert.deepEqual(Object.keys(capabilities),
     ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install', 'link.status', 'link.newCode',
-      'settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation',
+      'settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations',
       'chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
       'chats.layout', 'chats.setLayout',
       'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',

@@ -18,7 +18,7 @@ import { maintainPrekeys } from '../../../dist/main/prekeys.js';
 import { createAccountSync } from '../../../dist/main/account-sync.js';
 import { createChats } from '../../../dist/main/chats.js';
 import { createMessageSearch } from '../../../dist/main/search.js';
-import { createInitialSync } from '../../../dist/main/sync.js';
+import { createInitialSync, linkedStateRecordId, syncNamespace } from '../../../dist/main/sync.js';
 import { httpsKeyBundle, syncSessions } from '../../../dist/main/sync-ports.js';
 import { linkedDevice, within } from '../unlink/harness.mjs';
 import { signalDevice, syncFrame } from './phone.mjs';
@@ -87,10 +87,15 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   // The put spy records the size of every value the coordinator persists (namespace, id, JSON length); it forwards to the real store.
   // MSGR-14.22-DESKTOP: `held` (set by holdPut()) holds the NEXT put until its release, then forwards it to the real store.
   const puts = [], spied = new WeakMap();
+  let snapshotReads = 0;
   let held = null;
   const observed = (s) => {
     const write = (ns, id, value) => { puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); };
-    if (!spied.has(s)) spied.set(s, Object.freeze({ get: (ns, id) => s.get(ns, id),
+    // Forward every read; the listing regression observes only an aggregate count of linked-state reads, never contents.
+    if (!spied.has(s)) spied.set(s, Object.freeze({ get: (ns, id) => {
+      if (ns === syncNamespace && id === linkedStateRecordId) snapshotReads++;
+      return s.get(ns, id);
+    },
       put: (ns, id, value) => {
         if (faults.put?.(ns, id)) return Promise.reject(new Error('injected store write failure'));
         if (!held) return write(ns, id, value);
@@ -145,7 +150,8 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     return docs;
   };
   const h = {
-    linked, ctx, phone: thePhone, session, mailbox, sync, account: accountSync, search, chats, requests, acks, timers, opens, answers, puts, clock, settled, store: () => store, hooks, http, context,
+    linked, ctx, phone: thePhone, session, mailbox, sync, account: accountSync, search, chats, requests, acks, timers, opens, answers, puts,
+    snapshotReads: () => snapshotReads, clock, settled, store: () => store, hooks, http, context,
     /** The server's live own devices besides this computer (mutable: a test links or relinks a device mid-run). */
     live, ownDevice,
     /** The PUT /v1/messages bodies this computer sent, parsed. */

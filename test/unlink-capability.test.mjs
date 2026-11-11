@@ -21,10 +21,11 @@ const boundaryFor = (h, pending = false) => unlinkBoundary({ context: () => h.li
 
 test('AC3: the registry gains exactly a read-only devices view and the unlink confirm; nothing can mint a code or link another device', () => {
   // Followed only by MSGR-12.10-DESKTOP's read-only idle.status, MSGR-12.12-DESKTOP's read-only delivery.status and
-  // MSGR-12.7-DESKTOP's read-only sync pair, then MSGR-13.2-DESKTOP's chats.* channels (none links or names a device).
+  // MSGR-12.7-DESKTOP's read-only sync pair and MSGR-11.126-DESKTOP's read-only sync.conversations, then MSGR-13.2-DESKTOP's
+  // chats.* channels (none links or names a device).
   const channels = Object.keys(capabilities), at = channels.indexOf('settings.devices');
-  assert.deepEqual(channels.slice(at, at + 6), ['settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation']);
-  assert.deepEqual(channels.slice(at + 6), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
+  assert.deepEqual(channels.slice(at, at + 7), ['settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations']);
+  assert.deepEqual(channels.slice(at + 7), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
     'chats.layout', 'chats.setLayout',
     'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
     'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',

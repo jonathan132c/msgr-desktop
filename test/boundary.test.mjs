@@ -125,6 +125,13 @@ test('MSGR-15.7-DESKTOP: on an unlinked computer chats.blockStatus is unknown, B
   for (const channel of ['chats.blockStatus', 'chats.block', 'chats.unblock']) await assert.rejects(call(channel, { ref: 'nope' }), /capability refused/);
 });
 
+test('MSGR-11.126-DESKTOP: the composed sync boundary includes the empty collection on an unlinked computer', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  assert.deepEqual(Object.keys(syncHandlers), ['sync.status', 'sync.conversation', 'sync.conversations']);
+  assert.deepEqual(await dispatchCapability(syncHandlers,
+    { senderUrl: entry, entrypoint: entry, channel: 'sync.conversations', payload: {} }), { schemaVersion: 1, rows: [] });
+});
+
 test('MSGR-16.4-DESKTOP: on an unlinked computer username.status is unavailable, Copy copies nothing, Reset mints nothing, a check refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
   const call = (channel, payload) => dispatchCapability(usernameHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });

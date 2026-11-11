@@ -23,8 +23,11 @@ export function windowOpenAction() { return { action: 'deny' } as const; }
 /** Every permission request and permission check is refused. */
 export function permissionDecision(): false { return false; }
 
-type FieldType = 'string' | 'number' | 'boolean';
+/** Shared listing cap; kept here so response validation and sync-boundary need no runtime cycle. */
+export const maxListedConversations = 500;
+type FieldType = 'string' | 'number' | 'boolean' | 'conversationRows';
 type FieldSpec = Readonly<Record<string, FieldType>>;
+type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 'noteToSelf'; onTop: boolean }>;
 /**
  * The reviewed renderer capabilities (MSGR-12.1-DESKTOP): the ONLY privileged requests the sandboxed
  * renderer can make, via the frozen `window.msgr.invoke` bridge in src/preload/preload.cjs. Each entry lists
@@ -45,7 +48,8 @@ type FieldSpec = Readonly<Record<string, FieldType>>;
  * state and how many queued sends are pending or parked; it takes no input and returns no message, recipient, guid,
  * credential or key. sync.status and sync.conversation (MSGR-12.7-DESKTOP) are served by sync-boundary.ts: a read-only
  * view of the phone-synced initial state (a state, counts and two privacy switches; one listed conversation's title,
- * kind and pinned-to-top flag `onTop` by index); they never return an aci, number hash, profile key, group key,
+ * kind and pinned-to-top flag `onTop` by index). sync.conversations (MSGR-11.126-DESKTOP) returns those same fields
+ * as at most 500 ordered rows from one freshly validated view; these channels never return an aci, number hash, profile key, group key,
  * credential or key. chats.status, chats.list, chats.contact and chats.start (MSGR-13.2-DESKTOP) are served by
  * chats-boundary.ts: the chat list rows (title, kind, onTop, time label, unread count, mention flag, draft preview and an
  * opaque ref), the New message picker's contacts by display name and an opaque per-launch ref only, and the one write,
@@ -225,6 +229,8 @@ export const capabilities = Object.freeze({
       requests: 'number', readReceipts: 'boolean', linkPreviews: 'boolean' }) as FieldSpec }),
   'sync.conversation': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', title: 'string', kind: 'string', onTop: 'boolean' }) as FieldSpec }),
+  'sync.conversations': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', rows: 'conversationRows' }) as FieldSpec }),
   'chats.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number', contacts: 'number', revision: 'number' }) as FieldSpec }),
   'chats.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
@@ -361,6 +367,7 @@ export interface CapabilityContract {
   'sync.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; contacts: number; groups: number;
     conversations: number; requests: number; readReceipts: boolean; linkPreviews: boolean } };
   'sync.conversation': { request: { index: number }; response: { schemaVersion: number; found: boolean; title: string; kind: string; onTop: boolean } };
+  'sync.conversations': { request: Record<string, never>; response: { schemaVersion: 1; rows: readonly SyncConversationRow[] } };
   'chats.status': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; rows: number; requests: number; contacts: number;
     revision: number } };
   'chats.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; title: string; kind: string; onTop: boolean;
@@ -455,8 +462,22 @@ function exactRecord(value: unknown, spec: FieldSpec): value is Record<string, u
   const own = Reflect.ownKeys(value), fields = Object.keys(spec);
   return own.length === fields.length && fields.every((f) => {
     const field = Object.getOwnPropertyDescriptor(value, f);
-    return field !== undefined && 'value' in field && typeof field.value === spec[f];
+    return field !== undefined && 'value' in field && (spec[f] === 'conversationRows'
+      ? conversationRows(field.value) : typeof field.value === spec[f]);
   });
+}
+/** Only dense, ordinary arrays of closed data rows. Never invoke a row/array accessor while validating. */
+function conversationRows(value: unknown): value is readonly SyncConversationRow[] {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length > maxListedConversations
+    || Reflect.ownKeys(value).length !== value.length + 1) return false;
+  const rowSpec: FieldSpec = { title: 'string', kind: 'string', onTop: 'boolean' };
+  for (let index = 0; index < value.length; index++) {
+    const field = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!field || !('value' in field) || !exactRecord(field.value, rowSpec)) return false;
+    const row = field.value;
+    if ((row.title as string).length > 4096 || !['direct', 'group', 'noteToSelf'].includes(row.kind as string)) return false;
+  }
+  return true;
 }
 /** Fail-closed validation: a typed request only for a registered channel with an exactly-shaped payload. */
 export function validateCapabilityRequest(channel: unknown, payload: unknown): CapabilityVerdict {
@@ -485,7 +506,8 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
   let response: unknown;
   try {
     response = await (handler as (request: CapabilityContract[Capability]['request']) => unknown)(verdict.request);
+    if (!exactRecord(response, capabilities[verdict.channel].response)
+      || (verdict.channel === 'sync.conversations' && response.schemaVersion !== 1)) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
-  if (!exactRecord(response, capabilities[verdict.channel].response)) throw new Error('capability refused');
   return response;
 }
