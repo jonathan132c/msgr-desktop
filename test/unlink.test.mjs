@@ -14,11 +14,13 @@ import { createOnboarding, onboardingFormat, onboardingNamespace, onboardingReco
 import { dayMs, expireAfterDays, idleUseFormat, idleUseNamespace, idleUseRecordId } from '../dist/main/idle-expiry.js';
 import { linkNative } from '../dist/main/link-native.js';
 import { readLinkedDevice } from '../dist/main/identity-adapter.js';
+import { prekeyStateId } from '../dist/main/prekeys.js';
 import { backoffMs, jitteredMs, remoteDoneStatuses, stableOpenMs, wipeSequence } from '../dist/main/unlink.js';
 import { classifyClose, httpsDeleteDevice, httpsProbe, revokedCloseCodes, watchSocket } from '../dist/main/unlink-ports.js';
 import { completeWipeAtStartup, nodeWipeFs, pendingRevocationFile, readPendingRevocation, wipeMarkerFile, wipeMarkerFormat } from '../dist/main/wipe.js';
 import { filesUnder, scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
 import { aci } from './fixtures/provisioning/phone.mjs';
+import { phoneEnvelope } from './fixtures/provisioning/flow.mjs';
 import { entrypoint, unlinkHarness, within } from './fixtures/unlink/harness.mjs';
 
 const secretsOf = (h) => [h.ctx.deviceAuth().password, h.ctx.identityKeyPair().toString('base64'), h.ctx.profileKey().toString('base64'),
@@ -40,6 +42,115 @@ async function assertWipedAndRelinked(h) {
   assert.deepEqual(await scanForSecrets(h.s.dir, secretsOf(h)), [], 'no credential, key or account id remains on disk');
   return relinked;
 }
+
+/** Holds a real maintenance tick inside its authenticated counts request, before entering a production wipe. */
+async function pausedPrekeyTick(h) {
+  const worker = h.prekeys.worker();
+  const tick = worker.kick().then(() => {
+    assert.doesNotThrow(() => h.s.store.get('protocol', prekeyStateId), 'the running tick drains before store closure');
+  });
+  await within(h.prekeys.gate.entered, 'prekey transport operation entered');
+  return { worker, tick };
+}
+async function finishPrekeyWipe(h, tick, completion) {
+  await h.prekeys.shutdowns.next(0, 'closeStore stopped the prekey worker');
+  assert.equal(h.store(), null, 'new ticks cannot find the old store');
+  assert.equal(h.prekeys.closures.items.length, 0, 'store closure waits for the running operation');
+  assert.doesNotThrow(() => h.s.store.get('protocol', prekeyStateId));
+  h.prekeys.gate.release();
+  await within(Promise.all([tick, completion]), 'prekey tick drained and wipe completed');
+  assert.equal(h.prekeys.closures.items.length, 1);
+  assert.deepEqual(h.prekeys.requests, [{ method: 'GET', path: '/v1/keys/count', authenticated: true, phase: 'running' }],
+    'an already-running tick must not initiate an authenticated PUT after closeStore starts shutdown');
+  assert.equal(h.wipes.items.length, 1);
+  return assertWipedAndRelinked(h);
+}
+
+test('MSGR-11.118: confirmed unlink suppresses PUT after paused counts; a fresh link publishes with a fresh worker', async () => {
+  const h = await unlinkHarness({ prekey: { pause: 'counts' } });
+  try {
+    const { worker, tick } = await pausedPrekeyTick(h);
+    const completion = h.service.confirmUnlink();
+    const fresh = await finishPrekeyWipe(h, tick, completion);
+    assert.equal(await completion, 'unlinked');
+    assert.notEqual(h.prekeys.worker(), worker, 'relink constructs an independent worker');
+    const phone = phoneEnvelope(fresh.status);
+    fresh.controlled.channels[0].deliver(phone.frame);
+    assert.equal((await fresh.flow.settled()).state, 'ready-for-initial-sync');
+    const armed = await h.prekeys.timers.next(0, 'fresh linked worker finished maintenance and armed its timer');
+    assert.equal(armed.cancelled, false);
+    const requests = h.prekeys.requests.length;
+    await within(worker.kick(), 'old worker remains stopped after fresh link');
+    assert.equal(h.prekeys.requests.length, requests, 'the old worker cannot use the newly linked store');
+    assert.deepEqual(h.prekeys.requests.filter((r) => r.method === 'PUT'),
+      [{ method: 'PUT', path: '/v1/keys', authenticated: true, phase: 'running' }], 'only the fresh worker publishes');
+  } finally { await h.cleanup(); }
+});
+for (const cause of [4403, 4401, 'revoked probe']) {
+  test(`MSGR-11.118: revocation ${cause} suppresses PUT after paused counts`, async () => {
+    const h = await unlinkHarness({ probeAnswer: 'revoked', prekey: { pause: 'counts' } });
+    try {
+      const { tick } = await pausedPrekeyTick(h);
+      h.service.start();
+      const socket = await h.sockets.next(0, 'revocation watcher created');
+      if (typeof cause === 'number') socket.end('revoked', cause);
+      else socket.end('network', 1006, false);
+      await h.prekeys.shutdowns.next(0, 'revocation entered closeStore');
+      await finishPrekeyWipe(h, tick, h.service.settled());
+      assert.equal(h.probes.length, cause === 'revoked probe' ? 1 : 0);
+      assert.equal(h.deletes.length, 0);
+    } finally { await h.cleanup(); }
+  });
+}
+test('MSGR-11.118: idle expiry suppresses PUT after paused counts at day 45, with no early wipe', async () => {
+  const clock = { wall: 1_800_000_000_000, mono: 0 }, start = clock.wall;
+  const h = await unlinkHarness({ idle: clock, prekey: { pause: 'counts' } });
+  try {
+    assert.equal(await h.idle.check(), 'ok', 'initialize the encrypted idle-use record');
+    const { tick } = await pausedPrekeyTick(h);
+    clock.mono = expireAfterDays * dayMs - 1; clock.wall = start + clock.mono;
+    assert.equal(await h.idle.check(), 'warning'); assert.equal(h.wipes.items.length, 0);
+    clock.mono++; clock.wall++;
+    const completion = h.idle.check();
+    await finishPrekeyWipe(h, tick, completion);
+    assert.equal(await completion, 'expired');
+    assert.equal(h.deletes.length, 0); assert.equal(h.probes.length, 0);
+  } finally { await h.cleanup(); }
+});
+test('MSGR-11.118: explicit service.stop and worker.stop drain a paused tick without causing an idle wipe', async () => {
+  const clock = { wall: 1_800_000_000_000, mono: 0 };
+  const h = await unlinkHarness({ idle: clock, prekey: { pause: 'counts' } });
+  try {
+    await h.idle.check();
+    const { worker, tick } = await pausedPrekeyTick(h);
+    h.service.start(); await h.sockets.next(0, 'watcher started before explicit stop');
+    h.service.stop();
+    const stopped = worker.stop();
+    h.prekeys.gate.release();
+    await within(Promise.all([tick, stopped, h.service.settled()]), 'explicit stop drained');
+    assert.equal(h.service.state(), 'stopped');
+    assert.equal(await h.idle.check(), 'ok');
+    assert.deepEqual(h.steps, []); assert.equal(h.wipes.items.length, 0);
+    assert.equal(h.prekeys.requests.filter((r) => r.method === 'PUT').length, 0);
+    assert.doesNotThrow(() => h.store().get('protocol', prekeyStateId));
+  } finally { await h.cleanup(); }
+});
+test('MSGR-11.118: an already-dispatched PUT settles before unlink closes the store, without another request', async () => {
+  const h = await unlinkHarness({ prekey: { pause: 'publish' } });
+  try {
+    const { tick } = await pausedPrekeyTick(h);
+    assert.equal(h.prekeys.requests.filter((r) => r.method === 'PUT').length, 1, 'publication dispatched before stop');
+    const completion = h.service.confirmUnlink();
+    await h.prekeys.shutdowns.next(0, 'unlink stopped worker with PUT in flight');
+    assert.equal(h.prekeys.closures.items.length, 0);
+    assert.equal(h.s.store.get('protocol', prekeyStateId).unpublished.signed, true, 'private half was persisted before send');
+    h.prekeys.gate.release();
+    await within(Promise.all([tick, completion]), 'in-flight PUT drained and unlink finished');
+    assert.deepEqual(h.prekeys.requests.map((r) => [r.method, r.path, r.phase]),
+      [['GET', '/v1/keys/count', 'running'], ['PUT', '/v1/keys', 'running']]);
+    await assertWipedAndRelinked(h);
+  } finally { await h.cleanup(); }
+});
 
 test('AC1: an explicit server revocation (close 4403) while running wipes exactly once and returns to linking', async () => {
   const h = await unlinkHarness();

@@ -44,7 +44,7 @@ async function device(t, serverOptions = {}) {
   const fault = { put: null, writes: 0 };
   const store = { get: (ns, id) => opened.store.get(ns, id),
     put: async (ns, id, value) => { fault.writes++; if (fault.put?.(fault.writes)) throw new Error('disk full'); return opened.store.put(ns, id, value); } };
-  const run = (now) => maintainPrekeys({ store, generator: gen.generator, publisher: server.publisher, now });
+  const run = (now, overrides = {}) => maintainPrekeys({ store, generator: gen.generator, publisher: server.publisher, now, ...overrides });
   return { dataDir, secretStore, store: opened.store, fault, gen, server, run, state: () => opened.store.get('protocol', prekeyStateId) };
 }
 const storeFile = (dataDir, ns) => readFile(join(dataDir, storeDirName, `${ns}.rec`));
@@ -137,6 +137,31 @@ test('MSGR-11.122 unreadable used-key protection refuses maintenance without ove
   assert.deepEqual(await snapshotTree(d.dataDir), protectedTree);
   assert.equal(d.server.spy.uploads.length, uploads);
   assert.notDeepEqual(protectedTree, before, 'the malformed-marker canary reached real storage');
+});
+
+test('MSGR-11.118: already-aborted maintenance leaves a pending upload untouched without reading, generating or publishing', async (t) => {
+  const { dataDir, run, gen, server, state } = await device(t, { mode: 'fail-always' });
+  assert.equal((await run(T0)).reason, 'publish-failed');
+  const pending = state(), before = await snapshotTree(dataDir), generated = calls(gen);
+  const countCalls = server.spy.countCalls, uploads = server.spy.uploads.length;
+  const controller = new AbortController(); controller.abort();
+  let reads = 0, writes = 0;
+  assert.deepEqual(await run(T0 + 1, { signal: controller.signal, store: {
+    get: () => { reads++; throw new Error('unexpected read'); }, put: async () => { writes++; },
+  } }), { ok: false, reason: 'stopped', recoverable: false });
+  assert.equal(reads, 0); assert.equal(writes, 0);
+  assert.deepEqual(calls(gen), generated); assert.equal(server.spy.countCalls, countCalls); assert.equal(server.spy.uploads.length, uploads);
+  assert.deepEqual(state(), pending); assert.deepEqual(await snapshotTree(dataDir), before);
+});
+test('MSGR-11.118: cancellation after counts is payload-free and stops before any native generation or persistence', async (t) => {
+  const { run, gen, state } = await device(t);
+  const controller = new AbortController(); let published = false;
+  const result = await run(T0, { signal: controller.signal, publisher: {
+    counts: async () => { controller.abort(); return { oneTime: 0, pqOneTime: 0 }; },
+    publish: async () => { published = true; return { ok: true }; },
+  } });
+  assert.deepEqual(result, { ok: false, reason: 'stopped', recoverable: false });
+  assert.deepEqual(calls(gen), { signed: 0, oneTime: 0, pq: 0 }); assert.equal(state(), undefined); assert.equal(published, false);
 });
 
 test('canary: the byte and upload scanners find a planted REAL private key (the absence checks are not vacuous)', async (t) => {

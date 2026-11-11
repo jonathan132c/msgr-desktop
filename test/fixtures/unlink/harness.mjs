@@ -5,15 +5,29 @@
 // signal (a socket opened, a delay requested, the service's settled()), bounded and named.
 import { openDeviceStore } from '../../../dist/main/device-store.js';
 import { createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from '../../../dist/main/idle-expiry.js';
+import { linkNative } from '../../../dist/main/link-native.js';
+import { createPrekeyWorker, keyCountsPath, keysPath } from '../../../dist/main/prekey-ports.js';
 import { createLinkFlow } from '../../../dist/main/provisioning.js';
 import { createUnlinkService, wipeSequence } from '../../../dist/main/unlink.js';
 import { recordUnlinkIntent, wipeDeviceState } from '../../../dist/main/wipe.js';
 import { freshStore, linkHarness, phoneEnvelope, spyNative } from '../provisioning/flow.mjs';
 import { controlledPorts, respondWith, serverResponses } from '../provisioning/phone.mjs';
+import { serverParse } from '../prekeys/server-parse.mjs';
 
 export const entrypoint = 'file:///app/dist/renderer/index.html';
-export const within = (promise, name, ms = 5000) => Promise.race([promise,
-  new Promise((_r, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms).unref())]);
+export async function within(promise, name, ms = 5000) {
+  let timeout;
+  try { return await Promise.race([promise,
+    new Promise((_r, reject) => { timeout = setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms); timeout.unref(); })]);
+  } finally { clearTimeout(timeout); }
+}
+
+/** An operation pauses on its own signal, never on elapsed time. release() is also safe during failure cleanup. */
+export function operationGate() {
+  const entered = Promise.withResolvers(), resumed = Promise.withResolvers();
+  return { entered: entered.promise, release: () => resumed.resolve(),
+    hold: () => { entered.resolve(); return resumed.promise; } };
+}
 
 /** A signal queue: push() records an item and wakes the next waiter; next(i) resolves once item i exists. */
 function signals() {
@@ -48,7 +62,7 @@ export async function linkedDevice() {
  * DELETE /v1/devices/:id (a number, 'network' to reject, or 'held' to keep it in flight until the test answers it
  * through `held`); `probeAnswer` answers the revocation probe.
  */
-export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked', windows = 2, failWipe = null, jitter = 1, idle = null } = {}) {
+export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked', windows = 2, failWipe = null, jitter = 1, idle = null, prekey = null } = {}) {
   const device = await linkedDevice();
   const { s } = device;
   let link = device.flow, store = s.store;
@@ -56,9 +70,41 @@ export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked'
   const deletes = [], probes = [], authUse = [], marks = [];
   const pages = Array.from({ length: windows }, (_, i) => ({ id: i, url: `${entrypoint}#chat-${i}`, loads: [] }));
   const relinked = signals();
+  // Opt-in MSGR-11.118 coverage: the same production worker factory as main.ts, with real native generation,
+  // encrypted persistence and authenticated publication. Only transport and timers are controlled. Witnesses omit
+  // credentials, bodies and keys. A held GET/PUT has already entered the send port when shutdown starts.
+  const gate = operationGate(), shutdowns = signals(), closures = signals(), timers = signals(), requests = [], workers = [];
+  let worker = null, shuttingDown = false;
+  const composePrekeys = () => {
+    if (!prekey) return;
+    shuttingDown = false;
+    worker = createPrekeyWorker({ store: () => store, native: linkNative, origin: 'https://chat.example.test',
+      now: () => idle?.wall ?? 1_800_000_000_000,
+      timer: (fn, ms) => { const armed = { fn, ms, cancelled: false }; timers.push(armed); return () => { armed.cancelled = true; }; },
+      send: async (method, path, auth, body) => {
+        requests.push({ method, path, authenticated: Boolean(auth.username && auth.password), phase: shuttingDown ? 'shutdown' : 'running' });
+        if (method === 'GET' && path === keyCountsPath) {
+          if (prekey.pause === 'counts') await gate.hold();
+          return { status: 200, body: Buffer.from(JSON.stringify({ oneTime: 100, pqOneTime: 100 })) };
+        }
+        if (method === 'PUT' && path === keysPath) {
+          if (prekey.pause === 'publish') await gate.hold();
+          return { status: serverParse(body).status, body: new Uint8Array(0) };
+        }
+        throw new Error('unexpected prekey route');
+      } });
+    workers.push(worker);
+  };
+  composePrekeys();
   const wipe = wipeSequence({
     stopLink: () => { steps.push('stopLink'); link.stop(); },
-    closeStore: async () => { steps.push('closeStore'); store.close(); },
+    closeStore: async () => {
+      steps.push('closeStore');
+      const captured = store; store = null; shuttingDown = true;
+      const drained = worker?.stop(); shutdowns.push(null);
+      await drained;
+      captured.close(); closures.push(null);
+    },
     wipeState: async (pending) => { steps.push('wipeState'); await wipeDeviceState(s.dir, pending, failWipe ?? undefined); },
     resetWindows: () => { steps.push('resetWindows'); for (const page of pages) { page.url = entrypoint; page.loads.push(entrypoint); } },
     relink: async () => {
@@ -68,7 +114,8 @@ export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked'
       store = opened.store;
       const native = spyNative();
       const controlled = controlledPorts({ native: native.native, store, respond: respondWith(serverResponses.linked) });
-      link = createLinkFlow(controlled.ports);
+      link = createLinkFlow({ ...controlled.ports, onLinked: () => { void worker?.kick(); } });
+      composePrekeys();
       const status = await link.newCode();
       relinked.push({ status, controlled, native, flow: link });
     },
@@ -116,5 +163,10 @@ export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked'
     service = createUnlinkService(renewal.ports);
   } else service = createUnlinkService(ports);
   return { ...device, service, ports, sockets, delays, wipes, held, steps, deletes, probes, authUse, marks, pages, relinked,
-    idle: idleExpiry, renewal, idleWrites, store: () => store, link: () => link, cleanup: () => s.cleanup() };
+    prekeys: { worker: () => worker, gate, shutdowns, closures, timers, requests },
+    idle: idleExpiry, renewal, idleWrites, store: () => store, link: () => link, cleanup: async () => {
+      service.stop(); link.stop(); gate.release();
+      await Promise.all(workers.map((w) => w.stop())); await service.settled();
+      store?.close(); await s.cleanup();
+    } };
 }

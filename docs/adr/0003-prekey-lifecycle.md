@@ -1,6 +1,6 @@
 # ADR 0003: Linked-device prekey lifecycle over native libsignal and the existing PUT /v1/keys
 
-- Status: accepted (revised 2026-10-28: real generation, server-compatible publication and production scheduling)
+- Status: accepted (revised 2026-11-08: cooperative shutdown of running prekey maintenance, MSGR-11.118-DESKTOP)
 - Date: 2026-10-26
 - Ticket: MSGR-12.5-DESKTOP (blocked by MSGR-12.4/12.6-DESKTOP, MSGR-1.5/1.10-SERVER; relates to MSGR-4.4-IOS)
 - Consumption revision: MSGR-11.122-DESKTOP (2026-11-08)
@@ -55,6 +55,14 @@ serialization without its 0x08 type byte), Curve25519 keys serialized (33 bytes)
   generation or publication, repairing interrupted deletions and old marker-only consumption. Failed repair publishes
   nothing. This does not roll back session writes libsignal may already have performed. Unreadable reuse protection
   fails closed rather than permitting ID reuse. A message failing native authentication before consumption keeps its key.
+- `createPrekeyWorker()` in `prekey-ports.ts` is the shared production composition. Each scheduler owns an
+  `AbortController`; `stop()` synchronously marks it stopped, aborts its signal and cancels its timer, then returns
+  the running chain to drain. `maintainPrekeys()` checks that signal at entry, after awaited operations and before
+  publication, returning the payload-free `stopped` result. It starts no later generation, persistence or prekey
+  request after cancellation. Already-persisted, unconfirmed keys stay pending, including when a dispatched PUT
+  returns 204 after cancellation; a fresh worker can retry the identical upload. A replacement worker has its own
+  signal; the old tick cannot resume under the replacement's lifecycle. An encrypted put that already started
+  (including the write confirming a completed upload) may finish during the drain, with the captured store still open.
 
 ## Alternatives considered
 
@@ -88,7 +96,21 @@ serialization without its 0x08 type byte), Curve25519 keys serialized (33 bytes)
   opens with it. The retention bound (a cap or createdAt-based pruning reconciled against keys the server can no longer
   hand out) remains separate work. Until then the state record is cloned and re-sealed
   per tick and its pending filter is a Set lookup, so cost grows linearly with the pool.
-- Unlink/idle wipes stop maintenance first: `closeStore` clears the open store, then awaits `prekeys.stop()` (which
-  resolves once any in-flight tick has finished) before the store is closed and deleted. A tick only uses the store
-  `composeLink` opened and never opens one itself, so nothing authenticates during or after a wipe; `relink` composes a
-  fresh scheduler, and `composeLink` kicks it once the new store is open.
+- MSGR-11.118-DESKTOP addresses the MSGR-12.5 review at historical `main.ts:109` (now the `composeUnlink` closeStore
+  callback): waiting for `stop()` alone drained a tick but did not prevent that tick resuming from counts and sending
+  an authenticated PUT during the drain. Confirmed unlink, watcher revocation (4403/4401 or a revoked probe) and idle
+  expiry all enter the same `wipeSequence`. Its `closeStore` clears the open store and synchronously cancels the worker,
+  then awaits its running chain before closing and deleting the captured store. The tick retains its original store
+  and worker signal. `relink` constructs a fresh worker, which can publish only after a new phone-authorized link.
+- The former claim that "nothing authenticates during or after a wipe" was too broad. Cancellation prevents new
+  prekey requests after worker shutdown; it cannot retract an HTTPS request already dispatched. A running count,
+  PUT or encrypted write must still settle before store deletion. `httpsAuthed(origin, 30000)` uses a socket-idle
+  timeout, not a total elapsed deadline, so this change makes no faster-wipe deadline claim. Other workers' network
+  lifecycles and the confirmed unlink's preceding DELETE are outside this finding.
+- Shutdown regressions are in `test/prekeys.test.mjs`, `test/prekey-composition.test.mjs` and `test/unlink.test.mjs`
+  (rows prefixed `MSGR-11.118`). They use real encrypted storage and native generation with controlled operation
+  signals and transport. Both pending-state and confirmation puts are held before the real encrypted write lands,
+  then released after shutdown to assert that closure waits for completion. The unlink/revocation/idle rows fail on
+  the drain-only scheduler with an observed authenticated PUT after shutdown began, and pass with cancellation
+  (results in `docs/evidence/prekeys-msgr-12.5-desktop.md`). Live-server and attended OS/device/signing observations
+  remain incomplete.

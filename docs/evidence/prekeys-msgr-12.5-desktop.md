@@ -12,7 +12,7 @@ runs as part of `npm run check` against the compiled `dist/` output.
 - Production composition is live: `prekeyProvisioning()` in `src/main/prekey-ports.ts` yields the native generator and
   the authenticated `GET /v1/keys/count` + `PUT /v1/keys` publisher (this device's Basic auth over `unlink-ports.ts`
   `httpsAuthed`) when the build has a validated https origin, the store holds a linked device in
-  `ready-for-initial-sync` and the identity pair is valid. `src/main/main.ts` (`prekeyTick` / `schedulePrekeys`)
+  `ready-for-initial-sync` and the identity pair is valid. `src/main/main.ts` (`createPrekeyWorker` / `schedulePrekeys`)
   runs it at launch, after a fresh link and on an unref'd timer. Only an unconfigured build or an unlinked/unreadable
   device yields `not-provisioned` (no key, no request).
 
@@ -38,6 +38,55 @@ runs as part of `npm run check` against the compiled `dist/` output.
   device Basic-auth reader, with the server's retained native vectors.
 - `test/fixtures/fake-secret-store.mjs` (secret-store fakes, byte scanner) and `test/fixtures/provisioning/flow.mjs`
   (the production link flow over a real encrypted store).
+
+## MSGR-11.118-DESKTOP shutdown regression coverage
+
+The complete original finding was recovered from the board's
+`impl/verify/msgr-12-5-desktop/audit-findings.json`, first finding, historical `src/main/main.ts:109`.
+`closeStore` already awaited `prekeys.stop()` and `stop()` returned the running chain, but that tick could continue
+from `counts()` through generation and encrypted persistence to an authenticated PUT. The candidate now passes a
+worker-owned cancellation signal through the shared production `createPrekeyWorker` composition. Shutdown cancels
+before draining; store closure/deletion still waits for already-started operations. Wire formats, native verification,
+rotation/refill policy and encrypted persist-before-publish ordering are unchanged.
+
+Added assertions (the executed results follow the table):
+
+| Test file (rows prefixed `MSGR-11.118`) | Controlled observation asserted |
+|---|---|
+| `test/unlink.test.mjs` | Confirmed unlink, watcher 4403, watcher 4401 and revoked probe each stop a tick held inside its real publisher's counts request; releasing counts produces no authenticated PUT, drains before store closure and completes one shared wipe |
+| `test/unlink.test.mjs` | Encrypted idle-use initialization, no wipe at day 45 minus 1 ms, then idle expiry through the same shared wipe with a counts request held; explicit service/worker stop is a separate control that does not wipe |
+| `test/unlink.test.mjs` | After wipe the fixture phone authorizes a fresh link and its fresh worker publishes; the old worker remains inert. An already-dispatched PUT is a separate control: it settles before store closure and no second request starts |
+| `test/prekey-composition.test.mjs` | The shared production worker is paused after native signed, last-resort, EC pool and PQ pool generation; stopping suppresses all later generation/persistence/publication and drains before closure |
+| `test/prekey-composition.test.mjs` | Pending-state and confirmation puts are held before their real encrypted writes land, then released after stop; the started write finishes before store closure, no further operation starts and no timer rearms. Pending keys stay pending; an already-started confirmation may finish |
+| `test/prekey-composition.test.mjs` | Cancellation after encrypted persistence or during an already-dispatched PUT keeps pending keys intact (even if the dispatched PUT later returns 204); a fresh worker retries without counts or regeneration, retains them on a 503 and confirms the identical upload only on a new 204 |
+| `test/prekey-composition.test.mjs` | Synchronous cancellation notification, queued kicks suppressed, armed timer cancelled, already-queued timer callback inert and no rearm; an unstopped due timer still rotates normally |
+| `test/prekeys.test.mjs` | Already-aborted maintenance leaves a durable pending upload unchanged without reading or writing; cancellation after counts returns a payload-free stopped result before generation |
+
+`test/fixtures/unlink/harness.mjs` uses the production link, worker, unlink service, idle expiry and `wipeSequence`
+over a real encrypted store. Gates wait on operation-entered signals and explicit releases; bounded waits name the
+expected effect. Prekey request witnesses retain only method, path, authenticated/not-authenticated and lifecycle
+phase, never credentials, key material or upload bodies.
+
+Executed on darwin-arm64 (Node 22, libsignal-client 0.105.0), each through the kit's lifecycle wrapper after a fresh
+`npm run build`:
+
+- Pre-fix red: with only `controller.abort()` removed from `schedulePrekeys().stop()` (the drain-only behavior the
+  finding describes), `node --test --test-name-pattern=MSGR-11.118 test/unlink.test.mjs test/prekey-composition.test.mjs`
+  failed 14 of 18 rows. Confirmed unlink, 4403, 4401, the revoked probe and idle expiry each recorded
+  `{method: 'PUT', path: '/v1/keys', authenticated: true, phase: 'shutdown'}` after closeStore began. The generation
+  boundaries ran on through `persist` and `confirm`. The four rows that passed are controls that hold either way:
+  the unstopped due timer, the armed-timer cancel, the confirm boundary and the already-dispatched PUT.
+- With the fix restored: the same pattern over `test/prekeys.test.mjs`, `test/prekey-composition.test.mjs` and
+  `test/unlink.test.mjs` passed 20/20. The affected suites (`prekeys`, `prekey-composition`, `prekey-contract`,
+  `unlink`, `idle-expiry`, `security`, `capabilities`, `architecture-record`, `lint-coverage`) passed 141/141.
+  `npm run lint` passed.
+- `src/main/main.ts`, `prekeys.ts` and `prekey-ports.ts` are launch sources, so `npm run probe` was re-run.
+  `test/probe/reports/darwin-arm64.json` now passes against the current launch digest.
+- The full repository gate (`npm run check`) is run by the workflow, not recorded here.
+
+Cancellation does not retract requests already dispatched or provide a total
+wipe-time bound; the existing 30-second transport timeout measures socket inactivity. The separate prekey-pool
+retention finding remains open in ADR 0003.
 
 ## Incomplete, not passed
 
