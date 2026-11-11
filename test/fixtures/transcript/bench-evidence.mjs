@@ -14,8 +14,25 @@ export const retainedDir = new URL('retained/', import.meta.url);
 export const reportName = (platform, arch) => `bench-${platform}-${arch}.json`;
 /** The reproducible fixture: one chat of 10,000 messages from a fixed PRNG seed, written in batches by the production writer. */
 export const dataset = Object.freeze({ seed: 0x1310, messages: 10_000, batch: 1000, outgoingPercent: 40 });
-/** Chat opens timed (the first one, cold, is reported apart), and animation frames in the programmatic scroll run. */
-export const openRuns = 12, scrollFrames = 240;
+/** Chat opens timed (the first one, cold, is reported apart), and animation frames in the programmatic scroll run.
+ * MSGR-11.106-DESKTOP: with 11 warm opens the nearest-rank p95 was the 11th of 11, i.e. the MAX, so one open that missed a
+ * vsync (24.6 -> 33.2 ms at 120 Hz, exactly one extra 8.3 ms frame) decided the "p95" alone; with 40 warm opens the p95 is
+ * the 38th of 40. And one scroll pass is one sample of the host's state: the retained darwin-arm64 runs at unchanged
+ * production behaviour ranged 9.2..12.2 ms scroll p95 and 25.4..61.2 ms warm p95. So the scroll is run `scrollRuns` times
+ * and the MEDIAN pass by p95 frame time is the reported one (every pass's summary is retained beside it). */
+export const openRuns = 41, scrollFrames = 240, scrollRuns = 5;
+/** MSGR-11.106-DESKTOP: the base run the regression nit was measured against; the artifact records its comparison. */
+export const baseline = Object.freeze({ scrollP95FrameMs: 10.2 });
+/** The pass reported: the median of the passes ordered by p95 frame time (ties by index, so the choice is re-derivable). */
+export const medianRun = (summaries) => summaries.map((s, i) => ({ s, i })).sort((a, b) => a.s.p95FrameMs - b.s.p95FrameMs || a.i - b.i)[Math.floor(summaries.length / 2)].i;
+/** The comparison against the base run, derived from the reported scroll and its passes alone. Noise vs a real cause: the
+ * passes run the SAME build in the SAME process back to back, so their p95 spread is the host's noise; a base value inside
+ * [fastest, slowest] pass is reproduced by this build (baseWithinPasses), one below the fastest pass would be a regression. */
+export function comparison(scroll) {
+  const p95s = scroll.runs.map((r) => r.p95FrameMs), fastest = Math.min(...p95s), slowest = Math.max(...p95s), base = baseline.scrollP95FrameMs;
+  return { baseScrollP95FrameMs: base, scrollP95FrameMs: scroll.p95FrameMs, deltaMs: round(scroll.p95FrameMs - base), withinBase: scroll.p95FrameMs <= base,
+    passP95RangeMs: [fastest, slowest], passSpreadMs: round(slowest - fastest), baseWithinPasses: base >= fastest && base <= slowest };
+}
 /** Proposed targets. The fps floor: a perfect 60 Hz vsync measures 59.9x over a finite trace, so "60 fps" is met at >= 59. */
 export const targets = Object.freeze({ openPaintMs: 300, fps: 60, fpsFloor: 59 });
 export const openMetric = 'p95 over the warm opens of: row click -> the animation frame after the first frame that started after the transcript load landed (that load\'s frame has been presented)';
