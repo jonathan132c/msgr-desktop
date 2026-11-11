@@ -8,8 +8,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { IdentityKeyPair } from '@signalapp/libsignal-client';
-import { peerSessions, peerStateFormat, peerStateNamespace, peerStateRecordId } from '../dist/main/link-native.js';
+import { IdentityKeyPair, PreKeyRecord, PreKeySignalMessage } from '@signalapp/libsignal-client';
+import { peerSessions, peerStateFormat, peerStateNamespace, peerStateRecordId, signalSessionsRecordId,
+  usedPrekeysRecordId } from '../dist/main/link-native.js';
+import { prekeyStateId, rotationIntervalMs } from '../dist/main/prekeys.js';
+import { messagePeers } from '../dist/main/sync-ports.js';
 import * as messagesApi from '../dist/main/messages.js';
 import { decodeKeyBundle } from '../dist/main/sync-codec.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
@@ -17,6 +20,7 @@ import { accountNamespace, accountStateFormat, accountStateRecordId } from '../d
 import { freshStore } from './fixtures/provisioning/flow.mjs';
 import { canonical } from './fixtures/account-sync/phone.mjs';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
+import { privateNeedles } from './fixtures/fake-prekey-deps.mjs';
 import { alice, bob, cara, extraMemberAcis, groupId, markers, messagesFixture } from './fixtures/messages/harness.mjs';
 
 const { messagesRecordId } = messagesApi;
@@ -26,6 +30,75 @@ const ALICE = 'Alice Liddell', GROUP = 'Book club';
 /** Every byte that left this computer (request bodies, paths, socket frames it sent). */
 const egress = (f) => [...f.h.requests.map((r) => `${r.path} ${r.body ?? ''}`), ...f.h.acks].join('\n');
 const historyWrites = (f) => f.h.puts.filter((p) => p.id.startsWith('search-history-') || p.id === 'chat-activity').length;
+
+test('MSGR-11.122 peer consumption deletes persisted EC record', async (t) => {
+  let f = await messagesFixture();
+  const logged = [];
+  for (const method of ['log', 'info', 'warn', 'error', 'debug', 'trace']) t.mock.method(console, method, (...args) => logged.push(args));
+  const unchanged = (actual, expected, name) => assert.equal(JSON.stringify(actual) === JSON.stringify(expected), true, name);
+  const absent = (id) => {
+    const state = f.h.store().get('protocol', prekeyStateId);
+    assert.equal(state.oneTime.some((k) => k.id === id), false, 'persisted EC private record absent');
+    assert.equal(state.unpublished.oneTime.includes(id), false, 'consumed key never pending again');
+    assert.equal(f.h.store().get('protocol', usedPrekeysRecordId).oneTime.includes(id), true);
+  };
+  try {
+    const upload = await f.h.publishPrekeys(), id = upload.oneTimePreKeys[0].keyId, a1 = f.device(alice, 1);
+    assert.equal((await f.h.maintainPrekeys({ now: f.h.clock.now + rotationIntervalMs,
+      publisher: { counts: async () => ({ oneTime: 100, pqOneTime: 100 }), publish: async () => ({ ok: true }) } })).ok, true);
+    // Establish a different peer session, without consuming any desktop key.
+    const b = f.device(bob);
+    await f.h.sync.exclusive(async () => {
+      const peers = f.peerLayer();
+      assert.equal(await peers.install(bob, decodeKeyBundle(Buffer.from(JSON.stringify(b.bundleBody())), b.deviceId)), 'installed');
+      const sealed = await peers.seal(bob, b.deviceId, new Uint8Array(Buffer.from('unrelated peer')));
+      assert.equal(await b.open(f.me(), sealed.content), 'unrelated peer');
+    });
+    const before = f.h.store().get('protocol', prekeyStateId);
+    const own = f.h.store().get('protocol', signalSessionsRecordId);
+    const unrelatedId = peerStateRecordId('session', `${bob}.${b.deviceId}`);
+    const unrelated = f.h.store().get(peerStateNamespace, unrelatedId);
+    const privateHalf = Buffer.from(PreKeyRecord.deserialize(new Uint8Array(Buffer.from(before.oneTime.find((k) => k.id === id).record, 'base64'))).privateKey().serialize());
+    await a1.installFromUpload(f.me(), upload, f.h.ctx.registrationId);
+    const first = await f.frame(a1, textDoc(f.h.clock.now, 'consumption proof'));
+    const envelope = JSON.parse(first);
+    assert.equal(envelope.type, 'prekey');
+    assert.equal(PreKeySignalMessage.deserialize(new Uint8Array(Buffer.from(envelope.content, 'base64'))).preKeyId(), id);
+    await f.deliver([first]);
+    assert.equal((await f.transcript(ALICE)).some((row) => row.text === 'consumption proof'), true, 'native plaintext reaches production history');
+    absent(id);
+
+    await t.test('MSGR-11.122 consumed EC record stays absent after reload (peer)', async () => {
+      f = await f.relaunch(); absent(id);
+      const after = f.h.store().get('protocol', prekeyStateId);
+      unchanged(after.oneTime, before.oneTime.filter((k) => k.id !== id), 'unrelated EC keys preserved');
+      for (const field of ['signed', 'lastResort', 'pq', 'nextId']) unchanged(after[field], before[field], `${field} preserved`);
+      unchanged(f.h.store().get('protocol', signalSessionsRecordId), own, 'own-device sessions unchanged');
+      unchanged(f.h.store().get(peerStateNamespace, unrelatedId), unrelated, 'unrelated peer session unchanged');
+      assert.deepEqual(await scanForSecrets(f.h.linked.s.dir, privateNeedles([privateHalf])), []);
+    });
+    await t.test('MSGR-11.122 fresh session cannot reuse consumed EC prekey (peer)', async () => {
+      const fresh = peerDevice({ aci: alice, deviceId: 7, identity: a1.identity });
+      await fresh.installFromUpload(f.me(), upload, f.h.ctx.registrationId);
+      const sealed = await fresh.seal(f.me(), textDoc(f.h.clock.now + 1, 'reused key must fail'));
+      const result = await f.h.sync.exclusive(() => messagePeers({ ctx: f.h.context(), store: f.h.store() }).open(alice, fresh.deviceId, sealed.content));
+      assert.deepEqual(result, { ok: false, reason: 'decrypt' }, 'pinned valid identity, fresh address and base key, missing EC record');
+      absent(id);
+    });
+    await t.test('MSGR-11.122 consumption preserves unrelated keys and sessions (peer)', async () => {
+      await f.deliver([await f.frame(a1, textDoc(f.h.clock.now + 2, 'established session survives'))]);
+      assert.equal((await f.transcript(ALICE)).some((row) => row.text === 'established session survives'), true);
+      await f.deliver([await f.frame(b, textDoc(f.h.clock.now + 3, 'unrelated session survives'))]);
+      assert.equal(f.messages.refusals().decrypt, 0, 'unrelated peer session continues decrypting');
+      const fresh = peerDevice({ aci: alice, deviceId: 8, identity: a1.identity });
+      await fresh.installFromUpload(f.me(), { ...upload, oneTimePreKeys: upload.oneTimePreKeys.slice(1, 2) }, f.h.ctx.registrationId);
+      await f.deliver([await f.frame(fresh, textDoc(f.h.clock.now + 4, 'same last resort with fresh EC'))]);
+      assert.equal((await f.transcript(ALICE)).some((row) => row.text === 'same last resort with fresh EC'), true);
+      unchanged(f.h.store().get('protocol', prekeyStateId).lastResort, before.lastResort, 'last-resort Kyber remains reusable');
+    });
+    assert.deepEqual(logged, []);
+  } finally { await f.cleanup(); }
+});
 
 test('AC1 send: sealed only to the devices of Alice\'s server-corrected set, each decrypts the exact text once; the phone gets its sentSync', async () => {
   const f = await messagesFixture();

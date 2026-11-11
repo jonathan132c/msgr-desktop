@@ -389,16 +389,19 @@ let unlink: UnlinkService = composeUnlink();
 export const unlinkService = (): UnlinkService => unlink;
 // Prekey maintenance (MSGR-12.5-DESKTOP) runs in the main process on the store composeLink() opened: once that store is
 // open (launch, relink), right after a fresh link, then on an unref'd timer that waits at most an hour and wakes exactly
-// when the 48-hour rotation falls due. Ticks are serialized. Each tick composes from the linked-device context: the
+// when the 48-hour rotation falls due. Entire ticks share the session queue so an awaited generation/publication cannot
+// restore a consumed EC record from an older snapshot. Each tick composes from the linked-device context: the
 // native libsignal generator signing with the linked identity and PUT /v1/keys with this device's auth. An unconfigured
 // build, an unlinked or unreadable store composes nothing ('not-provisioned'): no keys, no network. A tick never opens
 // the store itself: during an unlink/idle wipe (openStore cleared) it finds none and does nothing.
 function prekeyTick() {
-  const store = openStore;
-  if (!store) return Promise.resolve(null);
-  const origin = server.state === 'configured' ? server.origin : '';
-  return maintainPrekeys({ store, now: Date.now(),
-    ...prekeyProvisioning({ store, native: linkNative, origin, send: httpsAuthed(origin, 30000) }) });
+  return initialSync.exclusive(async () => {
+    const store = openStore;
+    if (!store) return null;
+    const origin = server.state === 'configured' ? server.origin : '';
+    return maintainPrekeys({ store, now: Date.now(),
+      ...prekeyProvisioning({ store, native: linkNative, origin, send: httpsAuthed(origin, 30000) }) });
+  });
 }
 function composePrekeys() {
   return schedulePrekeys({ run: prekeyTick, now: Date.now,

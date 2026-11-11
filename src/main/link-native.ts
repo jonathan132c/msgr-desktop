@@ -6,7 +6,8 @@ import { CiphertextMessageType, Direction, Fingerprint, groupDecrypt, groupEncry
   from '@signalapp/libsignal-client';
 import { historyTransferInfo } from './history-codec.js';
 import { nonceLength, publicKeyLength, registrationIdRange, tagLength, type ProvisioningEnvelope } from './link-codec.js';
-import { prekeyStateId, type GeneratedPrekey, type PrekeyGenerator, type PrekeyKind } from './prekeys.js';
+import { prekeyStateId, readUsedPrekeys, removeConsumedOneTimePrekey, usedPrekeysFormat, usedPrekeysRecordId,
+  type GeneratedPrekey, type PrekeyGenerator, type PrekeyKind } from './prekeys.js';
 import { strictBase64, type WireBundle } from './sync-codec.js';
 
 /**
@@ -218,14 +219,14 @@ export const linkNative: LinkNative = Object.freeze({
  *     any processing) and a message under another identity is refused by libsignal's own trust check (open() reports
  *     `identity`, distinct from a `decrypt` failure of tampered ciphertext);
  *   - sessions live only as libsignal SessionRecord bytes in the encrypted store (protocol/signal-sessions); this
- *     device's prekeys are read from MSGR-12.5-DESKTOP's protocol/prekey-state record and never written there: a consumed
- *     one-time prekey is recorded in protocol/prekeys-used instead (a last-resort Kyber prekey is reusable by design).
+ *     device's prekeys live in protocol/prekey-state. EC consumption first persists protocol/prekeys-used protection,
+ *     then deletes the private EC record and its pending upload id (last-resort Kyber is reusable by design).
  * Nothing is logged or thrown with content; every failure is a typed result.
  */
 /** The encrypted store as the protocol layer sees it: `protocol` (one sealed namespace) and the per-record `inbox` (peer state). */
 export interface ProtocolBacking { get(namespace: 'protocol' | 'inbox', id: string): unknown; put(namespace: 'protocol' | 'inbox', id: string, value: unknown): Promise<void> }
 export const signalSessionsRecordId = 'signal-sessions', signalSessionsFormat = 'msgr-signal-sessions/1';
-export const usedPrekeysRecordId = 'prekeys-used', usedPrekeysFormat = 'msgr-prekeys-used/1';
+export { usedPrekeysRecordId, usedPrekeysFormat } from './prekeys.js';
 export type InstallResult = 'installed' | 'foreign-identity' | 'invalid';
 export type OpenResult = Readonly<{ ok: true; plaintext: Buffer } | { ok: false; reason: 'identity' | 'decrypt' }>;
 export interface OwnDeviceSessions {
@@ -242,9 +243,7 @@ type StoredKey = { id: number; record: string };
 /** The private libsignal records of protocol/prekey-state (prekeys.ts PrekeyState), read only. */
 function prekeyRecords(backing: ProtocolBacking) {
   const state = backing.get('protocol', prekeyStateId);
-  const used = backing.get('protocol', usedPrekeysRecordId);
-  const usedIds = isRecord(used) && used.format === usedPrekeysFormat && Array.isArray(used.oneTime) && Array.isArray(used.pq)
-    ? { oneTime: new Set(used.oneTime as number[]), pq: new Set(used.pq as number[]) } : { oneTime: new Set<number>(), pq: new Set<number>() };
+  const usedIds = readUsedPrekeys(backing);
   const list = (v: unknown): StoredKey[] => (Array.isArray(v) ? v.filter((k): k is StoredKey => isRecord(k) && typeof k.id === 'number' && typeof k.record === 'string') : []);
   const pair = (v: unknown) => (isRecord(v) ? list([v.current, v.previous]) : []);
   const s = isRecord(state) ? state : {};
@@ -256,7 +255,7 @@ const recordBytes = (keys: readonly StoredKey[], id: number) => {
   if (!raw) throw new Error('prekey unavailable');
   return bytes(raw);
 };
-/** This device's own prekey stores over protocol/prekey-state (read only; a consumed one-time key goes to protocol/prekeys-used). */
+/** Shared by own-device and peer sessions; callers serialize native use with maintenance on the initial-sync queue. */
 function devicePrekeyStores(store: ProtocolBacking) {
   const markUsed = async (pool: 'oneTime' | 'pq', id: number) => {
     const { used } = prekeyRecords(store);
@@ -266,7 +265,10 @@ function devicePrekeyStores(store: ProtocolBacking) {
   const prekeyStore = new (class extends PreKeyStore {
     async savePreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
     async getPreKey(id: number): Promise<PreKeyRecord> { return PreKeyRecord.deserialize(recordBytes(prekeyRecords(store).oneTime, id)); }
-    async removePreKey(id: number): Promise<void> { await markUsed('oneTime', id); }
+    async removePreKey(id: number): Promise<void> {
+      await markUsed('oneTime', id);
+      await removeConsumedOneTimePrekey(store, id);
+    }
   })();
   const signedStore = new (class extends SignedPreKeyStore {
     async saveSignedPreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
@@ -385,7 +387,8 @@ export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPa
  *     namespace (linked identity, prekeys, own sessions) nor any other peer's, so its cost does not grow with the peers
  *     this computer has talked to. State an earlier build kept in the single protocol/peer-sessions, peer-identities and
  *     sender-keys maps is still READ (a missing record falls back to it) and never rewritten; this device's prekeys are
- *     read from protocol/prekey-state like the own-device layer (a consumed one-time key is recorded in protocol/prekeys-used).
+ *     read from protocol/prekey-state like the own-device layer (EC consumption persists reuse protection, then deletes
+ *     the private record and its pending upload id through prekeys.ts).
  * Callers serialize every use (messages.ts runs it on the initial sync's queue). Nothing logs; failures are typed results.
  */
 export const peerStateNamespace = 'inbox', peerStateFormat = 'msgr-peer-state/1';
