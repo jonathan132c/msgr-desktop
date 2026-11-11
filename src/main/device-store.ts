@@ -27,6 +27,8 @@ export const storeDirName = 'device-store';
 export interface DeviceStore {
   /** The stored value (a copy), or undefined. */
   get(namespace: Namespace, id: string): unknown;
+  /** A copied, frozen snapshot of authenticated record IDs; no filesystem scan. */
+  ids(namespace: Namespace): readonly string[];
   /** Persists a JSON-serializable value, encrypted, before resolving. */
   put(namespace: Namespace, id: string, value: unknown): Promise<void>;
   putAttachment(id: string, bytes: Uint8Array): Promise<void>;
@@ -158,6 +160,7 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
       const value = table(ns).get(id);
       return value === undefined ? undefined : structuredClone(value);
     },
+    ids(ns: Namespace): readonly string[] { return Object.freeze([...table(ns).keys()]); },
     async put(ns: Namespace, id: string, value: unknown): Promise<void> {
       const entries = table(ns);
       if (typeof id !== 'string') throw refused();

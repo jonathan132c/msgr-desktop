@@ -3,6 +3,7 @@
 // the bytes on disk by reopening the store, as a restart would.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { snapshotTree } from './fixtures/fake-secret-store.mjs';
 import { openDeviceStore } from '../dist/main/device-store.js';
 import { createMailbox, draftsFormat, inboxFormat, inboxNamespace, inboxSegmentChars, inboxSegmentEnvelopes, inboxSegmentId, mailboxNamespace, outboxFormat,
   outboxRecordId, parkReasons } from '../dist/main/outbox.js';
@@ -22,6 +23,67 @@ async function fixture() {
     restart: async () => { store.close(); const opened = await openDeviceStore(s.dir, s.secret.store); assert.equal(opened.ok, true); store = opened.store; return createMailbox(() => store); },
     store: () => store, cleanup: async () => { store.close(); await s.cleanup(); } };
 }
+
+// A valid sealed history with one absent index. The full preceding segment makes the middle gap a rollover target.
+async function gappedFixture(missing) {
+  const f = await fixture(), later = [envelope(inboxSegmentEnvelopes + 2)];
+  try {
+    await f.store().put(inboxNamespace, inboxSegmentId(missing + 1), { format: inboxFormat, envelopes: later });
+    if (missing > 0) await f.store().put(inboxNamespace, inboxSegmentId(0), { format: inboxFormat,
+      envelopes: Array.from({ length: inboxSegmentEnvelopes }, (_, i) => envelope(i + 1)) });
+    return { ...f, later, before: await snapshotTree(f.s.dir), reopened: await f.restart() };
+  } catch (error) { await f.cleanup(); throw error; }
+}
+
+for (const [position, missing] of [['initial', 0], ['middle', 1]]) {
+  test(`MSGR-11.119 missing ${position} segment refuses history`, async () => {
+    const f = await gappedFixture(missing);
+    try {
+      assert.throws(() => f.reopened.history(), /mailbox unreadable/, 'a gap cannot publish empty or partial history');
+      assert.throws(() => f.reopened.history(), /mailbox unreadable/, 'a refused read never caches partial history');
+      assert.deepEqual(await snapshotTree(f.s.dir), f.before, 'all surviving ciphertext stays byte-for-byte unchanged');
+      const restarted = await f.restart();
+      assert.deepEqual(f.store().get(inboxNamespace, inboxSegmentId(missing + 1)).envelopes, f.later);
+      assert.throws(() => restarted.history(), /mailbox unreadable/, 'refusal survives another reopen');
+      assert.deepEqual(await snapshotTree(f.s.dir), f.before);
+    } finally { await f.cleanup(); }
+  });
+  test(`MSGR-11.119 missing ${position} segment refuses receive`, async () => {
+    const f = await gappedFixture(missing);
+    try {
+      const store = f.store(), puts = [];
+      const observed = { ids: (ns) => store.ids(ns), get: (ns, id) => store.get(ns, id),
+        put: (ns, id, value) => { puts.push({ ns, id }); return store.put(ns, id, value); } };
+      const m = createMailbox(() => observed);
+      for (const e of [envelope(inboxSegmentEnvelopes + 3), envelope(inboxSegmentEnvelopes + 4), f.later[0]]) {
+        await assert.rejects(m.receive(e), /mailbox unreadable/, 'new and later-history guids both refuse before any write');
+      }
+      assert.deepEqual(puts, [], 'receive must not reach persistence');
+      assert.equal(store.get(inboxNamespace, inboxSegmentId(missing)), undefined, 'no replacement segment is created');
+      assert.deepEqual(await snapshotTree(f.s.dir), f.before, 'no surviving sealed segment is overwritten');
+      const restarted = await f.restart();
+      assert.deepEqual(f.store().get(inboxNamespace, inboxSegmentId(missing + 1)).envelopes, f.later);
+      assert.equal(f.store().get(inboxNamespace, inboxSegmentId(missing)), undefined);
+      await assert.rejects(restarted.receive(envelope(inboxSegmentEnvelopes + 5)), /mailbox unreadable/);
+      assert.deepEqual(await snapshotTree(f.s.dir), f.before, 'unchanged ciphertext survives another reopen');
+    } finally { await f.cleanup(); }
+  });
+}
+
+test('MSGR-11.119 unrelated inbox records preserve empty mailbox behavior', async () => {
+  const f = await fixture();
+  try {
+    await f.store().put(inboxNamespace, 'peer-session/fixture.1', { record: 'opaque' });
+    await f.store().put(inboxNamespace, 'history-import', { state: 'fresh' });
+    const m = await f.restart();
+    assert.deepEqual(m.history(), { received: [], sent: [] });
+    assert.equal(await m.receive(envelope(1)), 'stored');
+    assert.equal(await m.receive(envelope(1)), 'duplicate');
+    assert.deepEqual((await f.restart()).history().received, [envelope(1)]);
+    assert.deepEqual(f.store().get(inboxNamespace, 'peer-session/fixture.1'), { record: 'opaque' });
+    assert.deepEqual(f.store().get(inboxNamespace, 'history-import'), { state: 'fresh' });
+  } finally { await f.cleanup(); }
+});
 
 test('enqueue persists a pending entry oldest last, is idempotent on its id and refuses a malformed batch', async () => {
   const f = await fixture();
@@ -87,7 +149,7 @@ test('named ceiling: a stop between the server\'s 200 and the sent write leaves 
     await m.enqueue({ id: 'a', destinationAci: recipient, timestamp: 1, messages: batch(1) });
     let failNext = true;
     const store = f.store();
-    const faulty = createMailbox(() => ({ get: (ns, id) => store.get(ns, id),
+    const faulty = createMailbox(() => ({ ids: (ns) => store.ids(ns), get: (ns, id) => store.get(ns, id),
       put: async (ns, id, v) => { if (failNext && id === outboxRecordId) { failNext = false; throw new Error('power lost'); } await store.put(ns, id, v); } }));
     await assert.rejects(faulty.flush(f.recording()), /power lost/);
     const restarted = await f.restart();
@@ -159,8 +221,9 @@ test('fail closed: an off-schema record refuses every read and is never overwrit
 test('each record is read and validated once per opened store: polled counts(), a flush and a received backlog never re-read history (RED against a read-every-call mailbox)', async () => {
   const f = await fixture();
   try {
-    const store = f.store(), reads = [];
-    const counted = { get: (ns, id) => { reads.push(`${ns}/${id}`); return store.get(ns, id); }, put: (ns, id, v) => store.put(ns, id, v) };
+    const store = f.store(), reads = [], enumerations = [];
+    const counted = { ids: (ns) => { enumerations.push(ns); return store.ids(ns); },
+      get: (ns, id) => { reads.push(`${ns}/${id}`); return store.get(ns, id); }, put: (ns, id, v) => store.put(ns, id, v) };
     const m = createMailbox(() => counted);
     for (const id of ['a', 'b', 'c']) await m.enqueue({ id, destinationAci: recipient, timestamp: 1, messages: batch(1) });
     for (let i = 0; i < 20; i++) assert.deepEqual(m.counts(), { pending: 3, parked: 0 });
@@ -168,7 +231,8 @@ test('each record is read and validated once per opened store: polled counts(), 
     for (let n = 1; n <= 20; n++) assert.equal(await m.receive(envelope(n)), 'stored');
     assert.equal(await m.receive({ ...envelope(7), guid: guid(7).toUpperCase() }), 'duplicate', 'the in-memory guid index still dedups');
     assert.equal(m.history().received.length, 20); assert.deepEqual(m.counts(), { pending: 0, parked: 0 });
-    assert.deepEqual(reads.sort(), [`inbox/${inboxSegmentId(0)}`, 'session/outbox'], 'one store read per record, not one per call');
+    assert.deepEqual(reads, ['session/outbox'], 'no inbox record exists at first read; later receives use the cache');
+    assert.deepEqual(enumerations, [inboxNamespace], 'the authenticated IDs are enumerated once, not on each receive');
     assert.throws(() => { m.outbox()[0].state = 'pending'; }, TypeError, 'cached entries are frozen: a caller cannot alter them');
     const restarted = await f.restart();
     assert.deepEqual(restarted.outbox().map((e) => e.state), ['sent', 'sent', 'sent'], 'what the cache holds is what landed on disk');
@@ -181,7 +245,7 @@ test('per-frame write cost is bounded: a received envelope re-seals only its inb
   const f = await fixture();
   try {
     const store = f.store(), puts = [];
-    const recorded = { get: (ns, id) => store.get(ns, id),
+    const recorded = { ids: (ns) => store.ids(ns), get: (ns, id) => store.get(ns, id),
       put: (ns, id, v) => { puts.push({ ns, id, envelopes: Array.isArray(v?.envelopes) ? v.envelopes.length : null }); return store.put(ns, id, v); } };
     const m = createMailbox(() => recorded);
     await m.saveDraft('conv-1', 'draft', 1);
@@ -204,7 +268,7 @@ test('sent history is bounded: a long run of sends keeps only the newest sent en
   const f = await fixture();
   try {
     const store = f.store(), sizes = [];
-    const recorded = { get: (ns, id) => store.get(ns, id),
+    const recorded = { ids: (ns) => store.ids(ns), get: (ns, id) => store.get(ns, id),
       put: (ns, id, v) => { if (ns === mailboxNamespace && id === outboxRecordId) sizes.push(v.entries.length); return store.put(ns, id, v); } };
     const m = createMailbox(() => recorded), cap = 64, total = 3 * cap;
     await m.enqueue({ id: 'parked', destinationAci: recipient, timestamp: 1, messages: batch(1) });

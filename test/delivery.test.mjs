@@ -7,7 +7,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createDeliverySession } from '../dist/main/delivery.js';
 import { backoffMs } from '../dist/main/unlink.js';
-import { inboxNamespace, inboxSegmentId } from '../dist/main/outbox.js';
+import { inboxFormat, inboxNamespace, inboxSegmentEnvelopes, inboxSegmentId } from '../dist/main/outbox.js';
+import { snapshotTree } from './fixtures/fake-secret-store.mjs';
+import { linkHarness } from './fixtures/provisioning/flow.mjs';
+import { linkedDevice, within } from './fixtures/unlink/harness.mjs';
 import { batch, deliveryHarness, frame, guid, headers, origin, recipient } from './fixtures/delivery/harness.mjs';
 
 const compat = JSON.parse(await readFile(new URL('./fixtures/delivery/server-compat-vectors.json', import.meta.url), 'utf8'));
@@ -87,6 +90,46 @@ test('AC1 acknowledgements boundary: a failed persist sends NO ack; the server r
     assert.deepEqual(h.mailbox.history().received.map((e) => e.guid), [guid(3)]);
   } finally { await h.cleanup(); }
 });
+for (const [position, missing] of [['initial', 0], ['middle', 1]]) {
+  test(`MSGR-11.119 inbox gap prevents acknowledgement (${position})`, async () => {
+    const device = await linkedDevice(), later = JSON.parse(frame(guid(inboxSegmentEnvelopes + 2), inboxSegmentEnvelopes + 2));
+    let h = null, reopened = null;
+    try {
+      await device.s.store.put(inboxNamespace, inboxSegmentId(missing + 1), { format: inboxFormat, envelopes: [later] });
+      if (missing > 0) await device.s.store.put(inboxNamespace, inboxSegmentId(0), { format: inboxFormat,
+        envelopes: Array.from({ length: inboxSegmentEnvelopes }, (_, i) => JSON.parse(frame(guid(i + 1), i + 1))) });
+      device.s.store.close();
+      const opened = await device.s.reopen(); assert.equal(opened.ok, true);
+      reopened = opened.store;
+      // Resume the production link flow too: its context must read the reopened encrypted identity.
+      h = await deliveryHarness({ device: { ...device, s: { ...device.s, store: reopened }, flow: linkHarness({ store: reopened }).flow } });
+      const before = await snapshotTree(device.s.dir), puts = [];
+      h.faults.put = (ns, id) => { puts.push({ ns, id }); return false; }; // Observe only; no injected failure.
+      const incoming = frame(guid(inboxSegmentEnvelopes + 3), inboxSegmentEnvelopes + 3);
+      h.server.deposit(incoming); h.server.deposit(JSON.stringify(later));
+      h.service.start(); const socket = await h.sockets.next(0, 'gapped inbox socket'); socket.accept();
+      await within(h.session.settled(), `${position} gap receives settled`);
+      assert.equal(h.session.status().state, 'online', 'valid frames reached an authenticated delivery session');
+      assert.deepEqual(socket.sent, [], 'refused receives send no acknowledgement frame');
+      assert.deepEqual(h.server.acks.items, []);
+      assert.deepEqual([...h.server.pending.keys()], [JSON.parse(incoming).guid, later.guid], 'the server retains both unacknowledged envelopes');
+      assert.deepEqual(puts, [], 'the production mailbox refuses before any attempted write');
+      assert.deepEqual(h.order, [], 'no persisted segment or acknowledgement');
+      assert.throws(() => h.mailbox.history(), /mailbox unreadable/);
+      assert.equal(reopened.get(inboxNamespace, inboxSegmentId(missing)), undefined);
+      assert.deepEqual(await snapshotTree(device.s.dir), before, 'surviving sealed files stay byte-for-byte unchanged');
+      h.service.stop(); h.session.stop(); reopened.close();
+      const again = await device.s.reopen(); assert.equal(again.ok, true);
+      reopened = again.store;
+      assert.deepEqual(reopened.get(inboxNamespace, inboxSegmentId(missing + 1)).envelopes, [later]);
+      assert.equal(reopened.get(inboxNamespace, inboxSegmentId(missing)), undefined);
+      assert.deepEqual(await snapshotTree(device.s.dir), before, 'later ciphertext survives another reopen');
+    } finally {
+      reopened?.close();
+      if (h) await h.cleanup(); else await device.s.cleanup();
+    }
+  });
+}
 test('AC1 duplicate server delivery creates ONE message: a redelivered guid (lost ack, or twice on one socket) is stored once and acked again', async () => {
   const h = await deliveryHarness();
   try {

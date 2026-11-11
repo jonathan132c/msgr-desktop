@@ -23,6 +23,13 @@ module (SQLCipher, keytar) cannot be added without a toolchain decision of its o
   rest of the history or the `session` namespace. Record and name keys are HKDF-SHA256 subkeys of a random 256-bit database
   key. Every write is temp file, fsync, rename; only ciphertext reaches a temp file, and the next successful open
   removes interrupted-write residue.
+- MSGR-11.119-DESKTOP adds main-process `ids(namespace)`: a copied, frozen snapshot of the authenticated in-memory
+  record map, with the same namespace and closed-store refusal as `get`. It performs no filesystem scan and exposes
+  no renderer capability. The mailbox uses these IDs once per opened store to require the complete canonical inbox
+  segment sequence starting at `segment-00000000`. If an initial or middle segment is missing while later segments
+  remain, both history reads and receives fail as `mailbox unreadable` before any write or acknowledgement; surviving
+  ciphertext is left intact. Unrelated inbox records still permit a legitimately empty mailbox. The sealing format
+  and per-frame one-segment write bound are unchanged; there is no automatic repair or migration.
 - The database key is persisted only as `key.wrapped`, a blob produced by Electron `safeStorage`
   (`src/main/secret-store.ts`, async API). On macOS the wrapping key lives in the Keychain, on Windows the blob is
   DPAPI-protected, on Linux the wrapping key lives in Secret Service or KWallet. The blob cannot be unwrapped
@@ -64,6 +71,10 @@ module (SQLCipher, keytar) cannot be added without a toolchain decision of its o
 
 - `npm run check` runs `test/device-store.test.mjs` and `test/secret-store.test.mjs` through the production open path
   with controlled secret-store fixtures (restore, byte scan of every store file, each fail-closed state).
+- `test/outbox.test.mjs` and `test/delivery.test.mjs` cover reopened encrypted stores with missing initial and middle
+  inbox segments, refusing history and receives with unchanged sealed bytes and no delivery acknowledgement. These
+  controlled fixtures do not establish OS keychain or live-service behavior. Deletion of the final segments or the
+  whole history still cannot be detected without an external freshness mechanism; the gap check does not add one.
 - `npm run probe` runs the store through the production main process with the real `safeStorage`; the retained
   `test/probe/reports/darwin-arm64.json` is the macOS Keychain evidence. Windows DPAPI and Linux Secret Service runs,
   and real locked-keychain runs, need attended hosts and remain INCOMPLETE until their reports exist.

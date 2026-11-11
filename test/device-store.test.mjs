@@ -42,6 +42,52 @@ test('the module exposes only the open path and namespace list (no recovery-key 
   assert.deepEqual(Object.keys(deviceStoreModule).sort(), ['namespaces', 'openDeviceStore', 'storeDirName']);
   assert.deepEqual([...deviceStoreModule.namespaces], ['protocol', 'session', 'profile', 'inbox']);
 });
+test('MSGR-11.119 record IDs enumerate authenticated stored records', async (t) => {
+  const { dataDir, secretStore } = await seeded(t);
+  const opened = await openDeviceStore(dataDir, secretStore); assert.equal(opened.ok, true);
+  t.after(() => opened.store.close());
+  for (const [ns, [id]] of Object.entries(fixture())) assert.deepEqual(opened.store.ids(ns), [id]);
+  await opened.store.put('inbox', 'segment-00000002', { envelopes: ['later'] });
+  await opened.store.put('profile', 'other', { label: 'second' });
+  await opened.store.put('profile', 'other', { label: 'replaced' });
+  opened.store.close();
+  const reopened = await openDeviceStore(dataDir, secretStore); assert.equal(reopened.ok, true);
+  t.after(() => reopened.store.close());
+  const before = await snapshotTree(dataDir);
+  assert.deepEqual([...reopened.store.ids('inbox')].sort(), ['segment-00000000', 'segment-00000002']);
+  assert.deepEqual([...reopened.store.ids('profile')].sort(), ['other', 'self'], 'replacement never creates a second ID');
+  assert.deepEqual(reopened.store.ids('session'), ['peer-1.1'], 'namespace IDs stay separate');
+  assert.deepEqual(await snapshotTree(dataDir), before, 'enumeration does not touch sealed files');
+});
+test('MSGR-11.119 record IDs are an isolated snapshot', async (t) => {
+  const dataDir = await scratch(t), secret = fakeSecretStore();
+  const opened = await openDeviceStore(dataDir, secret.store); assert.equal(opened.ok, true);
+  t.after(() => opened.store.close());
+  const empty = opened.store.ids('inbox');
+  assert.deepEqual(empty, []); assert.equal(Object.isFrozen(empty), true);
+  await opened.store.put('inbox', 'segment-00000000', { envelopes: ['first'] });
+  const first = opened.store.ids('inbox');
+  assert.deepEqual(empty, [], 'a completed write does not mutate an older snapshot');
+  assert.deepEqual(first, ['segment-00000000']); assert.equal(Object.isFrozen(first), true);
+  assert.throws(() => first.push('injected'), TypeError);
+  assert.throws(() => { first[0] = 'changed'; }, TypeError);
+  assert.notEqual(opened.store.ids('inbox'), first, 'each caller receives a separate snapshot');
+  await opened.store.put('inbox', 'segment-00000001', { envelopes: ['second'] });
+  assert.deepEqual(first, ['segment-00000000']);
+  assert.deepEqual(opened.store.ids('inbox'), ['segment-00000000', 'segment-00000001']);
+  opened.store.close();
+  assert.deepEqual(first, ['segment-00000000'], 'closing the store cannot mutate the returned snapshot');
+});
+test('MSGR-11.119 record IDs refuse invalid or closed namespaces', async (t) => {
+  const dataDir = await scratch(t), secret = fakeSecretStore();
+  const opened = await openDeviceStore(dataDir, secret.store); assert.equal(opened.ok, true);
+  t.after(() => opened.store.close());
+  for (const ns of ['contacts', 'attachments', '__proto__', '', null, undefined, 1, {}]) {
+    assert.throws(() => opened.store.ids(ns), /^Error: device store refused$/);
+  }
+  opened.store.close();
+  for (const ns of deviceStoreModule.namespaces) assert.throws(() => opened.store.ids(ns), /^Error: device store refused$/);
+});
 test('the per-record inbox namespace seals one file per record: a put rewrites only its own file (RED against one file per namespace)', async (t) => {
   const { dataDir, secretStore } = await seeded(t);
   const dir = join(dataDir, storeDirName), opened = await openDeviceStore(dataDir, secretStore);
