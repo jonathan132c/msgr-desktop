@@ -218,13 +218,22 @@ export const linkNative: LinkNative = Object.freeze({
  *     identity pair at link time), so a relay-made ghost device gets no session (install() refuses its bundle before
  *     any processing) and a message under another identity is refused by libsignal's own trust check (open() reports
  *     `identity`, distinct from a `decrypt` failure of tampered ciphertext);
- *   - sessions live only as libsignal SessionRecord bytes in the encrypted store (protocol/signal-sessions); this
- *     device's prekeys live in protocol/prekey-state. EC consumption first persists protocol/prekeys-used protection,
- *     then deletes the private EC record and its pending upload id (last-resort Kyber is reusable by design).
+ *   - sessions live only as libsignal SessionRecord bytes in the encrypted store, each own device's ONE sealed record
+ *     {format: msgr-own-session/1, value} in the per-record `inbox` namespace (inbox/own-session/<deviceId>,
+ *     MSGR-11.123-DESKTOP): a session save (every signalEncrypt / signalDecrypt) re-seals only that small record, never
+ *     the `protocol` namespace (linked identity, ~100 EC + ~100 Kyber prekey records, reuse protection). Sessions an
+ *     earlier build kept in the single protocol/signal-sessions map are still READ (a missing record falls back to it;
+ *     a null one never does) and never rewritten; an off-schema record fails closed and is never overwritten;
+ *   - this device's prekeys live in protocol/prekey-state. EC consumption first persists protocol/prekeys-used
+ *     protection, then deletes the private EC record and its pending upload id (last-resort Kyber is reusable by
+ *     design): key consumption, the one protocol write a PreKeySignalMessage decrypt still makes.
  * Nothing is logged or thrown with content; every failure is a typed result.
  */
-/** The encrypted store as the protocol layer sees it: `protocol` (one sealed namespace) and the per-record `inbox` (peer state). */
+/** The encrypted store as the protocol layer sees it: `protocol` (one sealed namespace) and the per-record `inbox` (peer + own session state). */
 export interface ProtocolBacking { get(namespace: 'protocol' | 'inbox', id: string): unknown; put(namespace: 'protocol' | 'inbox', id: string, value: unknown): Promise<void> }
+export const ownSessionNamespace = 'inbox', ownSessionFormat = 'msgr-own-session/1';
+export const ownSessionRecordId = (deviceId: number) => `own-session/${deviceId}`;
+/** The earlier single-record layout of own-device sessions (read only, never written). */
 export const signalSessionsRecordId = 'signal-sessions', signalSessionsFormat = 'msgr-signal-sessions/1';
 export { usedPrekeysRecordId, usedPrekeysFormat } from './prekeys.js';
 export type InstallResult = 'installed' | 'foreign-identity' | 'invalid';
@@ -239,6 +248,29 @@ export interface OwnDeviceSessions {
   open(deviceId: number, content: string): Promise<OpenResult>;
 }
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Own-device session state over `store`: one sealed record per device, a miss falling back to the earlier map (read once). */
+function ownSessionState(store: ProtocolBacking) {
+  let legacy: Record<string, unknown> | null = null;
+  const read = (device: number): string | undefined => {
+    const value = store.get(ownSessionNamespace, ownSessionRecordId(device));
+    if (value === null) return undefined;
+    if (value !== undefined) {
+      if (!isRecord(value) || Object.keys(value).join() !== 'format,value' || value.format !== ownSessionFormat || typeof value.value !== 'string') {
+        throw new Error('sessions unreadable');
+      }
+      return value.value;
+    }
+    if (!legacy) {
+      const old = store.get('protocol', signalSessionsRecordId);
+      if (old !== undefined && (!isRecord(old) || old.format !== signalSessionsFormat || !isRecord(old.sessions))) throw new Error('sessions unreadable');
+      legacy = old === undefined ? {} : old.sessions as Record<string, unknown>;
+    }
+    const found = Object.hasOwn(legacy, String(device)) ? legacy[String(device)] : undefined;
+    return typeof found === 'string' ? found : undefined;
+  };
+  const write = (device: number, value: string) => store.put(ownSessionNamespace, ownSessionRecordId(device), { format: ownSessionFormat, value });
+  return { read, write };
+}
 type StoredKey = { id: number; record: string };
 /** The private libsignal records of protocol/prekey-state (prekeys.ts PrekeyState), read only. */
 function prekeyRecords(backing: ProtocolBacking) {
@@ -299,20 +331,16 @@ export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPa
   let local: ProtocolAddress;
   try { local = ProtocolAddress.new(aci, deviceId); } catch { return null; }
   const own =(name: ProtocolAddress) => name.name() === aci && name.deviceId() !== deviceId;
-  const readSessions = (): Record<string, string> => {
-    const value = store.get('protocol', signalSessionsRecordId);
-    if (value === undefined) return {};
-    if (!isRecord(value) || value.format !== signalSessionsFormat || !isRecord(value.sessions)) throw new Error('sessions unreadable');
-    return { ...(value.sessions as Record<string, string>) };
-  };
+  const state = ownSessionState(store);
   const sessions = new (class extends SessionStore {
     async saveSession(name: ProtocolAddress, record: SessionRecord): Promise<void> {
       if (!own(name)) throw new Error('session refused');
-      await store.put('protocol', signalSessionsRecordId, { format: signalSessionsFormat,
-        sessions: { ...readSessions(), [String(name.deviceId())]: Buffer.from(record.serialize()).toString('base64') } });
+      // MSGR-11.123-DESKTOP: only this device's record is sealed; an unreadable one is refused, never overwritten.
+      state.read(name.deviceId());
+      await state.write(name.deviceId(), Buffer.from(record.serialize()).toString('base64'));
     }
     async getSession(name: ProtocolAddress): Promise<SessionRecord | null> {
-      const raw = own(name) ? strictBase64(readSessions()[String(name.deviceId())]) : null;
+      const raw = own(name) ? strictBase64(state.read(name.deviceId())) : null;
       return raw ? SessionRecord.deserialize(bytes(raw)) : null;
     }
     async getExistingSessions(addresses: ProtocolAddress[]): Promise<SessionRecord[]> {
@@ -384,7 +412,7 @@ export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPa
  *     and pinned identities only as public-key bytes, each ONE sealed record {format: msgr-peer-state/1, value} in the
  *     encrypted store's per-record `inbox` namespace (inbox/peer-session/<aci>.<device>, inbox/peer-identity/<aci>,
  *     inbox/peer-sender-key/<aci>.<device>.<distribution id>): a save re-seals only its own small record, never the protocol
- *     namespace (linked identity, prekeys, own sessions) nor any other peer's, so its cost does not grow with the peers
+ *     namespace (linked identity, prekeys) nor any other peer's or own device's, so its cost does not grow with the peers
  *     this computer has talked to. State an earlier build kept in the single protocol/peer-sessions, peer-identities and
  *     sender-keys maps is still READ (a missing record falls back to it) and never rewritten; this device's prekeys are
  *     read from protocol/prekey-state like the own-device layer (EC consumption persists reuse protection, then deletes
@@ -424,7 +452,8 @@ export interface PeerSessions {
   groupSeal(groupId: string, padded: Uint8Array): Promise<string | null>;
   /**
    * The registration id of the session this device holds with (aci, deviceId): a peer session, or for this account's own
-   * aci the own-device session (protocol/signal-sessions, read only); null when there is none.
+   * aci the own-device session (inbox/own-session/<deviceId>, else the earlier protocol/signal-sessions map; read only);
+   * null when there is none.
    */
   registration(aci: string, deviceId: number): Promise<number | null>;
   /** MSGR-15.2-DESKTOP: the peer's pinned identity public key, or null (none pinned, or unreadable). */
@@ -590,8 +619,7 @@ export function peerSessions({ aci, deviceId, registrationId, identityKeyPair, s
       try {
         if (name === aci) {
           if (device === deviceId) return null;
-          const own = store.get('protocol', signalSessionsRecordId), raw = isRecord(own) && own.format === signalSessionsFormat && isRecord(own.sessions)
-            ? strictBase64(own.sessions[String(device)]) : null;
+          const raw = strictBase64(ownSessionState(store).read(device));
           return raw ? SessionRecord.deserialize(bytes(raw)).remoteRegistrationId() : null;
         }
         return (await sessions.getSession(address(name, device)))?.remoteRegistrationId() ?? null;

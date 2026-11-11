@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { IdentityKeyPair, PreKeyRecord, PreKeySignalMessage } from '@signalapp/libsignal-client';
-import { peerSessions, peerStateFormat, peerStateNamespace, peerStateRecordId, signalSessionsRecordId,
+import { ownSessionNamespace, ownSessionRecordId, peerSessions, peerStateFormat, peerStateNamespace, peerStateRecordId, signalSessionsRecordId,
   usedPrekeysRecordId } from '../dist/main/link-native.js';
 import { prekeyStateId, rotationIntervalMs } from '../dist/main/prekeys.js';
 import { messagePeers } from '../dist/main/sync-ports.js';
@@ -55,7 +55,10 @@ test('MSGR-11.122 peer consumption deletes persisted EC record', async (t) => {
       assert.equal(await b.open(f.me(), sealed.content), 'unrelated peer');
     });
     const before = f.h.store().get('protocol', prekeyStateId);
-    const own = f.h.store().get('protocol', signalSessionsRecordId);
+    // MSGR-11.123: own-device sessions are one inbox/own-session/<deviceId> record each (the earlier map read only).
+    const ownSessions = () => [...f.h.live.map((d) => f.h.store().get(ownSessionNamespace, ownSessionRecordId(d.deviceId))), f.h.store().get('protocol', signalSessionsRecordId)];
+    const own = ownSessions();
+    assert.equal(typeof own[0]?.value, 'string', 'the phone session is stored');
     const unrelatedId = peerStateRecordId('session', `${bob}.${b.deviceId}`);
     const unrelated = f.h.store().get(peerStateNamespace, unrelatedId);
     const privateHalf = Buffer.from(PreKeyRecord.deserialize(new Uint8Array(Buffer.from(before.oneTime.find((k) => k.id === id).record, 'base64'))).privateKey().serialize());
@@ -73,7 +76,7 @@ test('MSGR-11.122 peer consumption deletes persisted EC record', async (t) => {
       const after = f.h.store().get('protocol', prekeyStateId);
       unchanged(after.oneTime, before.oneTime.filter((k) => k.id !== id), 'unrelated EC keys preserved');
       for (const field of ['signed', 'lastResort', 'pq', 'nextId']) unchanged(after[field], before[field], `${field} preserved`);
-      unchanged(f.h.store().get('protocol', signalSessionsRecordId), own, 'own-device sessions unchanged');
+      unchanged(ownSessions(), own, 'own-device sessions unchanged');
       unchanged(f.h.store().get(peerStateNamespace, unrelatedId), unrelated, 'unrelated peer session unchanged');
       assert.deepEqual(await scanForSecrets(f.h.linked.s.dir, privateNeedles([privateHalf])), []);
     });

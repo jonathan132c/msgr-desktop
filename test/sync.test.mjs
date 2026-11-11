@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { PreKeyRecord, PreKeySignalMessage } from '@signalapp/libsignal-client';
 import { storeDirName } from '../dist/main/device-store.js';
 import { readLinkedDevice } from '../dist/main/identity-adapter.js';
-import { linkNative, signalSessionsRecordId, usedPrekeysRecordId } from '../dist/main/link-native.js';
+import { linkNative, ownSessionNamespace, ownSessionRecordId, signalSessionsRecordId, usedPrekeysRecordId } from '../dist/main/link-native.js';
 import { prekeyStateId, rotationIntervalMs } from '../dist/main/prekeys.js';
 import { decodeKeyBundle } from '../dist/main/sync-codec.js';
 import { syncSessions } from '../dist/main/sync-ports.js';
@@ -81,7 +81,8 @@ test('MSGR-11.122 own consumption deletes persisted EC record', async (t) => {
       assert.equal(await unrelated.open(h.ctx.deviceId, sealed.content), 'unaffected own session');
     });
     const before = h.store().get('protocol', prekeyStateId);
-    const unrelatedSession = h.store().get('protocol', signalSessionsRecordId).sessions[String(unrelated.deviceId)];
+    const unrelatedSession = h.store().get(ownSessionNamespace, ownSessionRecordId(unrelated.deviceId));
+    assert.equal(typeof unrelatedSession?.value, 'string', 'the unrelated own session is stored (MSGR-11.123: its own record)');
     const half = Buffer.from(PreKeyRecord.deserialize(new Uint8Array(Buffer.from(before.oneTime.find((k) => k.id === id).record, 'base64'))).privateKey().serialize());
     await h.phone.installFromUpload({ aci: h.ctx.aci, deviceId: h.ctx.deviceId }, upload, h.ctx.registrationId);
     const frames = await h.frames(vector.chunks);
@@ -97,7 +98,7 @@ test('MSGR-11.122 own consumption deletes persisted EC record', async (t) => {
       const after = h.store().get('protocol', prekeyStateId);
       unchanged(after.oneTime, before.oneTime.filter((k) => k.id !== id), 'unrelated EC records preserved');
       for (const field of ['signed', 'lastResort', 'pq', 'nextId']) unchanged(after[field], before[field], `${field} preserved`);
-      unchanged(h.store().get('protocol', signalSessionsRecordId).sessions[String(unrelated.deviceId)], unrelatedSession, 'unrelated session preserved');
+      unchanged(h.store().get(ownSessionNamespace, ownSessionRecordId(unrelated.deviceId)), unrelatedSession, 'unrelated session preserved');
       assert.deepEqual(await scanForSecrets(h.linked.s.dir, privateNeedles([half])), [], 'consumed private material never appears on disk in the clear');
     });
     await t.test('MSGR-11.122 fresh session cannot reuse consumed EC prekey (own)', async () => {
@@ -246,7 +247,8 @@ test('MSGR-11.124: completed snapshot repeat avoids profile writes', async () =>
     assert.equal(h.acks.length - acks, repeats.length, 'each envelope persisted and acknowledged');
     assert.equal(h.mailbox.history().received.length, original.length + repeats.length, 'distinct inbox envelopes');
     assert.equal(profilePuts(h, before).length, 0, 'neither progress nor the profile snapshot is rewritten');
-    assert.ok(h.puts.slice(before).some((p) => p.ns === 'protocol' && p.id === signalSessionsRecordId), 'native ratchet still persists');
+    assert.ok(h.puts.slice(before).some((p) => p.ns === ownSessionNamespace && p.id === ownSessionRecordId(1)), 'native ratchet still persists');
+    assert.equal(h.puts.slice(before).filter((p) => p.ns === 'protocol').length, 0, 'MSGR-11.123: no protocol record re-sealed');
     assert.deepEqual(h.store().get(syncNamespace, syncProgressRecordId), progress);
     assert.deepEqual(readApplied(h.store()), applied);
     assert.deepEqual(await profileBytes(h), sealed, 'the entire encrypted profile file is unchanged');
@@ -263,7 +265,8 @@ test('MSGR-11.124: own-device no-op avoids profile writes', async () => {
       await h.deliver(await h.frames([doc]));
       assert.equal(h.opens.length - opened, 1, 'authorized document decrypted');
       assert.equal(profilePuts(h, before).length, 0, 'filler/request changed no sync state');
-      assert.ok(h.puts.slice(before).some((p) => p.ns === 'protocol' && p.id === signalSessionsRecordId), 'session persistence is still required');
+      assert.ok(h.puts.slice(before).some((p) => p.ns === ownSessionNamespace && p.id === ownSessionRecordId(1)), 'session persistence is still required');
+      assert.equal(h.puts.slice(before).filter((p) => p.ns === 'protocol').length, 0, 'MSGR-11.123: no protocol record re-sealed');
     }
     const before = h.puts.length, opened = h.opens.length, refused = h.sync.refusals()['foreign-sender'];
     await h.deliver(await h.frames([vector.filler], { sourceDeviceId: h.ctx.deviceId }));
@@ -394,12 +397,14 @@ test('MSGR-11.124: restart preserves completion and newer snapshot recovery', as
 test('AC1 authorization: an envelope from a foreign aci is refused BEFORE any decryption and changes no session', async () => {
   const { h } = await requested();
   try {
-    const before = JSON.stringify(h.store().get('protocol', signalSessionsRecordId));
+    const sessionState = () => JSON.stringify([h.store().get(ownSessionNamespace, ownSessionRecordId(1)), h.store().get('protocol', signalSessionsRecordId)]);
+    const before = sessionState();
+    assert.equal(typeof h.store().get(ownSessionNamespace, ownSessionRecordId(1))?.value, 'string', 'the phone session exists');
     const frames = await h.frames(vector.chunks, { sourceAci: otherAci });
     await h.deliver(frames);
     assert.deepEqual(h.opens, [], 'decryption was never attempted');
     assert.equal(h.sync.refusals()['foreign-sender'], 1);
-    assert.equal(JSON.stringify(h.store().get('protocol', signalSessionsRecordId)), before, 'the session record is untouched');
+    assert.equal(sessionState(), before, 'the session record is untouched');
     assert.equal(readApplied(h.store()), null);
   } finally { await h.cleanup(); }
 });
@@ -657,13 +662,20 @@ test('AC2 bounded I/O: each chunk persists only itself plus a small progress rec
     const payloads = chunks.map((c) => JSON.parse(c).data);
     const frames = await h.frames(chunks);
     const sizes = [];
+    // MSGR-11.123: the ratchet's own record (inbox/own-session/1) is the session's size, independent of the chunks received.
+    const session = (p) => p.ns === 'protocol' || (p.ns === ownSessionNamespace && p.id === ownSessionRecordId(1));
+    let sessionSize = null;
     for (const f of frames.slice(0, -1)) {
       const from = h.puts.length;
       await h.deliver([f]);
       const progress = h.puts.slice(from).filter((p) => p.ns === syncNamespace && p.id === syncProgressRecordId);
       assert.equal(progress.length, 1, 'one progress put per chunk');
       for (const data of payloads) assert.ok(!progress[0].json.includes(data), 'the progress record carries no chunk payload');
-      for (const p of h.puts.slice(from).filter((x) => x.ns !== 'protocol')) assert.ok(p.size <= 1024 + 64 * sizes.length, `put ${p.ns}/${p.id} stays small (${p.size} bytes)`);
+      for (const p of h.puts.slice(from).filter((x) => !session(x))) assert.ok(p.size <= 1024 + 64 * sizes.length, `put ${p.ns}/${p.id} stays small (${p.size} bytes)`);
+      for (const p of h.puts.slice(from).filter((x) => x.ns === ownSessionNamespace && session(x))) {
+        sessionSize ??= p.size;
+        assert.ok(p.size <= sessionSize + 256, `the session record does not grow with the chunks (${p.size} bytes)`);
+      }
       sizes.push(progress[0].size);
     }
     // One processed guid (and one received bit) per chunk: the progress record grows by far less than a chunk's payload.

@@ -1,0 +1,125 @@
+# MSGR-11.123-DESKTOP pre-fix red run on the BASE (fix-cause rubric: the signal before the diff).
+# Base: 2477c5d (git archive), overlaid with ONLY these test files: test/session-writes.test.mjs; built with the base sources.
+# Command: node --test test/session-writes.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/sync/prefix-red.mjs.
+✖ MSGR-11.123 the own-session record id and format (1.426708ms)
+✖ MSGR-11.123 a session-only own-device decrypt and seal serialize and seal no protocol record (192.1855ms)
+✖ MSGR-11.123 positive control: a PreKeySignalMessage decrypt still consumes its key in protocol; its session goes per record (128.134791ms)
+✖ MSGR-11.123 migration: a session held only in the earlier map stays readable, and a save never rewrites that map (42.650458ms)
+✖ MSGR-11.123 an off-schema own-session record fails closed and is never overwritten; a null one never falls back (34.976041ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 0
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1252.533167
+
+✖ failing tests:
+
+test at test/session-writes.test.mjs:53:1
+✖ MSGR-11.123 the own-session record id and format (1.426708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'own-session/2'
+  
+      at TestContext.<anonymous> (file://<base>/test/session-writes.test.mjs:54:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'own-session/2',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/session-writes.test.mjs:59:1
+✖ MSGR-11.123 a session-only own-device decrypt and seal serialize and seal no protocol record (192.1855ms)
+  AssertionError [ERR_ASSERTION]: decrypt: no protocol record serialized or sealed
+  + actual - expected
+  
+  + [
+  +   'signal-sessions'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/session-writes.test.mjs:75:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'signal-sessions' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/session-writes.test.mjs:88:1
+✖ MSGR-11.123 positive control: a PreKeySignalMessage decrypt still consumes its key in protocol; its session goes per record (128.134791ms)
+  AssertionError [ERR_ASSERTION]: key consumption (MSGR-11.122: reuse protection, then the private record removed) is the only protocol write
+  + actual - expected
+  
+    [
+      'prekey-state',
+      'prekeys-used',
+  +   'signal-sessions'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/session-writes.test.mjs:99:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'prekey-state', 'prekeys-used', 'signal-sessions' ],
+    expected: [ 'prekey-state', 'prekeys-used' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/session-writes.test.mjs:106:1
+✖ MSGR-11.123 migration: a session held only in the earlier map stays readable, and a save never rewrites that map (42.650458ms)
+  AssertionError [ERR_ASSERTION]: the save lands per record only
+  + actual - expected
+  
+    [
+      {
+  +     id: 'signal-sessions',
+  +     ns: 'protocol'
+  -     id: 'own-session/1',
+  -     ns: 'inbox'
+      }
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/session-writes.test.mjs:116:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ { ns: 'protocol', id: 'signal-sessions' } ],
+    expected: [ { ns: 'inbox', id: 'own-session/1' } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/session-writes.test.mjs:135:1
+✖ MSGR-11.123 an off-schema own-session record fails closed and is never overwritten; a null one never falls back (34.976041ms)
+  AssertionError [ERR_ASSERTION]: unreadable: no session
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/session-writes.test.mjs:142:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
