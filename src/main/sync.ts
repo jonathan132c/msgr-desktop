@@ -1,9 +1,13 @@
-import { maxBatchMessages, maxDeviceId, type DeliveredEnvelope, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
+import { maxBatchMessages, type DeliveredEnvelope, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { OwnDeviceSessions } from './link-native.js';
-import { decodeLinkedState, decodeSyncDocument, encodeFiller, encodeRequest, isLowerUuid, maxChunks, type LinkedState, type SyncedContact,
+import { decodeLinkedState, decodeSyncDocument, encodeFiller, encodeRequest, type LinkedState, type SyncedContact,
   type SyncedConversation, type SyncedGroup, type SyncedSettings, type WireBundle } from './sync-codec.js';
+import { deviceId, isObject, primaryDeviceId, readProgress, rememberedSnapshots, saveProgress, seen, unreadable, validKey, type Key, type Pending,
+  type Progress } from './sync-progress.js';
 import type { DeviceAuth } from './unlink.js';
+export { legacyProgressNamespace, primaryDeviceId, processedFormat, processedSegmentId, processedSegments, processedSegmentSize, progressFormat,
+  progressNamespace, progressRecordId, rememberedEnvelopes, rememberedSnapshots, syncProgressFormat, syncProgressRecordId } from './sync-progress.js';
 
 /**
  * The initial linked-device sync (MSGR-12.7-DESKTOP), main process only: once this computer is linked
@@ -36,6 +40,9 @@ import type { DeviceAuth } from './unlink.js';
  *      its own sealed record in the per-record `inbox` namespace (inbox/sync-chunk-<snapshotId>-<index>), written before
  *      the small progress record marks its index, so a chunk's I/O never grows with the chunks received before it; the
  *      chunks of a completed or superseded response are overwritten with a null tombstone once the progress landed.
+ *      MSGR-11.125-DESKTOP: the progress itself is per-record too (sync-progress.ts: inbox/sync-progress + bounded
+ *      inbox/sync-processed-<n> guid segments), so remembering another envelope rewrites neither the processed-guid history
+ *      nor the `profile` namespace holding the applied snapshot; the earlier profile/linked-state-sync record migrates once.
  *   4. apply: the closed document (sync-codec decodeLinkedState) is merged by key (contacts.aci, groups.groupId,
  *      conversations.id; a later snapshot's row replaces the earlier one) and the settings replaced, in ONE store put,
  *      so a replayed, repeated or re-requested snapshot never duplicates a row and a partial one never applies.
@@ -52,19 +59,12 @@ import type { DeviceAuth } from './unlink.js';
  */
 export const syncNamespace = 'profile';
 export const linkedStateRecordId = 'linked-state', linkedStateFormat = 'msgr-linked-state/1';
-export const syncProgressRecordId = 'linked-state-sync', syncProgressFormat = 'msgr-linked-state-sync/1';
-/** The phone is the account's primary, device 1: the only producer of the snapshot. */
-export const primaryDeviceId = 1;
 /** Re-request when no snapshot completed this long after the last request or chunk (doubled per unanswered expiry). */
 export const rerequestAfterMs = 60_000;
 /** The longest wait between two unanswered re-requests. */
 export const maxRerequestMs = 3_600_000;
 /** Unanswered timer expiries after which nothing is re-armed until a chunk arrives or the app restarts. */
 export const maxUnansweredRequests = 8;
-/** How many completed/superseded snapshot ids are remembered for replay safety. */
-export const rememberedSnapshots = 64;
-/** How many processed envelope guids are remembered (one maximal snapshot's worth; older ones are bounded by `done`/`latest`). */
-export const rememberedEnvelopes = maxChunks;
 /** Each received chunk is one sealed record in the per-record `inbox` namespace (never a mailbox segment id). */
 export const chunkNamespace = 'inbox', chunkFormat = 'msgr-linked-state-chunk/1';
 export const chunkRecordId = (snapshotId: string, index: number) => `sync-chunk-${snapshotId}-${String(index).padStart(4, '0')}`;
@@ -78,14 +78,6 @@ export const syncRefusals = Object.freeze(['foreign-sender', 'not-primary', 'ide
   'foreign-identity', 'session-failed', 'network'] as const);
 export type SyncRefusal = (typeof syncRefusals)[number];
 
-type Key = Readonly<{ timestamp: number; snapshotId: string }>;
-/** received: one '0'/'1' per index (the chunk bytes live in their own inbox records, never here). */
-type Pending = { timestamp: number; snapshotId: string; total: number; received: string };
-/** devices: the other own devices a request addresses (always holds the phone); refresh: devices whose session must be re-installed;
- * unanswered: timer expiries since the last accepted chunk (the backoff exponent); cursor: the guid of the last inbox envelope
- * handled with every earlier one handled too, so start() replays only what follows it (`processed` alone is a bounded window). */
-type Progress = { format: typeof syncProgressFormat; processed: string[]; pending: Pending | null; done: string[]; latest: Key | null; requests: number;
-  unanswered: number; devices: number[]; refresh: number[]; cursor: string | null };
 export type AppliedState = Readonly<{ format: typeof linkedStateFormat; applied: Key; contacts: readonly SyncedContact[]; groups: readonly SyncedGroup[];
   conversations: readonly SyncedConversation[]; settings: SyncedSettings }>;
 type SyncNamespace = 'protocol' | 'profile' | typeof chunkNamespace;
@@ -135,33 +127,8 @@ export interface InitialSync {
   stop(): void;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const compare = (a: Key, b: Key) => (a.timestamp !== b.timestamp ? a.timestamp - b.timestamp : a.snapshotId < b.snapshotId ? -1 : a.snapshotId > b.snapshotId ? 1 : 0);
-const unreadable = () => new Error('sync state unreadable');
-const validKey = (v: unknown): v is Key => isObject(v) && Number.isSafeInteger(v.timestamp) && isLowerUuid(v.snapshotId);
-const deviceId = (d: unknown): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= maxDeviceId;
-/** Ascending, unique device ids, at most one batch's worth. */
-const deviceSet = (v: unknown): v is number[] => Array.isArray(v) && v.length <= maxBatchMessages && v.every(deviceId)
-  && v.every((d, i) => i === 0 || (v[i - 1] as number) < d);
 const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
-function readProgress(store: SyncStore): Progress {
-  const v = store.get(syncNamespace, syncProgressRecordId);
-  if (v === undefined) return { format: syncProgressFormat, processed: [], pending: null, done: [], latest: null, requests: 0, unanswered: 0,
-    devices: [primaryDeviceId], refresh: [], cursor: null };
-  const p: unknown = isObject(v) ? v.pending : undefined;
-  const pending = isObject(p) ? p : null;
-  const received: unknown = pending?.received;
-  const total: unknown = pending?.total;
-  const pendingOk = p === null || (validKey(p) && typeof total === 'number' && Number.isInteger(total) && total >= 1 && total <= maxChunks
-    && typeof received === 'string' && received.length === total && /^[01]+$/.test(received));
-  if (!isObject(v) || v.format !== syncProgressFormat || !Array.isArray(v.processed) || !v.processed.every((g) => typeof g === 'string') || !pendingOk
-    || !Array.isArray(v.done) || !(v.latest === null || validKey(v.latest)) || !Number.isSafeInteger(v.requests)
-    || !Number.isSafeInteger(v.unanswered) || (v.unanswered as number) < 0
-    || !deviceSet(v.devices) || !v.devices.includes(primaryDeviceId) || !deviceSet(v.refresh)
-    || !(v.cursor === undefined || v.cursor === null || typeof v.cursor === 'string')) throw unreadable();
-  // A record written before the cursor existed replays from the start once (the guid window still dedups it).
-  return { ...structuredClone(v), cursor: v.cursor ?? null } as unknown as Progress;
-}
 /** The applied record, re-validated as a closed document on every read (fail closed: unreadable, never partial). */
 export function readApplied(store: Pick<SyncStore, 'get'>): AppliedState | null {
   const v = store.get(syncNamespace, linkedStateRecordId);
@@ -214,7 +181,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     if (!r || applied(r.store)) return;
     const progress = readProgress(r.store);
     progress.unanswered++;
-    await r.store.put(syncNamespace, syncProgressRecordId, progress);
+    await saveProgress(r.store, progress);
     await request();
   }
   let immediate = 0;
@@ -245,7 +212,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     const progress = readProgress(r.store);
     progress.requests++;
     progress.refresh = progress.refresh.filter((d) => !peers.includes(d));
-    await r.store.put(syncNamespace, syncProgressRecordId, progress);
+    await saveProgress(r.store, progress);
     arm(r.store);
   }
   /** A 409/410 to one of our requests: correct the persisted own-device set / stale sessions, then re-send at once (bounded). */
@@ -267,7 +234,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     }
     const changed = devices.join() !== progress.devices.join() || refresh.join() !== progress.refresh.join();
     if (!changed) return;
-    await r.store.put(syncNamespace, syncProgressRecordId, { ...progress, devices, refresh });
+    await saveProgress(r.store, { ...progress, devices, refresh });
     if (immediate >= maxImmediateResends) return;
     immediate++;
     cancel?.(); cancel = null;
@@ -314,7 +281,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     const { ctx, store } = r;
     // Read once per envelope: every progress write is a job on this serial queue, so nothing else changes it meanwhile.
     const progress = readProgress(store);
-    if (progress.processed.includes(envelope.guid)) { if (!gap) handled = envelope.guid; return; }
+    if (seen(store, progress, envelope.guid)) { if (!gap) handled = envelope.guid; return; }
     const spent: Pending[] = [];
     const finish = async (refusal: SyncRefusal | null, update?: (p: Progress) => Promise<boolean>) => {
       if (refusal) counts[refusal]++;
@@ -322,9 +289,9 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       // An explicit no-op after completion needs no profile rewrite. Never bypass an account dispatch or an accepted
       // chunk, and never checkpoint past a gap; only the next real write (or startup replay) makes this cursor durable.
       if (!changed && applied(store)) { if (!gap) handled = envelope.guid; return; }
-      progress.processed = [...progress.processed, envelope.guid].slice(-rememberedEnvelopes);
       if (!gap) { progress.cursor = envelope.guid; handled = envelope.guid; }
-      await store.put(syncNamespace, syncProgressRecordId, progress);
+      // MSGR-11.125-DESKTOP: one bounded guid segment + the scalar record (inbox), never the history or the profile.
+      await saveProgress(store, progress, envelope.guid);
       await discard(store, spent);
     };
     // Authorized BEFORE anything is decrypted: only the own aci, never this device itself. Such a refusal changed no state, so it
@@ -381,7 +348,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       // the cursor, so a launch never re-processes what an earlier one finished (however far the inbox outgrew `processed`).
       const progress = readProgress(r.store), spent: Pending[] = [];
       await complete(r.store, progress, spent);
-      if (spent.length > 0) { await r.store.put(syncNamespace, syncProgressRecordId, progress); await discard(r.store, spent); }
+      if (spent.length > 0) { await saveProgress(r.store, progress); await discard(r.store, spent); }
       const all = ports.received(), cursor = progress.cursor;
       gap = false; handled = cursor;
       for (const envelope of all.slice(cursor ? all.findIndex((e) => e.guid === cursor) + 1 : 0)) {
@@ -390,7 +357,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       // A replay that ended on already-processed envelopes moves the cursor over them once (no put when it is current).
       if (handled !== null && handled !== cursor) {
         const latest = readProgress(r.store);
-        if (latest.cursor !== handled) await r.store.put(syncNamespace, syncProgressRecordId, { ...latest, cursor: handled });
+        if (latest.cursor !== handled) await saveProgress(r.store, { ...latest, cursor: handled });
       }
       if (!applied(r.store)) await request();
     }),

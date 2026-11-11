@@ -1,0 +1,36 @@
+{
+  "ticket": "MSGR-11.125-DESKTOP",
+  "unit": "JSON characters of the progress puts (processed segment + scalar record) per accepted non-final chunk",
+  "command": "node --test test/sync-progress-writes.test.mjs (MSGR_PROGRESS_EVIDENCE=write rewrites this file)",
+  "preFix": "the same measurement on the base: test/fixtures/sync/retained/prefix-red-progress-writes.log (fixtures/sync/prefix-red-progress.mjs)",
+  "segmentSize": 64,
+  "measured": {
+    "4": {
+      "chunks": 4,
+      "perChunkMin": 457,
+      "perChunkMax": 535,
+      "segmentMax": 208,
+      "profilePuts": {
+        "linked-state": 1
+      }
+    },
+    "64": {
+      "chunks": 64,
+      "perChunkMin": 518,
+      "perChunkMax": 2936,
+      "segmentMax": 2548,
+      "profilePuts": {
+        "linked-state": 1
+      }
+    },
+    "1024": {
+      "chunks": 1024,
+      "perChunkMin": 1480,
+      "perChunkMax": 3938,
+      "segmentMax": 2548,
+      "profilePuts": {
+        "linked-state": 1
+      }
+    }
+  }
+}
