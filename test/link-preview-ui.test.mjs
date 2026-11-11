@@ -44,7 +44,7 @@ async function previewUi({ empty = false, enabled = true, quotes = false, draftP
   // Real draft saving and reading through messages.ts / messages-boundary.ts over the encrypted mailbox. The message's
   // peers are unavailable in this composer harness: sends are retained, never networked, and still consume staged cards.
   // A draft-write seam holds or rejects the actual store put, after Messages.saveDraft's unchanged check.
-  const store = f.h.store(), draftStore = { get: (ns, id) => store.get(ns, id), put: (ns, id, value) => draftPut(store, ns, id, value) };
+  const store = f.h.store(), draftStore = { ids: (ns) => store.ids(ns), get: (ns, id) => store.get(ns, id), put: (ns, id, value) => draftPut(store, ns, id, value) };
   const mailbox = draftPut ? createMailbox(() => draftStore) : f.h.mailbox;
   const messages = createMessages({ context: () => f.h.context(), store: () => f.h.store(), peers: () => null,
     fetchBundle: async () => null, enqueue: async () => {}, sendNow: async () => null, received: () => [], now: () => f.clock.now,

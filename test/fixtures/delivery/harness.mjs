@@ -54,7 +54,7 @@ function faultableStore(current, order) {
   const faults = { put: null }, landed = signals();
   return { faults, landed, store: () => {
     const s = current();
-    return { get: (ns, id) => s.get(ns, id), put: async (ns, id, v) => {
+    return { ids: (ns) => s.ids(ns), get: (ns, id) => s.get(ns, id), put: async (ns, id, v) => {
       if (faults.put?.(ns, id)) throw new Error('disk full');
       await s.put(ns, id, v); order.push(`persisted ${ns}/${id}`); landed.push({ ns, id });
     } };

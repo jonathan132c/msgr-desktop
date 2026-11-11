@@ -18,6 +18,8 @@ import { decodeEnvelope, isGuid, maxBatchMessages, validGroupBatch, validOutgoin
  *     Envelopes are appended to numbered segments of at most inboxSegmentEnvelopes envelopes / inboxSegmentChars
  *     content characters, in the device store's per-record `inbox` namespace: a received frame seals and writes only
  *     its own segment, never the lifetime inbox and never the `session` namespace (outbox, drafts, idle record).
+ *     The authenticated record IDs must form a contiguous sequence from zero: a gap refuses history and receives,
+ *     leaving every surviving segment intact (MSGR-11.119-DESKTOP).
  *   - drafts  session/drafts {format: msgr-drafts/1, drafts}: unsent compose text per conversation (the compose UI is
  *     epic 13's).
  * Records are validated when first read from an opened store and fail closed: an off-schema record makes the mailbox
@@ -51,7 +53,11 @@ export type OutboxEntry = Readonly<{ id: string; destinationAci: string; timesta
 export type Draft = Readonly<{ conversationId: string; text: string; updatedAt: number }>;
 export type FlushResult = Readonly<{ sent: number; parked: number; stopped: null | 'retry' | 'incompatible'; advice: CompatAdvice | null }>;
 type MailboxNamespace = typeof mailboxNamespace | typeof inboxNamespace;
-export interface MailboxStore { get(namespace: MailboxNamespace, id: string): unknown; put(namespace: MailboxNamespace, id: string, value: unknown): Promise<void> }
+export interface MailboxStore {
+  get(namespace: MailboxNamespace, id: string): unknown;
+  ids(namespace: MailboxNamespace): readonly string[];
+  put(namespace: MailboxNamespace, id: string, value: unknown): Promise<void>;
+}
 export interface Mailbox {
   /** Queues one send (idempotent on `id`) as pending; resolves once it is persisted. */
   enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }): Promise<OutboxEntry>;
@@ -102,14 +108,17 @@ const readList = <T>(store: MailboxStore, id: string, format: string, field: str
   readRecord<T>(store, mailboxNamespace, id, format, field, valid) ?? [];
 const contentChars = (envelopes: readonly DeliveredEnvelope[]) => envelopes.reduce((n, e) => n + e.content.length, 0);
 type InboxCache = { all: DeliveredEnvelope[]; guids: Set<string>; last: { index: number; envelopes: readonly DeliveredEnvelope[]; chars: number } | null };
-/** Reads every inbox segment in order (segment-00000000 up to the first missing one); an empty or oversized segment is off-schema. */
+/** Reads the complete canonical sequence from authenticated IDs; a gap, empty or oversized segment is unreadable. */
 function readInbox(store: MailboxStore): InboxCache {
+  const segments = new Set(store.ids(inboxNamespace).filter((id) => /^segment-\d+$/.test(id)));
   const all: DeliveredEnvelope[] = [];
   let last: InboxCache['last'] = null;
-  for (let index = 0; ; index++) {
-    const segment = readRecord<DeliveredEnvelope>(store, inboxNamespace, inboxSegmentId(index), inboxFormat, 'envelopes', validStoredEnvelope);
-    if (segment === undefined) break;
-    if (segment.length === 0 || segment.length > inboxSegmentEnvelopes) throw unreadable();
+  // Bound validation by the record count, never an arbitrary highest index. Unrelated inbox records are not segments.
+  for (let index = 0; index < segments.size; index++) {
+    const id = inboxSegmentId(index);
+    if (!segments.has(id)) throw unreadable();
+    const segment = readRecord<DeliveredEnvelope>(store, inboxNamespace, id, inboxFormat, 'envelopes', validStoredEnvelope);
+    if (segment === undefined || segment.length === 0 || segment.length > inboxSegmentEnvelopes) throw unreadable();
     const envelopes = Object.freeze(segment.map((e) => Object.freeze({ ...e })));
     all.push(...envelopes);
     last = { index, envelopes, chars: contentChars(envelopes) };
