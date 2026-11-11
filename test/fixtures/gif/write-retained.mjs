@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { animatedGif, badGifs, compositeGif, gifMetadataIn, interlacedGif, stillGif } from '../attachments/gif-fixtures.mjs';
+import { animatedGif, badGifs, compositeGif, gifMetadataIn, hasPostEoi, interlacedGif, noEoiGif, postEoiCases, previousGif, stillGif } from '../attachments/gif-fixtures.mjs';
 
 export const ticket = 'MSGR-14.12-DESKTOP', schema = 'msgr-gif-cases/1';
 export const repoRoot = new URL('../../../', import.meta.url);
@@ -28,16 +28,22 @@ const sha = (b) => createHash('sha256').update(b).digest('hex');
 /** The named cases: the animated GIF with every metadata block, the decoder's shapes, and the failure boundary. */
 export const caseInputs = () => [['animated-3-frames-with-metadata', animatedGif()], ['animated-loop-2', animatedGif({ metadata: false, loop: 2 })],
   ['gif87a-still', stillGif()], ['interlaced', interlacedGif()], ['transparency-and-disposal', compositeGif()],
+  ['disposal-to-previous', previousGif()], ['complete-pixels-without-eoi', noEoiGif()],
+  ...postEoiCases().map((c) => [`post-eoi-${c.name}`, c.input, c]),
   ...Object.entries(badGifs).map(([name, make]) => [`bad-${name}`, make().bytes])];
 /** Every case through `prepareMedia` (the production worker code) and the main process's re-checks. */
 export function gifCases(prepareMedia, checkReply, checkFramesReply) {
-  return caseInputs().map(([name, input]) => {
+  return caseInputs().map(([name, input, expected]) => {
     const bytes = new Uint8Array(input), r = prepareMedia({ v: 'msgr-media-decode/1', id: 1, bytes }), f = prepareMedia({ v: 'msgr-media-decode/1', id: 2, bytes, purpose: 'frames' });
-    const base = { case: name, input: { bytes: input.length, sha256: sha(input), metadata: gifMetadataIn(input) }, accepted: checkReply(r, 1, bytes) !== null && checkFramesReply(f, 2) !== null };
+    const base = { case: name, input: { bytes: input.length, sha256: sha(input), metadata: gifMetadataIn(input), postEoiCanary: hasPostEoi(input) },
+      accepted: checkReply(r, 1, bytes) !== null && checkFramesReply(f, 2) !== null };
     if (!r.ok) return { ...base, outcome: 'refused', reason: r.reason, framesReason: f.ok ? null : f.reason };
-    return { ...base, outcome: 'sanitized', sanitized: { bytes: r.bytes.length, sha256: sha(r.bytes), metadata: gifMetadataIn(r.bytes) },
+    return { ...base, outcome: 'sanitized', sanitized: { bytes: r.bytes.length, sha256: sha(r.bytes), metadata: gifMetadataIn(r.bytes), postEoiCanary: hasPostEoi(r.bytes),
+      ...(expected ? { matchesExpectedBytes: Buffer.from(r.bytes).equals(expected.expected) } : {}) },
       thumb: r.thumb && { width: r.thumb.width, height: r.thumb.height, sha256: sha(r.thumb.rgba) },
-      frames: f.frames && { width: f.frames.width, height: f.frames.height, count: f.frames.delays.length, delays: f.frames.delays, plays: f.frames.plays, sha256: sha(f.frames.rgba) } };
+      frames: f.frames && { width: f.frames.width, height: f.frames.height, count: f.frames.delays.length, delays: f.frames.delays, plays: f.frames.plays, sha256: sha(f.frames.rgba),
+        ...(expected ? { matchesExpectedFrames: f.frames.width === expected.width && f.frames.height === expected.height && f.frames.plays === expected.plays
+          && JSON.stringify(f.frames.delays) === JSON.stringify(expected.delays) && Buffer.from(f.frames.rgba).equals(expected.rgba) } : {}) } };
   });
 }
 

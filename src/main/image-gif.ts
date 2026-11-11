@@ -4,11 +4,13 @@
  * it rewrites the file at the container level and refuses the whole file on any structural doubt, so a GIF it cannot fully
  * account for is never sent:
  *   - kept byte for byte: the header (GIF87a / GIF89a), the logical screen descriptor and its global colour table, every
- *     image (descriptor, local colour table, LZW data) and the Graphic Control Extension right before it (delay, disposal,
- *     transparency); the NETSCAPE2.0 / ANIMEXTS1.0 looping block is re-written canonically (its loop count only);
+ *     image descriptor and local colour table, and the Graphic Control Extension right before it (delay, disposal,
+ *     transparency); LZW code bits through EOI are kept; the NETSCAPE2.0 / ANIMEXTS1.0 looping block is re-written
+ *     canonically (its loop count only);
  *   - dropped: Comment Extensions, Plain Text Extensions (with the Graphic Control Extension that belonged to them), every
  *     other Application Extension (XMP "XMP DataXMP", ICC profiles, vendor blocks) and unknown extensions, and every byte
- *     after the trailer;
+ *     after the trailer; image-data bytes after LZW EOI are dropped, unused high bits in its final byte zeroed, and the
+ *     retained sub-block prefix terminated with one zero (the complete original chain is still structurally validated);
  *   - refused `malformed`: a bad signature, a truncated file or sub-block chain, no trailer, no image, a frame outside the
  *     logical screen, a frame with no colour table, an LZW minimum code size outside 2..8, or LZW data that does not decode to
  *     exactly the frame's pixels (an invalid code, too few or too many pixels);
@@ -66,23 +68,23 @@ const netscape = (loops: number) => Uint8Array.of(0x21, 0xff, 0x0b, ...Array.fro
 
 /**
  * LZW-decodes one frame's data into exactly out.length colour indices; throws `malformed` on an invalid code or a pixel
- * count that is not exactly the frame's (data past the end-of-information code is ignored; a missing one is tolerated
- * only once every pixel arrived).
+ * count that is not exactly the frame's. Returns the consumed bit boundary through EOI so parse() can exclude unexamined
+ * data from its output; null if EOI is missing (the existing tolerance, only once every pixel arrived, keeps that data).
  */
-function lzw(data: Uint8Array, min: number, out: Uint8Array): void {
+function lzw(data: Uint8Array, min: number, out: Uint8Array): number | null {
   const clear = 1 << min, eoi = clear + 1;
   const prefix = new Int16Array(4096), suffix = new Uint8Array(4096), first = new Uint8Array(4096), length = new Uint16Array(4096);
   for (let i = 0; i < clear; i++) { prefix[i] = -1; suffix[i] = i; first[i] = i; length[i] = 1; }
   let size = min + 1, next = eoi + 1, prev = -1, pos = 0, acc = 0, bits = 0, i = 0;
   for (;;) {
     while (bits < size) {
-      if (i >= data.length) { if (pos === out.length) return; throw malformed(); }
+      if (i >= data.length) { if (pos === out.length) return null; throw malformed(); }
       acc |= (data[i++] as number) << bits; bits += 8;
     }
     const code = acc & ((1 << size) - 1);
     acc >>>= size; bits -= size;
     if (code === clear) { size = min + 1; next = eoi + 1; prev = -1; continue; }
-    if (code === eoi) { if (pos !== out.length) throw malformed(); return; }
+    if (code === eoi) { if (pos !== out.length) throw malformed(); return i * 8 - bits; }
     if (prev === -1) { if (code >= clear) throw malformed(); }
     else {
       if (code > next || (code === next && next >= 4096)) throw malformed();
@@ -139,11 +141,21 @@ function parse(b: Uint8Array): Parsed {
     const min = b[end] as number;
     if (min < 2 || min > 8) throw malformed();
     if (frames.length >= gifMaxFrames || (frames.length + 1) * width * height > gifMaxWork) throw new Refused('unsupported');
-    const s = subBlocks(b, end + 1), data = concat(s.parts);
-    lzw(data, min, new Uint8Array(w * h));
+    const s = subBlocks(b, end + 1), original = concat(s.parts);
+    const eoi = lzw(original, min, new Uint8Array(w * h));
+    const data = eoi === null ? original : original.slice(0, Math.ceil(eoi / 8));
+    if (eoi !== null && eoi % 8 !== 0) data[data.length - 1] = (data[data.length - 1] as number) & ((1 << (eoi % 8)) - 1);
     frames.push({ x, y, w, h, interlaced: (p & 0x40) !== 0, palette, transparent: control.transparent, disposal: control.disposal, delayMs: control.delayMs, min, data });
     if (control.gce) out.push(control.gce);
-    out.push(b.subarray(at, s.end));
+    out.push(b.subarray(at, end + 1)); // descriptor, local table and minimum code size, unchanged
+    // Preserve the original segmentation through the retained prefix; never copy a later byte or sub-block after EOI.
+    let used = 0;
+    for (const part of s.parts) {
+      const n = Math.min(part.length, data.length - used);
+      if (n === 0) break;
+      out.push(Uint8Array.of(n), data.subarray(used, used + n)); used += n;
+    }
+    out.push(Uint8Array.of(0));
     control = { ...none }; at = s.end;
   }
   if (frames.length === 0) throw malformed();

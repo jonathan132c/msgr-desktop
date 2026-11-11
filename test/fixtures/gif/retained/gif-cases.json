@@ -1,7 +1,7 @@
 {
   "schema": "msgr-gif-cases/1",
   "ticket": "MSGR-14.12-DESKTOP",
-  "sourceDigest": "48a54232d2097e2740c53081d9a54295e8d5f9f653e0263bf660285ce7c99c42",
+  "sourceDigest": "d48ec3f07a8773a1100187c39dd97bb5d86b751979179ff9b12cfff3907818f5",
   "generated": "npm run gif:evidence (plain node, the production worker code and reply checks over the controlled fixtures)",
   "cases": [
     {
@@ -15,14 +15,16 @@
           "icc",
           "text",
           "trailer"
-        ]
+        ],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "sanitized",
       "sanitized": {
         "bytes": 120,
         "sha256": "10e1a9983313e62571aaf7401b54c6eda4a6a7cad32aeeb9e97bd87ce7480936",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "thumb": {
         "width": 4,
@@ -47,14 +49,16 @@
       "input": {
         "bytes": 120,
         "sha256": "fa4d293ffbd1729f0d6998309a6a3138ead204d577b14e6e6f3a570e036aa888",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "sanitized",
       "sanitized": {
         "bytes": 120,
         "sha256": "fa4d293ffbd1729f0d6998309a6a3138ead204d577b14e6e6f3a570e036aa888",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "thumb": {
         "width": 4,
@@ -79,14 +83,16 @@
       "input": {
         "bytes": 43,
         "sha256": "b408afb68cb5be56cf8adfe27764260ea1473da288ea436a6ac8abbddbffa4f3",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "sanitized",
       "sanitized": {
         "bytes": 43,
         "sha256": "b408afb68cb5be56cf8adfe27764260ea1473da288ea436a6ac8abbddbffa4f3",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "thumb": {
         "width": 4,
@@ -109,14 +115,16 @@
       "input": {
         "bytes": 43,
         "sha256": "ed2a42a1a73a8e1b34355336ab55a0a8b2e662399324c1a8e84d0318178af3c9",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "sanitized",
       "sanitized": {
         "bytes": 43,
         "sha256": "ed2a42a1a73a8e1b34355336ab55a0a8b2e662399324c1a8e84d0318178af3c9",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "thumb": {
         "width": 1,
@@ -139,14 +147,16 @@
       "input": {
         "bytes": 117,
         "sha256": "9012db5375e5b212c870d8f424081db2279849b95f1eff2008b012bee40f2aab",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "sanitized",
       "sanitized": {
         "bytes": 117,
         "sha256": "9012db5375e5b212c870d8f424081db2279849b95f1eff2008b012bee40f2aab",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "thumb": {
         "width": 4,
@@ -167,13 +177,326 @@
       }
     },
     {
+      "case": "disposal-to-previous",
+      "input": {
+        "bytes": 97,
+        "sha256": "7a6390e28692d71cddde72647d76f6476b3cfaab5f8244396e0eb4ef18993ae6",
+        "metadata": [],
+        "postEoiCanary": false
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 97,
+        "sha256": "7a6390e28692d71cddde72647d76f6476b3cfaab5f8244396e0eb4ef18993ae6",
+        "metadata": [],
+        "postEoiCanary": false
+      },
+      "thumb": {
+        "width": 4,
+        "height": 4,
+        "sha256": "e5b48045ab48f8e246d11e11217aa0f69114e665b179b8ce80fa1de85caa03a5"
+      },
+      "frames": {
+        "width": 4,
+        "height": 4,
+        "count": 3,
+        "delays": [
+          100,
+          100,
+          100
+        ],
+        "plays": 1,
+        "sha256": "c350e2537ff2433c1818fa4252a10be3f5c505abc0df5a1373a7f19e07378b15"
+      }
+    },
+    {
+      "case": "complete-pixels-without-eoi",
+      "input": {
+        "bytes": 48,
+        "sha256": "250ca1a6f1284ea1e6855e43fed7e4858b91a019bd68d1f55534c198ec2a8de0",
+        "metadata": [],
+        "postEoiCanary": false
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 48,
+        "sha256": "250ca1a6f1284ea1e6855e43fed7e4858b91a019bd68d1f55534c198ec2a8de0",
+        "metadata": [],
+        "postEoiCanary": false
+      },
+      "thumb": {
+        "width": 1,
+        "height": 1,
+        "sha256": "3caa047fda847a77a1d6e3643eb37598bd0ed8fbac00a1193f8c3eb4c6a2e797"
+      },
+      "frames": {
+        "width": 1,
+        "height": 1,
+        "count": 1,
+        "delays": [
+          100
+        ],
+        "plays": 1,
+        "sha256": "3caa047fda847a77a1d6e3643eb37598bd0ed8fbac00a1193f8c3eb4c6a2e797"
+      }
+    },
+    {
+      "case": "post-eoi-same-block-unaligned",
+      "input": {
+        "bytes": 86,
+        "sha256": "8f100a136f2f058abb3520032b583ed1f6e24dcf4e5a3401521ad1e8912e2693",
+        "metadata": [],
+        "postEoiCanary": true
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 49,
+        "sha256": "1fdef231a4b62c07e8cd43c2390bee8bf1ce4e8210915a961746e09419f68af2",
+        "metadata": [],
+        "postEoiCanary": false,
+        "matchesExpectedBytes": true
+      },
+      "thumb": {
+        "width": 1,
+        "height": 1,
+        "sha256": "3caa047fda847a77a1d6e3643eb37598bd0ed8fbac00a1193f8c3eb4c6a2e797"
+      },
+      "frames": {
+        "width": 1,
+        "height": 1,
+        "count": 1,
+        "delays": [
+          200
+        ],
+        "plays": 1,
+        "sha256": "3caa047fda847a77a1d6e3643eb37598bd0ed8fbac00a1193f8c3eb4c6a2e797",
+        "matchesExpectedFrames": true
+      }
+    },
+    {
+      "case": "post-eoi-later-sub-blocks",
+      "input": {
+        "bytes": 125,
+        "sha256": "ae672e797482f59a3818e6243f3dad65f6204f94b41701d5f64ffe63f806814d",
+        "metadata": [],
+        "postEoiCanary": true
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 49,
+        "sha256": "1fdef231a4b62c07e8cd43c2390bee8bf1ce4e8210915a961746e09419f68af2",
+        "metadata": [],
+        "postEoiCanary": false,
+        "matchesExpectedBytes": true
+      },
+      "thumb": {
+        "width": 1,
+        "height": 1,
+        "sha256": "3caa047fda847a77a1d6e3643eb37598bd0ed8fbac00a1193f8c3eb4c6a2e797"
+      },
+      "frames": {
+        "width": 1,
+        "height": 1,
+        "count": 1,
+        "delays": [
+          200
+        ],
+        "plays": 1,
+        "sha256": "3caa047fda847a77a1d6e3643eb37598bd0ed8fbac00a1193f8c3eb4c6a2e797",
+        "matchesExpectedFrames": true
+      }
+    },
+    {
+      "case": "post-eoi-eoi-spans-sub-blocks",
+      "input": {
+        "bytes": 87,
+        "sha256": "58b59154f3b26c9a374a62b5fde7ce5f48e5379ea9de8ef0a9090259f9721c33",
+        "metadata": [],
+        "postEoiCanary": true
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 50,
+        "sha256": "6634a22c7650f565cfd5c039d239e110ed4728b46ccbae1e6d9f07148509ddab",
+        "metadata": [],
+        "postEoiCanary": false,
+        "matchesExpectedBytes": true
+      },
+      "thumb": {
+        "width": 1,
+        "height": 1,
+        "sha256": "3caa047fda847a77a1d6e3643eb37598bd0ed8fbac00a1193f8c3eb4c6a2e797"
+      },
+      "frames": {
+        "width": 1,
+        "height": 1,
+        "count": 1,
+        "delays": [
+          200
+        ],
+        "plays": 1,
+        "sha256": "3caa047fda847a77a1d6e3643eb37598bd0ed8fbac00a1193f8c3eb4c6a2e797",
+        "matchesExpectedFrames": true
+      }
+    },
+    {
+      "case": "post-eoi-byte-aligned",
+      "input": {
+        "bytes": 126,
+        "sha256": "36f742506f03edbce8cecdb31b10e685677424afb92ab599877f6c9377487903",
+        "metadata": [],
+        "postEoiCanary": true
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 51,
+        "sha256": "fa6d5f206d822ffb3be0681024e9537f66e5193805d6b2bb0fba011a8700c95e",
+        "metadata": [],
+        "postEoiCanary": false,
+        "matchesExpectedBytes": true
+      },
+      "thumb": {
+        "width": 3,
+        "height": 1,
+        "sha256": "160da5d156c1f5b14607623e5d0e0d6d02d42e2bda1b9ad3596100a4dae47951"
+      },
+      "frames": {
+        "width": 3,
+        "height": 1,
+        "count": 1,
+        "delays": [
+          200
+        ],
+        "plays": 1,
+        "sha256": "160da5d156c1f5b14607623e5d0e0d6d02d42e2bda1b9ad3596100a4dae47951",
+        "matchesExpectedFrames": true
+      }
+    },
+    {
+      "case": "post-eoi-byte-aligned-later-sub-block",
+      "input": {
+        "bytes": 88,
+        "sha256": "743e11ee98a1cfa3393ff3e75dc356673a15e0ae4ca6ac08d4139de7312dd3ab",
+        "metadata": [],
+        "postEoiCanary": true
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 50,
+        "sha256": "e6d899e78988cdc57ce872647c4e8602919e3955a7cdc5ddce11a7603e355a80",
+        "metadata": [],
+        "postEoiCanary": false,
+        "matchesExpectedBytes": true
+      },
+      "thumb": {
+        "width": 3,
+        "height": 1,
+        "sha256": "160da5d156c1f5b14607623e5d0e0d6d02d42e2bda1b9ad3596100a4dae47951"
+      },
+      "frames": {
+        "width": 3,
+        "height": 1,
+        "count": 1,
+        "delays": [
+          200
+        ],
+        "plays": 1,
+        "sha256": "160da5d156c1f5b14607623e5d0e0d6d02d42e2bda1b9ad3596100a4dae47951",
+        "matchesExpectedFrames": true
+      }
+    },
+    {
+      "case": "post-eoi-gif87a-local-palette",
+      "input": {
+        "bytes": 72,
+        "sha256": "0d587b89bc9d296684750f9ac9470337ff51c6f3c9ba91b216aaa4b792654378",
+        "metadata": [],
+        "postEoiCanary": true
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 35,
+        "sha256": "6a03a101b4c66c022b476e43f546e8ef73db08745f67e9052ff55a3640350f58",
+        "metadata": [],
+        "postEoiCanary": false,
+        "matchesExpectedBytes": true
+      },
+      "thumb": {
+        "width": 1,
+        "height": 1,
+        "sha256": "cb921b23edd6166b29c0b2f6126e3ffc6d14c122e44834a293e22f9524f37dcb"
+      },
+      "frames": {
+        "width": 1,
+        "height": 1,
+        "count": 1,
+        "delays": [
+          100
+        ],
+        "plays": 1,
+        "sha256": "cb921b23edd6166b29c0b2f6126e3ffc6d14c122e44834a293e22f9524f37dcb",
+        "matchesExpectedFrames": true
+      }
+    },
+    {
+      "case": "post-eoi-multiple-frames",
+      "input": {
+        "bytes": 484,
+        "sha256": "b49346c417693c3c2ef3066298b54f3122ef9be9c377a6fdbb81f5fabc8cb628",
+        "metadata": [
+          "comment",
+          "xmp",
+          "icc",
+          "text",
+          "trailer"
+        ],
+        "postEoiCanary": true
+      },
+      "accepted": true,
+      "outcome": "sanitized",
+      "sanitized": {
+        "bytes": 150,
+        "sha256": "d472c37d55dfee1a5390ba3eaa776830cf70b2ab21da3cce8821f634bc706cfc",
+        "metadata": [],
+        "postEoiCanary": false,
+        "matchesExpectedBytes": true
+      },
+      "thumb": {
+        "width": 4,
+        "height": 4,
+        "sha256": "e5b48045ab48f8e246d11e11217aa0f69114e665b179b8ce80fa1de85caa03a5"
+      },
+      "frames": {
+        "width": 4,
+        "height": 4,
+        "count": 3,
+        "delays": [
+          100,
+          200,
+          300
+        ],
+        "plays": 3,
+        "sha256": "ae43d6394432579872f943035b46cbc01261d7ceba6de270200eb85da3edae5e",
+        "matchesExpectedFrames": true
+      }
+    },
+    {
       "case": "bad-truncated",
       "input": {
         "bytes": 111,
         "sha256": "27c1885a25370aa8cd4fbb0312c69e20c98e39e2bde00b5eb0eef3d473408d4a",
         "metadata": [
           "comment"
-        ]
+        ],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "refused",
@@ -185,7 +508,8 @@
       "input": {
         "bytes": 119,
         "sha256": "6cf5366cdd1ed044f586e06c55624e7c6ba0c15a73be1967c8ac0d43ae3a44d8",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "refused",
@@ -197,7 +521,8 @@
       "input": {
         "bytes": 68,
         "sha256": "d0d9a1dbea04c17c17a7ee6be95a9185f796aea333d08c2f8a66981413462d52",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "refused",
@@ -209,7 +534,8 @@
       "input": {
         "bytes": 70,
         "sha256": "74b2e5ddc42dd6a4927708c42fb4241ceb269694b5c10d50f7b6d15a763c1f7f",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "refused",
@@ -221,7 +547,8 @@
       "input": {
         "bytes": 58,
         "sha256": "b68662ca8b85e4114696989110fd71862cc3e329fc8fe4244131e60b2e83b256",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "refused",
@@ -233,7 +560,34 @@
       "input": {
         "bytes": 69,
         "sha256": "71b61f6d85025669392358799449419d8aec3a8b0a24c96ca89108c44b8eb9ea",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "malformed",
+      "framesReason": "malformed"
+    },
+    {
+      "case": "bad-extraPixels",
+      "input": {
+        "bytes": 68,
+        "sha256": "ca12e900f72bf1aa0873b5cee367cbcd555f0aac953582cbe7ce1a980de5467a",
+        "metadata": [],
+        "postEoiCanary": false
+      },
+      "accepted": true,
+      "outcome": "refused",
+      "reason": "malformed",
+      "framesReason": "malformed"
+    },
+    {
+      "case": "bad-truncatedPostEoi",
+      "input": {
+        "bytes": 125,
+        "sha256": "9822ade3039c11c19becb94cfb445e634a20637fa0660f21a69e48b1417c7821",
+        "metadata": [],
+        "postEoiCanary": true
       },
       "accepted": true,
       "outcome": "refused",
@@ -245,7 +599,8 @@
       "input": {
         "bytes": 70,
         "sha256": "d4531ba09ca295ea9f37e06e8b2e678280b196122c135680f012ec3d4c7d176f",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "refused",
@@ -257,7 +612,8 @@
       "input": {
         "bytes": 11568,
         "sha256": "210f05daa83cc1faab60af026ad0870cb34cdf91f8cb727f07aba92871b2971d",
-        "metadata": []
+        "metadata": [],
+        "postEoiCanary": false
       },
       "accepted": true,
       "outcome": "refused",

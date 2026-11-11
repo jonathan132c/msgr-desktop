@@ -10,14 +10,95 @@ import assert from 'node:assert/strict';
 import * as decoder from '../dist/main/media-decoder.js';
 import { prepareMedia } from '../dist/main/media-worker.js';
 import { readFile } from 'node:fs/promises';
-import { animatedGif, badGifs, compositeGif, frameColors, framePixels, gif, gifDelays, gifMetadataIn, gifSize, interlacedGif, lzwEncode, stillGif } from './fixtures/attachments/gif-fixtures.mjs';
+import { animatedGif, badGifs, compositeGif, frameColors, framePixels, gif, gifDelays, gifMetadataIn, gifSize, hasPostEoi, interlacedGif, lzwEncode, noEoiGif, postEoiCases, previousGif, stillGif } from './fixtures/attachments/gif-fixtures.mjs';
 import { evidenceDigest, gifCases, retainedFile, schema, ticket } from './fixtures/gif/write-retained.mjs';
+import { inProcessMedia } from './fixtures/attachments/harness.mjs';
 
 const gifModule = await import('../dist/main/image-gif.js').catch(() => ({}));
 const { animBudget, animEdge, checkFramesReply = () => null, checkReply, gifMaxFrames, imageKind, maxDelayMs, maxPlays, minDelayMs } = decoder;
 const v = 'msgr-media-decode/1';
 const ask = (bytes, purpose) => prepareMedia({ v, id: 7, bytes: new Uint8Array(bytes), ...(purpose ? { purpose } : {}) });
 const rgbaOf = (colors) => Buffer.concat(colors.map((c) => Buffer.from(c.length === 4 ? c : [...c, 255])));
+const within = (promise, name) => {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${name}: no signal within 5000 ms`)), 5000); })])
+    .finally(() => clearTimeout(timer));
+};
+
+for (const c of postEoiCases()) {
+  test(`MSGR-11.129 post-EOI worker: ${c.name} strips payload and unused bits through prepareMedia`, () => {
+    const before = Buffer.from(c.input);
+    assert.equal(hasPostEoi(c.input), true, 'canary is present in the source image-data chain');
+    assert.equal(hasPostEoi(c.expected), false, 'independently built expected output has no canary');
+    const r = ask(c.input);
+    assert.deepEqual([r.ok, r.format, r.width, r.height], [true, 'gif', c.width, c.height]);
+    assert.deepEqual(Buffer.from(r.bytes), c.expected, 'exact retained prefix, segmentation, zero padding, terminator and following frames');
+    assert.equal(hasPostEoi(r.bytes), false);
+    const direct = gifModule.sanitizeGif(c.input);
+    assert.equal(direct.ok, true);
+    assert.deepEqual(Buffer.from(direct.bytes), c.expected);
+    assert.deepEqual(Buffer.from(gifModule.sanitizeGif(r.bytes).bytes), c.expected, 'idempotent');
+    assert.deepEqual(Buffer.from(ask(r.bytes).bytes), c.expected, 'worker output is idempotent too');
+    assert.deepEqual(c.input, before, 'sanitization never mutates the caller\'s bytes');
+    assert.deepEqual([r.thumb.width, r.thumb.height], [c.width, c.height]);
+    assert.deepEqual(Buffer.from(r.thumb.rgba), c.rgba.subarray(0, c.width * c.height * 4));
+    const frames = ask(c.input, 'frames');
+    assert.deepEqual([frames.ok, 'bytes' in frames, frames.frames.width, frames.frames.height, frames.frames.delays, frames.frames.plays],
+      [true, false, c.width, c.height, c.delays, c.plays]);
+    assert.deepEqual(Buffer.from(frames.frames.rgba), c.rgba, 'all independent expected pixels survive');
+    const view = ask(c.input, 'view');
+    assert.deepEqual([view.ok, 'bytes' in view, view.view.width, view.view.height], [true, false, c.width, c.height]);
+    assert.deepEqual(Buffer.from(view.view.rgba), c.rgba.subarray(0, c.width * c.height * 4));
+  });
+}
+
+test('MSGR-11.129 complete pixels without EOI retain the existing tolerance and bytes', () => {
+  const input = noEoiGif(), r = ask(input);
+  assert.equal(r.ok, true);
+  assert.deepEqual(Buffer.from(r.bytes), input);
+  const frames = ask(input, 'frames').frames;
+  assert.deepEqual([frames.width, frames.height, frames.delays, frames.plays], [1, 1, [100], 1]);
+  assert.deepEqual(Buffer.from(frames.rgba), rgbaOf([frameColors[0]]));
+});
+
+test('MSGR-11.129 unused final-byte bits alone are zeroed even when no trailing byte exists', () => {
+  const frame = { w: 1, h: 1, data: [0x4c, 0xff] }, input = gif({ width: 1, height: 1, loop: null, frames: [frame] });
+  const expected = gif({ width: 1, height: 1, loop: null, frames: [{ ...frame, data: [0x4c, 0x01] }] });
+  assert.deepEqual(Buffer.from(ask(input).bytes), expected);
+});
+
+for (const purpose of ['prepare', 'frames']) for (const [fault, message] of [
+  ['exit', 'media worker exited'], ['garble', 'media reply refused'], ['deadline', 'media worker timed out'], ['stop', 'media decoder stopped']]) {
+  test(`MSGR-11.129 ${purpose}: ${fault} rejects with its own cause and never falls back to original GIF bytes`, async () => {
+    const worker = inProcessMedia();
+    let armed;
+    const deadlineArmed = new Promise((resolve) => { armed = resolve; });
+    const media = decoder.createMediaDecoder(worker.spawn, { timer: (fn) => { armed(fn); return () => {}; } });
+    const c = postEoiCases()[0];
+    try {
+      worker.state.fault = fault === 'deadline' || fault === 'stop' ? 'hang' : fault;
+      // Observe rejection before firing the fake deadline/stop. Both use the timer's own armed signal, never a fixed sleep.
+      const rejected = assert.rejects(media[purpose](new Uint8Array(c.input)), { message });
+      const fire = await within(deadlineArmed, `${purpose}: deadline armed`);
+      if (fault === 'deadline') fire();
+      if (fault === 'stop') media.stop();
+      await within(rejected, `${purpose}: ${fault} settled`);
+      if (fault === 'stop') {
+        await assert.rejects(media[purpose](new Uint8Array(c.input)), { message: 'media decoder stopped' });
+        assert.equal(worker.state.spawned, 1);
+      } else {
+        const next = await within(media[purpose](new Uint8Array(c.input)), `${purpose}: fresh worker reply`);
+        assert.equal(next.ok, true);
+        assert.equal(worker.state.spawned, 2, 'the failed worker is replaced');
+        if (purpose === 'prepare') assert.deepEqual(Buffer.from(next.bytes), c.expected);
+        else {
+          assert.equal('bytes' in next, false);
+          assert.deepEqual(Buffer.from(next.frames.rgba), c.rgba);
+        }
+      }
+    } finally { media.stop(); }
+  });
+}
 
 test('R1: imageKind() routes GIF87a and GIF89a by signature to the worker (pre-fix: null, a plain file)', () => {
   assert.equal(imageKind(animatedGif().subarray(0, 16)), 'gif');
@@ -83,6 +164,14 @@ test('decoder: a 128 x 128 frame over a 256-colour palette whose LZW table fills
   assert.ok(Buffer.from(r.rgba).equals(rgbaOf(indices.map((i) => colors[i]))));
 });
 
+test('decoder: disposal-to-previous restores the saved canvas before compositing the following frame', () => {
+  const f = ask(previousGif(), 'frames').frames, expected = Buffer.concat([framePixels(0), framePixels(0), framePixels(0)]);
+  for (const p of [5, 6, 9, 10]) expected.set([...frameColors[1], 255], 64 + p * 4);
+  expected.set([...frameColors[2], 255], 128);
+  assert.deepEqual([f.width, f.height, f.delays, f.plays], [4, 4, [100, 100, 100], 1]);
+  assert.deepEqual(Buffer.from(f.rgba), expected);
+});
+
 test('delays: 0 and 10 ms frames play at 100 ms (the browsers\' rule); 20 ms is kept', () => {
   const r = ask(gif({ frames: [0, 1, 2].map((cs) => ({ w: 4, h: 4, indices: new Array(16).fill(1), delayCs: cs })) }), 'frames').frames;
   assert.deepEqual(r.delays, [100, 100, 20]);
@@ -127,5 +216,9 @@ test('retained evidence: retained/gif-cases.json was written from the CURRENT so
   assert.deepEqual(record.cases, JSON.parse(JSON.stringify(gifCases(prepareMedia, checkReply, checkFramesReply))));
   const animated = record.cases.find((c) => c.case === 'animated-3-frames-with-metadata');
   assert.deepEqual([animated.input.metadata.length > 0, animated.sanitized.metadata, animated.frames.count, animated.accepted], [true, [], 3, true]);
+  const postEoi = record.cases.filter((c) => c.case.startsWith('post-eoi-'));
+  assert.equal(postEoi.length, postEoiCases().length);
+  for (const c of postEoi) assert.deepEqual([c.input.postEoiCanary, c.sanitized.postEoiCanary, c.sanitized.matchesExpectedBytes, c.frames.matchesExpectedFrames, c.accepted],
+    [true, false, true, true, true], c.case);
   for (const c of record.cases.filter((x) => x.case.startsWith('bad-'))) assert.equal(c.outcome, 'refused', c.case);
 });
