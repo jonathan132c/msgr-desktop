@@ -7,7 +7,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { benchDigest, dataset, openMetric, openRuns, percentile, reportName, retainedDir, round, schema, scrollFrames, scrollMetric, scrollSummary, targets, ticket }
+import { baseline, benchDigest, comparison, dataset, medianRun, openMetric, openRuns, percentile, reportName, retainedDir, round, schema, scrollFrames, scrollMetric,
+  scrollRuns, scrollSummary, targets, ticket }
   from './fixtures/transcript/bench-evidence.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -55,6 +56,18 @@ for (const { name, text } of reports) {
     assert.deepEqual(Object.fromEntries(Object.keys(summary).map((k) => [k, s[k]])), summary);
     assert.deepEqual(report.targets.scrolling, { proposedFps: targets.fps, floorFps: targets.fpsFloor, metric: scrollMetric, measuredFps: summary.meanFps,
       met: summary.meanFps >= targets.fpsFloor });
+  });
+  test(`${name}: MSGR-11.106 the scroll ran ${scrollRuns} passes, the reported one is their median by p95 frame time, compared with the base ${baseline.scrollP95FrameMs} ms`, () => {
+    const s = report.scroll;
+    assert.equal(s.runs.length, scrollRuns, 'every scroll pass is retained');
+    for (const r of s.runs) assert.ok(r.frames === scrollFrames + 1 && ms(r.p95FrameMs) && ms(r.meanFps), JSON.stringify(r));
+    assert.equal(s.reportedRun, medianRun(s.runs));
+    assert.deepEqual(s.runs[s.reportedRun], scrollSummary(s.trace), 'the reported trace is the median pass');
+    assert.deepEqual(report.comparison, comparison(s));
+  });
+  test(`${name}: MSGR-11.106 the warm-open p95 is not the max of the warm opens (at least two may miss a frame)`, () => {
+    const warm = report.open.perOpen.length - 1;
+    assert.ok(Math.ceil(0.95 * warm) <= warm - 2, `${warm} warm opens: the nearest-rank p95 would be one of the two slowest`);
   });
   test(`${name}: the artifact carries no host-absolute path and no message text`, () => {
     assert.doesNotMatch(text, /\/Users\/|\/home\/|[A-Za-z]:[\\/]+Users[\\/]|msgr-transcript-bench-|treasurer|thursday/);

@@ -27,8 +27,8 @@ import { searchBoundary } from '../../dist/main/search-boundary.js';
 import { createMessageSearch } from '../../dist/main/search.js';
 import { capabilities, dispatchCapability, windowPreferences } from '../../dist/main/security.js';
 import { fakeSecretStore, filesUnder } from '../fixtures/fake-secret-store.mjs';
-import { benchDigest, dataset, openMetric, openRuns, percentile, reportName, repoRoot, retainedDir, round, schema, scrollFrames, scrollMetric,
-  scrollSummary, targets, ticket } from '../fixtures/transcript/bench-evidence.mjs';
+import { benchDigest, comparison, dataset, medianRun, openMetric, openRuns, percentile, reportName, repoRoot, retainedDir, round, schema, scrollFrames, scrollMetric,
+  scrollRuns, scrollSummary, targets, ticket } from '../fixtures/transcript/bench-evidence.mjs';
 
 const within = (promise, ms, name) => Promise.race([promise,
   new Promise((_resolve, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms).unref())]);
@@ -98,8 +98,14 @@ async function main() {
     const opens = [];
     for (let i = 0; i < openRuns; i++) opens.push(await run(openOnce, 30000, `chat open ${i + 1}`));
     if (!opens.every((o) => o.state === 'loaded' && o.count === 200 && o.atNewest)) throw new Error(`the transcript did not load the newest window: ${JSON.stringify(opens.map((o) => [o.state, o.count, o.atNewest]))}`);
-    const scrolled = await run(scrollRun(scrollFrames), 60000, 'programmatic scroll');
-    const trace = scrolled.trace.map((t) => round(t - scrolled.trace[0])), summary = scrollSummary(trace);
+    // MSGR-11.106-DESKTOP: scrollRuns passes over the same window; the median pass by p95 frame time is reported.
+    const passes = [];
+    for (let i = 0; i < scrollRuns; i++) {
+      const scrolled = await run(scrollRun(scrollFrames), 60000, `programmatic scroll ${i + 1}`);
+      const trace = scrolled.trace.map((t) => round(t - scrolled.trace[0]));
+      passes.push({ scrolled, trace, summary: scrollSummary(trace) });
+    }
+    const chosen = medianRun(passes.map((p) => p.summary)), { scrolled, trace, summary } = passes[chosen];
     const perOpen = opens.map((o) => ({ loadedMs: round(o.landed - o.t0), firstFrameMs: round(o.f1 - o.t0), paintMs: round(o.f2 - o.t0) }));
     const warm = perOpen.slice(1).map((o) => o.paintMs), p95 = round(percentile(warm, 95));
     let commit = 'unknown';
@@ -112,7 +118,8 @@ async function main() {
         secretStore: 'test fixture wrap (fake-secret-store.mjs), real AES-256-GCM records', window: { width: 1280, height: 800 } },
       dataset: { ...dataset, generatorDigest, rendered: opens[0].count, storeFiles: files.length, storeBytes: files.reduce((n, f) => n + f.bytes.length, 0) },
       open: { runs: openRuns, perOpen, firstPaintMs: perOpen[0].paintMs, warmP50Ms: round(percentile(warm, 50)), warmP95Ms: p95, warmMaxMs: round(Math.max(...warm)) },
-      scroll: { scrollRangePx: scrolled.max, viewportPx: scrolled.client, ...summary, trace },
+      scroll: { scrollRangePx: scrolled.max, viewportPx: scrolled.client, ...summary, trace, reportedRun: chosen, runs: passes.map((p) => p.summary) },
+      comparison: comparison({ ...summary, runs: passes.map((p) => p.summary) }),
       targets: { openPaint: { proposedMs: targets.openPaintMs, metric: openMetric, measuredMs: p95, met: p95 <= targets.openPaintMs },
         scrolling: { proposedFps: targets.fps, floorFps: targets.fpsFloor, metric: scrollMetric, measuredFps: summary.meanFps, met: summary.meanFps >= targets.fpsFloor } } };
     await mkdir(retainedDir, { recursive: true });
@@ -122,6 +129,9 @@ async function main() {
       + ` -> ${report.targets.openPaint.met ? 'met' : 'NOT met'} (proposed ${targets.openPaintMs} ms)\n`);
     process.stdout.write(`scroll: ${summary.frames} frames, mean ${summary.meanFps} fps, p95 frame ${summary.p95FrameMs} ms, ${summary.longFrames} long`
       + ` -> ${report.targets.scrolling.met ? 'met' : 'NOT met'} (proposed ${targets.fps} fps, display ${display.displayFrequency} Hz)\n`);
+    process.stdout.write(`scroll p95 by pass: ${passes.map((p) => p.summary.p95FrameMs).join(' ')} ms (pass ${chosen + 1} reported)`
+      + `; vs base ${report.comparison.baseScrollP95FrameMs} ms: ${report.comparison.deltaMs >= 0 ? '+' : ''}${report.comparison.deltaMs} ms`
+      + ` (pass spread ${report.comparison.passSpreadMs} ms; base ${report.comparison.baseWithinPasses ? 'within' : 'OUTSIDE'} the passes)\n`);
     code = 0;
   } catch (error) {
     process.stderr.write(`transcript bench failed: ${error && error.message}\n`);
