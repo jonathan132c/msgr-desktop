@@ -57,9 +57,11 @@ test('AC1 production UI: before the snapshot the region says chats are on their 
     await ui.scheduled(2); assert.equal(ui.timers[0].ms, 5000);
     assert.deepEqual(ui.calls.map((c) => c.channel), ['sync.status', 'sync.status', 'sync.conversations']);
     assert.deepEqual(ui.calls.slice(2).map((c) => c.payload), ['{}']);
-    // A poll with nothing new rebuilds nothing and fetches no row.
+    // A poll with nothing new reads one bounded collection (MSGR-11.69-DESKTOP) and rebuilds nothing.
+    const built = ui.replacements(), firstNode = ui.nodes['sync-list'].children[0];
     ui.tick(); const again = await ui.rendered(3);
-    assert.deepEqual(again.rows, after.rows); assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 1);
+    assert.deepEqual(again.rows, after.rows); assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 2);
+    assert.equal(ui.replacements(), built); assert.equal(ui.nodes['sync-list'].children[0], firstNode);
   } finally { await h.cleanup(); }
 });
 
@@ -188,8 +190,10 @@ test('MSGR-11.126 bounded listing work', async (t) => {
           collectionIpc: ui.calls.filter((c) => c.channel === 'sync.conversations').length - initial.collectionIpc };
         t.diagnostic(JSON.stringify({ rows: n, initial, unchanged }));
         // The pre-fix indexed loop does n+1 full validations and n sorts (for n > 0); these bounds do not grow with n.
+        // MSGR-11.69-DESKTOP: an unchanged poll reads ONE collection too (to see renames, pins and order), still bounded.
         assert.deepEqual(initial, { reads: 2, validations: 2, sorts: 1, collectionIpc: 1, indexedIpc: 0 });
-        assert.deepEqual(unchanged, { reads: 1, validations: 1, sorts: 0, collectionIpc: 0 });
+        assert.deepEqual(unchanged, { reads: 2, validations: 2, sorts: 1, collectionIpc: 1 });
+        assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversation').length, 0, 'never one indexed call per row');
         assert.equal(first.rows.length, n); assert.deepEqual(again.rows, first.rows);
         assert.equal(ui.nodes['sync-list'].children[0], firstNode, 'unchanged poll preserves node identity');
       } finally { parsed.mock.restore(); sorted.mock.restore(); await h.cleanup(); }
@@ -332,8 +336,9 @@ test('MSGR-11.126 renderer polling and recovery', async () => {
   const firstNode = ui.nodes['sync-list'].children[0];
   const poll = async (n) => { ui.tick(); const view = await ui.rendered(n); await ui.scheduled(n); return view; };
   status = { ...status, readReceipts: false, linkPreviews: true };
+  const built = ui.replacements();
   assert.equal((await poll(2)).settings, 'Read receipts off · Link previews on');
-  assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 1, 'unchanged counts suppress rebuilding');
+  assert.equal(ui.replacements(), built, 'unchanged contents suppress rebuilding');
   assert.equal(ui.nodes['sync-list'].children[0], firstNode);
   status = { ...status, conversations: 2, requests: 1 }; rejectRows = true;
   assert.deepEqual((await poll(3)).rows, first.rows, 'rejected collection preserves the previous list');
@@ -358,7 +363,8 @@ test('MSGR-11.126 renderer polling and recovery', async () => {
   assert.equal(recovered.text, 'Your chats from your phone. 1 message request.');
   assert.equal(ui.replacements(), before + 1, 'collection replaces rows atomically');
   await poll(6);
-  assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 4, 'success commits the signature');
+  assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 6, 'one bounded collection per applied poll');
+  assert.equal(ui.replacements(), before + 1, 'success commits the signature');
   rejectStatus = true;
   const unavailable = await poll(7);
   assert.equal(unavailable.state, 'unavailable'); assert.equal(unavailable.hidden, true);

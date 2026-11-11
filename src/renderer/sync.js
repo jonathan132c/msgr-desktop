@@ -4,8 +4,8 @@
 // state, counts and two privacy switches, and ordered titles, kinds and pinned flags; never an
 // aci, number, hash or key). While this computer is linked the region says whether the phone's chats are on their way and,
 // once applied, lists every accepted conversation (pinned first) by its title, "Unknown" when the phone has none; message
-// requests are counted, never listed. Text is written with textContent and rows are rebuilt only when the applied counts
-// change, so a poll does not re-announce the same text. data-state is written last, once per answer (the test loader's signal).
+// requests are counted, never listed. Text is written with textContent and rows are rebuilt only when the shown contents
+// or ordering change (MSGR-11.69-DESKTOP), so a poll does not re-announce the same text. data-state is written last, once per answer (the test loader's signal).
 (() => {
   const region = document.getElementById('sync');
   if (!region) return;
@@ -21,22 +21,25 @@
   const onOff = (label, on) => `${label} ${on === true ? 'on' : 'off'}`;
   const bridge = window.msgr;
   let shown = '';
-  // One freshly validated collection per rebuild, rather than reconstructing the whole snapshot for each index.
+  const label = (row) => `${typeof row.title === 'string' && row.title !== '' ? row.title : 'Unknown'}${row.onTop === true ? ' (pinned)' : ''}`;
+  // One freshly validated collection per applied poll (never one call per row), compared by what the rows SHOW, in order
+  // (MSGR-11.69-DESKTOP): a newer snapshot that renames, re-pins or reorders with unchanged counts still refreshes.
   const rows = async (s) => {
-    const signature = s.state === 'applied' ? [s.conversations, s.requests, s.contacts, s.groups].join('/') : '';
-    if (signature === shown) return;
-    const items = [];
+    if (s.state !== 'applied') return;
     const expected = count(s.conversations);
     const answer = expected > 0 ? await bridge.invoke('sync.conversations', {}).catch(() => null) : { rows: [] };
     // A failed or shortened collection keeps the previous list; retry next poll without committing its signature.
     // If the snapshot grew since status, retain the expected prefix, as the indexed loop did.
     if (!answer || !Array.isArray(answer.rows) || answer.rows.length < expected) return;
-    for (const row of answer.rows.slice(0, expected)) {
+    const labels = answer.rows.slice(0, expected).map(label);
+    const signature = JSON.stringify(labels);
+    if (signature === shown) return;
+    const items = labels.map((text) => {
       const item = document.createElement('li');
       item.className = 'devices-item';
-      item.textContent = `${typeof row.title === 'string' && row.title !== '' ? row.title : 'Unknown'}${row.onTop === true ? ' (pinned)' : ''}`;
-      items.push(item);
-    }
+      item.textContent = text;
+      return item;
+    });
     shown = signature;
     list.replaceChildren(...items);
   };
