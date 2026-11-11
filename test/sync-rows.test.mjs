@@ -26,25 +26,30 @@ test('MSGR-11.69 production path: a newer merged snapshot with unchanged counts 
     const ui = await renderer(handlers);
     const first = await ui.rendered(1); await ui.scheduled(1);
     assert.deepEqual(first.rows, ['Alice Liddell (pinned)', 'Note to Self (pinned)', 'Book club']);
-    const counts = await call(handlers, 'sync.status'), built = ui.replacements(), firstNode = ui.nodes['sync-list'].children[0];
-    // Nothing new: the same rows stay, nothing is rebuilt (no re-announce).
+    const { revision, ...counts } = await call(handlers, 'sync.status'), built = ui.replacements(), firstNode = ui.nodes['sync-list'].children[0];
+    // Nothing new: the same rows stay, nothing is rebuilt (no re-announce) and, the revision unchanged, nothing is fetched.
     ui.tick(); assert.deepEqual((await ui.rendered(2)).rows, first.rows); await ui.scheduled(2);
     assert.equal(ui.replacements(), built); assert.equal(ui.nodes['sync-list'].children[0], firstNode);
+    assert.equal(collections(ui), 1, 'an unchanged poll asks for no collection (MSGR-11.126 bound)');
     // The phone renames Alice, unpins her and pins Book club: same ids, so the keyed merge keeps every count.
     const next = JSON.parse(vector.snapshot);
     const alice = next.conversations.find((c) => c.id === 'conv-alice'), group = next.conversations.find((c) => c.id === 'conv-group');
     alice.title = 'Alice Kingsleigh'; alice.pinned = false; group.pinned = true;
     await h.deliver(await h.frames(chunkSnapshot(Buffer.from(JSON.stringify(next)), { timestamp: vector.timestamp + 1 })));
-    assert.deepEqual(await call(handlers, 'sync.status'), counts, 'conversation, request, contact and group counts unchanged');
+    const { revision: moved, ...still } = await call(handlers, 'sync.status');
+    assert.deepEqual(still, counts, 'conversation, request, contact and group counts unchanged');
+    assert.notEqual(moved, revision, 'the status revision moved with what the rows show');
     ui.tick(); const after = await ui.rendered(3); await ui.scheduled(3);
     assert.deepEqual(after.rows, ['Book club (pinned)', 'Note to Self (pinned)', 'Alice Kingsleigh'], 'new title, pin state and order shown');
-    assert.equal(ui.replacements(), built + 1, 'one atomic rebuild');
+    assert.equal(ui.replacements(), built + 1, 'one atomic rebuild'); assert.equal(collections(ui), 2, 'one collection for the change');
     assert.equal(after.text, first.text); assert.equal(after.settings, first.settings);
     assert.equal(ui.calls.some((c) => c.channel === 'sync.conversation'), false, 'never one indexed call per row');
   } finally { await h.cleanup(); }
 });
 
-// Controlled handlers behind the production dispatcher: one clause per step.
+// Controlled handlers behind the production dispatcher: one clause per step. The status revision follows the shown
+// fields (title, onTop) in order, as sync.ts derives it, so a change moves it and identical contents never do.
+const digest = (rows) => [...JSON.stringify(rows.map((r) => [r.title, r.onTop]))].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0, 0x811c9dc5);
 function controlled() {
   const state = {
     status: { schemaVersion: 1, state: 'applied', conversations: 3, requests: 0, contacts: 3, groups: 1, readReceipts: true, linkPreviews: true },
@@ -52,7 +57,7 @@ function controlled() {
     reject: false,
   };
   const handlers = {
-    'sync.status': () => ({ ...state.status }),
+    'sync.status': () => ({ ...state.status, revision: digest(state.rows) }),
     'sync.conversations': () => { if (state.reject) throw new Error('down'); return { schemaVersion: 1, rows: structuredClone(state.rows) }; },
   };
   return { state, handlers };
@@ -81,11 +86,16 @@ test('MSGR-11.69 a title, pin-state or order change alone rebuilds the rows; ide
     assert.deepEqual((await poll()).rows, expected, `${name}: steady`);
     assert.equal(ui.replacements(), before + 1, `${name}: identical contents rebuild nothing`);
     assert.equal(ui.nodes['sync-list'].children[0], node, `${name}: node identity kept`);
-    assert.equal(collections(ui), calls + 1, `${name}: one bounded collection call per applied poll`);
+    assert.equal(collections(ui), calls, `${name}: the same count and revision ask for no collection`);
   }
   // A changed kind with the same shown text is not a visible change.
   state.rows[0].kind = 'noteToSelf'; const before = ui.replacements();
   assert.deepEqual((await poll()).rows, ['Club (pinned)', 'Ann (pinned)', 'Robert']); assert.equal(ui.replacements(), before);
+  // The renderer trusts the main process's revision: rows changed behind an unmoved revision and count are not fetched.
+  const calls = collections(ui), revision = digest(state.rows);
+  handlers['sync.status'] = () => ({ ...state.status, revision });
+  state.rows[0].title = 'Unseen';
+  assert.deepEqual((await poll()).rows, ['Club (pinned)', 'Ann (pinned)', 'Robert']); assert.equal(collections(ui), calls);
   assert.equal(ui.calls.some((c) => c.channel === 'sync.conversation'), false);
 });
 

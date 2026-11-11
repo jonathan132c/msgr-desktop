@@ -4,8 +4,9 @@
 // state, counts and two privacy switches, and ordered titles, kinds and pinned flags; never an
 // aci, number, hash or key). While this computer is linked the region says whether the phone's chats are on their way and,
 // once applied, lists every accepted conversation (pinned first) by its title, "Unknown" when the phone has none; message
-// requests are counted, never listed. Text is written with textContent and rows are rebuilt only when the shown contents
-// or ordering change (MSGR-11.69-DESKTOP), so a poll does not re-announce the same text. data-state is written last, once per answer (the test loader's signal).
+// requests are counted, never listed. Text is written with textContent; the rows are fetched only when the status's
+// revision or listed count moves and rebuilt only when the shown contents or ordering change (MSGR-11.69-DESKTOP), so a
+// poll does not re-announce the same text. data-state is written last, once per answer (the test loader's signal).
 (() => {
   const region = document.getElementById('sync');
   if (!region) return;
@@ -20,19 +21,22 @@
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const onOff = (label, on) => `${label} ${on === true ? 'on' : 'off'}`;
   const bridge = window.msgr;
-  let shown = '';
+  let shown = '', seen = '';
   const label = (row) => `${typeof row.title === 'string' && row.title !== '' ? row.title : 'Unknown'}${row.onTop === true ? ' (pinned)' : ''}`;
-  // One freshly validated collection per applied poll (never one call per row), compared by what the rows SHOW, in order
-  // (MSGR-11.69-DESKTOP): a newer snapshot that renames, re-pins or reorders with unchanged counts still refreshes.
+  // One freshly validated collection (never one call per row) only when the status's listed count or its revision of the
+  // shown titles, pin state and order moved (MSGR-11.69-DESKTOP): a newer snapshot that renames, re-pins or reorders with
+  // unchanged counts still refreshes, while an unchanged poll asks for no collection (the MSGR-11.126-DESKTOP bound).
   const rows = async (s) => {
     if (s.state !== 'applied') return;
-    const expected = count(s.conversations);
+    const expected = count(s.conversations), token = `${expected}:${s.revision}`;
+    if (token === seen) return;
     const answer = expected > 0 ? await bridge.invoke('sync.conversations', {}).catch(() => null) : { rows: [] };
-    // A failed or shortened collection keeps the previous list; retry next poll without committing its signature.
+    // A failed or shortened collection keeps the previous list; retry next poll without committing its token or signature.
     // If the snapshot grew since status, retain the expected prefix, as the indexed loop did.
     if (!answer || !Array.isArray(answer.rows) || answer.rows.length < expected) return;
     const labels = answer.rows.slice(0, expected).map(label);
     const signature = JSON.stringify(labels);
+    seen = token;
     if (signature === shown) return;
     const items = labels.map((text) => {
       const item = document.createElement('li');
@@ -59,7 +63,7 @@
   let timer = null;
   const refresh = () => bridge.invoke('sync.status', {}).then(async (s) => {
     await rows(s);
-    if (s.state !== 'applied') { shown = ''; list.replaceChildren(); }
+    if (s.state !== 'applied') { shown = ''; seen = ''; list.replaceChildren(); }
     render(s); return s;
   }, () => { render(unavailable); return unavailable; });
   const schedule = (s) => {

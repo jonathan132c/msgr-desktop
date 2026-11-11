@@ -47,7 +47,8 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * delivery.status (MSGR-12.12-DESKTOP) is served by delivery-boundary.ts: a read-only view of the delivery connection
  * state and how many queued sends are pending or parked; it takes no input and returns no message, recipient, guid,
  * credential or key. sync.status and sync.conversation (MSGR-12.7-DESKTOP) are served by sync-boundary.ts: a read-only
- * view of the phone-synced initial state (a state, counts and two privacy switches; one listed conversation's title,
+ * view of the phone-synced initial state (a state, counts, two privacy switches and, MSGR-11.69-DESKTOP, a `revision` of
+ * the listed rows' titles, pin state and order; one listed conversation's title,
  * kind and pinned-to-top flag `onTop` by index). sync.conversations (MSGR-11.126-DESKTOP) returns those same fields
  * as at most 500 ordered rows from one freshly validated view; these channels never return an aci, number hash, profile key, group key,
  * credential or key. chats.status, chats.list, chats.contact and chats.start (MSGR-13.2-DESKTOP) are served by
@@ -226,7 +227,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', state: 'string', pending: 'number', parked: 'number' }) as FieldSpec }),
   'sync.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string', contacts: 'number', groups: 'number', conversations: 'number',
-      requests: 'number', readReceipts: 'boolean', linkPreviews: 'boolean' }) as FieldSpec }),
+      requests: 'number', readReceipts: 'boolean', linkPreviews: 'boolean', revision: 'number' }) as FieldSpec }),
   'sync.conversation': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', title: 'string', kind: 'string', onTop: 'boolean' }) as FieldSpec }),
   'sync.conversations': Object.freeze({ request: Object.freeze({}) as FieldSpec,
@@ -365,7 +366,7 @@ export interface CapabilityContract {
   'idle.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; daysLeft: number } };
   'delivery.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; pending: number; parked: number } };
   'sync.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; contacts: number; groups: number;
-    conversations: number; requests: number; readReceipts: boolean; linkPreviews: boolean } };
+    conversations: number; requests: number; readReceipts: boolean; linkPreviews: boolean; revision: number } };
   'sync.conversation': { request: { index: number }; response: { schemaVersion: number; found: boolean; title: string; kind: string; onTop: boolean } };
   'sync.conversations': { request: Record<string, never>; response: { schemaVersion: 1; rows: readonly SyncConversationRow[] } };
   'chats.status': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; rows: number; requests: number; contacts: number;
