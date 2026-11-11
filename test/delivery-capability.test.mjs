@@ -20,11 +20,11 @@ const incompatibleCopy = 'This version of the app can no longer send or receive 
 const checking = { state: 'checking', reason: '', offeredVersion: '', notes: '' };
 
 test('the registry gains exactly delivery.status: no input; a state and two counts; no message, recipient, guid or key', () => {
-  // Followed by MSGR-12.7-DESKTOP's read-only sync pair (test/sync-capability.test.mjs pins it), then MSGR-13.2-DESKTOP's
-  // chats.* channels (test/chats-capability.test.mjs pins them).
+  // Followed by MSGR-12.7-DESKTOP's read-only sync pair and MSGR-11.126-DESKTOP's sync.conversations (test/sync-capability.test.mjs
+  // pins them), then MSGR-13.2-DESKTOP's chats.* channels (test/chats-capability.test.mjs pins them).
   const channels = Object.keys(capabilities), at = channels.indexOf('delivery.status');
-  assert.deepEqual(channels.slice(at, at + 3), ['delivery.status', 'sync.status', 'sync.conversation']);
-  assert.deepEqual(channels.slice(at + 3), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
+  assert.deepEqual(channels.slice(at, at + 4), ['delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations']);
+  assert.deepEqual(channels.slice(at + 4), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
     'chats.layout', 'chats.setLayout',
     'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
     'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',

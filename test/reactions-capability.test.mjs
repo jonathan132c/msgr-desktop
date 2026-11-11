@@ -15,7 +15,7 @@ const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-2
 /** MSGR-11.109-DESKTOP: the preload's complete channel list, in order (every channel the renderer may invoke). */
 const expectedPreloadChannels = ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
-  'delivery.status', 'sync.status', 'sync.conversation', 'chats.status', 'chats.list', 'chats.contact', 'chats.start',
+  'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations', 'chats.status', 'chats.list', 'chats.contact', 'chats.start',
   'search.run', 'search.result', 'messages.open', 'messages.list',
   'chats.layout', 'chats.setLayout',
   'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',

@@ -188,7 +188,7 @@ test('AC4: profile setup and find contacts each show ONE Skip; skipping both lan
     assert.deepEqual(otherRequests(h), [], 'no profile write, address-book upload or other request left this computer');
     const used = new Set(ui.calls.map((c) => c.channel));
     for (const c of ['onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete']) assert.ok(used.has(c), `${c} was used`);
-    assert.deepEqual([...used].filter((c) => !c.startsWith('onboarding.') && c !== 'sync.status' && c !== 'sync.conversation'), [], 'and nothing else but the Conversations region\'s reads');
+    assert.deepEqual([...used].filter((c) => !c.startsWith('onboarding.') && c !== 'sync.status' && c !== 'sync.conversations'), [], 'and nothing else but the Conversations region\'s reads');
   } finally { await h.cleanup(); }
 });
 

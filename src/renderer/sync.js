@@ -1,7 +1,7 @@
 'use strict';
 // Conversations (MSGR-12.7-DESKTOP). A classic deferred script wrapped so it adds no global. Its only authority is the
-// frozen window.msgr.invoke bridge over sync.status and sync.conversation (read-only: the phone-synced initial state as a
-// state, counts and two privacy switches, and one listed conversation's title, kind and pinned flag by index; never an
+// frozen window.msgr.invoke bridge over sync.status and sync.conversations (MSGR-11.126-DESKTOP; read-only: the phone-synced initial state as a
+// state, counts and two privacy switches, and ordered titles, kinds and pinned flags; never an
 // aci, number, hash or key). While this computer is linked the region says whether the phone's chats are on their way and,
 // once applied, lists every accepted conversation (pinned first) by its title, "Unknown" when the phone has none; message
 // requests are counted, never listed. Text is written with textContent and rows are rebuilt only when the applied counts
@@ -21,15 +21,17 @@
   const onOff = (label, on) => `${label} ${on === true ? 'on' : 'off'}`;
   const bridge = window.msgr;
   let shown = '';
-  // Fetches each listed row by index and rebuilds the list once, in order.
+  // One freshly validated collection per rebuild, rather than reconstructing the whole snapshot for each index.
   const rows = async (s) => {
     const signature = s.state === 'applied' ? [s.conversations, s.requests, s.contacts, s.groups].join('/') : '';
     if (signature === shown) return;
     const items = [];
-    for (let index = 0; index < count(s.conversations); index++) {
-      const row = await bridge.invoke('sync.conversation', { index }).catch(() => null);
-      // A failed or vanished row keeps the previous list; the next poll rebuilds it whole.
-      if (!row || row.found !== true) return;
+    const expected = count(s.conversations);
+    const answer = expected > 0 ? await bridge.invoke('sync.conversations', {}).catch(() => null) : { rows: [] };
+    // A failed or shortened collection keeps the previous list; retry next poll without committing its signature.
+    // If the snapshot grew since status, retain the expected prefix, as the indexed loop did.
+    if (!answer || !Array.isArray(answer.rows) || answer.rows.length < expected) return;
+    for (const row of answer.rows.slice(0, expected)) {
       const item = document.createElement('li');
       item.className = 'devices-item';
       item.textContent = `${typeof row.title === 'string' && row.title !== '' ? row.title : 'Unknown'}${row.onTop === true ? ' (pinned)' : ''}`;

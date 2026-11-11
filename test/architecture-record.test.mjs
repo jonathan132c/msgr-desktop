@@ -99,6 +99,9 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(deliveryOwned, ['delivery.status'], 'MSGR-12.12-DESKTOP owns the delivery status view');
   const syncOwned = await owned('msgr-12-7-desktop.yaml');
   assert.deepEqual(syncOwned, ['sync.status', 'sync.conversation'], 'MSGR-12.7-DESKTOP owns the synced conversation list view');
+  const collectionOwned = await owned('msgr-11-126-desktop.yaml');
+  assert.deepEqual(collectionOwned, ['sync.conversations'], 'MSGR-11.126-DESKTOP alone owns the collection capability');
+  assert.match(section('Exposed surface'), /MSGR-11\.126-DESKTOP.*sync\.conversations/);
   const chatsOwned = await owned('msgr-13-2-desktop.yaml');
   assert.deepEqual(chatsOwned, ['chats.status', 'chats.list', 'chats.contact', 'chats.start'], 'MSGR-13.2-DESKTOP owns the chat list and New message');
   const searchOwned = await owned('msgr-13-3-desktop.yaml');
@@ -154,7 +157,7 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const blockOwned = await owned('msgr-15-7-desktop.yaml');
   assert.deepEqual(blockOwned, ['chats.blockStatus', 'chats.block', 'chats.unblock'], 'MSGR-15.7-DESKTOP owns Block / Unblock');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
-    ...syncOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
+    ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned,
     ...deleteOwned, ...usernameOwned, ...blockOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
