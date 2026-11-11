@@ -9,8 +9,8 @@ import type { DeviceAuth } from './unlink.js';
  *   - GET /v1/keys/<own aci>/<deviceId> (msgr-server MSGR-1.5) over unlink-ports httpsAuthed: https only, the validated
  *     dist/server-config.json origin, this device's Basic auth, bounded body, no redirects; anything but a 200 whose body
  *     is exactly one bundle for the requested device is null (no session, nothing sent).
- *   - the own-device session layer: link-native.ts ownDeviceSessions over the encrypted store's `protocol` namespace,
- *     composed from the linked-device context (the identity pair copy is zeroed once the native handle holds it).
+ *   - the own-device session layer: link-native.ts ownDeviceSessions over the encrypted store (sessions one sealed
+ *     inbox/own-session/<deviceId> record each, prekeys in the `protocol` namespace, MSGR-11.123-DESKTOP), composed from the linked-device context (the identity pair copy is zeroed once the native handle holds it).
  */
 type Authed = ReturnType<typeof httpsAuthed>;
 /** A bundle carries a 1568-byte Kyber key (2092 base64 characters) plus three EC keys and two signatures. */
