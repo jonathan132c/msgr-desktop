@@ -224,8 +224,10 @@ test('AC1: the phone\'s retained producer chunk applies contacts, groups, conver
     await h.deliver(frames);
     assert.deepEqual(appliedRows(h), vectorRows);
     assert.deepEqual(readApplied(h.store()).applied, { timestamp: vector.timestamp, snapshotId: vector.snapshotId });
-    assert.deepEqual(h.sync.status(), { state: 'applied', contacts: 3, groups: 1, conversations: 3, requests: 1,
+    const { revision, ...status } = h.sync.status();
+    assert.deepEqual(status, { state: 'applied', contacts: 3, groups: 1, conversations: 3, requests: 1,
       readReceipts: false, typingIndicators: true, linkPreviews: false });
+    assert.equal(typeof revision, 'number', 'MSGR-11.69: the listed rows\' revision');
     assert.deepEqual(h.sync.conversations(), [{ title: 'Alice Liddell', kind: 'direct', pinned: true }, { title: 'Note to Self', kind: 'noteToSelf', pinned: true },
       { title: 'Book club', kind: 'group', pinned: false }], 'pinned first, then by id; the pending request is counted, not listed');
     assert.equal(h.acks.length, 1, 'the envelope was acknowledged after it was persisted');

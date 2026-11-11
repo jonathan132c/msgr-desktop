@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "073e76b1d21a66e7e5d6ad3b03617b9d8342356c3e5606b214e84cb718d7b55c",
-  "startedAt": "2026-11-11T11:03:30.325Z",
+  "sourceDigest": "437154f51a3750448202e08fb0cc7d04b4ca70cdd0708333bd38f0f184f5828a",
+  "startedAt": "2026-11-11T16:37:16.443Z",
   "result": "pass",
   "checks": [
     {

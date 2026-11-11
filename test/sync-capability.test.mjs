@@ -24,7 +24,7 @@ test('the sync registry includes the MSGR-11.126 bounded collection: read-only, 
   assert.deepEqual(channels.slice(at, at + 3), ['sync.status', 'sync.conversation', 'sync.conversations']);
   assert.equal(channels.filter((c) => c.startsWith('sync.')).length, 3);
   assert.deepEqual(capabilities['sync.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', contacts: 'number', groups: 'number',
-    conversations: 'number', requests: 'number', readReceipts: 'boolean', linkPreviews: 'boolean' } });
+    conversations: 'number', requests: 'number', readReceipts: 'boolean', linkPreviews: 'boolean', revision: 'number' } });
   assert.deepEqual(capabilities['sync.conversation'], { request: { index: 'number' },
     response: { schemaVersion: 'number', found: 'boolean', title: 'string', kind: 'string', onTop: 'boolean' } });
   assert.deepEqual(capabilities['sync.conversations'], { request: {}, response: { schemaVersion: 'number', rows: 'conversationRows' } });
@@ -57,9 +57,11 @@ test('AC1 production UI: before the snapshot the region says chats are on their 
     await ui.scheduled(2); assert.equal(ui.timers[0].ms, 5000);
     assert.deepEqual(ui.calls.map((c) => c.channel), ['sync.status', 'sync.status', 'sync.conversations']);
     assert.deepEqual(ui.calls.slice(2).map((c) => c.payload), ['{}']);
-    // A poll with nothing new rebuilds nothing and fetches no row.
+    // A poll with nothing new (same count and revision, MSGR-11.69-DESKTOP) rebuilds nothing and fetches no row.
+    const built = ui.replacements(), firstNode = ui.nodes['sync-list'].children[0];
     ui.tick(); const again = await ui.rendered(3);
     assert.deepEqual(again.rows, after.rows); assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 1);
+    assert.equal(ui.replacements(), built); assert.equal(ui.nodes['sync-list'].children[0], firstNode);
   } finally { await h.cleanup(); }
 });
 
@@ -71,7 +73,9 @@ test('sync.* through the production dispatcher: refuses malformed payloads and f
     const handlers = syncBoundary(() => h.sync);
     const before = h.requests.length;
     const status = await call(handlers, 'sync.status');
-    assert.deepEqual(status, { schemaVersion: 1, state: 'applied', contacts: 3, groups: 1, conversations: 3, requests: 1, readReceipts: false, linkPreviews: false });
+    const { revision, ...shown } = status;
+    assert.deepEqual(shown, { schemaVersion: 1, state: 'applied', contacts: 3, groups: 1, conversations: 3, requests: 1, readReceipts: false, linkPreviews: false });
+    assert.ok(Number.isInteger(revision) && revision > 0, 'MSGR-11.69: an applied status carries a non-zero row revision');
     const rows = [];
     for (let index = 0; index < 4; index++) rows.push(await call(handlers, 'sync.conversation', { index }));
     assert.deepEqual(rows, [{ schemaVersion: 1, found: true, title: 'Alice Liddell', kind: 'direct', onTop: true },
@@ -188,8 +192,11 @@ test('MSGR-11.126 bounded listing work', async (t) => {
           collectionIpc: ui.calls.filter((c) => c.channel === 'sync.conversations').length - initial.collectionIpc };
         t.diagnostic(JSON.stringify({ rows: n, initial, unchanged }));
         // The pre-fix indexed loop does n+1 full validations and n sorts (for n > 0); these bounds do not grow with n.
+        // MSGR-11.69-DESKTOP: sync.status's revision moves only when the shown rows change, so an unchanged poll still asks
+        // for no collection (the MSGR-11.126 unchanged-poll bound).
         assert.deepEqual(initial, { reads: 2, validations: 2, sorts: 1, collectionIpc: 1, indexedIpc: 0 });
         assert.deepEqual(unchanged, { reads: 1, validations: 1, sorts: 0, collectionIpc: 0 });
+        assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversation').length, 0, 'never one indexed call per row');
         assert.equal(first.rows.length, n); assert.deepEqual(again.rows, first.rows);
         assert.equal(ui.nodes['sync-list'].children[0], firstNode, 'unchanged poll preserves node identity');
       } finally { parsed.mock.restore(); sorted.mock.restore(); await h.cleanup(); }
@@ -217,8 +224,10 @@ test('MSGR-11.126 ordered bounded rows', async (t) => {
     try {
       const handlers = syncBoundary(() => h.sync);
       assert.deepEqual(await call(handlers, 'sync.conversations'), { schemaVersion: 1, rows: c.expected });
-      assert.deepEqual(await call(handlers, 'sync.status'), { schemaVersion: 1, state: 'applied', contacts: 3, groups: 1,
+      const { revision, ...counts } = await call(handlers, 'sync.status');
+      assert.deepEqual(counts, { schemaVersion: 1, state: 'applied', contacts: 3, groups: 1,
         conversations: c.expected.length, requests: c.requests, readReceipts: false, linkPreviews: false });
+      assert.equal(typeof revision, 'number');
       // Compare every indexed row too: this existing capability remains available with identical fields/limits.
       for (const [index, row] of c.expected.entries()) {
         assert.deepEqual(await call(handlers, 'sync.conversation', { index }), { schemaVersion: 1, found: true, ...row });
@@ -315,7 +324,7 @@ test('MSGR-11.126 closed collection capability', async () => {
 });
 
 test('MSGR-11.126 renderer polling and recovery', async () => {
-  let status = { schemaVersion: 1, state: 'applied', conversations: 1, requests: 0, contacts: 1, groups: 0, readReceipts: true, linkPreviews: false };
+  let status = { schemaVersion: 1, state: 'applied', conversations: 1, requests: 0, contacts: 1, groups: 0, readReceipts: true, linkPreviews: false, revision: 1 };
   let rows = [{ title: 'First', kind: 'direct', onTop: true }], rejectRows = false, rejectStatus = false, finishCollection;
   const handlers = {
     'sync.status': () => { if (rejectStatus) throw new Error('down'); return { ...status }; },
@@ -332,8 +341,10 @@ test('MSGR-11.126 renderer polling and recovery', async () => {
   const firstNode = ui.nodes['sync-list'].children[0];
   const poll = async (n) => { ui.tick(); const view = await ui.rendered(n); await ui.scheduled(n); return view; };
   status = { ...status, readReceipts: false, linkPreviews: true };
+  const built = ui.replacements();
   assert.equal((await poll(2)).settings, 'Read receipts off · Link previews on');
-  assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 1, 'unchanged counts suppress rebuilding');
+  assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 1, 'unchanged count and revision suppress fetching');
+  assert.equal(ui.replacements(), built, 'unchanged contents suppress rebuilding');
   assert.equal(ui.nodes['sync-list'].children[0], firstNode);
   status = { ...status, conversations: 2, requests: 1 }; rejectRows = true;
   assert.deepEqual((await poll(3)).rows, first.rows, 'rejected collection preserves the previous list');
@@ -358,7 +369,8 @@ test('MSGR-11.126 renderer polling and recovery', async () => {
   assert.equal(recovered.text, 'Your chats from your phone. 1 message request.');
   assert.equal(ui.replacements(), before + 1, 'collection replaces rows atomically');
   await poll(6);
-  assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 4, 'success commits the signature');
+  assert.equal(ui.calls.filter((c) => c.channel === 'sync.conversations').length, 4, 'success commits the count and revision');
+  assert.equal(ui.replacements(), before + 1, 'success commits the signature');
   rejectStatus = true;
   const unavailable = await poll(7);
   assert.equal(unavailable.state, 'unavailable'); assert.equal(unavailable.hidden, true);

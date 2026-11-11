@@ -104,8 +104,14 @@ export interface SyncPorts {
    */
   account?(envelope: DeliveredEnvelope, plaintext: Buffer): Promise<void>;
 }
+/**
+ * `revision` (MSGR-11.69-DESKTOP): an FNV-1a digest of the accepted rows' (title, pinned) in stored (merge-key) order, so it
+ * moves whenever what the list shows (titles, pin state, order) moves, even with unchanged counts; 0 when nothing applied.
+ * Derived from the read status() already validates: no extra snapshot read, no sort, no id in its input.
+ */
 export type SyncStatus = Readonly<{ state: SyncState; contacts: number; groups: number; conversations: number; requests: number;
-  readReceipts: boolean; typingIndicators: boolean; linkPreviews: boolean }>;
+  readReceipts: boolean; typingIndicators: boolean; linkPreviews: boolean; revision: number }>;
+const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0; return h; };
 export type ConversationRow = Readonly<{ title: string; kind: SyncedConversation['kind']; pinned: boolean }>;
 export interface InitialSync {
   /** Processes every not-yet-processed `sync` envelope in the inbox, then requests the snapshot unless one applied. */
@@ -367,15 +373,16 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     },
     status(): SyncStatus {
       const r = ready();
-      const none = { contacts: 0, groups: 0, conversations: 0, requests: 0, readReceipts: false, typingIndicators: false, linkPreviews: false };
+      const none = { contacts: 0, groups: 0, conversations: 0, requests: 0, readReceipts: false, typingIndicators: false, linkPreviews: false, revision: 0 };
       if (!r) return Object.freeze({ state: 'unlinked', ...none });
       try {
         const state = readApplied(r.store);
         if (!state) return Object.freeze({ state: readProgress(r.store).pending ? 'receiving' : 'requesting', ...none });
         const requests = state.conversations.filter((c) => c.requestState === 'pending').length;
+        const shown = state.conversations.filter((c) => c.requestState === 'accepted').map((c) => [c.title ?? '', c.pinned]);
         return Object.freeze({ state: 'applied', contacts: state.contacts.length, groups: state.groups.length,
           conversations: state.conversations.length - requests, requests, readReceipts: state.settings.readReceipts,
-          typingIndicators: state.settings.typingIndicators, linkPreviews: state.settings.linkPreviews });
+          typingIndicators: state.settings.typingIndicators, linkPreviews: state.settings.linkPreviews, revision: fnv(JSON.stringify(shown)) });
       } catch { return Object.freeze({ state: 'unavailable', ...none }); }
     },
     conversations(): readonly ConversationRow[] {
