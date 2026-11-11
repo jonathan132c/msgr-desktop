@@ -1,7 +1,8 @@
 import { readLinkedDevice, type LinkedDeviceStore } from './identity-adapter.js';
 import type { LinkNative } from './link-native.js';
 import { httpsOrigin } from './link-ports.js';
-import type { KeyCounts, KeyUploadBody, PrekeyMaintenance, PrekeyPublisher } from './prekeys.js';
+import { maintainPrekeys, schedulePrekeys, type KeyCounts, type KeyUploadBody, type PrekeyMaintenance,
+  type PrekeyPublisher, type PrekeyScheduler } from './prekeys.js';
 import type { DeviceAuth } from './unlink.js';
 
 /**
@@ -55,4 +56,21 @@ export function prekeyProvisioning({ store, native, origin, send }: { store: Pic
     const generator = native.prekeys(pair);
     return generator ? { generator, publisher: prekeyPublisher(send, context.deviceAuth()) } : {};
   } finally { pair.fill(0); }
+}
+
+/**
+ * One worker per store lifecycle. A tick captures its store and its worker's signal, never a replacement worker.
+ * MSGR-11.122-DESKTOP: the entire tick runs inside `exclusive` (main.ts: the session queue, initialSync.exclusive) and
+ * resolves its store there, so counts, generation and publication never retain a snapshot across EC consumption.
+ */
+export function createPrekeyWorker({ store: currentStore, native, origin, send, now, timer, exclusive = (work) => work() }: {
+  store: () => PrekeyMaintenance['store'] | null; native: Pick<LinkNative, 'identity' | 'prekeys'>;
+  origin: string; send: AuthedSend; now: () => number; timer: (fn: () => void, ms: number) => () => void;
+  exclusive?: <T>(work: () => Promise<T>) => Promise<T>;
+}): PrekeyScheduler {
+  return schedulePrekeys({ now, timer, run: (signal) => exclusive(async () => {
+    const store = currentStore();
+    if (!store) return null;
+    return maintainPrekeys({ store, now: now(), signal, ...prekeyProvisioning({ store, native, origin, send }) });
+  }) });
 }

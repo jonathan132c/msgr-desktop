@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { PublicKey } from '@signalapp/libsignal-client';
 import { readLinkedDevice, linkedDeviceRecordId } from '../dist/main/identity-adapter.js';
 import { linkNative, prekeyNative, usedPrekeysRecordId } from '../dist/main/link-native.js';
-import { keyCountsPath, keysPath, parseKeyCounts, prekeyProvisioning, prekeyPublisher } from '../dist/main/prekey-ports.js';
+import { createPrekeyWorker, keyCountsPath, keysPath, parseKeyCounts, prekeyProvisioning, prekeyPublisher } from '../dist/main/prekey-ports.js';
 import { maintainPrekeys, maintenanceIntervalMs, nextMaintenanceDelay, prekeyStateId, schedulePrekeys } from '../dist/main/prekeys.js';
 import { capabilities } from '../dist/main/security.js';
 import { httpsAuthed } from '../dist/main/unlink-ports.js';
@@ -21,7 +21,7 @@ import { syncHarness } from './fixtures/sync/harness.mjs';
 import { vector } from './fixtures/sync/phone.mjs';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
-import { within } from './fixtures/unlink/harness.mjs';
+import { operationGate, within } from './fixtures/unlink/harness.mjs';
 
 const HOUR = 3_600_000, T0 = Date.UTC(2026, 9, 26, 12), DUE = T0 + 48 * HOUR, origin = 'https://chat.example.test';
 const json = (value) => new Uint8Array(Buffer.from(JSON.stringify(value)));
@@ -125,10 +125,10 @@ test('MSGR-11.122 stopped maintenance resolves the active store inside the sessi
 });
 
 /** A controlled msgr-server behind the AuthedSend port: records every request, answers counts and PUT like the server. */
-function serverPort({ putStatus = 204 } = {}) {
+function serverPort({ putStatus = 204, redact = false } = {}) {
   const requests = [], held = { oneTime: 0, pqOneTime: 0 };
   const send = async (method, path, auth, body) => {
-    requests.push({ method, path, auth, body });
+    requests.push(redact ? { method, path } : { method, path, auth, body });
     if (method === 'GET' && path === keyCountsPath) return { status: 200, body: json(held) };
     if (method === 'PUT' && path === keysPath) {
       const verdict = serverParse(body);
@@ -211,13 +211,13 @@ test('AC2: the server-reported counts are read strictly ({oneTime, pqOneTime}, n
     { oneTime: 1, pqOneTime: 1, extra: 1 }, [1, 2], null]) assert.equal(parseKeyCounts(json(bad)), null, JSON.stringify(bad));
   assert.equal(parseKeyCounts(new Uint8Array(Buffer.from('{'))), null);
 });
-test('AC1: the production scheduler wakes exactly when the rotation falls due: no rotation at 47h59m59.999s, rotation at 48h', async (t) => {
+test('MSGR-11.118: an unstopped due timer runs maintenance: no rotation at 47h59m59.999s, rotation at 48h', async (t) => {
   const { s } = await linkedDevice(t);
   const port = serverPort();
   let clock = T0, armed = null, signal = null;
   const results = [];
   const scheduler = schedulePrekeys({ now: () => clock,
-    run: async () => { const r = await maintainPrekeys({ store: s.store, now: clock, ...prekeyProvisioning({ store: s.store, native: linkNative, origin, send: port.send }) }); results.push(r); return r; },
+    run: async (signal) => { const r = await maintainPrekeys({ store: s.store, now: clock, signal, ...prekeyProvisioning({ store: s.store, native: linkNative, origin, send: port.send }) }); results.push(r); return r; },
     timer: (fn, ms) => { armed = { fn, ms }; signal?.(); return () => { if (armed?.fn === fn) armed = null; }; } });
   t.after(() => scheduler.stop());
   const nextArm = () => new Promise((resolve) => { signal = resolve; });
@@ -233,48 +233,195 @@ test('AC1: the production scheduler wakes exactly when the rotation falls due: n
   assert.equal(nextMaintenanceDelay({ ok: false, reason: 'publish-failed', recoverable: true }, clock), maintenanceIntervalMs, 'a failure retries hourly');
   await scheduler.stop(); assert.equal(armed, null, 'stop disarms the timer');
 });
-test('a wipe stops maintenance: stop() resolves only after the in-flight tick finished, and nothing runs or re-arms after it', async () => {
-  let release, entered, runs = 0, armed = 0;
+test('MSGR-11.118: stop synchronously cancels and drains the running chain, suppressing queued ticks and rearming', async () => {
+  let runs = 0, armed = 0, signal, notified = false;
+  const gate = operationGate();
   const order = [];
-  const started = new Promise((resolve) => { entered = resolve; });
   const scheduler = schedulePrekeys({ now: () => T0, timer: () => { armed++; return () => {}; },
-    run: async () => { runs++; entered(); await new Promise((resolve) => { release = resolve; }); order.push('tick finished'); return null; } });
-  const tick = scheduler.kick();
+    run: async (s) => { runs++; signal = s; s.addEventListener('abort', () => { notified = true; }, { once: true });
+      await gate.hold(); order.push('tick finished'); return null; } });
   try {
-    await wait(started, 'in-flight maintenance entered before stop');
+    const tick = scheduler.kick();
+    await within(gate.entered, 'running scheduler tick entered');
+    assert.equal(signal.aborted, false);
+    const queued = scheduler.kick();
     const stopping = scheduler.stop();
+    assert.equal(signal.aborted, true); assert.equal(notified, true, 'cancellation happens before stop returns');
     assert.ok(stopping instanceof Promise, 'stop() hands the wipe a promise to await');
     const stopped = stopping.then(() => order.push('stop resolved'));
-    release(); await wait(Promise.all([tick, stopped]), 'stop awaited in-flight maintenance');
+    gate.release(); await within(Promise.all([tick, queued, stopped]), 'running and queued ticks drained');
     assert.deepEqual(order, ['tick finished', 'stop resolved'], 'the store is not closed under a running tick');
     assert.equal(armed, 0, 'a tick that finishes after stop() arms no timer');
     await scheduler.kick();
     assert.equal(runs, 1, 'a stopped scheduler never runs again');
-  } finally { release?.(); await wait(scheduler.stop(), 'in-flight scheduler test cleanup'); }
+  } finally { gate.release(); await within(scheduler.stop(), 'scheduler cleanup drained'); }
+});
+test('MSGR-11.118: stop cancels an armed timer and suppresses its already-queued callback', async () => {
+  const arms = []; let runs = 0;
+  const scheduler = schedulePrekeys({ now: () => T0, run: async () => { runs++; return null; },
+    timer: (fn, ms) => { const arm = { fn, ms, cancelled: false }; arms.push(arm); return () => { arm.cancelled = true; }; } });
+  try {
+    await scheduler.kick();
+    assert.equal(arms.length, 1);
+    const alreadyQueued = arms[0].fn;
+    await scheduler.stop();
+    assert.equal(arms[0].cancelled, true);
+    alreadyQueued();
+    await scheduler.kick();
+    assert.equal(runs, 1); assert.equal(arms.length, 1, 'no run or rearm after cancellation');
+  } finally { await scheduler.stop(); }
 });
 test('main.ts composes maintenance from the linked context, kicks it at launch and after a link, and stops it on quit', async () => {
   const main = await readFile(new URL('../dist/main/main.js', import.meta.url), 'utf8');
   assert.match(main, /from '\.\/prekey-ports\.js'/);
-  assert.match(main, /prekeyProvisioning\(\{ store, native: linkNative, origin, send: httpsAuthed\(origin, 30000\) \}\)/);
-  assert.match(main, /schedulePrekeys\(\{ run: prekeyTick, now: Date\.now,/);
+  assert.match(main, /createPrekeyWorker\(\{ store: \(\) => openStore, native: linkNative, origin, send: httpsAuthed\(origin, 30000\), now: Date\.now,/);
   assert.match(main, /t\.unref\(\)/);
   assert.match(main, /openStore = opened\.store;[\s\S]{0,600}?void link\.newCode\(\);\s*void prekeys\.kick\(\);\s*return link;/, 'composeLink kicks a tick once the store is open');
   assert.match(main, /onLinked: \(\) => \{[^}]*void prekeys\.kick\(\);/);
   assert.match(main, /void prekeys\.stop\(\);/);
 });
-test('main.ts: a tick racing an unlink/idle wipe never reopens the store or authenticates, and relink composes a fresh scheduler', async () => {
+test('main.ts wires the shared worker and drain into the wipe and constructs a fresh worker on relink', async () => {
   const main = await readFile(new URL('../dist/main/main.js', import.meta.url), 'utf8');
-  const tick = main.match(/function prekeyTick\(\) \{[\s\S]*?\n\}/)?.[0] ?? '';
-  assert.notEqual(tick, '', 'prekeyTick found');
+  const ports = await readFile(new URL('../dist/main/prekey-ports.js', import.meta.url), 'utf8');
+  const tick = ports.match(/function createPrekeyWorker\([\s\S]*?\n\}/)?.[0] ?? '';
+  assert.notEqual(tick, '', 'shared production worker found');
   assert.doesNotMatch(tick, /deviceStore\(|deviceStoreOpen/, 'a tick only uses the store composeLink opened, never opens one');
-  assert.match(tick, /return initialSync\.exclusive\(async \(\) => \{\s*const store = openStore;\s*if \(!store\)\s*return null;/,
+  assert.match(tick, /run: \(signal\) => exclusive\(async \(\) => \{\s*const store = currentStore\(\);\s*if \(!store\)\s*return null;/,
     'the active store is resolved inside the session queue');
-  assert.match(tick, /return maintainPrekeys\([\s\S]*?prekeyProvisioning\([\s\S]*?\}\);\s*\}\);/,
+  assert.match(tick, /return maintainPrekeys\(\{ store, now: now\(\), signal, [\s\S]*?prekeyProvisioning\([\s\S]*?\}\);\s*\}\) \}\);/,
     'generation, persistence and publication all finish before the session queue is released');
+  assert.match(main, /function composePrekeys\(\) \{[\s\S]*?exclusive: \(work\) => initialSync\.exclusive\(work\) \}\);/,
+    'main.ts runs every tick on the session queue');
   assert.match(main, /closeStore: async \(\) => \{ openStore = null; await prekeys\.stop\(\);/,
     'the wipe stops maintenance and waits out an in-flight tick before closing and deleting the store');
   assert.match(main, /relink: async \(\) => \{ prekeys = composePrekeys\(\); await composeLink\(\);/);
 });
+
+for (const [boundary, expected] of [
+  ['signed', ['signed']],
+  ['lastResort', ['signed', 'lastResort']],
+  ['oneTime', ['signed', 'lastResort', 'oneTime']],
+  ['pq', ['signed', 'lastResort', 'oneTime', 'pq']],
+  ['persist', ['signed', 'lastResort', 'oneTime', 'pq', 'persist']],
+  ['confirm', ['signed', 'lastResort', 'oneTime', 'pq', 'persist', 'confirm']],
+]) {
+  test(`MSGR-11.118: shutdown during ${boundary} prevents later generation, persistence and authenticated publication`, async (t) => {
+    const { s } = await linkedDevice(t);
+    const gate = operationGate(), port = serverPort({ redact: true }), steps = [], arms = [], order = [];
+    const native = { ...linkNative, prekeys: (pair) => {
+      const generator = linkNative.prekeys(pair); let pqCalls = 0;
+      const produce = async (kind, method, args) => {
+        steps.push(kind);
+        const keys = await generator[method](...args);
+        if (kind === boundary) await gate.hold();
+        return keys;
+      };
+      return { ...generator,
+        generateSignedPrekey: (...args) => produce('signed', 'generateSignedPrekey', args),
+        generateOneTimePrekeys: (...args) => produce('oneTime', 'generateOneTimePrekeys', args),
+        generatePqPrekeys: (...args) => produce(pqCalls++ === 0 ? 'lastResort' : 'pq', 'generatePqPrekeys', args) };
+    } };
+    const store = { get: (ns, id) => s.store.get(ns, id), put: async (ns, id, value) => {
+      const phase = value.unpublished.signed ? 'persist' : 'confirm';
+      steps.push(phase);
+      // Hold the started put BEFORE it lands: shutdown must drain it with the captured store still open.
+      if (boundary === phase) await gate.hold();
+      await s.store.put(ns, id, value);
+    } };
+    const worker = createPrekeyWorker({ store: () => store, native, origin, send: port.send, now: () => T0,
+      timer: () => { arms.push(true); return () => {}; } });
+    try {
+      const tick = worker.kick().then(() => { s.store.get('protocol', prekeyStateId); order.push('tick drained'); });
+      await within(gate.entered, `${boundary} operation entered`);
+      const before = await snapshotTree(s.dir);
+      let finalState;
+      const stopped = worker.stop().then(() => {
+        finalState = s.store.get('protocol', prekeyStateId); s.store.close(); order.push('store closed');
+      });
+      assert.deepEqual(order, [], 'the store stays open while the operation is held');
+      gate.release();
+      await within(Promise.all([tick, stopped]), `${boundary} tick drained before closing store`);
+      assert.deepEqual(order, ['tick drained', 'store closed']);
+      assert.deepEqual(steps, expected, 'no later native or persistence operation starts');
+      assert.deepEqual(port.requests.map((r) => `${r.method} ${r.path}`),
+        boundary === 'confirm' ? ['GET /v1/keys/count', 'PUT /v1/keys'] : ['GET /v1/keys/count'],
+        'no authenticated PUT starts after shutdown');
+      assert.deepEqual(arms, []);
+      if (boundary === 'persist' || boundary === 'confirm') {
+        assert.notDeepEqual(await snapshotTree(s.dir), before, 'the already-started encrypted write finishes before closure');
+        if (boundary === 'persist') assert.equal(finalState.unpublished.signed, true, 'durable keys remain pending');
+        else assert.deepEqual(finalState.unpublished, { signed: false, lastResort: false, oneTime: [], pq: [] },
+          'an already-started confirmation write may finish');
+      } else {
+        assert.deepEqual(await snapshotTree(s.dir), before, 'no write follows the held generation boundary');
+        assert.equal(finalState, undefined, 'unpersisted generation is discarded');
+      }
+    } finally { gate.release(); await within(worker.stop(), `${boundary} worker cleanup`); }
+  });
+}
+for (const boundary of ['persistence', 'an already-dispatched PUT']) {
+  test(`MSGR-11.118: cancellation during ${boundary} keeps pending keys for an identical retry by a fresh worker`, async (t) => {
+    const { s } = await linkedDevice(t);
+    const gate = operationGate(), requests = [], generated = [];
+    const dispatched = boundary === 'an already-dispatched PUT';
+    let firstUpload = null, publishAttempts = 0;
+    const native = { ...linkNative, prekeys: (pair) => {
+      const generator = linkNative.prekeys(pair);
+      const produce = (method, args) => { generated.push(method); return generator[method](...args); };
+      return { ...generator,
+        generateSignedPrekey: (...args) => produce('generateSignedPrekey', args),
+        generateOneTimePrekeys: (...args) => produce('generateOneTimePrekeys', args),
+        generatePqPrekeys: (...args) => produce('generatePqPrekeys', args) };
+    } };
+    const send = async (method, path, _auth, body) => {
+      requests.push({ method, path });
+      if (method === 'GET' && path === keyCountsPath) return { status: 200, body: json({ oneTime: 0, pqOneTime: 0 }) };
+      assert.equal(method, 'PUT'); assert.equal(path, keysPath);
+      assert.equal(serverParse(body).status, 204, 'the persisted keys yield a server-accepted upload');
+      if (firstUpload === null) firstUpload = body;
+      else assert.ok(body === firstUpload, 'a retry republishes the identical body without exposing it in the witness');
+      publishAttempts++;
+      if (dispatched && publishAttempts === 1) {
+        await gate.hold();
+        return { status: 204, body: new Uint8Array(0) };
+      }
+      return { status: publishAttempts === (dispatched ? 2 : 1) ? 503 : 204, body: new Uint8Array(0) };
+    };
+    const store = { get: (ns, id) => s.store.get(ns, id), put: async (ns, id, value) => {
+      await s.store.put(ns, id, value);
+      if (!dispatched) await gate.hold();
+    } };
+    const options = { native, origin, send, now: () => T0, timer: () => () => {} };
+    const worker = createPrekeyWorker({ ...options, store: () => store });
+    let fresh = null;
+    try {
+      const tick = worker.kick();
+      await within(gate.entered, `${boundary} entered after pending keys were durably persisted`);
+      const pending = s.store.get('protocol', prekeyStateId), before = await snapshotTree(s.dir);
+      const stopped = worker.stop();
+      gate.release(); await within(Promise.all([tick, stopped]), 'cancelled pending tick drained');
+      const beforeRestart = [{ method: 'GET', path: keyCountsPath }, ...(dispatched ? [{ method: 'PUT', path: keysPath }] : [])];
+      assert.deepEqual(requests, beforeRestart, 'cancellation starts no later upload');
+      assert.ok(JSON.stringify(s.store.get('protocol', prekeyStateId)) === JSON.stringify(pending), 'pending records remain unchanged');
+      assert.deepEqual(await snapshotTree(s.dir), before, 'shutdown does not confirm or discard pending keys, even after a dispatched PUT returns 204');
+      assert.equal(pending.unpublished.oneTime.length, 100); assert.equal(pending.unpublished.pq.length, 100);
+      const generatedBeforeRestart = [...generated];
+      fresh = createPrekeyWorker({ ...options, store: () => s.store });
+      await within(fresh.kick(), 'fresh worker attempted the retained upload');
+      assert.ok(JSON.stringify(s.store.get('protocol', prekeyStateId)) === JSON.stringify(pending), 'a failed retry leaves every key pending');
+      await within(fresh.kick(), 'fresh worker confirmed the identical retained upload');
+      assert.deepEqual(s.store.get('protocol', prekeyStateId).unpublished, { signed: false, lastResort: false, oneTime: [], pq: [] });
+      assert.deepEqual(generated, generatedBeforeRestart, 'neither retry regenerates any key');
+      assert.deepEqual(requests, [...beforeRestart, { method: 'PUT', path: keysPath }, { method: 'PUT', path: keysPath }],
+        'pending retries bypass counts');
+      await within(worker.kick(), 'cancelled worker remains inert after replacement');
+      assert.equal(requests.length, beforeRestart.length + 2);
+    } finally {
+      gate.release();
+      await within(Promise.all([worker.stop(), fresh?.stop()]), 'pending retry workers drained during cleanup');
+    }
+  });
+}
 test('AC4: no renderer capability, log or prekey-ports network primitive carries prekey material', async (t) => {
   for (const [channel, spec] of Object.entries(capabilities)) {
     assert.doesNotMatch(channel, /prekey|keys/i, channel);

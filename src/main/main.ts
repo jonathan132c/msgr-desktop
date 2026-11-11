@@ -54,10 +54,9 @@ import { createMailbox } from './outbox.js';
 import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';
 import { createReceipts } from './receipts.js';
 import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
-import { prekeyProvisioning } from './prekey-ports.js';
+import { createPrekeyWorker } from './prekey-ports.js';
 import { createSafetyNumbers } from './safety-numbers.js';
 import { safetyBoundary } from './safety-boundary.js';
-import { maintainPrekeys, schedulePrekeys } from './prekeys.js';
 import { electronSecretStore } from './secret-store.js';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
@@ -367,8 +366,8 @@ function composeUnlink(): UnlinkService {
   const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
     stopLink: () => { link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
-    // MSGR-12.5-DESKTOP: prekey maintenance stops before the store closes (no new tick can find a store, and an in-flight
-    // one finishes first), so nothing reopens the store or authenticates during the wipe; relink composes a fresh scheduler.
+    // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate
+    // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     closeStore: async () => { openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
@@ -393,19 +392,13 @@ export const unlinkService = (): UnlinkService => unlink;
 // restore a consumed EC record from an older snapshot. Each tick composes from the linked-device context: the
 // native libsignal generator signing with the linked identity and PUT /v1/keys with this device's auth. An unconfigured
 // build, an unlinked or unreadable store composes nothing ('not-provisioned'): no keys, no network. A tick never opens
-// the store itself: during an unlink/idle wipe (openStore cleared) it finds none and does nothing.
-function prekeyTick() {
-  return initialSync.exclusive(async () => {
-    const store = openStore;
-    if (!store) return null;
-    const origin = server.state === 'configured' ? server.origin : '';
-    return maintainPrekeys({ store, now: Date.now(),
-      ...prekeyProvisioning({ store, native: linkNative, origin, send: httpsAuthed(origin, 30000) }) });
-  });
-}
+// the store itself (it resolves openStore inside the queued work: during an unlink/idle wipe it finds none and does
+// nothing). Shutdown cancels an already-running tick as well as preventing new ones.
 function composePrekeys() {
-  return schedulePrekeys({ run: prekeyTick, now: Date.now,
-    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
+  const origin = server.state === 'configured' ? server.origin : '';
+  return createPrekeyWorker({ store: () => openStore, native: linkNative, origin, send: httpsAuthed(origin, 30000), now: Date.now,
+    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+    exclusive: (work) => initialSync.exclusive(work) });
 }
 let prekeys = composePrekeys();
 function openWindow(): void {

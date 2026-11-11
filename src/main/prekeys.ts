@@ -65,9 +65,10 @@ export interface KeyUploadBody {
 export interface KeyCounts { oneTime: number; pqOneTime: number }
 /** The authenticated device API. Only `{ ok: true }` (a 204) confirms; anything else, or a throw, leaves the upload pending. */
 export interface PrekeyPublisher { counts(): Promise<KeyCounts>; publish(body: KeyUploadBody): Promise<{ ok: boolean }> }
-export interface PrekeyMaintenance { store: Pick<DeviceStore, 'get' | 'put'>; now: number; generator?: PrekeyGenerator; publisher?: PrekeyPublisher }
+export interface PrekeyMaintenance { store: Pick<DeviceStore, 'get' | 'put'>; now: number; generator?: PrekeyGenerator; publisher?: PrekeyPublisher;
+  signal?: AbortSignal }
 export type PrekeyFailure = 'not-provisioned' | 'invalid-clock' | 'state-unreadable' | 'counts-failed' | 'generator-failed'
-  | 'invalid-key-material' | 'persist-failed' | 'publish-failed';
+  | 'invalid-key-material' | 'persist-failed' | 'publish-failed' | 'stopped';
 export type PrekeyMaintenanceResult =
   | { ok: true; rotated: boolean; refilled: { oneTime: number; pq: number }; published: boolean; rotationDueAt: number }
   | { ok: false; reason: PrekeyFailure; recoverable: boolean };
@@ -102,24 +103,26 @@ export interface PrekeyScheduler { kick(): Promise<void>; stop(): Promise<void> 
 /**
  * The production scheduler main.ts runs: ticks are serialized (never two at once); after each tick one timer is armed
  * for nextMaintenanceDelay(). `timer(fn, ms)` returns its own cancel; kick() runs a tick now (launch, a fresh link) and
- * resolves when that tick has finished. stop() disarms it for good and resolves once any in-flight tick has finished,
- * so an unlink/idle wipe can await it before it closes and deletes the store that tick is using.
+ * resolves when that tick has finished. stop() synchronously aborts that worker's signal and disarms it for good,
+ * then resolves once any in-flight tick has finished, before a wipe closes and deletes the store it is using.
  */
-export function schedulePrekeys({ run, now, timer }: { run: () => Promise<PrekeyMaintenanceResult | null>; now: () => number;
+export function schedulePrekeys({ run, now, timer }: { run: (signal: AbortSignal) => Promise<PrekeyMaintenanceResult | null>; now: () => number;
   timer: (fn: () => void, ms: number) => () => void }): PrekeyScheduler {
   let chain: Promise<void> = Promise.resolve(), cancel: (() => void) | null = null, stopped = false;
+  const controller = new AbortController();
   const kick = (): Promise<void> => {
+    if (stopped) return chain;
     chain = chain.then(async () => {
       if (stopped) return;
       let result: PrekeyMaintenanceResult | null = null;
-      try { result = await run(); } catch { result = null; }
+      try { result = await run(controller.signal); } catch { result = null; }
       if (stopped) return;
       cancel?.();
       cancel = timer(() => { void kick(); }, nextMaintenanceDelay(result, now()));
     });
     return chain;
   };
-  return Object.freeze({ kick, stop: () => { stopped = true; cancel?.(); cancel = null; return chain.catch(() => undefined); } });
+  return Object.freeze({ kick, stop: () => { stopped = true; controller.abort(); cancel?.(); cancel = null; return chain.catch(() => undefined); } });
 }
 
 const failed = (reason: PrekeyFailure, recoverable: boolean): PrekeyMaintenanceResult => ({ ok: false, reason, recoverable });
@@ -213,8 +216,12 @@ function uploadBody(state: PrekeyState, identityKey: Uint8Array): KeyUploadBody 
     pqOneTimePreKeys: state.pq.filter((k) => pending.pq.has(k.id)).map((k) => signedKey(k, true)) };
 }
 
-/** One maintenance tick, on the same queue as session use. Never throws; failures carry no material. */
-export async function maintainPrekeys({ store, now, generator, publisher }: PrekeyMaintenance): Promise<PrekeyMaintenanceResult> {
+/**
+ * One maintenance tick, on the same queue as session use. Never throws; failures carry no material. Cancellation is
+ * cooperative: already-started operations settle before the worker drains.
+ */
+export async function maintainPrekeys({ store, now, generator, publisher, signal }: PrekeyMaintenance): Promise<PrekeyMaintenanceResult> {
+  if (signal?.aborted) return failed('stopped', false);
   if (!generator || !publisher) return failed('not-provisioned', true);
   if (!Number.isFinite(now)) return failed('invalid-clock', true);
   let stored: unknown;
@@ -227,6 +234,7 @@ export async function maintainPrekeys({ store, now, generator, publisher }: Prek
   // Repair marker-before-deletion failures before counts, generation or pending publication can see the record.
   if (previous && dropConsumedEc(previous, used.oneTime)) {
     try { await store.put('protocol', prekeyStateId, previous); } catch { return failed('persist-failed', true); }
+    if (signal?.aborted) return failed('stopped', false);
   }
   let identityKey: Uint8Array;
   try { identityKey = generator.identityKey(); } catch { return failed('generator-failed', true); }
@@ -238,6 +246,7 @@ export async function maintainPrekeys({ store, now, generator, publisher }: Prek
   let counts: KeyCounts = { oneTime: poolTarget, pqOneTime: poolTarget };
   if (!pending) {
     try { counts = await publisher.counts(); } catch { return failed('counts-failed', true); }
+    if (signal?.aborted) return failed('stopped', false);
     if (!isObject(counts) || !isCount(counts.oneTime) || !isCount(counts.pqOneTime)) return failed('counts-failed', true);
   }
   const seed = () => randomInt(1, prekeyWire.maxKeyId + 1);
@@ -251,11 +260,13 @@ export async function maintainPrekeys({ store, now, generator, publisher }: Prek
     if (rotate) {
       const signedIds = new Set([state.signed?.current.id, state.signed?.previous?.id].filter(isId));
       const spkId = allocate(state.nextId.signed, 1, signedIds);
-      const spk = checked(generator, 'signed', await generated(() => generator.generateSignedPrekey(spkId.ids[0] as number, now)),
-        spkId.ids[0] as number, signedIds) as StoredSignedPrekey;
+      const signed = await generated(() => generator.generateSignedPrekey(spkId.ids[0] as number, now));
+      if (signal?.aborted) return failed('stopped', false);
+      const spk = checked(generator, 'signed', signed, spkId.ids[0] as number, signedIds) as StoredSignedPrekey;
       const pqIds = new Set([...state.pq.map((k) => k.id), state.lastResort?.current.id, state.lastResort?.previous?.id].filter(isId));
       const lr = allocate(state.nextId.pq, 1, pqIds);
       const lrKeys = await generated(() => generator.generatePqPrekeys(lr.ids, now));
+      if (signal?.aborted) return failed('stopped', false);
       if (!Array.isArray(lrKeys) || lrKeys.length !== 1) throw new Refused('invalid-key-material', false);
       const lastResort = checked(generator, 'lastResort', lrKeys[0], lr.ids[0] as number, pqIds) as StoredSignedPrekey;
       state.signed = { current: { ...spk, createdAt: now }, previous: previous?.signed.current ?? null };
@@ -269,6 +280,7 @@ export async function maintainPrekeys({ store, now, generator, publisher }: Prek
         ...(pool === 'pq' ? [state.lastResort.current.id, state.lastResort.previous?.id] : used.oneTime)].filter(isId));
       const { ids, next } = allocate(state.nextId[pool], refilled[pool], taken);
       const keys = await generated(() => pool === 'oneTime' ? generator.generateOneTimePrekeys(ids) : generator.generatePqPrekeys(ids, now));
+      if (signal?.aborted) return failed('stopped', false);
       if (!Array.isArray(keys) || keys.length !== ids.length) throw new Refused('invalid-key-material', false);
       const fresh = keys.map((key, i) => checked(generator, pool, key, ids[i] as number, taken));
       if (pool === 'oneTime') state.oneTime = [...state.oneTime, ...fresh];
@@ -282,15 +294,20 @@ export async function maintainPrekeys({ store, now, generator, publisher }: Prek
   // Private halves land encrypted before any public half leaves the process.
   if (rotate || refilled.oneTime > 0 || refilled.pq > 0) {
     try { await store.put('protocol', prekeyStateId, state); } catch { return failed('persist-failed', true); }
+    if (signal?.aborted) return failed('stopped', false);
   }
   const done: PrekeyMaintenanceResult = { ok: true, rotated: rotate, refilled, published: hasPending(state),
     rotationDueAt: state.signed.current.createdAt + rotationIntervalMs };
   if (!hasPending(state)) return done;
+  if (signal?.aborted) return failed('stopped', false);
   let confirmed = false;
   try { confirmed = (await publisher.publish(uploadBody(state, identityKey)))?.ok === true; } catch { confirmed = false; }
+  // A request already dispatched cannot be retracted here. Leave its keys pending if shutdown began meanwhile.
+  if (signal?.aborted) return failed('stopped', false);
   if (!confirmed) return failed('publish-failed', true);
   try {
     await store.put('protocol', prekeyStateId, { ...state, unpublished: { signed: false, lastResort: false, oneTime: [], pq: [] } });
   } catch { return failed('persist-failed', true); }
+  if (signal?.aborted) return failed('stopped', false);
   return done;
 }
