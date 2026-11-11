@@ -48,7 +48,7 @@ const palette = (colors) => { const n = Math.max(2, 1 << Math.ceil(Math.log2(col
 const gce = ({ delayCs = 10, disposal = 1, transparent = null }) => [0x21, 0xf9, 0x04, (disposal << 2) | (transparent === null ? 0 : 1), ...u16(delayCs), transparent ?? 0, 0x00];
 /**
  * A GIF from parts. frames: [{ x, y, w, h, indices, delayCs, disposal, transparent, local (colours), interlaced, min, data (raw
- * LZW bytes instead of encoding `indices`), gce (false: none) }]; `loop` a NETSCAPE count (null: no block); the metadata flags
+ * LZW bytes instead of encoding `indices`), dataBlocks (explicit LZW sub-blocks), gce (false: none) }]; `loop` a NETSCAPE count (null: no block); the metadata flags
  * add each container; `trailer` false drops the trailer; `junk` appends bytes after it.
  */
 export function gif({ version = '89a', width = 4, height = 4, colors = [[0, 0, 0], ...frameColors], global = true, frames, loop = 0, comment = false, xmp = false,
@@ -63,7 +63,7 @@ export function gif({ version = '89a', width = 4, height = 4, colors = [[0, 0, 0
     const local = f.local ? palette(f.local) : null, min = f.min ?? Math.max(2, (local ?? g).bits + 1);
     if (f.gce !== false) out.push(...gce(f));
     out.push(0x2c, ...u16(f.x ?? 0), ...u16(f.y ?? 0), ...u16(f.w), ...u16(f.h), (local ? 0x80 | local.bits : 0) | (f.interlaced ? 0x40 : 0), ...(local ? local.bytes : []));
-    out.push(min, ...blocks(f.data ?? lzwEncode(f.indices, min)));
+    out.push(min, ...(f.dataBlocks ? [...f.dataBlocks.flatMap((part) => [part.length, ...part]), 0] : blocks(f.data ?? lzwEncode(f.indices, min))));
   }
   if (trailer) out.push(0x3b);
   if (junk) out.push(...latin(gifCanaries.trailer));
@@ -83,6 +83,64 @@ export const interlacedGif = () => gif({ width: 1, height: 8, loop: null, frames
 /** Frame 1 solid red, then a 2 x 2 frame at (1, 1) whose index 0 is transparent, disposed to background (disposal 2) before frame 3. */
 export const compositeGif = () => gif({ loop: 2, frames: [{ w: 4, h: 4, indices: solid(1), disposal: 1 }, { x: 1, y: 1, w: 2, h: 2, indices: [2, 0, 0, 2], transparent: 0, disposal: 2 },
   { x: 0, y: 0, w: 1, h: 1, indices: [3] }] });
+
+/** MSGR-11.129: these bytes occur only AFTER a frame's EOI, inside its image-data sub-block chain. */
+export const postEoiCanary = 'garnet-gif-post-eoi-unchecked-payload';
+export const hasPostEoi = (bytes) => Buffer.from(bytes).includes(Buffer.from(postEoiCanary, 'latin1'));
+// Pack explicitly supplied 3-bit codes, LSB first. A clear (4) before each literal keeps the code width at 3;
+// this does not use lzwEncode or the production decoder to decide either the EOI boundary or expected output.
+const threeBitCodes = (codes) => {
+  const bytes = new Array(Math.ceil(codes.length * 3 / 8)).fill(0);
+  codes.forEach((code, k) => { for (let bit = 0; bit < 3; bit++) bytes[Math.floor((k * 3 + bit) / 8)] |= ((code >> bit) & 1) << ((k * 3 + bit) % 8); });
+  return bytes;
+};
+/** Independent expected bytes/pixels, including preserved sub-block segmentation through EOI. Fresh buffers on every call. */
+export function postEoiCases() {
+  const canary = latin(postEoiCanary), one = threeBitCodes([4, 1, 5]), aligned = threeBitCodes([4, 1, 4, 2, 4, 3, 4, 5]);
+  const make = (name, width, inputBlocks, cleanBlocks, indices) => {
+    const frame = { w: width, h: 1, min: 2, delayCs: 20 };
+    return { name, input: gif({ width, height: 1, loop: null, frames: [{ ...frame, dataBlocks: inputBlocks }] }),
+      expected: gif({ width, height: 1, loop: null, frames: [{ ...frame, dataBlocks: cleanBlocks }] }),
+      width, height: 1, delays: [200], plays: 1, rgba: Buffer.from(indices.flatMap((i) => [...frameColors[i - 1], 255])) };
+  };
+  // one = [0x4c, 0x01], EOI occupies bits 6..8; aligned's EOI ends at bit 24.
+  const cases = [
+    make('same-block-unaligned', 1, [[one[0], one[1] | 0xfe, ...canary]], [one], [1]),
+    make('later-sub-blocks', 1, [one, canary, canary], [one], [1]),
+    make('eoi-spans-sub-blocks', 1, [[one[0]], [one[1] | 0xfe, ...canary]], [[one[0]], [one[1]]], [1]),
+    make('byte-aligned', 3, [aligned.slice(0, 2), [aligned[2], ...canary], canary], [aligned.slice(0, 2), [aligned[2]]], [1, 2, 3]),
+    make('byte-aligned-later-sub-block', 3, [aligned, canary], [aligned], [1, 2, 3]),
+  ];
+  const local = { w: 1, h: 1, min: 2, gce: false, local: [[0, 0, 0], frameColors[1]] };
+  cases.push({ name: 'gif87a-local-palette', input: gif({ version: '87a', width: 1, height: 1, global: false, loop: null,
+    frames: [{ ...local, dataBlocks: [[one[0], one[1] | 0xfe, ...canary]] }] }),
+    expected: gif({ version: '87a', width: 1, height: 1, global: false, loop: null, frames: [{ ...local, dataBlocks: [one] }] }),
+    width: 1, height: 1, delays: [100], plays: 1, rgba: Buffer.from([...frameColors[1], 255]) });
+  const cleanFrames = [1, 2, 3].map((i, k) => {
+    const codes = solid(i).flatMap((index) => [4, index]);
+    // 33 codes = 99 bits (3 used in final byte); seven extra clears make 40 codes = 120 bits.
+    if (k === 1) codes.push(...new Array(7).fill(4));
+    codes.push(5);
+    const data = threeBitCodes(codes);
+    return { w: 4, h: 4, min: 2, delayCs: gifDelays[k] / 10, dataBlocks: k === 2 ? [data.slice(0, -1), data.slice(-1)] : [data] };
+  });
+  const dirtyFrames = cleanFrames.map((f, k) => {
+    const parts = f.dataBlocks.map((part) => [...part]), last = parts.at(-1);
+    if (k !== 1) last[last.length - 1] |= 0xf8;
+    if (k === 0) last.push(...canary); else parts.push(canary);
+    return { ...f, dataBlocks: parts };
+  });
+  cases.push({ name: 'multiple-frames', input: gif({ loop: 2, frames: dirtyFrames, comment: true, xmp: true, icc: true, plainText: true, junk: true }),
+    expected: gif({ loop: 2, frames: cleanFrames }),
+    width: 4, height: 4, delays: [...gifDelays], plays: 3, rgba: Buffer.concat([0, 1, 2].map(framePixels)) });
+  return cases;
+}
+
+/** Complete pixels but no EOI: the existing compatibility tolerance, pinned separately from post-EOI stripping. */
+export const noEoiGif = () => gif({ width: 1, height: 1, loop: null, frames: [{ w: 1, h: 1, min: 2, data: [0x0c] }] }); // clear, red, two padding bits
+/** Restore-to-previous: a green overlay is discarded before the final blue pixel is placed over the saved red canvas. */
+export const previousGif = () => gif({ loop: null, frames: [{ w: 4, h: 4, indices: solid(1) },
+  { x: 1, y: 1, w: 2, h: 2, indices: solid(2, 4), disposal: 3 }, { w: 1, h: 1, indices: [3] }] });
 /** The BAD fixtures (the failure boundary), each with the reason the worker must give. */
 export const badGifs = Object.freeze({
   truncated: () => ({ bytes: animatedGif().subarray(0, animatedGif({ metadata: false }).length - 9), reason: 'malformed' }),
@@ -92,6 +150,9 @@ export const badGifs = Object.freeze({
   outside: () => ({ bytes: gif({ frames: [{ x: 2, w: 4, h: 4, indices: solid(1) }] }), reason: 'malformed' }),
   noColorTable: () => ({ bytes: gif({ global: false, frames: [{ w: 4, h: 4, indices: solid(1), min: 2 }] }), reason: 'malformed' }),
   shortPixels: () => ({ bytes: gif({ frames: [{ w: 4, h: 4, indices: solid(1, 12) }] }), reason: 'malformed' }),
+  extraPixels: () => ({ bytes: gif({ width: 1, height: 1, frames: [{ w: 1, h: 1, data: threeBitCodes([4, 1, 4, 2, 5]) }] }), reason: 'malformed' }),
+  // A valid EOI does not excuse a malformed original sub-block chain (length 255 with only a short payload left).
+  truncatedPostEoi: () => { const bytes = postEoiCases()[1].input; bytes[bytes.indexOf(Buffer.from(postEoiCanary, 'latin1')) - 1] = 255; return { bytes, reason: 'malformed' }; },
   oversized: () => ({ bytes: gif({ width: 5000, height: 4, frames: [{ w: 4, h: 4, indices: solid(1) }] }), reason: 'unsupported' }),
   tooManyFrames: () => ({ bytes: gif({ width: 1, height: 1, frames: Array.from({ length: 501 }, () => ({ w: 1, h: 1, indices: [1] })) }), reason: 'unsupported' }),
 });
