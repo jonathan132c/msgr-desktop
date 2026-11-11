@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PublicKey } from '@signalapp/libsignal-client';
 import { readLinkedDevice, linkedDeviceRecordId } from '../dist/main/identity-adapter.js';
-import { linkNative } from '../dist/main/link-native.js';
+import { linkNative, prekeyNative, usedPrekeysRecordId } from '../dist/main/link-native.js';
 import { keyCountsPath, keysPath, parseKeyCounts, prekeyProvisioning, prekeyPublisher } from '../dist/main/prekey-ports.js';
 import { maintainPrekeys, maintenanceIntervalMs, nextMaintenanceDelay, prekeyStateId, schedulePrekeys } from '../dist/main/prekeys.js';
 import { capabilities } from '../dist/main/security.js';
@@ -17,9 +17,112 @@ import { snapshotTree } from './fixtures/fake-secret-store.mjs';
 import { freshStore, linkHarness, phoneEnvelope } from './fixtures/provisioning/flow.mjs';
 import { aci } from './fixtures/provisioning/phone.mjs';
 import { serverDeviceAuth, serverParse } from './fixtures/prekeys/server-parse.mjs';
+import { syncHarness } from './fixtures/sync/harness.mjs';
+import { vector } from './fixtures/sync/phone.mjs';
+import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
+import { textDoc } from './fixtures/messages/peers.mjs';
+import { within } from './fixtures/unlink/harness.mjs';
 
 const HOUR = 3_600_000, T0 = Date.UTC(2026, 9, 26, 12), DUE = T0 + 48 * HOUR, origin = 'https://chat.example.test';
 const json = (value) => new Uint8Array(Buffer.from(JSON.stringify(value)));
+
+function barrier() {
+  let enter, release;
+  const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
+  return { entered, release, pause: async () => { enter(); await released; } };
+}
+const wait = (promise, name) => within(promise, `MSGR-11.122 ${name}`, 60000);
+
+for (const path of ['own', 'peer']) for (const stage of ['counts', 'generation', 'publication']) for (const first of ['maintenance', 'consumption']) {
+  test(`MSGR-11.122 maintenance cannot restore a consumed EC record (${path}, held ${stage}, ${first} first)`, async () => {
+    const f = path === 'peer' ? await messagesFixture() : null;
+    let h = f?.h ?? await syncHarness();
+    let current = f, job = null, hold = null;
+    const gate = barrier(), order = [];
+    try {
+      const upload = await h.publishPrekeys(), id = upload.oneTimePreKeys[0].keyId;
+      const sender = f ? f.device(alice, 1) : h.phone;
+      await sender.installFromUpload({ aci: h.ctx.aci, deviceId: h.ctx.deviceId }, upload, h.ctx.registrationId);
+      const frames = f ? [await f.frame(sender, textDoc(h.clock.now, 'serialized consumption'))] : await h.frames(vector.chunks);
+      const pair = h.ctx.identityKeyPair(), native = prekeyNative(pair); pair.fill(0);
+      const paused = async (name) => { if (stage === name) { order.push(`${name} entered`); await gate.pause(); order.push(`${name} released`); } };
+      const absent = () => {
+        const state = h.store().get('protocol', prekeyStateId);
+        assert.equal(state.oneTime.some((k) => k.id === id), false, 'record absent from real persisted state');
+        assert.equal(state.unpublished.oneTime.includes(id), false);
+        assert.equal(h.store().get('protocol', usedPrekeysRecordId).oneTime.includes(id), true);
+      };
+      const run = () => h.maintainPrekeys({ generator: { ...native, generateOneTimePrekeys: async (ids) => {
+        await paused('generation'); return native.generateOneTimePrekeys(ids);
+      } }, publisher: {
+        counts: async () => { if (first === 'consumption') absent(); await paused('counts'); return { oneTime: 9, pqOneTime: 100 }; },
+        publish: async (body) => {
+          await paused('publication');
+          assert.equal(body.oneTimePreKeys.some((k) => k.keyId === id), false, 'maintenance never republishes the consumed/previously confirmed EC key');
+          order.push('published'); return { ok: true };
+        },
+      } }).then((result) => { order.push('maintenance finished'); assert.equal(result.ok, true); });
+      if (first === 'maintenance') {
+        job = run();
+        await wait(gate.entered, `${path} maintenance held at ${stage}`);
+        const opens = f ? f.decrypts.length : h.opens.length;
+        h.push(frames);
+        await wait(h.session.settled(), `${path} inbox persisted and receive queued`);
+        assert.equal(f ? f.decrypts.length : h.opens.length, opens, 'native receive cannot enter while maintenance holds the queue');
+        gate.release();
+      } else {
+        // Queue the actual receive before maintenance, while a named lane barrier prevents either from starting.
+        const lane = barrier(); hold = { release: lane.release, done: h.sync.exclusive(() => lane.pause()) };
+        await wait(lane.entered, 'session queue held before incoming receive');
+        h.push(frames);
+        await wait(h.session.settled(), `${path} inbox persisted before maintenance queues`);
+        job = run(); hold.release();
+        await wait(gate.entered, `${path} consumed before ${stage}`);
+        absent(); gate.release();
+      }
+      await wait(job, `${path} maintenance finished`);
+      await wait(f ? f.settled('consumption finished') : h.settled('consumption finished'), `${path} consumption finished`);
+      if (f) assert.equal((await f.transcript('Alice Liddell')).some((row) => row.text === 'serialized consumption'), true);
+      else assert.equal(h.sync.status().state, 'applied');
+      absent();
+      assert.deepEqual(order, [`${stage} entered`, `${stage} released`, 'published', 'maintenance finished']);
+      if (f) { current = await f.relaunch(); h = current.h; } else h = await h.restart();
+      absent();
+    } finally {
+      gate.release(); hold?.release();
+      await wait(Promise.allSettled([job, hold?.done].filter(Boolean)), 'owned maintenance and lane barriers settled');
+      if (current) await current.cleanup(); else await h.cleanup();
+    }
+  });
+}
+
+test('MSGR-11.122 stopped maintenance resolves the active store inside the session queue', async () => {
+  const h = await syncHarness(), lane = barrier();
+  let store = h.store(), reads = 0, queued;
+  const entered = new Promise((resolve) => { queued = resolve; });
+  const held = h.sync.exclusive(() => lane.pause());
+  const scheduler = schedulePrekeys({ now: () => T0, timer: () => { assert.fail('stopped scheduler cannot rearm'); },
+    run: () => {
+      const tick = h.sync.exclusive(async () => {
+        const active = store;
+        if (!active) return null;
+        reads++; return maintainPrekeys({ store: active, now: T0 });
+      });
+      queued(); return tick;
+    } });
+  let tick = null, stopping = null;
+  try {
+    await wait(lane.entered, 'queue held before scheduler tick');
+    tick = scheduler.kick(); await wait(entered, 'scheduler tick queued');
+    store = null; stopping = scheduler.stop(); lane.release();
+    await wait(Promise.all([held, tick, stopping]), 'stopped queued tick finished');
+    assert.equal(reads, 0, 'a tick queued before wipe never acquires the old store afterward');
+    assert.equal(h.store().get('protocol', prekeyStateId), undefined);
+  } finally {
+    lane.release(); await wait(Promise.allSettled([held, tick, stopping, scheduler.stop()].filter(Boolean)), 'shutdown test owned jobs settled');
+    await h.cleanup();
+  }
+});
 
 /** A controlled msgr-server behind the AuthedSend port: records every request, answers counts and PUT like the server. */
 function serverPort({ putStatus = 204 } = {}) {
@@ -125,10 +228,10 @@ test('AC1: the production scheduler wakes exactly when the rotation falls due: n
   assert.equal(results[1].rotated, false, '47h59m59.999s does not rotate');
   assert.equal(armed.ms, 1, 'the next tick is armed for the exact moment the rotation falls due');
   clock += armed.ms;
-  const fired = nextArm(); armed.fn(); await fired;
+  const fired = nextArm(); armed.fn(); await wait(fired, 'timer-triggered maintenance completed and rearmed');
   assert.equal(results[2].rotated, true, 'crossing 48 hours rotates'); assert.equal(results[2].published, true);
   assert.equal(nextMaintenanceDelay({ ok: false, reason: 'publish-failed', recoverable: true }, clock), maintenanceIntervalMs, 'a failure retries hourly');
-  scheduler.stop(); assert.equal(armed, null, 'stop disarms the timer');
+  await scheduler.stop(); assert.equal(armed, null, 'stop disarms the timer');
 });
 test('a wipe stops maintenance: stop() resolves only after the in-flight tick finished, and nothing runs or re-arms after it', async () => {
   let release, entered, runs = 0, armed = 0;
@@ -137,15 +240,17 @@ test('a wipe stops maintenance: stop() resolves only after the in-flight tick fi
   const scheduler = schedulePrekeys({ now: () => T0, timer: () => { armed++; return () => {}; },
     run: async () => { runs++; entered(); await new Promise((resolve) => { release = resolve; }); order.push('tick finished'); return null; } });
   const tick = scheduler.kick();
-  await started;
-  const stopping = scheduler.stop();
-  assert.ok(stopping instanceof Promise, 'stop() hands the wipe a promise to await');
-  const stopped = stopping.then(() => order.push('stop resolved'));
-  release(); await Promise.all([tick, stopped]);
-  assert.deepEqual(order, ['tick finished', 'stop resolved'], 'the store is not closed under a running tick');
-  assert.equal(armed, 0, 'a tick that finishes after stop() arms no timer');
-  await scheduler.kick();
-  assert.equal(runs, 1, 'a stopped scheduler never runs again');
+  try {
+    await wait(started, 'in-flight maintenance entered before stop');
+    const stopping = scheduler.stop();
+    assert.ok(stopping instanceof Promise, 'stop() hands the wipe a promise to await');
+    const stopped = stopping.then(() => order.push('stop resolved'));
+    release(); await wait(Promise.all([tick, stopped]), 'stop awaited in-flight maintenance');
+    assert.deepEqual(order, ['tick finished', 'stop resolved'], 'the store is not closed under a running tick');
+    assert.equal(armed, 0, 'a tick that finishes after stop() arms no timer');
+    await scheduler.kick();
+    assert.equal(runs, 1, 'a stopped scheduler never runs again');
+  } finally { release?.(); await wait(scheduler.stop(), 'in-flight scheduler test cleanup'); }
 });
 test('main.ts composes maintenance from the linked context, kicks it at launch and after a link, and stops it on quit', async () => {
   const main = await readFile(new URL('../dist/main/main.js', import.meta.url), 'utf8');
@@ -162,7 +267,10 @@ test('main.ts: a tick racing an unlink/idle wipe never reopens the store or auth
   const tick = main.match(/function prekeyTick\(\) \{[\s\S]*?\n\}/)?.[0] ?? '';
   assert.notEqual(tick, '', 'prekeyTick found');
   assert.doesNotMatch(tick, /deviceStore\(|deviceStoreOpen/, 'a tick only uses the store composeLink opened, never opens one');
-  assert.match(tick, /const store = openStore;\s*if \(!store\)\s*return Promise\.resolve\(null\);/);
+  assert.match(tick, /return initialSync\.exclusive\(async \(\) => \{\s*const store = openStore;\s*if \(!store\)\s*return null;/,
+    'the active store is resolved inside the session queue');
+  assert.match(tick, /return maintainPrekeys\([\s\S]*?prekeyProvisioning\([\s\S]*?\}\);\s*\}\);/,
+    'generation, persistence and publication all finish before the session queue is released');
   assert.match(main, /closeStore: async \(\) => \{ openStore = null; await prekeys\.stop\(\);/,
     'the wipe stops maintenance and waits out an in-flight tick before closing and deleting the store');
   assert.match(main, /relink: async \(\) => \{ prekeys = composePrekeys\(\); await composeLink\(\);/);

@@ -171,11 +171,19 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     async deliver(frames) { for (const f of frames) sink.frame(f); await settled(`delivered ${frames.length} frame(s)`); },
     /** The live re-request timers (armed, not fired, not cancelled). */
     armed: () => timers.filter((t) => !t.cancelled && !t.fired),
+    /** Entire maintenance jobs share the production session queue, including their count/generation/publication awaits. */
+    maintainPrekeys(options = {}) {
+      return sync.exclusive(async () => {
+        const pair = ctx.identityKeyPair();
+        try {
+          return await maintainPrekeys({ store: observed(store), now: clock.now, generator: prekeyNative(pair), ...options });
+        } finally { pair.fill(0); }
+      });
+    },
     /** Publishes this computer's MSGR-12.5-DESKTOP prekeys (real generator, real store) and returns the upload body. */
     async publishPrekeys() {
       let upload = null;
-      const pair = ctx.identityKeyPair();
-      const result = await maintainPrekeys({ store, now: clock.now, generator: prekeyNative(pair),
+      const result = await h.maintainPrekeys({
         publisher: { counts: async () => ({ oneTime: 0, pqOneTime: 0 }), publish: async (body) => { upload = body; return { ok: true }; } } });
       if (!result.ok) throw new Error(`prekeys not published: ${result.reason}`);
       return upload;

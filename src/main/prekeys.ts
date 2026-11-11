@@ -4,7 +4,7 @@ import type { DeviceStore } from './device-store.js';
 /**
  * Linked-device prekey maintenance (MSGR-12.5-DESKTOP), main-process only: no renderer capability reaches it.
  * One maintenance tick over the encrypted device store's protocol/prekey-state record:
- *   1. a pending (unconfirmed) upload is republished unchanged before anything new is generated;
+ *   1. consumed EC records are removed; a pending upload is retried without consumed keys before new generation;
  *   2. otherwise the server-reported one-time pool counts (GET /v1/keys/count) are read, the signed EC prekey and the
  *      Kyber-1024 last-resort prekey rotate once 48 hours have elapsed, and each one-time pool (EC and PQ) whose
  *      server count is below `refillThreshold` is topped back up to `poolTarget` (the server's per-pool cap);
@@ -13,7 +13,8 @@ import type { DeviceStore } from './device-store.js';
  *   4. every new private half (inside its libsignal record) is persisted encrypted BEFORE any public half is sent;
  *   5. the upload goes out as the msgr-prekey-upload-v1 body of the authenticated PUT /v1/keys (MSGR-1.5/1.10-SERVER).
  * Only a confirmed upload (204) clears the pending set; a failed, rejected or thrown publication keeps every key, and
- * the next tick republishes the same body without regenerating. A rotation waits until the previous one is confirmed,
+ * the next tick republishes the same body without regenerating, except for EC keys consumed in the meantime.
+ * A rotation waits until the previous one is confirmed,
  * and the previous signed/last-resort prekey is kept for one rotation period so in-flight sessions still complete.
  * This module never reads or writes the 'session' namespace and never logs; results carry no key material.
  *
@@ -28,6 +29,8 @@ export const poolTarget = 100;
 export const maintenanceIntervalMs = 60 * 60 * 1000;
 export const prekeyStateId = 'prekey-state';
 export const prekeyStateVersion = 2;
+export const usedPrekeysRecordId = 'prekeys-used', usedPrekeysFormat = 'msgr-prekeys-used/1';
+type PrekeyStore = { get(namespace: 'protocol', id: string): unknown; put(namespace: 'protocol', id: string, value: unknown): Promise<void> };
 /**
  * msgr-prekey-upload-v1 wire formats, fixed by the governing MSGR-1.10-SERVER decision (contracts/msgr-1-10-server.yaml):
  * Curve25519 keys travel serialized (0x05 + 32 = 33 bytes); Kyber-1024 keys travel RAW, libsignal's 1569-byte
@@ -169,6 +172,33 @@ function parseState(value: unknown): PrekeyState | null {
     || !ids(unpublished.oneTime) || !ids(unpublished.pq)) return null;
   return value as unknown as PrekeyState;
 }
+/** Durable reuse protection, shared with the native session adapter. Unreadable protection must never become an empty set. */
+export function readUsedPrekeys(store: Pick<PrekeyStore, 'get'>): { oneTime: Set<number>; pq: Set<number> } {
+  const value = store.get('protocol', usedPrekeysRecordId);
+  if (value === undefined) return { oneTime: new Set(), pq: new Set() };
+  if (!isObject(value) || value.format !== usedPrekeysFormat || !Array.isArray(value.oneTime) || !value.oneTime.every(isId)
+    || !Array.isArray(value.pq) || !value.pq.every(isId)) throw new Error('prekey protection unreadable');
+  return { oneTime: new Set(value.oneTime as number[]), pq: new Set(value.pq as number[]) };
+}
+/** Only EC consumption owns deletion here; signed, last-resort and one-time Kyber records keep their existing policy. */
+function dropConsumedEc(state: PrekeyState, used: ReadonlySet<number>): boolean {
+  const keys = state.oneTime.filter((key) => !used.has(key.id)), pending = state.unpublished.oneTime.filter((id) => !used.has(id));
+  const changed = keys.length !== state.oneTime.length || pending.length !== state.unpublished.oneTime.length;
+  state.oneTime = keys;
+  state.unpublished = { ...state.unpublished, oneTime: pending };
+  return changed;
+}
+/**
+ * Called on the session queue AFTER the used marker landed. Reread the encrypted snapshot, validate it, then await
+ * deletion before reporting a successful native open. Maintenance repairs an interrupted deletion using that marker.
+ */
+export async function removeConsumedOneTimePrekey(store: PrekeyStore, id: number): Promise<void> {
+  const used = readUsedPrekeys(store);
+  if (!isId(id) || !used.oneTime.has(id)) throw new Error('prekey consumption refused');
+  const state = parseState(store.get('protocol', prekeyStateId));
+  if (!state) throw new Error('prekey state unreadable');
+  if (dropConsumedEc(state, new Set([id]))) await store.put('protocol', prekeyStateId, state);
+}
 const hasPending = (s: PrekeyState) => s.unpublished.signed || s.unpublished.lastResort || s.unpublished.oneTime.length > 0 || s.unpublished.pq.length > 0;
 /** A stored Kyber public key (serialized, base64) as the wire carries it: the raw key without libsignal's 0x08 type byte. */
 const kemWire = (serialized: string) => Buffer.from(serialized, 'base64').subarray(1).toString('base64');
@@ -183,7 +213,7 @@ function uploadBody(state: PrekeyState, identityKey: Uint8Array): KeyUploadBody 
     pqOneTimePreKeys: state.pq.filter((k) => pending.pq.has(k.id)).map((k) => signedKey(k, true)) };
 }
 
-/** One maintenance tick. Never throws; every failure is a typed result that the next tick can retry. */
+/** One maintenance tick, on the same queue as session use. Never throws; failures carry no material. */
 export async function maintainPrekeys({ store, now, generator, publisher }: PrekeyMaintenance): Promise<PrekeyMaintenanceResult> {
   if (!generator || !publisher) return failed('not-provisioned', true);
   if (!Number.isFinite(now)) return failed('invalid-clock', true);
@@ -192,13 +222,19 @@ export async function maintainPrekeys({ store, now, generator, publisher }: Prek
   const previous = stored === undefined ? null : parseState(stored);
   // Never mint keys over state this code cannot read: that would discard the private keys peers still use.
   if (stored !== undefined && previous === null) return failed('state-unreadable', false);
+  let used: ReturnType<typeof readUsedPrekeys>;
+  try { used = readUsedPrekeys(store); } catch { return failed('state-unreadable', false); }
+  // Repair marker-before-deletion failures before counts, generation or pending publication can see the record.
+  if (previous && dropConsumedEc(previous, used.oneTime)) {
+    try { await store.put('protocol', prekeyStateId, previous); } catch { return failed('persist-failed', true); }
+  }
   let identityKey: Uint8Array;
   try { identityKey = generator.identityKey(); } catch { return failed('generator-failed', true); }
   if (!(identityKey instanceof Uint8Array) || identityKey.length !== prekeyWire.ecBytes || identityKey[0] !== prekeyWire.ecType) {
     return failed('invalid-key-material', false);
   }
   const pending = previous !== null && hasPending(previous);
-  // A pending upload is retried unchanged: no count is read and nothing is generated until the server confirms it.
+  // Pending retries keep their original material except consumed EC keys; no counts or generation until confirmation.
   let counts: KeyCounts = { oneTime: poolTarget, pqOneTime: poolTarget };
   if (!pending) {
     try { counts = await publisher.counts(); } catch { return failed('counts-failed', true); }
@@ -230,7 +266,7 @@ export async function maintainPrekeys({ store, now, generator, publisher }: Prek
     for (const pool of ['oneTime', 'pq'] as const) {
       if (refilled[pool] === 0) continue;
       const taken = new Set<number>([...state[pool].map((k) => k.id),
-        ...(pool === 'pq' ? [state.lastResort.current.id, state.lastResort.previous?.id] : [])].filter(isId));
+        ...(pool === 'pq' ? [state.lastResort.current.id, state.lastResort.previous?.id] : used.oneTime)].filter(isId));
       const { ids, next } = allocate(state.nextId[pool], refilled[pool], taken);
       const keys = await generated(() => pool === 'oneTime' ? generator.generateOneTimePrekeys(ids) : generator.generatePqPrekeys(ids, now));
       if (!Array.isArray(keys) || keys.length !== ids.length) throw new Refused('invalid-key-material', false);

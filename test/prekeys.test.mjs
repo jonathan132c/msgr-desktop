@@ -13,6 +13,8 @@ import * as prekeysModule from '../dist/main/prekeys.js';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
 import { fakeSecretStore, filesUnder, scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
 import { controlledServer, privateHalves, privateNeedles, sizes, spiedNativeGenerator } from './fixtures/fake-prekey-deps.mjs';
+import { ownDeviceSessions, usedPrekeysFormat, usedPrekeysRecordId } from '../dist/main/link-native.js';
+import { signalDevice } from './fixtures/sync/phone.mjs';
 
 const { maintainPrekeys, prekeyStateId, refillCount, refillThreshold, poolTarget, rotationIntervalMs, shouldRotateSignedPrekey } = prekeysModule;
 const HOUR = 3_600_000, T0 = Date.UTC(2026, 9, 26, 12), DUE = T0 + 48 * HOUR;
@@ -48,6 +50,94 @@ async function device(t, serverOptions = {}) {
 const storeFile = (dataDir, ns) => readFile(join(dataDir, storeDirName, `${ns}.rec`));
 const calls = (gen) => ({ signed: gen.spy.signed, oneTime: gen.spy.oneTime, pq: gen.spy.pq });
 const leaks = (text, halves) => privateNeedles(halves).filter((n) => text.includes(Buffer.isBuffer(n) ? n.toString('latin1') : n));
+
+test('MSGR-11.122 pending retry excludes consumed EC key', async (t) => {
+  const d = await device(t);
+  // The server accepts this upload, but its local confirmation cannot land.
+  d.fault.put = (n) => n === 2;
+  assert.deepEqual(await d.run(T0), { ok: false, reason: 'persist-failed', recoverable: true });
+  d.fault.put = null;
+  const upload = d.server.spy.uploads[0], id = upload.oneTimePreKeys[0].keyId, before = d.state();
+  assert.equal(d.server.pools.oneTime.has(id), true, 'server accepted the key before local confirmation failed');
+  const aci = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const phone = signalDevice({ aci, deviceId: 1, identity: d.gen.identity });
+  await phone.installFromUpload({ aci, deviceId: 2 }, upload, 4244);
+  d.server.consume('oneTime', 1);
+  const sessions = ownDeviceSessions({ aci, deviceId: 2, registrationId: 4244, identityKeyPair: d.gen.identity, store: d.store });
+  assert.equal((await sessions.open(1, await phone.seal(2, 'pending consumption'))).ok, true, 'real incoming-first native consumption');
+  assert.equal(d.state().oneTime.some((k) => k.id === id), false);
+  assert.equal(d.state().unpublished.oneTime.includes(id), false);
+  const c = calls(d.gen), counts = d.server.spy.countCalls;
+  assert.equal((await d.run(T0 + 1)).ok, true);
+  const retry = d.server.spy.uploads[1];
+  assert.equal(retry.oneTimePreKeys.some((k) => k.keyId === id), false, 'consumed public key never republished');
+  assert.equal(JSON.stringify(retry.oneTimePreKeys) === JSON.stringify(upload.oneTimePreKeys.slice(1)), true, 'other pending keys unchanged');
+  assert.equal(JSON.stringify(retry.pqOneTimePreKeys) === JSON.stringify(upload.pqOneTimePreKeys), true);
+  assert.deepEqual(calls(d.gen), c); assert.equal(d.server.spy.countCalls, counts, 'pending retry generates and counts nothing');
+  assert.equal(JSON.stringify(d.state().oneTime) === JSON.stringify(before.oneTime.filter((k) => k.id !== id)), true);
+  assert.deepEqual(leaks(JSON.stringify(retry), privateHalves(d.gen.spy.keys)), []);
+  assert.deepEqual(await scanForSecrets(d.dataDir, privateNeedles(privateHalves(d.gen.spy.keys))), []);
+  d.store.close();
+  const reopened = await openDeviceStore(d.dataDir, d.secretStore);
+  assert.equal(reopened.ok, true);
+  try {
+    assert.equal(reopened.store.get('protocol', prekeyStateId).oneTime.some((k) => k.id === id), false);
+    assert.equal(reopened.store.get('protocol', prekeyStateId).unpublished.oneTime.includes(id), false);
+    assert.equal(reopened.store.get('protocol', usedPrekeysRecordId).oneTime.includes(id), true);
+  } finally { reopened.store.close(); }
+});
+
+test('MSGR-11.122 allocation skips consumed IDs across wrap', async (t) => {
+  const d = await device(t);
+  await d.run(T0);
+  const before = d.state(), max = prekeysModule.prekeyWire.maxKeyId;
+  // These remain reserved even after their EC records have disappeared.
+  const used = new Set([max, 1, 2, before.oneTime[0].id]);
+  await d.store.put('protocol', usedPrekeysRecordId, { format: usedPrekeysFormat, oneTime: [...used], pq: [] });
+  await d.store.put('protocol', prekeyStateId, { ...before, nextId: { ...before.nextId, oneTime: max } });
+  d.server.consume('oneTime', 91);
+  assert.equal((await d.run(T0 + 1)).ok, true);
+  const fresh = d.server.spy.uploads[1].oneTimePreKeys;
+  assert.equal(fresh.length, 91);
+  assert.equal(fresh.some((k) => used.has(k.keyId)), false, 'used EC IDs cannot be allocated again');
+  assert.equal(fresh.every((k) => k.keyId > 2 && k.keyId < max), true, 'allocation wraps past max and skips protected IDs');
+  const keptIds = new Set(before.oneTime.map((k) => k.id));
+  assert.equal(fresh.some((k) => keptIds.has(k.keyId)), false, 'unconsumed local IDs stay reserved too');
+  assert.equal(d.state().oneTime.some((k) => k.id === before.oneTime[0].id), false, 'maintenance repairs a protected record before refill');
+  for (const field of ['signed', 'lastResort', 'pq']) assert.equal(JSON.stringify(d.state()[field]) === JSON.stringify(before[field]), true, `${field} unchanged`);
+});
+
+test('MSGR-11.122 interrupted EC deletion is repaired before pending publication; failed repair publishes nothing', async (t) => {
+  const d = await device(t);
+  d.fault.put = (n) => n === 2;
+  await d.run(T0); d.fault.put = null;
+  const before = d.state(), id = before.oneTime[0].id;
+  await d.store.put('protocol', usedPrekeysRecordId, { format: usedPrekeysFormat, oneTime: [id], pq: [] });
+  d.fault.put = () => true;
+  const c = calls(d.gen), count = d.server.spy.countCalls;
+  assert.deepEqual(await d.run(T0 + 1), { ok: false, reason: 'persist-failed', recoverable: true });
+  assert.equal(d.server.spy.uploads.length, 1, 'failed repair cannot publish');
+  assert.equal(d.state().oneTime.some((k) => k.id === id), true, 'failed write is not disguised by a filtered getter');
+  d.fault.put = null;
+  assert.equal((await d.run(T0 + 2)).ok, true);
+  assert.equal(d.server.spy.uploads[1].oneTimePreKeys.some((k) => k.keyId === id), false);
+  assert.equal(d.state().oneTime.some((k) => k.id === id), false);
+  assert.deepEqual(calls(d.gen), c); assert.equal(d.server.spy.countCalls, count);
+  assert.equal(JSON.stringify(d.state().oneTime) === JSON.stringify(before.oneTime.filter((k) => k.id !== id)), true);
+});
+
+test('MSGR-11.122 unreadable used-key protection refuses maintenance without overwriting private state', async (t) => {
+  const d = await device(t);
+  await d.run(T0);
+  const before = await snapshotTree(d.dataDir), uploads = d.server.spy.uploads.length;
+  // An invalid durable marker must never be treated as an empty used set during EC allocation or cleanup.
+  await d.store.put('protocol', usedPrekeysRecordId, { format: usedPrekeysFormat, oneTime: ['bad'], pq: [] });
+  const protectedTree = await snapshotTree(d.dataDir);
+  assert.deepEqual(await d.run(DUE), { ok: false, reason: 'state-unreadable', recoverable: false });
+  assert.deepEqual(await snapshotTree(d.dataDir), protectedTree);
+  assert.equal(d.server.spy.uploads.length, uploads);
+  assert.notDeepEqual(protectedTree, before, 'the malformed-marker canary reached real storage');
+});
 
 test('canary: the byte and upload scanners find a planted REAL private key (the absence checks are not vacuous)', async (t) => {
   const dir = await scratch(t), gen = spiedNativeGenerator();
