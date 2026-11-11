@@ -14,8 +14,8 @@ import { linkNative, ownSessionNamespace, ownSessionRecordId, signalSessionsReco
 import { prekeyStateId, rotationIntervalMs } from '../dist/main/prekeys.js';
 import { decodeKeyBundle } from '../dist/main/sync-codec.js';
 import { syncSessions } from '../dist/main/sync-ports.js';
-import { createInitialSync, linkedStateRecordId, maxRerequestMs, maxUnansweredRequests, readApplied, rememberedEnvelopes, rerequestAfterMs,
-  syncNamespace, syncProgressRecordId } from '../dist/main/sync.js';
+import { createInitialSync, linkedStateRecordId, maxRerequestMs, maxUnansweredRequests, processedSegmentId, progressNamespace, progressRecordId, readApplied,
+  rememberedEnvelopes, rerequestAfterMs, syncNamespace } from '../dist/main/sync.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { otherAci } from './fixtures/provisioning/phone.mjs';
 import { syncHarness } from './fixtures/sync/harness.mjs';
@@ -26,7 +26,10 @@ import { freshStore } from './fixtures/provisioning/flow.mjs';
 const expected = JSON.parse(vector.snapshot);
 const appliedRows = (h) => { const a = readApplied(h.store()); return a && { contacts: a.contacts, groups: a.groups, conversations: a.conversations, settings: a.settings }; };
 const vectorRows = { contacts: expected.contacts, groups: expected.groups, conversations: expected.conversations, settings: expected.settings };
-const profilePuts = (h, from = 0) => h.puts.slice(from).filter((p) => p.ns === syncNamespace);
+/** MSGR-11.125-DESKTOP: the sync's own state puts: the profile namespace (the applied snapshot) AND the inbox progress records. */
+const isProcessed = (p) => p.ns === progressNamespace && p.id.startsWith(processedSegmentId(0).slice(0, -8));
+const syncPuts = (h, from = 0) => h.puts.slice(from).filter((p) => p.ns === syncNamespace || (p.ns === progressNamespace && p.id === progressRecordId) || isProcessed(p));
+const progressOf = (h) => h.store().get(progressNamespace, progressRecordId);
 const profileBytes = (h) => readFile(join(h.linked.s.dir, storeDirName, 'profile.rec'));
 /** Synthetic later snapshot: replace each kind of keyed row, add a contact/chat, omit rows that must be retained. */
 function laterSnapshot() {
@@ -238,7 +241,7 @@ test('MSGR-11.124: completed snapshot repeat avoids profile writes', async () =>
     const original = await h.frames(vector.chunks);
     await h.deliver(original);
     const before = h.puts.length, opened = h.opens.length, acks = h.acks.length;
-    const applied = readApplied(h.store()), progress = h.store().get(syncNamespace, syncProgressRecordId), sealed = await profileBytes(h);
+    const applied = readApplied(h.store()), progress = progressOf(h), sealed = await profileBytes(h);
     const repeats = [...await h.frames(vector.chunks), ...await h.frames(vector.chunks)];
     assert.equal(new Set([...original, ...repeats].map((f) => JSON.parse(f).guid)).size, original.length + repeats.length);
     await h.deliver(repeats);
@@ -246,10 +249,13 @@ test('MSGR-11.124: completed snapshot repeat avoids profile writes', async () =>
     assert.equal(h.sync.refusals().decrypt, 0, 'fresh repeats successfully decrypt');
     assert.equal(h.acks.length - acks, repeats.length, 'each envelope persisted and acknowledged');
     assert.equal(h.mailbox.history().received.length, original.length + repeats.length, 'distinct inbox envelopes');
-    assert.equal(profilePuts(h, before).length, 0, 'neither progress nor the profile snapshot is rewritten');
+    assert.equal(syncPuts(h, before).length, 0, 'neither progress nor the profile snapshot is rewritten');
+    // MSGR-11.125: strengthened from profile-only to every namespace: the per-record progress cannot silently absorb the write.
+    assert.deepEqual(h.puts.slice(before).filter((p) => !(p.ns === ownSessionNamespace && p.id === ownSessionRecordId(1))), [],
+      'nothing but the native ratchet is persisted, in any namespace');
     assert.ok(h.puts.slice(before).some((p) => p.ns === ownSessionNamespace && p.id === ownSessionRecordId(1)), 'native ratchet still persists');
     assert.equal(h.puts.slice(before).filter((p) => p.ns === 'protocol').length, 0, 'MSGR-11.123: no protocol record re-sealed');
-    assert.deepEqual(h.store().get(syncNamespace, syncProgressRecordId), progress);
+    assert.deepEqual(progressOf(h), progress);
     assert.deepEqual(readApplied(h.store()), applied);
     assert.deepEqual(await profileBytes(h), sealed, 'the entire encrypted profile file is unchanged');
   } finally { await h.cleanup(); }
@@ -264,7 +270,7 @@ test('MSGR-11.124: own-device no-op avoids profile writes', async () => {
       const before = h.puts.length, opened = h.opens.length;
       await h.deliver(await h.frames([doc]));
       assert.equal(h.opens.length - opened, 1, 'authorized document decrypted');
-      assert.equal(profilePuts(h, before).length, 0, 'filler/request changed no sync state');
+      assert.equal(syncPuts(h, before).length, 0, 'filler/request changed no sync state (profile or inbox progress)');
       assert.ok(h.puts.slice(before).some((p) => p.ns === ownSessionNamespace && p.id === ownSessionRecordId(1)), 'session persistence is still required');
       assert.equal(h.puts.slice(before).filter((p) => p.ns === 'protocol').length, 0, 'MSGR-11.123: no protocol record re-sealed');
     }
@@ -289,14 +295,14 @@ test('MSGR-11.124: newer snapshot validates and merges after completion', async 
     const frames = await h.frames(chunks), before = h.puts.length;
     await h.deliver(frames.slice(0, -1));
     assert.deepEqual(readApplied(h.store()), previous, 'a newer partial response cannot apply');
-    assert.equal(profilePuts(h, before).filter((p) => p.id === linkedStateRecordId).length, 0);
-    const partial = h.store().get(syncNamespace, syncProgressRecordId), ignored = h.puts.length;
+    assert.equal(syncPuts(h, before).filter((p) => p.id === linkedStateRecordId).length, 0);
+    const partial = progressOf(h), ignored = h.puts.length;
     const mismatched = JSON.parse(chunks[0]); mismatched.total++;
     await h.deliver(await h.frames([chunks[0], JSON.stringify(mismatched), vector.chunks[0]]));
-    assert.equal(profilePuts(h, ignored).length, 0, 'repeated/mismatched chunks and the completed older snapshot change nothing');
-    assert.deepEqual(h.store().get(syncNamespace, syncProgressRecordId), partial, 'pending assembly is intact');
+    assert.equal(syncPuts(h, ignored).length, 0, 'repeated/mismatched chunks and the completed older snapshot change nothing');
+    assert.deepEqual(progressOf(h), partial, 'pending assembly is intact');
     await h.deliver([frames.at(-1)]);
-    assert.equal(profilePuts(h, before).filter((p) => p.id === linkedStateRecordId).length, 1, 'exactly one merged apply');
+    assert.equal(syncPuts(h, before).filter((p) => p.id === linkedStateRecordId).length, 1, 'exactly one merged apply');
     assertLaterSnapshot(h, next, key);
   } finally { await h.cleanup(); }
 });
@@ -311,8 +317,8 @@ test('MSGR-11.124: invalid newer snapshot preserves applied state', async () => 
     await h.deliver(await h.frames(chunkSnapshot(Buffer.from(JSON.stringify(invalid)), { timestamp: vector.timestamp + 1, size: 600 })));
     assert.equal(h.sync.refusals()['invalid-snapshot'], refusals + 1, 'closed schema checked inside valid ciphertext');
     assert.deepEqual(readApplied(h.store()), previous, 'the invalid snapshot changes no applied row');
-    assert.equal(profilePuts(h, before).filter((p) => p.id === linkedStateRecordId).length, 0);
-    assert.equal(h.store().get(syncNamespace, syncProgressRecordId).pending, null, 'invalid response finished and discarded');
+    assert.equal(syncPuts(h, before).filter((p) => p.id === linkedStateRecordId).length, 0);
+    assert.equal(progressOf(h).pending, null, 'invalid response finished and discarded');
     const next = laterSnapshot(), key = { timestamp: vector.timestamp + 2, snapshotId: '6a6a6a6a-0000-4000-8000-000000000002' };
     await h.deliver(await h.frames(chunkSnapshot(Buffer.from(JSON.stringify(next)), key)));
     assertLaterSnapshot(h, next, key);
@@ -330,14 +336,14 @@ test('MSGR-11.124: snapshot ordering remains intact', async () => {
       await h.deliver(await h.frames(chunkSnapshot(bytes, key)));
       assert.deepEqual(readApplied(h.store()), previous, 'older key cannot replace the applied snapshot');
     }
-    assert.equal(profilePuts(h, before).length, 0, 'older responses require no profile write');
+    assert.equal(syncPuts(h, before).length, 0, 'older responses require no profile write');
     assert.deepEqual(await profileBytes(h), sealed);
     const tied = { timestamp: vector.timestamp, snapshotId: higher };
     await h.deliver(await h.frames(chunkSnapshot(bytes, tied)));
     assertLaterSnapshot(h, next, tied);
     const after = h.puts.length;
     await h.deliver(await h.frames(vector.chunks));
-    assert.equal(profilePuts(h, after).length, 0);
+    assert.equal(syncPuts(h, after).length, 0);
     assertLaterSnapshot(h, next, tied);
     next.settings.linkPreviews = true;
     const newer = { timestamp: vector.timestamp + 1, snapshotId: lower };
@@ -353,39 +359,40 @@ test('MSGR-11.124: restart preserves completion and newer snapshot recovery', as
   try {
     await current.deliver(await current.frames(vector.chunks));
     await restart('completed snapshot: replay settled');
-    assert.equal(profilePuts(current).length, 0, 'completion checkpoint needs no startup write');
+    assert.equal(syncPuts(current).length, 0, 'completion checkpoint needs no startup write');
     assert.equal(current.opens.length, 0, 'completed envelope not reopened');
     const previous = readApplied(current.store());
     const self = await current.frames([vector.filler], { sourceDeviceId: current.ctx.deviceId });
     await current.deliver(self);
-    assert.equal(profilePuts(current).length, 0, 'uncheckpointed refusal tail costs no per-envelope put');
+    assert.equal(syncPuts(current).length, 0, 'uncheckpointed refusal tail costs no per-envelope put');
     await restart('self-device no-op tail: cursor checkpoint settled');
-    assert.deepEqual(profilePuts(current).map((p) => p.id), [syncProgressRecordId], 'one existing startup cursor checkpoint, no apply');
-    assert.equal(current.store().get(syncNamespace, syncProgressRecordId).cursor, JSON.parse(self[0]).guid);
+    assert.deepEqual(syncPuts(current).map((p) => p.id), [progressRecordId], 'one existing startup cursor checkpoint, no apply');
+    assert.equal(progressOf(current).cursor, JSON.parse(self[0]).guid);
     assert.equal(current.opens.length, 0, 'self-device replay still refused before open');
     assert.deepEqual(readApplied(current.store()), previous);
     const before = current.puts.length;
     await current.deliver(await current.frames([vector.filler]));
-    assert.equal(profilePuts(current, before).length, 0, 'authorized no-op tail also skips the profile put');
+    assert.equal(syncPuts(current, before).length, 0, 'authorized no-op tail also skips the profile put');
     await restart('authorized no-op tail: replay refusal settled');
     // The ratchet already persisted: replay cannot open that ciphertext twice. Preserve the existing decrypt-refusal
     // progress write; it is startup replay work, separate from the zero writes asserted for live no-op delivery.
     assert.equal(current.opens.length, 1);
     assert.equal(current.sync.refusals().decrypt, 1);
-    assert.deepEqual(profilePuts(current).map((p) => p.id), [syncProgressRecordId]);
+    // MSGR-11.125: that write is its guid in the current processed segment + the scalar record, never a profile put.
+    assert.deepEqual(syncPuts(current).map((p) => p.id), [processedSegmentId(0), progressRecordId]);
     assert.deepEqual(readApplied(current.store()), previous);
     const next = laterSnapshot(), key = { timestamp: vector.timestamp + 1, snapshotId: '6a6a6a6a-0000-4000-8000-000000000003' };
     const frames = await current.frames(chunkSnapshot(Buffer.from(JSON.stringify(next)), { ...key, size: 600 }));
     assert.ok(frames.length > 1);
     await current.deliver([frames[0]]);
-    const pending = current.store().get(syncNamespace, syncProgressRecordId).pending;
+    const pending = progressOf(current).pending;
     assert.deepEqual(readApplied(current.store()), previous);
     await restart('newer partial snapshot: persisted chunks recovered');
-    assert.equal(profilePuts(current).length, 0, 'partial checkpoint needs no startup write');
+    assert.equal(syncPuts(current).length, 0, 'partial checkpoint needs no startup write');
     assert.equal(current.opens.length, 0, 'accepted partial chunk not decrypted again');
-    assert.deepEqual(current.store().get(syncNamespace, syncProgressRecordId).pending, pending);
+    assert.deepEqual(progressOf(current).pending, pending);
     await current.deliver(frames.slice(1));
-    assert.equal(profilePuts(current).filter((p) => p.id === linkedStateRecordId).length, 1);
+    assert.equal(syncPuts(current).filter((p) => p.id === linkedStateRecordId).length, 1);
     assertLaterSnapshot(current, next, key);
     next.settings.defaultTimerSeconds = 3600;
     const newest = { timestamp: vector.timestamp + 2, snapshotId: '6a6a6a6a-0000-4000-8000-000000000004' };
@@ -668,7 +675,7 @@ test('AC2 bounded I/O: each chunk persists only itself plus a small progress rec
     for (const f of frames.slice(0, -1)) {
       const from = h.puts.length;
       await h.deliver([f]);
-      const progress = h.puts.slice(from).filter((p) => p.ns === syncNamespace && p.id === syncProgressRecordId);
+      const progress = h.puts.slice(from).filter((p) => p.ns === progressNamespace && p.id === progressRecordId);
       assert.equal(progress.length, 1, 'one progress put per chunk');
       for (const data of payloads) assert.ok(!progress[0].json.includes(data), 'the progress record carries no chunk payload');
       for (const p of h.puts.slice(from).filter((x) => !session(x))) assert.ok(p.size <= 1024 + 64 * sizes.length, `put ${p.ns}/${p.id} stays small (${p.size} bytes)`);
@@ -718,7 +725,7 @@ test('AC2 bounded startup: past rememberedEnvelopes inbox sync envelopes, a rela
     const before = h.puts.length, opened = h.opens.length;
     for (let i = 0; i < fillers.length; i += 25) await h.deliver(fillers.slice(i, i + 25));
     // A refusal before decryption changed nothing: the burst rewrites no profile record (the cursor lands with the next write).
-    assert.equal(h.puts.slice(before).filter((p) => p.ns === syncNamespace).length, 0, 'a foreign-aci burst costs no profile rewrite');
+    assert.equal(syncPuts(h, before).length, 0, 'a foreign-aci burst costs no profile or progress rewrite');
     assert.equal(h.sync.refusals()['foreign-sender'], fillers.length, 'each foreign-aci envelope refused once');
     assert.equal(h.opens.length, opened, 'none was decrypted');
     await h.deliver(await h.frames(vector.chunks));
@@ -728,7 +735,7 @@ test('AC2 bounded startup: past rememberedEnvelopes inbox sync envelopes, a rela
     for (const launch of [1, 2]) {
       current = await current.restart(); restarted.push(current);
       await current.sync.start(); await current.settled(`relaunch ${launch}: inbox replayed`);
-      assert.equal(current.puts.filter((p) => p.ns === syncNamespace).length, 0, `relaunch ${launch}: nothing re-processed, no profile rewrite`);
+      assert.equal(syncPuts(current).length, 0, `relaunch ${launch}: nothing re-processed, no profile or progress rewrite`);
       assert.deepEqual(Object.values(current.sync.refusals()).reduce((a, b) => a + b, 0), 0, `relaunch ${launch}: no refusal counted again`);
       assert.equal(current.opens.length, 0, `relaunch ${launch}: no decryption attempted`);
       assert.deepEqual(appliedRows(current), vectorRows);

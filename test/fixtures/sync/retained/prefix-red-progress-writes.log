@@ -1,0 +1,182 @@
+# MSGR-11.125-DESKTOP pre-fix red run on the BASE (fix-cause rubric: the signal before the diff).
+# Base: 4af49c83d8318282d0a0a947af921972b951351e (git archive), overlaid with ONLY these files: test/sync-progress-writes.test.mjs, test/fixtures/sync/retained/progress-writes.json; built with the base sources.
+# Command: node --test test/sync-progress-writes.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/sync/prefix-red-progress.mjs.
+✖ MSGR-11.125 nit: after an apply, another chunk's progress persistence leaves the sealed profile byte-identical (174.55875ms)
+✖ MSGR-11.125 nit: per-chunk progress bytes do not grow with the processed-GUID history (6630.322584ms)
+✖ MSGR-11.125 shape: each chunk writes its record, ONE processed segment and the scalar record, all in the inbox namespace (0.344417ms)
+✖ MSGR-11.125 measurement: persisted progress per chunk is flat at 4, 64 and the 1024-chunk bound, and each snapshot completes (59972.249959ms)
+✖ MSGR-11.125 duplicates: a guid in the current segment, an older retained segment or only the legacy record is ignored with no write (3047.831917ms)
+✖ MSGR-11.125 window: past rememberedEnvelopes guids the oldest segment is tombstoned and the retained window still dedups (65.083833ms)
+✖ MSGR-11.125 restart: a relaunch resumes the pending response from the cursor and re-processes nothing (2551.510625ms)
+✖ MSGR-11.125 migration: a legacy-only store recovers its pending response and migrates with ONE legacy tombstone (194.302625ms)
+✖ MSGR-11.125 fail closed: an off-schema scalar, segment or legacy record is unavailable and never overwritten; a null legacy record never falls back (132.120791ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 0
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 72921.108209
+
+✖ failing tests:
+
+test at test/sync-progress-writes.test.mjs:55:1
+✖ MSGR-11.125 nit: after an apply, another chunk's progress persistence leaves the sealed profile byte-identical (174.55875ms)
+  AssertionError [ERR_ASSERTION]: chunk 0: no profile-namespace put
+  + actual - expected
+  
+  + [
+  +   'linked-state-sync'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:65:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'linked-state-sync' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/sync-progress-writes.test.mjs:74:1
+✖ MSGR-11.125 nit: per-chunk progress bytes do not grow with the processed-GUID history (6630.322584ms)
+  AssertionError [ERR_ASSERTION]: chunk 64 persists exactly what chunk 0 did (3104 vs 608 bytes)
+  
+  3104 !== 608
+  
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:82:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3104,
+    expected: 608,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/sync-progress-writes.test.mjs:89:1
+✖ MSGR-11.125 shape: each chunk writes its record, ONE processed segment and the scalar record, all in the inbox namespace (0.344417ms)
+  TypeError [Error]: sync.processedSegmentId is not a function
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:90:73)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/sync-progress-writes.test.mjs:108:1
+✖ MSGR-11.125 measurement: persisted progress per chunk is flat at 4, 64 and the 1024-chunk bound, and each snapshot completes (59972.249959ms)
+  AssertionError [ERR_ASSERTION]: total 1024: flat {"chunks":1024,"perChunkMin":1433,"perChunkMax":41291,"segmentMax":null,"profilePuts":{"linked-state-sync":1024,"linked-state":1}}
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:122:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/sync-progress-writes.test.mjs:141:1
+✖ MSGR-11.125 duplicates: a guid in the current segment, an older retained segment or only the legacy record is ignored with no write (3047.831917ms)
+  AssertionError [ERR_ASSERTION]: the first new-format save tombstones the legacy record exactly once
+  + actual - expected
+  
+    [
+      {
+        id: 'linked-state-sync',
+  +     json: '{"format":"msgr-linked-state-sync/1","processed":["5e5e5e5e-0000-4000-8000-000000001366","5e5e5e5e-0000-4000-8000-000000001367"],"pending":null,"done":[],"latest":null,"requests":0,"unanswered":0,"devices":[1],"refresh":[],"cursor":null}',
+  -     json: 'null',
+        ns: 'profile',
+  +     size: 237
+  -     size: 4
+      }
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:171:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ { ns: 'profile', id: 'linked-state-sync', size: 237, json: '{"format":"msgr-linked-state-sync/1","processed":["5e5e5e5e-0000-4000-8000-000000001366","5e5e5e5e-0000-4000-8000-000000001367"],"pending":null,"done":[],"latest":null,"requests":0,"unanswered":0,"devices":[1],"refresh":[],"cursor":null}' } ],
+    expected: [ { ns: 'profile', id: 'linked-state-sync', size: 4, json: 'null' } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/sync-progress-writes.test.mjs:181:1
+✖ MSGR-11.125 window: past rememberedEnvelopes guids the oldest segment is tombstoned and the retained window still dedups (65.083833ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'head')
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:188:50)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/sync-progress-writes.test.mjs:199:1
+✖ MSGR-11.125 restart: a relaunch resumes the pending response from the cursor and re-processes nothing (2551.510625ms)
+  AssertionError [ERR_ASSERTION]: the re-request alone
+  + actual - expected
+  
+    [
+      'inbox/own-session/1',
+  +   'profile/linked-state-sync'
+  -   'inbox/sync-progress'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:210:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'inbox/own-session/1', 'profile/linked-state-sync' ],
+    expected: [ 'inbox/own-session/1', 'inbox/sync-progress' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/sync-progress-writes.test.mjs:222:1
+✖ MSGR-11.125 migration: a legacy-only store recovers its pending response and migrates with ONE legacy tombstone (194.302625ms)
+  AssertionError [ERR_ASSERTION]: exactly one profile put: the tombstone
+  + actual - expected
+  
+    [
+  +   '{"format":"msgr-linked-state-sync/1","processed":[],"pending":{"timestamp":1800000900000,"snapshotId":"ab7400e2-4c6a-4c74-87e9-3d2384d6e665","total":2,"received":"10"},"done":[],"latest":{"timestamp":1800000900000,"snapshotId":"ab7400e2-4c6a-4c74-87e9-3d2384d6e665"},"requests":4,"unanswered":2,"devices":[1],"refresh":[],"cursor":null}'
+  -   'null'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:232:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ '{"format":"msgr-linked-state-sync/1","processed":[],"pending":{"timestamp":1800000900000,"snapshotId":"ab7400e2-4c6a-4c74-87e9-3d2384d6e665","total":2,"received":"10"},"done":[],"latest":{"timestamp":1800000900000,"snapshotId":"ab7400e2-4c6a-4c74-87e9-3d2384d6e665"},"requests":4,"unanswered":2,"devices":[1],"refresh":[],"cursor":null}' ],
+    expected: [ 'null' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/sync-progress-writes.test.mjs:244:1
+✖ MSGR-11.125 fail closed: an off-schema scalar, segment or legacy record is unavailable and never overwritten; a null legacy record never falls back (132.120791ms)
+  AssertionError [ERR_ASSERTION]: scalar: status fails closed
+  + actual - expected
+  
+  + 'requesting'
+  - 'unavailable'
+  
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:252:38)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'requesting',
+    expected: 'unavailable',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
