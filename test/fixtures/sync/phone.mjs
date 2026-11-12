@@ -83,8 +83,9 @@ export function signalDevice({ aci, deviceId, identity = Buffer.from(IdentityKey
       preKey: { keyId: 11, publicKey: b64(otPriv.getPublicKey().serialize()) },
       pqPreKey: { keyId: 9, publicKey: b64(Buffer.from(kem.getPublicKey().serialize()).subarray(1)), signature: b64(kemSig) } }] }),
     /** Installs a session to another device from its published msgr-prekey-upload-v1 body (the desktop's PUT /v1/keys). */
-    async installFromUpload(peer, upload, peerRegistrationId) {
-      const one = upload.oneTimePreKeys[0], spk = upload.signedPreKey, pq = upload.pqLastResortPreKey;
+    async installFromUpload(peer, upload, peerRegistrationId, { oneTimePq = false } = {}) {
+      // oneTimePq (MSGR-11.63-DESKTOP): use the upload's first ONE-TIME Kyber key, as a server bundle fetch hands out first.
+      const one = upload.oneTimePreKeys[0], spk = upload.signedPreKey, pq = oneTimePq ? upload.pqOneTimePreKeys[0] : upload.pqLastResortPreKey;
       const bundle = PreKeyBundle.new(peerRegistrationId, peer.deviceId, one ? one.keyId : null,
         one ? PublicKey.deserialize(u8(Buffer.from(one.publicKey, 'base64'))) : null, spk.keyId, PublicKey.deserialize(u8(Buffer.from(spk.publicKey, 'base64'))),
         u8(Buffer.from(spk.signature, 'base64')), PublicKey.deserialize(u8(Buffer.from(upload.identityKey, 'base64'))), pq.keyId,

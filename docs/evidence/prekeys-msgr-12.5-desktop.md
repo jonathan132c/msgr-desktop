@@ -86,7 +86,37 @@ Executed on darwin-arm64 (Node 22, libsignal-client 0.105.0), each through the k
 
 Cancellation does not retract requests already dispatched or provide a total
 wipe-time bound; the existing 30-second transport timeout measures socket inactivity. The separate prekey-pool
-retention finding remains open in ADR 0003.
+retention finding is addressed for consumed keys by MSGR-11.63-DESKTOP below; its residual stays open in ADR 0003.
+
+## MSGR-11.63-DESKTOP: consumed one-time Kyber records pruned at maintenance
+
+The MSGR-12.5 review finding at historical `prekeys.ts:238`: each refill appends `poolTarget - serverCount` records per
+pool (`refillCount`, at most 100), but only consumed EC records were ever removed, so the local Kyber-1024 one-time pool
+grew by every consumed key and every tick cloned (`structuredClone`) and re-sealed (`store.put`) a larger record.
+
+| Row (`test/prekeys.test.mjs`) | What it pins |
+| --- | --- |
+| `MSGR-11.63 repeated refill keeps local EC and PQ pools bounded` | Four cycles of 95 bundle fetches per pool, the ids marked used as `markUsed` writes them, each refilling 95: the persisted EC and Kyber pools stay at most 100, no consumed id is kept, every unconsumed record is byte-identical, signed/last-resort unchanged, and the sealed `protocol.rec` grows only by the used-id marker (< 32 KiB over four cycles) |
+| `MSGR-11.63 pending retry excludes consumed PQ key` | A real native PreKeySignalMessage consumes a pending one-time Kyber key (`markKyberPreKeyUsed`); the retry omits only that key, generates and counts nothing, drops only its record, and the established session still decrypts afterwards |
+| `MSGR-11.63 a consumed pq id is never reallocated by the one-time refill` / `... by a rotation or the refill` | With `nextId.pq` pointed at a consumed id, neither the refill nor a rotated last-resort key takes it |
+
+Executed on darwin-arm64 (Node 26.13.0, libsignal-client 0.105.0) through the kit's lifecycle wrapper after a fresh
+`npm run build`:
+
+- Pre-fix red on the unmodified base: the repeated-refill row failed with `cycle 1: persisted pq pool holds 195 > 100
+  records`, the pending-retry row with `consumed Kyber public key never republished`, the reallocation row with
+  `the consumed record is pruned`.
+- Intermediate red (pruning without reserving consumed Kyber ids): both reallocation rows failed (the refill minted
+  the consumed id again; the rotation made it the last-resort id), the other two passed. The reservation rows cannot
+  be red on the base, where the consumed record still held its id.
+- With the fix: `test/prekeys.test.mjs`, `prekey-composition`, `prekey-contract` and `session-writes` passed 81/81;
+  the contract receipts are unchanged (no wire change). `prekeys.ts` and `test/fixtures/sync/phone.mjs` are launch
+  sources, so `npm run probe` was re-run: 86/86, `test/probe/reports/darwin-arm64.json` refreshed.
+
+Declined residual: keys the server handed out whose first message never reaches this device, or that the server
+dropped, are never consumed here. The server reports only counts, never ids (`GET /v1/keys/count`), so pruning
+unconsumed records by age or count could delete a record a peer still opens a session with; that needs a server
+reconciliation API (ADR 0003, OPEN).
 
 ## Incomplete, not passed
 

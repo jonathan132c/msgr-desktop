@@ -4,7 +4,9 @@ import type { DeviceStore } from './device-store.js';
 /**
  * Linked-device prekey maintenance (MSGR-12.5-DESKTOP), main-process only: no renderer capability reaches it.
  * One maintenance tick over the encrypted device store's protocol/prekey-state record:
- *   1. consumed EC records are removed; a pending upload is retried without consumed keys before new generation;
+ *   1. consumed one-time EC and Kyber records are removed (MSGR-11.63-DESKTOP: so repeated refills cannot grow the record
+ *      that every tick clones and re-seals) and their ids stay reserved; a pending upload is retried without consumed
+ *      keys before new generation;
  *   2. otherwise the server-reported one-time pool counts (GET /v1/keys/count) are read, the signed EC prekey and the
  *      Kyber-1024 last-resort prekey rotate once 48 hours have elapsed, and each one-time pool (EC and PQ) whose
  *      server count is below `refillThreshold` is topped back up to `poolTarget` (the server's per-pool cap);
@@ -13,7 +15,7 @@ import type { DeviceStore } from './device-store.js';
  *   4. every new private half (inside its libsignal record) is persisted encrypted BEFORE any public half is sent;
  *   5. the upload goes out as the msgr-prekey-upload-v1 body of the authenticated PUT /v1/keys (MSGR-1.5/1.10-SERVER).
  * Only a confirmed upload (204) clears the pending set; a failed, rejected or thrown publication keeps every key, and
- * the next tick republishes the same body without regenerating, except for EC keys consumed in the meantime.
+ * the next tick republishes the same body without regenerating, except for one-time keys consumed in the meantime.
  * A rotation waits until the previous one is confirmed,
  * and the previous signed/last-resort prekey is kept for one rotation period so in-flight sessions still complete.
  * This module never reads or writes the 'session' namespace and never logs; results carry no key material.
@@ -183,14 +185,19 @@ export function readUsedPrekeys(store: Pick<PrekeyStore, 'get'>): { oneTime: Set
     || !Array.isArray(value.pq) || !value.pq.every(isId)) throw new Error('prekey protection unreadable');
   return { oneTime: new Set(value.oneTime as number[]), pq: new Set(value.pq as number[]) };
 }
-/** Only EC consumption owns deletion here; signed, last-resort and one-time Kyber records keep their existing policy. */
-function dropConsumedEc(state: PrekeyState, used: ReadonlySet<number>): boolean {
-  const keys = state.oneTime.filter((key) => !used.has(key.id)), pending = state.unpublished.oneTime.filter((id) => !used.has(id));
-  const changed = keys.length !== state.oneTime.length || pending.length !== state.unpublished.oneTime.length;
-  state.oneTime = keys;
-  state.unpublished = { ...state.unpublished, oneTime: pending };
+/**
+ * Consumption owns one-time deletion here (EC and, MSGR-11.63-DESKTOP, one-time Kyber); signed and last-resort records
+ * keep their rotation policy. A consumed one-time record is already invisible to libsignal (link-native.ts prekeyRecords
+ * filters used ids), and its id stays reserved by protocol/prekeys-used, so dropping it changes no decrypt result.
+ */
+function dropConsumed(state: PrekeyState, pool: 'oneTime' | 'pq', used: ReadonlySet<number>): boolean {
+  const keys = (state[pool] as StoredPrekey[]).filter((key) => !used.has(key.id)), pending = state.unpublished[pool].filter((id) => !used.has(id));
+  const changed = keys.length !== state[pool].length || pending.length !== state.unpublished[pool].length;
+  if (pool === 'oneTime') state.oneTime = keys; else state.pq = keys as StoredSignedPrekey[];
+  state.unpublished = { ...state.unpublished, [pool]: pending };
   return changed;
 }
+const dropConsumedEc = (state: PrekeyState, used: ReadonlySet<number>) => dropConsumed(state, 'oneTime', used);
 /**
  * Called on the session queue AFTER the used marker landed. Reread the encrypted snapshot, validate it, then await
  * deletion before reporting a successful native open. Maintenance repairs an interrupted deletion using that marker.
@@ -232,7 +239,9 @@ export async function maintainPrekeys({ store, now, generator, publisher, signal
   let used: ReturnType<typeof readUsedPrekeys>;
   try { used = readUsedPrekeys(store); } catch { return failed('state-unreadable', false); }
   // Repair marker-before-deletion failures before counts, generation or pending publication can see the record.
-  if (previous && dropConsumedEc(previous, used.oneTime)) {
+  // Both pools are pruned (no short-circuit), so refill never appends beside consumed records (MSGR-11.63-DESKTOP).
+  const droppedEc = previous !== null && dropConsumedEc(previous, used.oneTime), droppedPq = previous !== null && dropConsumed(previous, 'pq', used.pq);
+  if (previous && (droppedEc || droppedPq)) {
     try { await store.put('protocol', prekeyStateId, previous); } catch { return failed('persist-failed', true); }
     if (signal?.aborted) return failed('stopped', false);
   }
@@ -242,7 +251,7 @@ export async function maintainPrekeys({ store, now, generator, publisher, signal
     return failed('invalid-key-material', false);
   }
   const pending = previous !== null && hasPending(previous);
-  // Pending retries keep their original material except consumed EC keys; no counts or generation until confirmation.
+  // Pending retries keep their original material except consumed one-time keys; no counts or generation until confirmation.
   let counts: KeyCounts = { oneTime: poolTarget, pqOneTime: poolTarget };
   if (!pending) {
     try { counts = await publisher.counts(); } catch { return failed('counts-failed', true); }
@@ -263,7 +272,7 @@ export async function maintainPrekeys({ store, now, generator, publisher, signal
       const signed = await generated(() => generator.generateSignedPrekey(spkId.ids[0] as number, now));
       if (signal?.aborted) return failed('stopped', false);
       const spk = checked(generator, 'signed', signed, spkId.ids[0] as number, signedIds) as StoredSignedPrekey;
-      const pqIds = new Set([...state.pq.map((k) => k.id), state.lastResort?.current.id, state.lastResort?.previous?.id].filter(isId));
+      const pqIds = new Set([...state.pq.map((k) => k.id), ...used.pq, state.lastResort?.current.id, state.lastResort?.previous?.id].filter(isId));
       const lr = allocate(state.nextId.pq, 1, pqIds);
       const lrKeys = await generated(() => generator.generatePqPrekeys(lr.ids, now));
       if (signal?.aborted) return failed('stopped', false);
@@ -277,7 +286,7 @@ export async function maintainPrekeys({ store, now, generator, publisher, signal
     for (const pool of ['oneTime', 'pq'] as const) {
       if (refilled[pool] === 0) continue;
       const taken = new Set<number>([...state[pool].map((k) => k.id),
-        ...(pool === 'pq' ? [state.lastResort.current.id, state.lastResort.previous?.id] : used.oneTime)].filter(isId));
+        ...(pool === 'pq' ? [state.lastResort.current.id, state.lastResort.previous?.id, ...used.pq] : used.oneTime)].filter(isId));
       const { ids, next } = allocate(state.nextId[pool], refilled[pool], taken);
       const keys = await generated(() => pool === 'oneTime' ? generator.generateOneTimePrekeys(ids) : generator.generatePqPrekeys(ids, now));
       if (signal?.aborted) return failed('stopped', false);

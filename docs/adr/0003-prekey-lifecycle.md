@@ -3,7 +3,7 @@
 - Status: accepted (revised 2026-11-08: cooperative shutdown of running prekey maintenance, MSGR-11.118-DESKTOP)
 - Date: 2026-10-26
 - Ticket: MSGR-12.5-DESKTOP (blocked by MSGR-12.4/12.6-DESKTOP, MSGR-1.5/1.10-SERVER; relates to MSGR-4.4-IOS)
-- Consumption revision: MSGR-11.122-DESKTOP (2026-11-08)
+- Consumption revision: MSGR-11.122-DESKTOP (2026-11-08); one-time Kyber pruning: MSGR-11.63-DESKTOP (2026-11-11)
 - Scope: msgr-desktop main process. No renderer capability is added.
 
 ## Context
@@ -47,8 +47,8 @@ serialization without its 0x08 type byte), Curve25519 keys serialized (33 bytes)
   encrypted writes: first the existing `protocol/prekeys-used` marker, then deletion of that EC `PreKeyRecord` and its
   unpublished ID from the validated, freshly read `protocol/prekey-state`. The existing `DeviceStore.put` atomically
   replaces the encrypted namespace snapshot; no filesystem or renderer capability is added. Used EC IDs stay reserved
-  across allocation wrap. Signed records, reusable last-resort Kyber records, one-time Kyber policy, unrelated EC keys
-  and existing sessions keep their existing lifecycle.
+  across allocation wrap. Signed records, reusable last-resort Kyber records, unrelated EC keys and existing sessions
+  keep their existing lifecycle; consumed one-time Kyber records are removed by maintenance (MSGR-11.63-DESKTOP, below).
 - A failed marker or deletion write reports the existing key-free `decrypt` refusal, with no successful open/plaintext
   application. The two writes are not a transaction: if the marker landed but deletion failed, the record remains
   protected from a fresh handshake after reload. Maintenance removes marked EC records and pending IDs before counts,
@@ -88,14 +88,23 @@ serialization without its 0x08 type byte), Curve25519 keys serialized (33 bytes)
   `removePreKey` only marked the key used (the private record remained after a successful native decrypt), then green
   with the deletion. Host fixtures (controlled secret store, controlled server) do not close a deferred live-server,
   phone, real OS-secret-store or signing observation.
-- OPEN: unconsumed one-time EC retention remains unbounded; the one-time Kyber records retain their prior policy.
-  Each refill appends about 91 EC and 91 Kyber-1024 records, and a key the server handed out whose first message never
-  reaches this device is never consumed, so consumption cannot delete it. Pruning by local age or count is NOT safe
-  from this module alone: the server
-  may still hold an old key (it reports only counts, not ids), and deleting its record would break the session a peer
-  opens with it. The retention bound (a cap or createdAt-based pruning reconciled against keys the server can no longer
-  hand out) remains separate work. Until then the state record is cloned and re-sealed
-  per tick and its pending filter is a Set lookup, so cost grows linearly with the pool.
+- MSGR-11.63-DESKTOP (revising the OPEN item below): each refill appends `poolTarget - serverCount` records per pool
+  (`refillCount`, about 91 below the threshold of 10), and before this revision only EC consumption removed any, so the
+  one-time Kyber-1024 pool grew by every consumed key and every tick cloned and re-sealed the larger record.
+  Maintenance now removes consumed one-time Kyber records (ids in `protocol/prekeys-used`, written by
+  `markKyberPreKeyUsed`) and their pending ids alongside consumed EC records, before counts, generation or publication,
+  and keeps consumed Kyber ids reserved for both the one-time refill and the last-resort rotation. libsignal never saw
+  those records again (`prekeyRecords` already filtered used ids), so no decrypt result changes; the upload body and
+  `prekeyStateVersion` are unchanged. Regressions (rows prefixed `MSGR-11.63` in `test/prekeys.test.mjs`): repeated
+  refill keeps both persisted pools at or below 100 with unconsumed records byte-identical, a pending retry omits a
+  Kyber key consumed through a real native PreKeySignalMessage (the established session still decrypts), and consumed
+  ids are never reallocated (results in `docs/evidence/prekeys-msgr-12.5-desktop.md`).
+- OPEN (narrowed by MSGR-11.63-DESKTOP): keys the server handed out whose first message never reaches this device, or
+  that the server dropped, are never consumed here, so consumption cannot delete them. Pruning by local age or count is
+  NOT safe from this module alone: the server may still hold an old key (it reports only counts, not ids), and deleting
+  its record would break the session a peer opens with it. That residual retention bound (a cap or createdAt-based
+  pruning reconciled against keys the server can no longer hand out) needs a server reconciliation API and remains
+  separate work. The `protocol/prekeys-used` id list also grows by one integer per consumed key.
 - MSGR-11.118-DESKTOP addresses the MSGR-12.5 review at historical `main.ts:109` (now the `composeUnlink` closeStore
   callback): waiting for `stop()` alone drained a tick but did not prevent that tick resuming from counts and sending
   an authenticated PUT during the drain. Confirmed unlink, watcher revocation (4403/4401 or a revoked probe) and idle
