@@ -4,10 +4,13 @@
 // written with textContent only.
 //   - Version: about.status's answer (the main process's own app version). Without the bridge or on a refused call it says
 //     Unavailable: a version is never made up here.
-//   - Release notes: ONLY from a verified update offer (update.status ready / installing with an offered version, the
-//     MSGR-16.17 / MSGR-16.13 rule: the main process fills those fields only after the signed manifest and artifact verified).
-//     Otherwise it says there are none to show, honestly: no other release feed exists, and the server's unauthenticated
-//     compat.updateUrl is never asked for or shown.
+//   - Release notes of the INSTALLED version: #about-release-notes is filled by the build-generated release-notes.js (loaded
+//     just before this script, from package.json's version and release-notes.json) and stamped with data-version; when
+//     about.status answers another version (or none), they are withdrawn: another version's notes are never shown as this one's.
+//   - Release notes of the NEXT version: ONLY from a verified update offer (update.status ready / installing with an offered
+//     version, the MSGR-16.17 / MSGR-16.13 rule: the main process fills those fields only after the signed manifest and artifact
+//     verified). Otherwise it says none is offered, honestly: the server's unauthenticated compat.updateUrl is never asked for
+//     or shown.
 //   - Licenses: #about-licenses is filled by the build-generated licenses.js (loaded just before this script); when it did not
 //     run the list stays empty and #about-status says the list is unavailable.
 //   - The license link: a trusted activation only (click, or Enter / Space on the button) sends ONE about.openLink {link:
@@ -27,9 +30,19 @@
     notesVersion.hidden = !verified;
     write(notesVersion, verified ? `Version ${s.offeredVersion}` : '');
     write(notes, verified ? s.notes : s === null ? 'Release notes are unavailable.'
-      : 'No release notes to show. They appear here when a verified update is offered.');
+      : 'No update is offered right now. Its release notes appear here when a verified update is offered.');
   };
-  const showVersion = (s) => { write(version, s === null ? 'Unavailable' : s.version); region.dataset.state = s === null ? 'unavailable' : 'ready'; };
+  const installed = by('about-release-notes'), installedVersion = by('about-release-version');
+  const withdrawInstalled = () => {
+    installed.dataset.state = 'unavailable';
+    installedVersion.hidden = true;
+    write(installedVersion, '');
+    write(installed, 'The release notes for this version are unavailable in this build.');
+  };
+  const showVersion = (s) => {
+    write(version, s === null ? 'Unavailable' : s.version); region.dataset.state = s === null ? 'unavailable' : 'ready';
+    if (installed.dataset.state === 'ready' && (s === null || installed.dataset.version !== s.version)) withdrawInstalled();
+  };
   const bridge = window.msgr;
   if (!bridge) { showVersion(null); showNotes(null); write(status, licensesNote()); return; }
   const read = () => Promise.all([

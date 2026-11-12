@@ -74,12 +74,24 @@ test('MSGR-16.12 AC1: a script-made click navigates nowhere; arrows, Home and En
   const items = ui.navItems();
   items[0].focus();
   ui.click(items[1], { untrusted: true });
-  assert.equal(ui.document.activeElement, items[0]); assert.equal(items[1].getAttribute('aria-current'), null);
+  assert.equal(ui.document.activeElement, items[0]); assert.notEqual(items[1].getAttribute('aria-current'), 'true');
   ui.key(items[0], 'ArrowDown'); assert.equal(ui.document.activeElement, items[1]);
   ui.key(items[1], 'ArrowUp'); assert.equal(ui.document.activeElement, items[0]);
   ui.key(items[0], 'ArrowUp'); assert.equal(ui.document.activeElement, items[0], 'no wrap above the first');
   ui.key(items[0], 'End'); assert.equal(ui.document.activeElement, items[items.length - 1]);
   ui.key(items[items.length - 1], 'Home'); assert.equal(ui.document.activeElement, items[0]);
+});
+
+test('MSGR-16.12 AC1: opening Settings marks exactly one entry current (the first) before any activation, as the design column', async () => {
+  const ui = await loadSettingsUi({ view: 'workspace' });
+  ui.setView('settings'); await ui.idle('view moved to settings');
+  const items = ui.navItems();
+  assert.deepEqual(items.filter((b) => b.getAttribute('aria-current') === 'true'), [items[0]]);
+  assert.equal(items[0].textContent, 'Appearance');
+  const about = items.find((b) => b.textContent === 'Help and About');
+  ui.click(about);
+  ui.setView('workspace'); await ui.idle('view moved back'); ui.setView('settings'); await ui.idle('settings reopened');
+  assert.deepEqual(items.filter((b) => b.getAttribute('aria-current') === 'true'), [about], 'an activated entry stays current');
 });
 
 test('MSGR-16.12 AC1: the list and this ticket\'s sections show only in the settings view; the older sections keep their own visibility', async () => {
@@ -110,6 +122,24 @@ test('MSGR-16.12 AC1: settings.css really hides the list and the sections ([hidd
   }
   const html = await read('src/renderer/index.html');
   assert.ok(html.indexOf('href="./username.css"') < html.indexOf('href="./settings.css"'), 'settings.css is linked, after the other theme files');
+});
+
+test('MSGR-16.12 AC1: the settings column stays in view (sticky, its 1 px border), wraps above the sections on a narrow window, and uses only named values', async () => {
+  const raw = await read('src/renderer/settings.css'), css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+  const top = css.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
+  const nav = top.match(/(?:^|\})\s*\.settings-nav\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(nav, /position:\s*sticky/, 'the column is sticky, not absolute');
+  assert.match(nav, /top:\s*0/); assert.match(nav, /border-right:\s*1px solid var\(--color-line\)/, 'the design column\'s 1 px right border');
+  assert.match(top, /main\.link-page\s*>\s*\.settings-nav\s*\{[^}]*grid-row:\s*1 \/ span var\(--settings-nav-span\)/, 'the column spans the stacked sections');
+  const media = css.match(/@media\s*\(max-width:\s*(\d+)px\)\s*\{((?:[^{}]*\{[^}]*\})*)\s*\}/);
+  assert.ok(media, 'a narrow-window rule exists');
+  assert.match(media[2], /grid-template-columns:\s*minmax\(0, 1fr\)/, 'one column: the list wraps above the sections');
+  assert.match(media[2], /\.settings-nav\s*\{[^}]*position:\s*static/);
+  // Outside :root, every length is a var() (the header's claim): no raw px value in a declaration.
+  const rules = top.replace(/:root\s*\{[^}]*\}/, '');
+  assert.deepEqual([...rules.matchAll(/(?<![\w-])(\d+)px/g)].filter((m) => m[1] !== '1').map((m) => m[0]), [], 'no raw px outside :root except 1 px hairlines');
+  const html = await read('src/renderer/index.html');
+  assert.match(html, /Follows your computer’s setting/, 'the design\'s typographic apostrophe');
 });
 
 test('MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are honest unavailable states: no enabled control, a stated status, the named gap recorded', async () => {

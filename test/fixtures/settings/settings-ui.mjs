@@ -1,7 +1,7 @@
 // TEST BUILD ONLY (MSGR-16.12-DESKTOP): the settings page through the PRODUCTION renderer scripts, run verbatim in a vm context
 // over fixtures/settings/dom.mjs: the shipped index.html's settings page (<main class="link-page">) and the rail, the shipped
-// src/renderer/settings-nav.js, settings-sections.js and about.js, and the BUILD-GENERATED dist/renderer/licenses.js (npm test
-// builds first). The bridge is the production dispatcher (security.ts dispatchCapability) over the handler table the test passes
+// src/renderer/settings-nav.js, settings-sections.js and about.js, and the BUILD-GENERATED dist/renderer/licenses.js and
+// release-notes.js (npm test builds first). The bridge is the production dispatcher (security.ts dispatchCapability) over the handler table the test passes
 // (production boundaries over controlled ports), or a bridge whose every call rejects, or no bridge at all. Every bridge call is
 // recorded. body[data-view] is ui.js's; setView() moves it as ui.js does. Every wait is bounded and named.
 import { readFile } from 'node:fs/promises';
@@ -13,7 +13,7 @@ export const entry = 'file:///app/dist/renderer/index.html';
 const repo = new URL('../../../', import.meta.url);
 const read = (path) => readFile(new URL(path, repo), 'utf8');
 export const sources = Object.freeze({ 'settings-nav.js': 'src/renderer/settings-nav.js', 'settings-sections.js': 'src/renderer/settings-sections.js',
-  'licenses.js': 'dist/renderer/licenses.js', 'about.js': 'src/renderer/about.js' });
+  'licenses.js': 'dist/renderer/licenses.js', 'release-notes.js': 'dist/renderer/release-notes.js', 'about.js': 'src/renderer/about.js' });
 
 export async function within(promise, name, ms = 5000) {
   let timeout;
@@ -26,7 +26,7 @@ export async function within(promise, name, ms = 5000) {
  * bridge: a handler table (production dispatcher over it) | 'reject' (every call rejects) | 'none' (no window.msgr).
  * scripts: which shipped scripts run, in the index.html order.
  */
-export async function loadSettingsUi({ bridge = 'none', scripts = ['settings-nav.js', 'settings-sections.js', 'licenses.js', 'about.js'], view = 'settings',
+export async function loadSettingsUi({ bridge = 'none', scripts = ['settings-nav.js', 'settings-sections.js', 'licenses.js', 'release-notes.js', 'about.js'], view = 'settings',
   prefersLight = false } = {}) {
   const html = await read('src/renderer/index.html');
   const dom = createDom();

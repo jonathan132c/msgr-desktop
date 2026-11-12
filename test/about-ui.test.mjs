@@ -4,11 +4,12 @@
 // the license link opened only on a trusted activation; no bridge / a refused bridge never fabricates anything.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { aboutBoundary } from '../dist/main/about-boundary.js';
 import { updateBoundary } from '../dist/main/update-boundary.js';
 import { loadSettingsUi } from './fixtures/settings/settings-ui.mjs';
 
-const about = ['about.js'], withLicenses = ['licenses.js', 'about.js'];
+const about = ['about.js'], withLicenses = ['licenses.js', 'about.js'], withNotes = ['licenses.js', 'release-notes.js', 'about.js'];
 function handlers({ version = '0.1.0', update = { state: 'idle', reason: '', offeredVersion: '', notes: '' } } = {}) {
   const opened = [];
   const table = { ...aboutBoundary({ version: () => version, open: async (url) => { opened.push(url); }, now: () => opened.length * 5000 }),
@@ -39,11 +40,44 @@ test('MSGR-16.12 AC2: release notes show only for a verified offer (update.statu
       assert.equal(notes.textContent, shown, name); assert.equal(notes.getAttribute('data-state'), 'verified', name);
       assert.equal(ui.by('about-notes-version').textContent, version); assert.equal(ui.by('about-notes-version').hidden, false);
     } else {
-      assert.equal(notes.textContent, 'No release notes to show. They appear here when a verified update is offered.', name);
+      assert.equal(notes.textContent, 'No update is offered right now. Its release notes appear here when a verified update is offered.', name);
       assert.equal(notes.getAttribute('data-state'), 'unavailable', name); assert.equal(ui.by('about-notes-version').hidden, true, name);
     }
     assert.doesNotMatch(ui.by('about').textContent, /https?:\/\/|updateUrl/, `${name}: no URL in the section`);
   }
+});
+
+test('MSGR-16.12 AC2: the installed version\'s release notes show in every update state, from the build-generated release-notes.js', async () => {
+  const doc = JSON.parse(await readFile(new URL('../release-notes.json', import.meta.url), 'utf8'));
+  const installed = doc.releases.find((r) => r.version === '0.1.0');
+  assert.ok(installed, 'release-notes.json carries the package version');
+  for (const update of [{ state: 'idle', reason: '', offeredVersion: '', notes: '' }, { state: 'current', reason: '', offeredVersion: '', notes: '' },
+    { state: 'unconfigured', reason: '', offeredVersion: '', notes: '' }, { state: 'ready', reason: '', offeredVersion: '0.2.0', notes: 'Faster search.' }]) {
+    const ui = await loadSettingsUi({ bridge: handlers({ update }).table, scripts: withNotes });
+    await ui.idle(`about read (${update.state})`);
+    const notes = ui.by('about-release-notes');
+    assert.ok(notes, 'the section has an installed-release notes node');
+    assert.equal(notes.textContent, installed.notes, update.state);
+    assert.equal(notes.getAttribute('data-state'), 'ready', update.state);
+    assert.equal(ui.by('about-release-version').textContent, 'Version 0.1.0', update.state);
+    assert.equal(ui.by('about-release-version').hidden, false, update.state);
+  }
+});
+
+test('MSGR-16.12 AC2: release notes for another version than the running one are never shown as this version\'s', async () => {
+  const ui = await loadSettingsUi({ bridge: handlers({ version: '0.1.1' }).table, scripts: withNotes });
+  await ui.idle('about read');
+  assert.equal(ui.by('about-release-notes').textContent, 'The release notes for this version are unavailable in this build.');
+  assert.equal(ui.by('about-release-notes').getAttribute('data-state'), 'unavailable');
+  assert.equal(ui.by('about-release-version').hidden, true);
+});
+
+test('MSGR-16.12 AC2: without the generated release notes the section says they are unavailable, never an empty success', async () => {
+  const ui = await loadSettingsUi({ bridge: handlers().table, scripts: withLicenses });
+  await ui.idle('about read');
+  assert.equal(ui.by('about-release-notes').textContent, 'The release notes for this version are unavailable in this build.');
+  assert.equal(ui.by('about-release-notes').getAttribute('data-state'), 'unavailable');
+  assert.equal(ui.by('about-release-version').hidden, true);
 });
 
 test('MSGR-16.12 AC2: the open-source licenses list this app and its runtime closure, the AGPL ones included, from the generated script', async () => {

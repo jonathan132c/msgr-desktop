@@ -74,8 +74,10 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
       // MSGR-15.7-DESKTOP: Block / Unblock, deferred last (its row listener follows ui.js's; it owns #block and #block-confirm).
       ['src="./block.js" defer', ''],
       // MSGR-16.12-DESKTOP: the authority-free Settings list, Appearance / Privacy, the build-generated license list and Help and
-      // About (licenses.js before about.js, which reports a list that did not render).
-      ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./about.js" defer', '']]);
+      // About (licenses.js and the build-generated release-notes.js before about.js, which reports a list that did not render
+      // and withdraws notes for another version).
+      ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
+      ['src="./about.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');

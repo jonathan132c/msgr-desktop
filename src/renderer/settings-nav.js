@@ -11,6 +11,7 @@
 //     navigates (mayNavigate() admits only the exact entrypoint).
 //   - A section that is hidden right now (Username without a username, Chat folders while unlinked) is not focused: the polite
 //     #settings-nav-note says it is not available, honestly, instead of moving focus to nothing.
+//   - One button is always aria-current while Settings shows: the first until a trusted activation marks another.
 //   - ArrowDown / ArrowUp (and Home / End) move focus between the buttons; Tab moves on as usual.
 (() => {
   const nav = document.getElementById('settings-nav');
@@ -20,15 +21,19 @@
     .map((button) => ({ button, section: document.getElementById(button.dataset.target) })).filter((entry) => entry.section !== null);
   const own = entries.map((entry) => entry.section).filter((section) => section.hasAttribute('data-settings-only'));
   const say = (text) => { if (note && note.textContent !== text) note.textContent = text; };
+  const mark = (entry) => { for (const other of entries) other.button.setAttribute('aria-current', other === entry ? 'true' : 'false'); };
   const show = () => {
     const on = body.dataset.view === 'settings';
     nav.hidden = !on;
     for (const section of own) section.hidden = !on;
     if (!on) say('');
+    // As the design's column, one entry is always current while Settings shows: the first (Appearance, the top of the page)
+    // until an entry is activated.
+    if (on && entries.length > 0 && !entries.some((entry) => entry.button.getAttribute('aria-current') === 'true')) mark(entries[0]);
   };
   const shown = (node) => { for (let at = node; at && at !== body; at = at.parentNode) if (at.hidden) return false; return true; };
   const go = (entry) => {
-    for (const other of entries) other.button.setAttribute('aria-current', other === entry ? 'true' : 'false');
+    mark(entry);
     if (!shown(entry.section)) { say(`${entry.button.textContent} is not available on this computer right now.`); return; }
     const heading = document.getElementById(entry.section.getAttribute('aria-labelledby') || '') || entry.section;
     if (heading.getAttribute('tabindex') === null) heading.setAttribute('tabindex', '-1');

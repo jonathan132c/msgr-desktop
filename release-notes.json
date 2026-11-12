@@ -1,0 +1,9 @@
+{
+  "format": "msgr-release-notes/1",
+  "releases": [
+    {
+      "version": "0.1.0",
+      "notes": "First development build of Messenger Desktop.\nLink this computer to your phone by scanning a QR code.\nSend and receive end-to-end encrypted messages and attachments, with replies, reactions, edits, pins and disappearing messages.\nSearch your messages on this computer, sort chats into folders and open up to four chats side by side.\nCalls, notifications and the tray icon are not available yet."
+    }
+  ]
+}
