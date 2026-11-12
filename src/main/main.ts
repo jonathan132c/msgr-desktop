@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, safeStora
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { aboutBoundary } from './about-boundary.js';
 import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
 import { createAttachments, liveMessage, type Attachments } from './attachments.js';
 import { attachmentsBoundary } from './attachments-boundary.js';
@@ -464,7 +465,9 @@ void app.whenReady().then(async () => {
     // MSGR-16.4-DESKTOP: Settings > Username (view / check / change, the opaque link's Copy and Reset, its QR).
     ...usernameBoundary(() => usernamesSettings),
     // MSGR-15.7-DESKTOP: Block / Unblock a direct chat or request by its opaque row ref (server first, then one own-device blockSync).
-    ...chatBlockBoundary(() => chatBlock) }));
+    ...chatBlockBoundary(() => chatBlock),
+    // MSGR-16.12-DESKTOP: Help and About: this app's version, and a fixed named link (never a renderer URL) in the OS default browser.
+    ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

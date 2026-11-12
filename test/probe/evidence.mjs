@@ -104,7 +104,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-16.4-DESKTOP: Settings > Username: the service, its clients and boundary main.ts composes at launch, and its script and theme file.
   'src/main/username.ts', 'src/main/username-ports.ts', 'src/main/username-boundary.ts', 'src/renderer/username.js', 'src/renderer/username.css',
   // MSGR-15.7-DESKTOP: Block / Unblock: the service, its block-list client and boundary main.ts composes at launch, and its script.
-  'src/main/chat-block.ts', 'src/main/chat-block-ports.ts', 'src/main/chat-block-boundary.ts', 'src/renderer/block.js']);
+  'src/main/chat-block.ts', 'src/main/chat-block-ports.ts', 'src/main/chat-block-boundary.ts', 'src/renderer/block.js',
+  // MSGR-16.12-DESKTOP: Help and About's boundary main.ts composes at launch, the settings scripts and the license-list build step.
+  'src/main/about-boundary.ts', 'src/renderer/settings-nav.js', 'src/renderer/settings-sections.js', 'src/renderer/about.js', 'scripts/licenses.mjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

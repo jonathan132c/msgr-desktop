@@ -1,0 +1,142 @@
+# MSGR-16.12-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 825b0b666d4b3747e1917cba11c31026f151dcb7 (git archive), overlaid with ONLY these test files: test/settings-nav-ui.test.mjs, test/about-capability.test.mjs, test/about-ui.test.mjs, test/licenses.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs; built with the base sources.
+# Command: node --test test/settings-nav-ui.test.mjs test/about-capability.test.mjs test/about-ui.test.mjs test/licenses.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/settings/prefix-red.mjs.
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/about-boundary.js' imported from <base>/test/about-capability.test.mjs
+Did you mean to import "../../dist/main/about-boundary.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/about-boundary.js'
+}
+
+Node.js v26.13.0
+✖ test/about-capability.test.mjs (64.288792ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/about-boundary.js' imported from <base>/test/about-ui.test.mjs
+Did you mean to import "../../dist/main/about-boundary.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/about-boundary.js'
+}
+
+Node.js v26.13.0
+✖ test/about-ui.test.mjs (62.087458ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/scripts/licenses.mjs' imported from <base>/test/licenses.test.mjs
+Did you mean to import "../../scripts/licenses.mjs"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/scripts/licenses.mjs'
+}
+
+Node.js v26.13.0
+✖ test/licenses.test.mjs (62.11575ms)
+✖ MSGR-16.12 AC1: the Settings list names every story section, in order, each controlling the section of its owning feature (3.860667ms)
+✖ MSGR-16.12 AC1: in Settings each entry, activated from the keyboard, moves focus INTO its section (its heading) and marks itself current (1.824208ms)
+✖ MSGR-16.12 AC1: an entry whose section is hidden right now says so in the polite note and moves no focus (Username without a username) (1.44975ms)
+✖ MSGR-16.12 AC1: a script-made click navigates nowhere; arrows, Home and End move between the entries (0.999291ms)
+✖ MSGR-16.12 AC1: the list and this ticket's sections show only in the settings view; the older sections keep their own visibility (1.204541ms)
+✖ MSGR-16.12 AC1: settings.css really hides the list and the sections ([hidden] beats their display), and lays the list out as the design column (0.257541ms)
+✖ MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are honest unavailable states: no enabled control, a stated status, the named gap recorded (0.849042ms)
+✖ MSGR-16.12 AC1: Privacy shows the synced switches read-only from sync.status, and says unavailable without a bridge, on a refusal or before the state applied (1.260542ms)
+✖ MSGR-16.12 AC1: no false success: every trusted and script-made click or key in the unavailable sections sends nothing and changes nothing (1.405875ms)
+✖ MSGR-16.12 AC1: Appearance is the design's Match system / Light / Dark radiogroup over the rail toggle's html[data-theme]; trusted choices only, nothing sent (3.160917ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 0
+ℹ fail 13
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 89.765584
+
+✖ failing tests:
+
+test at test/about-capability.test.mjs:1:1
+✖ test/about-capability.test.mjs (64.288792ms)
+  'test failed'
+
+test at test/about-ui.test.mjs:1:1
+✖ test/about-ui.test.mjs (62.087458ms)
+  'test failed'
+
+test at test/licenses.test.mjs:1:1
+✖ test/licenses.test.mjs (62.11575ms)
+  'test failed'
+
+test at test/settings-nav-ui.test.mjs:19:1
+✖ MSGR-16.12 AC1: the Settings list names every story section, in order, each controlling the section of its owning feature (3.860667ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings-nav.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings-nav.js' }
+
+test at test/settings-nav-ui.test.mjs:35:1
+✖ MSGR-16.12 AC1: in Settings each entry, activated from the keyboard, moves focus INTO its section (its heading) and marks itself current (1.824208ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings-nav.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings-nav.js' }
+
+test at test/settings-nav-ui.test.mjs:56:1
+✖ MSGR-16.12 AC1: an entry whose section is hidden right now says so in the polite note and moves no focus (Username without a username) (1.44975ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings-nav.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings-nav.js' }
+
+test at test/settings-nav-ui.test.mjs:72:1
+✖ MSGR-16.12 AC1: a script-made click navigates nowhere; arrows, Home and End move between the entries (0.999291ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings-nav.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings-nav.js' }
+
+test at test/settings-nav-ui.test.mjs:85:1
+✖ MSGR-16.12 AC1: the list and this ticket's sections show only in the settings view; the older sections keep their own visibility (1.204541ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings-nav.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings-nav.js' }
+
+test at test/settings-nav-ui.test.mjs:100:1
+✖ MSGR-16.12 AC1: settings.css really hides the list and the sections ([hidden] beats their display), and lays the list out as the design column (0.257541ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings.css'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings.css' }
+
+test at test/settings-nav-ui.test.mjs:115:1
+✖ MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are honest unavailable states: no enabled control, a stated status, the named gap recorded (0.849042ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings-nav.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings-nav.js' }
+
+test at test/settings-nav-ui.test.mjs:139:1
+✖ MSGR-16.12 AC1: Privacy shows the synced switches read-only from sync.status, and says unavailable without a bridge, on a refusal or before the state applied (1.260542ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings-nav.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings-nav.js' }
+
+test at test/settings-nav-ui.test.mjs:151:1
+✖ MSGR-16.12 AC1: no false success: every trusted and script-made click or key in the unavailable sections sends nothing and changes nothing (1.405875ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings-nav.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings-nav.js' }
+
+test at test/settings-nav-ui.test.mjs:167:1
+✖ MSGR-16.12 AC1: Appearance is the design's Match system / Light / Dark radiogroup over the rail toggle's html[data-theme]; trusted choices only, nothing sent (3.160917ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/settings-nav.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/settings-nav.js' }
