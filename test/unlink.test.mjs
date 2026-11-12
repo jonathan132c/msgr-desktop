@@ -561,6 +561,44 @@ test('MSGR-12.10 AC2: an expiry while the watcher holds a socket stops it and wi
     assert.equal(stopped.service.state(), 'stopped'); assert.deepEqual(stopped.wipes.items, [], 'an explicit stop is not an expiry');
   } finally { await stopped.cleanup(); }
 });
+for (const code of [4403, 4401]) {
+  // The production composition (renewingPorts around the unlink ports, the real store): the opened signal renews
+  // nothing, and the revocation's ended path renews nothing, so the record the wipe removes was never renewed.
+  test(`MSGR-11.116 R4: an opened socket then ${code} renews the idle clock through neither path before the shared wipe`, async () => {
+    const clock = { wall: T0, mono: 0 };
+    const h = await unlinkHarness({ idle: clock });
+    try {
+      assert.equal(await within(h.idle.check(), 'idle record initialized'), 'ok');
+      const initial = h.store().get(idleUseNamespace, idleUseRecordId);
+      h.service.start();
+      const socket = await h.sockets.next(0, 'watcher socket created');
+      clock.wall = T0 + 10 * dayMs;
+      socket.open();
+      // renewingPorts reacts to `opened` in a reaction registered before ours, so awaiting it is the signal that the
+      // opened path ran (inUse() proves it); any renewal it asked for would already be in renewCalls (synchronous).
+      await within(socket.opened, `${code}: opened signal delivered`);
+      assert.equal(h.renewal.inUse(), true, 'the actual opened signal was delivered');
+      assert.deepEqual(h.renewCalls, [], 'the opened path asked for no renewal');
+      clock.wall = T0 + 11 * dayMs;
+      socket.end('revoked', code, true, dayMs);
+      await h.wipes.next(0, `${code}: shared wipe entered`);
+      await within(h.service.settled(), `${code}: shared wipe completed`);
+      assert.equal(h.renewal.inUse(), false);
+      assert.deepEqual(h.renewCalls, [], 'neither the opened nor the ended path asked for a renewal');
+      assert.deepEqual(h.idleWrites.items, [initial], 'only the initialization was ever persisted');
+      assert.deepEqual(h.wipes.items, [null], 'one shared wipe, owing nothing remotely');
+      assert.equal(h.service.state(), 'wiped');
+      await assertWipedAndRelinked(h);
+      assert.equal(h.store().get(idleUseNamespace, idleUseRecordId), undefined, 'the record went with the store');
+      assert.equal(await within(h.idle.check(), 'idle check after relinking'), 'unlinked');
+      h.service.start();
+      assert.deepEqual(h.authUse.map((u) => u.port), ['watch'], 'no authenticated reconnect, probe or DELETE');
+      assert.deepEqual(h.delays.items, [], 'no reconnect scheduled');
+      assert.deepEqual(h.renewCalls, [], 'no renewal after the wipe');
+      assert.equal(h.idleWrites.items.length, 1, 'no periodic renewal after the wipe');
+    } finally { await h.cleanup(); }
+  });
+}
 test('MSGR-12.10 AC2: reconnect attempts never renew the idle clock; only an authenticated socket does', async () => {
   const clock = { wall: T0, mono: 0 };
   const h = await unlinkHarness({ idle: clock, probeAnswer: 'network' });
@@ -577,10 +615,21 @@ test('MSGR-12.10 AC2: reconnect attempts never renew the idle clock; only an aut
     assert.deepEqual(h.idleWrites.items, [initial], 'refused upgrades and unanswered probes wrote nothing');
     assert.deepEqual(h.store().get(idleUseNamespace, idleUseRecordId), initial, 'lastUseAt unchanged');
     clock.wall = T0 + 20 * dayMs;
-    (await h.sockets.next(3, 'watcher socket 3')).open();
-    assert.deepEqual(await h.idleWrites.next(1, 'authenticated contact recorded'),
-      { format: idleUseFormat, lastUseAt: T0 + 20 * dayMs, highWater: T0 + 20 * dayMs }, 'the authenticated upgrade renewed');
+    const authed = await h.sockets.next(3, 'watcher socket 3');
+    authed.open(); await within(authed.opened, 'authenticated upgrade signalled');
     assert.equal(h.renewal.inUse(), true);
+    // MSGR-11.116: the open socket is use for the periodic check; opening alone renews nothing.
+    assert.deepEqual(h.renewCalls, [], 'opening alone asks for no renewal');
+    clock.wall = T0 + 21 * dayMs;
+    assert.equal(await within(h.idle.check(), 'periodic check while open'), 'ok');
+    assert.deepEqual(h.idleWrites.items.at(-1), { format: idleUseFormat, lastUseAt: T0 + 21 * dayMs, highWater: T0 + 21 * dayMs },
+      'the open authenticated socket renewed through the periodic check');
+    clock.wall = T0 + 22 * dayMs;
+    authed.end('network', 1006, true, dayMs);
+    assert.deepEqual(await h.idleWrites.next(2, 'authenticated contact recorded at its end'),
+      { format: idleUseFormat, lastUseAt: T0 + 22 * dayMs, highWater: T0 + 22 * dayMs }, 'the socket ending without a revocation renewed');
+    assert.deepEqual(h.renewCalls, [T0 + 22 * dayMs]);
+    assert.equal(h.renewal.inUse(), false);
     assert.deepEqual(h.wipes.items, []);
   } finally { await h.cleanup(); }
 });

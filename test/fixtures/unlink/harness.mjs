@@ -151,20 +151,21 @@ export async function unlinkHarness({ deleteStatus = 204, probeAnswer = 'linked'
   };
   // MSGR-12.10-DESKTOP (opt-in, `idle: { wall, mono }` the controlled clocks): idle expiry composed exactly as main.ts
   // does: the record in the real store's session namespace, renewingPorts around the unlink ports, expire -> the
-  // service's expireIdle(). `idleWrites` signals each persisted record.
+  // service's expireIdle(). `idleWrites` signals each persisted record; `renewCalls` records (synchronously, at the
+  // controlled wall time) each renewal renewingPorts asks for, so a test can assert none was asked (MSGR-11.116).
   let service, idleExpiry = null, renewal = null;
-  const idleWrites = signals();
+  const idleWrites = signals(), renewCalls = [];
   if (idle) {
     idleExpiry = createIdleExpiry({ linked: () => link.context().state === 'ready-for-initial-sync',
       read: () => store.get(idleUseNamespace, idleUseRecordId),
       write: async (record) => { await store.put(idleUseNamespace, idleUseRecordId, record); idleWrites.push(record); },
       now: () => idle.wall, monotonic: () => idle.mono, expire: () => service.expireIdle(), inUse: () => renewal.inUse() });
-    renewal = renewingPorts(ports, () => idleExpiry.recordUse());
+    renewal = renewingPorts(ports, () => { renewCalls.push(idle.wall); return idleExpiry.recordUse(); });
     service = createUnlinkService(renewal.ports);
   } else service = createUnlinkService(ports);
   return { ...device, service, ports, sockets, delays, wipes, held, steps, deletes, probes, authUse, marks, pages, relinked,
     prekeys: { worker: () => worker, gate, shutdowns, closures, timers, requests },
-    idle: idleExpiry, renewal, idleWrites, store: () => store, link: () => link, cleanup: async () => {
+    idle: idleExpiry, renewal, idleWrites, renewCalls, store: () => store, link: () => link, cleanup: async () => {
       service.stop(); link.stop(); gate.release();
       await Promise.all(workers.map((w) => w.stop())); await service.settled();
       store?.close(); await s.cleanup();

@@ -150,32 +150,94 @@ function fakeBase(probeAnswer) {
       sockets.push({ socket: s, finish, open }); return s; } };
   return { base, sockets };
 }
-// The wrapper records use synchronously inside the very reactions it adds to the socket's own promises, so awaiting
-// those promises (ended, opened, the probe answer) is the signal: their earlier-registered reactions have run.
-test('AC2: reconnect attempts that never authenticated renew nothing; an opened socket and a linked probe do', async () => {
-  for (const answer of ['network', 'revoked']) {
+// MSGR-11.116-DESKTOP: the relay may accept the upgrade and then close it 4403/4401, so opening alone renews nothing;
+// a socket renews only at an end that is not a revocation (and through the periodic check while open). renewingPorts
+// reacts to `opened` in a reaction registered before the test's own and would ask for a renewal synchronously inside
+// it, so awaiting the socket's `opened` (inUse() true proves the reaction ran) is the signal that the opened path ran.
+for (const code of [4403, 4401]) {
+  test(`MSGR-11.116 R1: opened then ${code} renews through neither the opened nor the ended path`, async () => {
+    const { base, sockets } = fakeBase('linked'), uses = [];
+    const r = renewingPorts(base, async () => { uses.push('use'); });
+    const wrapped = r.ports.watch({ username: 'u', password: 'p' });
+    sockets[0].open();
+    await within(wrapped.opened, `${code}: opened signal delivered`);
+    assert.equal(r.inUse(), true, 'the opened path ran');
+    assert.deepEqual(uses, [], 'the authenticated upgrade alone renews nothing');
+    const end = { kind: 'revoked', code, opened: true, openMs: 5 };
+    sockets[0].finish(end);
+    assert.deepEqual(await within(wrapped.ended, `${code}: revocation handled`), end);
+    assert.deepEqual(uses, [], 'the revocation end renews nothing either');
+    assert.equal(r.inUse(), false);
+  });
+}
+test('MSGR-11.116 R2: production composition: opened then 4403 leaves lastUseAt unchanged; only highWater advances', async () => {
+  const f = fakeIdle(), { base, sockets } = fakeBase('linked');
+  let uses = 0;
+  const idle = createIdleExpiry({ ...f.ports, inUse: () => r.inUse() });
+  const r = renewingPorts(base, () => { uses++; return idle.recordUse(); });
+  const initial = structuredClone(f.stored());
+  const wrapped = r.ports.watch({ username: 'u', password: 'p' });
+  at(f, 10); sockets[0].open();
+  await within(wrapped.opened, 'opened signal delivered');
+  assert.equal(r.inUse(), true);
+  assert.equal(uses, 0, 'no renewingPorts callback on open');
+  at(f, 10, minute); sockets[0].finish({ kind: 'revoked', code: 4403, opened: true, openMs: minute });
+  await within(wrapped.ended, '4403 handled');
+  assert.equal(r.inUse(), false);
+  assert.equal(uses, 0, 'no ended-path renewal callback');
+  assert.deepEqual(f.writes, [], 'nothing persisted by the socket');
+  assert.equal(await within(idle.check(), 'high-water persisted after revocation'), 'ok');
+  assert.deepEqual(f.stored(), { ...initial, highWater: T0 + 10 * dayMs + minute }, 'lastUseAt unchanged: no renewal');
+  assert.equal(uses, 0);
+  assert.deepEqual(f.expiries, []);
+});
+test('MSGR-11.116 R2: the periodic check still renews while an authenticated socket stays open', async () => {
+  const f = fakeIdle(), { base, sockets } = fakeBase('linked');
+  const idle = createIdleExpiry({ ...f.ports, inUse: () => r.inUse() });
+  const r = renewingPorts(base, () => idle.recordUse());
+  const wrapped = r.ports.watch({ username: 'u', password: 'p' });
+  at(f, 10); sockets[0].open();
+  await within(wrapped.opened, 'opened signal delivered');
+  at(f, 11);
+  assert.equal(await within(idle.check(), 'periodic use persisted while open'), 'ok');
+  assert.deepEqual(f.stored(), { format: idleUseFormat, lastUseAt: T0 + 11 * dayMs, highWater: T0 + 11 * dayMs });
+});
+for (const answer of ['network', 'revoked']) {
+  test(`MSGR-11.116 R3: refused upgrades and ${answer} probes renew nothing`, async () => {
     const { base, sockets } = fakeBase(answer), uses = [];
     const r = renewingPorts(base, async () => { uses.push('use'); });
     for (let i = 0; i < 3; i++) {
       const wrapped = r.ports.watch({ username: 'u', password: 'p' });
       sockets[i].finish({ kind: 'network', code: 1006, opened: false, openMs: 0 });
-      await wrapped.ended; assert.equal(await r.ports.probe({ username: 'u', password: 'p' }), answer);
+      await within(wrapped.ended, `refused upgrade ${i} handled`);
+      assert.equal(await within(r.ports.probe({ username: 'u', password: 'p' }), `probe ${i} answered`), answer);
     }
     assert.deepEqual(uses, [], `refused upgrades + probe ${answer}: no renewal`);
     assert.equal(r.inUse(), false);
-  }
+  });
+}
+test('MSGR-11.116 R3: an ordinary socket renews once, at its non-revocation end', async () => {
   const { base, sockets } = fakeBase('linked'), uses = [];
-  const r = renewingPorts(base, async () => { uses.push('use'); });
+  let endedRenewed;
+  const endedUse = new Promise((resolve) => { endedRenewed = resolve; });
+  const r = renewingPorts(base, async () => { uses.push('use'); endedRenewed(); });
   const wrapped = r.ports.watch({ username: 'u', password: 'p' });
-  sockets[0].open(); await sockets[0].socket.opened;
-  assert.deepEqual(uses, ['use'], 'the authenticated upgrade renews'); assert.equal(r.inUse(), true);
-  sockets[0].finish({ kind: 'network', code: 1006, opened: true, openMs: 5 }); await wrapped.ended;
-  assert.deepEqual(uses, ['use', 'use'], 'its end renews again'); assert.equal(r.inUse(), false);
-  await r.ports.probe({ username: 'u', password: 'p' });
-  assert.equal(uses.length, 3, 'a probe the server answered as linked renews');
-  const revoked = r.ports.watch({ username: 'u', password: 'p' });
-  sockets[1].finish({ kind: 'revoked', code: 4403, opened: true, openMs: 5 }); await revoked.ended;
-  assert.equal(uses.length, 3, 'a revocation close renews nothing');
+  sockets[0].open(); await within(wrapped.opened, 'ordinary opened signal');
+  assert.deepEqual(uses, [], 'opening alone renews nothing'); assert.equal(r.inUse(), true);
+  sockets[0].finish({ kind: 'network', code: 1006, opened: true, openMs: 5 });
+  await within(endedUse, 'ordinary ended renewal callback');
+  await within(wrapped.ended, 'ordinary end handled');
+  assert.deepEqual(uses, ['use'], 'its end renews'); assert.equal(r.inUse(), false);
+});
+test('MSGR-11.116 R3: a linked probe renews without making a socket in use', async () => {
+  const { base } = fakeBase('linked'), uses = [];
+  let recorded;
+  const observed = new Promise((resolve) => { recorded = resolve; });
+  const r = renewingPorts(base, async () => { uses.push('use'); recorded(); });
+  assert.equal(await within(r.ports.probe({ username: 'u', password: 'p' }), 'linked probe answered'), 'linked');
+  await within(observed, 'linked probe renewal callback');
+  assert.deepEqual(uses, ['use']);
+  assert.equal(r.inUse(), false);
 });
 
 // The real encrypted store: the record is AES-GCM sealed and bound to its namespace.
