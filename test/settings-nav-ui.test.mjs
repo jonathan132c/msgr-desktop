@@ -12,6 +12,8 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 /** The story's sections, in its order, each with the section (and so the owning feature) its entry must reach. */
 const story = [['Appearance', 'appearance'], ['Privacy', 'privacy'], ['Username', 'username'], ['Disappearing messages', 'timers'], ['Chat folders', 'folders'],
   ['Notifications', 'notifications'], ['Calls', 'calls'], ['Secure backups', 'backups'], ['Linked devices', 'devices'], ['Help and About', 'about']];
+// MSGR-16.9-DESKTOP: Secure backups stays here: with no backup status (these bridges serve none) it is unavailable with no control;
+// its read-only phone-synced values are test/backups-ui.test.mjs's.
 const unavailable = ['privacy', 'notifications', 'calls', 'backups'];
 const synced = (state = 'applied', readReceipts = true, linkPreviews = false) => syncBoundary(() => ({
   status: () => ({ state, contacts: 0, groups: 0, conversations: 0, requests: 0, readReceipts, linkPreviews, revision: 0 }), conversations: () => [] }));
@@ -157,7 +159,8 @@ test('MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are hones
   assert.match(ui.by('notifications-status').textContent, /not available on this computer/);
   assert.match(ui.by('calls-status').textContent, /not available on this computer/);
   assert.match(ui.by('backups').textContent, /Recovery key Kept on your phone/);
-  assert.match(ui.by('backups-status').textContent, /never creates or holds a recovery key/);
+  // MSGR-16.9-DESKTOP: #backups-status is now the live status line (unavailable here: no bridge); the recovery-key line stays.
+  assert.match(ui.by('backups-key').textContent, /never creates or holds a recovery key/);
   for (const id of ['appearance', 'privacy', 'notifications', 'calls', 'backups', 'about']) {
     const at = html.indexOf(`<section id="${id}"`), comment = html.lastIndexOf('<!--', at);
     assert.match(html.slice(comment, at), /^<!-- MSGR-16\.12-DESKTOP [\s\S]*Named gap/, `#${id} records its design source and named gap`);
@@ -174,7 +177,8 @@ test('MSGR-16.12 AC1: Privacy shows the synced switches read-only from sync.stat
     await ui.idle(`privacy read (${name})`);
     assert.equal(ui.by('privacy').getAttribute('data-state'), state, name);
     assert.deepEqual([ui.by('privacy-receipts').textContent, ui.by('privacy-previews').textContent], [receipts, previews], name);
-    assert.deepEqual([...new Set(ui.calls.map((c) => c.channel))], bridge === 'none' ? [] : ['sync.status'], `${name}: only the read-only sync.status`);
+    // MSGR-16.9-DESKTOP: beside it, only Secure backups' read-only backups.status.
+    assert.deepEqual([...new Set(ui.calls.map((c) => c.channel))].sort(), bridge === 'none' ? [] : ['backups.status', 'sync.status'], `${name}: only the read-only sync.status (and backups.status)`);
   }
 });
 

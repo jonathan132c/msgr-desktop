@@ -495,10 +495,13 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   // MSGR-16.12-DESKTOP: Settings > Help and About.
   const about = await readFile(new URL('contracts/msgr-16-12-desktop.yaml', root), 'utf8');
   const aboutList = [...(about.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  // MSGR-16.9-DESKTOP: Settings > Secure backups (read-only).
+  const backups = await readFile(new URL('contracts/msgr-16-9-desktop.yaml', root), 'utf8');
+  const backupsList = [...(backups.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

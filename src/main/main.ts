@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { aboutBoundary } from './about-boundary.js';
+import { backupsBoundary } from './backups-boundary.js';
 import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
 import { createAttachments, liveMessage, type Attachments } from './attachments.js';
 import { attachmentsBoundary } from './attachments-boundary.js';
@@ -467,7 +468,9 @@ void app.whenReady().then(async () => {
     // MSGR-15.7-DESKTOP: Block / Unblock a direct chat or request by its opaque row ref (server first, then one own-device blockSync).
     ...chatBlockBoundary(() => chatBlock),
     // MSGR-16.12-DESKTOP: Help and About: this app's version, and a fixed named link (never a renderer URL) in the OS default browser.
-    ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }) }));
+    ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
+    // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).
+    ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

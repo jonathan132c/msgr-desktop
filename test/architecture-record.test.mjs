@@ -158,10 +158,12 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(blockOwned, ['chats.blockStatus', 'chats.block', 'chats.unblock'], 'MSGR-15.7-DESKTOP owns Block / Unblock');
   const aboutOwned = await owned('msgr-16-12-desktop.yaml');
   assert.deepEqual(aboutOwned, ['about.status', 'about.openLink'], 'MSGR-16.12-DESKTOP owns Settings > Help and About');
+  const backupsOwned = await owned('msgr-16-9-desktop.yaml');
+  assert.deepEqual(backupsOwned, ['backups.status'], 'MSGR-16.9-DESKTOP owns Settings > Secure backups (read-only)');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
     ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned,
-    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned], Object.keys(capabilities));
+    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

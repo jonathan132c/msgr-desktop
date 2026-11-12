@@ -180,10 +180,45 @@ export const usernameLinkStateEnums = Object.freeze({ 'usernameLinkSync.kind': u
 /** msgr-server LINK_ID_PATTERN, and the canonical unpadded base64url of exactly 32 bytes (43 characters, the last one's low bits 0). */
 export const syncedLinkIdPattern = /^[0-9a-f]{32}$/, syncedLinkKeyPattern = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
 export type UsernameLinkSync = Readonly<{ v: 1; kind: 'usernameLinkSync'; timestamp: number; username: string; linkId: string; key: string }>;
+/**
+ * MSGR-16.9-DESKTOP: msgr-linked-backup-status-v1, a seventh desktop-PROPOSED extension on the same own-device channel
+ * (contracts/msgr-16-9-desktop.yaml), kept apart exactly like the six above. Nothing published carries backup state (msgr-ios
+ * docs/linked-initial-state.md excludes it from the snapshot, the account-state inventory has no such kind, and MSGR-9.7-IOS,
+ * the producer of record, is not built), so until an iOS ticket transcribes it no phone sends it: phone convergence is a
+ * deferred observation. Its values are transcribed from msgr-ios MsgrCore SecureBackup.swift (BackupState raw values, BackupTier
+ * raw values) and PreferencesStore+Backups (backup_last_success_at, ms since the epoch, nil before the first upload). One
+ * READ-ONLY document; desktop never emits it:
+ *   backupStatusSync {v, kind, timestamp, state, plan, lastSuccessAt}: the phone's secure-backup state `off` |
+ *   `pendingFirstBackup` | `on`, its plan `free` | `paid` (null: none chosen, only while `off`) and the time of its last
+ *   successful upload (null: none; REQUIRED and nullable, never omitted). Consistency the producer guarantees, so anything else is
+ *   refused whole: `on` names a last success, `pendingFirstBackup` none, and a last success is never after the report itself.
+ *   Last-writer-wins on the one account-wide key `backupStatus` (account-sync-reducers.ts). No key, archive, schedule or
+ *   recovery-key field exists in it, by design.
+ */
+export const backupStatusKinds = Object.freeze(['backupStatusSync'] as const);
+export const backupStates = Object.freeze(['off', 'pendingFirstBackup', 'on'] as const);
+export const backupPlans = Object.freeze(['free', 'paid'] as const);
+export const backupStatusWire = Object.freeze({ v: 'v', 'backupStatusSync.kind': 'kind', 'backupStatusSync.timestamp': 'timestamp', 'backupStatusSync.state': 'state',
+  'backupStatusSync.plan': 'plan', 'backupStatusSync.lastSuccessAt': 'lastSuccessAt' } as const);
+export const backupStatusOptional = Object.freeze([] as const);
+/** Required AND nullable: a schema-obedient producer relays the null it has rather than inventing a value. */
+export const backupStatusNullable = Object.freeze(['backupStatusSync.plan', 'backupStatusSync.lastSuccessAt'] as const);
+export const backupStatusEnums = Object.freeze({ 'backupStatusSync.kind': backupStatusKinds, 'backupStatusSync.state': backupStates,
+  'backupStatusSync.plan': backupPlans } as const);
+export type BackupState = (typeof backupStates)[number];
+export type BackupPlan = (typeof backupPlans)[number];
+export type BackupStatusSync = Readonly<{ v: 1; kind: 'backupStatusSync'; timestamp: number; state: BackupState; plan: BackupPlan | null; lastSuccessAt: number | null }>;
+/** The producer's consistency rules over one status (also re-checked on every read of the converged value). */
+export function backupStatusConsistent(state: unknown, plan: unknown, lastSuccessAt: unknown, timestamp: number): boolean {
+  if (!(backupStates as readonly unknown[]).includes(state) || !(plan === null || (backupPlans as readonly unknown[]).includes(plan))) return false;
+  if (!(lastSuccessAt === null || (typeof lastSuccessAt === 'number' && Number.isSafeInteger(lastSuccessAt) && lastSuccessAt >= 0 && lastSuccessAt <= timestamp))) return false;
+  if (plan === null && state !== 'off') return false;
+  return state === 'on' ? lastSuccessAt !== null : state === 'pendingFirstBackup' ? lastSuccessAt === null : true;
+}
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
-export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync | UsernameLinkSync;
+export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync | UsernameLinkSync | BackupStatusSync;
 export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind']
-  | UsernameLinkSync['kind'];
+  | UsernameLinkSync['kind'] | BackupStatusSync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -242,9 +277,10 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
   usernameSync: (v) => head(v, 'usernameSync', ['username']) && typeof v.username === 'string' && syncedUsernamePattern.test(v.username),
   usernameLinkSync: (v) => head(v, 'usernameLinkSync', ['username', 'linkId', 'key']) && typeof v.username === 'string' && syncedUsernamePattern.test(v.username)
     && typeof v.linkId === 'string' && syncedLinkIdPattern.test(v.linkId) && typeof v.key === 'string' && syncedLinkKeyPattern.test(v.key),
+  backupStatusSync: (v) => head(v, 'backupStatusSync', ['state', 'plan', 'lastSuccessAt']) && backupStatusConsistent(v.state, v.plan, v.lastSuccessAt, v.timestamp as number),
 };
 const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds,
-  ...usernameStateKinds, ...usernameLinkStateKinds];
+  ...usernameStateKinds, ...usernameLinkStateKinds, ...backupStatusKinds];
 function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {

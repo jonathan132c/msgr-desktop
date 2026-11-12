@@ -78,6 +78,9 @@ body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid
 .settings-row + .settings-row { border-top: 1px solid var(--color-bg); }
 .settings-value { color: var(--color-muted); }
 .settings-section[data-state="ready"] .settings-value[data-on="true"] { color: var(--color-accent); }
+/* MSGR-16.9-DESKTOP: the Secure backups artboard draws an On status in the accent; only a READY On is (a stale or unavailable
+   status stays muted, so an old or unknown status never looks like a current success). */
+.settings-section[data-state="ready"] .backups-state[data-backup="on"] { color: var(--color-accent); }
 .settings-subhead { margin: var(--space-5) 0 var(--space-2); font-size: var(--settings-small-size); font-weight: 600; letter-spacing: var(--settings-small-tracking);
   text-transform: uppercase; color: var(--color-muted); }
 .settings-notes { margin: 0; white-space: pre-line; }
