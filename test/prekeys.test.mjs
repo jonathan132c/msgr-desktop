@@ -139,6 +139,79 @@ test('MSGR-11.122 unreadable used-key protection refuses maintenance without ove
   assert.notDeepEqual(protectedTree, before, 'the malformed-marker canary reached real storage');
 });
 
+/** n bundle fetches per one-time pool, each key then consumed here: the ids join protocol/prekeys-used as link-native.ts markUsed writes them. */
+async function consumeAndMark(d, n) {
+  const ids = { oneTime: [...d.server.pools.oneTime.keys()].slice(0, n), pq: [...d.server.pools.pqOneTime.keys()].slice(0, n) };
+  d.server.consume('oneTime', n); d.server.consume('pqOneTime', n);
+  const prior = d.store.get('protocol', usedPrekeysRecordId) ?? { oneTime: [], pq: [] };
+  await d.store.put('protocol', usedPrekeysRecordId, { format: usedPrekeysFormat, oneTime: [...prior.oneTime, ...ids.oneTime], pq: [...prior.pq, ...ids.pq] });
+  return ids;
+}
+test('MSGR-11.63 repeated refill keeps local EC and PQ pools bounded', async (t) => {
+  const d = await device(t);
+  assert.equal((await d.run(T0)).ok, true);
+  const used = { oneTime: new Set(), pq: new Set() }, sealed = [(await storeFile(d.dataDir, 'protocol')).length];
+  for (let cycle = 1; cycle <= 4; cycle++) {
+    const before = d.state(), ids = await consumeAndMark(d, 95);
+    for (const pool of ['oneTime', 'pq']) for (const id of ids[pool]) used[pool].add(id);
+    // Each refill appends poolTarget - serverCount = 95 fresh keys per pool (refillCount); consumed ones must leave.
+    assert.deepEqual(await d.run(T0 + cycle * HOUR), ok(false, 95, 95, true, DUE));
+    const s = d.state();
+    for (const pool of ['oneTime', 'pq']) {
+      assert.ok(s[pool].length <= poolTarget, `cycle ${cycle}: persisted ${pool} pool holds ${s[pool].length} > ${poolTarget} records`);
+      assert.equal(s[pool].some((k) => used[pool].has(k.id)), false, `cycle ${cycle}: no consumed ${pool} record kept`);
+      const kept = before[pool].filter((k) => !used[pool].has(k.id));
+      assert.equal(JSON.stringify(s[pool].slice(0, kept.length)) === JSON.stringify(kept), true, `cycle ${cycle}: unconsumed ${pool} records byte-identical`);
+    }
+    assert.deepEqual(s.unpublished, empty);
+    for (const field of ['signed', 'lastResort']) assert.equal(JSON.stringify(s[field]) === JSON.stringify(before[field]), true, `${field} unchanged`);
+    sealed.push((await storeFile(d.dataDir, 'protocol')).length);
+  }
+  // Only the used-id marker grows (a few bytes per consumed id); one kept Kyber record alone is several KiB.
+  assert.ok(sealed.at(-1) - sealed[0] < 32 * 1024, `the sealed protocol record grew ${sealed.join(' -> ')} bytes`);
+});
+test('MSGR-11.63 pending retry excludes consumed PQ key', async (t) => {
+  const d = await device(t);
+  d.fault.put = (n) => n === 2; // the server accepts the upload; its local confirmation cannot land
+  assert.deepEqual(await d.run(T0), { ok: false, reason: 'persist-failed', recoverable: true });
+  d.fault.put = null;
+  const upload = d.server.spy.uploads[0], id = upload.pqOneTimePreKeys[0].keyId, before = d.state();
+  const aci = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const phone = signalDevice({ aci, deviceId: 1, identity: d.gen.identity });
+  await phone.installFromUpload({ aci, deviceId: 2 }, upload, 4244, { oneTimePq: true });
+  d.server.consume('oneTime', 1); d.server.consume('pqOneTime', 1);
+  const sessions = ownDeviceSessions({ aci, deviceId: 2, registrationId: 4244, identityKeyPair: d.gen.identity, store: d.store });
+  assert.equal((await sessions.open(1, await phone.seal(2, 'pq consumption'))).ok, true, 'real incoming-first native consumption of a one-time Kyber key');
+  assert.equal(d.store.get('protocol', usedPrekeysRecordId).pq.includes(id), true, 'markKyberPreKeyUsed recorded the one-time Kyber id');
+  const c = calls(d.gen), counts = d.server.spy.countCalls;
+  assert.equal((await d.run(T0 + 1)).ok, true);
+  const retry = d.server.spy.uploads[1];
+  assert.equal(retry.pqOneTimePreKeys.some((k) => k.keyId === id), false, 'consumed Kyber public key never republished');
+  assert.equal(JSON.stringify(retry.pqOneTimePreKeys) === JSON.stringify(upload.pqOneTimePreKeys.slice(1)), true, 'other pending Kyber keys unchanged');
+  assert.deepEqual(calls(d.gen), c); assert.equal(d.server.spy.countCalls, counts, 'pending retry generates and counts nothing');
+  assert.equal(JSON.stringify(d.state().pq) === JSON.stringify(before.pq.filter((k) => k.id !== id)), true, 'only the consumed Kyber record left');
+  assert.equal(d.state().unpublished.pq.includes(id), false);
+  // The established session still decrypts with the record gone (libsignal never reloads a consumed one-time key).
+  assert.equal((await sessions.open(1, await phone.seal(2, 'after pruning'))).ok, true, 'retained-session decryption unchanged');
+});
+for (const [label, at, rotated] of [['by the one-time refill', T0 + 1, false], ['by a rotation or the refill', DUE, true]]) {
+  test(`MSGR-11.63 a consumed pq id is never reallocated ${label}`, async (t) => {
+    const d = await device(t);
+    await d.run(T0);
+    const before = d.state(), id = before.pq[0].id;
+    await d.store.put('protocol', usedPrekeysRecordId, { format: usedPrekeysFormat, oneTime: [], pq: [id] });
+    // Point the next Kyber allocation (the rotated last-resort key, else the one-time refill) straight at the consumed id.
+    await d.store.put('protocol', prekeyStateId, { ...before, nextId: { ...before.nextId, pq: id } });
+    d.server.consume('pqOneTime', 91);
+    const result = await d.run(at);
+    assert.equal(result.ok && result.rotated === rotated && result.refilled.pq === 91, true);
+    const s = d.state();
+    assert.equal(s.pq.some((k) => k.id === id), false, 'the consumed record is pruned and never minted again');
+    assert.notEqual(s.lastResort.current.id, id, 'a consumed id never becomes a last-resort id');
+    assert.equal(d.server.spy.uploads[1].pqOneTimePreKeys.some((k) => k.keyId === id), false, 'a consumed id is never published again');
+  });
+}
+
 test('MSGR-11.118: already-aborted maintenance leaves a pending upload untouched without reading, generating or publishing', async (t) => {
   const { dataDir, run, gen, server, state } = await device(t, { mode: 'fail-always' });
   assert.equal((await run(T0)).reason, 'publish-failed');
