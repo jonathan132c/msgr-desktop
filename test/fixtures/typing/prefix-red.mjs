@@ -6,6 +6,8 @@
 // removes ./.prefix-red. Nothing here is part of `npm run check`; the log is retained once.
 // MSGR-14.17-DESKTOP: an optional second argument names the test tag (default MSGR-14.18, its log name unchanged);
 // `... <base-commit> MSGR-14.17` runs the MSGR-14.17 tests (holdNextSendNow) and writes retained/prefix-red-typing-msgr-14-17.log.
+// MSGR-11.134-DESKTOP: `... <base-commit> MSGR-11.134` runs the typing round-trip deadline tests (the harness's sendDeadlines)
+// and writes retained/prefix-red-typing-msgr-11-134.log.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -14,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const base = process.argv[2];
 const pattern = process.argv[3] ?? 'MSGR-14.18';
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-14.18', 'MSGR-14.17'].includes(pattern)) {
-  process.stderr.write('usage: node test/fixtures/typing/prefix-red.mjs <base-commit> [MSGR-14.18 | MSGR-14.17]\n'); process.exit(2);
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-14.18', 'MSGR-14.17', 'MSGR-11.134'].includes(pattern)) {
+  process.stderr.write('usage: node test/fixtures/typing/prefix-red.mjs <base-commit> [MSGR-14.18 | MSGR-14.17 | MSGR-11.134]\n'); process.exit(2);
 }
 export const suites = ['test/typing.test.mjs'];
 /** The test-only files overlaid on the base: the suite and the message harness holding the lane / the next relay round trip. */

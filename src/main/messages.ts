@@ -114,7 +114,7 @@ export const bundleConcurrency = 8;
 /** A retained text that last failed offline is not re-tried by a 200-triggered drain for this long (doubling to the cap); a reconnect retries it once. */
 export const offlineRetryMs = 30_000, maxOfflineRetryMs = 600_000;
 /** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
-export const draftSyncIdleMs = 3000;
+export const draftSyncIdleMs = 3000, typingSendDeadlineMs = 10_000; // MSGR-11.134-DESKTOP: one typing round trip's own deadline (sendStaged)
 export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
   /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
   peers(ready: Ready): PeerSessions | null;
@@ -297,13 +297,15 @@ export function createMessages(ports: MessagePorts): Messages {
     }
   }
   const typingId = (item: Retained) => `${messageIdPrefix}typing-${item.timestamp}`;
-  /** The staged typing batch's one send, OFF the lane (tracked for stop()). True when it reached the relay: a 200, or a 409/410 whose corrected re-send follows (answered). */
+  /** The staged typing batch's one send, OFF the lane (tracked for stop()). True when it reached the relay: a 200, or a 409/410 whose corrected re-send follows (answered). MSGR-11.134-DESKTOP: false once typingSendDeadlineMs pass unanswered (injected timer, cancelled when the round trip settles first), as a failed send: never retained or re-sent; the round trip stays tracked. */
   function sendStaged(item: Retained, messages: OutgoingMessage[]): Promise<boolean> {
     if (stopped) return Promise.resolve(false);
-    return track(ports.sendNow({ id: typingId(item), destinationAci: item.peerAci, timestamp: item.timestamp, messages })
+    const trip = track(ports.sendNow({ id: typingId(item), destinationAci: item.peerAci, timestamp: item.timestamp, messages })
       .then((answer) => answer !== null && (answer.kind === 'sent' || answer.kind === 'mismatched-devices' || answer.kind === 'stale-devices'), () => false));
+    let cancel = (): void => undefined;
+    return Promise.race([trip, new Promise<boolean>((resolve) => { cancel = ports.timer(() => resolve(false), typingSendDeadlineMs); })]).finally(() => cancel());
   }
-  /** MSGR-14.17-DESKTOP: one peer's typing round trips (first sends, 409/410 re-sends) leave one after another (a stopped never overtakes its started), off the lane; a failed one never blocks the next. */
+  /** MSGR-14.17-DESKTOP: one peer's typing round trips (first sends, 409/410 re-sends) START one after another, off the lane; a failed one never blocks the next, nor (MSGR-11.134-DESKTOP) one stalled past its deadline, so a later stopped may then reach the relay before its stalled started: the receiver ignores a started not newer than the sender's last stop (MSGR-14.17-DESKTOP). */
   const typingTail = new Map<string, Promise<boolean>>();
   function sendOrdered(item: Retained, messages: OutgoingMessage[]): Promise<boolean> {
     const aci = item.peerAci, next = track((typingTail.get(aci) ?? Promise.resolve(false)).catch(() => false).then(() => sendStaged(item, messages)));

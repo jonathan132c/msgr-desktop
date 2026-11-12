@@ -15,6 +15,7 @@ import { canonical, events } from './fixtures/account-sync/phone.mjs';
 import { alice, bob, cara, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
 import { messageFrame, peerDevice, strangerAci, textDoc } from './fixtures/messages/peers.mjs';
 import { readMessagesProgress } from '../dist/main/messages.js';
+import * as messagesDist from '../dist/main/messages.js';
 import { reportService } from './fixtures/report/state.mjs';
 import { PreKeySignalMessage } from '@signalapp/libsignal-client';
 
@@ -577,4 +578,95 @@ test('MSGR-14.17 AC3 a peer shown typing, then their attachment message received
     assert.deepEqual(await status(f, ALICE), idle, 'pre-fix red anchor: the indicator outlived the sent file');
     assert.deepEqual([f.typingTimers().length, f.typing.stats().expired], [0, 0], 'its expiry timer cancelled, never fired (no advance)');
   } finally { await f.cleanup(); }
+});
+
+// MSGR-11.134-DESKTOP (tests named MSGR-11.134; the MSGR-14.17-DESKTOP review nit): one peer's typing chain had no deadline of
+// its own, so a stalled sendNow PUT held every later typing document for that peer (its stopped included) for as long as the
+// relay kept it. Each round trip now races its own typingSendDeadlineMs on the injected timer port (the harness's
+// sendDeadlines, fired only by advance()). Red on the pre-fix base (fixtures/typing/prefix-red.mjs <base> MSGR-11.134,
+// retained/prefix-red-typing-msgr-11-134.log), where the export is absent and the planned value stands in.
+const deadlineMs = messagesDist.typingSendDeadlineMs ?? 10_000;
+/** Alice's device set learned first (a text's 409 + corrected re-send), so each typing document is ONE batch to [1, 2]. */
+async function learnAlice(f) {
+  await f.call('messages.send', { ref: await f.ref(ALICE), text: 'before typing', quoteRef: '' }); await f.settled('text delivered');
+  await aliceReads(f);
+  return f.puts(alice).length;
+}
+
+test('MSGR-11.134 AC1 a started PUT stalled at the relay holds the same peer\'s stopped only until its deadline: then the stopped reaches each of Alice\'s devices', async () => {
+  const f = await messagesFixture({ typing: true });
+  let relay = null;
+  try {
+    const before = await learnAlice(f);
+    relay = f.holdNextSendNow();
+    const typed = set(f, ALICE, true);
+    await within(relay.entered, 'the started PUT reached the relay edge (held, never answered)');
+    const armedWhileHeld = f.sendDeadlines().length;
+    f.advance(400);
+    const queued = f.laneQueued(), deleted = set(f, ALICE, false);
+    await within(queued, 'the stopped seal is queued on the lane');
+    // A later lane job runs only once the stopped was sealed and staged behind the started; one macrotask turn drains it.
+    const barrier = f.holdLane();
+    await within(barrier.entered, 'the lane passed the stopped seal'); await within(barrier.release(), 'the barrier job finished');
+    await new Promise((resolve) => { setImmediate(resolve); });
+    assert.deepEqual(f.puts(alice).slice(before), [], 'nothing reached the relay while the started is held');
+    // The measured boundary: 1 ms before the started's deadline nothing fires and the stopped still waits behind it.
+    f.advance(deadlineMs - 400 - 1);
+    const armedAtBoundary = f.sendDeadlines().length;
+    assert.deepEqual(f.puts(alice).slice(before), [], 'negative control: the stopped still waits at deadline - 1 ms');
+    f.advance(1);
+    assert.deepEqual(await within(deleted, 'pre-fix red anchor: the stopped left once the stalled started passed its deadline'), { schemaVersion: 1, signalled: true });
+    assert.deepEqual([armedWhileHeld, armedAtBoundary], [1, 1], 'the held round trip armed ONE deadline, still unfired at deadline - 1 ms');
+    assert.deepEqual(await within(typed, 'the stalled started answered at its deadline'), { schemaVersion: 1, signalled: false }, 'expiry answers as a failed send');
+    assert.deepEqual(f.sendDeadlines(), [], 'the stopped\'s own deadline was cancelled when its round trip settled');
+    assert.deepEqual(f.puts(alice).slice(before).map((p) => p.status), [200], 'only the stopped reached the relay; the started is still held');
+    const stoppedAt = [];
+    for (const n of [1, 2]) {
+      const docs = (await f.reads(f.device(alice, n))).map((d) => JSON.parse(d.text));
+      assert.deepEqual(docs.map((d) => `${d.kind}:${d.action}`), ['typing:stopped'], `device ${n} decrypts the stopped document`);
+      stoppedAt.push(docs[0].timestamp);
+    }
+    // Released late, the started still leaves (it was never cancelled), dated before the stop: a receiver ignores a started
+    // not newer than that sender's last stop (MSGR-14.17-DESKTOP), so the late arrival never revives the indicator.
+    relay.release();
+    await f.settled('the late started answered');
+    for (const n of [1, 2]) {
+      const docs = (await f.reads(f.device(alice, n))).map((d) => JSON.parse(d.text));
+      assert.deepEqual(docs.map((d) => `${d.kind}:${d.action}`), ['typing:started'], `device ${n} gets the late started`);
+      assert.ok(docs[0].timestamp < stoppedAt[n - 1], `device ${n}: the late started is dated before the stop`);
+    }
+    assert.deepEqual(f.sendDeadlines(), [], 'no deadline is left armed');
+  } finally { relay?.release(); await f.cleanup(); }
+});
+
+test('MSGR-11.134 AC2 a round trip that settles before its deadline cancels it: each send (the 409 batch and its re-send) armed one, none is left armed', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: true });
+    await f.settled('started sent');
+    assert.deepEqual(f.puts(alice).map((p) => p.status), [409, 200], 'the unchanged first send: 409, then the corrected re-send');
+    assert.equal(f.sendDeadlines.armed(), 2, 'pre-fix red anchor: no round trip armed a deadline');
+    assert.deepEqual(f.sendDeadlines(), [], 'each deadline was cancelled when its round trip settled');
+    assert.deepEqual(await aliceReads(f), [canonical(typingDoc('started', f.h.clock.now)), canonical(typingDoc('started', f.h.clock.now))], 'unchanged delivery');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.134 AC2 explicit stop (distinct from the deadline): stop() with a stalled round trip sends nothing further; its later deadline only answers false', async () => {
+  const f = await messagesFixture({ typing: true });
+  let relay = null;
+  try {
+    const before = await learnAlice(f);
+    relay = f.holdNextSendNow();
+    const typed = set(f, ALICE, true);
+    await within(relay.entered, 'the started PUT reached the relay edge (held)');
+    f.messages.stop();
+    assert.equal(await f.messages.typing(await f.ref(ALICE), 'stopped'), false, 'a stopped message path seals and sends nothing');
+    f.advance(deadlineMs);
+    assert.deepEqual(await within(typed, 'pre-fix red anchor: the stalled started answered at its deadline after stop()'), { schemaVersion: 1, signalled: false });
+    assert.deepEqual(f.sendDeadlines(), [], 'the deadline fired once; nothing is left armed');
+    relay.release();
+    await within(f.messages.settled(), 'the stopped message path quiesced once the held PUT was answered');
+    assert.deepEqual(f.puts(alice).slice(before).map((p) => p.status), [200], 'only the started that had already left reached the relay');
+    for (const n of [1, 2]) assert.deepEqual((await f.reads(f.device(alice, n))).map((d) => JSON.parse(d.text).action), ['started'], `device ${n}: no stopped after stop()`);
+  } finally { relay?.release(); await f.cleanup(); }
 });

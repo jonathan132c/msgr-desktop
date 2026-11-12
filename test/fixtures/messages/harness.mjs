@@ -15,9 +15,12 @@ import { createLinkPreviews, linkPreviewsOn } from '../../../dist/main/link-prev
 import { linkPreviewBoundary } from '../../../dist/main/link-preview-boundary.js';
 import { createMessageDeletes } from '../../../dist/main/message-delete.js';
 import { messageDeleteBoundary } from '../../../dist/main/message-delete-boundary.js';
-import { createMessages } from '../../../dist/main/messages.js';
+import * as messagesModule from '../../../dist/main/messages.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
 import { createQuoteAuthors } from '../../../dist/main/quotes.js';
+// MSGR-11.134-DESKTOP: read through the namespace, so this harness still loads on a pre-fix base (no such export: nothing is
+// routed to the deadlines there) for the retained red run (fixtures/typing/prefix-red.mjs <base> MSGR-11.134).
+const { createMessages, typingSendDeadlineMs } = messagesModule;
 import { reactionsBoundary } from '../../../dist/main/reactions-boundary.js';
 import { createPins } from '../../../dist/main/pins.js';
 import { pinsBoundary } from '../../../dist/main/pins-boundary.js';
@@ -115,8 +118,10 @@ function compose(h, state) {
       groupOpen: (aci, d, ...rest) => { decrypts.push({ aci, d, group: true }); return p.groupOpen(aci, d, ...rest); } });
   };
   // The draftSync idle timer (messages.ts `timer` port): armed here, fired only by the scenario (fireDraftTimers).
-  const draftTimers = [];
-  const timer = (fn, ms) => { const t = { ms, fn, cancelled: false }; draftTimers.push(t); return () => { t.cancelled = true; }; };
+  // MSGR-11.134-DESKTOP: the same port arms each typing round trip's deadline (typingSendDeadlineMs); those are kept apart
+  // (sendDeadlines) on the harness clock and fired only by advance() once due, never by fireDraftTimers.
+  const draftTimers = [], sendDeadlines = [];
+  const timer = (fn, ms) => { const t = { ms, at: h.clock.now + ms, fn, cancelled: false }; (ms === typingSendDeadlineMs ? sendDeadlines : draftTimers).push(t); return () => { t.cancelled = true; }; };
   // MSGR-14.3-DESKTOP: the typing service composed as main.ts composes it (synced switch, delivery online, the message path's
   // typing()); its timer port is the scenario's own (typingTimers: armed here, fired only by advance()).
   const typingTimers = [];
@@ -225,8 +230,17 @@ function compose(h, state) {
     },
     /** MSGR-14.18-DESKTOP: resolves when the message path queues its next job on the lane. */
     laneQueued: () => new Promise((resolve) => { laneWaiters.push(resolve); }),
-    /** Moves the controlled clock by `ms` and fires every typing timer now due through its OWN callback (the production expiry path). */
-    advance(ms) { h.clock.now += ms; previewClock.now += ms; const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length; },
+    /**
+     * Moves the controlled clock by `ms` and fires every typing timer now due through its OWN callback (the production expiry
+     * path); the count of typing.ts timers fired. MSGR-11.134-DESKTOP: due typing round-trip deadlines fire too (not counted).
+     */
+    advance(ms) {
+      h.clock.now += ms; previewClock.now += ms;
+      for (const t of sendDeadlines.filter((d) => !d.cancelled && d.at <= h.clock.now)) { t.cancelled = true; t.fn(); }
+      const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length;
+    },
+    /** MSGR-11.134-DESKTOP: armed, not yet fired or cancelled typing round-trip deadlines; `armed()` counts every one ever armed. */
+    sendDeadlines: Object.assign(() => sendDeadlines.filter((t) => !t.cancelled), { armed: () => sendDeadlines.length }),
     device: (aci, n = 1) => accounts.get(aci)[n - 1],
     /** The production peer session layer over this computer's store (link-native peerSessions), as messages.ts gets it. */
     peerLayer: () => messagePeers({ ctx: h.context(), store: h.store() }),
