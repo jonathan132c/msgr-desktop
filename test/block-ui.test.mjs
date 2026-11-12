@@ -7,13 +7,16 @@
 // scripts write (#block data-state / data-loads, #block-confirm data-state / data-acted, #requests data-state), bounded and named.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
 import { blockFixture, dora, refs } from './fixtures/block/state.mjs';
 
-async function blockUi() {
+/** `answer` (MSGR-11.135-DESKTOP) may take over a bridge call: return a promise for it, or undefined to let the dispatcher answer. */
+async function blockUi(answer = () => undefined) {
   const f = await blockFixture();
+  const real = (channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload)));
   let view;
-  try { view = await loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), { folders: true, requests: true, block: true }); }
+  try { view = await loadChatsUi((channel, payload) => answer(channel, payload, real) ?? real(channel, payload), { folders: true, requests: true, block: true }); }
   catch (error) { await f.cleanup(); throw error; }
   const by = view.by, box = by('block-confirm');
   await view.until(() => view.rows.dataset.state === 'linked' && by('folder-tabs').dataset.state === 'linked', 'rows and tabs rendered');
@@ -131,5 +134,114 @@ test('a request\'s Block blocks it without acknowledging it: the confirm names t
     assert.deepEqual(u.calls('chats.accept'), [], 'never accepted');
     await f.settled('blocked from the request');
     assert.equal(f.h.requests.some((r) => r.path === `/v1/messages/${dora}`), false, 'nothing addressed to the requester');
+  } finally { await u.cleanup(); }
+});
+
+// MSGR-11.135-DESKTOP: the three review nits from MSGR-15.7-DESKTOP, each pinned red on the pre-fix tree
+// (`node test/fixtures/block/prefix-red.mjs <base> MSGR-11.135` -> retained/prefix-red-msgr-11-135.log).
+const shippedCss = async (name) => {
+  const css = (await readFile(new URL(`../src/renderer/${name}`, import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, sel, body]) => ({ sels: sel.split(',').map((s) => s.trim()), body }));
+};
+
+test('MSGR-11.135 nit 3: the request row\'s Block shares the accent focus ring and the no-shrink rule of Accept / Report (shipped workspace.css)', async () => {
+  // node:test has no layout engine, so the SHIPPED rules are read (the username-ui.test.mjs pattern): whatever rule gives Accept /
+  // Report its accent :focus-visible ring and flex-shrink: 0 must list the Block button requests.js renders in the same row.
+  const rules = await shippedCss('workspace.css');
+  const ring = rules.filter((r) => r.sels.includes('.request-accept:focus-visible') && /outline\s*:[^;]*var\(--color-accent\)/.test(r.body));
+  assert.ok(ring.length > 0, 'Accept keeps its accent focus ring');
+  for (const r of ring) assert.ok(r.sels.includes('.request-block:focus-visible'), `the accent ring rule lists .request-block: ${r.sels.join(', ')}`);
+  const shrink = rules.filter((r) => r.sels.includes('.request-accept') && /flex-shrink\s*:\s*0/.test(r.body));
+  assert.ok(shrink.length > 0, 'Accept keeps flex-shrink: 0');
+  for (const r of shrink) assert.ok(r.sels.includes('.request-block'), `the no-shrink rule lists .request-block: ${r.sels.join(', ')}`);
+});
+
+test('MSGR-11.135 nit 2: focus is on the opener (never left on the hidden Block button) while chats.block is in flight, from #details and from a request row', async () => {
+  let release = null;
+  const u = await blockUi((channel, payload, real) => (channel === 'chats.block' ? new Promise((resolve) => { release = () => resolve(real(channel, payload)); }) : undefined));
+  try {
+    const { by } = u, section = by('block'), opener = by('block-open'), ok = by('block-ok');
+    // Identity checks by assert.ok: the modeled nodes link the whole document, too large for an assertion diff.
+    const where = () => { const n = u.view.focused(); return n ? `${n.tagName}#${n.id ?? ''}.${n.className}` : 'nothing'; };
+    const on = (node, message) => assert.ok(u.view.focused() === node, `${message} (focus: ${where()})`);
+    u.view.row('Alice Liddell').click();
+    await u.view.until(() => section.dataset.state === 'unblocked', 'the section shows the chat unblocked');
+    u.press(opener); ok.focus(); u.press(ok); // as Enter on the focused Block (the model moves no focus on a click)
+    await u.view.until(() => release !== null, 'the details Block is in flight');
+    assert.equal(u.box.hidden, true, 'the confirm closed');
+    assert.ok(!u.box.contains(u.view.focused()), `focus is not left inside the hidden confirm (the platform drops that to <body>) (focus: ${where()})`);
+    on(opener, 'focus back on the section\'s Block while the round trip runs');
+    const first = release; release = null; first();
+    await u.view.until(() => u.acted() === 1, 'the details Block answered');
+    on(opener, 'still on the opener after the answer');
+    by('chat-requests').click();
+    await u.view.requestStep(1);
+    const button = by('request-rows').children.find((r) => r.dataset.ref === refs.dora).children.find((c) => String(c.className).includes('request-block'));
+    u.press(button); ok.focus(); u.press(ok);
+    await u.view.until(() => release !== null, 'the request Block is in flight');
+    assert.ok(!u.box.contains(u.view.focused()), `focus is not left inside the hidden confirm (focus: ${where()})`);
+    on(button, 'focus back on that request\'s Block while the round trip runs');
+    const second = release; release = null; second();
+    await u.view.until(() => u.acted() === 2 && u.view.signals.requests.some((s) => s.state === 'blocked'), 'the request Block answered and the list reloaded');
+    await u.view.idle();
+    const accepts = by('request-rows').children.map((r) => r.children.find((c) => c.tagName === 'BUTTON')).filter(Boolean);
+    on(accepts[0], 'after the reload requests.js keeps the keyboard in the list (the first remaining Accept)');
+    assert.deepEqual(u.calls('chats.block'), [{ ref: refs.alice }, { ref: refs.dora }], 'one call each, nothing else sent');
+  } finally { release?.(); await u.cleanup(); }
+});
+
+test('MSGR-11.135 nit 1: a failed Block shows the visible #block-note (said once, only in #block-live); done / unchanged leave it hidden', async () => {
+  const told = { offline: 'Could not complete that. Try again.', limit: "You've blocked as many people as you can. Unblock someone first." };
+  const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+  const markup = /<p id="block-note"([^>]*)>/.exec(html)?.[1];
+  assert.ok(markup !== undefined, 'index.html carries the visible failure line #block-note');
+  assert.doesNotMatch(markup, /\s(role|aria-live)=/, '#block-note is not a second live region: #block-live stays the ONE announcement');
+  assert.doesNotMatch(markup, /block-live/, 'not visually clipped');
+  const classes = /\sclass="([^"]+)"/.exec(markup)?.[1]?.split(/\s+/) ?? [];
+  const rules = await shippedCss('workspace.css');
+  for (const cls of classes) if (rules.some((r) => r.sels.includes(`.${cls}`) && /(?:^|;)\s*display\s*:\s*(?!none)/.test(r.body))) {
+    assert.ok(rules.some((r) => r.sels.includes(`.${cls}[hidden]`) && /display\s*:\s*none/.test(r.body)), `.${cls}[hidden] { display: none } (block.js hides #block-note)`);
+  }
+  const u = await blockUi();
+  try {
+    const { by, f } = u, section = by('block'), opener = by('block-open'), note = by('block-note');
+    const shown = () => [note.hidden, note.textContent];
+    u.view.row('Alice Liddell').click();
+    await u.view.until(() => section.dataset.state === 'unblocked', 'shown');
+    assert.deepEqual(shown(), [true, ''], 'hidden until an answer fails');
+    for (const [mode, state, n] of [['down', 'offline', 1], ['limit', 'limit', 2]]) {
+      f.server.mode = mode;
+      u.press(opener); u.press(by('block-ok'));
+      await u.view.until(() => u.acted() === n, `the ${state} answer`);
+      assert.equal(u.box.dataset.answer, state);
+      assert.deepEqual(shown(), [false, told[state]], `the ${state} failure is visible, not only in the clipped region`);
+      assert.deepEqual([u.said().length, u.said().at(-1)], [n, told[state]], 'said once per answer, in #block-live');
+      assert.equal(u.view.announced.some((a) => a.region === 'block-note'), false, '#block-note never announces');
+      u.press(opener);
+      assert.deepEqual(shown(), [true, ''], 'opening the confirm again clears the old failure');
+      u.press(by('block-cancel'));
+    }
+    f.server.mode = 'down';
+    u.press(opener); u.press(by('block-ok'));
+    await u.view.until(() => u.acted() === 3, 'a third, failed answer');
+    assert.equal(note.hidden, false);
+    u.view.row('Book club').click();
+    await u.view.until(() => section.dataset.state === 'none', 'a group chat: no Block section');
+    assert.deepEqual(shown(), [true, ''], 'a chat switch clears the failure');
+    f.server.mode = 'ok';
+    u.view.row('Alice Liddell').click();
+    await u.view.until(() => section.dataset.state === 'unblocked', 'back on Alice');
+    u.press(opener); u.press(by('block-ok'));
+    await u.view.until(() => u.acted() === 4 && section.dataset.state === 'blocked', 'a done answer');
+    assert.equal(u.box.dataset.answer, 'done');
+    assert.deepEqual(shown(), [true, ''], 'done is not a failure');
+    await f.settled('blocked');
+    u.view.row('Alice Liddell').dispatch('contextmenu', { isTrusted: true });
+    await u.view.idle();
+    by('row-menu-block').dataset.blocked = 'false'; // a stale menu label: Alice is already blocked, so this Block changes nothing
+    u.press(by('row-menu-block')); u.press(by('block-ok'));
+    await u.view.until(() => u.acted() === 5, 'an unchanged answer');
+    assert.equal(u.box.dataset.answer, 'unchanged');
+    assert.deepEqual(shown(), [true, ''], 'unchanged is not a failure');
   } finally { await u.cleanup(); }
 });

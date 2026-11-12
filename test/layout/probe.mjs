@@ -377,6 +377,9 @@ async function probeReactionActions({ win, run, until }) {
     await until(`window.__reactionProbe.moves > ${before} && window.__reactionProbe.last.x === ${x} && window.__reactionProbe.last.y === ${y}`, name);
   };
   const contains = (b, outer) => b.x >= outer.x - 1 && b.right <= outer.right + 1 && b.y >= outer.y - 1 && b.bottom <= outer.bottom + 1;
+  // MSGR-11.135-DESKTOP: a probe launched from a background process (a lane, not a foreground terminal) is not the active
+  // app, and macOS gives an inactive app's window no document focus; activate the probe app first (no-op when it already is).
+  if (process.platform === 'darwin') app.focus({ steal: true });
   win.focus();
   try {
     await until('document.hasFocus()', 'reaction pointer probe window focused');

@@ -14,6 +14,9 @@
 // happens), and only on a trusted click. Cancel or Escape closes it, sends NOTHING and returns focus to the opener; only a
 // TRUSTED click on #block-ok sends ONE chats.block / chats.unblock for the ref it was opened on. Nothing here unblocks on its
 // own: no receive, Accept or send path reaches chats.unblock. Each answer is said once in #block-live (a polite status region).
+// MSGR-11.135-DESKTOP: focus goes back to the opener BEFORE the round trip (never left in the hidden dialog, which the platform
+// drops to <body>), and a failed answer (offline | limit | unavailable | failed) is also SHOWN in #block-note (not a live
+// region, so it is never said twice), cleared by the next confirm, a done / unchanged answer or a chat switch.
 // Signals: #block data-state (blocked | unblocked | none) / data-loads; #block-confirm data-state (open | closed),
 // data-answer (cancelled | done | unchanged | offline | limit | unavailable | failed) and data-acted (answered sends).
 // Named gap: the design of record has no block artboard: the section reuses the details card rows (workspace.css .details-row),
@@ -31,6 +34,8 @@
     unchanged: 'Nothing changed.', offline: 'Could not complete that. Try again.', limit: "You've blocked as many people as you can. Unblock someone first.",
     unavailable: 'That chat is no longer available.', failed: 'Could not complete that. Try again.' });
   const say = (text) => { live.textContent = ''; live.textContent = text; };
+  const note = by('block-note');
+  const show = (text) => { if (!note) return; note.textContent = text; note.hidden = text === ''; };
   const asking = { ref: null, blocked: false, opener: null };
   let acted = 0;
 
@@ -40,6 +45,7 @@
     asking.ref = ref; asking.blocked = blocked; asking.opener = from;
     verbNode.textContent = blocked ? 'Unblock' : 'Block'; nameNode.textContent = title || 'Unknown'; ok.textContent = blocked ? 'Unblock' : 'Block';
     copyBlock.hidden = blocked; copyUnblock.hidden = !blocked;
+    show('');
     box.hidden = false; box.dataset.state = 'open';
     cancel.focus();
   }
@@ -58,10 +64,11 @@
   ok.addEventListener('click', async (event) => {
     if (event.isTrusted !== true || asking.ref === null) return; // a script-made click blocks / unblocks nothing
     const { ref, blocked, opener: from } = asking;
-    close(false);
+    close(true); // focus on the opener while the round trip runs, not in the dialog it hides
     const r = await bridge.invoke(blocked ? 'chats.unblock' : 'chats.block', { ref }).catch(() => null);
     const state = r === null ? 'failed' : r.done === true ? (r.state === 'unchanged' ? 'unchanged' : 'done') : (Object.hasOwn(told, r.state) ? r.state : 'failed');
     say(state === 'done' ? (blocked ? told.unblocked : told.blocked) : told[state]);
+    show(state === 'done' || state === 'unchanged' ? '' : told[state]);
     box.dataset.answer = state; box.dataset.acted = String(++acted);
     if (from && document.body.contains(from)) from.focus(); // a request row that left its list: requests.js refocuses after its reload
     void load();
@@ -98,7 +105,7 @@
   const follow = () => {
     const row = directRow(), next = row ? row.dataset.ref ?? '' : '';
     if (next === ref) return;
-    ref = next; clear();
+    ref = next; clear(); show('');
     if (ref !== '') void load().then(schedule); else schedule();
   };
   if (section && stateNode && opener && rows) {

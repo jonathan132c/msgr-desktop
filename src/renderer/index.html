@@ -237,6 +237,8 @@
 <div class="unlink-actions"><button id="block-cancel" class="devices-button" type="button">Cancel</button><button id="block-ok" class="devices-button unlink-confirm" type="button">Block</button></div>
 </div></div>
 <p id="block-live" class="block-live" role="status" aria-live="polite" aria-atomic="true"></p>
+<!-- MSGR-11.135-DESKTOP: a failed Block / Unblock (offline, limit, unavailable, failed) is also SHOWN here, from whichever entry point asked, until the next confirm, a done / unchanged answer or a chat switch. Deliberately not a live region: #block-live stays the one announcement. Reuses the Undo toast's card and the muted line (workspace.css .folder-undo, .picker-empty). -->
+<p id="block-note" class="folder-undo picker-empty" hidden></p>
 <p id="folder-undo-live" class="folder-undo-live" role="status" aria-live="polite" aria-atomic="true"></p>
 <div id="folder-undo" class="folder-undo" hidden><span id="folder-undo-text" class="folder-undo-text"></span><button id="folder-undo-button" class="button-accent" type="button">Undo</button></div>
 </div><script src="./diagnostics.js"></script><script src="./safety.js" defer></script><script src="./timer.js" defer></script><script src="./username.js" defer></script><script src="./block.js" defer></script></body></html>

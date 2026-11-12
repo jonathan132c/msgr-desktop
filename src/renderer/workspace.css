@@ -201,13 +201,14 @@ body[data-view="settings"] .link-layout { display: none; }
 /* MSGR-13.6-DESKTOP message requests (no reference artboard, named gap): the summary row is the button that opens them (the
    phone's Main.dc.html row: surface, radius 16, full width); the list reuses the picker's surface panel (.picker) and each
    request the chat row's avatar + name with a 44 px accent Accept. No new value: every one below is an existing var().
-   MSGR-15.8-DESKTOP: Report beside Accept is the Linked devices button (link.css .devices-button), its confirm .folder-confirm. */
+   MSGR-15.8-DESKTOP: Report beside Accept is the Linked devices button (link.css .devices-button), its confirm .folder-confirm.
+   MSGR-11.135-DESKTOP: the MSGR-15.7-DESKTOP Block in the same row (.request-block) shares Accept / Report's ring and no-shrink. */
 .chat-requests { width: 100%; border: 0; font: inherit; font-size: var(--ws-meta-size); font-weight: 600; text-align: left; cursor: pointer; }
-.chat-requests:focus-visible, .request-accept:focus-visible, .request-report:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.chat-requests:focus-visible, .request-accept:focus-visible, .request-report:focus-visible, .request-block:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .request-rows { display: flex; flex-direction: column; gap: var(--ws-gap-xs); max-height: var(--ws-picker-max); overflow-y: auto; }
 .request-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--ws-row-min); padding: 0 var(--space-2); border-radius: var(--radius-3); }
 .request-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.request-accept, .request-report { flex-shrink: 0; }
+.request-accept, .request-report, .request-block { flex-shrink: 0; }
 /* The 12.7 Conversations region's plain list is the rows above once the workspace shows: never listed twice. */
 body[data-view="workspace"] #sync-list { display: none; }
 /* The New message recipient picker (no reference artboard): the reference search field (44 px, radius 14, surface) and
@@ -614,7 +615,9 @@ button:disabled { cursor: default; }
   background: var(--color-surface); color: var(--color-muted); font-size: var(--ws-meta-size); }
 .folder-undo-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 /* MSGR-15.7-DESKTOP Block / Unblock (block.js; no block artboard, named gap): #block is the details column's section (heading,
-   the 16 px surface card's 44 px row, a 44 px button); its confirm is .folder-confirm above; #block-live is clipped like #typing-live. */
+   the 16 px surface card's 44 px row, a 44 px button); its confirm is .folder-confirm above; #block-live is clipped like #typing-live.
+   MSGR-11.135-DESKTOP: a failed answer is also SHOWN in #block-note, the Undo toast's card (.folder-undo) with the muted line
+   (.picker-empty): no new value. */
 .block { display: flex; flex-direction: column; gap: var(--space-2); }
 .block-action { align-self: flex-start; }
 .block-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
