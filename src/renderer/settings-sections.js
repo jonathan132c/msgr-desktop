@@ -1,5 +1,5 @@
 'use strict';
-// Settings > Appearance and Privacy (MSGR-16.12-DESKTOP). A classic deferred script wrapped so it adds no global; text is written
+// Settings > Appearance and Privacy (MSGR-16.12-DESKTOP) and Secure backups (MSGR-16.9-DESKTOP). A classic deferred script wrapped so it adds no global; text is written
 // with textContent only and every action fires only on a trusted event (event.isTrusted).
 //   - #appearance: Match system / Light / Dark (DesktopSettings.dc.html's radiogroup). The choice is the SAME renderer-local
 //     html[data-theme] override the rail's theme toggle (ui.js) writes: no capability, nothing stored, nothing sent; Match system
@@ -9,7 +9,34 @@
 //     the initial state applied (data-state="ready"); without the bridge, a refused call or before the state applied it says
 //     unavailable (data-state="unavailable"). No capability changes a privacy setting from this computer, so there is no switch.
 //     Read at load and each time Settings opens.
-// Notifications, Calls and Secure backups need no script: their markup is the honest unavailable state, with no control.
+//   - #backups (MSGR-16.9-DESKTOP): READ-ONLY. The phone-synced Status, Plan and Last backup from backups.status, every word the
+//     main process's (backups.ts); the section's data-state is the answer's ready | stale | unavailable and #backups-state carries
+//     data-backup (the phone's state) so only a ready On is drawn in the accent. Without the bridge or on a refused call it says
+//     unavailable, never a guessed success. There is no control: nothing here asks for anything but the status. Read at load and
+//     each time Settings opens.
+// Notifications and Calls need no script: their markup is the honest unavailable state, with no control.
+(() => {
+  const backups = document.getElementById('backups');
+  if (!backups) return;
+  const ids = { status: 'backups-state', plan: 'backups-plan', lastBackup: 'backups-last', note: 'backups-status' };
+  const fields = Object.keys(ids);
+  // The unavailable words are the shipped markup's own initial text (the renderer holds no copy of its own).
+  const missing = { state: 'unavailable', backup: '' };
+  for (const field of fields) missing[field] = document.getElementById(ids[field]).textContent;
+  const render = (answer) => {
+    backups.dataset.state = answer.state;
+    document.getElementById(ids.status).dataset.backup = answer.backup;
+    for (const field of fields) {
+      const node = document.getElementById(ids[field]);
+      if (node.textContent !== answer[field]) node.textContent = answer[field];
+    }
+  };
+  const bridge = window.msgr;
+  if (!bridge) { render(missing); return; }
+  const read = () => bridge.invoke('backups.status', {}).then(render, () => render(missing));
+  new MutationObserver(() => { if (document.body.dataset.view === 'settings') void read(); }).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+  void read();
+})();
 (() => {
   const by = (id) => document.getElementById(id);
   const body = document.body, root = document.documentElement;

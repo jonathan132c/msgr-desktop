@@ -1,5 +1,6 @@
 import { canonicalJson } from './sync-codec.js';
-import { familyOf, syncedLinkIdPattern, syncedLinkKeyPattern, syncedUsernamePattern, type DraftScope, type Folder, type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
+import { backupStatusConsistent, familyOf, syncedLinkIdPattern, syncedLinkKeyPattern, syncedUsernamePattern, type BackupPlan, type BackupState, type DraftScope, type Folder,
+  type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
 import type { MessageSearch } from './search.js';
 import type { Chats } from './chats.js';
 import { editInWindow } from './message-edit.js';
@@ -267,7 +268,28 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
   // canonical JSON {username, linkId, key}); username.ts shows, copies and draws the newest link of this or any own computer.
   usernameLinkSync: (state, e) => (e.kind !== 'usernameLinkSync' ? null
     : lww(state, usernameLinkStateKey, [e.timestamp, canonicalJson({ username: e.username, linkId: e.linkId, key: e.key })])),
+  // MSGR-16.9-DESKTOP: the phone's secure-backup status, last-writer-wins on the one account-wide key `backupStatus` (value the
+  // canonical JSON {lastSuccessAt, plan, state}, nulls kept); backups.ts reads it for Settings > Secure backups. No side effect:
+  // this computer holds nothing of a backup, so the status is only ever shown.
+  backupStatusSync: (state, e) => (e.kind !== 'backupStatusSync' ? null
+    : lww(state, backupStatusKey, [e.timestamp, canonicalJson({ state: e.state, plan: e.plan, lastSuccessAt: e.lastSuccessAt })])),
 });
+/** MSGR-16.9-DESKTOP: the account-state key of the phone's backup status (account-wide: no ':', never evicted). */
+export const backupStatusKey = 'backupStatus';
+export type SyncedBackupStatus = Readonly<{ timestamp: number; state: BackupState; plan: BackupPlan | null; lastSuccessAt: number | null }>;
+/**
+ * MSGR-16.9-DESKTOP: the converged backup status and the time the phone reported it, or null when none was ever synced. Throws
+ * (fail closed, as readAccountState) on an unreadable account state AND on an off-schema stored value: an unreadable status is
+ * never read as a success.
+ */
+export function syncedBackupStatus(store: Pick<SyncStore, 'get'>): SyncedBackupStatus | null {
+  const v = readAccountState(store).versions[backupStatusKey];
+  if (!v) return null;
+  let x: unknown;
+  try { x = JSON.parse(v[1]); } catch { throw refused(); }
+  if (!isObject(x) || Object.keys(x).join() !== 'lastSuccessAt,plan,state' || !backupStatusConsistent(x.state, x.plan, x.lastSuccessAt, v[0])) throw refused();
+  return { timestamp: v[0], state: x.state as BackupState, plan: x.plan as BackupPlan | null, lastSuccessAt: x.lastSuccessAt as number | null };
+}
 /** MSGR-16.4-DESKTOP: the account-state key of this account's username (account-wide: no ':', never evicted). */
 export const usernameStateKey = 'username';
 /** MSGR-16.4-DESKTOP: the account-state key of this account's current opaque link (account-wide: no ':', never evicted). */

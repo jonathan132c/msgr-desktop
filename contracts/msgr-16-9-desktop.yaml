@@ -1,0 +1,95 @@
+# Blackboard contract record for MSGR-16.9-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/backup-contract.test.mjs pins the backupStatusSync schema to the production codec
+# (src/main/account-sync-codec.ts backupStatusWire / backupStatusEnums / backupStatusOptional / backupStatusNullable) and the
+# staleness threshold to src/main/backups.ts staleAfterMs.
+# NO PUBLISHED PRODUCER RECORD exists for the phone's backup status: msgr-ios publishes none (docs/linked-initial-state.md excludes
+# "a recovery key or backup state" from the snapshot, the msgr-linked-account-state-v1 inventory has no backup kind, and MSGR-9.7-IOS,
+# whose expectation fixture sits in msgr-ios docs/evidence/msgr-9-4-ios/, is not built). So there is no contract:*-receipts script
+# for this ticket (nothing published to gate against), and phone convergence stays a deferred observation, never passed.
+key: MSGR-16.9-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated). READ-ONLY.
+#   backups.status {} -> {state, backup, status, plan, lastBackup, note}: state ready | stale | unavailable; backup the phone's
+#   raw state (off | pendingFirstBackup | on, '' when unavailable); the rest words owned by src/main/backups.ts.
+# It is the ONLY backup channel: no capability creates, uploads, restores or schedules a backup, enters or exports a recovery key
+# or buys a plan (MSGR-9.3..9.6-IOS stay phone-only). No aci, device id, key, epoch or archive detail crosses.
+exposedSurface:
+  capabilities:
+    - backups.status
+  registrationApi: false
+  recoveryKeyApi: false
+
+# PROPOSED producer facts (desktop is the first consumer; the phone, MSGR-9.7-IOS, is the producer once an iOS ticket transcribes it).
+# msgr-linked-backup-status-v1: a closed v1 content document on the same own-device channel as msgr-linked-account-state-v1
+# (canonical JSON, 160-byte zero padding, own-device Signal ciphertext inside an own-aci `sync` envelope, applied only after the
+# sync.ts authorize-before-decrypt checks). Values transcribed from msgr-ios MsgrCore SecureBackup.swift (BackupState / BackupTier
+# raw values) and PreferencesStore+Backups (backup_last_success_at, ms since the epoch). plan and lastSuccessAt are REQUIRED and
+# NULLABLE (a phone with no tier intent / before its first upload sends null, never omits the field). Consistency: `on` names a
+# last success, `pendingFirstBackup` none, a null plan only while `off`, a last success never after the report's timestamp;
+# anything else is refused whole. Ordering: last-writer-wins on the account-wide profile/account-state key `backupStatus`.
+# Desktop never emits it (account-sync.ts emit refuses the kind).
+exposes:
+- name: msgr-linked-backup-status-v1
+  type: mock
+  spec:
+    owner: src/main/account-sync-codec.ts
+    channel: own-device sync envelope (msgr-linked-account-state-v1 transport, MSGR-12.11-DESKTOP account-sync.ts)
+    producerPaths: none on desktop (the phone, MSGR-9.7-IOS, deferred)
+    consumerPaths: sync.ts -> account-sync.ts apply() -> account-sync-reducers.ts backupStatusSync -> backups.ts backupStatusView -> backups-boundary.ts
+    rendererCapability: backups.status
+    fields:
+    - v
+    - backupStatusSync.kind
+    - backupStatusSync.timestamp
+    - backupStatusSync.state
+    - backupStatusSync.plan
+    - backupStatusSync.lastSuccessAt
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      backupStatusSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - backupStatusSync
+      backupStatusSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      backupStatusSync.state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - 'off'
+        - pendingFirstBackup
+        - 'on'
+      backupStatusSync.plan:
+        name: plan
+        nullable: true
+        optional: false
+        enum:
+        - free
+        - paid
+      backupStatusSync.lastSuccessAt:
+        name: lastSuccessAt
+        nullable: true
+        optional: false
+
+display:
+  staleAfterMs: 604800000
+  staleRule: 'stale when now - the report timestamp >= staleAfterMs on the injected clock (main.ts: Date.now); a DESKTOP-PROPOSED value (no artboard or phone constant names one): the phone backs up daily, so seven days without a report'
+  unavailableRule: 'unlinked, no open store, no status ever synced, or an unreadable / off-schema record: unavailable, never a guessed success'
+  words: 'src/main/backups.ts backupCopy: msgr-ios BackupState.displayName (Off / Pending first backup / On), BackupSetupPresenter "Never" and tier copy, the DesktopSettings.dc.html Free plan line'
+
+prerequisites:
+  accountSync: 'MSGR-12.7-DESKTOP (blocked-by) and MSGR-12.11-DESKTOP: the own-device sync transport backupStatusSync rides'
+  phoneProducer: 'MSGR-9.7-IOS (relates-to; not built): an iOS ticket must transcribe msgr-linked-backup-status-v1 and send it on every backup state / tier / last-success change; until then no phone sends it and the section says unavailable'
+  phoneOnly: 'MSGR-9.3-IOS (setup, recovery key), MSGR-9.4-IOS (archive upload), MSGR-9.5-IOS (paid tier), MSGR-9.6-IOS (restore) stay phone-only: no desktop capability, kind or field for any of them'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/Desktop.dc.html and design/exports/DesktopSettings.dc.html Secure backups (Status, Plan, Recovery key card rows; settings.css)'
+  namedGaps: 'the artboard has no Last backup row (the iOS "Last backup" words in the same card-row vocabulary) and no stale / unavailable variant (the Privacy hint line); the artboard''s schedule text "daily over Wi-Fi" is not synced, so not shown'
+  deferredObservations: 'NOT passed here: a live phone emitting backupStatusSync and its convergence on this computer, a live look at the section in the production window, the operator-attended release checks'

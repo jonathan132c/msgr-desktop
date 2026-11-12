@@ -17,9 +17,9 @@ const channels = ['chats.blockStatus', 'chats.block', 'chats.unblock'];
 const PEER = '55555555-5555-4555-8555-555555555555';
 
 test('the registry gains exactly the three block channels, newest last: a row ref in; flags and a state word out; no id, aci or key field', () => {
-  // MSGR-16.12-DESKTOP appended about.status / about.openLink after them.
-  assert.deepEqual(Object.keys(capabilities).slice(-5, -2), channels);
-  assert.deepEqual(Object.keys(capabilities).slice(-2), ['about.status', 'about.openLink']);
+  // MSGR-16.12-DESKTOP appended about.status / about.openLink after them, then MSGR-16.9-DESKTOP backups.status.
+  assert.deepEqual(Object.keys(capabilities).slice(-6, -3), channels);
+  assert.deepEqual(Object.keys(capabilities).slice(-3), ['about.status', 'about.openLink', 'backups.status']);
   assert.deepEqual(capabilities['chats.blockStatus'], { request: { ref: 'string' }, response: { schemaVersion: 'number', known: 'boolean', blocked: 'boolean' } });
   for (const c of ['chats.block', 'chats.unblock']) assert.deepEqual(capabilities[c], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean', state: 'string' } });
   assert.deepEqual(Object.keys(boundaryModule), ['chatBlockBoundary']);
@@ -29,7 +29,7 @@ test('the registry gains exactly the three block channels, newest last: a row re
 
 test('the preload bridges the three channels; main.ts composes the service over the production client and emit, and the boundary into the one table', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink'\]\);/);
+  assert.match(preload, /'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status'\]\);/);
   assert.match(main, /const blockClient = usernameSend \? httpsChatBlocks\(usernameSend, deviceAuth\) : null;/, 'the device-authed sender of the server origin; none when unconfigured');
   assert.match(main, /const chatBlock = createChatBlock\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', members: \(\) => chats\.members\(\),\n {2}pending: \(\) => chats\.pending\(\), client: \(\) => blockClient, emit: \(event\) => accountSync\.emit\(event\), now: Date\.now \}\);/);
   assert.match(main, /\.\.\.chatBlockBoundary\(\(\) => chatBlock\),\n/);

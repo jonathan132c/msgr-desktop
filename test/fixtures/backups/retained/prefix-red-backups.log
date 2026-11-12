@@ -1,0 +1,158 @@
+# MSGR-16.9-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: f99892a (git archive), overlaid with ONLY these test files: test/backup-sync.test.mjs, test/backups-capability.test.mjs, test/backups-ui.test.mjs, test/backup-contract.test.mjs, test/settings-nav-ui.test.mjs, test/fixtures/backups/state.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs; built with the base sources.
+# Command: node --test test/backup-sync.test.mjs test/backups-capability.test.mjs test/backups-ui.test.mjs test/backup-contract.test.mjs test/settings-nav-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/backups/prefix-red.mjs.
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/backups.js' imported from <base>/test/backup-contract.test.mjs
+Did you mean to import "../../dist/main/backups.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/backups.js'
+}
+
+Node.js v26.13.0
+✖ test/backup-contract.test.mjs (232.430458ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/backups.js' imported from <base>/test/backup-sync.test.mjs
+Did you mean to import "../../dist/main/backups.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/backups.js'
+}
+
+Node.js v26.13.0
+✖ test/backup-sync.test.mjs (230.993167ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/backups-boundary.js' imported from <base>/test/backups-capability.test.mjs
+Did you mean to import "../../dist/main/backups-boundary.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/backups-boundary.js'
+}
+
+Node.js v26.13.0
+✖ test/backups-capability.test.mjs (236.782459ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/backups-boundary.js' imported from <base>/test/backups-ui.test.mjs
+Did you mean to import "../../dist/main/backups-boundary.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/backups-boundary.js'
+}
+
+Node.js v26.13.0
+✖ test/backups-ui.test.mjs (232.796791ms)
+✔ MSGR-16.12 AC1: the Settings list names every story section, in order, each controlling the section of its owning feature (8.4615ms)
+✔ MSGR-16.12 AC1: in Settings each entry, activated from the keyboard, moves focus INTO its section (its heading) and marks itself current (4.051042ms)
+✔ MSGR-16.12 AC1: an entry whose section is hidden right now says so in the polite note and moves no focus (Username without a username) (2.893667ms)
+✔ MSGR-16.12 AC1: a script-made click navigates nowhere; arrows, Home and End move between the entries (2.24675ms)
+✔ MSGR-16.12 AC1: opening Settings marks exactly one entry current (the first) before any activation, as the design column (2.100041ms)
+✔ MSGR-16.12 AC1: the list and this ticket's sections show only in the settings view; the older sections keep their own visibility (4.989375ms)
+✔ MSGR-16.12 AC1: settings.css really hides the list and the sections ([hidden] beats their display), and lays the list out as the design column (0.771459ms)
+✔ MSGR-16.12 AC1: the settings column stays in view (sticky, its 1 px border), wraps above the sections on a narrow window, and uses only named values (0.788875ms)
+✖ MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are honest unavailable states: no enabled control, a stated status, the named gap recorded (2.301875ms)
+✖ MSGR-16.12 AC1: Privacy shows the synced switches read-only from sync.status, and says unavailable without a bridge, on a refusal or before the state applied (4.121041ms)
+✔ MSGR-16.12 AC1: no false success: every trusted and script-made click or key in the unavailable sections sends nothing and changes nothing (3.048833ms)
+✔ MSGR-16.12 AC1: Appearance is the design's Match system / Light / Dark radiogroup over the rail toggle's html[data-theme]; trusted choices only, nothing sent (1.960292ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 10
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 284.590375
+
+✖ failing tests:
+
+test at test/backup-contract.test.mjs:1:1
+✖ test/backup-contract.test.mjs (232.430458ms)
+  'test failed'
+
+test at test/backup-sync.test.mjs:1:1
+✖ test/backup-sync.test.mjs (230.993167ms)
+  'test failed'
+
+test at test/backups-capability.test.mjs:1:1
+✖ test/backups-capability.test.mjs (236.782459ms)
+  'test failed'
+
+test at test/backups-ui.test.mjs:1:1
+✖ test/backups-ui.test.mjs (232.796791ms)
+  'test failed'
+
+test at test/settings-nav-ui.test.mjs:147:1
+✖ MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are honest unavailable states: no enabled control, a stated status, the named gap recorded (2.301875ms)
+  TypeError [Error]: Cannot read properties of null (reading 'textContent')
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:163:36)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/settings-nav-ui.test.mjs:172:1
+✖ MSGR-16.12 AC1: Privacy shows the synced switches read-only from sync.status, and says unavailable without a bridge, on a refusal or before the state applied (4.121041ms)
+  AssertionError [ERR_ASSERTION]: refused: only the read-only sync.status (and backups.status)
+  + actual - expected
+  
+    [
+  -   'backups.status',
+      'sync.status'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:181:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'sync.status' ],
+    expected: [ 'backups.status', 'sync.status' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

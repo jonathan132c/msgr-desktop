@@ -224,12 +224,15 @@
 <!-- MSGR-16.12-DESKTOP Settings > Calls. Named gap: calls are specified on the board but not built (the rail's Calls button stays disabled), and the design of record has no calls settings artboard, so the section says so, with no control. -->
 <section id="calls" class="devices settings-section" aria-labelledby="calls-title" data-state="unavailable" data-settings-only hidden><h2 id="calls-title">Calls</h2>
 <p id="calls-status" class="settings-hint" role="status">Calls are not available on this computer yet.</p></section>
-<!-- MSGR-16.12-DESKTOP Settings > Secure backups, as DesktopSettings.dc.html's Secure backups section (its copy and card rows; settings.css). The phone owns backups and the recovery key: this computer never creates, holds or restores one, and no capability reads the backup status, so Status says unavailable rather than the artboard's sample value. Named gap: the Status and Plan values. -->
+<!-- MSGR-16.12-DESKTOP Settings > Secure backups, as DesktopSettings.dc.html's Secure backups section (its copy and card rows; settings.css). MSGR-16.9-DESKTOP: READ-ONLY values from the phone-synced status over backups.status (settings-sections.js; every word from backups.ts): Status, Plan and Last backup, the section's data-state ready | stale | unavailable (stale and unavailable said in #backups-status, never shown as a success). The phone owns backups and the recovery key: this computer never creates, uploads, restores or schedules a backup and never holds a recovery key, so there is no control. Named gap: the artboard has no Last backup row (the iOS "Last backup" row's words, in the same card-row vocabulary) and no stale / unavailable variant (the Privacy section's hint line); the artboard's schedule text ("daily over Wi-Fi") is not synced, so it is not shown. -->
 <section id="backups" class="devices settings-section" aria-labelledby="backups-title" data-state="unavailable" data-settings-only hidden><h2 id="backups-title">Secure backups</h2>
 <p class="settings-lede">Backups are made and managed on your phone. This computer shows their status only.</p>
-<div class="settings-card"><div class="settings-row"><span>Status</span><span class="settings-value">Unavailable on this computer</span></div>
+<div class="settings-card"><div class="settings-row"><span>Status</span><span id="backups-state" class="settings-value backups-state">Unavailable</span></div>
+<div class="settings-row"><span>Plan</span><span id="backups-plan" class="settings-value">Unavailable</span></div>
+<div class="settings-row"><span>Last backup</span><span id="backups-last" class="settings-value">Unavailable</span></div>
 <div class="settings-row"><span>Recovery key</span><span class="settings-value">Kept on your phone</span></div></div>
-<p id="backups-status" class="settings-hint" role="status">This computer cannot read your backup status yet. It never creates or holds a recovery key.</p></section>
+<p id="backups-status" class="settings-hint" role="status" aria-live="polite">This computer cannot read your backup status from your phone yet.</p>
+<p id="backups-key" class="settings-hint">Backups and their recovery key stay on your phone. This computer never creates or holds a recovery key.</p></section>
 <section id="delivery" class="devices" aria-labelledby="delivery-title" hidden><h2 id="delivery-title">Messages</h2>
 <p id="delivery-status" role="status" aria-live="polite"></p>
 <ul id="delivery-pending" class="devices-list" aria-label="Queued messages"></ul>

@@ -201,6 +201,9 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * named links (`license`) in the OS default browser: the renderer names the link, the main process maps it to a fixed URL,
  * re-checks it with links.ts allowedLinkUrl() and hands it to the injected opener (one open per second). No URL, account,
  * device or key material crosses either way. Release notes stay update.status's (verified offers only).
+ * backups.status (MSGR-16.9-DESKTOP, backups-boundary.ts): Settings > Secure backups, READ-ONLY. The phone-synced backup status,
+ * plan and last-success time as words (ready / stale / unavailable, never a guessed success). It is the ONLY backup channel:
+ * nothing creates, uploads, restores or schedules a backup or touches a recovery key. Strings only; no id, key or epoch crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -350,6 +353,8 @@ export const capabilities = Object.freeze({
   'chats.unblock': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: blockAnswer }),
   'about.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', version: 'string' }) as FieldSpec }),
   'about.openLink': Object.freeze({ request: Object.freeze({ link: 'string' }) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
+  'backups.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string', backup: 'string',
+    status: 'string', plan: 'string', lastBackup: 'string', note: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -456,6 +461,8 @@ export interface CapabilityContract {
   'chats.unblock': { request: { ref: string }; response: { schemaVersion: number; done: boolean; state: string } };
   'about.status': { request: Record<string, never>; response: { schemaVersion: number; version: string } };
   'about.openLink': { request: { link: string }; response: { schemaVersion: number; opened: boolean } };
+  'backups.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; backup: string; status: string; plan: string; lastBackup: string;
+    note: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
