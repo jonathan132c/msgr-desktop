@@ -8,7 +8,8 @@ import type { ProbeResult, RevocationSocket, UnlinkPorts, WatchEnd } from './unl
  *
  * The record lives in the encrypted device store (namespace `session`, id `idle-use`), AES-GCM sealed and bound to its
  * namespace, as exactly {format: 'msgr-idle-use/1', lastUseAt, highWater}. Renewal evidence is ONLY authenticated
- * contact (renewingPorts below: a watch socket that OPENED, a probe answered 'linked', a fresh link); reconnect attempts
+ * contact (renewingPorts below: a watch socket that opened and ended without a revocation close, the periodic check
+ * while one is open, a probe answered 'linked', a fresh link); reconnect attempts
  * that never authenticated renew nothing, and lastUseAt is written only by recordUse(). Clock changes cannot renew:
  *   - effective time is max(wall clock, persisted highWater, in-session anchor + monotonic elapsed), so a wall clock
  *     moved back neither shortens the elapsed idle time nor (while running) stops it growing;
@@ -133,10 +134,13 @@ export function createIdleExpiry(ports: IdleExpiryPorts): IdleExpiry {
 }
 
 /**
- * Wraps the unlink ports so only AUTHENTICATED contact renews: a watch socket counts once it opened (the wss upgrade
- * with this device's auth succeeded) and again when it ends having opened; a probe counts only when it answered
- * 'linked'. A socket that never opened, a probe that hit the network or a revocation renews nothing. `inUse()` is true
- * while an opened socket has not ended.
+ * Wraps the unlink ports so only AUTHENTICATED contact renews: a watch socket renews when it ends having opened (the
+ * wss upgrade with this device's auth succeeded) and was NOT closed as a revocation; a probe counts only when it
+ * answered 'linked'. A socket that never opened, a probe that hit the network or a revocation renews nothing.
+ * MSGR-11.116-DESKTOP: opening alone renews nothing. The relay may accept the upgrade and then close it 4403/4401, so
+ * whether an opened socket was authenticated use is known only at its end: the opened signal just makes it in use.
+ * `inUse()` is true while an opened socket has not ended, so the idle expiry's periodic check (createIdleExpiry
+ * `inUse`) records use during a long-lived session; that check is the only renewal while a socket is open.
  */
 export function renewingPorts(base: UnlinkPorts, recordUse: () => Promise<void>): { ports: UnlinkPorts; inUse(): boolean } {
   let open = 0;
@@ -146,7 +150,7 @@ export function renewingPorts(base: UnlinkPorts, recordUse: () => Promise<void>)
     watch: (auth) => {
       const socket = base.watch(auth);
       let counted = false;
-      void socket.opened?.then(() => { counted = true; open++; renew(); });
+      void socket.opened?.then(() => { counted = true; open++; });
       const ended = socket.ended.then((end: WatchEnd) => {
         if (counted) open--;
         if (end.opened && end.kind !== 'revoked') renew();
