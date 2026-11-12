@@ -1,0 +1,31 @@
+# Blackboard contract record for MSGR-16.12-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/about-capability.test.mjs pins the schemas, the closed link table and the refusals.
+# No wire kind, field or server route is added or consumed: both capabilities are answered in the main process from the app's
+# own version and a fixed URL table. The installed version's release notes are a build artifact (releaseNotes below), never a
+# capability; the next version's stay the MSGR-16.17-DESKTOP update.status verified-offer fields.
+key: MSGR-16.12-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   about.status {} -> {schemaVersion, version}: the app version (app.getVersion()), only when it matches the version grammar.
+#   about.openLink {link} -> {schemaVersion, opened}: `link` names one entry of a closed table (license); the main process maps
+#   it to its fixed URL, re-checks it with links.ts allowedLinkUrl() and opens the OS default browser (one open per second).
+# No URL, aci, device id, password, token or key crosses either way.
+exposedSurface:
+  capabilities:
+    - about.status
+    - about.openLink
+  registrationApi: false
+  recoveryKeyApi: false
+
+links:
+  license: 'https://www.gnu.org/licenses/agpl-3.0.html (the AGPL-3.0 text: the app and @signalapp/libsignal-client are AGPL-3.0-only)'
+  namedGap: 'no project, source or support URL is defined in the repository, so none is offered'
+
+licenseInventory:
+  producer: 'scripts/licenses.mjs (npm run build): package.json + the package-lock.json runtime dependency closure -> dist/renderer/licenses.js'
+  failure: 'a runtime dependency missing from the lockfile, marked dev or without a license string fails the build (exit 1, nothing written)'
+
+releaseNotes:
+  producer: 'scripts/release-notes.mjs (npm run build): package.json version + release-notes.json (msgr-release-notes/1) -> dist/renderer/release-notes.js'
+  failure: 'an off-schema file, a duplicate version, empty notes or no entry for the package version fails the build (exit 1, nothing written)'

@@ -40,7 +40,8 @@
 // username.resetLink are Settings > Username: the account's username, its current opaque link and QR, a nickname check, the
 // change of the newest reservation, Copy (the main process writes the clipboard) and Reset of the link (MSGR-16.4-DESKTOP);
 // chats.blockStatus, chats.block and chats.unblock read and change whether a direct chat or request is blocked, by its opaque
-// row ref after the renderer's own confirm (MSGR-15.7-DESKTOP).
+// row ref after the renderer's own confirm (MSGR-15.7-DESKTOP); about.status and about.openLink are Settings > Help and About:
+// this app's version and a fixed, named link (never a URL from here) opened in the OS default browser (MSGR-16.12-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -56,6 +57,6 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'preview.generate', 'preview.cancel', 'preview.card',
   'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete',
   'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',
-  'chats.blockStatus', 'chats.block', 'chats.unblock']);
+  'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

@@ -1,0 +1,221 @@
+// MSGR-16.12-DESKTOP AC1: every listed Settings section is keyboard / screen-reader reachable and leads to its owning feature;
+// the unimplemented ones show an honest unavailable state with no false success action. Through the shipped index.html markup
+// and the verbatim settings-nav.js + settings-sections.js (fixtures/settings/settings-ui.mjs); Privacy's read-only values over
+// the production dispatcher and the production sync boundary.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { syncBoundary } from '../dist/main/sync-boundary.js';
+import { loadSettingsUi } from './fixtures/settings/settings-ui.mjs';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+/** The story's sections, in its order, each with the section (and so the owning feature) its entry must reach. */
+const story = [['Appearance', 'appearance'], ['Privacy', 'privacy'], ['Username', 'username'], ['Disappearing messages', 'timers'], ['Chat folders', 'folders'],
+  ['Notifications', 'notifications'], ['Calls', 'calls'], ['Secure backups', 'backups'], ['Linked devices', 'devices'], ['Help and About', 'about']];
+const unavailable = ['privacy', 'notifications', 'calls', 'backups'];
+const synced = (state = 'applied', readReceipts = true, linkPreviews = false) => syncBoundary(() => ({
+  status: () => ({ state, contacts: 0, groups: 0, conversations: 0, requests: 0, readReceipts, linkPreviews, revision: 0 }), conversations: () => [] }));
+
+test('MSGR-16.12 AC1: the Settings list names every story section, in order, each controlling the section of its owning feature', async () => {
+  const ui = await loadSettingsUi();
+  assert.deepEqual(ui.navItems().map((b) => [b.textContent, b.getAttribute('data-target')]), story);
+  for (const button of ui.navItems()) {
+    assert.equal(button.localName, 'button', 'a button, never an in-page link: the window never navigates');
+    assert.equal(button.getAttribute('type'), 'button'); assert.equal(button.getAttribute('href'), null);
+    assert.equal(button.getAttribute('aria-controls'), button.getAttribute('data-target'));
+  }
+  // The owning features' existing sections are the targets: Linked devices (MSGR-12.9 settings.js), Chat folders (MSGR-13.4 folders.js),
+  // Username (MSGR-16.4 username.js), Disappearing messages (MSGR-14.9 timer.js).
+  for (const [id, owner] of [['devices', 'devices-status'], ['folders', 'folders-status'], ['username', 'username-live'], ['timers', 'timers-options']]) {
+    assert.ok(ui.by(id).contains(ui.by(owner)), `#${id} is the section ${owner} belongs to`);
+  }
+  assert.equal(ui.by('settings-nav').getAttribute('aria-labelledby'), 'settings-title');
+});
+
+test('MSGR-16.12 AC1: in Settings each entry, activated from the keyboard, moves focus INTO its section (its heading) and marks itself current', async () => {
+  const ui = await loadSettingsUi({ bridge: synced() });
+  await ui.idle('settings scripts loaded');
+  ui.by('username').hidden = false; ui.by('folders').hidden = false; ui.by('timers').hidden = false; // as their scripts show them while linked
+  assert.equal(ui.visible(ui.by('settings-nav')), true, 'the list shows in the settings view');
+  for (const [label, id] of story) {
+    const button = ui.navItems().find((b) => b.textContent === label), section = ui.by(id);
+    button.focus();
+    ui.click(button); // Enter / Space on a focused button is a trusted click
+    const heading = ui.by(section.getAttribute('aria-labelledby'));
+    assert.ok(heading && heading.localName === 'h2' && section.contains(heading), `#${id} is labelled by its own heading`);
+    assert.equal(ui.document.activeElement, heading, `${label}: focus moved to the section's heading`);
+    assert.ok(section.contains(ui.document.activeElement), `${label}: focus is inside #${id}`);
+    assert.equal(heading.getAttribute('tabindex'), '-1', `${label}: the heading takes programmatic focus only`);
+    assert.equal(ui.visible(section), true, `${label}: the section it landed in is shown`);
+    assert.ok(heading.scrolled >= 1, `${label}: scrolled into view`);
+    assert.deepEqual(ui.navItems().filter((b) => b.getAttribute('aria-current') === 'true'), [button]);
+    assert.equal(ui.by('settings-nav-note').textContent, '');
+  }
+});
+
+test('MSGR-16.12 AC1: an entry whose section is hidden right now says so in the polite note and moves no focus (Username without a username)', async () => {
+  const ui = await loadSettingsUi();
+  assert.equal(ui.by('username').hidden, true, 'the shipped #username starts hidden (username.js shows it only for status set)');
+  const button = ui.navItems().find((b) => b.textContent === 'Username');
+  button.focus();
+  ui.click(button);
+  assert.equal(ui.document.activeElement, button, 'focus stays on the entry, never on a hidden region');
+  const note = ui.by('settings-nav-note');
+  assert.equal(note.textContent, 'Username is not available on this computer right now.');
+  assert.equal(note.getAttribute('role'), 'status'); assert.equal(note.getAttribute('aria-live'), 'polite');
+  ui.by('username').hidden = false;
+  ui.click(button);
+  assert.equal(ui.document.activeElement, ui.by('username-title'), 'once shown, the same entry lands in it');
+  assert.equal(note.textContent, '');
+});
+
+test('MSGR-16.12 AC1: a script-made click navigates nowhere; arrows, Home and End move between the entries', async () => {
+  const ui = await loadSettingsUi();
+  const items = ui.navItems();
+  items[0].focus();
+  ui.click(items[1], { untrusted: true });
+  assert.equal(ui.document.activeElement, items[0]); assert.notEqual(items[1].getAttribute('aria-current'), 'true');
+  ui.key(items[0], 'ArrowDown'); assert.equal(ui.document.activeElement, items[1]);
+  ui.key(items[1], 'ArrowUp'); assert.equal(ui.document.activeElement, items[0]);
+  ui.key(items[0], 'ArrowUp'); assert.equal(ui.document.activeElement, items[0], 'no wrap above the first');
+  ui.key(items[0], 'End'); assert.equal(ui.document.activeElement, items[items.length - 1]);
+  ui.key(items[items.length - 1], 'Home'); assert.equal(ui.document.activeElement, items[0]);
+});
+
+test('MSGR-16.12 AC1: opening Settings marks exactly one entry current (the first) before any activation, as the design column', async () => {
+  const ui = await loadSettingsUi({ view: 'workspace' });
+  ui.setView('settings'); await ui.idle('view moved to settings');
+  const items = ui.navItems();
+  assert.deepEqual(items.filter((b) => b.getAttribute('aria-current') === 'true'), [items[0]]);
+  assert.equal(items[0].textContent, 'Appearance');
+  const about = items.find((b) => b.textContent === 'Help and About');
+  ui.click(about);
+  ui.setView('workspace'); await ui.idle('view moved back'); ui.setView('settings'); await ui.idle('settings reopened');
+  assert.deepEqual(items.filter((b) => b.getAttribute('aria-current') === 'true'), [about], 'an activated entry stays current');
+});
+
+test('MSGR-16.12 AC1: the list and this ticket\'s sections show only in the settings view; the older sections keep their own visibility', async () => {
+  const ui = await loadSettingsUi({ view: 'workspace' });
+  const own = ['appearance', 'privacy', 'notifications', 'calls', 'backups', 'about'];
+  const nav = ui.by('settings-nav'), devices = ui.by('devices');
+  assert.equal(nav.hidden, true);
+  for (const id of own) assert.equal(ui.by(id).hidden, true, `#${id} hidden outside Settings`);
+  ui.setView('settings'); await ui.idle('view moved to settings');
+  assert.equal(nav.hidden, false);
+  for (const id of own) assert.equal(ui.visible(ui.by(id)), true, `#${id} shown in Settings`);
+  assert.equal(devices.hidden, false, 'Linked devices untouched');
+  ui.setView('workspace'); await ui.idle('view moved back');
+  assert.equal(nav.hidden, true);
+  for (const id of own) assert.equal(ui.by(id).hidden, true);
+});
+
+test('MSGR-16.12 AC1: settings.css really hides the list and the sections ([hidden] beats their display), and lays the list out as the design column', async () => {
+  const css = (await read('src/renderer/settings.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, sel, body]) => ({ sels: sel.split(',').map((s) => s.trim()), body }));
+  const display = (body) => body.match(/(?:^|;)\s*display:\s*([^;]+)/)?.[1].trim();
+  assert.equal(display(rules.find((r) => r.sels.includes('.settings-nav')).body), 'flex', 'the column is a flex column');
+  for (const sel of ['.settings-nav[hidden]', '.settings-section[hidden]']) {
+    assert.ok(rules.some((r) => r.sels.includes(sel) && display(r.body) === 'none'), `${sel} { display: none }`);
+  }
+  for (const value of ['--settings-nav-width: 260px', '--settings-title-size: 28px', '--settings-item-height: 48px', '--settings-heading-size: 26px', '--settings-card-radius: 18px']) {
+    assert.match(css, new RegExp(value.replace(/[-]/g, '\\-')), `DesktopSettings.dc.html reference value ${value}`);
+  }
+  const html = await read('src/renderer/index.html');
+  assert.ok(html.indexOf('href="./username.css"') < html.indexOf('href="./settings.css"'), 'settings.css is linked, after the other theme files');
+});
+
+test('MSGR-16.12 AC1: the settings column stays in view (sticky, its 1 px border), wraps above the sections on a narrow window, and uses only named values', async () => {
+  const raw = await read('src/renderer/settings.css'), css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+  const top = css.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
+  const nav = top.match(/(?:^|\})\s*\.settings-nav\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(nav, /position:\s*sticky/, 'the column is sticky, not absolute');
+  assert.match(nav, /top:\s*0/); assert.match(nav, /border-right:\s*1px solid var\(--color-line\)/, 'the design column\'s 1 px right border');
+  assert.match(top, /main\.link-page\s*>\s*\.settings-nav\s*\{[^}]*grid-row:\s*1 \/ span var\(--settings-nav-span\)/, 'the column spans the stacked sections');
+  const media = css.match(/@media\s*\(max-width:\s*(\d+)px\)\s*\{((?:[^{}]*\{[^}]*\})*)\s*\}/);
+  assert.ok(media, 'a narrow-window rule exists');
+  assert.match(media[2], /grid-template-columns:\s*minmax\(0, 1fr\)/, 'one column: the list wraps above the sections');
+  assert.match(media[2], /\.settings-nav\s*\{[^}]*position:\s*static/);
+  // Outside :root, every length is a var() (the header's claim): no raw px value in a declaration.
+  const rules = top.replace(/:root\s*\{[^}]*\}/, '');
+  assert.deepEqual([...rules.matchAll(/(?<![\w-])(\d+)px/g)].filter((m) => m[1] !== '1').map((m) => m[0]), [], 'no raw px outside :root except 1 px hairlines');
+  const html = await read('src/renderer/index.html');
+  assert.match(html, /Follows your computer’s setting/, 'the design\'s typographic apostrophe');
+});
+
+test('MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are honest unavailable states: no enabled control, a stated status, the named gap recorded', async () => {
+  const ui = await loadSettingsUi();
+  await ui.idle('settings scripts loaded (no bridge)');
+  const html = await read('src/renderer/index.html');
+  for (const id of unavailable) {
+    const section = ui.by(id);
+    assert.equal(section.getAttribute('data-state'), 'unavailable', `#${id} data-state`);
+    const controls = ui.all(section).filter((n) => ['button', 'input', 'select', 'textarea', 'a'].includes(n.localName));
+    assert.deepEqual(controls.filter((n) => !n.disabled), [], `#${id} has no enabled control`);
+    const status = ui.by(`${id}-status`);
+    assert.ok(status && section.contains(status) && status.getAttribute('role') === 'status' && status.textContent.length > 0, `#${id} states its status`);
+  }
+  assert.match(ui.by('notifications-status').textContent, /not available on this computer/);
+  assert.match(ui.by('calls-status').textContent, /not available on this computer/);
+  assert.match(ui.by('backups').textContent, /Recovery key Kept on your phone/);
+  assert.match(ui.by('backups-status').textContent, /never creates or holds a recovery key/);
+  for (const id of ['appearance', 'privacy', 'notifications', 'calls', 'backups', 'about']) {
+    const at = html.indexOf(`<section id="${id}"`), comment = html.lastIndexOf('<!--', at);
+    assert.match(html.slice(comment, at), /^<!-- MSGR-16\.12-DESKTOP [\s\S]*Named gap/, `#${id} records its design source and named gap`);
+  }
+  assert.match(html.slice(html.lastIndexOf('<!--', html.indexOf('<section id="notifications"')), html.indexOf('<section id="notifications"')), /no Notifications artboard/);
+  assert.match(html.slice(html.lastIndexOf('<!--', html.indexOf('<section id="about"')), html.indexOf('<section id="about"')), /no Help and About artboard/);
+});
+
+test('MSGR-16.12 AC1: Privacy shows the synced switches read-only from sync.status, and says unavailable without a bridge, on a refusal or before the state applied', async () => {
+  for (const [name, bridge, state, receipts, previews] of [['no bridge', 'none', 'unavailable', 'Unavailable', 'Unavailable'],
+    ['refused', 'reject', 'unavailable', 'Unavailable', 'Unavailable'], ['not applied', synced('receiving'), 'unavailable', 'Unavailable', 'Unavailable'],
+    ['applied', synced('applied', true, false), 'ready', 'On', 'Off']]) {
+    const ui = await loadSettingsUi({ bridge, scripts: ['settings-nav.js', 'settings-sections.js'] });
+    await ui.idle(`privacy read (${name})`);
+    assert.equal(ui.by('privacy').getAttribute('data-state'), state, name);
+    assert.deepEqual([ui.by('privacy-receipts').textContent, ui.by('privacy-previews').textContent], [receipts, previews], name);
+    assert.deepEqual([...new Set(ui.calls.map((c) => c.channel))], bridge === 'none' ? [] : ['sync.status'], `${name}: only the read-only sync.status`);
+  }
+});
+
+test('MSGR-16.12 AC1: no false success: every trusted and script-made click or key in the unavailable sections sends nothing and changes nothing', async () => {
+  const ui = await loadSettingsUi({ bridge: synced() });
+  await ui.idle('settings scripts loaded');
+  const before = ui.calls.length;
+  const snapshot = () => unavailable.map((id) => [ui.by(id).getAttribute('data-state'), ui.by(id).textContent]);
+  const was = snapshot();
+  for (const id of unavailable) {
+    for (const node of ui.all(ui.by(id))) {
+      for (const untrusted of [false, true]) { ui.click(node, { untrusted }); ui.key(node, 'Enter', { untrusted }); ui.key(node, ' ', { untrusted }); }
+    }
+  }
+  await ui.idle('after the clicks');
+  assert.equal(ui.calls.length, before, 'no bridge call from any activation');
+  assert.deepEqual(snapshot(), was);
+});
+
+test('MSGR-16.12 AC1: Appearance is the design\'s Match system / Light / Dark radiogroup over the rail toggle\'s html[data-theme]; trusted choices only, nothing sent', async () => {
+  const ui = await loadSettingsUi({ bridge: synced(), scripts: ['settings-nav.js', 'settings-sections.js'] });
+  await ui.idle('loaded');
+  const sent = ui.calls.length;
+  const group = ui.by('appearance-options'), [system, light, dark] = group.children;
+  assert.equal(group.getAttribute('role'), 'radiogroup'); assert.equal(group.getAttribute('aria-label'), 'Theme');
+  assert.deepEqual(group.children.map((c) => [c.getAttribute('role'), c.attrs['data-theme-choice']]), [['radio', 'system'], ['radio', 'light'], ['radio', 'dark']]);
+  const checked = () => group.children.map((c) => c.getAttribute('aria-checked'));
+  assert.deepEqual(checked(), ['true', 'false', 'false']);
+  ui.click(light, { untrusted: true });
+  assert.equal(ui.root.getAttribute('data-theme'), null, 'a script-made click chooses nothing'); assert.deepEqual(checked(), ['true', 'false', 'false']);
+  ui.click(light);
+  assert.equal(ui.root.getAttribute('data-theme'), 'light'); assert.deepEqual(checked(), ['false', 'true', 'false']);
+  assert.equal(ui.rail.getAttribute('aria-label'), 'Switch to dark mode', 'the rail toggle relabelled as ui.js would');
+  assert.deepEqual(group.children.map((c) => c.getAttribute('tabindex')), ['-1', '0', '-1'], 'one tab stop: the checked card');
+  light.focus(); ui.key(light, 'ArrowRight');
+  assert.equal(ui.root.getAttribute('data-theme'), 'dark'); assert.equal(ui.document.activeElement, dark);
+  ui.click(system);
+  assert.equal(ui.root.getAttribute('data-theme'), null, 'Match system removes the override'); assert.deepEqual(checked(), ['true', 'false', 'false']);
+  ui.root.setAttribute('data-theme', 'dark'); // the rail toggle writes it
+  await ui.idle('rail toggle observed');
+  assert.deepEqual(checked(), ['false', 'false', 'true'], 'the group follows the rail toggle');
+  assert.equal(ui.calls.length, sent, 'Appearance sends nothing');
+  assert.match(ui.by('appearance').textContent, /Not saved yet/, 'the unsaved choice is stated');
+});

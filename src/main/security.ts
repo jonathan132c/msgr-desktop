@@ -196,6 +196,11 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * confirm); re-derived against the chats / requests listed now, the whole call refused on any doubt. The server's block list
  * first (PUT / DELETE /v1/accounts/blocks, main process), then the local block and ONE sealed own-device blockSync (the
  * published MSGR-7.5-IOS kind, unchanged); nothing is sent to the peer. Flags and a state word out; no aci, id or key crosses.
+ * about.status and about.openLink (MSGR-16.12-DESKTOP, about-boundary.ts, newest last): Settings > Help and About. The app
+ * version (the main process's own, re-checked against a version grammar; nothing else), and opening one of a CLOSED set of
+ * named links (`license`) in the OS default browser: the renderer names the link, the main process maps it to a fixed URL,
+ * re-checks it with links.ts allowedLinkUrl() and hands it to the injected opener (one open per second). No URL, account,
+ * device or key material crosses either way. Release notes stay update.status's (verified offers only).
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -343,6 +348,8 @@ export const capabilities = Object.freeze({
   'chats.blockStatus': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', known: 'boolean', blocked: 'boolean' }) as FieldSpec }),
   'chats.block': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: blockAnswer }),
   'chats.unblock': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: blockAnswer }),
+  'about.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', version: 'string' }) as FieldSpec }),
+  'about.openLink': Object.freeze({ request: Object.freeze({ link: 'string' }) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -447,6 +454,8 @@ export interface CapabilityContract {
   'chats.blockStatus': { request: { ref: string }; response: { schemaVersion: number; known: boolean; blocked: boolean } };
   'chats.block': { request: { ref: string }; response: { schemaVersion: number; done: boolean; state: string } };
   'chats.unblock': { request: { ref: string }; response: { schemaVersion: number; done: boolean; state: string } };
+  'about.status': { request: Record<string, never>; response: { schemaVersion: number; version: string } };
+  'about.openLink': { request: { link: string }; response: { schemaVersion: number; opened: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

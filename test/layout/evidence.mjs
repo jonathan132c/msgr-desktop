@@ -50,7 +50,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-16.4-DESKTOP: Settings > Username's script and theme file (the section is hidden outside Settings for an account with a username).
   'src/renderer/username.js', 'src/renderer/username.css',
   // MSGR-15.7-DESKTOP: the Block / Unblock script, its (hidden) details section and its (closed) confirm dialog.
-  'src/renderer/block.js']);
+  'src/renderer/block.js',
+  // MSGR-16.12-DESKTOP: the Settings list, Appearance / Privacy, Help and About and their theme file (all hidden outside Settings).
+  'src/renderer/settings-nav.js', 'src/renderer/settings-sections.js', 'src/renderer/about.js', 'src/renderer/settings.css']);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
 

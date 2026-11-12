@@ -1,0 +1,97 @@
+/* Settings navigation and the MSGR-16.12-DESKTOP sections: their ONE theme file. Every product value is a var() from tokens.css
+   or a named reference value below, read from design/exports/DesktopSettings.dc.html (the settings column: a 28 px Bricolage
+   "Settings" title over 48 px section buttons with a 14 px radius, the current one on the surface in the accent ink; each
+   section a 26 px heading, a muted 1.45 lede and 18 px-radius surface cards of 52 px rows divided by the page background; the
+   Appearance cards 12 px padded, 18 px radius, a 92 px preview, the checked one with a 2 px accent border). Fonts fall back to
+   the token stacks (the CSP forbids the reference's remote fonts). The column is a persistent aside, as the reference's: it stays
+   in view (sticky) while the sections scroll, carries the 1 px right border, and the layout wraps the column above the sections
+   on a narrow window (the reference's flex-wrap of a 260 px aside beside a 560 px main). Named gaps: no Notifications, Calls or
+   Help and About artboard (those sections reuse the card vocabulary); the column's per-section value text is not rendered; the
+   reference shows ONLY the selected section, while here every section stays stacked on one page (the older sections' scripts
+   own their own visibility) and an entry moves focus to its section instead. */
+:root {
+  --settings-nav-width: 260px;       /* reference settings column basis */
+  --settings-nav-span: 64;          /* grid rows the column spans beside the stacked sections (more than main.link-page holds) */
+  --settings-nav-gap: 4px;
+  --settings-title-size: 28px;
+  --settings-title-tracking: -0.5px;
+  --settings-item-height: 48px;
+  --settings-item-radius: 14px;
+  --settings-heading-size: 26px;
+  --settings-lede-leading: 1.45;
+  --settings-card-radius: 18px;
+  --settings-row-height: 52px;
+  --settings-small-size: 13px;
+  --settings-small-tracking: 0.6px;
+  --settings-choice-min: 190px;
+  --settings-choice-padding: 12px;
+  --settings-choice-gap: 10px;       /* reference card: preview, label and hint 10 px apart */
+  --settings-preview-height: 92px;
+  --settings-preview-radius: 12px;
+  --settings-preview-stripe: 12px;   /* the accent stripe along the bottom of the light / dark previews */
+  --settings-checked-border: 2px;    /* the checked Appearance card's accent border */
+  --settings-focus-ring: 2px;        /* keyboard focus outline width and offset */
+  --settings-focus-offset: 2px;
+  --settings-heading-focus-offset: 4px;
+  /* The previews show each mode's own background and accent whatever mode is active, as the artboard does: the reference's
+     light #F7F8F4 / #4A6A00 and dark #0F1315 / #C8F169 (= tokens.css light / dark --color-bg / --color-accent). */
+  --settings-preview-light-bg: #F7F8F4;
+  --settings-preview-light-accent: #4A6A00;
+  --settings-preview-dark-bg: #0F1315;
+  --settings-preview-dark-accent: #C8F169;
+}
+/* The column sits beside the sections only in the settings view (settings-nav.js unhides it there; [hidden] must win): a
+   two-column grid, the column in the first, spanning every row beside the stacked sections and sticky within that span (the
+   document is the scroll container in the settings view), every other child of the page in the second. */
+body[data-view="settings"] main.link-page { max-width: calc(var(--link-layout-max) + var(--settings-nav-width) + var(--space-6)); display: grid;
+  grid-template-columns: var(--settings-nav-width) minmax(0, 1fr); column-gap: var(--space-6); align-content: start; }
+body[data-view="settings"] main.link-page > * { grid-column: 2; }
+body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: 1 / span var(--settings-nav-span); }
+.settings-nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; box-sizing: border-box;
+  padding: var(--space-5) var(--space-3) var(--space-5) 0; border-right: 1px solid var(--color-line);
+  display: flex; flex-direction: column; gap: var(--settings-nav-gap); }
+/* Narrow window (72 px rail + page padding + 260 px column + 560 px main no longer fit): the column wraps above the sections, as
+   the reference's flex-wrap does, and scrolls with the page. */
+@media (max-width: 940px) {
+  body[data-view="settings"] main.link-page { max-width: var(--link-layout-max); grid-template-columns: minmax(0, 1fr); }
+  body[data-view="settings"] main.link-page > *, body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: auto; }
+  .settings-nav { position: static; max-height: none; overflow-y: visible; padding: 0 0 var(--space-4); margin-bottom: var(--space-4);
+    border-right: 0; border-bottom: 1px solid var(--color-line); }
+}
+.settings-nav[hidden], .settings-section[hidden] { display: none; }
+.settings-title { margin: 0 var(--space-2) var(--space-3); font-family: var(--font-display); font-weight: 700; font-size: var(--settings-title-size);
+  letter-spacing: var(--settings-title-tracking); color: var(--color-text); }
+.settings-nav-item { min-height: var(--settings-item-height); padding: 0 var(--space-3); border: 0; border-radius: var(--settings-item-radius); background: transparent;
+  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.settings-nav-item:hover { background: var(--color-surface-2); }
+.settings-nav-item[aria-current="true"] { background: var(--color-surface); color: var(--color-accent); font-weight: 600; }
+.settings-nav-item:focus-visible, .settings-choice:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }
+.settings-nav-note { margin: var(--space-2); font-size: var(--settings-small-size); color: var(--color-muted); }
+.settings-nav-note:empty { display: none; }
+.settings-section h2, #devices h2, #folders h2, #timers h2, #username h2 { font-family: var(--font-display); font-weight: 700; font-size: var(--settings-heading-size); }
+.settings-section h2:focus, #devices h2:focus, #folders h2:focus, #timers h2:focus, #username h2:focus { outline: none; }
+.settings-section h2:focus-visible, #devices h2:focus-visible, #folders h2:focus-visible, #timers h2:focus-visible, #username h2:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-heading-focus-offset); }
+.settings-lede { margin: 0 0 var(--space-4); color: var(--color-muted); line-height: var(--settings-lede-leading); }
+.settings-hint { margin: var(--space-3) 0 0; font-size: var(--settings-small-size); color: var(--color-muted); line-height: var(--settings-lede-leading); }
+.settings-card { display: flex; flex-direction: column; border-radius: var(--settings-card-radius); background: var(--color-surface); }
+.settings-row { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.settings-row + .settings-row { border-top: 1px solid var(--color-bg); }
+.settings-value { color: var(--color-muted); }
+.settings-section[data-state="ready"] .settings-value[data-on="true"] { color: var(--color-accent); }
+.settings-subhead { margin: var(--space-5) 0 var(--space-2); font-size: var(--settings-small-size); font-weight: 600; letter-spacing: var(--settings-small-tracking);
+  text-transform: uppercase; color: var(--color-muted); }
+.settings-notes { margin: 0; white-space: pre-line; }
+.settings-notes[data-state="unavailable"] { color: var(--color-muted); }
+.settings-licenses { margin: var(--space-3) 0; padding: 0; list-style: none; border-radius: var(--settings-card-radius); background: var(--color-surface); }
+.settings-license { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; font-family: var(--font-mono); font-size: var(--settings-small-size); overflow-wrap: anywhere; }
+.settings-license + .settings-license { border-top: 1px solid var(--color-bg); }
+.settings-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--settings-choice-min), 100%), 1fr)); gap: var(--space-3); }
+.settings-choice { padding: var(--settings-choice-padding); border: 1px solid var(--color-line); border-radius: var(--settings-card-radius); background: var(--color-surface);
+  color: var(--color-text); font: inherit; text-align: left; display: flex; flex-direction: column; gap: var(--settings-choice-gap); cursor: pointer; }
+.settings-choice[aria-checked="true"] { border: var(--settings-checked-border) solid var(--color-accent); }
+.settings-choice-label { font-weight: 600; }
+.settings-choice-hint { font-size: var(--settings-small-size); color: var(--color-muted); }
+.settings-preview { display: block; height: var(--settings-preview-height); border-radius: var(--settings-preview-radius); border: 1px solid var(--color-line-strong); }
+.settings-preview-light { background: linear-gradient(to top, var(--settings-preview-light-accent) 0 var(--settings-preview-stripe), var(--settings-preview-light-bg) var(--settings-preview-stripe)); }
+.settings-preview-dark { background: linear-gradient(to top, var(--settings-preview-dark-accent) 0 var(--settings-preview-stripe), var(--settings-preview-dark-bg) var(--settings-preview-stripe)); }
+.settings-preview-system { background: linear-gradient(to right, var(--settings-preview-light-bg) 50%, var(--settings-preview-dark-bg) 50%); }

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css"><link rel="stylesheet" href="./workspace.css"><link rel="stylesheet" href="./onboarding.css"><link rel="stylesheet" href="./username.css">
+<title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css"><link rel="stylesheet" href="./workspace.css"><link rel="stylesheet" href="./onboarding.css"><link rel="stylesheet" href="./username.css"><link rel="stylesheet" href="./settings.css">
 <script src="./update.js" defer></script><script src="./link.js" defer></script><script src="./settings.js" defer></script><script src="./footer.js" defer></script><script src="./delivery.js" defer></script><script src="./sync.js" defer></script><script src="./onboarding.js" defer></script><script src="./chats.js" defer></script><script src="./ui.js" defer></script><script src="./search.js" defer></script><script src="./multichat.js" defer></script><script src="./folders.js" defer></script><script src="./transcript.js" defer></script><script src="./requests.js" defer></script><script src="./compose.js" defer></script><script src="./typing.js" defer></script><script src="./quote.js" defer></script><script src="./viewer.js" defer></script><script src="./gif.js" defer></script><script src="./preview.js" defer></script><script src="./reactions.js" defer></script><script src="./pins.js" defer></script><script src="./delete.js" defer></script></head>
 <body data-view="link"><div class="app">
 <nav id="rail" class="rail" data-region="rail" aria-label="App" data-stories="disabled">
@@ -133,6 +133,19 @@
 </div>
 </section>
 <main class="link-page">
+<!-- MSGR-16.12-DESKTOP: the Settings section list, as design/exports/DesktopSettings.dc.html's settings column (the 28 px "Settings" title over 48 px section buttons; settings.css). settings-nav.js shows it only in body[data-view="settings"]; each button moves keyboard focus to its section's heading (buttons, never in-page links: navigation never leaves the exact entrypoint), and a section that is hidden right now is said in #settings-nav-note instead. Named gap: the artboard's per-section value column (Light, rowan.42, 2 of 5) is not rendered. -->
+<nav id="settings-nav" class="settings-nav" aria-labelledby="settings-title" hidden><h1 id="settings-title" class="settings-title">Settings</h1>
+<button class="settings-nav-item" type="button" data-target="appearance" aria-controls="appearance">Appearance</button>
+<button class="settings-nav-item" type="button" data-target="privacy" aria-controls="privacy">Privacy</button>
+<button class="settings-nav-item" type="button" data-target="username" aria-controls="username">Username</button>
+<button class="settings-nav-item" type="button" data-target="timers" aria-controls="timers">Disappearing messages</button>
+<button class="settings-nav-item" type="button" data-target="folders" aria-controls="folders">Chat folders</button>
+<button class="settings-nav-item" type="button" data-target="notifications" aria-controls="notifications">Notifications</button>
+<button class="settings-nav-item" type="button" data-target="calls" aria-controls="calls">Calls</button>
+<button class="settings-nav-item" type="button" data-target="backups" aria-controls="backups">Secure backups</button>
+<button class="settings-nav-item" type="button" data-target="devices" aria-controls="devices">Linked devices</button>
+<button class="settings-nav-item" type="button" data-target="about" aria-controls="about">Help and About</button>
+<p id="settings-nav-note" class="settings-nav-note" role="status" aria-live="polite"></p></nav>
 <div id="idle-banner" class="idle-banner" role="alert" hidden><svg class="idle-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg><span id="idle-banner-text"></span></div>
 <div class="link-layout">
 <section class="link-intro" aria-labelledby="link-title">
@@ -191,6 +204,32 @@
 <div id="timers-options" class="timer-options" role="radiogroup" aria-label="Default timer"></div>
 <p>For you the countdown starts when you send; for them, when they receive it. Timers under 1 day are never backed up.</p>
 <p id="timers-status" role="status" aria-live="polite"></p></section>
+<!-- MSGR-16.12-DESKTOP Settings > Appearance, as DesktopSettings.dc.html's Appearance section: Match system / Light / Dark as a radiogroup of cards with their aria-hidden previews (settings-sections.js over the same html[data-theme] override the rail's theme toggle writes; renderer-local, no capability; settings.css). Named gap: the choice is not saved (the renderer holds no storage and no capability saves it), so the app matches the system again after a restart, as the copy says. -->
+<section id="appearance" class="devices settings-section" aria-labelledby="appearance-title" data-state="ready" data-settings-only hidden><h2 id="appearance-title">Appearance</h2>
+<p class="settings-lede">Choose how the app looks on this computer. Your phone keeps its own setting.</p>
+<div id="appearance-options" class="settings-choices" role="radiogroup" aria-label="Theme">
+<button class="settings-choice" type="button" role="radio" aria-checked="true" tabindex="0" data-theme-choice="system"><span class="settings-preview settings-preview-system" aria-hidden="true"></span><span class="settings-choice-label">Match system</span><span class="settings-choice-hint">Follows your computer’s setting</span></button>
+<button class="settings-choice" type="button" role="radio" aria-checked="false" tabindex="-1" data-theme-choice="light"><span class="settings-preview settings-preview-light" aria-hidden="true"></span><span class="settings-choice-label">Light</span><span class="settings-choice-hint">Bright background, olive accent</span></button>
+<button class="settings-choice" type="button" role="radio" aria-checked="false" tabindex="-1" data-theme-choice="dark"><span class="settings-preview settings-preview-dark" aria-hidden="true"></span><span class="settings-choice-label">Dark</span><span class="settings-choice-hint">Ink background, lime accent</span></button></div>
+<p class="settings-hint">Not saved yet: after a restart the app matches your computer's setting again.</p></section>
+<!-- MSGR-16.12-DESKTOP Settings > Privacy, laid out as DesktopSettings.dc.html's Privacy section (a surface card of 52 px rows; settings.css), READ-ONLY: the phone's synced Read receipts and link previews switches over the existing sync.status (settings-sections.js). No capability changes a privacy setting from this computer, so there is no switch. Named gaps: who can see / find my number, typing indicators, block screen capture, always relay calls and the idle lock (no capability carries any of them). -->
+<section id="privacy" class="devices settings-section" aria-labelledby="privacy-title" data-state="unavailable" data-settings-only hidden><h2 id="privacy-title">Privacy</h2>
+<p class="settings-lede">Privacy settings are changed on your phone. This computer shows the ones it has synced.</p>
+<div class="settings-card"><div class="settings-row"><span>Read receipts</span><span id="privacy-receipts" class="settings-value">Unavailable</span></div>
+<div class="settings-row"><span>Generate link previews</span><span id="privacy-previews" class="settings-value">Unavailable</span></div></div>
+<p id="privacy-status" class="settings-hint" role="status" aria-live="polite">Privacy settings are unavailable on this computer right now.</p></section>
+<!-- MSGR-16.12-DESKTOP Settings > Notifications. Named gap: the design of record has no Notifications artboard (neither the board's design/msgr/Desktop.dc.html nor design/exports/DesktopSettings.dc.html) and no notification capability exists, so the section says so, with no control (the Privacy card vocabulary, settings.css). -->
+<section id="notifications" class="devices settings-section" aria-labelledby="notifications-title" data-state="unavailable" data-settings-only hidden><h2 id="notifications-title">Notifications</h2>
+<p id="notifications-status" class="settings-hint" role="status">Notifications are not available on this computer yet.</p></section>
+<!-- MSGR-16.12-DESKTOP Settings > Calls. Named gap: calls are specified on the board but not built (the rail's Calls button stays disabled), and the design of record has no calls settings artboard, so the section says so, with no control. -->
+<section id="calls" class="devices settings-section" aria-labelledby="calls-title" data-state="unavailable" data-settings-only hidden><h2 id="calls-title">Calls</h2>
+<p id="calls-status" class="settings-hint" role="status">Calls are not available on this computer yet.</p></section>
+<!-- MSGR-16.12-DESKTOP Settings > Secure backups, as DesktopSettings.dc.html's Secure backups section (its copy and card rows; settings.css). The phone owns backups and the recovery key: this computer never creates, holds or restores one, and no capability reads the backup status, so Status says unavailable rather than the artboard's sample value. Named gap: the Status and Plan values. -->
+<section id="backups" class="devices settings-section" aria-labelledby="backups-title" data-state="unavailable" data-settings-only hidden><h2 id="backups-title">Secure backups</h2>
+<p class="settings-lede">Backups are made and managed on your phone. This computer shows their status only.</p>
+<div class="settings-card"><div class="settings-row"><span>Status</span><span class="settings-value">Unavailable on this computer</span></div>
+<div class="settings-row"><span>Recovery key</span><span class="settings-value">Kept on your phone</span></div></div>
+<p id="backups-status" class="settings-hint" role="status">This computer cannot read your backup status yet. It never creates or holds a recovery key.</p></section>
 <section id="delivery" class="devices" aria-labelledby="delivery-title" hidden><h2 id="delivery-title">Messages</h2>
 <p id="delivery-status" role="status" aria-live="polite"></p>
 <ul id="delivery-pending" class="devices-list" aria-label="Queued messages"></ul>
@@ -203,6 +242,18 @@
 <section id="update" aria-labelledby="update-title"><h2 id="update-title">Updates</h2>
 <p id="update-status" role="status"></p><p id="update-version"></p><p id="update-notes"></p>
 <button id="update-install" type="button" hidden>Install update</button></section>
+<!-- MSGR-16.12-DESKTOP Settings > Help and About (about.js over about.status, update.status and about.openLink; the license list is the build-generated licenses.js, from package.json and package-lock.json). Release notes: the INSTALLED version's are the build-generated release-notes.js, from package.json's version and the committed release-notes.json (about.js withdraws them if about.status answers another version); the NEXT version's show only for a verified update offer (MSGR-16.17-DESKTOP / MSGR-16.13-DESKTOP), otherwise the section says none is offered. The license opens through the main process's fixed link (no URL in this page). Named gap: the design of record has no Help and About artboard; the section reuses the Privacy card vocabulary (settings.css), and no project, source or support link is defined, so none is offered. -->
+<section id="about" class="devices settings-section" aria-labelledby="about-title" data-state="loading" data-settings-only hidden><h2 id="about-title">Help and About</h2>
+<div class="settings-card"><div class="settings-row"><span>Version</span><span id="about-version" class="settings-value">Loading</span></div></div>
+<h3 class="settings-subhead">Release notes</h3>
+<p id="about-release-version" class="settings-value" hidden></p><p id="about-release-notes" class="settings-notes" data-state="unavailable">The release notes for this version are unavailable in this build.</p>
+<h3 class="settings-subhead">Next version</h3>
+<p id="about-notes-version" class="settings-value" hidden></p><p id="about-notes" class="settings-notes" data-state="unavailable">Release notes are unavailable.</p>
+<h3 class="settings-subhead">Open-source licenses</h3>
+<p class="settings-hint">Messenger Desktop is free software under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). It includes these packages and their licenses:</p>
+<ul id="about-licenses" class="settings-licenses" aria-label="Open-source licenses" data-state="unavailable"></ul>
+<button id="about-license-open" class="devices-button" type="button" disabled>Read the AGPL-3.0 license in your browser</button>
+<p id="about-status" class="settings-hint" role="status" aria-live="polite"></p></section>
 <div id="idle-footer" class="idle-footer" hidden><svg class="idle-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg><span id="idle-footer-text" role="status" aria-live="polite"></span></div>
 </main>
 <!-- MSGR-13.5-DESKTOP: deleting a chat folder (folders.js), reached from the folder tab's menu and from Settings > Chat folders, so both overlays sit outside the workspace and the settings page. The confirm dialog names the folder (textContent) with Cancel (focused) and Delete; the Undo toast shows for 5 seconds after a delete, and #folder-undo-live (always present, visually clipped) says what happened. Named gap: the design of record has no delete-confirm or undo artboard; the dialog reuses the Unlink this computer confirm (link.css .unlink-dialog, .devices-button) on the folder menu's surface panel, the toast the Desktop.dc.html linked-state footer card (16 px radius surface, 13 px muted line) with the 44 px accent button (workspace.css .folder-confirm, .folder-undo). -->
@@ -241,4 +292,4 @@
 <p id="block-note" class="folder-undo picker-empty" hidden></p>
 <p id="folder-undo-live" class="folder-undo-live" role="status" aria-live="polite" aria-atomic="true"></p>
 <div id="folder-undo" class="folder-undo" hidden><span id="folder-undo-text" class="folder-undo-text"></span><button id="folder-undo-button" class="button-accent" type="button">Undo</button></div>
-</div><script src="./diagnostics.js"></script><script src="./safety.js" defer></script><script src="./timer.js" defer></script><script src="./username.js" defer></script><script src="./block.js" defer></script></body></html>
+</div><script src="./diagnostics.js"></script><script src="./safety.js" defer></script><script src="./timer.js" defer></script><script src="./username.js" defer></script><script src="./block.js" defer></script><script src="./settings-nav.js" defer></script><script src="./settings-sections.js" defer></script><script src="./licenses.js" defer></script><script src="./release-notes.js" defer></script><script src="./about.js" defer></script></body></html>
