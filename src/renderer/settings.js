@@ -4,12 +4,13 @@
 // offers no way to link another device) and unlink.confirm. "Unlink this computer" opens a confirm dialog in the
 // renderer; Cancel closes it WITHOUT any request, so the link is untouched; Confirm sends unlink.confirm, after which
 // the main process wipes this computer and reloads the window to the link screen. While this computer is not linked it
-// polls settings.devices, so a link made in the running window is shown. Text is written with textContent.
+// polls settings.devices, so a link made in the running window is shown. Text is written with textContent. The This
+// computer row is listed only while linked (MSGR-11.60-DESKTOP).
 (() => {
   const region = document.getElementById('devices');
   if (!region) return;
   const by = (id) => document.getElementById(id);
-  const name = by('devices-name'), status = by('devices-status'), open = by('unlink-open');
+  const row = by('devices-row'), name = by('devices-name'), status = by('devices-status'), open = by('unlink-open');
   const dialog = by('unlink-dialog'), cancel = by('unlink-cancel'), confirm = by('unlink-confirm');
   const messages = { linked: 'This computer is linked to your phone.', unlinked: 'This computer is not linked.',
     unlinking: 'Unlinking this computer.', unreadable: 'Secure storage on this computer cannot be read.',
@@ -23,6 +24,8 @@
     const text = (messages[s.state] ?? messages.unavailable) + (s.remoteRevocationPending === true && s.state !== 'linked' ? pendingNote : '');
     if (status.textContent !== text) status.textContent = text;
     open.hidden = !(s.state === 'linked' || s.state === 'unreadable');
+    // MSGR-11.60-DESKTOP: the This computer row is listed only while this computer is linked (every other state hides it).
+    row.hidden = s.state !== 'linked';
     region.dataset.state = s.state;
   };
   const unavailable = () => render({ state: 'unavailable', deviceName: '', remoteRevocationPending: false });
