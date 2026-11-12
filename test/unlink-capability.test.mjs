@@ -138,6 +138,7 @@ test('AC2: in the production settings script, Confirm sends unlink.confirm once 
     assert.deepEqual(ui.calls.map((c) => JSON.stringify(c.payload)), ['{}', '{}', '{}']);
     assert.equal(ui.nodes.devices.dataset.state, 'unlinked'); assert.equal(ui.nodes['unlink-open'].hidden, true);
     assert.equal(ui.nodes['unlink-dialog'].hidden, true);
+    assert.equal(ui.nodes['devices-row'].hidden, true, 'MSGR-11.60: once unlinked, no This computer row is listed');
     assert.equal(h.deletes.length, 1); assert.deepEqual(h.wipes.items, [null]);
     await drain();
     assert.equal(ui.pending(), 1, 'unlinked again: polling resumes, so a new link in this window is shown');
@@ -172,6 +173,44 @@ test('AC2: polling stops once linked (startup race), stops on an unavailable bri
   const down = await loadSettingsUi(async () => { throw new Error('ipc down'); });
   await down.rendered(1); await drain();
   assert.equal(down.nodes.devices.dataset.state, 'unavailable'); assert.equal(down.pending(), 0, 'unavailable is terminal too');
+  assert.equal(down.nodes['devices-row'].hidden, true, 'MSGR-11.60: an unavailable view lists no This computer row');
+});
+// MSGR-11.60-DESKTOP: the Linked devices list shows the This computer row only while this computer is linked. The
+// vm harness measures the row's `hidden` property; the shipped CSS pin below is what makes it collapse for real,
+// because `.devices-item { display: flex }` overrides the UA [hidden] default.
+test('MSGR-11.60: an unlinked computer lists no This computer row on the first render', async () => {
+  const ui = await loadSettingsUi(async () => view('unlinked'));
+  await ui.rendered(1);
+  assert.equal(ui.nodes.devices.dataset.state, 'unlinked');
+  assert.equal(ui.nodes['devices-row'].hidden, true, 'no This computer row while unlinked');
+  assert.equal(ui.nodes['devices-name'].textContent, '');
+});
+test('MSGR-11.60: a linked computer keeps the This computer row and its device name on the first render', async () => {
+  const h = await unlinkHarness();
+  try {
+    const ui = await loadSettingsUi((channel) => call(boundaryFor(h), channel, {}));
+    await ui.rendered(1);
+    assert.equal(ui.nodes.devices.dataset.state, 'linked');
+    assert.equal(ui.nodes['devices-row'].hidden, false, 'the This computer row is listed while linked');
+    assert.equal(ui.nodes['devices-name'].textContent, 'Messenger Desktop');
+  } finally { await h.cleanup(); }
+});
+test('MSGR-11.60: a poll that finds the computer linked shows the row; the earlier unlinked render hid it', async () => {
+  const ui = await loadSettingsUi(async (channel, n) => view(n === 1 ? 'unlinked' : 'linked'));
+  await ui.rendered(1); await drain();
+  assert.equal(ui.nodes['devices-row'].hidden, true, 'first render: unlinked, no row');
+  assert.equal(ui.tick(), 1, 'the armed poll fires'); await ui.rendered(2);
+  assert.equal(ui.nodes.devices.dataset.state, 'linked');
+  assert.equal(ui.nodes['devices-row'].hidden, false, 'subsequent render: linked, row shown');
+  assert.equal(ui.nodes['devices-name'].textContent, 'Messenger Desktop');
+});
+test('MSGR-11.60: the shipped markup starts the row hidden and the shipped CSS really collapses a hidden row', async () => {
+  const html = await readFile(new URL('../dist/renderer/index.html', import.meta.url), 'utf8');
+  const start = html.indexOf('<section id="devices"');
+  const region = html.slice(start, html.indexOf('</section>', start));
+  assert.match(region, /<li\b[^>]*id="devices-row"[^>]*hidden>/, 'nothing claims membership before the first answer');
+  const css = await readFile(new URL('../src/renderer/link.css', import.meta.url), 'utf8');
+  assert.match(css, /\.devices-item\[hidden\] \{ display: none; \}/);
 });
 test('AC3: a remaining remote revocation is named on the settings screen', async () => {
   const ui = await loadSettingsUi(async () => ({ schemaVersion: 1, state: 'unlinked', deviceName: '', remoteRevocationPending: true }));

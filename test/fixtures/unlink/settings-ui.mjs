@@ -14,8 +14,9 @@ export async function loadSettingsUi(answer) {
   const node = (id, hidden = false) => ({ id, textContent: '', hidden, disabled: false, focus: () => focused.push(id),
     addEventListener(type, fn) { (listeners[`${id}:${type}`] ??= []).push(fn); } });
   const dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; if (k === 'state') { states.push(v); onRender(); } return true; } });
-  // The markup's initial attributes: the open button and the dialog start hidden.
-  const nodes = { devices: { ...node('devices'), dataset }, 'devices-name': node('devices-name'), 'devices-status': node('devices-status'),
+  // The markup's initial attributes: the This computer row (MSGR-11.60-DESKTOP), the open button and the dialog start hidden.
+  const nodes = { devices: { ...node('devices'), dataset }, 'devices-row': node('devices-row', true),
+    'devices-name': node('devices-name'), 'devices-status': node('devices-status'),
     'unlink-open': node('unlink-open', true), 'unlink-dialog': node('unlink-dialog', true), 'unlink-cancel': node('unlink-cancel'),
     'unlink-confirm': node('unlink-confirm') };
   const calls = [];

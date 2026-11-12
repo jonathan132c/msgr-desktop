@@ -55,6 +55,8 @@ main.link-page #update { margin-top: var(--link-layout-gap); }
 .devices-list { margin: 0; padding: 0; list-style: none; }
 .devices-item { display: flex; gap: var(--space-3); align-items: center; padding: var(--link-step-gap) var(--space-4);
   border: 1px solid var(--color-line); border-radius: var(--radius-3); color: var(--color-text); }
+/* MSGR-11.60-DESKTOP: display:flex above overrides the UA [hidden] rule, so the unlinked This computer row needs this. */
+.devices-item[hidden] { display: none; }
 .devices-name { color: var(--color-muted); }
 .devices-button { min-height: var(--size-control); padding: 0 18px; border: 1px solid currentColor; border-radius: var(--radius-2);
   background: none; color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
