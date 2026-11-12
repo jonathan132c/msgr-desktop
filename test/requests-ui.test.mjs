@@ -225,6 +225,7 @@ test('MSGR-15.8 the markup: the Report confirm is the folder confirm vocabulary,
   assert.match(html, /<div class="unlink-actions"><button id="report-cancel" class="devices-button" type="button">Cancel<\/button><button id="report-ok" class="devices-button unlink-confirm" type="button">Report<\/button><\/div>/);
   assert.match(html, /MSGR-15\.8-DESKTOP: Report on a direct message request[^>]*Named gap: the design of record has no report or confirm artboard/);
   const css = await read('src/renderer/workspace.css');
-  assert.match(css, /\.request-accept, \.request-report \{ flex-shrink: 0; \}/);
-  assert.match(css, /\.request-report:focus-visible \{ outline:/);
+  // MSGR-11.135-DESKTOP: the same rules may list further row buttons (the MSGR-15.7 .request-block; block-ui.test.mjs pins it).
+  assert.match(css, /\.request-accept, \.request-report(?:, \.[a-z-]+)* \{ flex-shrink: 0; \}/);
+  assert.match(css, /\.request-report:focus-visible(?:, \.[a-z-]+:focus-visible)* \{ outline:/);
 });

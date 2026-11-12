@@ -361,6 +361,17 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     dialog.setAttribute('role', 'alertdialog'); dialog.setAttribute('aria-modal', 'true'); dialog._hidden = true;
     const live = element('p', 'block-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
     overlayNodes.push(dialog, live);
+    // MSGR-11.135-DESKTOP: the visible failure line #block-note, modeled ONLY when the shipped markup carries it (the pre-fix
+    // renderer has none), with the class, role / aria-live and hidden the markup gives it, so the announcement model hears it
+    // exactly as a screen reader would.
+    const note = /<p id="block-note"([^>]*)>/.exec(blockHtml);
+    if (note) {
+      const node = element('p', 'block-note'), attr = (name) => new RegExp(`\\s${name}="([^"]*)"`).exec(note[1])?.[1] ?? null;
+      node.className = attr('class') ?? '';
+      for (const name of ['role', 'aria-live', 'aria-atomic']) if (attr(name) !== null) node.setAttribute(name, attr(name));
+      node._hidden = /\shidden(\s|$)/.test(note[1]);
+      overlayNodes.push(node);
+    }
   }
   tree(body, tree(element('div'), rail, workspace, page, ...overlayNodes));
   // MSGR-15.7-DESKTOP: every data-* write on the Block confirm and the details section wakes until() and reaches attributeFilter
