@@ -123,6 +123,86 @@ test('AC1/AC2 at the bottom: a viewport or content change keeps the newest in vi
   } finally { await f.cleanup(); }
 });
 
+// MSGR-14.26-DESKTOP: the message arrived but the transcript did not follow it. transcript.js pins the newest by a scrollTop
+// write, and the platform dispatches that write's scroll event at its next frame; a layout change in between (a re-wrap, a web
+// font, a card or thumbnail painted into a bubble) left the end further down, and the event was measured as the reader
+// scrolling away, so the keeper held an anchor from then on. Arrival (the bubble is there) and scroll (it is inside the
+// viewport) are asserted separately.
+test('MSGR-14.26 AC1 at the bottom: an incoming message is scrolled fully into view even when the bubble re-wraps before the pin\'s scroll event', async () => {
+  const f = await transcriptFixture();
+  try {
+    const view = await loadTranscriptUi(f);
+    await view.open(MARA);
+    const before = view.geometry();
+    assert.deepEqual([before.atNewest, view.visible(before.newest)], [true, true], 'precondition, measured: at the bottom, the newest fully visible');
+    const frame = view.holdScrollEvents();
+    const ref = await f.receive('A message from the other side of the lake that wraps onto more lines once laid out');
+    await view.poll();
+    await frame.held();
+    // Arrival: the new message is the newest bubble (asserted before any scroll is judged).
+    assert.deepEqual([view.geometry().newest, view.geometry().count], [ref, 24], 'arrival: the new message is the newest bubble');
+    // Before the next frame the new bubble re-wraps 60 px taller (two more lines once its font / content laid out).
+    view.t.children.at(-1).height += 60;
+    frame.release(); await view.settled('the next frame after the re-wrap');
+    const g = view.geometry();
+    assert.deepEqual([g.top, g.atNewest, g.pill, view.t.dataset.position], [g.max, true, null, 'newest'], 'scroll: still following the newest, no pill');
+    assert.equal(view.visible(ref), true, 'the new bubble is fully inside the viewport, with no user interaction');
+    // The next incoming message is followed too.
+    const next = await f.receive('And a second one');
+    await view.poll();
+    const h = view.geometry();
+    assert.deepEqual([h.newest, h.atNewest, h.pill], [next, true, null]);
+    assert.equal(view.visible(next), true);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.26 AC1 a 1:1 chat opened at the bottom follows an incoming message even when its newest bubble re-wrapped before the open\'s scroll event', async () => {
+  const f = await transcriptFixture();
+  try {
+    const view = await loadTranscriptUi(f);
+    const frame = view.holdScrollEvents();
+    await view.open(MARA);
+    await frame.held();
+    // Before the next frame the newest bubble re-wraps 60 px taller (a web font arriving after the first layout).
+    view.t.children.at(-1).height += 60;
+    frame.release(); await view.settled('the next frame after the re-wrap');
+    const before = view.geometry();
+    assert.deepEqual([before.atNewest, view.visible(before.newest), before.pill], [true, true, null], 'opened at the bottom, the newest fully visible');
+    const ref = await f.receive('Are you there?');
+    await view.poll();
+    const g = view.geometry();
+    assert.deepEqual([g.newest, g.count], [ref, 24], 'arrival');
+    assert.deepEqual([g.top, g.atNewest, g.pill], [g.max, true, null], 'scroll: followed, no pill');
+    assert.equal(view.visible(ref), true, 'the new bubble is fully inside the viewport');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.26 regression: a reader who scrolled up while a pin was pending is not pulled back to the newest', async () => {
+  const f = await transcriptFixture();
+  try {
+    const view = await loadTranscriptUi(f);
+    await view.open(MARA);
+    // A message arrives and is pinned; before that pin's scroll event is dispatched (the next frame) the reader scrolls up
+    // and the bubble re-wraps: scrollTop is no longer what the pin left, so this is a real scroll away, measured as it is.
+    const frame = view.holdScrollEvents();
+    await f.receive('Pinned, then scrolled away from');
+    await view.poll();
+    await frame.held();
+    view.t.children.at(-1).height += 60;
+    view.t.scrollTop = 300;
+    frame.release();
+    await view.until(() => view.t.dataset.position === 'anchored', 'the reader\'s scroll measured');
+    const anchor = view.anchorOf();
+    assert.equal(view.t.scrollTop, 300, 'not pulled back to the newest');
+    // The next message keeps the anchor and shows the pill.
+    const ref = await f.receive('While you read');
+    await view.poll();
+    assert.equal(view.offset(anchor.ref), anchor.at, 'the anchor holds');
+    const g = view.geometry();
+    assert.deepEqual([g.top, g.atNewest, g.newest, g.pill], [300, false, ref, 'New messages']);
+  } finally { await f.cleanup(); }
+});
+
 test('failure boundary: a receive in ANOTHER chat changes nothing in the open transcript (no refreshed signal, no scroll write)', async () => {
   const f = await transcriptFixture();
   try {

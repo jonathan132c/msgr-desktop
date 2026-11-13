@@ -81,7 +81,31 @@ function helpers(view) {
     await settled(`load of ${title}`);
     return shown;
   };
-  return { t, jump, settled, offset, max, geometry, anchorOf, scrollTo, poll, pollUnchanged, open };
+  /** MSGR-14.26-DESKTOP: the platform's frame, for `log`'s scroll events. The harness delivers a scroll event in a microtask
+   * after the write; the platform dispatches it at its NEXT FRAME, and layout can change in between (a re-wrap, a web font,
+   * a card or thumbnail painted into a bubble after the write). From this call, `log`'s scroll events are held; held()
+   * resolves once one is waiting; release() is that next frame: the listeners run ONCE (the platform coalesces a frame's
+   * scroll events) with the geometry as it is then, and the hold ends. */
+  const holdScrollEvents = (log = t) => {
+    const listeners = log.listeners.scroll ?? [], waiting = [];
+    log.listeners.scroll = [(event) => { waiting.push(event); }];
+    return {
+      held: () => view.until(() => waiting.length > 0, 'a scroll event is waiting for the next frame'),
+      release: () => {
+        log.listeners.scroll = listeners;
+        if (waiting.length > 0) for (const fn of listeners) fn(waiting.at(-1));
+        view.relayout();
+      },
+    };
+  };
+  /** Whether the message `ref` is fully inside `log`'s viewport (measured offset and height). */
+  const visible = (ref, log = t) => {
+    const n = log.children.find((m) => m.dataset.messageRef === ref);
+    if (n === undefined) return false;
+    const at = offset(ref, log);
+    return at >= 0 && at + n.height <= log.clientHeight;
+  };
+  return { t, jump, settled, offset, max, geometry, anchorOf, scrollTo, poll, pollUnchanged, open, holdScrollEvents, visible };
 }
 
 export async function loadTranscriptUi(f, options = {}) {

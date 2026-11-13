@@ -6,7 +6,8 @@
 // column's kept nodes handed back); a preview column's transcript holds the nodes multichat.js moved there.
 //   - At the bottom (within `slack` px of the end), anything that changes the content or the viewport (a send or receive
 //     appended, an image that finished loading, a wrap after a resize, the composer growing, a column opening or closing)
-//     keeps the newest message in view.
+//     keeps the newest message in view. MSGR-14.26-DESKTOP: the scroll event of the keeper's own pin, dispatched after a
+//     later relayout moved the end further down, is not the reader scrolling away; the newest is pinned again.
 //   - Scrolled up, the first message showing at the top is the anchor: after any such change it stays at the same offset
 //     from the transcript's top edge. In the active transcript a message that arrived below shows the "New messages" pill
 //     (#transcript-jump), which moves to the newest and hides, focus moving to the transcript; the pill never shows while at
@@ -34,7 +35,9 @@
   const watch = (log) => { if (sizes) for (const n of Array.from(log.children)) if (!watched.has(n)) { watched.add(n); sizes.observe(n); } };
 
   const keeper = (log, active) => {
-    let bottom = true, anchor = null, seen = log.dataset.load ?? '', known = new Set();
+    // `wrote`: the scrollTop this keeper's last pin left (null after a fresh load), so a scroll event can be told apart as the
+    // echo of that pin rather than the reader moving.
+    let bottom = true, anchor = null, seen = log.dataset.load ?? '', known = new Set(), wrote = null;
     const rel = (n) => n.getBoundingClientRect().top - log.getBoundingClientRect().top;
     const find = (ref) => Array.from(log.children).find((n) => n.dataset.messageRef === ref) ?? null;
     const pill = (show) => { if (active && jump.hidden === show) jump.hidden = !show; };
@@ -59,7 +62,15 @@
       if (bottom) pill(false);
       mark();
     };
-    const pin = () => { log.scrollTop = log.scrollHeight; };
+    const pin = () => { log.scrollTop = log.scrollHeight; wrote = log.scrollTop; };
+    /** A scroll event (MSGR-14.26-DESKTOP). The platform dispatches the event of a pin at its next frame, and layout can change
+     * in between (a re-wrap, a web font, a card or thumbnail painted into a bubble), leaving the end further down. When the
+     * reader has not moved (scrollTop is still what the pin left), that event is not a scroll away from the newest: the
+     * newest is pinned again. Any other scroll is measured as it is. */
+    const scrolled = () => {
+      if (bottom && wrote !== null && log.scrollTop === wrote && log.scrollHeight - log.clientHeight - log.scrollTop > slack) { pin(); return; }
+      measure();
+    };
     /** Moves the anchored message back to its offset; a gone anchor takes the newest mark the content carries (nodes
      * handed in from another column), else re-anchors on what shows now. */
     const restore = () => {
@@ -89,7 +100,7 @@
       const arrived = !fresh && now.some((r) => r !== '' && !known.has(r));
       seen = load; known = new Set(now);
       if (fresh) {
-        pill(false);
+        pill(false); wrote = null;
         const state = log.dataset.state;
         if (state === 'kept') adopt();
         if (state === 'navigated' || state === 'kept') { measure(); return; }
@@ -99,7 +110,7 @@
       if (arrived && !bottom) pill(true);
       mark();
     };
-    log.addEventListener('scroll', measure);
+    log.addEventListener('scroll', scrolled);
     new MutationObserver(settle).observe(log, active ? { childList: true, attributes: true, attributeFilter: ['data-load', 'data-refreshed'] } : { childList: true });
     if (sizes) sizes.observe(log);
     // A load event (capture: it does not bubble) is a size change too.
