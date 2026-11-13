@@ -233,7 +233,8 @@ async function manyGifs(a, { count = 32, bytes = animatedGif(), beforeOpen = () 
   const peer = a.f.device(alice, 1); await a.f.pairWith(peer);
   const frames = [];
   for (let i = 0; i < count; i++) frames.push(await a.f.frame(peer, a.peerUpload(typeof bytes === 'function' ? bytes(i) : bytes, { fileName: `${i}.gif`, contentType: 'image/gif', timestamp: a.h.clock.now - 1000 + i })));
-  await a.f.deliver(frames); await a.settled('many GIFs downloaded');
+  // Batches of 8: one deliver()'s 60 s settled() bound over all 32 downloads outran it in the loaded `npm test` run (6.6 s alone).
+  for (let i = 0; i < frames.length; i += 8) await a.f.deliver(frames.slice(i, i + 8)); await a.settled('many GIFs downloaded');
   beforeOpen();
   const t = view.by('transcript'), loads = view.signals.transcript.length;
   view.row(ALICE).click(); await view.until(() => view.signals.transcript.length > loads, 'many GIF transcript opened');
