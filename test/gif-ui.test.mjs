@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { alice } from './fixtures/messages/harness.mjs';
 import { attachmentsFixture, heldBoundary } from './fixtures/attachments/harness.mjs';
-import { animatedGif, framePixels, gifDelays, gifMetadataIn, nearBudgetGif } from './fixtures/attachments/gif-fixtures.mjs';
+import { animatedGif, frameColors, framePixels, gifDelays, gifMetadataIn, nearBudgetGif, stillGif } from './fixtures/attachments/gif-fixtures.mjs';
 import { loadSearchUi } from './fixtures/search/search-ui.mjs';
 
 const ALICE = 'Alice Liddell';
@@ -232,7 +232,7 @@ async function manyGifs(a, { count = 32, bytes = animatedGif(), beforeOpen = () 
   await view.rendered(1);
   const peer = a.f.device(alice, 1); await a.f.pairWith(peer);
   const frames = [];
-  for (let i = 0; i < count; i++) frames.push(await a.f.frame(peer, a.peerUpload(bytes, { fileName: `${i}.gif`, contentType: 'image/gif', timestamp: a.h.clock.now - 1000 + i })));
+  for (let i = 0; i < count; i++) frames.push(await a.f.frame(peer, a.peerUpload(typeof bytes === 'function' ? bytes(i) : bytes, { fileName: `${i}.gif`, contentType: 'image/gif', timestamp: a.h.clock.now - 1000 + i })));
   await a.f.deliver(frames); await a.settled('many GIFs downloaded');
   beforeOpen();
   const t = view.by('transcript'), loads = view.signals.transcript.length;
@@ -404,4 +404,96 @@ test('MSGR-11.130 R2 off-size/oversized ready answers are rejected before base64
     assert.ok(u.view.rgbaAllocations.every((b) => b.length === 64), 'only the stored thumbnail buffers were allocated');
     assert.ok(u.canvases().every((c) => shows(c, 0)), 'still thumbnails preserved');
   } finally { await teardown(a); }
+});
+
+// MSGR-11.101-DESKTOP: pause intent across recreated players, single-frame stills, one shared button style.
+// Pre-fix red run: fixtures/gif/prefix-red-controls.mjs -> retained/prefix-red-controls.log.
+/** A user-paused player recreated: asked once more, paused on frame 0 with Play, no timer; a script click changes nothing. */
+const stillPaused = async (u, asked, name) => {
+  await u.ready(); await u.view.idle();
+  assert.deepEqual([u.asks().length, u.box().dataset.gif, u.frameTimers().length, u.canvas().dataset.frame, shows(u.canvas(), 0), u.button().textContent],
+    [asked + 1, 'paused', 0, '0', true, 'Play'], `${name}: the pause intent outlived the player`);
+  u.button().click();
+  assert.deepEqual([u.box().dataset.gif, u.frameTimers().length], ['paused', 0], `${name}: a script-made click resumes nothing`);
+};
+const hideShow = async (u) => {
+  const c = u.canvas(); u.view.setHidden(true); u.view.setHidden(false);
+  await u.view.until(() => painted(u.canvas()) && u.canvas() !== c, 'a fresh thumbnail once shown');
+};
+
+test('MSGR-11.101 R1 hidden page: a GIF the user paused stays paused when its player is recreated; only a trusted Play resumes it (then hide / show autoplays again)', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await received(a);
+    await u.fire(gifDelays[0], 'frame 1');
+    u.button().dispatch('click', { isTrusted: true });
+    const asked = u.asks().length;
+    await hideShow(u);
+    await stillPaused(u, asked, 'shown again');
+    u.button().dispatch('click', { isTrusted: true }); assert.equal(u.box().dataset.gif, 'playing', 'the user asked for it');
+    await u.fire(gifDelays[0], 'resumed');
+    assert.ok(shows(u.canvas(), 1));
+    await hideShow(u); await u.ready();
+    assert.deepEqual([u.box().dataset.gif, u.frameTimers().length], ['playing', 1], 'control: Play cleared the intent, so it autoplays');
+  } finally { await teardown(a); }
+});
+
+test('MSGR-11.101 R1 control: a finite loop that ended on its own timer is not a pause; recreated after hide / show it autoplays', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await received(a, { bytes: animatedGif({ loop: 1 }) });
+    for (let round = 0; round < 2; round++) for (const [k, ms] of gifDelays.entries()) await u.fire(ms, `round ${round} frame ${k}`);
+    assert.deepEqual([u.box().dataset.gif, u.frameTimers().length], ['paused', 0], 'stopped by timer expiry');
+    await hideShow(u); await u.ready();
+    assert.deepEqual([u.box().dataset.gif, u.frameTimers().length, u.canvas().dataset.frame], ['playing', 1, '0']);
+  } finally { await teardown(a); }
+});
+
+test('MSGR-11.101 R2 multi-chat hand-back: a GIF the user paused, moved into a preview and handed back, stays paused until a trusted Play; an unpaused one plays when handed back', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await received(a), message = u.message(), box = u.box();
+    const handBack = async () => {
+      u.view.by('composer-note').appendChild(message);
+      await u.view.until(() => box.dataset.gif === undefined, 'the player stopped outside the active transcript');
+      u.t.appendChild(message);
+    };
+    u.button().dispatch('click', { isTrusted: true });
+    const asked = u.asks().length;
+    await handBack();
+    await stillPaused(u, asked, 'handed back');
+    u.button().dispatch('click', { isTrusted: true });
+    await u.fire(gifDelays[0], 'resumed');
+    assert.ok(shows(u.canvas(), 1));
+    await handBack(); await u.ready();
+    assert.deepEqual([u.box().dataset.gif, u.frameTimers().length], ['playing', 1], 'control: never re-paused, it plays when handed back');
+  } finally { await teardown(a); }
+});
+
+test('MSGR-11.101 R3 a single-frame GIF is a painted still: no Play / Pause, no frame timer, no data-gif; the adjacent animated GIF\'s control still works', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await manyGifs(a, { count: 2, bytes: (i) => (i === 0 ? stillGif() : animatedGif()) });
+    const [still, moving] = u.nodes().map((n) => u.box(n)), canvas = (b) => b.children.find((c) => c.className === 'msg-thumb');
+    const button = (b) => b.children.find((c) => c.className === 'msg-gif-play') ?? null, frameTimers = () => u.view.timers.filter((x) => gifDelays.includes(x.ms));
+    await u.view.until(() => canvas(still).dataset.frame === '0' && moving.dataset.gif === 'playing', 'both players answered'); await u.view.idle();
+    const rows = [frameColors[0], frameColors[0], frameColors[2], frameColors[2]], expected = Buffer.alloc(32);
+    for (let p = 0; p < 8; p++) { expected.set(rows[p % 4], p * 4); expected[p * 4 + 3] = 255; }
+    const c = canvas(still); assert.deepEqual([c.width, c.height, Buffer.from(c.bitmap).equals(expected)], [4, 2, true], 'measured: the one frame painted');
+    // Booleans and counts only: a DOM node in a failed deepEqual would be inspected whole.
+    assert.deepEqual([button(still) !== null, still.dataset.gif, frameTimers().length], [false, undefined, 1], 'no control or loop for one frame (the one timer is the animated GIF\'s)');
+    button(moving).dispatch('click', { isTrusted: true });
+    assert.deepEqual([moving.dataset.gif, frameTimers().length], ['paused', 0]);
+    button(moving).dispatch('click', { isTrusted: true });
+    assert.deepEqual([moving.dataset.gif, frameTimers().length, button(moving).textContent], ['playing', 1, 'Pause']);
+  } finally { await teardown(a); }
+});
+
+test('MSGR-11.101 R4 the file block\'s buttons and Play / Pause share ONE base, :focus-visible and .msg-own :focus-visible definition', async () => {
+  const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+  const count = (re) => (css.match(re) ?? []).length;
+  assert.deepEqual([count(/^\.msg-file-action, \.msg-gif-play \{ min-width: var\(--size-control\); height: var\(--size-control\);/gm),
+    count(/^\.msg-file-action:focus-visible, \.msg-gif-play:focus-visible \{/gm), count(/^\.msg-own \.msg-file-action:focus-visible, \.msg-own \.msg-gif-play:focus-visible \{/gm)],
+  [1, 1, 1], 'each shared rule exactly once');
+  assert.equal(count(/^(\.msg-own )?\.msg-(file-action|gif-play)(:focus-visible)? \{/gm), 0, 'no standalone duplicate of either button\'s rules');
 });

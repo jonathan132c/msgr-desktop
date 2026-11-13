@@ -10,21 +10,26 @@
 //     play count. A ready GIF plays IN the thumbnail's canvas on its own timer, frame by frame at the GIF's delays, and loops
 //     as its NETSCAPE block says (0 = forever; a finite count stops on the last frame; no block = once), and gets a
 //     Play / Pause button (button.msg-gif-play) in its file block: a pause control for the moving picture, acting ONLY on a
-//     trusted activation (a click, or Enter / Space on the focused button).
+//     trusted activation (a click, or Enter / Space on the focused button). MSGR-11.101: a ready GIF of ONE frame is a still
+//     picture: painted once, with no button, no timer and no data-gif. The user's trusted Pause is remembered by the message's
+//     opaque ref outside the player (at most 64 refs, oldest forgotten first), so a player recreated after a hidden page or
+//     a multi-chat hand-back stays paused on its first frame until a trusted Play; a finite loop that ends on its own is not
+//     a pause and plays again when recreated.
 //   - Reduced motion follows the OS accessibility signal (docs/product/desktop-spec.md: motion stops when the OS asks for
 //     less; workspace.css's typing precedent): while (prefers-reduced-motion: reduce) matches, nothing autoplays on load,
 //     receive or re-derive (the first frame stays still, with Play), only a trusted Play starts it, and the query turning on
 //     mid-play stops the timer at once (turning it off starts nothing).
 //   - Hidden page: document.hidden stops every timer, zeroes every held frame and clears every painted canvas at once
 //     (search.js also clears and removes the thumbnails); nothing is asked while hidden. Shown again, search.js paints fresh
-//     thumbnails and eligible ones are asked AGAIN (held frames are never replayed). Pending calls retain reservations
+//     thumbnails and eligible ones are asked AGAIN (held frames are never replayed; a user-paused one stays paused). Pending calls retain reservations
 //     through disposal and are cancelled by opaque request ref. The protection is the main process's
 //     (media-protection.ts, unchanged): a `protected` answer clears the canvas and drops the frames, and search.js's 1 s
 //     protection-only tick clears and removes the thumbnail canvases on its own protected answer (a separate path: a canvas
 //     that leaves the transcript drops its player here).
 //   - Multi-chat: only the active #transcript plays. A file block multichat.js moves into a preview column stops (frames
-//     dropped, button removed; the canvas keeps the still frame it showed); handed back, it is asked again and plays.
-// Signals: the file block's data-gif (playing | paused) per change, the canvas's data-frame per painted frame, and #transcript
+//     dropped, button removed; the canvas keeps the still frame it showed); handed back, it is asked again and plays (unless
+//     the user paused it).
+// Signals: the file block's data-gif (playing | paused; unset for a single-frame still) per change, the canvas's data-frame per painted frame, and #transcript
 // data-gifs once per answered ask or clear pass that changed what shows. Nothing logs.
 (() => {
   const transcript = document.getElementById('transcript'), bridge = window.msgr;
@@ -37,6 +42,16 @@
   const str = (v) => (typeof v === 'string' ? v : '');
   /** One player per thumbnail canvas: its frames (null until ready / once dropped), timer and position. */
   const players = new Map();
+  // MSGR-11.101: the user's explicit Pause, by opaque message ref, OUTSIDE the disposable players (a hide / show or a multi-chat
+  // hand-back recreates them). Insertion-ordered and bounded: past maxPaused the oldest intent is forgotten (that GIF autoplays).
+  const pausedRefs = new Set(), maxPaused = 64;
+  const intend = (ref, paused) => {
+    if (ref === '') return;
+    pausedRefs.delete(ref);
+    if (!paused) return;
+    pausedRefs.add(ref);
+    if (pausedRefs.size > maxPaused) pausedRefs.delete(pausedRefs.values().next().value);
+  };
   // Unresolved invocations outlive disposed players. Hiding MUST NOT reset this accounting or the frame reservations.
   const attempted = new WeakSet();
   let passes = 0, pending = 0, heldBytes = 0;
@@ -115,7 +130,8 @@
     // Only the user's own activation plays or pauses (a script-made click does nothing).
     b.addEventListener('click', (event) => {
       if (event.isTrusted !== true || players.get(p.canvas) !== p || p.frames === null) return;
-      if (p.playing) { stop(p); label(p); } else play(p);
+      // Only this explicit choice records intent (a finite loop ending on its own timer records nothing).
+      if (p.playing) { stop(p); label(p); intend(p.ref, true); } else { intend(p.ref, false); play(p); }
     });
     p.box.appendChild(b); p.button = b;
   };
@@ -131,8 +147,10 @@
       const frames = decode(a);
       if (frames === null) { players.delete(p.canvas); return; }
       p.frames = frames; heldBytes += frames.bytes.length; p.index = 0; p.played = 0;
+      // MSGR-11.101: a single frame is a still picture: painted, no Play / Pause, no timer, no data-gif.
+      if (frames.n === 1) { paint(p); signal(); return; }
       control(p); paint(p);
-      if (!reduced()) play(p); else label(p);
+      if (!reduced() && !pausedRefs.has(p.ref)) play(p); else label(p);
       signal();
     } finally { p.loading = false; pending--; scan(); }
   };

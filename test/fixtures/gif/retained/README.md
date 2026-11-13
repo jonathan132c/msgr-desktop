@@ -65,6 +65,13 @@ Coverage added for this slice (targeted suites run in the implementation phase; 
   `npm run layout` timed out twice in the MSGR-11.132 injected-pointer step (`msg-own: pointer outside rows`) on this
   host; gif.js is inert in that probe (no bridge). It needs a fresh `npm run layout` on an attended graphical session.
 
+- `prefix-red-controls.log` (MSGR-11.101-DESKTOP): the tests named `MSGR-11.101 R1`..`R4` in `test/gif-ui.test.mjs` run
+  against the UNMODIFIED base production code (`56018057`) with only that suite overlaid (`../prefix-red-controls.mjs <base>`):
+  R1 / R2 red on behavior (a user-paused GIF recreated after hide / show or a multi-chat hand-back was `playing` with a frame
+  timer and Pause), R3 red (a single-frame GIF had a Play / Pause button, `data-gif` and its own frame timer), R4 red (no
+  shared button rule: the file-action and GIF rules were duplicated). The `R1 control` (a finite loop ended by its own
+  timer autoplays when recreated) passes on the base by design. Retained once. gif.js is not an input of `gif-cases.json`.
+
 - `prefix-red-gif.log`: the two GIF suites (`test/image-gif.test.mjs`, `test/attachments-gif.test.mjs`) run against the
   UNMODIFIED base production code with only the new test files overlaid (`../prefix-red.mjs`): R1 `imageKind()` of a GIF is
   null (a GIF went around the isolated worker as a plain file) and R2 the peer-side AEAD (written independently in

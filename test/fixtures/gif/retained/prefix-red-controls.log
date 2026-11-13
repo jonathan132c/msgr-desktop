@@ -1,0 +1,127 @@
+# MSGR-11.101-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 56018057e0b4ebb6a4c3cd884d78d1a4719adafc (git archive), overlaid with ONLY these test files: test/gif-ui.test.mjs; built with the base sources.
+# Command: node --test --test-name-pattern="MSGR-11.101 R[1-4]" test/gif-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/gif/prefix-red-controls.mjs.
+✖ MSGR-11.101 R1 hidden page: a GIF the user paused stays paused when its player is recreated; only a trusted Play resumes it (then hide / show autoplays again) (5066.864916ms)
+✔ MSGR-11.101 R1 control: a finite loop that ended on its own timer is not a pause; recreated after hide / show it autoplays (2389.026041ms)
+✖ MSGR-11.101 R2 multi-chat hand-back: a GIF the user paused, moved into a preview and handed back, stays paused until a trusted Play; an unpaused one plays when handed back (1257.365958ms)
+✖ MSGR-11.101 R3 a single-frame GIF is a painted still: no Play / Pause, no frame timer, no data-gif; the adjacent animated GIF's control still works (1004.334833ms)
+✖ MSGR-11.101 R4 the file block's buttons and Play / Pause share ONE base, :focus-visible and .msg-own :focus-visible definition (0.77875ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 1
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13105.550084
+
+✖ failing tests:
+
+test at test/gif-ui.test.mjs:424:1
+✖ MSGR-11.101 R1 hidden page: a GIF the user paused stays paused when its player is recreated; only a trusted Play resumes it (then hide / show autoplays again) (5066.864916ms)
+  AssertionError [ERR_ASSERTION]: shown again: the pause intent outlived the player
+  + actual - expected
+  
+    [
+      2,
+  +   'playing',
+  +   1,
+  -   'paused',
+  -   0,
+      '0',
+      true,
+  +   'Pause'
+  -   'Play'
+    ]
+  
+      at stillPaused (file://<base>/test/gif-ui.test.mjs:414:10)
+      at async TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:432:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 2, 'playing', 1, '0', true, 'Pause' ],
+    expected: [ 2, 'paused', 0, '0', true, 'Play' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/gif-ui.test.mjs:453:1
+✖ MSGR-11.101 R2 multi-chat hand-back: a GIF the user paused, moved into a preview and handed back, stays paused until a trusted Play; an unpaused one plays when handed back (1257.365958ms)
+  AssertionError [ERR_ASSERTION]: handed back: the pause intent outlived the player
+  + actual - expected
+  
+    [
+      2,
+  +   'playing',
+  +   1,
+  -   'paused',
+  -   0,
+      '0',
+      true,
+  +   'Pause'
+  -   'Play'
+    ]
+  
+      at stillPaused (file://<base>/test/gif-ui.test.mjs:414:10)
+      at async TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:465:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 2, 'playing', 1, '0', true, 'Pause' ],
+    expected: [ 2, 'paused', 0, '0', true, 'Play' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/gif-ui.test.mjs:474:1
+✖ MSGR-11.101 R3 a single-frame GIF is a painted still: no Play / Pause, no frame timer, no data-gif; the adjacent animated GIF's control still works (1004.334833ms)
+  AssertionError [ERR_ASSERTION]: no control or loop for one frame (the one timer is the animated GIF's)
+  + actual - expected
+  
+    [
+  +   true,
+  +   'playing',
+  +   2
+  -   false,
+  -   undefined,
+  -   1
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:487:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ true, 'playing', 2 ],
+    expected: [ false, undefined, 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/gif-ui.test.mjs:495:1
+✖ MSGR-11.101 R4 the file block's buttons and Play / Pause share ONE base, :focus-visible and .msg-own :focus-visible definition (0.77875ms)
+  AssertionError [ERR_ASSERTION]: each shared rule exactly once
+  + actual - expected
+  
+    [
+  +   0,
+  +   0,
+  +   0
+  -   1,
+  -   1,
+  -   1
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:498:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, 0, 0 ],
+    expected: [ 1, 1, 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
