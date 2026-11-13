@@ -28,6 +28,43 @@ Validation commands (run against the built current sources):
   `image-gif.ts` participates in its digest. This requires the pinned Electron runtime, a usable GUI and OS secret store.
 - The controller owns `npm run check`. None of these commands is a passed result until its terminal receipt exists.
 
+MSGR-11.130-DESKTOP changes the local request/resource contract (proposed copy:
+`contracts/msgr-11-130-desktop.yaml`). Main admits **2 active loads + 8 metadata-only FIFO waiters before opening or
+decrypting**. The decoder retains at most **2 GIF frame jobs / 64 MiB of input**, posting one at a time. Each input is at
+most 32 MiB; each answer remains at most 160 px per edge, 500 frames and 16 MiB RGBA. The renderer retains at most **8
+players** and **32 MiB of frames plus pending worst-case 16 MiB reservations**, with at most **2 unresolved loads**.
+It admits canvases in stable transcript order; excess thumbnails stay still. Main/worker/IPC/base64/atob/canvas copies are
+additional, bounded as described in the proposed contract; this does not prove the product's overall memory target.
+
+The existing `attachments.animation` channel now requires exactly `{messageRef, requestRef, cancel}`. A load names both
+opaque lowercase 32-hex refs with `cancel=false`; cancellation names only requestRef, with messageRef empty and
+`cancel=true` (even while protected); both refs empty and `cancel=false` is protection-only. Busy/cancelled answers have
+zero frames. Pending operations keep their slots/reservations across hide/show and disposal. Queued cancellation removes
+metadata/decoder inputs without opening/posting; running work drains under its deadline. Discarded buffers are erased;
+stale renderer replies are rejected before allocating frames. No new preload channel or peer wire field is introduced.
+
+Coverage added for this slice (targeted suites run in the implementation phase; the repository gate is separate):
+
+- `test/gif-ui.test.mjs`: 32 real thumbnails through scan/ask/dispatcher/attachments/decoder, independent player/byte
+  limits (including valid near-16-MiB results), actual allocation zeroing, 50 actual visibility transitions with a held
+  worker, preview/removal and deliberately late ready replies.
+- `test/attachments-gif.test.mjs`: dispatcher flood with held storage, eight metadata waiters and busy overflow, 50 queued
+  cancellation generations, exact request/sender validation, protected in-flight decode, stop/settled and plaintext zeroing.
+- `test/image-metadata.test.mjs`: removable decoder FIFO, queued/active abort, input bounds, stale replies, deadline callback,
+  worker exit, malformed reply, throwing post and explicit stop. Timer expiry and stop are separate observations.
+
+- `prefix-red-resources.log`: the tests named `MSGR-11.130 R1`..`R4` run against the UNMODIFIED base production code with
+  only the MSGR-11.130 test files overlaid (`../prefix-red-resources.mjs <base>`). Through the base renderer and dispatcher
+  (`test/gif-ui.test.mjs`) they are red on behavior: 32 unresolved loads/reads instead of 2, 32 retained players instead of
+  8, 4 near-16-MiB players instead of 2, no cancellation sent on hide, 14 late loads instead of 2 reserved, an oversized
+  answer decoded. The dispatcher-level tests (`test/attachments-gif.test.mjs`) speak the new three-field request, which the
+  base refuses whole (`capability refused`), so their red is the missing request form, recorded as such. Retained once.
+- `exif-cases.json` / `viewer-cases.json` / `gif-cases.json` were regenerated through their producers after the decoder
+  change (`npm run attachments:evidence`, `viewer:evidence`, `gif:evidence`); never hand-edited.
+- INCOMPLETE: `test/layout/reports/darwin-arm64.json` (its digest covers `security.ts` and `gif.js`) is not regenerated.
+  `npm run layout` timed out twice in the MSGR-11.132 injected-pointer step (`msg-own: pointer outside rows`) on this
+  host; gif.js is inert in that probe (no bridge). It needs a fresh `npm run layout` on an attended graphical session.
+
 - `prefix-red-gif.log`: the two GIF suites (`test/image-gif.test.mjs`, `test/attachments-gif.test.mjs`) run against the
   UNMODIFIED base production code with only the new test files overlaid (`../prefix-red.mjs`): R1 `imageKind()` of a GIF is
   null (a GIF went around the isolated worker as a plain file) and R2 the peer-side AEAD (written independently in

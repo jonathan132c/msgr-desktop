@@ -1,7 +1,7 @@
 {
   "schema": "msgr-exif-cases/1",
   "ticket": "MSGR-14.20-DESKTOP",
-  "sourceDigest": "d4b65baafede8b73ff62892ffd5633a925423c62624135cc6f5ab7765eaef5f1",
+  "sourceDigest": "166c5831a58b75c709b24d58c9b4d03ebc1857baa68c7e700f8e3c27ebbd8ecd",
   "generated": "npm run attachments:evidence (plain node, the production worker code over the controlled fixtures)",
   "cases": [
     {

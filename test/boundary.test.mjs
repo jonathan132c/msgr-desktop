@@ -227,7 +227,7 @@ test('MSGR-14.12-DESKTOP: attachments.animation on an unlinked computer answers 
   const entry = 'file:///app/dist/renderer/index.html';
   const call = (payload) => dispatchCapability(attachmentsHandlers, { senderUrl: entry, entrypoint: entry, channel: 'attachments.animation', payload });
   for (const messageRef of ['', 'a'.repeat(32)]) {
-    assert.deepEqual(await call({ messageRef }), { schemaVersion: 1, state: 'protected', width: 0, height: 0, frames: 0, plays: 0, delays: '', rgba: '' });
+    assert.deepEqual(await call({ messageRef, requestRef: messageRef === '' ? '' : 'b'.repeat(32), cancel: false }), { schemaVersion: 1, state: 'protected', width: 0, height: 0, frames: 0, plays: 0, delays: '', rgba: '' });
   }
   await assert.rejects(call({ messageRef: 'nope' }), /capability refused/, 'a malformed ref is refused before anything');
 });

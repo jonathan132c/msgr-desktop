@@ -75,6 +75,10 @@ export const animatedGif = ({ metadata = true, loop = 0 } = {}) => gif({ loop, c
   frames: [1, 2, 3].map((i, k) => ({ w: 4, h: 4, indices: solid(i), delayCs: gifDelays[k] / 10 })) });
 /** Frame k of the good fixture as RGBA (4 x 4, opaque). */
 export const framePixels = (k) => { const out = Buffer.alloc(64); for (let p = 0; p < 16; p++) { out.set(frameColors[k], p * 4); out[p * 4 + 3] = 255; } return out; };
+/** Valid near-budget player: 163 x 160 x 160 RGBA = 16,691,200 bytes, independently of the eight-player cap. */
+export const nearBudgetGif = () => gif({ width: 160, height: 160, frames: Array.from({ length: 163 }, (_, i) => ({
+  w: 160, h: 160, indices: solid(1 + i % 3, 160 * 160), delayCs: 10,
+})) });
 /** A GIF87a single frame: a 4 x 2 picture whose left half is palette 1 and right half palette 3; no extension at all. */
 export const stillGif = () => gif({ version: '87a', height: 2, loop: null, frames: [{ w: 4, h: 2, gce: false, indices: [1, 1, 3, 3, 1, 1, 3, 3] }] });
 /** An interlaced 1 x 8 frame whose rows are palette 1..3 in turn (decoded order differs from display order). */

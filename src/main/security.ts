@@ -105,6 +105,10 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * box-filtered in the isolated media worker from the SANITIZED GIF only, bounded to a long edge of 160 px, at most 500 frames
  * and 16 MiB of RGBA per answer. The same window media protection, unchanged, is consulted before and after the decode
  * (`protected`, no pixels); nothing is stored and no URL, path, id, key or metadata crosses.
+ * MSGR-11.130 adds requestRef (an opaque per-invocation 32-hex ref) and cancel: loads name both refs with cancel=false;
+ * cancellation names only requestRef with messageRef='' and cancel=true, even while protected. Both refs empty with
+ * cancel=false is the protection-only form. Duplicate live refs refuse; admission pressure / cancellation carry no frames
+ * (`busy` / `cancelled`). Main admits 2 loads + 8 metadata waiters before any opening/decryption.
  * messages.openUrl (MSGR-14.15-DESKTOP) is served by links-boundary.ts: a user-activated message link, named only by the
  * transcript's opaque chat/message refs and the link's index in that message (no URL crosses IPC), is re-derived from the
  * encrypted history, checked by links.ts allowedLinkUrl() (http/https, a host, no credentials) and only then handed to the OS
@@ -298,7 +302,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', state: 'string' }) as FieldSpec }),
   'attachments.thumbnail': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
   'attachments.image': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: imagePixels }),
-  'attachments.animation': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
+  'attachments.animation': Object.freeze({ request: Object.freeze({ messageRef: 'string', requestRef: 'string', cancel: 'boolean' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', frames: 'number', plays: 'number', delays: 'string',
       rgba: 'string' }) as FieldSpec }),
   'safety.status': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
@@ -421,7 +425,7 @@ export interface CapabilityContract {
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
   'attachments.thumbnail': { request: { messageRef: string }; response: ImagePixels };
   'attachments.image': { request: { messageRef: string }; response: ImagePixels };
-  'attachments.animation': { request: { messageRef: string }; response: { schemaVersion: number; state: string; width: number; height: number; frames: number;
+  'attachments.animation': { request: { messageRef: string; requestRef: string; cancel: boolean }; response: { schemaVersion: number; state: string; width: number; height: number; frames: number;
     plays: number; delays: string; rgba: string } };
   'safety.status': { request: { ref: string }; response: { schemaVersion: number; state: string; digits: string; qr: string } };
   'safety.verify': { request: { ref: string; digits: string }; response: FolderDone };
@@ -502,6 +506,14 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   const known = channel as Capability;
   const spec = capabilities[known].request;
   if (!exactRecord(payload, spec)) return { ok: false, reason: 'malformed-request' };
+  // MSGR-11.130: three exact forms on the existing channel. Cancellation conveys no message authority.
+  if (known === 'attachments.animation') {
+    const ref = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
+    if (!(payload.cancel === true ? payload.messageRef === '' && ref(payload.requestRef)
+      : (payload.messageRef === '' && payload.requestRef === '') || (ref(payload.messageRef) && ref(payload.requestRef)))) {
+      return { ok: false, reason: 'malformed-request' };
+    }
+  }
   // Relay a fresh copy of exactly the validated fields (MSGR-16.15-DESKTOP: a hardcoded {} silently dropped optIn).
   const request = Object.fromEntries(Object.keys(spec).map((field) => [field, payload[field]]));
   return { ok: true, channel: known, request: request as CapabilityContract[Capability]['request'] };

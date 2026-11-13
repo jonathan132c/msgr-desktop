@@ -9,8 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { alice } from './fixtures/messages/harness.mjs';
-import { attachmentsFixture } from './fixtures/attachments/harness.mjs';
-import { animatedGif, framePixels, gifDelays, gifMetadataIn } from './fixtures/attachments/gif-fixtures.mjs';
+import { attachmentsFixture, heldBoundary } from './fixtures/attachments/harness.mjs';
+import { animatedGif, framePixels, gifDelays, gifMetadataIn, nearBudgetGif } from './fixtures/attachments/gif-fixtures.mjs';
 import { loadSearchUi } from './fixtures/search/search-ui.mjs';
 
 const ALICE = 'Alice Liddell';
@@ -36,7 +36,7 @@ async function received(a, { bytes = animatedGif(), reducedMotion = false } = {}
   const box = () => { const n = message(); return n ? (n.className === 'msg-own' ? n : n.children[0]).children[2] : null; };
   const canvas = () => box()?.children.find((c) => c.className === 'msg-thumb') ?? null;
   const button = () => box()?.children.find((c) => c.className === 'msg-gif-play') ?? null;
-  const asks = () => view.calls.filter((c) => c.channel === 'attachments.animation').map((c) => JSON.parse(c.payload).messageRef);
+  const asks = () => view.calls.filter((c) => c.channel === 'attachments.animation' && JSON.parse(c.payload).cancel !== true).map((c) => JSON.parse(c.payload).messageRef);
   const frameTimers = () => view.timers.filter((x) => gifDelays.includes(x.ms));
   /** The frame timer armed with `ms` (the GIF's own delay) runs, alone. */
   const fire = async (ms, name) => {
@@ -224,4 +224,184 @@ test('the theme: Play / Pause takes the file block\'s button rule (workspace.css
   assert.ok(rules.length >= 3, String(rules.length));
   for (const rule of rules) assert.doesNotMatch(rule, /#[0-9a-f]{3,8}\b|rgba?\(|\d+px/i, `no literal color or size: ${rule}`);
   assert.match(html, /<script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
+});
+
+/** Many real downloaded GIFs, opened by search.js. Hooks install ONLY after download/thumbnail derivation completes. */
+async function manyGifs(a, { count = 32, bytes = animatedGif(), beforeOpen = () => {} } = {}) {
+  const view = await loadSearchUi(a, { composer: true, gif: true }); a.view = view;
+  await view.rendered(1);
+  const peer = a.f.device(alice, 1); await a.f.pairWith(peer);
+  const frames = [];
+  for (let i = 0; i < count; i++) frames.push(await a.f.frame(peer, a.peerUpload(bytes, { fileName: `${i}.gif`, contentType: 'image/gif', timestamp: a.h.clock.now - 1000 + i })));
+  await a.f.deliver(frames); await a.settled('many GIFs downloaded');
+  beforeOpen();
+  const t = view.by('transcript'), loads = view.signals.transcript.length;
+  view.row(ALICE).click(); await view.until(() => view.signals.transcript.length > loads, 'many GIF transcript opened');
+  const nodes = () => t.children.filter((n) => n.dataset.kind === 'attachment');
+  const box = (n) => (n.className === 'msg-own' ? n : n.children[0]).children[2];
+  const canvases = () => nodes().map((n) => box(n).children.find((c) => c.className === 'msg-thumb')).filter(Boolean);
+  const controls = () => nodes().flatMap((n) => box(n).children.filter((c) => c.className === 'msg-gif-play'));
+  const loadsAsked = () => view.calls.filter((c) => c.channel === 'attachments.animation' && !JSON.parse(c.payload).cancel);
+  const cancellations = () => view.calls.filter((c) => c.channel === 'attachments.animation' && JSON.parse(c.payload).cancel);
+  await view.until(() => canvases().length === count, 'all real thumbnails painted');
+  return { view, t, nodes, box, canvases, controls, loadsAsked, cancellations };
+}
+
+/** Replay independent platform allocations/zeroing and bridge invocation lifetimes, including disposed generations. */
+function resourcePeaks(view, frameLength) {
+  const loads = new Set(), frames = new Set();
+  const peak = { loads: 0, players: 0, bytes: 0, committed: 0 };
+  for (const e of view.gifResourceEvents) {
+    if (e.kind === 'load') loads.add(e.ref);
+    if (e.kind === 'settled') loads.delete(e.ref);
+    if (e.array?.length === frameLength) {
+      if (e.kind === 'allocate') frames.add(e.array);
+      if (e.kind === 'zero') frames.delete(e.array);
+    }
+    const bytes = frames.size * frameLength;
+    peak.loads = Math.max(peak.loads, loads.size); peak.players = Math.max(peak.players, frames.size);
+    peak.bytes = Math.max(peak.bytes, bytes); peak.committed = Math.max(peak.committed, bytes + loads.size * 16 * 1_048_576);
+  }
+  return peak;
+}
+
+test('MSGR-11.130 R1 production scan admission: thirty-two thumbnails issue only two unresolved loads before storage/decryption', async () => {
+  const a = await attachmentsFixture(), storage = heldBoundary('renderer GIF storage');
+  try {
+    const u = await manyGifs(a, { beforeOpen: () => { a.reads.peak = 0; a.reads.beforeRead = (id) => storage.enter(id); } });
+    await storage.reached(2);
+    assert.deepEqual([u.loadsAsked().length, a.reads.active, storage.entries.length, u.controls().length], [2, 2, 2, 0]);
+    assert.ok(u.canvases().every((c) => shows(c, 0)), 'every deferred thumbnail still shows its measured first frame');
+    storage.release(); await u.view.idle();
+    assert.deepEqual([u.controls().length, u.loadsAsked().length, a.reads.peak], [8, 8, 2]);
+    const peaks = resourcePeaks(u.view, 192);
+    assert.deepEqual([peaks.loads, peaks.players], [2, 8]);
+    assert.ok(peaks.committed <= 32 * 1_048_576, 'actual frame allocations plus unresolved-call reservations');
+  } finally { storage.release(); await teardown(a); }
+});
+
+test('MSGR-11.130 R2 retained-player budget: eight small frame buffers, no rescan churn; disposal zeroes buffers and refills capacity', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await manyGifs(a); await u.view.idle();
+    const frames = () => u.view.rgbaAllocations.filter((b) => b.length === 192);
+    const live = () => frames().filter((b) => b.some((v) => v !== 0));
+    assert.deepEqual([u.controls().length, live().length, live().reduce((n, b) => n + b.length, 0)], [8, 8, 8 * 192]);
+    const first = u.nodes().slice(0, 8), old = live();
+    // A transcript mutation delivers the actual observer, then idle waits for every continuation it started.
+    u.t.dataset.thumbs = 'rescan'; await u.view.idle();
+    assert.equal(u.loadsAsked().length, 8, 'stable first-eight policy; no evictions or repeated loads');
+    for (const n of first) u.view.by('composer-note').appendChild(n);
+    await u.view.until(() => u.loadsAsked().length === 16, 'freed player slots refilled'); await u.view.idle();
+    assert.ok(old.every((b) => b.every((v) => v === 0)), 'discarded renderer allocations erased');
+    assert.deepEqual([u.controls().length, live().length], [8, 8]);
+    u.view.setHidden(true); await u.view.idle();
+    assert.equal(live().length, 0, 'hide zeroes every retained frame');
+    assert.equal(resourcePeaks(u.view, 192).players, 8, 'peak retention remains bounded during refill');
+  } finally { await teardown(a); }
+});
+
+test('MSGR-11.130 R2 frame-byte budget: valid near-16-MiB production worker results stop at two players, independently of the player count', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await manyGifs(a, { count: 4, bytes: nearBudgetGif() }); await u.view.idle();
+    const size = 163 * 160 * 160 * 4, frames = u.view.rgbaAllocations.filter((b) => b.length === size);
+    assert.deepEqual([u.loadsAsked().length, u.controls().length, frames.length], [2, 2, 2]);
+    assert.ok(frames.every((b) => b.some((v) => v !== 0)));
+    assert.ok(frames.reduce((n, b) => n + b.byteLength, 0) <= 32 * 1_048_576);
+    const peaks = resourcePeaks(u.view, size);
+    assert.deepEqual([peaks.loads, peaks.players, peaks.bytes], [2, 2, 2 * size]);
+    assert.ok(peaks.committed <= 32 * 1_048_576, 'reservation budget enforced at every load/allocation/zero event');
+    assert.deepEqual(u.canvases().slice(0, 2).map((c) => [c.width, c.height, Array.from(c.bitmap.subarray(0, 4))]),
+      [[160, 160, [0xe0, 0x20, 0x20, 255]], [160, 160, [0xe0, 0x20, 0x20, 255]]]);
+    u.view.setHidden(true); await u.view.idle();
+    assert.ok(frames.every((b) => b.every((v) => v === 0)));
+  } finally { await teardown(a); }
+});
+
+test('MSGR-11.130 R3 actual visibility handler: fifty pending hide/show transitions cancel decoder waiters without multiplying worker submissions', async () => {
+  const a = await attachmentsFixture(), worker = heldBoundary('visibility held frame worker');
+  try {
+    const u = await manyGifs(a, { count: 8, beforeOpen: () => {
+      a.mediaWorker.state.beforeReply = (r) => r.purpose === 'frames' ? worker.enter(r) : undefined;
+    } });
+    await worker.reached();
+    const old = u.canvases().map((c) => ({ c, paints: c.paints }));
+    for (let generation = 0; generation < 50; generation++) {
+      u.view.setHidden(true);
+      const asks = u.loadsAsked().length;
+      // search.js removes the canvases synchronously; an acknowledged production cancellation is an independent barrier.
+      const cancellations = u.cancellations();
+      assert.ok(cancellations.length > 0);
+      await a.call('attachments.animation', { ...JSON.parse(cancellations.at(-1).payload) });
+      assert.equal(u.loadsAsked().length, asks, 'hidden pages issue no new loads');
+      u.view.setHidden(false);
+      await u.view.until(() => u.canvases().length === 8, `generation ${generation}: fresh thumbnails`);
+      assert.equal(worker.entries.length, 1, 'one active decode drains; cancelled FIFO jobs never post');
+    }
+    worker.release(); await u.view.idle(); await a.attachments.settled();
+    assert.equal(u.controls().length, 8, 'current generation resumes');
+    for (const { c, paints } of old) assert.deepEqual([c.parentNode, c.paints, c.bitmap.every((v) => v === 0)], [null, paints, true], 'old canvas cannot repaint');
+    assert.equal(a.mediaWorker.state.spawned, 1, 'visibility cancellation does not replace the worker');
+    const peaks = resourcePeaks(u.view, 192);
+    assert.ok(peaks.loads <= 2 && peaks.players <= 8 && peaks.committed <= 32 * 1_048_576, 'peaks include all fifty disposed generations');
+  } finally { worker.release(); await teardown(a); }
+});
+
+test('MSGR-11.130 R4 late ready replies after hide/show, removal and preview movement cannot allocate frames or resurrect discarded players', async () => {
+  const a = await attachmentsFixture(), replies = heldBoundary('late ready bridge replies');
+  const call = a.call; let held = 0, intercept = true;
+  a.call = async (channel, payload) => {
+    const answer = await call(channel, payload);
+    if (intercept && channel === 'attachments.animation' && !payload.cancel && answer.state === 'ready' && held++ < 2) await replies.enter(answer);
+    return answer;
+  };
+  try {
+    const u = await manyGifs(a, { count: 8 }); await replies.reached(2);
+    const old = u.canvases().slice(0, 2).map((c) => ({ c, paints: c.paints }));
+    const moved = u.nodes()[0], removed = u.nodes()[1];
+    u.view.by('composer-note').appendChild(moved); removed.remove();
+    u.view.setHidden(true); u.view.setHidden(false);
+    await u.view.until(() => u.canvases().length === 6, 'fresh current-generation thumbnails');
+    assert.equal(u.loadsAsked().length, 2, 'unresolved reply reservations survive disposal');
+    intercept = false; replies.release(); await u.view.idle();
+    assert.equal(u.controls().length, 6);
+    assert.equal(u.view.rgbaAllocations.filter((b) => b.length === 192).length, 6, 'obsolete ready replies rejected before base64 allocation');
+    for (const { c, paints } of old) assert.equal(c.paints, paints, 'no late paint');
+    assert.equal(u.box(moved).children.some((c) => c.className === 'msg-gif-play'), false, 'preview has no control');
+  } finally { replies.release(); await teardown(a); }
+});
+
+test('MSGR-11.130 R4 removing just a retained canvas releases its frames/control/timer; returning it starts a fresh player', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await received(a), c = u.canvas(), frames = u.view.rgbaAllocations.find((b) => b.length === 192);
+    c.remove();
+    await u.view.until(() => u.box().dataset.gif === undefined, 'canvas subtree departure disposes player');
+    await u.view.idle();
+    assert.deepEqual([frames.every((v) => v === 0), u.button(), u.frameTimers().length], [true, null, 0]);
+    const paints = c.paints;
+    u.box().appendChild(c); await u.ready();
+    assert.equal(u.asks().length, 2);
+    assert.deepEqual([c.paints, c.dataset.frame, shows(c, 0)], [paints + 1, '0', true]);
+  } finally { await teardown(a); }
+});
+
+test('MSGR-11.130 R2 off-size/oversized ready answers are rejected before base64 frame allocation', async () => {
+  const a = await attachmentsFixture(), call = a.call;
+  let corrupt = 0;
+  a.call = async (channel, payload) => {
+    const answer = await call(channel, payload);
+    if (channel !== 'attachments.animation' || answer.state !== 'ready') return answer;
+    // Independently corrupt a production reply after the dispatcher: neither shape can consume a frame reservation.
+    return ++corrupt % 2 === 0 ? { ...answer, rgba: answer.rgba + 'AAAA' }
+      : { ...answer, width: 160, height: 160, frames: 500, delays: new Array(500).fill(100).join(' ') };
+  };
+  try {
+    const u = await manyGifs(a, { count: 4 }); await u.view.idle();
+    assert.equal(u.loadsAsked().length, 4);
+    assert.equal(u.controls().length, 0);
+    assert.ok(u.view.rgbaAllocations.every((b) => b.length === 64), 'only the stored thumbnail buffers were allocated');
+    assert.ok(u.canvases().every((c) => shows(c, 0)), 'still thumbnails preserved');
+  } finally { await teardown(a); }
 });
