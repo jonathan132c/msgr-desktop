@@ -62,7 +62,8 @@ test('AC2 production UI: Accept moves the request to the chats once; the list ke
     // chats.js repaints on its next poll: the request row became a chat row.
     view.tick();
     const repainted = await view.rendered(2);
-    assert.ok(titles(repainted).includes('Unknown'), 'joined #chat-rows');
+    // MSGR-15.18-DESKTOP AC3: once accepted, the untitled row is named by the synced username, never "Unknown".
+    assert.ok(titles(repainted).includes('cara.07') && !titles(repainted).includes('Unknown'), 'joined #chat-rows');
     assert.equal(repainted.requests, '2 message requests');
     assert.deepEqual((await f.phoneGets()).map((d) => [d.kind, d.peerAci]), [['acceptSync', cara]], 'one acceptance synced');
     assert.equal(view.calls.filter((c) => c.channel === 'chats.accept').length, 1);

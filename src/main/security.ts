@@ -359,6 +359,14 @@ export const capabilities = Object.freeze({
   'about.openLink': Object.freeze({ request: Object.freeze({ link: 'string' }) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
   'backups.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string', backup: 'string',
     status: 'string', plan: 'string', lastBackup: 'string', note: 'string' }) as FieldSpec }),
+  // MSGR-15.18-DESKTOP: cached presentation only, opaque row/member/picture references, protected bounded pixels.
+  'profiles.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', revision: 'number', allowed: 'boolean', name: 'string', about: 'string', pictureRef: 'string' }) as FieldSpec }),
+  'profiles.details': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', name: 'string', about: 'string', pictureRef: 'string', members: 'number' }) as FieldSpec }),
+  'profiles.member': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', memberRef: 'string', name: 'string', about: 'string', pictureRef: 'string' }) as FieldSpec }),
+  'profiles.picture': Object.freeze({ request: Object.freeze({ ref: 'string', memberRef: 'string', pictureRef: 'string' }) as FieldSpec, response: imagePixels }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -467,6 +475,10 @@ export interface CapabilityContract {
   'about.openLink': { request: { link: string }; response: { schemaVersion: number; opened: boolean } };
   'backups.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; backup: string; status: string; plan: string; lastBackup: string;
     note: string } };
+  'profiles.status': { request: Record<string, never>; response: { schemaVersion: number; revision: number; allowed: boolean; name: string; about: string; pictureRef: string } };
+  'profiles.details': { request: { ref: string }; response: { schemaVersion: number; found: boolean; name: string; about: string; pictureRef: string; members: number } };
+  'profiles.member': { request: { ref: string; index: number }; response: { schemaVersion: number; found: boolean; memberRef: string; name: string; about: string; pictureRef: string } };
+  'profiles.picture': { request: { ref: string; memberRef: string; pictureRef: string }; response: ImagePixels };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
@@ -514,6 +526,12 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
       return { ok: false, reason: 'malformed-request' };
     }
   }
+  if (known.startsWith('profiles.')) {
+    const opaque = (v: unknown, empty = true) => typeof v === 'string' && ((empty && v === '') || /^[0-9a-f]{32}$/.test(v));
+    if (('ref' in payload && !opaque(payload.ref)) || ('memberRef' in payload && !opaque(payload.memberRef))
+      || ('pictureRef' in payload && !opaque(payload.pictureRef, false))
+      || ('index' in payload && (!Number.isInteger(payload.index) || (payload.index as number) < 0 || (payload.index as number) >= 1000))) return { ok: false, reason: 'malformed-request' };
+  }
   // Relay a fresh copy of exactly the validated fields (MSGR-16.15-DESKTOP: a hardcoded {} silently dropped optIn).
   const request = Object.fromEntries(Object.keys(spec).map((field) => [field, payload[field]]));
   return { ok: true, channel: known, request: request as CapabilityContract[Capability]['request'] };
@@ -538,5 +556,24 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
     if (!exactRecord(response, capabilities[verdict.channel].response)
       || (verdict.channel === 'sync.conversations' && response.schemaVersion !== 1)) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
+  if (!exactRecord(response, capabilities[verdict.channel].response)) throw new Error('capability refused');
+  if (verdict.channel.startsWith('profiles.')) {
+    if (response.schemaVersion !== 1) throw new Error('capability refused');
+    for (const field of ['name', 'about']) if (field in response && (response[field] as string).length > (field === 'name' ? 4096 : 1024)) throw new Error('capability refused');
+    for (const field of ['pictureRef', 'memberRef']) if (field in response && response[field] !== '' && !/^[0-9a-f]{32}$/.test(response[field] as string)) throw new Error('capability refused');
+    if ('revision' in response && (!Number.isSafeInteger(response.revision) || (response.revision as number) < 0)) throw new Error('capability refused');
+    if ('members' in response && (!Number.isInteger(response.members) || (response.members as number) < 0 || (response.members as number) > 1000)) throw new Error('capability refused');
+    if (verdict.channel === 'profiles.picture') {
+      const { state, width, height, rgba } = response;
+      if (state === 'ready') {
+        if (!Number.isInteger(width) || (width as number) < 1 || (width as number) > 160 || !Number.isInteger(height) || (height as number) < 1 || (height as number) > 160
+          || typeof rgba !== 'string' || rgba.length > 136536 || !/^[A-Za-z0-9+/]+={0,2}$/.test(rgba)) throw new Error('capability refused');
+        const bytes = Buffer.from(rgba, 'base64');
+        const valid = bytes.length === (width as number) * (height as number) * 4 && bytes.toString('base64') === rgba;
+        bytes.fill(0);
+        if (!valid) throw new Error('capability refused');
+      } else if (!['protected', 'unavailable'].includes(state as string) || width !== 0 || height !== 0 || rgba !== '') throw new Error('capability refused');
+    }
+  }
   return response;
 }

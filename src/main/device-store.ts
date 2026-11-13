@@ -29,6 +29,8 @@ export interface DeviceStore {
   get(namespace: Namespace, id: string): unknown;
   /** A copied, frozen snapshot of authenticated record IDs; no filesystem scan. */
   ids(namespace: Namespace): readonly string[];
+  /** In-memory change token for this open store, advanced only after a record commit. No stored bytes are copied. */
+  revision(namespace: Namespace, id?: string): number;
   /** Persists a JSON-serializable value, encrypted, before resolving. */
   put(namespace: Namespace, id: string, value: unknown): Promise<void>;
   putAttachment(id: string, bytes: Uint8Array): Promise<void>;
@@ -140,6 +142,8 @@ export async function openDeviceStore(dataDir: string, secretStore: SecretStore)
 
 function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: Map<Namespace, Map<string, unknown>>): DeviceStore {
   let open = true, queue: Promise<void> = Promise.resolve();
+  let changed = 0;
+  const namespaceRevisions = new Map<Namespace, number>(), recordRevisions = new Map<Namespace, Map<string, number>>();
   const table = (ns: unknown) => {
     const found = open && typeof ns === 'string' ? records.get(ns as Namespace) : undefined;
     if (!found) throw refused();
@@ -161,6 +165,10 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
       return value === undefined ? undefined : structuredClone(value);
     },
     ids(ns: Namespace): readonly string[] { return Object.freeze([...table(ns).keys()]); },
+    revision(ns: Namespace, id?: string): number {
+      table(ns); // A closed store must refuse even a cached read.
+      return (id === undefined ? namespaceRevisions.get(ns) : recordRevisions.get(ns)?.get(id)) ?? 0;
+    },
     async put(ns: Namespace, id: string, value: unknown): Promise<void> {
       const entries = table(ns);
       if (typeof id !== 'string') throw refused();
@@ -175,6 +183,10 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
           await writeAtomic(join(dir, `${ns}.rec`), seal(recordKey, `record/${ns}`, Buffer.from(JSON.stringify(Object.fromEntries(next)), 'utf8')));
         }
         entries.set(id, copy);
+        namespaceRevisions.set(ns, ++changed);
+        let revisions = recordRevisions.get(ns);
+        if (!revisions) { revisions = new Map(); recordRevisions.set(ns, revisions); }
+        revisions.set(id, changed);
       });
     },
     async putAttachment(id: string, bytes: Uint8Array): Promise<void> {
@@ -188,7 +200,7 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
     },
     close(): void {
       if (!open) return;
-      open = false; recordKey.fill(0); nameKey.fill(0); records.clear();
+      open = false; recordKey.fill(0); nameKey.fill(0); records.clear(); namespaceRevisions.clear(); recordRevisions.clear();
     },
   });
 }

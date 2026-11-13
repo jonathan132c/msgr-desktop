@@ -16,6 +16,7 @@ export const proposedTargetMs = 500, runsPerQuery = 40;
 /** The named queries, in order: what each one exercises. */
 export const queryNames = Object.freeze(['rare word', 'common word', 'two terms (AND)', 'prefix (2 letters)', 'prefix (4 letters)', 'in-chat scope', 'miss']);
 export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/device-store.ts', 'src/main/chats.ts', 'scripts/search-bench.mjs',
+  'src/main/profiles.ts', 'src/main/profile-codec.ts', 'src/main/username.ts',
   'test/fixtures/search/bench-evidence.mjs', 'test/fixtures/fake-secret-store.mjs']);
 
 export async function benchDigest(root = repoRoot) {

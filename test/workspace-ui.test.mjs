@@ -184,10 +184,11 @@ test('the rail carries Chats, Calls, conditional Stories, the theme toggle, Sett
     [['rail-chats', 'Chats'], ['rail-calls', 'Calls'], ['rail-stories', 'Stories'], ['rail-theme', 'Switch to light mode'], ['rail-settings', 'Settings'], ['rail-profile', 'Your profile']]);
   const css = await read('src/renderer/workspace.css');
   assert.match(css, /\.rail\[data-stories="disabled"\] \.rail-stories \{ display: none; \}/, 'disabled Stories is not rendered');
-  // The profile lays out the design's centered initials (600, 14 px); until a profile source exists it is a named gap.
+  // The profile lays out the design's centered initials (600, 14 px); MSGR-15.18-DESKTOP fills it from the own cached
+  // profile (profiles.js over profiles.status), closing the MSGR-13.1-DESKTOP named gap.
   assert.match(css, /\.rail-profile \{[^}]*display: flex;[^}]*align-items: center;[^}]*justify-content: center;[^}]*font-weight: 600;[^}]*font-size: var\(--ws-profile-text\);/);
   assert.match(css, /--ws-profile-text: 14px;/);
-  assert.match(html, /<!-- Named gap \(MSGR-13\.1-DESKTOP\): the profile initials[^>]*-->\n<span id="rail-profile"/);
+  assert.match(html, /<!-- MSGR-15\.18-DESKTOP: own cached profile presentation[^>]*-->\n<span id="rail-profile"/);
 });
 test('the conversation header exposes avatar, name, verified state, timer, call, search and the details toggle; details controls are labelled', async () => {
   const html = await read('src/renderer/index.html');

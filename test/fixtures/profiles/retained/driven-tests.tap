@@ -1,0 +1,400 @@
+TAP version 13
+# Subtest: iOS literal name vector: field key, exact sealing bytes and opening
+ok 1 - iOS literal name vector: field key, exact sealing bytes and opening
+  ---
+  duration_ms: 1.672208
+  type: 'test'
+  ...
+# Subtest: iOS literal about vector: field key, exact sealing bytes and opening
+ok 2 - iOS literal about vector: field key, exact sealing bytes and opening
+  ---
+  duration_ms: 0.301458
+  type: 'test'
+  ...
+# Subtest: iOS literal avatar vector: field key, exact sealing bytes and opening
+ok 3 - iOS literal avatar vector: field key, exact sealing bytes and opening
+  ---
+  duration_ms: 0.309708
+  type: 'test'
+  ...
+# Subtest: wrong version, truncated framing, authentication failure, wrong key and cross-field ciphertext each give one payload-free error
+ok 4 - wrong version, truncated framing, authentication failure, wrong key and cross-field ciphertext each give one payload-free error
+  ---
+  duration_ms: 1.020667
+  type: 'test'
+  ...
+# Subtest: exact-name/about/avatar-limits: Unicode characters AND bytes, no truncation, no embedded NUL or invalid Unicode
+ok 5 - exact-name/about/avatar-limits: Unicode characters AND bytes, no truncation, no embedded NUL or invalid Unicode
+  ---
+  duration_ms: 1.786958
+  type: 'test'
+  ...
+# Subtest: authenticated invalid UTF-8, empty/NUL/oversized names and wrong text buckets are refused on open too
+ok 6 - authenticated invalid UTF-8, empty/NUL/oversized names and wrong text buckets are refused on open too
+  ---
+  duration_ms: 0.308625
+  type: 'test'
+  ...
+# Subtest: production-nonce-is-fresh: repeated production seals differ and still open
+ok 7 - production-nonce-is-fresh: repeated production seals differ and still open
+  ---
+  duration_ms: 1.196416
+  type: 'test'
+  ...
+# Subtest: the producer profile GET contract requires the opaque version; optional avatarUrl absent/null are no avatar
+ok 8 - the producer profile GET contract requires the opaque version; optional avatarUrl absent/null are no avatar
+  ---
+  duration_ms: 1.554167
+  type: 'test'
+  ...
+# Subtest: GET-only-no-publishing: exact authenticated GET target, no body or key, no publishing API
+ok 9 - GET-only-no-publishing: exact authenticated GET target, no body or key, no publishing API
+  ---
+  duration_ms: 0.502084
+  type: 'test'
+  ...
+# Subtest: avatar locations require bounded HTTPS with no embedded credentials, fragments or whitespace
+ok 10 - avatar locations require bounded HTTPS with no embedded credentials, fragments or whitespace
+  ---
+  duration_ms: 0.111
+  type: 'test'
+  ...
+# Subtest: vector provenance distinguishes the literal cipher vector from decodable JPEG and unobserved native evidence
+ok 11 - vector provenance distinguishes the literal cipher vector from decodable JPEG and unobserved native evidence
+  ---
+  duration_ms: 1.470042
+  type: 'test'
+  ...
+# Subtest: bounded object GET receives no auth, cookies, profile key, body or redirect authority
+ok 12 - bounded object GET receives no auth, cookies, profile key, body or redirect authority
+  ---
+  duration_ms: 1.124375
+  type: 'test'
+  ...
+# Subtest: object reject rejects once with a payload-free error
+ok 13 - object reject rejects once with a payload-free error
+  ---
+  duration_ms: 0.304625
+  type: 'test'
+  ...
+# Subtest: object http rejects once with a payload-free error
+ok 14 - object http rejects once with a payload-free error
+  ---
+  duration_ms: 0.090833
+  type: 'test'
+  ...
+# Subtest: object interrupt rejects once with a payload-free error
+ok 15 - object interrupt rejects once with a payload-free error
+  ---
+  duration_ms: 0.089875
+  type: 'test'
+  ...
+# Subtest: object redirect rejects once with a payload-free error
+ok 16 - object redirect rejects once with a payload-free error
+  ---
+  duration_ms: 0.108958
+  type: 'test'
+  ...
+# Subtest: object oversize rejects once with a payload-free error
+ok 17 - object oversize rejects once with a payload-free error
+  ---
+  duration_ms: 0.103875
+  type: 'test'
+  ...
+# Subtest: timeout-is-not-stop: injected overall deadline expires an outstanding GET without an explicit abort
+ok 18 - timeout-is-not-stop: injected overall deadline expires an outstanding GET without an explicit abort
+  ---
+  duration_ms: 0.180375
+  type: 'test'
+  ...
+# Subtest: idle requester timeout independently destroys an outstanding request
+ok 19 - idle requester timeout independently destroys an outstanding request
+  ---
+  duration_ms: 0.122042
+  type: 'test'
+  ...
+# Subtest: stop-aborts-transfer: AbortSignal cancels without advancing any timer and late completion cannot resolve
+ok 20 - stop-aborts-transfer: AbortSignal cancels without advancing any timer and late completion cannot resolve
+  ---
+  duration_ms: 0.139792
+  type: 'test'
+  ...
+# Subtest: aborted relay operation detaches from a late bounded response and emits no second outcome
+ok 21 - aborted relay operation detaches from a late bounded response and emits no second outcome
+  ---
+  duration_ms: 0.274625
+  type: 'test'
+  ...
+# Subtest: stop before relay dispatch sends no authenticated request
+ok 22 - stop before relay dispatch sends no authenticated request
+  ---
+  duration_ms: 0.127667
+  type: 'test'
+  ...
+# Subtest: malformed-capability-is-refused: reviewed exact requests, opaque handles and bounded indices only
+ok 23 - malformed-capability-is-refused: reviewed exact requests, opaque handles and bounded indices only
+  ---
+  duration_ms: 1.4555
+  type: 'test'
+  ...
+# Subtest: malformed pixel responses and extra sensitive fields never cross the dispatcher
+ok 24 - malformed pixel responses and extra sensitive fields never cross the dispatcher
+  ---
+  duration_ms: 0.228958
+  type: 'test'
+  ...
+# Subtest: protected-or-stale-result-never-reveals-pixels before/after asynchronous decode, even across hide/show and service replacement
+ok 25 - protected-or-stale-result-never-reveals-pixels before/after asynchronous decode, even across hide/show and service replacement
+  ---
+  duration_ms: 1401.42075
+  type: 'test'
+  ...
+# Subtest: a committed roster revision invalidates reused access before an outstanding member picture can return pixels
+ok 26 - a committed roster revision invalidates reused access before an outstanding member picture can return pixels
+  ---
+  duration_ms: 872.239375
+  type: 'test'
+  ...
+# Subtest: encrypted-cache-and-private-diagnostics: actual store files and production logger refuse content/key/JPEG canaries
+ok 27 - encrypted-cache-and-private-diagnostics: actual store files and production logger refuse content/key/JPEG canaries
+  ---
+  duration_ms: 1429.872208
+  type: 'test'
+  ...
+# Subtest: renderer-has-no-file/network-authority: sandbox, context isolation, Node denial and CSP stay pinned
+ok 28 - renderer-has-no-file/network-authority: sandbox, context isolation, Node denial and CSP stay pinned
+  ---
+  duration_ms: 0.71825
+  type: 'test'
+  ...
+# Subtest: delivery backlog checks the linked-state record revision before reading a snapshot or refreshing profiles
+ok 29 - delivery backlog checks the linked-state record revision before reading a snapshot or refreshing profiles
+  ---
+  duration_ms: 3227.76075
+  type: 'test'
+  ...
+# Subtest: synced profile callback scopes revisions to the open store and retries unavailable state without fetching
+ok 30 - synced profile callback scopes revisions to the open store and retries unavailable state without fetching
+  ---
+  duration_ms: 83.804833
+  type: 'test'
+  ...
+# Subtest: timeout-is-not-stop: an outstanding transfer deadline preserves the cache, rejects late bytes and permits recovery
+ok 31 - timeout-is-not-stop: an outstanding transfer deadline preserves the cache, rejects late bytes and permits recovery
+  ---
+  duration_ms: 1002.278542
+  type: 'test'
+  ...
+# Subtest: stop-aborts-transfer: service stop cancels the outstanding GET and a late object cannot write a cache
+ok 32 - stop-aborts-transfer: service stop cancels the outstanding GET and a late object cannot write a cache
+  ---
+  duration_ms: 705.076916
+  type: 'test'
+  ...
+# Subtest: decoder-timeout-is-not-stop: fire the decoder timer AFTER the isolated worker acknowledges receipt, then recover
+ok 33 - decoder-timeout-is-not-stop: fire the decoder timer AFTER the isolated worker acknowledges receipt, then recover
+  ---
+  duration_ms: 832.897
+  type: 'test'
+  ...
+# Subtest: explicit decoder shutdown is separate: stop, kill and await the worker exit without firing a timer
+ok 34 - explicit decoder shutdown is separate: stop, kill and await the worker exit without firing a timer
+  ---
+  duration_ms: 793.318125
+  type: 'test'
+  ...
+# Subtest: garble: isolated decoder failure preserves the previous profile
+ok 35 - garble: isolated decoder failure preserves the previous profile
+  ---
+  duration_ms: 773.103833
+  type: 'test'
+  ...
+# Subtest: crash: isolated decoder failure preserves the previous profile
+ok 36 - crash: isolated decoder failure preserves the previous profile
+  ---
+  duration_ms: 779.028125
+  type: 'test'
+  ...
+# Subtest: malformed-jpeg: isolated decoder failure preserves the previous profile
+ok 37 - malformed-jpeg: isolated decoder failure preserves the previous profile
+  ---
+  duration_ms: 4488.300291
+  type: 'test'
+  ...
+# Subtest: changed-key cancels obsolete work; a completed stale generation cannot overwrite the newest profile
+ok 38 - changed-key cancels obsolete work; a completed stale generation cannot overwrite the newest profile
+  ---
+  duration_ms: 764.746667
+  type: 'test'
+  ...
+# Subtest: same-key notifications coalesce into one trailing refresh so a newer phone record is not lost behind an avatar GET
+ok 39 - same-key notifications coalesce into one trailing refresh so a newer phone record is not lost behind an avatar GET
+  ---
+  duration_ms: 821.277667
+  type: 'test'
+  ...
+# Subtest: a newly learned key cannot reuse an old avatar version after an earlier failed refresh
+ok 40 - a newly learned key cannot reuse an old avatar version after an earlier failed refresh
+  ---
+  duration_ms: 775.669333
+  type: 'test'
+  ...
+# Subtest: receive-retains-valid-key (semantic regression against the pre-profile decoder)
+ok 41 - receive-retains-valid-key (semantic regression against the pre-profile decoder)
+  ---
+  duration_ms: 0.551792
+  type: 'test'
+  ...
+# Subtest: fallback-profile-before-username-before-contact: username beats a stale synced title before a profile has resolved
+ok 42 - fallback-profile-before-username-before-contact: username beats a stale synced title before a profile has resolved
+  ---
+  duration_ms: 1.717875
+  type: 'test'
+  ...
+# Subtest: selected-header-refreshes-without-reselection when an existing row changes presentation
+ok 43 - selected-header-refreshes-without-reselection when an existing row changes presentation
+  ---
+  duration_ms: 4.47325
+  type: 'test'
+  ...
+# Subtest: unchanged profile polls do no detail/member/picture work; native access indexes are shared across rows and roster reads
+ok 44 - unchanged profile polls do no detail/member/picture work; native access indexes are shared across rows and roster reads
+  ---
+  duration_ms: 880.309
+  type: 'test'
+  ...
+# Subtest: production encrypted receive updates an already-selected header, details and row without focus/selection/transcript changes
+ok 45 - production encrypted receive updates an already-selected header, details and row without focus/selection/transcript changes
+  ---
+  duration_ms: 1417.017292
+  type: 'test'
+  ...
+# Subtest: all-four-surfaces-show-avatar-pixels: list, selected header, details and member rows use the real isolated JPEG decoder
+ok 46 - all-four-surfaces-show-avatar-pixels: list, selected header, details and member rows use the real isolated JPEG decoder
+  ---
+  duration_ms: 1417.744459
+  type: 'test'
+  ...
+# Subtest: fallback matrix uses profile, username, contact/title across list/header/details/members; group titles stay intact
+ok 47 - fallback matrix uses profile, username, contact/title across list/header/details/members; group titles stay intact
+  ---
+  duration_ms: 30.487792
+  type: 'test'
+  ...
+# Subtest: refreshKnown is linear for uncached synced contacts (revisioned store) and bounds GET concurrency
+ok 48 - refreshKnown is linear for uncached synced contacts (revisioned store) and bounds GET concurrency
+  ---
+  duration_ms: 5357.60575
+  type: 'test'
+  ...
+# Subtest: refreshKnown is linear for uncached synced contacts (unrevisioned store) and bounds GET concurrency
+ok 49 - refreshKnown is linear for uncached synced contacts (unrevisioned store) and bounds GET concurrency
+  ---
+  duration_ms: 7084.036917
+  type: 'test'
+  ...
+# Subtest: refreshKnown reindexes a committed snapshot between batches and prefers a key learned during the sweep
+ok 50 - refreshKnown reindexes a committed snapshot between batches and prefers a key learned during the sweep
+  ---
+  duration_ms: 811.405875
+  type: 'test'
+  ...
+# Subtest: presentation reuses validated profile/JPEG and fallback data until its record revision changes
+ok 51 - presentation reuses validated profile/JPEG and fallback data until its record revision changes
+  ---
+  duration_ms: 802.493291
+  type: 'test'
+  ...
+# Subtest: receive-retains-valid-key: authenticated encrypted contact text fetches its exact profile GET and updates native rows
+ok 52 - receive-retains-valid-key: authenticated encrypted contact text fetches its exact profile GET and updates native rows
+  ---
+  duration_ms: 668.3955
+  type: 'test'
+  ...
+# Subtest: malformed-key-keeps-text: absent/null/mistyped/noncanonical/wrong-length optional keys never start a lookup
+ok 53 - malformed-key-keeps-text: absent/null/mistyped/noncanonical/wrong-length optional keys never start a lookup
+  ---
+  duration_ms: 1390.440291
+  type: 'test'
+  ...
+# Subtest: unauthorized-source-does-not-fetch: unknown sender is refused before native decryption
+ok 54 - unauthorized-source-does-not-fetch: unknown sender is refused before native decryption
+  ---
+  duration_ms: 412.18925
+  type: 'test'
+  ...
+# Subtest: typing-tagged-text-does-not-fetch: authenticated text is refused as unsupported under a typing tag
+ok 55 - typing-tagged-text-does-not-fetch: authenticated text is refused as unsupported under a typing tag
+  ---
+  duration_ms: 462.996667
+  type: 'test'
+  ...
+# Subtest: failed-signal-authentication-does-not-fetch: a SignalMessage MAC mutation is natively refused as decrypt
+ok 56 - failed-signal-authentication-does-not-fetch: a SignalMessage MAC mutation is natively refused as decrypt
+  ---
+  duration_ms: 596.194875
+  type: 'test'
+  ...
+# Subtest: corrupt-field-preserves-previous-name: version/truncation/tag/wrong-key/base64 failures never partially replace cached fields
+ok 57 - corrupt-field-preserves-previous-name: version/truncation/tag/wrong-key/base64 failures never partially replace cached fields
+  ---
+  duration_ms: 502.370042
+  type: 'test'
+  ...
+# Subtest: changed-version-replaces-avatar; unchanged-version-avoids-object-download; avatar-removal-clears-pixels
+ok 58 - changed-version-replaces-avatar; unchanged-version-avoids-object-download; avatar-removal-clears-pixels
+  ---
+  duration_ms: 456.093875
+  type: 'test'
+  ...
+# Subtest: transport-failure-before-open: preserves the previous usable presentation and recovers
+ok 59 - transport-failure-before-open: preserves the previous usable presentation and recovers
+  ---
+  duration_ms: 485.26775
+  type: 'test'
+  ...
+# Subtest: authenticated-download-then-decrypt-failure: preserves the previous usable presentation and recovers
+ok 60 - authenticated-download-then-decrypt-failure: preserves the previous usable presentation and recovers
+  ---
+  duration_ms: 582.611709
+  type: 'test'
+  ...
+# Subtest: phone-content-refreshes-own-profile using the linked account key, without a new wire kind
+ok 61 - phone-content-refreshes-own-profile using the linked account key, without a new wire kind
+  ---
+  duration_ms: 464.436542
+  type: 'test'
+  ...
+# Subtest: linked-device-content-refreshes-own-profile using the linked account key, without a new wire kind
+ok 62 - linked-device-content-refreshes-own-profile using the linked account key, without a new wire kind
+  ---
+  duration_ms: 326.503875
+  type: 'test'
+  ...
+# Subtest: foreign-own-sync-does-not-refresh: foreign ACI/identity and same-device envelopes are refused before profile work
+ok 63 - foreign-own-sync-does-not-refresh: foreign ACI/identity and same-device envelopes are refused before profile work
+  ---
+  duration_ms: 327.71425
+  type: 'test'
+  ...
+# Subtest: the own-refresh guard gates only the refresh: a document handed over without another own device's envelope still reduces, with no profile GET
+ok 64 - the own-refresh guard gates only the refresh: a document handed over without another own device's envelope still reduces, with no profile GET
+  ---
+  duration_ms: 264.325167
+  type: 'test'
+  ...
+# Subtest: profile refresh never creates discovery matches or group members; pending-request listing is network-free
+ok 65 - profile refresh never creates discovery matches or group members; pending-request listing is network-free
+  ---
+  duration_ms: 402.284166
+  type: 'test'
+  ...
+1..65
+# tests 65
+# suites 0
+# pass 65
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21584.796709

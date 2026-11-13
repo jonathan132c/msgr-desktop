@@ -53,8 +53,8 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
  * Linked, snapshot applied, a session both ways with the phone; Alice (2 devices) and Bob (1) are other accounts.
  * `extraMembers` adds that many active members (one device each) to the synced group and the server's roster.
  */
-export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false, safety = false, previews = null } = {}) {
-  const h = paired ? await pairedHarness() : await unpairedHarness();
+export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false, safety = false, previews = null, others = 0, device = null } = {}) {
+  const h = paired ? await pairedHarness({ others, device }) : await unpairedHarness({ others, device });
   const extra = extraMemberAcis(extraMembers);
   // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone
   // re-sends the same state, newer, naming THIS account as the admin member (as a real phone of this account does), through
@@ -162,7 +162,7 @@ function compose(h, state) {
     enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive,
     // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
-    attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts,
+    attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts, profile: (aci, key) => { void h.hooks.profiles?.learn(aci, key); },
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
   h.hooks.connected.push(() => { typing.reset(); void messages.resume(); }); h.hooks.drafts = () => messages.draftPort();

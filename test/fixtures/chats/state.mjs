@@ -6,6 +6,9 @@
 // FAKES: only the harness's network edge (it records every request, so a test can prove none was made) and the clock.
 import { chatsBoundary } from '../../../dist/main/chats-boundary.js';
 import { createChats } from '../../../dist/main/chats.js';
+import { createProfiles } from '../../../dist/main/profiles.js';
+import { profileCodec } from '../../../dist/main/profile-codec.js';
+import { profileRoutes } from '../../../dist/main/profile-ports.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
 import { syncHarness } from '../sync/harness.mjs';
 import { chunkSnapshot, vector } from '../sync/phone.mjs';
@@ -43,6 +46,16 @@ export async function chatsFixture({ applied: withSnapshot = true } = {}) {
       if (h.sync.status().state !== 'applied') throw new Error('fixture snapshot did not apply');
     }
   } catch (error) { await h.cleanup(); throw error; }
+  // These established fixture names now come from resolved private profiles, ahead of their usernames. Seed through the
+  // production resolver/codec/store, with only the relay edge controlled. No profile is invented by createChats.
+  const key = Buffer.alloc(32, 0x42), records = new Map(snapshot.conversations.filter((c) => c.kind === 'direct' && c.title && c.requestState === 'accepted')
+    .map((c) => [c.recipientAci, { nameCiphertext: profileCodec.sealName(key, c.title), aboutCiphertext: profileCodec.sealAbout(key, ''),
+      identityKey: Buffer.concat([Buffer.of(5), Buffer.alloc(32)]).toString('base64'), updatedAt: 'controlled-profile' }]));
+  const profiles = createProfiles({ store: h.store, context: h.context,
+    routes: profileRoutes(async (_method, path) => ({ status: 200, body: Buffer.from(JSON.stringify(records.get(path.slice('/v1/profile/'.length)))) })),
+    objects: { get: async () => { throw new Error('fixture has no avatar'); } }, media: { prepare: async () => { throw new Error('fixture has no avatar'); } } });
+  if (withSnapshot) for (const aci of records.keys()) await profiles.learn(aci, key.toString('base64'));
+  profiles.stop(); await profiles.settled(); key.fill(0);
   const clock = { now: T }, link = { linked: true };
   const chats = createChats({ store: () => h.store(), linked: () => link.linked, drafts: () => h.mailbox.drafts(), now: () => clock.now });
   const handlers = chatsBoundary(() => chats, () => clock.now);

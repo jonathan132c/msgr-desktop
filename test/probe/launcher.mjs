@@ -46,6 +46,7 @@ import { mediaProbe } from './media.mjs';
 // MSGR-12.13-DESKTOP: launch routing and the onboarding steps driven in this production window (and a relaunched process).
 import { onboardingProbe } from './onboarding.mjs';
 import { linkPreviewProbe } from './link-preview.mjs';
+import { profilesProbe } from './profiles.mjs';
 
 // The production window and device store open inside app.whenReady(), which settles after this module body runs.
 const created = new Promise((resolve) => app.once('browser-window-created', (_event, win) => resolve(win)));
@@ -605,7 +606,7 @@ async function main() {
   try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); await unlinkProbe(); await idleProbe();
     await onboardingProbe({ check, within, wc: BrowserWindow.getAllWindows()[0].webContents });
     await linkPreviewProbe({ check, within, wc: BrowserWindow.getAllWindows()[0].webContents });
-    await mediaProbe({ check, within }); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
+    await mediaProbe({ check, within }); await profilesProbe({ check, within }); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
   await rm(userData, { recursive: true, force: true }).catch(() => undefined);
   const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
   report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';

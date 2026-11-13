@@ -19,7 +19,7 @@ const credentialNeedles = (token) => [auth.password, auth.username, ownAci, `${a
 const leaks = (text, token) => credentialNeedles(token).filter((needle) => text.includes(needle));
 
 test('the registry gains exactly the five username.* channels, newest last: closed flat schemas, no key, aci, id or token field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-11, -6), channels);
+  assert.deepEqual(Object.keys(capabilities).slice(-15, -10), channels); // MSGR-15.18-DESKTOP appended profiles.* last
   assert.deepEqual(capabilities['username.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', nickname: 'string', suffix: 'string', link: 'string', qr: 'string' } });
   assert.deepEqual(capabilities['username.check'], { request: { nickname: 'string' }, response: { schemaVersion: 'number', state: 'string', username: 'string' } });
   assert.deepEqual(capabilities['username.change'], { request: { username: 'string' }, response: { schemaVersion: 'number', state: 'string', username: 'string' } });

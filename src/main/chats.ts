@@ -5,6 +5,8 @@ import type { Draft } from './outbox.js';
 import type { SyncedConversation } from './sync-codec.js';
 import { isLowerUuid } from './sync-codec.js';
 import { readApplied, type AppliedState } from './sync.js';
+import { profileDisplayName, profileNameFromCache } from './profiles.js';
+import { currentUsername } from './username.js';
 
 /**
  * The desktop chat list and New message (MSGR-13.2-DESKTOP), main process only, over the encrypted device store. The iOS
@@ -74,8 +76,16 @@ export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: s
  * MSGR-15.8-DESKTOP: `id` is the conversation id Report purges this computer's copy of the request's messages under.
  */
 export type RequestMember = Readonly<{ ref: string; title: string; kind: ChatKind; aci: string | null; id: string }>;
-export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
+export interface ChatsStore {
+  get(namespace: Namespace, id: string): unknown;
+  put(namespace: Namespace, id: string, value: unknown): Promise<void>;
+  /** Production store change tokens; ports without them are revalidated on every read. */
+  revision?(namespace: Namespace, id?: string): number;
+}
 export interface ChatsPorts {
+  /** Cached only: a list or pending-request read never starts a network operation. */
+  profileName?(aci: string): string | null;
+  ownAci?(): string | null;
   /** The open device store, or null (closed, wiping). */
   store(): ChatsStore | null;
   /** This computer is linked (msgr-linked-device-context-v1 ready-for-initial-sync). */
@@ -187,6 +197,8 @@ export function createChats(ports: ChatsPorts): Chats {
   /** Acis that already have a phone-synced direct conversation (any state): a local start for one is superseded. */
   const directAcis = (v: View) => new Set((v.applied?.conversations ?? []).flatMap((c) => (c.kind === 'direct' && c.recipientAci ? [c.recipientAci] : [])));
   function membersOf(v: View): ChatMember[] {
+    const own = ports.ownAci?.() ?? null;
+    const profileName = (aci: string) => ports.profileName?.(aci) ?? profileNameFromCache(v.store, aci);
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
     // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
     const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
@@ -205,7 +217,11 @@ export function createChats(ports: ChatsPorts): Chats {
     const rows = [...synced, ...local].map((c) => {
       const a = activity.get(c.id), aci = c.kind === 'direct' ? c.aci : null, groupId = c.kind === 'group' ? c.groupId : null;
       return { id: c.id, timerSeconds: c.timerSeconds, aci, groupId,
-        row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
+        row: Object.freeze({ ref: chatRef(c.id), title: c.kind === 'direct' && aci
+          ? profileDisplayName(profileName(aci), username.get(aci), c.title)
+          : c.kind === 'noteToSelf' && own
+            ? profileDisplayName(profileName(own), currentUsername(v.store), c.title) : c.title,
+          kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
           lastActivityAt: a ? Math.max(a.lastActivityAt, c.since ?? 0) : c.since, unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
           draft: draftText.get(c.id) ?? '' }) };
     }).filter((r) => !hidden(r.id, r.row.lastActivityAt));
@@ -219,7 +235,7 @@ export function createChats(ports: ChatsPorts): Chats {
     const conversations = v.applied?.conversations ?? [];
     const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (blockedIn(v, c) || !accepted(v, c))).map((c) => c.recipientAci));
     const titled = new Map(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && c.title).map((c) => [c.recipientAci, c.title as string]));
-    return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci), name: titled.get(c.aci) ?? c.username ?? '' }))
+    return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci), name: profileDisplayName(ports.profileName?.(c.aci) ?? profileNameFromCache(v.store, c.aci), c.username, titled.get(c.aci)) }))
       .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));
   }
   function pendingOf(v: View): RequestMember[] {

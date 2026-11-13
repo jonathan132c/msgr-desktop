@@ -120,7 +120,7 @@ test('AC2 the picker lists already-synced contacts by display name and an opaque
     const names = [];
     for (let index = 0; index <= s.contacts; index++) names.push(await f.call('chats.contact', { index }));
     assert.deepEqual(names.map((c) => [c.found, c.name]), [[true, 'dad.04'], [true, 'Jonas Reyes'], [true, 'lena.06'], [true, 'Mara Okafor'],
-      [true, 'Priya Lal'], [false, '']], 'sorted by name; the conversation title wins over the username; the pending Stranger is not offered');
+      [true, 'Priya Lal'], [false, '']], 'sorted by name; the resolved private profile wins over the username; the pending Stranger is not offered');
     assert.deepEqual(Object.keys(names[0]), Object.keys(capabilities['chats.contact'].response));
     const refs = names.slice(0, 5).map((c) => c.ref);
     assert.ok(refs.every((r) => /^[0-9a-f]{32}$/.test(r)), 'each contact ref is 32 hex characters');
@@ -214,9 +214,9 @@ test('AC2 starting a new contact creates exactly one accepted direct conversatio
       timerSeconds: 0, pinned: false, blocked: false, requestState: 'accepted' }] });
     const merged = f.chats.rows();
     assert.equal(merged.length, before + 1);
-    assert.deepEqual([merged.filter((r) => r.title === 'Lena Park').length, merged.filter((r) => r.title === 'lena.06').length], [1, 0]);
-    const restart = await f.call('chats.start', { ref: await refOf(f, 'Lena Park') });
-    assert.equal(restart.ref, merged.find((r) => r.title === 'Lena Park').ref, 'starting again opens the phone\'s conversation');
+    assert.deepEqual([merged.filter((r) => r.title === 'Lena Park').length, merged.filter((r) => r.title === 'lena.06').length], [0, 1], 'username precedes a synced contact/title fallback');
+    const restart = await f.call('chats.start', { ref: await refOf(f, 'lena.06') });
+    assert.equal(restart.ref, merged.find((r) => r.title === 'lena.06').ref, 'starting again opens the phone\'s conversation');
     // A malformed or unknown ref starts nothing.
     for (const bad of ['', 'x', ref.toUpperCase(), `${ref}0`, strangerRef]) {
       assert.deepEqual(await f.call('chats.start', { ref: bad }), { schemaVersion: 1, started: false, ref: '' }, bad);

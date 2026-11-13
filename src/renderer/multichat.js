@@ -170,6 +170,7 @@
       node.setAttribute('aria-label', many ? `Window ${i + 1}: ${title}` : 'Conversation');
       if (p === null) return;
       write(p.name, title); write(p.avatar, d.initials || ''); p.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
+      p.avatar.dataset.profileAvatar = 'true'; p.avatar.dataset.profileRef = ref;
       write(p.num, String(i + 1)); p.num.title = `Window ${i + 1}`; p.num.hidden = !many; p.close.hidden = !many;
       p.close.setAttribute('aria-label', `Close window ${i + 1}`); write(p.field, `Message ${title}`); p.field.setAttribute('aria-label', `Message ${title}`);
     });
@@ -299,6 +300,6 @@
     if (changed) save();
     if (!restored && rows.children.length > 0 && rows.dataset.state !== 'unlinked') void restore();
   };
-  new MutationObserver(listed).observe(rows, { childList: true });
+  new MutationObserver(listed).observe(rows, { childList: true, attributes: true, attributeFilter: ['data-state'] });
   paint();
 })();

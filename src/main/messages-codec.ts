@@ -1,5 +1,5 @@
 import { attachmentKind, decodeAttachmentValue, decodeFile, encodeFileValue, type AttachmentFile, type PeerAttachment } from './attachments-codec.js';
-import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './sync-codec.js';
+import { canonicalJson, isLowerUuid, pad, strictBase64, syncDocumentVersion, unpad } from './sync-codec.js';
 
 /**
  * The peer content codec (MSGR-14.1-DESKTOP): pure, main process only. Every shape is transcribed from the implemented
@@ -105,7 +105,7 @@ export type PeerQuote = Readonly<{ timestamp: number; authorAci: string; text: s
 /** MSGR-14.16-DESKTOP: a link preview card as read (an absent or mistyped optional field is null). */
 export type PeerLinkPreview = Readonly<{ url: string; title: string | null; description: string | null; image: AttachmentFile | null }>;
 /** `quote` / `linkPreview` are present only when the document carries one. */
-export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview }>;
+export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview; profileKey?: string }>;
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
@@ -205,8 +205,10 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     if (value.quote !== undefined && quote === null) return null;
     // MSGR-14.16-DESKTOP: a bad card is dropped, never the text (tolerant, unlike the quote).
     const linkPreview = value.linkPreview === undefined ? null : readLinkPreview(value.linkPreview);
+    // content-schema.md: a malformed OPTIONAL profile key drops only the key, never the text.
+    const profileKey = typeof value.profileKey === 'string' && value.profileKey.length === 44 && strictBase64(value.profileKey, 32) ? value.profileKey : null;
     return Object.freeze({ kind: 'text', timestamp: value.timestamp, body: value.body, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer,
-      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}) });
+      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(profileKey ? { profileKey } : {}) });
   }
   if (value.kind === typingKind) {
     if (!(typingActions as readonly unknown[]).includes(value.action) || !count(value.timestamp)) return null;

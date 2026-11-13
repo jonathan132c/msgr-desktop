@@ -58,6 +58,7 @@
     // shows its own time label. The badge is the exact unread count (no cap); the label is `<name>[, <time>][, <n> unread]`.
     const time = d.kind === 'noteToSelf' && r.onTop === true ? 'Pinned' : (typeof r.timeLabel === 'string' ? r.timeLabel : '');
     p.avatar.className = d.tint ? `avatar tint-${d.tint}` : 'avatar'; write(p.avatar, d.initials);
+    p.avatar.dataset.profileAvatar = 'true'; p.avatar.dataset.profileRef = r.ref;
     write(p.name, title); write(p.time, time);
     write(p.preview, draft !== '' ? `Draft: ${draft}` : '');
     p.mention.hidden = r.mentioned !== true;
@@ -92,7 +93,7 @@
     if (!linked) close(false, true);
     if (s !== null && s.revision !== revision) {
       const list = linked ? await fetchRows(count(s.rows, 500)) : [];
-      if (list !== null) { place(list); showRequests(linked ? count(s.requests, 100000) : 0); revision = s.revision; }
+      if (list !== null) { place(list); showRequests(linked ? count(s.requests, 100000) : 0); revision = s.revision; rows.dataset.presentation = String(revision); }
     }
     rows.dataset.state = s === null ? 'unavailable' : linked ? 'linked' : 'unlinked';
   };

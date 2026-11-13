@@ -343,10 +343,12 @@ test('AC1 no request: the scan catches a planted network or upload call (not vac
 // (DELETE /v1/devices/:id and the 401 probe, same origin, only while linked). The fourth is MSGR-14.10-DESKTOP's
 // attachment-ports signedTransfer (a bare https PUT/GET of ciphertext to the server-minted signed URL, no credential).
 // The fifth is MSGR-14.16-DESKTOP's link-preview-ports (the sending computer's https GET of the page a user explicitly asked
-// to preview, every hop's address validated first, no credential). All are pinned to exactly their known hits.
+// to preview, every hop's address validated first, no credential). The sixth is MSGR-15.18-DESKTOP's profile-ports (the
+// bounded, credential-free https GET of a sealed avatar object; the profile GET itself rides unlink-ports httpsAuthed).
+// All are pinned to exactly their known hits.
 const updateNetwork = Object.freeze({ updater: [String(networkPatterns[1])], 'update-ports': [String(networkPatterns[3])],
   'link-ports': [String(networkPatterns[3])], 'unlink-ports': [String(networkPatterns[3])], 'attachment-ports': [String(networkPatterns[3])],
-  'link-preview-ports': [String(networkPatterns[3])] });
+  'link-preview-ports': [String(networkPatterns[3])], 'profile-ports': [String(networkPatterns[3])] });
 test('AC1 no request: the compiled main process and its sources contain no network, upload or analytics call', async () => {
   const files = [];
   for (const [dir, ext] of [['src/main/', '.ts'], ['dist/main/', '.js']]) {
@@ -394,7 +396,9 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     // MSGR-15.7-DESKTOP: the Block / Unblock script.
     // MSGR-16.12-DESKTOP: the Settings list, Appearance / Privacy, the generated license list and release notes and Help and About.
     ['<script src="./about.js" defer>', '<script src="./block.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
-      '<script src="./gif.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      '<script src="./gif.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>',
+      // MSGR-15.18-DESKTOP: the private profile presentation script.
+      '<script src="./profiles.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
       '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
       // MSGR-16.4-DESKTOP: Settings > Username.
@@ -492,6 +496,9 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const usernameList = [...(username.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const block = await readFile(new URL('contracts/msgr-15-7-desktop.yaml', root), 'utf8');
   const blockList = [...(block.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  // MSGR-15.18-DESKTOP: private profile presentation.
+  const profiles = await readFile(new URL('contracts/msgr-15-18-desktop.yaml', root), 'utf8');
+  const profilesList = [...(profiles.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   // MSGR-16.12-DESKTOP: Settings > Help and About.
   const about = await readFile(new URL('contracts/msgr-16-12-desktop.yaml', root), 'utf8');
   const aboutList = [...(about.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
@@ -501,7 +508,7 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...profilesList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

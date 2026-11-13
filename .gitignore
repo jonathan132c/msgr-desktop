@@ -6,3 +6,5 @@ coverage/
 .DS_Store
 .audit/
 .claude/settings.local.json
+__pycache__/
+*.pyc

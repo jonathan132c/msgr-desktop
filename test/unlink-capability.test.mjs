@@ -36,7 +36,9 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     // MSGR-16.12-DESKTOP: Help and About (the app version, a fixed named external link; no device, code or provisioning).
     'about.status', 'about.openLink',
     // MSGR-16.9-DESKTOP: Secure backups' read-only status (no device, code or provisioning).
-    'backups.status']);
+    'backups.status',
+    // MSGR-15.18-DESKTOP: private profile presentation (cached text and protected pictures; no device, code or provisioning).
+    'profiles.status', 'profiles.details', 'profiles.member', 'profiles.picture']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.

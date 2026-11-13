@@ -77,11 +77,13 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
       // About (licenses.js and the build-generated release-notes.js before about.js, which reports a list that did not render
       // and withdraws notes for another version).
       ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
-      ['src="./about.js" defer', '']]);
+      ['src="./about.js" defer', ''],
+      // MSGR-15.18-DESKTOP: cached profile presentation and protected canvas pixels only.
+      ['src="./profiles.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'profiles.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);
@@ -107,4 +109,10 @@ test('the provisioning network calls are main-process only: the renderer keeps c
 test('every window.open is denied and every permission request/check is refused', () => {
   assert.deepEqual(windowOpenAction(), { action: 'deny' });
   assert.equal(permissionDecision(), false);
+});
+test('private profile transport and native codec remain unreachable to renderer requests', () => {
+  const root = 'file:///app/dist/renderer/';
+  for (const url of ['https://relay.example/v1/profile/11111111-1111-4111-8111-111111111111', 'https://objects.example/avatar',
+    'file:///app/dist/main/profile-codec.js', 'file:///app/dist/main/profiles.js', 'file:///app/dist/main/media-worker.js']) assert.equal(mayRequest(url, root), false);
+  assert.equal(mayRequest(root + 'profiles.js', root), true);
 });

@@ -28,6 +28,7 @@ export const contentHeight = 800;
 export const tolerance = Object.freeze({ rail: 1, column: 16, edge: 2, anchor: 1 });
 
 export const layoutSources = Object.freeze(['src/main/security.ts', 'src/renderer/index.html', 'src/renderer/tokens.css', 'src/renderer/shell.css',
+  'src/renderer/profiles.js',
   'src/renderer/link.css', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/sync.js', 'src/renderer/chats.js', 'src/renderer/search.js',
   'src/renderer/multichat.js', 'src/renderer/transcript.js', 'src/renderer/folders.js', 'src/renderer/requests.js', 'test/layout/evidence.mjs', 'test/layout/probe.mjs',
   'test/layout/anchor.mjs', 'src/renderer/compose.js', 'src/renderer/typing.js',

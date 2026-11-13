@@ -60,10 +60,12 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'messages.delete',
       // MSGR-16.4-DESKTOP: Settings > Username, newest last.
       'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink', 'chats.blockStatus', 'chats.block', 'chats.unblock',
-      // MSGR-16.12-DESKTOP: Settings > Help and About (the version and a fixed named link), newest last.
+      // MSGR-16.12-DESKTOP: Settings > Help and About (the version and a fixed named link).
       'about.status', 'about.openLink',
       // MSGR-16.9-DESKTOP: Settings > Secure backups, the phone-synced status, read-only (the only backup channel).
-      'backups.status']);
+      'backups.status',
+      // MSGR-15.18-DESKTOP: private profile presentation, newest last.
+      'profiles.status', 'profiles.details', 'profiles.member', 'profiles.picture']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

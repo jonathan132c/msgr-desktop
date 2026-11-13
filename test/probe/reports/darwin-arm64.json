@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "4de3170297f87b126521c8570692ededf7de11591c3bc38ae2e83a56257149d7",
-  "startedAt": "2026-11-13T05:29:47.155Z",
+  "sourceDigest": "f84a9862313cd684dce281e12b3c618c2e793f093ae36147816bcb05cca6dfb5",
+  "startedAt": "2026-11-13T11:39:27.199Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -886,11 +886,11 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "36fc716a68a54452f7828ab268bdb7064a342f4a8b5e0a8026db069f0990e619"
+            "sha256": "c8d90e2d62504fd21d61a0db8f5af792f16a9efa9cdfb183177e99b4122acc3e"
           },
           {
             "file": "darwin-arm64-preview-loading.png",
-            "sha256": "89ec55e3db34ad1dd202c87ea8f57130edbd599b26d95de21e3d6b7d4405a29a"
+            "sha256": "023ea662af85f4d12e71d6ce534d8517c33df3f6f0080cfe0970509703ae8ed8"
           }
         ]
       }
@@ -1006,8 +1006,103 @@
         "minimized": "protected",
         "restored": "none"
       }
+    },
+    {
+      "name": "profiles: encrypted contact receive refreshes the selected production header and row without reselection",
+      "pass": true,
+      "observed": {
+        "rowUpdated": true,
+        "headerUpdated": true,
+        "detailsUpdated": true
+      }
+    },
+    {
+      "name": "profiles: real utility decoder paints expected pixels in list, header, details and members with visible exported sizes",
+      "pass": true,
+      "observed": {
+        "measurements": {
+          "list": {
+            "width": 44,
+            "height": 44,
+            "visible": true,
+            "rowHeight": 64,
+            "rgba": [
+              123,
+              44,
+              14,
+              255
+            ]
+          },
+          "header": {
+            "width": 44,
+            "height": 44,
+            "visible": true,
+            "rowHeight": null,
+            "rgba": [
+              123,
+              44,
+              14,
+              255
+            ]
+          },
+          "details": {
+            "width": 44,
+            "height": 44,
+            "visible": true,
+            "rowHeight": null,
+            "rgba": [
+              123,
+              44,
+              14,
+              255
+            ]
+          },
+          "member": {
+            "width": 44,
+            "height": 44,
+            "visible": true,
+            "rowHeight": 44,
+            "rgba": [
+              123,
+              44,
+              14,
+              255
+            ]
+          }
+        },
+        "separateUtilityPid": true
+      }
+    },
+    {
+      "name": "profiles: own phone and linked-device content refresh the production own presentation",
+      "pass": true,
+      "observed": {
+        "phone": true,
+        "linkedDevice": true,
+        "usedLinkedContextKey": true
+      }
+    },
+    {
+      "name": "profiles: profile observation contains only relay GETs and credential-free object GETs",
+      "pass": true,
+      "observed": {
+        "relayProfileGets": 5,
+        "objectGets": 2,
+        "setupRoutesObservedSeparately": true
+      }
+    },
+    {
+      "name": "profiles: hide/show and emitted lock/unlock erase and restore avatar pixels",
+      "pass": true,
+      "observed": {
+        "hiddenErased": true,
+        "shownRestored": true,
+        "emittedLockErased": true,
+        "emittedUnlockRestored": true,
+        "actualOsLock": "incomplete"
+      }
     }
   ],
-  "finishedAt": "2026-11-13T05:30:06.691Z",
+  "finishedAt": "2026-11-13T11:39:44.143Z",
   "result": "pass"
 }

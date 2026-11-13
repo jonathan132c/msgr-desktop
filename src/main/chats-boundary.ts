@@ -3,7 +3,8 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
 
 /**
  * The chat list capabilities (MSGR-13.2-DESKTOP), reached only through dispatchCapability(). They return no aci, number,
- * number hash, username of a titled conversation, conversation id, profile/group key or other key: a row is its title
+ * number hash, conversation id, profile/group key or other key: a row is its resolved presentation title (MSGR-15.18:
+ * profile name, username, available contact/title fallback),
  * (empty when the phone has none; the renderer shows "Unknown"), kind, `onTop` (pinned), a time label, the unread count,
  * the mention flag, a one-line draft preview and an opaque `ref`.
  *   - chats.status: linked, how many rows / message requests / picker contacts, and a `revision` that changes whenever

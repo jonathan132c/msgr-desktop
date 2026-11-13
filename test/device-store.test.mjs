@@ -88,6 +88,24 @@ test('MSGR-11.119 record IDs refuse invalid or closed namespaces', async (t) => 
   opened.store.close();
   for (const ns of deviceStoreModule.namespaces) assert.throws(() => opened.store.ids(ns), /^Error: device store refused$/);
 });
+test('native cache revisions follow committed writes, isolate unrelated records and refuse closed reads', async (t) => {
+  const { dataDir, secretStore } = await seeded(t), opened = await openDeviceStore(dataDir, secretStore);
+  assert.equal(opened.ok, true);
+  const store = opened.store;
+  t.after(() => store.close());
+  const before = store.revision('inbox'), record = store.revision('inbox', 'profile');
+  await store.put('inbox', 'profile', { name: 'Committed' });
+  const committed = store.revision('inbox', 'profile');
+  assert.ok(committed > record); assert.ok(store.revision('inbox') > before);
+  await store.put('inbox', 'other', { name: 'Other' });
+  assert.equal(store.revision('inbox', 'profile'), committed, 'unrelated records do not invalidate a profile');
+  assert.ok(store.revision('inbox') > committed);
+  await assert.rejects(store.put('inbox', 'profile', 1n));
+  assert.equal(store.revision('inbox', 'profile'), committed, 'a refused write cannot invalidate valid data');
+  store.close();
+  assert.throws(() => store.revision('inbox'), /device store refused/);
+  assert.throws(() => store.revision('inbox', 'profile'), /device store refused/);
+});
 test('the per-record inbox namespace seals one file per record: a put rewrites only its own file (RED against one file per namespace)', async (t) => {
   const { dataDir, secretStore } = await seeded(t);
   const dir = join(dataDir, storeDirName), opened = await openDeviceStore(dataDir, secretStore);

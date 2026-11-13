@@ -52,12 +52,18 @@ import { createUsernames } from '../dist/main/username.js';
 import { createChatBlock } from '../dist/main/chat-block.js';
 import { chatBlockBoundary } from '../dist/main/chat-block-boundary.js';
 import { usernameBoundary } from '../dist/main/username-boundary.js';
+import { profilesBoundary } from '../dist/main/profile-boundary.js';
+import { createProfiles } from '../dist/main/profiles.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
 const idle = { state: 'idle', reason: '', offeredVersion: '', notes: '' };
 const updateHandlers = updateBoundary({ snapshot: () => idle, install: async () => idle });
 const linkHandlers = linkBoundary(() => staticLinkFlow('unconfigured'));
 const unlinked = () => Object.freeze({ state: 'unlinked' });
+const profilesService = createProfiles({ store: () => null, context: unlinked, routes: { get: async () => { throw new Error('unused'); } },
+  objects: { get: async () => { throw new Error('unused'); } }, media: { prepare: async () => { throw new Error('unused'); } } });
+const profilesHandlers = profilesBoundary({ profiles: () => profilesService, chats: () => ({ members: () => [] }), store: () => null, context: unlinked,
+  protection: () => createMediaProtection({ linked: () => false }) });
 const refused = async () => { throw new Error('unused'); };
 const unlinkService = createUnlinkService({ context: unlinked, watch: refused, probe: refused, markUnlink: refused, deleteDevice: refused, wipe: async () => {}, delay: refused });
 const unlinkHandlers = unlinkBoundary({ context: unlinked, unlink: () => unlinkService, pendingRevocation: async () => false });
@@ -185,13 +191,13 @@ test('the native boundary module exports only its capability handler table, hold
     && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
     && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
-    && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')), ['boundary.status']);
+    && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.') && !c.startsWith('profiles.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
-    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers].map((table) => Object.keys(table));
+    actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers, profilesHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

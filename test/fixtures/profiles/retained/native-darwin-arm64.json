@@ -1,0 +1,113 @@
+{
+  "ticket": "MSGR-15.18-DESKTOP",
+  "sourceDigest": "90683dedb5e3358844c0b4e44b655b7fb9299946c31272cf664c5616da6123f5",
+  "producedAt": "2026-11-13T11:39:44.137Z",
+  "platform": "darwin",
+  "arch": "arm64",
+  "status": "passed",
+  "checks": [
+    {
+      "name": "profiles: encrypted contact receive refreshes the selected production header and row without reselection",
+      "pass": true,
+      "detail": {
+        "rowUpdated": true,
+        "headerUpdated": true,
+        "detailsUpdated": true
+      }
+    },
+    {
+      "name": "profiles: real utility decoder paints expected pixels in list, header, details and members with visible exported sizes",
+      "pass": true,
+      "detail": {
+        "measurements": {
+          "list": {
+            "width": 44,
+            "height": 44,
+            "visible": true,
+            "rowHeight": 64,
+            "rgba": [
+              123,
+              44,
+              14,
+              255
+            ]
+          },
+          "header": {
+            "width": 44,
+            "height": 44,
+            "visible": true,
+            "rowHeight": null,
+            "rgba": [
+              123,
+              44,
+              14,
+              255
+            ]
+          },
+          "details": {
+            "width": 44,
+            "height": 44,
+            "visible": true,
+            "rowHeight": null,
+            "rgba": [
+              123,
+              44,
+              14,
+              255
+            ]
+          },
+          "member": {
+            "width": 44,
+            "height": 44,
+            "visible": true,
+            "rowHeight": 44,
+            "rgba": [
+              123,
+              44,
+              14,
+              255
+            ]
+          }
+        },
+        "separateUtilityPid": true
+      }
+    },
+    {
+      "name": "profiles: own phone and linked-device content refresh the production own presentation",
+      "pass": true,
+      "detail": {
+        "phone": true,
+        "linkedDevice": true,
+        "usedLinkedContextKey": true
+      }
+    },
+    {
+      "name": "profiles: profile observation contains only relay GETs and credential-free object GETs",
+      "pass": true,
+      "detail": {
+        "relayProfileGets": 5,
+        "objectGets": 2,
+        "setupRoutesObservedSeparately": true
+      }
+    },
+    {
+      "name": "profiles: hide/show and emitted lock/unlock erase and restore avatar pixels",
+      "pass": true,
+      "detail": {
+        "hiddenErased": true,
+        "shownRestored": true,
+        "emittedLockErased": true,
+        "emittedUnlockRestored": true,
+        "actualOsLock": "incomplete"
+      }
+    }
+  ],
+  "pending": [
+    "Windows/Linux native hosts",
+    "real OS lock/capture",
+    "live phone/linked-device edit convergence",
+    "live relay/object storage",
+    "signing",
+    "operator-attended release checks"
+  ]
+}

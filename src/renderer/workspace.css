@@ -567,6 +567,13 @@ button:disabled { cursor: default; }
 .workspace[data-multi] .details-close { display: flex; }
 
 /* Details. */
+/* MSGR-15.18: existing exported avatar/row dimensions. No profile-specific values or remote image sources. */
+.avatar, .rail-profile { position: relative; overflow: hidden; }
+.profile-pixels { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.profile-details { display: flex; flex-direction: column; gap: var(--space-3); }
+.profile-details > .avatar { flex-shrink: 0; }
+.profile-member { justify-content: flex-start; }
+.profile-member > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .details-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .details h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-details-title); color: var(--color-text); }
 .details-about { color: var(--color-muted); line-height: 1.4; }

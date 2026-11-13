@@ -127,7 +127,11 @@ export async function linkPreviewProbe({ check, within, wc }) {
       'preview.cancel': (p) => { calls.cancel++; const answer = previewHandlers['preview.cancel'](p); cancelHandled(); return answer; } });
     await reload();
     await until("document.body.dataset.view === 'workspace' && by('chat-rows').children.length > 0", 'workspace and chats shown');
-    const ref = chats.rows().find((r) => r.title === 'Mara Okafor').ref;
+    // MSGR-15.18-DESKTOP: no private profile is resolved in this probe, so the row shows the synced username ahead of the
+    // conversation title (profile name, then username, then contact name).
+    const mara = chats.rows().find((r) => r.title === 'mara.01');
+    if (!mara) throw new Error('preview probe: direct chat row not listed');
+    const ref = mara.ref;
     await click(`#chat-rows [data-ref="${ref}"]`, 'open direct chat');
     await until(`by('composer').dataset.draft === ${JSON.stringify(ref)} && by('transcript').children.length > 0`, 'draft restored and transcript shown');
     await run("document.getElementById('composer-field').focus()", 'focus composer for reply shortcut');

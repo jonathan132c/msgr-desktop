@@ -44,12 +44,18 @@
   // Selection: one selected row; Back changes the pane (and closes a slide-over) but never the selection, so it survives.
   const tints = ['orange', 'green', 'blue', 'purple'];
   let selected = null;
+  const presentation = (row) => {
+    const d = row.dataset, title = d.title || 'Unknown';
+    write(head.name, title); write(head.avatar, d.initials || ''); head.avatar.setAttribute('aria-label', title);
+    head.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
+    head.avatar.dataset.profileAvatar = 'true'; head.avatar.dataset.profileRef = d.ref || '';
+    head.composer.setAttribute('placeholder', `Message ${title}`); head.composer.setAttribute('aria-label', `Message ${title}`);
+  };
   const open = (row) => {
     if (selected !== null && selected !== row) selected.setAttribute('aria-selected', 'false');
     selected = row; row.setAttribute('aria-selected', 'true');
     const d = row.dataset, title = d.title || 'Unknown';
-    write(head.name, title); write(head.avatar, d.initials || ''); head.avatar.setAttribute('aria-label', title);
-    head.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
+    presentation(row);
     head.verified.hidden = d.verified !== 'true';
     write(head.timer, d.timer || ''); head.timerLine.hidden = !d.timer;
     write(head.call, d.call || ''); head.call.hidden = !d.call;
@@ -64,6 +70,10 @@
     const row = event.target.closest('[role="option"]');
     if (row !== null && row.parentNode === rows) open(row);
   });
+  // Presentation revisions update the selected header in place: no click, focus move or transcript reload.
+  new MutationObserver(() => {
+    if (selected && selected.parentNode === rows) presentation(selected);
+  }).observe(rows, { attributes: true, attributeFilter: ['data-state'] });
   back.addEventListener('click', () => {
     workspace.dataset.pane = 'list'; if (!column.matches) setDetails(false);
     if (selected !== null) selected.focus();

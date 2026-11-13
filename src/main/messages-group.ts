@@ -27,6 +27,8 @@ export function membersOf(r: Ready, groupId: string): string[] | null {
 /** The acis addressed: the synced active members, less those a 409 said have no device left (`absent`); never anyone else. */
 export const rosterOf = (r: Ready, progress: Progress, groupId: string) => membersOf(r, groupId)?.filter((a) => !(progress.absent[groupId] ?? []).includes(a)) ?? null;
 export const devicesOf = (progress: Progress, aci: string) => progress.devices[aci] ?? [1];
+/** A device-id set, deduplicated and ascending (messages.ts's 409/410 corrections; moved here unchanged for its size gate). */
+export const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
 /** A group this computer may send to: synced, its conversation unblocked, this account an active (not pending) member. */
 export function sendableGroup(r: Ready, groupId: string | null | undefined): boolean {
   try { return activeIn(readApplied(r.store), groupId, r.ctx.aci); } catch { return false; }

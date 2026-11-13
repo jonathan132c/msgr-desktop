@@ -10,8 +10,8 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
   type ReceiptType, type TypingAction } from './messages-codec.js';
 import { receivedCard, storedCard, type LinkPreviews } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
-import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, windowed } from './messages-group.js';
-import { accountVersions, blockDecides, blockedDirect, typingMayLeave, type AccountVersions } from './messages-policy.js';
+import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, sortedSet, windowed } from './messages-group.js';
+import { accountVersions, blockDecides, blockedDirect, peerEnvelope, typingMayLeave, type AccountVersions } from './messages-policy.js';
 import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, readMessagesProgress, sameItem, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength, type Mailbox } from './outbox.js';
@@ -116,6 +116,8 @@ export const offlineRetryMs = 30_000, maxOfflineRetryMs = 600_000;
 /** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
 export const draftSyncIdleMs = 3000, typingSendDeadlineMs = 10_000; // MSGR-11.134-DESKTOP: one typing round trip's own deadline (sendStaged)
 export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
+  /** MSGR-15.18-DESKTOP: an authorized, authenticated text's optional key; remote work never holds the message lane. */
+  profile?(aci: string, key: string): void;
   /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
   peers(ready: Ready): PeerSessions | null;
   /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */
@@ -189,9 +191,6 @@ export interface Messages {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** A peer envelope this module decrypts: prekey / ciphertext, or (MSGR-14.23-DESKTOP) `typing`, whose bytes are either form. */
-const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing';
-const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
 
 export function createMessages(ports: MessagePorts): Messages {
   let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null;
@@ -576,6 +575,7 @@ export function createMessages(ports: MessagePorts): Messages {
             false, doc.linkPreview ? receivedCard(doc.body, doc.linkPreview) : null);
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
+          if (doc.profileKey) { try { ports.profile?.(aci, doc.profileKey); } catch { /* profile failure never loses text */ } }
           // Typing, like a receipt, only outside a group envelope: content-schema.md makes a group non-`text` doc Unsupported.
         } else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
         else if (doc?.kind === 'attachment' && verdict.conversation !== null && verdict.group === null) {

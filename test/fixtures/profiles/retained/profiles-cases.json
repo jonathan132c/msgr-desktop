@@ -1,0 +1,286 @@
+{
+  "ticket": "MSGR-15.18-DESKTOP",
+  "sourceDigest": "90683dedb5e3358844c0b4e44b655b7fb9299946c31272cf664c5616da6123f5",
+  "producedAt": "2026-11-13T11:49:16.550Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "26.13.0"
+  },
+  "command": "node --test --test-reporter=tap test/profile-codec.test.mjs test/profile-contract.test.mjs test/profile-ports.test.mjs test/profiles.test.mjs test/profiles-capability.test.mjs test/profiles-ui.test.mjs test/profiles-regression.test.mjs test/profiles-lifecycle.test.mjs",
+  "exitCode": 0,
+  "signal": null,
+  "status": "passed",
+  "cases": [
+    {
+      "name": "iOS literal name vector: field key, exact sealing bytes and opening",
+      "result": "passed"
+    },
+    {
+      "name": "iOS literal about vector: field key, exact sealing bytes and opening",
+      "result": "passed"
+    },
+    {
+      "name": "iOS literal avatar vector: field key, exact sealing bytes and opening",
+      "result": "passed"
+    },
+    {
+      "name": "wrong version, truncated framing, authentication failure, wrong key and cross-field ciphertext each give one payload-free error",
+      "result": "passed"
+    },
+    {
+      "name": "exact-name/about/avatar-limits: Unicode characters AND bytes, no truncation, no embedded NUL or invalid Unicode",
+      "result": "passed"
+    },
+    {
+      "name": "authenticated invalid UTF-8, empty/NUL/oversized names and wrong text buckets are refused on open too",
+      "result": "passed"
+    },
+    {
+      "name": "production-nonce-is-fresh: repeated production seals differ and still open",
+      "result": "passed"
+    },
+    {
+      "name": "the producer profile GET contract requires the opaque version; optional avatarUrl absent/null are no avatar",
+      "result": "passed"
+    },
+    {
+      "name": "GET-only-no-publishing: exact authenticated GET target, no body or key, no publishing API",
+      "result": "passed"
+    },
+    {
+      "name": "avatar locations require bounded HTTPS with no embedded credentials, fragments or whitespace",
+      "result": "passed"
+    },
+    {
+      "name": "vector provenance distinguishes the literal cipher vector from decodable JPEG and unobserved native evidence",
+      "result": "passed"
+    },
+    {
+      "name": "bounded object GET receives no auth, cookies, profile key, body or redirect authority",
+      "result": "passed"
+    },
+    {
+      "name": "object reject rejects once with a payload-free error",
+      "result": "passed"
+    },
+    {
+      "name": "object http rejects once with a payload-free error",
+      "result": "passed"
+    },
+    {
+      "name": "object interrupt rejects once with a payload-free error",
+      "result": "passed"
+    },
+    {
+      "name": "object redirect rejects once with a payload-free error",
+      "result": "passed"
+    },
+    {
+      "name": "object oversize rejects once with a payload-free error",
+      "result": "passed"
+    },
+    {
+      "name": "timeout-is-not-stop: injected overall deadline expires an outstanding GET without an explicit abort",
+      "result": "passed"
+    },
+    {
+      "name": "idle requester timeout independently destroys an outstanding request",
+      "result": "passed"
+    },
+    {
+      "name": "stop-aborts-transfer: AbortSignal cancels without advancing any timer and late completion cannot resolve",
+      "result": "passed"
+    },
+    {
+      "name": "aborted relay operation detaches from a late bounded response and emits no second outcome",
+      "result": "passed"
+    },
+    {
+      "name": "stop before relay dispatch sends no authenticated request",
+      "result": "passed"
+    },
+    {
+      "name": "malformed-capability-is-refused: reviewed exact requests, opaque handles and bounded indices only",
+      "result": "passed"
+    },
+    {
+      "name": "malformed pixel responses and extra sensitive fields never cross the dispatcher",
+      "result": "passed"
+    },
+    {
+      "name": "protected-or-stale-result-never-reveals-pixels before/after asynchronous decode, even across hide/show and service replacement",
+      "result": "passed"
+    },
+    {
+      "name": "a committed roster revision invalidates reused access before an outstanding member picture can return pixels",
+      "result": "passed"
+    },
+    {
+      "name": "encrypted-cache-and-private-diagnostics: actual store files and production logger refuse content/key/JPEG canaries",
+      "result": "passed"
+    },
+    {
+      "name": "renderer-has-no-file/network-authority: sandbox, context isolation, Node denial and CSP stay pinned",
+      "result": "passed"
+    },
+    {
+      "name": "delivery backlog checks the linked-state record revision before reading a snapshot or refreshing profiles",
+      "result": "passed"
+    },
+    {
+      "name": "synced profile callback scopes revisions to the open store and retries unavailable state without fetching",
+      "result": "passed"
+    },
+    {
+      "name": "timeout-is-not-stop: an outstanding transfer deadline preserves the cache, rejects late bytes and permits recovery",
+      "result": "passed"
+    },
+    {
+      "name": "stop-aborts-transfer: service stop cancels the outstanding GET and a late object cannot write a cache",
+      "result": "passed"
+    },
+    {
+      "name": "decoder-timeout-is-not-stop: fire the decoder timer AFTER the isolated worker acknowledges receipt, then recover",
+      "result": "passed"
+    },
+    {
+      "name": "explicit decoder shutdown is separate: stop, kill and await the worker exit without firing a timer",
+      "result": "passed"
+    },
+    {
+      "name": "garble: isolated decoder failure preserves the previous profile",
+      "result": "passed"
+    },
+    {
+      "name": "crash: isolated decoder failure preserves the previous profile",
+      "result": "passed"
+    },
+    {
+      "name": "malformed-jpeg: isolated decoder failure preserves the previous profile",
+      "result": "passed"
+    },
+    {
+      "name": "changed-key cancels obsolete work; a completed stale generation cannot overwrite the newest profile",
+      "result": "passed"
+    },
+    {
+      "name": "same-key notifications coalesce into one trailing refresh so a newer phone record is not lost behind an avatar GET",
+      "result": "passed"
+    },
+    {
+      "name": "a newly learned key cannot reuse an old avatar version after an earlier failed refresh",
+      "result": "passed"
+    },
+    {
+      "name": "receive-retains-valid-key (semantic regression against the pre-profile decoder)",
+      "result": "passed"
+    },
+    {
+      "name": "fallback-profile-before-username-before-contact: username beats a stale synced title before a profile has resolved",
+      "result": "passed"
+    },
+    {
+      "name": "selected-header-refreshes-without-reselection when an existing row changes presentation",
+      "result": "passed"
+    },
+    {
+      "name": "unchanged profile polls do no detail/member/picture work; native access indexes are shared across rows and roster reads",
+      "result": "passed"
+    },
+    {
+      "name": "production encrypted receive updates an already-selected header, details and row without focus/selection/transcript changes",
+      "result": "passed"
+    },
+    {
+      "name": "all-four-surfaces-show-avatar-pixels: list, selected header, details and member rows use the real isolated JPEG decoder",
+      "result": "passed"
+    },
+    {
+      "name": "fallback matrix uses profile, username, contact/title across list/header/details/members; group titles stay intact",
+      "result": "passed"
+    },
+    {
+      "name": "refreshKnown is linear for uncached synced contacts (revisioned store) and bounds GET concurrency",
+      "result": "passed"
+    },
+    {
+      "name": "refreshKnown is linear for uncached synced contacts (unrevisioned store) and bounds GET concurrency",
+      "result": "passed"
+    },
+    {
+      "name": "refreshKnown reindexes a committed snapshot between batches and prefers a key learned during the sweep",
+      "result": "passed"
+    },
+    {
+      "name": "presentation reuses validated profile/JPEG and fallback data until its record revision changes",
+      "result": "passed"
+    },
+    {
+      "name": "receive-retains-valid-key: authenticated encrypted contact text fetches its exact profile GET and updates native rows",
+      "result": "passed"
+    },
+    {
+      "name": "malformed-key-keeps-text: absent/null/mistyped/noncanonical/wrong-length optional keys never start a lookup",
+      "result": "passed"
+    },
+    {
+      "name": "unauthorized-source-does-not-fetch: unknown sender is refused before native decryption",
+      "result": "passed"
+    },
+    {
+      "name": "typing-tagged-text-does-not-fetch: authenticated text is refused as unsupported under a typing tag",
+      "result": "passed"
+    },
+    {
+      "name": "failed-signal-authentication-does-not-fetch: a SignalMessage MAC mutation is natively refused as decrypt",
+      "result": "passed"
+    },
+    {
+      "name": "corrupt-field-preserves-previous-name: version/truncation/tag/wrong-key/base64 failures never partially replace cached fields",
+      "result": "passed"
+    },
+    {
+      "name": "changed-version-replaces-avatar; unchanged-version-avoids-object-download; avatar-removal-clears-pixels",
+      "result": "passed"
+    },
+    {
+      "name": "transport-failure-before-open: preserves the previous usable presentation and recovers",
+      "result": "passed"
+    },
+    {
+      "name": "authenticated-download-then-decrypt-failure: preserves the previous usable presentation and recovers",
+      "result": "passed"
+    },
+    {
+      "name": "phone-content-refreshes-own-profile using the linked account key, without a new wire kind",
+      "result": "passed"
+    },
+    {
+      "name": "linked-device-content-refreshes-own-profile using the linked account key, without a new wire kind",
+      "result": "passed"
+    },
+    {
+      "name": "foreign-own-sync-does-not-refresh: foreign ACI/identity and same-device envelopes are refused before profile work",
+      "result": "passed"
+    },
+    {
+      "name": "the own-refresh guard gates only the refresh: a document handed over without another own device's envelope still reduces, with no profile GET",
+      "result": "passed"
+    },
+    {
+      "name": "profile refresh never creates discovery matches or group members; pending-request listing is network-free",
+      "result": "passed"
+    }
+  ],
+  "outputSha256": "702aa2309f82ffd5d040f0ce8cfd39feceb04be615b0e4edfb7f6b6fe86e3d9a",
+  "pending": [
+    "Windows/Linux native hosts",
+    "real OS lock/capture",
+    "live phone/linked-device edit convergence",
+    "live relay/object storage",
+    "signing",
+    "operator-attended release checks",
+    "Electron native observations are separate, not inferred from this Node run"
+  ]
+}

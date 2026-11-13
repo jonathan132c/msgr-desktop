@@ -6,6 +6,7 @@
 // the same text. No Electron import here: the gate runs under plain node.
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { nativeProfileChecks } from '../fixtures/profiles/evidence.mjs';
 
 export const ticket = 'MSGR-12.1-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
@@ -21,6 +22,8 @@ export const osFloors = Object.freeze([
 // The encrypted device store (MSGR-12.4-DESKTOP) opens at launch, so its sources and the probe's byte scanner count too;
 // so does prekey maintenance (MSGR-12.5-DESKTOP), which main.ts runs on that store at launch.
 export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/device-store.ts', 'src/main/main.ts',
+  'src/main/profile-codec.ts', 'src/main/profile-ports.ts', 'src/main/profiles.ts', 'src/main/profile-boundary.ts', 'src/renderer/profiles.js',
+  'test/probe/profiles.mjs', 'test/fixtures/profiles/harness.mjs', 'test/fixtures/profiles/evidence.mjs',
   'src/main/native-boundary.ts', 'src/main/prekeys.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
   'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/fixtures/fake-secret-store.mjs', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs',
   // MSGR-16.17-DESKTOP: the updater, its update boundary, the renderer update UI and the probe's update fixtures.
@@ -219,6 +222,7 @@ export const requiredChecks = Object.freeze([
   'protection: attachments.thumbnail answers protected through the production bridge only while the window is minimized',
   // MSGR-14.11-DESKTOP: the image viewer's capability under the same protection.
   'protection: attachments.image (the image viewer) answers protected through the production bridge only while the window is minimized',
+  ...nativeProfileChecks,
 ]);
 
 /** Retained reports name paths relative to the checkout, never the host's absolute (user-identifying) path. */

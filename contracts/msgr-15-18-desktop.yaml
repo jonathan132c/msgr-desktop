@@ -1,0 +1,47 @@
+# Proposed local capability ownership. No new wire kind or profile publishing interface.
+key: MSGR-15.18-DESKTOP
+exposedSurface:
+  capabilities:
+    - profiles.status
+    - profiles.details
+    - profiles.member
+    - profiles.picture
+  registrationApi: false
+  recoveryKeyApi: false
+exposes: []
+dependsOn:
+  - name: profile-cipher-v1
+    requires:
+      fields: [profileKeyBytes, kdf, fieldInfo, algorithm, nonceBytes, tagBytes, sealedForm, versionByte, paddingBuckets, vectors]
+  - name: content-profile-key
+    requires:
+      fields: [profileKey]
+      wire:
+        profileKey: {name: profileKey, nullable: false, optional: true}
+  - name: msgr-server-profile-get-response-v1
+    requires:
+      fields: [nameCiphertext, aboutCiphertext, identityKey, updatedAt, avatarUrl]
+      wire:
+        nameCiphertext: {name: nameCiphertext, nullable: false, optional: false}
+        aboutCiphertext: {name: aboutCiphertext, nullable: false, optional: false}
+        identityKey: {name: identityKey, nullable: false, optional: false}
+        updatedAt: {name: updatedAt, nullable: false, optional: false}
+        avatarUrl: {name: avatarUrl, nullable: true, optional: true}
+localBoundary:
+  owner: src/main/profile-boundary.ts
+  codec: src/main/profile-codec.ts
+  status: 'profiles.status {} -> {schemaVersion, revision, allowed, name, about, pictureRef}; own cached presentation'
+  details: 'profiles.details {ref} -> {schemaVersion, found, name, about, pictureRef, members}; empty ref means own profile'
+  member: 'profiles.member {ref, index} -> {schemaVersion, found, memberRef, name, about, pictureRef}; current active synced group members only'
+  picture: 'profiles.picture {ref, memberRef, pictureRef} -> {schemaVersion, state, width, height, rgba}; current access, window protection and generation checked before and after isolated decode; 160 px maximum edge, exact RGBA length, no URL'
+  refs: 'opaque 32 lowercase hex; empty ref/memberRef allowed only for own/direct presentation; members bound to current roster'
+localState:
+  cache: 'encrypted managed inbox/private-profile/<aci>, containing key and complete last usable name/about/sanitized JPEG, opaque avatar version and picture reference; no URL persists'
+  fallback: 'profile name, username, available conversation.title; current initial-state contract carries no address-book contactName'
+  ownRefresh: 'existing authenticated own-device account content after sync.ts decrypt, linked launch/reconnect/foreground; internal refreshOwn is reusable by the later editor'
+  discovery: 'phone-synced matches only; profile fetch cannot add contacts or roster members'
+  publishing: false
+  diagnostics: 'payload-free outcome counters only; no names, content, keys, ciphertext, URLs or identifiers logged'
+evidence:
+  status: 'pending controller execution; no check result inferred from this record'
+  deferred: 'live phone/linked-device edit convergence, real OS lock/capture, Windows/Linux native hosts, live relay/object store, signing and operator-attended release checks remain incomplete'
