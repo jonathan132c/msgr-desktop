@@ -42,6 +42,9 @@
 //     place (see reactAction / paintReactions); reactions.js owns the six-emoji row and the picker.
 //   - MSGR-14.7-DESKTOP: every row carries the Delete for me action (button.msg-delete, data-action delete) for delete.js; a
 //     deleted message leaves the next re-derive (the revision moved), so its bubble is removed in place.
+//   - MSGR-14.25-DESKTOP: an own bubble's data-state is also `pending` (messages.list: the relay has not acknowledged the
+//     send yet), moving to `sent` in place on the re-derive after the acknowledgement; compose.js's optimistic bubble
+//     (data-optimistic) is kept by every re-derive until one lists its message, which then replaces it (one node per ref).
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
@@ -144,9 +147,11 @@
   // NEWEST own bubble only. 'sent' (or anything unknown) adds nothing.
   // MSGR-14.6-DESKTOP: an edited message says so after its time ("13:44 · Edited", the same meta line; iOS's word), before
   // the newest own bubble's receipt state.
+  // MSGR-14.25-DESKTOP: `pending` (the relay has not acknowledged the send yet) is a data-state only; the meta line names no
+  // word for it (no artboard draws one).
   const stateNames = Object.freeze({ delivered: 'Delivered', read: 'Read' });
-  const ownState = (m) => (m.outgoing === true && Object.hasOwn(stateNames, str(m.state)) ? str(m.state) : m.outgoing === true ? 'sent' : '');
-  const metaText = (m, newest) => [str(m.timeLabel), m.edited === true ? 'Edited' : '', newest && ownState(m) !== 'sent' && ownState(m) !== '' ? stateNames[ownState(m)] : '']
+  const ownState = (m) => (m.outgoing === true && (Object.hasOwn(stateNames, str(m.state)) || str(m.state) === 'pending') ? str(m.state) : m.outgoing === true ? 'sent' : '');
+  const metaText = (m, newest) => [str(m.timeLabel), m.edited === true ? 'Edited' : '', newest ? stateNames[ownState(m)] ?? '' : '']
     .filter((s) => s !== '').join(' · ');
   // MSGR-14.6-DESKTOP: an own text message the main process says is still editable (under 24 h) carries data-editable and a
   // trailing button.msg-actions, the menu trigger (compose.js opens the menu from it and asks for the edit; the main process
@@ -356,8 +361,12 @@
       if (paintReactions(box, n, m)) changed = true;
       return n;
     });
-    const wanted = new Set(nodes);
-    for (const n of Array.from(transcript.children)) if (!wanted.has(n)) { n.remove(); changed = true; }
+    // MSGR-14.25-DESKTOP: compose.js's optimistic bubble (data-optimistic) stays, after the listed rows, until a re-derive
+    // lists its message (it is then this answer's own node, never a second one); a re-derive that ran before the send was
+    // recorded never removes it. It is never adopted in place: its structure differs (data-quotable), so bubble() replaces it.
+    const wanted = new Set(nodes), listed = new Set(answers.map((m) => str(m.messageRef)));
+    const optimistic = (n) => n.dataset.optimistic === 'true' && !listed.has(str(n.dataset.messageRef));
+    for (const n of Array.from(transcript.children)) if (!wanted.has(n) && !optimistic(n)) { n.remove(); changed = true; }
     nodes.forEach((n, i) => { if (transcript.children[i] !== n) { transcript.insertBefore(n, transcript.children[i] ?? null); changed = true; } });
     return changed;
   };

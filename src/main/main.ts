@@ -70,6 +70,7 @@ import { createMessageSearch } from './search.js';
 import { createDisappearing } from './disappearing.js';
 import { disappearingBoundary } from './disappearing-boundary.js';
 import { searchBoundary } from './search-boundary.js';
+import { createUnacked } from './send-state.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
 import { syncBoundary } from './sync-boundary.js';
@@ -172,6 +173,8 @@ const idle = createIdleExpiry({ linked: () => link.context().state === 'ready-fo
 const compatHeaders = protocolHeaders(app.getVersion(), process.platform) ?? { [protocolHeader]: String(protocolVersion) };
 const deliveryOrigin = server.state === 'configured' ? server.origin : '';
 const mailbox = createMailbox(() => openStore);
+// This account's aci while linked; MSGR-14.25-DESKTOP: also send-state.ts's (messages.list `pending` until the relay acked).
+const linkedAci = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; };
 const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   send: httpsSendMessages(observingCompat(httpsAuthed(deliveryOrigin, 30000, deliveryResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
   update: () => { void updater.check(); },
@@ -446,7 +449,7 @@ void app.whenReady().then(async () => {
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
-      () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }), ...chatLayoutBoundary(() => chatLayout),
+      linkedAci, createUnacked({ own: linkedAci, mailbox: () => mailbox, store: () => openStore })), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),

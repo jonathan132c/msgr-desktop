@@ -30,7 +30,9 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     state, so a delivered/read change (and only a change) repaints; MSGR-14.10-DESKTOP: and the attachment revision of the
  *     window's messages, so an attachment state change in THIS window (and only there) repaints;
  *   - messages.list {index}: one transcript row of that snapshot, found: false outside it; `state` is an outgoing row's
- *     receipt state (sent | delivered | read, MSGR-14.2-DESKTOP), '' for an incoming one. MSGR-14.10-DESKTOP: `kind` text |
+ *     receipt state (sent | delivered | read, MSGR-14.2-DESKTOP), '' for an incoming one; MSGR-14.25-DESKTOP: `pending`
+ *     instead of sent while the relay has not acknowledged the send (send-state.ts, the `unacked` port; how many such rows
+ *     the window shows joins messages.open's revision, so the acknowledgement repaints the row). MSGR-14.10-DESKTOP: `kind` text |
  *     attachment, and for an attachment message its file label, size label and state (sent | downloading | ready | transport
  *     | decrypt), from the sealed attachment record; never a path, URL, attachment id or key. MSGR-14.4-DESKTOP: a quoting
  *     row's quoteState (available | unavailable; '' when it quotes nothing), the QUOTED author's name, the live original's
@@ -83,7 +85,8 @@ export function snippet(text: string, query: string): string {
 
 export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number,
   receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null,
-  quotes: () => QuoteAuthors | null = () => null, own: () => string | null = () => null)
+  quotes: () => QuoteAuthors | null = () => null, own: () => string | null = () => null,
+  unacked: () => ((id: string) => boolean) | null = () => null)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
   let built: { key: string; rows: readonly MessageView[] } | null = null, attached: { key: string; refs: ReadonlySet<string> } | null = null;
@@ -128,7 +131,10 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const authors = q && member ? q.authors(member, t.messages.map((m) => m.id)) : null, group = member?.row.kind === 'group';
       const said = views || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteSender}`),
         ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
-      const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${r ? `.${r.revision()}` : ''}${filesRevision}${said}`;
+      // MSGR-14.25-DESKTOP: the own rows the relay has not acknowledged yet (send-state.ts); how many joins the revision, so
+      // an acknowledgement repaints the row from pending to sent (a new pending message already moved the derive's revision).
+      const u = t.messages.some((m) => m.outgoing) ? unacked() : null, waiting = new Set(u ? t.messages.filter((m) => m.outgoing && u(m.id)).map((m) => m.messageRef) : []);
+      const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${r ? `.${r.revision()}` : ''}${filesRevision}${said}${waiting.size > 0 ? `.w${waiting.size}` : ''}`;
       const me = own() ?? '', key = `${chatRef} ${messageRef} ${revision} ${me}`;
       if (built === null || built.key !== key) {
         // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.
@@ -139,7 +145,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
           if (typeof m.system === 'number') return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: systemRowText(m.system), timeLabel: timeLabel(m.at, at), kind: 'system' });
           const file = files?.row(m.messageRef) ?? null;
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
-            state: m.outgoing ? stateOf.get(m.messageRef) ?? 'sent' : '',
+            state: m.outgoing ? (waiting.has(m.messageRef) && (stateOf.get(m.messageRef) ?? 'sent') === 'sent' ? 'pending' : stateOf.get(m.messageRef) ?? 'sent') : '',
             kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
             editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
             reactions: reactionsValue(summarize(m.reactions, me)), reactable });

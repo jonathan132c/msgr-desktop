@@ -117,7 +117,8 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * ACTIVE chat, named only by its opaque chat ref, re-derived against the chats listed now and refused whole on any doubt;
  * receipts.ts records its unread incoming messages read (one own-device readSync) and only with the synced readReceipts
  * setting on, in an accepted, unblocked direct chat, sends the peer one sealed read receipt. It returns only a done flag;
- * messages.list rows also carry an outgoing message's receipt `state` (sent | delivered | read, '' for incoming).
+ * messages.list rows also carry an outgoing message's receipt `state` (sent | delivered | read, '' for incoming; MSGR-14.25-DESKTOP:
+ * pending while the relay has not acknowledged the send, a value of the same string field, no field added).
  * typing.set and typing.status (MSGR-14.3-DESKTOP) are served by typing-boundary.ts: the
  * composer's typing state by the chat list's opaque row ref (a boolean in; whether a signal was queued out) and whether
  * someone is typing in that chat (a flag and the one display phrase out). typing.ts alone decides whether a sealed typing

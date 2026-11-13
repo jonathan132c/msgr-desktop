@@ -6,8 +6,18 @@
 //   - Enter sends; Shift+Enter is left to the field (a new line). While an IME composition is open (compositionstart ..
 //     compositionend, or a keydown the platform marks isComposing / keyCode 229) Enter only commits the composition: nothing
 //     is sent and the composed text is kept. Send does the same as Enter.
-//   - The field is cleared only after messages.send answered that the text was taken (queued or waiting); otherwise the text
-//     stays. Text typed while the send was in flight stays (only the sent prefix goes) and becomes the draft. The sent message then shows through search.js's own transcript re-derive (once per message ref).
+//   - MSGR-14.25-DESKTOP (optimistic send): Enter clears the field AT ONCE (typing goes on while the send is in flight) and
+//     appends an inert optimistic bubble to #transcript in the same task, before messages.send is even asked: a div.msg-own
+//     (text span + empty meta span, textContent only) marked data-optimistic="true", data-state="pending",
+//     data-quotable="false" and a renderer-local data-message-ref "pending:<n>" (never a main-process ref, so no action,
+//     menu or channel can use it; it carries no Reply / React / Delete / Edit action). A taken answer (queued, waiting,
+//     held) gives it the answer's opaque message ref, and search.js's next re-derive replaces it by the real bubble
+//     (exactly one node per message ref), whose data-state is `pending` until the relay acknowledged the send, then
+//     `sent` (messages.list `state`). A send that did not go removes it and puts the text back in front of anything typed
+//     meanwhile, said in #composer-note as before. One send is in flight at a time: an Enter meanwhile (with text) sends
+//     the field once the first one answered.
+//   - Text typed while the send was in flight stays and becomes the draft (saved again after the answer, so the main
+//     process's clear of the sent draft never wins over it).
 //   - Each chat keeps its draft: opening a chat restores drafts.get (unless typing already started), and every change is
 //     saved by drafts.set after a short pause, at once when another chat opens.
 //   - The field grows with its content up to workspace.css's max-height, then scrolls.
@@ -150,6 +160,17 @@
       composer.dataset.draft = next;
     });
   };
+  // MSGR-14.25-DESKTOP: the optimistic bubble (see the header); `optimistic` numbers the renderer-local refs.
+  let optimistic = 0, again = false;
+  const placeholder = (text) => {
+    if (!transcript) return null;
+    const node = document.createElement('div'), body = document.createElement('span'), meta = document.createElement('span');
+    node.className = 'msg-own'; body.className = ''; body.textContent = text; meta.className = 'msg-meta';
+    node.append(body, meta);
+    node.dataset.optimistic = 'true'; node.dataset.state = 'pending'; node.dataset.quotable = 'false'; node.dataset.messageRef = `pending:${++optimistic}`;
+    transcript.appendChild(node);
+    return node;
+  };
   const send = async () => {
     if (editing !== null) { await saveEdit(); return; }
     // Every failed upload of this chat is retried first (one at a time, queued); text in the field is then sent as well.
@@ -158,11 +179,17 @@
       retries = retries.filter((r) => r.chat !== chat);
       for (const r of mine) run(() => attach(chat, () => sendStaged(r.ref, chat)));
     }
-    const text = field.value, to = ref, typed = edits;
-    if (sending || to === '' || text.trim() === '') return;
-    sending = true; update(); say(''); composer.dataset.state = 'sending';
+    const text = field.value, to = ref;
+    // An Enter while a send is in flight sends the field once that one answered (typing is never blocked).
+    if (sending) { if (to !== '' && text.trim() !== '') again = true; return; }
+    if (to === '' || text.trim() === '') return;
+    sending = true; again = false; say(''); composer.dataset.state = 'sending';
     // The draft is cleared by the send in the main process: a pending save must not write it back.
     if (timer !== null) { clearTimeout(timer); timer = null; } pending = null;
+    // Shown and cleared now, before anything is asked (the keypress's own task).
+    const bubble = placeholder(text);
+    field.value = ''; grow(); update();
+    const typed = edits;
     // MSGR-14.4-DESKTOP: the quote quote.js shows for THIS chat (its opaque message ref; '' = none) goes with the send.
     const quoteRef = quoteFor(to);
     const answer = await bridge.invoke('messages.send', { ref: to, text, quoteRef }).catch(() => null);
@@ -171,20 +198,26 @@
     if (taken) reportTyping(to, false);
     // A taken send used its quote: the chip is cleared, unless another quote was picked meanwhile (that one stays).
     if (taken && quoteRef !== '' && quoteFor(to) === quoteRef) clearQuote();
-    // Typing may have gone on while the send was in flight: only the sent prefix is removed (an edit that was not a pure
-    // append is left as it is), and the pending draft is re-saved as what remains, never the sent text.
+    if (bubble && bubble.parentNode === transcript) {
+      // search.js's next re-derive replaces it by the message's own bubble; a send that did not go leaves nothing behind.
+      if (taken && typeof answer.messageRef === 'string' && /^[0-9a-f]{32}$/.test(answer.messageRef)) bubble.dataset.messageRef = answer.messageRef;
+      else if (!taken) bubble.remove();
+    }
     if (taken && ref === to) {
-      if (field.value === text) field.value = '';
-      else if (field.value.startsWith(text)) field.value = field.value.slice(text.length);
-      grow();
+      // What was typed during the send is the draft now: saved again after the main process cleared the sent one.
       if (edits !== typed || pending !== null || timer !== null) schedule();
-    } else if (!taken && ref === to) schedule();
+    } else if (!taken && ref === to) {
+      // The text goes back in front of anything typed meanwhile, to try again.
+      field.value = `${text}${field.value}`; grow(); schedule();
+    }
     const state = taken ? (answer.state === 'held' ? 'held' : 'sent') : answer && answer.state === 'unsupported' ? 'unsupported' : 'failed';
     // Said only while this chat is still the open one: a late answer never speaks over another chat.
     if (ref === to) say(state === 'held' && kindOf(to) === 'group' ? told.heldGroup : told[state]);
     composer.dataset.state = state;
     composer.dataset.sends = String(++sends);
     update();
+    // The Enter pressed meanwhile: only after a taken send (a refused one put its text back in front; the user decides).
+    if (again) { again = false; if (taken && ref === to) void send(); }
   };
   // Attachments. Each runs alone (attaching), its answer said only while its chat is still open.
   /** Runs an attachment job now, or after the one in flight (in order). */
