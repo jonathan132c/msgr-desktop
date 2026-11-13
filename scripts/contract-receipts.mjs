@@ -6,12 +6,12 @@
 // hashes of the exact producer/consumer/store records checked, and resolves the producer/name/consumer pairs through
 // the lane's own readers (Lane.consumers_of / producers_of). Writes test/fixtures/contracts/receipts.json, which
 // test/update-contract.test.mjs pins to the current proposal and fixture bytes. No host path is retained.
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { storeRecords, isolate, run } from './contract-receipt-helpers.mjs';
 
 export const ticket = 'MSGR-16.17-DESKTOP';
 export const proposalFile = 'contracts/msgr-16-17-desktop.yaml';
@@ -60,27 +60,6 @@ export const mutations = Object.freeze([
   { scenario: 'update.install required-field removal', name: 'desktop-capability-update-install', expectedExit: 1,
     from: '    - schemaVersion\n    - state\n    wire:', to: '    - schemaVersion\n    wire:' },
 ]);
-
-async function storeRecords(instance) {
-  const names = (await readdir(join(instance, 'contracts'))).filter((n) => n.endsWith('.yaml')).sort();
-  return Promise.all(names.map(async (file) => {
-    const text = await readFile(join(instance, 'contracts', file), 'utf8');
-    return { file: `contracts/${file}`, key: /^key: (\S+)$/m.exec(text)?.[1] ?? null, sha256: sha256(text) };
-  }));
-}
-/** A private copy of the instance (config, normalized stories/dependencies, the whole contract store) plus candidates. */
-async function isolate(instance, dir, candidates) {
-  for (const sub of ['impl', 'normalized']) await mkdir(join(dir, sub), { recursive: true });
-  for (const file of ['config.json', 'impl/config.json', 'normalized/stories.yaml', 'normalized/dependencies.yaml']) {
-    await copyFile(join(instance, file), join(dir, file));
-  }
-  await cp(join(instance, 'contracts'), join(dir, 'contracts'), { recursive: true });
-  for (const [file, text] of candidates) await writeFile(join(dir, 'contracts', file), text);
-}
-function run(command, args) {
-  const r = spawnSync(command, args, { encoding: 'utf8', timeout: 120000 });
-  return { exit: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
-}
 
 export async function collectReceipts({ kit, instance }) {
   const engine = join(kit, '.claude/skills/run-ticket-lane/engine');

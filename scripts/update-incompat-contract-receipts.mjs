@@ -12,12 +12,12 @@
 // parameterized for this ticket. Writes test/fixtures/contracts/update-incompat-receipts.json, which
 // test/update-incompat-contract.test.mjs pins. The receipt also binds the referenced schemas: every `vectors` path of the
 // candidate proposal and of each published producer record, hashed (referencedSchemas; per compatible pair, schemas). No host path is retained. Publication (contract_gate.py --publish) is the lane's.
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { storeRecords, isolate, run } from './contract-receipt-helpers.mjs';
 import { mutateEntry } from './contract-receipts.mjs';
 
 export const ticket = 'MSGR-16.13-DESKTOP';
@@ -102,28 +102,6 @@ async function bindSchemas(referencedBy, record, text) {
     const bytes = local ? await readFile(join(root, file), 'utf8').catch(() => null) : null;
     return { referencedBy, record, file, resolvedIn: local ? 'worktree' : 'unresolvable-other-repo', sha256: bytes === null ? null : sha256(bytes) };
   }));
-}
-
-async function storeRecords(instance) {
-  const names = (await readdir(join(instance, 'contracts'))).filter((n) => n.endsWith('.yaml')).sort();
-  return Promise.all(names.map(async (file) => {
-    const text = await readFile(join(instance, 'contracts', file), 'utf8');
-    return { file: `contracts/${file}`, key: /^key: (\S+)$/m.exec(text)?.[1] ?? null, sha256: sha256(text) };
-  }));
-}
-async function isolate(instance, dir, candidates) {
-  for (const sub of ['impl', 'normalized']) await mkdir(join(dir, sub), { recursive: true });
-  for (const file of ['config.json', 'impl/config.json', 'normalized/stories.yaml', 'normalized/dependencies.yaml']) {
-    await copyFile(join(instance, file), join(dir, file));
-  }
-  await cp(join(instance, 'contracts'), join(dir, 'contracts'), { recursive: true });
-  for (const [file, text] of candidates) {
-    if (text === null) await rm(join(dir, 'contracts', file), { force: true }); else await writeFile(join(dir, 'contracts', file), text);
-  }
-}
-function run(command, args) {
-  const r = spawnSync(command, args, { encoding: 'utf8', timeout: 120000 });
-  return { exit: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
 export async function collectUpdateIncompatReceipts({ kit, instance }) {
