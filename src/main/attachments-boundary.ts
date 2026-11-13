@@ -32,12 +32,14 @@ import type { CapabilityHandlersFor } from './security.js';
  *     it ran still crosses no pixel). `ready` carries the viewer rendition (long edge <= viewEdge, so one answer is bounded:
  *     at most 1600 x 1600 x 4 bytes of RGBA) decoded in the isolated worker from the sanitized image; every other state
  *     carries width 0, height 0 and rgba ''. messageRef '' is the protection-only form (protected | none). Nothing is stored.
- *   - MSGR-14.12-DESKTOP attachments.animation {messageRef} -> {state ready | none | protected | transport | decrypt | failed,
+ *   - MSGR-14.12-DESKTOP / MSGR-11.130 attachments.animation {messageRef, requestRef, cancel} ->
+ *     {state ready | none | protected | transport | decrypt | failed | busy | cancelled,
  *     width, height, frames, plays, delays, rgba}: a GIF message's inline player frames under the SAME protection, unchanged
  *     (consulted FIRST, after only the ref's shape, and AGAIN once the decode returned). `ready` carries every frame at one
  *     size (long edge <= animEdge), concatenated in rgba, their space-joined delays in ms and the play count (0 = forever),
  *     re-checked here against animEdge / gifMaxFrames / animBudget (at most 16 MiB of RGBA per answer); every other state
- *     carries zeros and empty strings. messageRef '' is the protection-only form (protected | none). Nothing is stored.
+ *     carries zeros and empty strings. Both refs empty with cancel=false is the protection-only form (protected | none).
+ *     Cancellation names only requestRef (messageRef='', cancel=true), before the protection guard. Nothing is stored.
  * None returns or accepts a path, URL, attachment id, aci, conversation id, message id or key.
  */
 export const maxAppendChars = Math.ceil(maxAppendBytes / 3) * 4;
@@ -93,16 +95,25 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       if (v.view.width > viewEdge || v.view.height > viewEdge || v.view.rgba.length !== v.view.width * v.view.height * 4) throw refused();
       return { schemaVersion: 1, state: 'ready', width: v.view.width, height: v.view.height, rgba: pixels(v.view.rgba) };
     },
-    'attachments.animation': async ({ messageRef }: { messageRef: string }) => {
-      if (messageRef !== '' && !/^[0-9a-f]{32}$/.test(messageRef)) throw refused();
+    'attachments.animation': async ({ messageRef, requestRef, cancel }: { messageRef: string; requestRef: string; cancel: boolean }) => {
+      const ref = (s: string) => /^[0-9a-f]{32}$/.test(s);
+      if (cancel === true) {
+        if (messageRef !== '' || !ref(requestRef)) throw refused();
+        attachments().cancelAnimation(requestRef);
+        return noFrames('cancelled');
+      }
+      if (cancel !== false || !(messageRef === '' && requestRef === '' || ref(messageRef) && ref(requestRef))) throw refused();
       if (!protection().revealAllowed()) return noFrames('protected');
       if (messageRef === '') return noFrames('none');
-      const a = await attachments().animation(messageRef);
-      if (!protection().revealAllowed()) return noFrames('protected');
-      if (a.state !== 'ready' || !a.frames) return noFrames(a.state === 'ready' ? 'none' : a.state);
-      const f = a.frames, n = f.delays.length;
-      if (f.width > animEdge || f.height > animEdge || n < 1 || n > gifMaxFrames || f.rgba.length !== f.width * f.height * 4 * n || f.rgba.length > animBudget) throw refused();
-      return { schemaVersion: 1, state: 'ready', width: f.width, height: f.height, frames: n, plays: f.plays, delays: f.delays.join(' '), rgba: pixels(f.rgba) };
+      const a = await attachments().animation(messageRef, requestRef);
+      try {
+        if (a.state === 'cancelled') return noFrames('cancelled');
+        if (!protection().revealAllowed()) return noFrames('protected');
+        if (a.state !== 'ready' || !a.frames) return noFrames(a.state === 'ready' ? 'none' : a.state);
+        const f = a.frames, n = f.delays.length;
+        if (f.width > animEdge || f.height > animEdge || n < 1 || n > gifMaxFrames || f.rgba.length !== f.width * f.height * 4 * n || f.rgba.length > animBudget) throw refused();
+        return { schemaVersion: 1, state: 'ready', width: f.width, height: f.height, frames: n, plays: f.plays, delays: f.delays.join(' '), rgba: pixels(f.rgba) };
+      } finally { a.frames?.rgba.fill(0); }
     },
   });
 }

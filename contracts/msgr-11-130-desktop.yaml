@@ -1,0 +1,55 @@
+# Proposed LOCAL request/resource contract. No peer wire format changes and no new capability ownership:
+# MSGR-14.12-DESKTOP continues to own attachments.animation; this ticket revises its request and admission policy.
+key: MSGR-11.130-DESKTOP
+
+localRequest:
+  channel: attachments.animation
+  exactFields:
+    messageRef: string
+    requestRef: string
+    cancel: boolean
+  load: 'messageRef and requestRef are lowercase 32-hex opaque refs; cancel=false'
+  cancellation: 'messageRef empty, requestRef lowercase 32-hex, cancel=true; allowed before the reveal guard; idempotent for an unknown/settled request'
+  protectionOnly: 'both refs empty; cancel=false'
+  refused: 'extra/missing/mistyped fields, malformed combinations, duplicate live requestRef, invalid sender; no error detail crosses'
+  response: 'unchanged exact fields: schemaVersion, state, width, height, frames, plays, delays, rgba'
+  noFrameStates: 'none, protected, transport, decrypt, failed, busy, cancelled; all numeric picture fields zero and delays/rgba empty'
+
+resourceLimits:
+  mainActiveLoads: 2
+  mainQueuedMetadata: 8
+  rendererPlayers: 8
+  rendererUnresolvedLoads: 2
+  rendererFrameAndReservationBytes: 33554432
+  rendererReservationPerLoadBytes: 16777216
+  decoderFrameJobsIncludingActive: 2
+  decoderRetainedGifInputBytes: 67108864
+  perRequestPlaintextBytes: 33554432
+  perAnswerRgbaBytes: 16777216
+  frameEdgePixels: 160
+  framesPerAnswer: 500
+
+resourceOwnership:
+  mainAdmission: 'before record/file reads and whole-file plaintext allocation; queued entries retain refs/controllers only; live message and attachment state re-derived when started'
+  cancellation: 'queued main/decoder entries removed immediately; running store reads/decode retain slots until cleanup; chunk decryption checks AbortSignal between yielding chunks'
+  decoder: 'removable FIFO preserving prepare/view/preview order; active cancelled frame job drains under its existing deadline without restarting its worker; stop settles active and queued work'
+  renderer: 'stable transcript order; excess canvases retain still thumbnails; no retained candidate list; a WeakSet avoids repeated non-GIF/refused asks; disposed players cancel, zero frames and remove timers/controls'
+  generations: 'unresolved load counts/reservations outlive disposed players; visibility changes never reset them; stale replies rejected before base64/array allocation; settlement and DOM changes refill capacity'
+  buffers: 'main plaintext zeroed after decoder settlement; cancelled/protected/discarded reply RGBA zeroed; decoder releases queue references and abort listeners on every terminal path'
+  copies: 'two main plaintexts at most 32 MiB each; only one worker request posted at once (its structured-cloned input at most 32 MiB); worker parsing/sanitizing/compositing has its existing bounds; at most one 16 MiB RGBA worker reply in flight and two unresolved renderer calls'
+  ipc: 'one answer carries at most 16 MiB RGBA encoded as 22369624 base64 characters; IPC/string/atob copies and canvas bitmaps are additional to the renderer frame budget; JS strings are not explicitly zeroable'
+  overallMemoryTarget: 'unproven: these admission/frame limits do not establish the overall product memory budget or GC/IPC peak RSS'
+
+invariants:
+  protection: 'media-protection.ts unchanged; revealAllowed before load and after decode; cancellation is allowed while protected'
+  storage: 'no plaintext file or cache; encrypted managed storage and sealed delivery unchanged'
+  rendererAuthority: 'browser primitives only; sandbox, context isolation, CSP, preload channels and main handler composition unchanged'
+  compatibility: 'GIF delays, looping, trusted Play/Pause, reduced motion, hidden-page clearing, preview stillness, transport/decrypt distinction and worker failures unchanged'
+
+verification:
+  status: 'targeted GIF/compatibility suites run in the implementation phase; the repository gate (npm run check) is workflow-owned and separate'
+  suites: 'test/gif-ui.test.mjs, test/attachments-gif.test.mjs, test/image-metadata.test.mjs, test/boundary.test.mjs plus the existing compatibility suites'
+  regenerated: 'attachments:evidence, viewer:evidence, gif:evidence, bench:transcript, probe and layout (55/55), each through its own producer on darwin-arm64'
+  layoutHarness: 'test/layout/probe.mjs activates the probe app (app.focus steal, darwin only) before the MSGR-11.132 focus wait, so a background-launched probe receives window focus; no measured check changed'
+  prefixRed: 'test/fixtures/gif/retained/prefix-red-resources.log (test/fixtures/gif/prefix-red-resources.mjs): renderer R1-R4 red on behavior against the base; dispatcher R1/R3 red as the base refusing the new request form'
+  pendingObservations: 'live phone convergence, actual OS reduced motion/screen lock, real Electron GIF utilityProcess, Windows/Linux, signing'

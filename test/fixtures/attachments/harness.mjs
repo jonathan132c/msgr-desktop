@@ -25,6 +25,21 @@ import { prepareMedia } from '../../../dist/main/media-worker.js';
 import { searchBoundary } from '../../../dist/main/search-boundary.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
 import { entrypoint, messagesFixture } from '../messages/harness.mjs';
+import { within } from '../unlink/harness.mjs';
+
+/** A named, bounded arrival signal and explicit release, never a sleep or a guessed number of event-loop turns. */
+export function heldBoundary(name) {
+  const entries = [], observers = new Set();
+  let release;
+  const released = new Promise((resolve) => { release = resolve; });
+  return { entries, release,
+    enter(value) { entries.push(value); for (const wake of observers) wake(); return released; },
+    reached(n = 1) { return within(new Promise((resolve) => {
+      const wake = () => { if (entries.length >= n) { observers.delete(wake); resolve(); } };
+      observers.add(wake); wake();
+    }), `${name}: arrival ${n}`, 20000); },
+  };
+}
 
 /**
  * MSGR-14.20-DESKTOP: the media worker's PRODUCTION code (media-worker.ts prepareMedia) behind a MediaChannel that crosses a
@@ -33,7 +48,7 @@ import { entrypoint, messagesFixture } from '../messages/harness.mjs';
  * makes the next request fail that way.
  */
 export function inProcessMedia() {
-  const requests = [], replies = [], state = { fault: null, spawned: 0 };
+  const requests = [], replies = [], delivered = [], state = { fault: null, spawned: 0, beforeReply: null };
   const spawn = () => {
     state.spawned++;
     const messages = [], exits = []; let dead = false;
@@ -41,17 +56,19 @@ export function inProcessMedia() {
       if (dead) throw new Error('fixture: channel dead');
       const copy = structuredClone(request); requests.push(Buffer.from(copy.bytes));
       const fault = state.fault; state.fault = null;
-      setImmediate(() => {
+      setImmediate(async () => {
         if (dead) return;
         if (fault === 'exit') { dead = true; for (const fn of exits) fn(); return; }
         if (fault === 'hang') return;
+        await state.beforeReply?.(copy);
+        if (dead) return;
         const reply = fault === 'garble' ? { ...prepareMedia(copy), bytes: Buffer.from('not an image') } : prepareMedia(copy);
         replies.push(reply);
-        for (const fn of messages) fn(structuredClone(reply));
+        for (const fn of messages) { const copy = structuredClone(reply); delivered.push(copy); fn(copy); }
       });
     }, onMessage: (fn) => messages.push(fn), onExit: (fn) => exits.push(fn), kill: () => { dead = true; } };
   };
-  return { requests, replies, state, spawn };
+  return { requests, replies, delivered, state, spawn };
 }
 
 export const cap = 104_857_600, chunk = 1_048_576;
@@ -139,28 +156,34 @@ export async function attachmentsFixture(options) {
   };
   const dialogs = { pickPath: null, savePath: null, picks: 0, saves: [], onSave: null };
   const writes = [];
+  const reads = { entries: [], active: 0, peak: 0, beforeRead: null };
   const raw = () => h.store();
   // MSGR-14.20-DESKTOP: the production decoder client over the in-process worker; the protection as main.ts composes it
   // (linked = the harness's link context with its store open), shown and unlocked unless a test says otherwise.
   const mediaWorker = inProcessMedia(), media = createMediaDecoder(mediaWorker.spawn, options?.mediaOptions ?? {});
+  const frameInputs = [];
+  const observedMedia = { prepare: media.prepare, view: media.view, frames(bytes, signal) { frameInputs.push(bytes); return media.frames(bytes, signal); } };
   // `links.closed` plays the one wipe's first step (the store closed) for the protection's linked port only.
   const links = { closed: false };
   const protection = createMediaProtection({ linked: () => !links.closed && h.context().state === 'ready-for-initial-sync' && h.store() !== null }, { hidden: false, locked: false });
   // The store the service gets: the real one, every attachment write recorded (namespace/id or the blob id + its length).
-  const spied = () => { const s = raw(); return s && Object.freeze({ get: (ns, id) => s.get(ns, id), getAttachment: (id) => s.getAttachment(id),
+  const spied = () => { const s = raw(); return s && Object.freeze({ get: (ns, id) => s.get(ns, id), getAttachment: async (id) => {
+    reads.entries.push(id); reads.active++; reads.peak = Math.max(reads.peak, reads.active);
+    try { await reads.beforeRead?.(id); return await s.getAttachment(id); } finally { reads.active--; }
+  },
     put: (ns, id, v) => { writes.push({ kind: 'record', ns, id }); return s.put(ns, id, v); },
     putAttachment: (id, bytes) => { writes.push({ kind: 'blob', id, size: bytes.length }); return s.putAttachment(id, bytes); } }); };
   const attachments = createAttachments({ store: spied, auth: () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), messages: () => f.messages, chats: () => h.chats, live: (ref) => liveMessage(h.search, h.chats, ref),
     dialogs: { pick: async () => { dialogs.picks++; return dialogs.pickPath; }, saveTo: async (name) => { dialogs.saves.push(name); await dialogs.onSave?.(); return dialogs.savePath; } },
-    readPicked, writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)), media });
+    readPicked, writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)), media: observedMedia });
   h.hooks.attachments = () => attachments.sink();
   h.hooks.settled.push(() => attachments.settled());
   const handlers = Object.freeze({ ...f.handlers, ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => f.receipts, () => attachments, () => f.quotes),
     ...attachmentsBoundary(() => attachments, () => protection) });
   const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
   const a = {
-    f, h, attachments, store, routeCalls, dialogs, writes, files, handlers, call, media, mediaWorker, protection, links,
+    f, h, attachments, store, routeCalls, dialogs, writes, reads, frameInputs, files, handlers, call, media, mediaWorker, protection, links,
     /** The user's own file on disk (what the OS picker names). */
     userFile: (name) => join(files, name),
     /** The transcript rows of `title` through the production dispatcher (with the attachment fields). */

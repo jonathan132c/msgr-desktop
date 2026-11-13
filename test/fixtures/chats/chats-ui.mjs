@@ -55,6 +55,7 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { webcrypto } from 'node:crypto';
 import { within } from '../unlink/harness.mjs';
 
 /** MSGR-14.10-DESKTOP: the platform File/Blob a drop or paste hands the page: name, type, size and byte-range slice(). */
@@ -93,7 +94,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const notify = () => { for (const w of [...waiters]) w(); };
   /** A child-list change on `parent`: each observer of it gets one callback per microtask. */
   const mutated = (parent) => {
-    for (const o of childObservers) if (o.target === parent && !o.queued) { o.queued = true; queueMicrotask(() => { o.queued = false; o.fn([{ type: 'childList' }]); notify(); }); }
+    for (const o of childObservers) if ((o.target === parent || o.subtree && o.target.contains(parent)) && !o.queued) { o.queued = true; queueMicrotask(() => { o.queued = false; o.fn([{ type: 'childList' }]); notify(); }); }
   };
   /** A data-* attribute write on `node` through a watched dataset: each observer filtering it gets one callback per microtask. */
   const attributed = (node, key) => {
@@ -435,7 +436,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const setMedia = (q, value) => { media[q] = value; for (const fn of mediaListeners[q] ?? []) fn({ matches: value, media: q }); };
   class MutationObserver { constructor(fn) { this.fn = fn; }
     observe(target, options) {
-      if (options.childList) childObservers.push({ target, fn: this.fn, queued: false });
+      if (options.childList) childObservers.push({ target, fn: this.fn, subtree: options.subtree === true, queued: false });
       if (options.attributeFilter) observers.push({ target, filter: options.attributeFilter, fn: this.fn, queued: false });
     }
     disconnect() {
@@ -445,10 +446,17 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     observe(target) { this.targets.add(target); } unobserve(target) { this.targets.delete(target); } disconnect() { this.targets.clear(); } }
   /** The platform's resize step after a layout change: every ResizeObserver with targets gets one callback. */
   const relayout = () => { for (const r of resizers) if (r.targets.size > 0) r.fn([...r.targets].map((target) => ({ target }))); notify(); };
-  const calls = []; let inflight = 0;
+  const calls = [], gifResourceEvents = []; let inflight = 0;
   // `inflight` counts bridge calls not yet answered (idle() waits on it), so a test can let the dispatcher's writes land first.
-  const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); inflight++; notify();
-    try { return await answer(channel, structuredClone(payload)); } finally { inflight--; notify(); } };
+  const invoke = async (channel, payload) => {
+    const gifLoad = channel === 'attachments.animation' && payload.cancel === false && payload.messageRef !== '';
+    if (gifLoad) gifResourceEvents.push({ kind: 'load', ref: payload.requestRef });
+    calls.push({ channel, payload: JSON.stringify(payload) }); inflight++; notify();
+    try { return await answer(channel, structuredClone(payload)); } finally {
+      if (gifLoad) gifResourceEvents.push({ kind: 'settled', ref: payload.requestRef });
+      inflight--; notify();
+    }
+  };
   window.msgr = Object.freeze({ invoke });
   const timers = []; let armedTotal = 0;
   const setTimeout = (fn, ms) => { armedTotal++; timers.push({ fn, ms, id: armedTotal }); notify(); return armedTotal; };
@@ -468,7 +476,20 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // getComputedStyle: the two QR colors safety.js reads (MSGR-15.2-DESKTOP), link.css's QR pair.
   const qrColors = { '--link-qr-light': '#EEF1EC', '--link-qr-dark': '#111A00' };
   const getComputedStyle = () => ({ getPropertyValue: (name) => qrColors[name] ?? '' });
-  const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader, atob: globalThis.atob, getComputedStyle });
+  window.crypto = webcrypto;
+  // Track actual renderer RGBA allocations and explicit zeroing, independently of the player's private counters.
+  const rgbaAllocations = [];
+  class RendererRgba extends Uint8ClampedArray {
+    static get [Symbol.species]() { return Uint8ClampedArray; }
+    constructor(...args) { super(...args); rgbaAllocations.push(this); gifResourceEvents.push({ kind: 'allocate', array: this }); notify(); }
+    fill(...args) {
+      const result = super.fill(...args);
+      if (args.length === 1 && args[0] === 0) gifResourceEvents.push({ kind: 'zero', array: this });
+      notify(); return result;
+    }
+  }
+  const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader, atob: globalThis.atob,
+    Uint8ClampedArray: RendererRgba, getComputedStyle });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search) vm.runInContext(searchSource, context);
@@ -583,7 +604,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
-    scrollWrites, relayout, setHidden, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
+    scrollWrites, relayout, setHidden, rgbaAllocations, gifResourceEvents, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
     viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */

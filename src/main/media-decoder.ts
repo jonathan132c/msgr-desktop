@@ -36,6 +36,10 @@ export const viewEdge = 1600;
 export const animEdge = 160, animBudget = 16 * 1_048_576, gifMaxFrames = 500, minDelayMs = 20, maxDelayMs = 655_350, maxPlays = 65_536;
 /** One request's bound: a decode that takes longer is killed. */
 export const mediaTimeoutMs = 15_000;
+/** MSGR-11.130: active + queued GIF jobs retain at most two 32 MiB inputs. Other purposes keep their existing FIFO order. */
+export const maxFrameJobs = 2, maxFrameInput = 32 * 1_048_576, maxFrameInputs = 64 * 1_048_576;
+/** Admission pressure is distinct from a worker failure; only the main service translates it to an IPC state. */
+export class MediaFramesBusy extends Error { constructor() { super('media frames busy'); } }
 export type MediaFormat = 'jpeg' | 'png' | 'gif';
 export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' | 'preview' }>;
 /** MSGR-14.16-DESKTOP: a preview field's bound in a worker reply (mirrors link-preview-html.ts maxPreviewField, pinned equal by a test). */
@@ -86,7 +90,7 @@ export interface MediaDecoder {
   /** MSGR-14.11-DESKTOP: the viewer rendition (long edge <= viewEdge) of the SANITIZED image, or why the worker refused it; rejects like prepare(). */
   view(bytes: Uint8Array): Promise<MediaViewResult>;
   /** MSGR-14.12-DESKTOP: the inline player's frames of the SANITIZED GIF (bounded by animEdge / animBudget / gifMaxFrames), or why the worker refused it; rejects like prepare(). */
-  frames(bytes: Uint8Array): Promise<MediaFramesResult>;
+  frames(bytes: Uint8Array, signal?: AbortSignal): Promise<MediaFramesResult>;
   /** MSGR-14.16-DESKTOP: the title / description of a fetched page, read as text in the worker; rejects on any failure (a refusal too). */
   preview(page: Uint8Array): Promise<MediaPreview>;
   stop(): void;
@@ -176,45 +180,91 @@ export function checkPreviewReply(reply: unknown, id: number): MediaPreview | nu
 export function createMediaDecoder(spawn: () => MediaChannel, options: { timeoutMs?: number; timer?: (fn: () => void, ms: number) => () => void } = {}): MediaDecoder {
   const timeoutMs = options.timeoutMs ?? mediaTimeoutMs;
   const timer = options.timer ?? ((fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); });
-  let channel: MediaChannel | null = null, next = 1, stopped = false, queue: Promise<unknown> = Promise.resolve();
-  // `check` re-derives the reply for its request's purpose (checkReply, checkViewReply for a viewer rendition, checkFramesReply for GIF frames).
-  let pending: { id: number; check: (reply: unknown) => unknown; resolve: (r: unknown) => void; reject: (e: Error) => void; cancel: () => void } | null = null;
-  const fail = (error: Error) => { const p = pending; pending = null; if (p) { p.cancel(); p.reject(error); } };
+  type Purpose = 'prepare' | 'view' | 'frames' | 'preview';
+  type Job = { bytes: Uint8Array | null; size: number; purpose: Purpose; signal?: AbortSignal; detach: () => void;
+    resolve: (r: unknown) => void; reject: (e: Error) => void };
+  const queue: Job[] = [];
+  let channel: MediaChannel | null = null, next = 1, stopped = false, frameJobs = 0, frameBytes = 0;
+  let pending: { id: number; job: Job; cancel: () => void } | null = null;
+  const checks: Record<Purpose, (reply: unknown, id: number, input: Uint8Array) => unknown> = { prepare: checkReply,
+    view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id), preview: (reply, id) => checkPreviewReply(reply, id) };
+  const finish = (job: Job, error: Error | null, result?: unknown) => {
+    job.detach(); job.detach = () => undefined; job.signal = undefined; job.bytes = null;
+    if (job.purpose === 'frames') { frameJobs--; frameBytes -= job.size; }
+    if (error) job.reject(error); else job.resolve(result);
+    queueMicrotask(pump);
+  };
+  const fail = (error: Error) => { const p = pending; pending = null; if (p) { p.cancel(); finish(p.job, error); } };
+  // Only worker-owned returned pixels are erased here. Input belongs to the caller, which zeroes it after settlement.
+  const eraseFrames = (message: unknown) => {
+    if (isObject(message) && isObject(message.frames) && message.frames.rgba instanceof Uint8Array) message.frames.rgba.fill(0);
+  };
+  const discardChannel = (c: MediaChannel) => { if (channel === c) channel = null; c.kill(); };
   const open = (): MediaChannel => {
     if (channel) return channel;
     const c = spawn();
     c.onMessage((message) => {
       const p = pending;
-      if (!p || channel !== c) return;
-      const result = p.check(message);
+      if (!p || channel !== c) { eraseFrames(message); return; }
+      // A duplicate/late reply to a drained request cannot fail (or satisfy) a newer request on this channel.
+      if (isObject(message) && Number.isSafeInteger(message.id) && (message.id as number) < p.id) { eraseFrames(message); return; }
+      const result = checks[p.job.purpose](message, p.id, p.job.bytes as Uint8Array);
       pending = null; p.cancel();
-      if (result !== null) p.resolve(result); else { p.reject(new Error('media reply refused')); c.kill(); if (channel === c) channel = null; }
+      if (result === null) { eraseFrames(message); discardChannel(c); finish(p.job, new Error('media reply refused')); }
+      else if (p.job.signal?.aborted) { eraseFrames(message); finish(p.job, new Error('media request cancelled')); }
+      else finish(p.job, null, result);
     });
     c.onExit(() => { if (channel === c) { channel = null; fail(new Error('media worker exited')); } });
     channel = c;
     return c;
   };
-  type Purpose = 'prepare' | 'view' | 'frames' | 'preview';
-  const checks: Record<Purpose, (reply: unknown, id: number, input: Uint8Array) => unknown> = { prepare: checkReply,
-    view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id), preview: (reply, id) => checkPreviewReply(reply, id) };
-  const once = (bytes: Uint8Array, purpose: Purpose) => new Promise<unknown>((resolve, reject) => {
-    if (stopped) { reject(new Error('media decoder stopped')); return; }
-    const c = open(), id = next++;
-    const cancel = timer(() => { if (pending?.id === id) { fail(new Error('media worker timed out')); c.kill(); if (channel === c) channel = null; } }, timeoutMs);
-    pending = { id, check: (reply) => checks[purpose](reply, id, bytes), resolve, reject, cancel };
-    try { c.post(purpose === 'prepare' ? { v: mediaProtocol, id, bytes } : { v: mediaProtocol, id, bytes, purpose }); } catch { fail(new Error('media worker unavailable')); if (channel === c) channel = null; }
-  });
-  const enqueue = (bytes: Uint8Array, purpose: Purpose) => {
+  function pump() {
+    if (stopped || pending || queue.length === 0) return;
+    const job = queue.shift() as Job;
+    if (job.signal?.aborted) { finish(job, new Error('media request cancelled')); return; }
+    let c: MediaChannel;
+    try { c = open(); } catch { finish(job, new Error('media worker unavailable')); return; }
+    const id = next++;
+    pending = { id, job, cancel: () => undefined };
+    try {
+      const cancel = timer(() => { if (pending?.id === id) { discardChannel(c); fail(new Error('media worker timed out')); } }, timeoutMs);
+      if (pending?.id !== id) { cancel(); return; }
+      pending.cancel = cancel;
+      const bytes = job.bytes as Uint8Array, purpose = job.purpose;
+      c.post(purpose === 'prepare' ? { v: mediaProtocol, id, bytes } : { v: mediaProtocol, id, bytes, purpose });
+    } catch { discardChannel(c); fail(new Error('media worker unavailable')); }
+  }
+  const enqueue = (bytes: Uint8Array, purpose: Purpose, signal?: AbortSignal) => {
     if (!(bytes instanceof Uint8Array)) return Promise.reject(new Error('media refused'));
-    const run = queue.then(() => once(bytes, purpose), () => once(bytes, purpose));
-    queue = run.catch(() => undefined);
-    return run;
+    if (stopped) return Promise.reject(new Error('media decoder stopped'));
+    if (signal?.aborted) return Promise.reject(new Error('media request cancelled'));
+    if (purpose === 'frames' && (bytes.length > maxFrameInput || frameJobs >= maxFrameJobs || frameBytes + bytes.length > maxFrameInputs)) {
+      return Promise.reject(new MediaFramesBusy());
+    }
+    return new Promise<unknown>((resolve, reject) => {
+      const job: Job = { bytes, size: bytes.length, purpose, signal, resolve, reject, detach: () => undefined };
+      if (purpose === 'frames') { frameJobs++; frameBytes += bytes.length; }
+      const abort = () => {
+        const at = queue.indexOf(job);
+        // Active work drains under its existing deadline; cancellation never forks a replacement worker.
+        if (at >= 0) { queue.splice(at, 1); finish(job, new Error('media request cancelled')); }
+      };
+      signal?.addEventListener('abort', abort, { once: true });
+      job.detach = () => signal?.removeEventListener('abort', abort);
+      queue.push(job); queueMicrotask(pump);
+    });
   };
   return Object.freeze({
     prepare: (bytes: Uint8Array) => enqueue(bytes, 'prepare') as Promise<MediaResult>,
     view: (bytes: Uint8Array) => enqueue(bytes, 'view') as Promise<MediaViewResult>,
-    frames: (bytes: Uint8Array) => enqueue(bytes, 'frames') as Promise<MediaFramesResult>,
+    frames: (bytes: Uint8Array, signal?: AbortSignal) => enqueue(bytes, 'frames', signal) as Promise<MediaFramesResult>,
     preview: (page: Uint8Array) => enqueue(page, 'preview') as Promise<MediaPreview>,
-    stop() { stopped = true; fail(new Error('media decoder stopped')); channel?.kill(); channel = null; },
+    stop() {
+      stopped = true;
+      const c = channel; channel = null;
+      fail(new Error('media decoder stopped'));
+      for (const job of queue.splice(0)) finish(job, new Error('media decoder stopped'));
+      c?.kill();
+    },
   });
 }

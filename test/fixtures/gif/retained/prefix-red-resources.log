@@ -1,0 +1,181 @@
+# MSGR-11.130-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 68d81d84ef97edc9244c58a3b4428239174dd039 (git archive), overlaid with ONLY these test files: test/gif-ui.test.mjs, test/attachments-gif.test.mjs, test/fixtures/attachments/harness.mjs, test/fixtures/attachments/gif-fixtures.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/gif/write-retained.mjs; built with the base sources.
+# Command: node --test --test-name-pattern="MSGR-11.130 R[1-4]" test/gif-ui.test.mjs test/attachments-gif.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/gif/prefix-red-resources.mjs.
+✖ MSGR-11.130 R1 concurrent-load admission: dispatcher flood opens at most two attachments and retains eight metadata waiters; overflow has no frames and capacity resumes (772.753875ms)
+✖ MSGR-11.130 R3 queued cancellation: fifty generations behind held storage never open cancelled files, even while protected (756.911167ms)
+✖ MSGR-11.130 R1 production scan admission: thirty-two thumbnails issue only two unresolved loads before storage/decryption (4762.994042ms)
+✖ MSGR-11.130 R2 retained-player budget: eight small frame buffers, no rescan churn; disposal zeroes buffers and refills capacity (3804.255875ms)
+✖ MSGR-11.130 R2 frame-byte budget: valid near-16-MiB production worker results stop at two players, independently of the player count (1343.485458ms)
+✖ MSGR-11.130 R3 actual visibility handler: fifty pending hide/show transitions cancel decoder waiters without multiplying worker submissions (1252.533666ms)
+✖ MSGR-11.130 R4 late ready replies after hide/show, removal and preview movement cannot allocate frames or resurrect discarded players (1212.891583ms)
+✖ MSGR-11.130 R4 removing just a retained canvas releases its frames/control/timer; returning it starts a fresh player (20329.410125ms)
+✖ MSGR-11.130 R2 off-size/oversized ready answers are rejected before base64 frame allocation (923.726458ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 0
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33794.83725
+
+✖ failing tests:
+
+test at test/attachments-gif.test.mjs:224:1
+✖ MSGR-11.130 R1 concurrent-load admission: dispatcher flood opens at most two attachments and retains eight metadata waiters; overflow has no frames and capacity resumes (772.753875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:368:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:184:43)
+      at animation (file://<base>/test/attachments-gif.test.mjs:27:40)
+      at file://<base>/test/attachments-gif.test.mjs:230:45
+      at Array.from (<anonymous>)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:230:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/attachments-gif.test.mjs:242:1
+✖ MSGR-11.130 R3 queued cancellation: fifty generations behind held storage never open cancelled files, even while protected (756.911167ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:368:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:184:43)
+      at file://<base>/test/attachments-gif.test.mjs:249:33
+      at Array.map (<anonymous>)
+      at TestContext.<anonymous> (file://<base>/test/attachments-gif.test.mjs:249:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/gif-ui.test.mjs:268:1
+✖ MSGR-11.130 R1 production scan admission: thirty-two thumbnails issue only two unresolved loads before storage/decryption (4762.994042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   32,
+  +   32,
+  +   32,
+  -   2,
+  -   2,
+  -   2,
+      0
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:273:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 32, 32, 32, 0 ],
+    expected: [ 2, 2, 2, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/gif-ui.test.mjs:283:1
+✖ MSGR-11.130 R2 retained-player budget: eight small frame buffers, no rescan churn; disposal zeroes buffers and refills capacity (3804.255875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   32,
+  +   32,
+  +   6144
+  -   8,
+  -   8,
+  -   1536
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:289:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 32, 32, 6144 ],
+    expected: [ 8, 8, 1536 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/gif-ui.test.mjs:304:1
+✖ MSGR-11.130 R2 frame-byte budget: valid near-16-MiB production worker results stop at two players, independently of the player count (1343.485458ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   4,
+  +   4,
+  +   4
+  -   2,
+  -   2,
+  -   2
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:309:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 4, 4, 4 ],
+    expected: [ 2, 2, 2 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/gif-ui.test.mjs:322:1
+✖ MSGR-11.130 R3 actual visibility handler: fifty pending hide/show transitions cancel decoder waiters without multiplying worker submissions (1252.533666ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(cancellations.length > 0)
+  
+      at TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:335:14)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processImmediate (node:internal/timers:541:9)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/gif-ui.test.mjs:351:1
+✖ MSGR-11.130 R4 late ready replies after hide/show, removal and preview movement cannot allocate frames or resurrect discarded players (1212.891583ms)
+  AssertionError [ERR_ASSERTION]: unresolved reply reservations survive disposal
+  
+  14 !== 2
+  
+      at TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:366:12)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processImmediate (node:internal/timers:541:9)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 14,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/gif-ui.test.mjs:375:1
+✖ MSGR-11.130 R4 removing just a retained canvas releases its frames/control/timer; returning it starts a fresh player (20329.410125ms)
+  Error: timed out waiting for: canvas subtree departure disposes player
+      at Timeout._onTimeout (file://<base>/test/fixtures/unlink/harness.mjs:16:55)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/gif-ui.test.mjs:390:1
+✖ MSGR-11.130 R2 off-size/oversized ready answers are rejected before base64 frame allocation (923.726458ms)
+  AssertionError [ERR_ASSERTION]: only the stored thumbnail buffers were allocated
+      at TestContext.<anonymous> (file://<base>/test/gif-ui.test.mjs:404:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

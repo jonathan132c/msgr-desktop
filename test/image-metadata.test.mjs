@@ -4,12 +4,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
+import { getEventListeners } from 'node:events';
 import { decodeThumbnail, thumbEdge as workerEdge } from '../dist/main/image-decode.js';
 import { imageFormat, sanitizeImage } from '../dist/main/image-metadata.js';
 import { checkReply, createMediaDecoder, imageKind, mediaProtocol, thumbEdge } from '../dist/main/media-decoder.js';
 import { prepareMedia } from '../dist/main/media-worker.js';
 import { readFile } from 'node:fs/promises';
-import { inProcessMedia } from './fixtures/attachments/harness.mjs';
+import { heldBoundary, inProcessMedia } from './fixtures/attachments/harness.mjs';
+import { animatedGif } from './fixtures/attachments/gif-fixtures.mjs';
+import { within } from './fixtures/unlink/harness.mjs';
 import { evidenceDigest, exifCases, retainedFile } from './fixtures/attachments/write-retained.mjs';
 import { badCrcPng, chunk, jpegFixture, jpegLevels, jpegRgb, metadataIn, pngFixture, pngPixel, pngSize, tiffImage, truncatedJpeg } from './fixtures/attachments/exif-fixtures.mjs';
 
@@ -110,8 +113,8 @@ test('the retained EXIF case evidence (retained/exif-cases.json) proves the CURR
 });
 
 test('the decoder client: a worker exit, a hang (timer port) and a garbled reply each reject, and the next request runs in a fresh worker', async () => {
-  const worker = inProcessMedia(); let fire = null;
-  const media = createMediaDecoder(worker.spawn, { timer: (fn) => { fire = fn; return () => { fire = null; }; } });
+  const worker = inProcessMedia(), armed = heldBoundary('worker failure deadline'); let fire = null;
+  const media = createMediaDecoder(worker.spawn, { timer: (fn) => { fire = fn; void armed.enter(fn); return () => { fire = null; }; } });
   try {
     worker.state.fault = 'exit';
     await assert.rejects(media.prepare(jpegFixture()), /exited/);
@@ -119,11 +122,117 @@ test('the decoder client: a worker exit, a hang (timer port) and a garbled reply
     await assert.rejects(media.prepare(jpegFixture()), /refused/);
     worker.state.fault = 'hang';
     const hung = media.prepare(jpegFixture());
-    await new Promise((resolve) => setImmediate(resolve));
+    await armed.reached(3);
     assert.equal(typeof fire, 'function', 'the request is bounded by the timer');
     fire();
     await assert.rejects(hung, /timed out/);
     const ok = await media.prepare(pngFixture());
     assert.deepEqual([ok.ok, worker.state.spawned], [true, 4], 'each failure cost its worker; the next request forked a new one');
+  } finally { media.stop(); }
+});
+
+/** Controlled channel with real worker replies; arrivals and timer callbacks have their own bounded signals. */
+function controlledDecoder() {
+  const posted = heldBoundary('decoder post'), deadlines = heldBoundary('decoder deadline armed'), channels = [];
+  const media = createMediaDecoder(() => {
+    const c = { messages: [], exits: [], killed: false,
+      post(r) { if (c.throwPost) throw new Error('fixture post failure'); c.request = r; void posted.enter({ c, r }); },
+      onMessage(fn) { c.messages.push(fn); }, onExit(fn) { c.exits.push(fn); }, kill() { c.killed = true; },
+      reply(r = prepareMedia(c.request)) { for (const fn of c.messages) fn(r); return r; },
+      exit() { for (const fn of c.exits) fn(); },
+    };
+    channels.push(c); return c;
+  }, { timer: (fn) => {
+    const deadline = { fn, cancelled: false, fired: false, fire() { this.fired = true; fn(); } };
+    void deadlines.enter(deadline); return () => { deadline.cancelled = true; };
+  } });
+  return { media, posted, deadlines, channels };
+}
+
+test('MSGR-11.130 R5 queued decoder abort removes its FIFO entry/listener and releases frame admission; running cancellation drains without restart', async () => {
+  const f = controlledDecoder(), firstAbort = new AbortController(), queuedAbort = new AbortController();
+  const firstInput = animatedGif(), secondInput = animatedGif();
+  let first, second, next;
+  try {
+    first = f.media.frames(firstInput, firstAbort.signal); const rejectedFirst = assert.rejects(first, /cancelled/);
+    await f.posted.reached();
+    second = f.media.frames(secondInput, queuedAbort.signal); const rejectedSecond = assert.rejects(second, /cancelled/);
+    await assert.rejects(f.media.frames(animatedGif()), /busy/, 'active + queued jobs are bounded');
+    queuedAbort.abort(); await rejectedSecond;
+    assert.equal(f.posted.entries.length, 1, 'aborted queued input never posted');
+    firstAbort.abort();
+    const nextAbort = new AbortController();
+    next = f.media.frames(animatedGif(), nextAbort.signal);
+    await assert.rejects(f.media.frames(animatedGif()), /busy/, 'active cancellation keeps its reservation until drain');
+    const discarded = f.channels[0].reply();
+    await rejectedFirst;
+    assert.ok(discarded.frames.rgba.every((v) => v === 0), 'obsolete decoded pixels zeroed');
+    await f.posted.reached(2);
+    assert.equal(f.channels.length, 1, 'running cancellation reuses its worker');
+    // A delayed duplicate of the old request cannot satisfy or break the current one.
+    f.channels[0].reply(discarded);
+    f.channels[0].reply();
+    assert.equal((await next).ok, true);
+    for (const a of [firstAbort, queuedAbort, nextAbort]) assert.equal(getEventListeners(a.signal, 'abort').length, 0, 'terminal listeners released');
+    assert.ok(f.deadlines.entries.every((d) => d.cancelled && !d.fired));
+    assert.ok(firstInput.some((v) => v !== 0), 'input remains caller-owned until its promise settles');
+  } finally { f.media.stop(); await Promise.allSettled([first, second, next]); firstInput.fill(0); secondInput.fill(0); }
+});
+
+test('MSGR-11.130 R5 decoder input admission rejects oversized and pre-aborted GIFs before retaining or posting them', async () => {
+  const f = controlledDecoder(), abort = new AbortController(); abort.abort();
+  try {
+    await assert.rejects(f.media.frames(animatedGif(), abort.signal), /cancelled/);
+    await assert.rejects(f.media.frames(new Uint8Array(32 * 1_048_576 + 1)), /busy/);
+    assert.equal(f.posted.entries.length, 0);
+    const valid = f.media.frames(animatedGif());
+    await f.posted.reached(); f.channels[0].reply(); assert.equal((await valid).ok, true);
+  } finally { f.media.stop(); }
+});
+
+for (const fault of ['timeout', 'exit', 'malformed', 'stop']) {
+  test(`MSGR-11.130 R5 decoder ${fault} is terminal, settles queued work and releases admission`, async () => {
+    const f = controlledDecoder(), activeAbort = new AbortController(), queuedAbort = new AbortController(); let active, queued;
+    try {
+      active = f.media.frames(animatedGif(), activeAbort.signal);
+      const activeRejected = assert.rejects(active, fault === 'timeout' ? /timed out/ : fault === 'exit' ? /exited/ : fault === 'malformed' ? /refused/ : /stopped/);
+      await f.posted.reached(); await f.deadlines.reached();
+      queued = f.media.frames(animatedGif(), queuedAbort.signal);
+      const queuedStopped = fault === 'stop' ? assert.rejects(queued, /stopped/) : null;
+      const old = f.channels[0], deadline = f.deadlines.entries[0];
+      if (fault === 'timeout') deadline.fire();
+      if (fault === 'exit') old.exit();
+      if (fault === 'malformed') old.reply({ v: mediaProtocol, id: old.request.id, ok: true, frames: { width: 999 } });
+      if (fault === 'stop') f.media.stop();
+      await activeRejected;
+      assert.equal(deadline.cancelled, true);
+      assert.equal(deadline.fired, fault === 'timeout', 'stop/exit/cancel never simulate timer expiry');
+      if (fault === 'stop') { await queuedStopped; await assert.rejects(f.media.frames(animatedGif()), /stopped/); }
+      else {
+        await f.posted.reached(2);
+        f.channels.at(-1).reply();
+        assert.equal((await within(queued, 'next decoder FIFO request', 20000)).ok, true);
+        // Replies from a killed/old channel are ignored and erased.
+        const stale = prepareMedia(old.request); old.reply(stale);
+        assert.ok(stale.frames.rgba.every((v) => v === 0));
+      }
+      for (const a of [activeAbort, queuedAbort]) assert.equal(getEventListeners(a.signal, 'abort').length, 0, `${fault}: listener released`);
+    } finally { f.media.stop(); await Promise.allSettled([active, queued]); }
+  });
+}
+
+test('MSGR-11.130 R5 throwing post settles its request, detaches cancellation and lets the next FIFO job fork', async () => {
+  let failPost = true;
+  const posted = heldBoundary('post failure recovery');
+  const media = createMediaDecoder(() => {
+    const listeners = [];
+    return { onMessage(fn) { listeners.push(fn); }, onExit() {}, kill() {}, post(r) {
+      if (failPost) { failPost = false; throw new Error('fixture post failure'); }
+      void posted.enter(r); queueMicrotask(() => { for (const fn of listeners) fn(prepareMedia(r)); });
+    } };
+  });
+  try {
+    await assert.rejects(media.frames(animatedGif()), /unavailable/);
+    const next = media.frames(animatedGif()); await posted.reached(); assert.equal((await next).ok, true);
   } finally { media.stop(); }
 });

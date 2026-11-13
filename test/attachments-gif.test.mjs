@@ -13,18 +13,19 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { capabilities } from '../dist/main/security.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { alice } from './fixtures/messages/harness.mjs';
-import { attachmentsFixture } from './fixtures/attachments/harness.mjs';
+import { attachmentsFixture, heldBoundary } from './fixtures/attachments/harness.mjs';
+import { entrypoint } from './fixtures/messages/harness.mjs';
+import { dispatchCapability, validateCapabilityRequest } from '../dist/main/security.js';
+import { within } from './fixtures/unlink/harness.mjs';
 import { pngFixture } from './fixtures/attachments/exif-fixtures.mjs';
 import { animatedGif, badGifs, framePixels, gifCanaries, gifDelays, gifMetadataIn, hasPostEoi, postEoiCanary, postEoiCases } from './fixtures/attachments/gif-fixtures.mjs';
 
 const ALICE = 'Alice Liddell';
 const noFrames = (state) => ({ schemaVersion: 1, state, width: 0, height: 0, frames: 0, plays: 0, delays: '', rgba: '' });
 const dataDir = (a) => a.h.linked.s.dir;
-const within = (promise, name) => {
-  let timer;
-  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${name}: no signal within 5000 ms`)), 5000); })])
-    .finally(() => clearTimeout(timer));
-};
+let requestNumber = 0;
+const request = (messageRef) => ({ messageRef, requestRef: messageRef === '' ? '' : (++requestNumber).toString(16).padStart(32, '0'), cancel: false });
+const animation = (a, messageRef) => a.call('attachments.animation', request(messageRef));
 
 for (const c of postEoiCases()) for (const via of ['relay', 'picker']) {
   test(`MSGR-11.129 post-EOI send: ${via} ${c.name} reaches the peer as exactly the sanitized GIF`, async () => {
@@ -80,7 +81,7 @@ for (const fault of ['exit', 'garble', 'deadline']) {
 test('the registry gains exactly attachments.animation, right after attachments.image: an opaque message ref in; a state, one frame size, counts, delays and RGBA out', () => {
   const keys = Object.keys(capabilities);
   assert.equal(keys.indexOf('attachments.animation'), keys.indexOf('attachments.image') + 1);
-  assert.deepEqual(capabilities['attachments.animation'], { request: { messageRef: 'string' },
+  assert.deepEqual(capabilities['attachments.animation'], { request: { messageRef: 'string', requestRef: 'string', cancel: 'boolean' },
     response: { schemaVersion: 'number', state: 'string', width: 'number', height: 'number', frames: 'number', plays: 'number', delays: 'string', rgba: 'string' } });
 });
 
@@ -166,7 +167,7 @@ test('MSGR-11.129 post-EOI animation: authenticated received payload yields only
     assert.deepEqual([thumb.state, thumb.width, thumb.height], ['ready', c.width, c.height]);
     assert.deepEqual(Buffer.from(thumb.rgba, 'base64'), framePixels(0));
     const writes = a.writes.length, asked = a.mediaWorker.requests.length;
-    const anim = await a.call('attachments.animation', { messageRef: row.messageRef });
+    const anim = await animation(a, row.messageRef);
     assert.deepEqual([anim.state, anim.width, anim.height, anim.frames, anim.delays, anim.plays, 'bytes' in anim],
       ['ready', c.width, c.height, c.delays.length, c.delays.join(' '), c.plays, false]);
     assert.deepEqual(Buffer.from(anim.rgba, 'base64'), c.rgba);
@@ -190,7 +191,7 @@ test('AC1 received GIF: its thumbnail is the first frame of a sanitized copy; at
     assert.deepEqual([t.state, t.width, t.height], ['ready', 4, 4]);
     assert.ok(Buffer.from(t.rgba, 'base64').equals(framePixels(0)));
     const writes = a.writes.length;
-    const anim = await a.call('attachments.animation', { messageRef: row.messageRef });
+    const anim = await animation(a, row.messageRef);
     assert.deepEqual([anim.state, anim.width, anim.height, anim.frames, anim.plays, anim.delays], ['ready', 4, 4, 3, 0, gifDelays.join(' ')]);
     assert.ok(Buffer.from(anim.rgba, 'base64').equals(Buffer.concat([0, 1, 2].map(framePixels))), 'the measured frames, in order');
     assert.equal(a.writes.length, writes, 'derived on demand: nothing written');
@@ -207,9 +208,9 @@ test('the sender\'s own GIF animates from what was sealed; a PNG answers none WI
     const ref = await a.f.ref(ALICE);
     const gif = await a.relay(ref, 'own.gif', 'image/gif', animatedGif()), png = await a.relay(ref, 'own.png', 'image/png', pngFixture());
     await a.settled('both sent');
-    assert.equal((await a.call('attachments.animation', { messageRef: gif.messageRef })).frames, 3);
+    assert.equal((await animation(a, gif.messageRef)).frames, 3);
     const asked = a.mediaWorker.requests.length;
-    assert.deepEqual(await a.call('attachments.animation', { messageRef: png.messageRef }), noFrames('none'));
+    assert.deepEqual(await animation(a, png.messageRef), noFrames('none'));
     assert.equal(a.mediaWorker.requests.length, asked, 'not a GIF: nothing decoded');
   } finally { await a.cleanup(); }
 });
@@ -220,15 +221,15 @@ test('transport vs decrypt stay distinct for a received GIF, and neither decodes
     a.store.faults.get.push('drop');
     let row = await receivedGif(a);
     assert.deepEqual([row.attachmentState, a.mediaWorker.requests.length], ['transport', 0]);
-    assert.deepEqual(await a.call('attachments.animation', { messageRef: row.messageRef }), noFrames('transport'));
+    assert.deepEqual(await animation(a, row.messageRef), noFrames('transport'));
     a.store.faults.tamper = true;
     assert.equal((await a.call('attachments.retry', { messageRef: row.messageRef })).state, 'decrypt');
-    assert.deepEqual(await a.call('attachments.animation', { messageRef: row.messageRef }), noFrames('decrypt'));
+    assert.deepEqual(await animation(a, row.messageRef), noFrames('decrypt'));
     assert.equal(a.mediaWorker.requests.length, 0, 'a digest failure decodes nothing');
     a.store.faults.tamper = false;
     assert.equal((await a.call('attachments.retry', { messageRef: row.messageRef })).state, 'ready');
     [row] = (await a.transcript(ALICE)).filter((r) => r.fileLabel === 'in.gif');
-    assert.equal((await a.call('attachments.animation', { messageRef: row.messageRef })).state, 'ready');
+    assert.equal((await animation(a, row.messageRef)).state, 'ready');
   } finally { await a.cleanup(); }
 });
 
@@ -245,7 +246,7 @@ test('MSGR-11.129 an authenticated attachment document with the wrong AEAD key f
     await a.settled('authenticated wrong-key GIF received');
     const row = (await a.transcript(ALICE)).find((r) => r.fileLabel === 'wrong-key.gif');
     assert.equal(row.attachmentState, 'decrypt');
-    assert.deepEqual(await a.call('attachments.animation', { messageRef: row.messageRef }), noFrames('decrypt'));
+    assert.deepEqual(await animation(a, row.messageRef), noFrames('decrypt'));
     assert.equal((await a.call('attachments.retry', { messageRef: row.messageRef })).state, 'decrypt');
     assert.equal(a.mediaWorker.requests.length, 0, 'AEAD failure never reaches the decoder');
   } finally { await a.cleanup(); }
@@ -256,8 +257,8 @@ test('a worker failure while deriving frames is `failed` (never the original); a
   try {
     const row = await receivedGif(a);
     a.mediaWorker.state.fault = 'garble';
-    assert.deepEqual(await a.call('attachments.animation', { messageRef: row.messageRef }), noFrames('failed'));
-    assert.equal((await a.call('attachments.animation', { messageRef: row.messageRef })).state, 'ready');
+    assert.deepEqual(await animation(a, row.messageRef), noFrames('failed'));
+    assert.equal((await animation(a, row.messageRef)).state, 'ready');
   } finally { await a.cleanup(); }
 });
 
@@ -268,24 +269,28 @@ for (const [condition, apply] of [['the window is hidden', (a) => a.protection.w
     try {
       const row = await receivedGif(a), asked = a.mediaWorker.requests.length;
       apply(a);
-      assert.deepEqual(await a.call('attachments.animation', { messageRef: row.messageRef }), noFrames('protected'));
-      assert.deepEqual(await a.call('attachments.animation', { messageRef: '' }), noFrames('protected'), 'the protection-only form');
+      assert.deepEqual(await animation(a, row.messageRef), noFrames('protected'));
+      assert.deepEqual(await animation(a, ''), noFrames('protected'), 'the protection-only form');
       assert.equal(a.mediaWorker.requests.length, asked, 'nothing decoded');
     } finally { await a.cleanup(); }
   });
 }
 
 test('AC2 protection is checked AGAIN after the decode: hidden while the worker ran, no frame crosses', async () => {
-  const a = await attachmentsFixture();
+  const a = await attachmentsFixture(), worker = heldBoundary('protection during frame decode');
   try {
-    const row = await receivedGif(a, postEoiCases().find((c) => c.name === 'multiple-frames').input), asked = a.mediaWorker.requests.length;
-    const pending = a.call('attachments.animation', { messageRef: row.messageRef });
+    const row = await receivedGif(a, postEoiCases().find((c) => c.name === 'multiple-frames').input);
+    a.mediaWorker.state.beforeReply = (r) => r.purpose === 'frames' ? worker.enter(r) : undefined;
+    const pending = animation(a, row.messageRef);
+    await worker.reached();
     a.protection.windowHidden(true);
+    worker.release();
     assert.deepEqual(await pending, noFrames('protected'));
-    assert.equal(a.mediaWorker.requests.length, asked + 1, 'the worker did decode: the post-decode check withheld its answer');
+    assert.ok(a.mediaWorker.delivered.at(-1).frames.rgba.every((v) => v === 0), 'protected returned pixels are erased');
+    assert.ok(a.frameInputs.every((b) => b.every((v) => v === 0)), 'whole-file plaintext erased');
     a.protection.windowHidden(false);
-    assert.deepEqual(await a.call('attachments.animation', { messageRef: '' }), noFrames('none'), 'shown again: the protection-only form answers none');
-  } finally { await a.cleanup(); }
+    assert.deepEqual(await animation(a, ''), noFrames('none'), 'shown again: the protection-only form answers none');
+  } finally { worker.release(); await a.cleanup(); }
 });
 
 test('whole-call refusals: a malformed ref or one that is not a live message of a listed chat is refused, nothing read or written', async () => {
@@ -293,7 +298,7 @@ test('whole-call refusals: a malformed ref or one that is not a live message of 
   try {
     await receivedGif(a);
     const writes = a.writes.length, asked = a.mediaWorker.requests.length;
-    for (const payload of [{ messageRef: 'nope' }, { messageRef: 'f'.repeat(32) }, { messageRef: 'A'.repeat(32) }, { messageRef: 1 }, {}, { messageRef: '', extra: 1 }]) {
+    for (const payload of [request('nope'), request('f'.repeat(32)), request('A'.repeat(32)), { ...request(''), messageRef: 1 }, {}, { ...request(''), extra: 1 }]) {
       await assert.rejects(a.call('attachments.animation', payload), /capability refused/, JSON.stringify(payload));
     }
     assert.deepEqual([a.writes.length, a.mediaWorker.requests.length], [writes, asked]);
@@ -307,10 +312,106 @@ test('at rest and on the wire: after sending and receiving GIFs, the data direct
     assert.equal(hasPostEoi(input), true);
     const row = await receivedGif(a, input);
     await a.relay(await a.f.ref(ALICE), 'out.gif', 'image/gif', input);
-    await a.call('attachments.animation', { messageRef: row.messageRef });
+    await animation(a, row.messageRef);
     await a.settled('mixed');
     const frame = framePixels(1).subarray(0, 32);
     assert.deepEqual(await scanForSecrets(dataDir(a), [gifCanaries.comment, gifCanaries.xmp, gifCanaries.text, postEoiCanary, frame, frame.toString('base64')]), []);
     for (const canary of [gifCanaries.comment, gifCanaries.xmp, postEoiCanary]) assert.ok(!a.egress().includes(Buffer.from(canary)), canary);
   } finally { await a.cleanup(); }
+});
+
+test('MSGR-11.130 R1 concurrent-load admission: dispatcher flood opens at most two attachments and retains eight metadata waiters; overflow has no frames and capacity resumes', async () => {
+  const a = await attachmentsFixture(), storage = heldBoundary('GIF storage admission');
+  let work = [];
+  try {
+    const row = await receivedGif(a), before = a.reads.entries.length;
+    a.reads.peak = 0; a.reads.beforeRead = (id) => storage.enter(id);
+    work = Array.from({ length: 32 }, () => animation(a, row.messageRef));
+    await storage.reached(2);
+    assert.deepEqual(await Promise.all(work.slice(10)), Array.from({ length: 22 }, () => noFrames('busy')));
+    assert.deepEqual([storage.entries.length, a.reads.active, a.reads.peak], [2, 2, 2]);
+    storage.release();
+    assert.ok((await within(Promise.all(work.slice(0, 10)), 'admitted GIF loads drain', 20000)).every((r) => r.state === 'ready'));
+    await a.attachments.settled();
+    assert.deepEqual([a.reads.entries.length - before, a.reads.peak], [10, 2], 'the eight queued loads open only after slots release');
+    assert.equal((await animation(a, row.messageRef)).state, 'ready', 'capacity reused');
+  } finally { storage.release(); await Promise.allSettled(work); await a.cleanup(); }
+});
+
+test('MSGR-11.130 R3 queued cancellation: fifty generations behind held storage never open cancelled files, even while protected', async () => {
+  const a = await attachmentsFixture(), storage = heldBoundary('old generation storage');
+  let active = [];
+  try {
+    const row = await receivedGif(a), before = a.mediaWorker.requests.length;
+    a.reads.beforeRead = (id) => storage.enter(id);
+    const first = [request(row.messageRef), request(row.messageRef)];
+    active = first.map((p) => a.call('attachments.animation', p));
+    await storage.reached(2);
+    // Running reads keep both slots even after cancellation. Only bounded metadata is admitted behind them.
+    a.protection.windowHidden(true);
+    for (const p of first) assert.deepEqual(await a.call('attachments.animation', { messageRef: '', requestRef: p.requestRef, cancel: true }), noFrames('cancelled'));
+    for (let generation = 0; generation < 50; generation++) {
+      a.protection.windowHidden(false);
+      const requests = Array.from({ length: 8 }, () => request(row.messageRef));
+      const queued = requests.map((p) => a.call('attachments.animation', p));
+      assert.deepEqual(await animation(a, row.messageRef), noFrames('busy'), `generation ${generation}: queue full`);
+      a.protection.windowHidden(true);
+      for (const p of requests) await a.call('attachments.animation', { messageRef: '', requestRef: p.requestRef, cancel: true });
+      assert.deepEqual(await Promise.all(queued), requests.map(() => noFrames('cancelled')));
+      assert.equal(storage.entries.length, 2, `generation ${generation}: no obsolete read`);
+    }
+    storage.release();
+    assert.deepEqual(await Promise.all(active), first.map(() => noFrames('cancelled')), 'cancelled loads settle without pixels while protected');
+    assert.equal(a.mediaWorker.requests.length, before, 'cancelled reads never submit plaintext to the worker');
+    a.protection.windowHidden(false);
+    assert.equal((await animation(a, row.messageRef)).state, 'ready');
+  } finally { storage.release(); await Promise.allSettled(active); await a.cleanup(); }
+});
+
+test('MSGR-11.130 exact request forms, duplicate live refs and sender validation are refused by the production dispatcher', async () => {
+  const a = await attachmentsFixture(), storage = heldBoundary('duplicate request held read');
+  let pending;
+  try {
+    const row = await receivedGif(a), good = request(row.messageRef);
+    const malformed = [
+      { messageRef: row.messageRef }, { ...good, extra: false }, { ...good, requestRef: '' }, { ...good, requestRef: 'A'.repeat(32) },
+      { ...good, cancel: true }, { ...good, cancel: 0 }, { messageRef: '', requestRef: good.requestRef, cancel: false },
+      { messageRef: '', requestRef: '', cancel: true }, { messageRef: 'bad', requestRef: good.requestRef, cancel: false },
+    ];
+    for (const payload of malformed) {
+      assert.equal(validateCapabilityRequest('attachments.animation', payload).ok, false);
+      await assert.rejects(a.call('attachments.animation', payload), /capability refused/);
+    }
+    await assert.rejects(dispatchCapability(a.handlers, { senderUrl: `${entrypoint}?foreign`, entrypoint, channel: 'attachments.animation', payload: good }), /capability refused/);
+    assert.deepEqual(await animation(a, ''), noFrames('none'));
+    a.reads.beforeRead = (id) => storage.enter(id);
+    pending = a.call('attachments.animation', good);
+    await storage.reached();
+    await assert.rejects(a.call('attachments.animation', good), /capability refused/);
+    await a.call('attachments.animation', { messageRef: '', requestRef: good.requestRef, cancel: true });
+    storage.release();
+    assert.deepEqual(await pending, noFrames('cancelled'));
+  } finally { storage.release(); await pending; await a.cleanup(); }
+});
+
+test('MSGR-11.130 R5 attachments.stop cancels queued jobs; settled waits for the running worker drain and every returned frame is zeroed', async () => {
+  const a = await attachmentsFixture(), worker = heldBoundary('stop held worker');
+  let work = [];
+  try {
+    const row = await receivedGif(a);
+    a.mediaWorker.state.beforeReply = (r) => r.purpose === 'frames' ? worker.enter(r) : undefined;
+    work = Array.from({ length: 10 }, () => animation(a, row.messageRef));
+    await worker.reached();
+    a.attachments.stop();
+    let drained = false;
+    const settled = a.attachments.settled().then(() => { drained = true; });
+    assert.deepEqual(await Promise.all(work.slice(2)), work.slice(2).map(() => noFrames('cancelled')));
+    assert.equal(drained, false, 'a running worker still owns its slot and plaintext');
+    worker.release();
+    assert.ok((await Promise.all(work)).every((r) => r.state === 'cancelled'));
+    await within(settled, 'stopped animations settled', 20000);
+    assert.equal(worker.entries.length, 1, 'queued decoder job never posted');
+    assert.ok(a.mediaWorker.delivered.filter((r) => r.frames).every((r) => r.frames.rgba.every((v) => v === 0)));
+    assert.ok(a.frameInputs.every((b) => b.every((v) => v === 0)), 'running and queued plaintext zeroed before settled returns');
+  } finally { worker.release(); await Promise.allSettled(work); await a.cleanup(); }
 });

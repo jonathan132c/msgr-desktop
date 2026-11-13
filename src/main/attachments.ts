@@ -7,7 +7,7 @@ import type { DeviceStore } from './device-store.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaResult } from './media-decoder.js';
 import { maxImageBytes, readThumb, thumbRecordId, writeThumb, type ImageRefusal, type ThumbRecord } from './attachment-thumbs.js';
 import { viewImage, type ViewImage } from './attachment-viewer.js';
-import { animateImage, type Animation } from './attachment-animation.js';
+import { createAnimationLoader, type Animation } from './attachment-animation.js';
 import type { AttachmentSink, Messages, SendState } from './messages.js';
 import type { DeviceAuth } from './unlink.js';
 import type { MessageSearch } from './search.js';
@@ -149,7 +149,9 @@ export interface Attachments {
   /** MSGR-14.11-DESKTOP: the viewer rendition of a live message's image, derived on demand (attachment-viewer.ts); throws like thumbnail(). */
   image(messageRef: string): Promise<ViewImage>;
   /** MSGR-14.12-DESKTOP: the inline player frames of a live GIF message, derived on demand (attachment-animation.ts); throws like thumbnail(). */
-  animation(messageRef: string): Promise<Animation>;
+  animation(messageRef: string, requestRef: string): Promise<Animation>;
+  /** Cancels one opaque animation request; allowed even while media is protected. */
+  cancelAnimation(requestRef: string): void;
   /**
    * Moves whenever the attachment state of one of `messageRefs` changed (messages.open folds in the open window's, so another
    * chat's attachment activity never re-derives this one); without refs, whenever any changed.
@@ -198,7 +200,8 @@ async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
  * process for the whole file); each opened chunk is copied into ONE buffer of the declared size and zeroed at once, so the
  * plaintext is held once, not twice. Throws (that buffer zeroed) unless it opens to exactly `file.size` bytes.
  */
-async function openWhole(sealed: Buffer, file: StoredFile): Promise<Buffer> {
+async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer> {
+  signal?.throwIfAborted();
   const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64'), plain = Buffer.alloc(file.size);
   let at = 0;
   try {
@@ -208,6 +211,7 @@ async function openWhole(sealed: Buffer, file: StoredFile): Promise<Buffer> {
       at += part.length; part.fill(0);
       if (!fits) throw new Error('attachment unreadable');
       await yieldTurn();
+      signal?.throwIfAborted();
     }
     if (at !== plain.length) throw new Error('attachment unreadable');
   } catch (error) { plain.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); }
@@ -395,9 +399,13 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
 
   /** The viewer's and the player's view of a message (attachment-viewer.ts / attachment-animation.ts): its shown state and first file, then that file opened in memory. */
   const firstFile = (ref: string) => { const store = ports.store(), r = store ? readRecord(store, ref) : null; return r && { state: shown(ref, r), file: r.files[0] as StoredFile }; };
-  const openFile = async (file: Readonly<{ size: number }>) => {
-    const s = ports.store(), f = file as StoredFile, sealed = s ? await s.getAttachment(storedAttachmentId(f.attachmentId)) : null; return sealed ? openWhole(sealed, f) : null;
+  const openFile = async (file: Readonly<{ size: number }>, signal?: AbortSignal) => {
+    signal?.throwIfAborted();
+    const s = ports.store(), f = file as StoredFile, sealed = s ? await s.getAttachment(storedAttachmentId(f.attachmentId)) : null;
+    signal?.throwIfAborted();
+    return sealed ? openWhole(sealed, f, signal) : null;
   };
+  const animations = createAnimationLoader({ live: (ref) => !stopped && ports.live(ref), media: ports.media, record: firstFile, open: openFile });
   const self: Attachments = Object.freeze({
     begin(file: Readonly<{ name: string; type: string; size: number }>) {
       if (!isObject(file) || typeof file.name !== 'string' || typeof file.type !== 'string' || !Number.isSafeInteger(file.size) || file.size < 0) throw new Error('attachment refused');
@@ -482,7 +490,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       return readThumb(store, messageRef);
     },
     image: (messageRef: string) => viewImage(messageRef, { live: ports.live, media: ports.media, record: firstFile, open: openFile }),
-    animation: (messageRef: string) => animateImage(messageRef, { live: ports.live, media: ports.media, record: firstFile, open: openFile }),
+    animation: (messageRef: string, requestRef: string) => track(animations.load(messageRef, requestRef)),
+    cancelAnimation: (requestRef: string) => animations.cancel(requestRef),
     revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
     sink: (): AttachmentSink => Object.freeze({
       async received(messageRef: string, doc: PeerAttachment, auto: boolean) {
@@ -502,7 +511,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       },
     }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
-    stop: () => { stopped = true; aborts.abort(); for (const ref of [...staged.keys()]) drop(ref); },
+    stop: () => { stopped = true; aborts.abort(); animations.stop(); for (const ref of [...staged.keys()]) drop(ref); },
   });
   return self;
 }
