@@ -1,0 +1,80 @@
+# MSGR-14.26-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: e8c4dc64d54b (git archive), overlaid with ONLY these test files: test/transcript-ui.test.mjs, test/fixtures/transcript/transcript-ui.mjs; built with the base sources.
+# Command: node --test test/transcript-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/transcript/prefix-red.mjs.
+✔ AC1 at the bottom: a receive reveals the newest, in place (no bubble re-created), and no pill shows (1301.19075ms)
+✔ AC1 at the bottom: a send reveals the newest (1246.757333ms)
+✔ AC1 scrolled up: a receive keeps the anchored message at the same offset and shows the "New messages" pill (1168.581583ms)
+✔ AC1 the pill moves to the newest and hides; reaching the bottom by scrolling hides it too (1162.335833ms)
+✔ AC1/AC2 scrolled up: a relayout above the anchor (an image loading, a re-wrap) or a shorter viewport keeps the anchor (1183.926708ms)
+✔ AC1/AC2 at the bottom: a viewport or content change keeps the newest in view (1089.832958ms)
+✖ MSGR-14.26 AC1 at the bottom: an incoming message is scrolled fully into view even when the bubble re-wraps before the pin's scroll event (1200.991125ms)
+✖ MSGR-14.26 AC1 a 1:1 chat opened at the bottom follows an incoming message even when its newest bubble re-wrapped before the open's scroll event (1241.186917ms)
+✔ MSGR-14.26 regression: a reader who scrolled up while a pin was pending is not pulled back to the newest (1253.18825ms)
+✔ failure boundary: a receive in ANOTHER chat changes nothing in the open transcript (no refreshed signal, no scroll write) (1023.537875ms)
+✔ steady cost: an unchanged open chat of 200+ messages re-derives with ONE messages.open per tick and no messages.list (1627.607ms)
+✔ steady cost: a hidden page polls nothing; becoming visible re-derives once at once (1057.113708ms)
+✔ steady cost: a relative time label that changes (a new local day) shows on the next tick with no new message (1088.432708ms)
+✔ failure boundary: messages.open failing shows the transcript unavailable with no pill; a failed re-derive keeps what shows (1341.878791ms)
+✔ AC2 independently scrolled columns: each keeps its own position; a kept column returns where it was (5515.917625ms)
+✔ the markup holds the pill and transcript.js; the script has no authority, no HTML sink and adds no global (0.823833ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 14
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22870.842166
+
+✖ failing tests:
+
+test at test/transcript-ui.test.mjs:131:1
+✖ MSGR-14.26 AC1 at the bottom: an incoming message is scrolled fully into view even when the bubble re-wraps before the pin's scroll event (1200.991125ms)
+  AssertionError [ERR_ASSERTION]: scroll: still following the newest, no pill
+  + actual - expected
+  
+    [
+  +   984,
+  +   false,
+  -   1044,
+  -   true,
+      null,
+  +   'anchored'
+  -   'newest'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/transcript-ui.test.mjs:148:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 984, false, null, 'anchored' ],
+    expected: [ 1044, true, null, 'newest' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/transcript-ui.test.mjs:159:1
+✖ MSGR-14.26 AC1 a 1:1 chat opened at the bottom follows an incoming message even when its newest bubble re-wrapped before the open's scroll event (1241.186917ms)
+  AssertionError [ERR_ASSERTION]: opened at the bottom, the newest fully visible
+  + actual - expected
+  
+    [
+  +   false,
+  +   false,
+  -   true,
+  -   true,
+      null
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/transcript-ui.test.mjs:170:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ false, false, null ],
+    expected: [ true, true, null ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
