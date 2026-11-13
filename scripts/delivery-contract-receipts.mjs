@@ -10,12 +10,12 @@
 // this consumer is retained as a rejected no-op. The collector is the MSGR-12.5-DESKTOP one
 // (scripts/prekey-contract-receipts.mjs) parameterized for this ticket. Writes test/fixtures/contracts/delivery-receipts.json,
 // which test/delivery-contract.test.mjs pins. No host path is retained.
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { storeRecords, isolate, run } from './contract-receipt-helpers.mjs';
 import { mutateEntry } from './contract-receipts.mjs';
 
 export const ticket = 'MSGR-12.12-DESKTOP';
@@ -69,28 +69,6 @@ export const consumerMutations = Object.freeze([
   { scenario: 'consumer asserts a field the producer never publishes (unverifiable)', upstream: server, name: compat, expectedExit: 2,
     from: wire('compat.acceptedMax', 'acceptedMax'), to: wire('compat.acceptedMax', 'acceptedMax') + wire('compat.retryAfter', 'retryAfter') },
 ]);
-
-async function storeRecords(instance) {
-  const names = (await readdir(join(instance, 'contracts'))).filter((n) => n.endsWith('.yaml')).sort();
-  return Promise.all(names.map(async (file) => {
-    const text = await readFile(join(instance, 'contracts', file), 'utf8');
-    return { file: `contracts/${file}`, key: /^key: (\S+)$/m.exec(text)?.[1] ?? null, sha256: sha256(text) };
-  }));
-}
-async function isolate(instance, dir, candidates) {
-  for (const sub of ['impl', 'normalized']) await mkdir(join(dir, sub), { recursive: true });
-  for (const file of ['config.json', 'impl/config.json', 'normalized/stories.yaml', 'normalized/dependencies.yaml']) {
-    await copyFile(join(instance, file), join(dir, file));
-  }
-  await cp(join(instance, 'contracts'), join(dir, 'contracts'), { recursive: true });
-  for (const [file, text] of candidates) {
-    if (text === null) await rm(join(dir, 'contracts', file), { force: true }); else await writeFile(join(dir, 'contracts', file), text);
-  }
-}
-function run(command, args) {
-  const r = spawnSync(command, args, { encoding: 'utf8', timeout: 120000 });
-  return { exit: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
-}
 
 export async function collectDeliveryReceipts({ kit, instance }) {
   const engine = join(kit, '.claude/skills/run-ticket-lane/engine');
