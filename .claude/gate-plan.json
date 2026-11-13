@@ -1,25 +1,110 @@
 {
-  "version": 1,
-  "phases": [
+ "version": 1,
+ "phases": [
+  {
+   "name": "install",
+   "kind": "setup",
+   "argv": [
+    "npm",
+    "ci",
+    "--ignore-scripts"
+   ],
+   "cwd": "."
+  },
+  {
+   "name": "source-evidence",
+   "kind": "setup",
+   "argv": [
+    "node",
+    "--input-type=module",
+    "-e",
+    "const fs = await import(\"node:fs/promises\"); const cp = await import(\"node:child_process\"); const e = await import(\"./test/probe/evidence.mjs\"); let r; try { r = JSON.parse(await fs.readFile(new URL(e.reportName(process.platform, process.arch), e.reportsDir), \"utf8\")); } catch {} const pkg = JSON.parse(await fs.readFile(\"package.json\", \"utf8\")); const fresh = r?.sourceDigest === await e.launchDigest() && r?.electron === pkg.devDependencies.electron && Array.isArray(r?.checks) && r.checks.length === e.requiredChecks.length && e.requiredChecks.every((name, i) => r.checks[i]?.name === name && r.checks[i]?.pass === true); const install = cp.spawnSync(process.execPath, [\"node_modules/electron/install.js\"], {stdio:\"inherit\"}); if (install.status !== 0) process.exit(install.status ?? 1); if (!fresh) { const probe = cp.spawnSync(process.platform === \"win32\" ? \"npm.cmd\" : \"npm\", [\"run\", \"probe\"], {stdio:\"inherit\"}); process.exit(probe.status ?? 1); } console.log(\"source-evidence: retained Electron report matches current sources and required checks\");"
+   ],
+   "cwd": "."
+  },
+  {
+   "name": "typecheck",
+   "kind": "check",
+   "argv": [
+    "npm",
+    "run",
+    "typecheck"
+   ],
+   "cwd": "."
+  },
+  {
+   "name": "lint",
+   "kind": "check",
+   "argv": [
+    "npm",
+    "run",
+    "lint"
+   ],
+   "cwd": "."
+  },
+  {
+   "name": "build",
+   "kind": "check",
+   "argv": [
+    "npm",
+    "run",
+    "build"
+   ],
+   "cwd": "."
+  },
+  {
+   "name": "test",
+   "kind": "test",
+   "argv": [
+    "node",
+    "--test",
+    "test/*.test.mjs"
+   ],
+   "cwd": "."
+  }
+ ],
+ "focusedTests": {
+  "test": {
+   "tests": [
+    "test/*.test.mjs"
+   ],
+   "argv": [
+    "node",
+    "--test",
+    "{tests}"
+   ]
+  }
+ },
+ "ciProfiles": {
+  "pull_request": {
+   "reason": "The local controller generates real Electron launch evidence before source review. Hosted CI independently verifies the committed report and runs the complete check command.",
+   "phases": [
     {
-      "name": "install",
-      "kind": "setup",
-      "argv": [
-        "npm",
-        "ci",
-        "--ignore-scripts"
-      ],
-      "cwd": "."
-    },
-    {
-      "name": "gate",
-      "kind": "test",
-      "argv": [
-        "npm",
-        "run",
-        "check"
-      ],
-      "cwd": "."
+     "name": "gate",
+     "kind": "test",
+     "argv": [
+      "npm",
+      "run",
+      "check"
+     ],
+     "cwd": "."
     }
-  ]
+   ]
+  },
+  "default": {
+   "reason": "The local controller generates real Electron launch evidence before source review. Hosted CI independently verifies the committed report and runs the complete check command.",
+   "phases": [
+    {
+     "name": "gate",
+     "kind": "test",
+     "argv": [
+      "npm",
+      "run",
+      "check"
+     ],
+     "cwd": "."
+    }
+   ]
+  }
+ }
 }
