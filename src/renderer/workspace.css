@@ -394,16 +394,12 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .msg-file-name { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
 .msg-file-size, .msg-file-state { font-size: var(--ws-meta-size); color: var(--color-muted); }
 .msg-own .msg-file-size, .msg-own .msg-file-state { color: var(--color-on-accent-muted); }
-.msg-file-action { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid currentColor;
-  border-radius: var(--ws-control-radius); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
-.msg-file-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-.msg-own .msg-file-action:focus-visible { outline-color: var(--color-on-accent); }
 /* MSGR-14.12-DESKTOP: a playing GIF's Play / Pause (gif.js) is the same 44 px quiet file-block button (no GIF artboard in
-   Desktop.dc.html, named gap: the file block's own vocabulary, no new value). */
-.msg-gif-play { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid currentColor;
+   Desktop.dc.html, named gap: the file block's own vocabulary, no new value). MSGR-11.101-DESKTOP: ONE shared definition. */
+.msg-file-action, .msg-gif-play { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid currentColor;
   border-radius: var(--ws-control-radius); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
-.msg-gif-play:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-.msg-own .msg-gif-play:focus-visible { outline-color: var(--color-on-accent); }
+.msg-file-action:focus-visible, .msg-gif-play:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.msg-own .msg-file-action:focus-visible, .msg-own .msg-gif-play:focus-visible { outline-color: var(--color-on-accent); }
 button:disabled { cursor: default; }
 /* MSGR-14.4-DESKTOP quoted replies (no reference artboard, named gap; every value an existing token or --ws- name). The quote
    block sits first in its bubble (search.js appends it after the other parts): the bubble's author line (.msg-author: 13 px
