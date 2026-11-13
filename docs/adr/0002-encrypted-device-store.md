@@ -67,6 +67,62 @@ module (SQLCipher, keytar) cannot be added without a toolchain decision of its o
   native database that replaces this store (see the SQLCipher alternative above) owns incremental writes; until then a
   write's cost grows with its namespace, and that is accepted.
 
+## Sent-outbox storage amendment (MSGR-11.120-DESKTOP)
+
+The existing outbox already retained only the newest 64 sent entries. Each entry still held its complete recipient
+batch in `session/outbox`, so every outbox, draft and idle write re-sealed those retained batches. This amendment
+addresses that remaining write amplification without changing the retention policy or the device-store cipher.
+
+`outbox.ts` now uses the existing per-record `inbox` namespace:
+
+- `outbox-index`, format `msgr-outbox-index/1`: ordered live `slots`, unreferenced `free` slots, the allocation
+  high-water `nextSlot`, and `retireLegacy`. The two slot lists partition the allocated range; no message payload or
+  delivery state is duplicated in the index.
+- `outbox-slot-N`, format `msgr-outbox-slot/1`: one complete `entry`, including its authoritative pending/sent/parked
+  marker and optional group fields, or `entry: null` for a cleared slot. All records use DeviceStore.put(): HMAC names,
+  authenticated AES-256-GCM, the OS-wrapped key, and atomic ciphertext writes remain the store's responsibility.
+
+Preparation validates the whole legacy outbox (including entries retention will discard), copies every pending/parked
+entry and the newest 64 sent entries in insertion order, then commits the index. Only after that authority switch does
+it replace `session/outbox` with a valid empty legacy record and commit `retireLegacy: false`. Interrupted pre-commit
+copies must exactly match the legacy entries. Once an index exists, legacy entries are never merged back. Missing or
+malformed referenced entries refuse preparation without overwriting them or publishing partial history.
+
+`main.ts` awaits `prepareMailboxStore()` before publishing `openStore`, running the existing expiry sweep or creating
+session consumers. A failure closes the store, leaves linking failed and permits a later open/preparation retry. Direct
+mailbox mutations also prepare, so a draft write alone migrates legacy data. Sync reads can validate and reconstruct
+complete frozen entries without writing. The renderer gains no capability.
+
+An enqueue reserves its slot in the index before writing its payload, then publishes the reference. An unpublished
+payload remains tracked as free cleanup work and the same id can be retried. A sent marker lands independently before
+retention maintenance. Removal commits in the index before the evicted payload is cleared; slots are reused only after
+cleanup. Failures after a landed write invalidate the cache and reload authority on retry, so a failed prune cannot
+turn a sent entry pending. Files/tombstones follow the maximum allocated concurrent backlog plus retained history,
+not lifetime sends. Pending and parked entries are never evicted; index metadata can still grow with that backlog.
+
+The delivery idempotence ceiling is unchanged: a server 200 before a successful sent-marker write can resend on restart
+because the relay accepts no client dedup key. The store's existing rollback/deletion-detection limit also remains.
+An older binary that knows only the retired legacy outbox cannot consume the new slots; this migration has no reverse
+write path.
+
+The regressions in `test/outbox.test.mjs` compare actual ciphertext files/rewritten byte sizes for 1- and 50-item batches
+across more than three retention windows. Byte accounting snapshots every landed write in each sampled operation,
+including intermediate index commits, rather than counting only the final file versions. Failures before/after copy,
+authority switch, retirement, slot reservation, payload write, publication, retention and clearing exercise recovery;
+enqueue recovery retries the same id both in process and after reopening the store, checking for orphan slots.
+Retention/clearing failures also reopen before a maintenance retry, so recovery is exercised against the interrupted
+disk state. A failed cleanup prevents a subsequent enqueue from allocating or publishing until cleanup resumes;
+the restart then reuses the retired slot and preserves the previously landed sent marker.
+No-send assertions inspect captured send attempts after flush resolves; assertions thrown inside a send port would
+otherwise be caught by the production retry handling.
+Separate regressions seed stale legacy data after an index commit to ensure it cannot resurrect a send, and hold a
+migration copy while multiple mailbox facades queue mutations and preparation to exercise the shared store queue.
+Draft dispatcher, idle ports and offline delivery have separate production-path
+regressions; typing/local-delete assertions inspect the authoritative index and slots. The retained latency report
+(`npm run messages:evidence`) and the darwin-arm64 launch report (`npm run probe`) were regenerated by their producers
+over these sources; neither result nor digest is hand-edited. Real OS keystore, Windows/Linux, live-phone, relay latency and
+signing/release observations remain pending; controlled fixtures cannot pass them.
+
 ## Evidence and limits
 
 - `npm run check` runs `test/device-store.test.mjs` and `test/secret-store.test.mjs` through the production open path

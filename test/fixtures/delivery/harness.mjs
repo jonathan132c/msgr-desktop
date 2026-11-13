@@ -10,7 +10,7 @@ import { createDeliverySession } from '../../../dist/main/delivery.js';
 import { protocolHeaders } from '../../../dist/main/delivery-codec.js';
 import { httpsSendMessages, observingCompat } from '../../../dist/main/delivery-ports.js';
 import { renewingPorts } from '../../../dist/main/idle-expiry.js';
-import { createMailbox } from '../../../dist/main/outbox.js';
+import { createMailbox, prepareMailboxStore } from '../../../dist/main/outbox.js';
 import { httpsProbe, watchSocket } from '../../../dist/main/unlink-ports.js';
 import { createUnlinkService } from '../../../dist/main/unlink.js';
 import { linkedDevice, within } from '../unlink/harness.mjs';
@@ -51,13 +51,14 @@ export function fakeServer(order = []) {
 
 /** Wraps a store so a chosen put can be failed (fault injection) and every landed put is signalled and ordered. */
 function faultableStore(current, order) {
-  const faults = { put: null }, landed = signals();
+  const faults = { put: null }, landed = signals(), adapters = new WeakMap();
   return { faults, landed, store: () => {
     const s = current();
-    return { ids: (ns) => s.ids(ns), get: (ns, id) => s.get(ns, id), put: async (ns, id, v) => {
+    if (!adapters.has(s)) adapters.set(s, { ids: (ns) => s.ids(ns), get: (ns, id) => s.get(ns, id), put: async (ns, id, v) => {
       if (faults.put?.(ns, id)) throw new Error('disk full');
       await s.put(ns, id, v); order.push(`persisted ${ns}/${id}`); landed.push({ ns, id });
-    } };
+    } });
+    return adapters.get(s);
   } };
 }
 
@@ -70,6 +71,7 @@ function faultableStore(current, order) {
  */
 export async function deliveryHarness({ answer = () => ({ status: 200, body: {} }), probeAnswer = 'linked', device = null, update = () => {} } = {}) {
   const linked = device ?? await linkedDevice();
+  await prepareMailboxStore(linked.s.store);
   const order = [], server = fakeServer(order), sockets = signals(), delays = signals(), requests = signals(), updates = signals();
   const store = faultableStore(() => linked.s.store, order);
   const mailbox = createMailbox(store.store);

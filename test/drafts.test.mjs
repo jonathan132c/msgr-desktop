@@ -3,6 +3,9 @@
 // synced as the desktop-PROPOSED draftSync (msgr-linked-draft-v1) over the own-device channel the real libsignal phone decrypts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { snapshotTree } from './fixtures/fake-secret-store.mjs';
+import { batch } from './fixtures/delivery/harness.mjs';
+import { maxSentHistory } from '../dist/main/outbox.js';
 import { canonical, events, folder } from './fixtures/account-sync/phone.mjs';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 
@@ -90,5 +93,35 @@ test('AC2 drafts refuse whole on a forged or malformed ref and an oversized text
     await f.settled('refused');
     assert.equal(f.h.sends().length, sends);
     assert.deepEqual(f.h.mailbox.drafts(), []);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.120 dispatcher drafts.set excludes saturated 50-item sent batches from session writes, preserves replace/clear/restart', async (t) => {
+  let f = await messagesFixture();
+  try {
+    const a = await f.ref(ALICE), dir = f.h.linked.s.dir;
+    await f.call('drafts.set', { ref: a, text: 'before' }); await f.settled('baseline draft persisted');
+    const baseline = await snapshotTree(dir), sessionPath = '/device-store/session.rec';
+    for (let n = 0; n < maxSentHistory; n++) {
+      const messages = Array.from({ length: 50 }, (_, i) => ({ ...batch(n, i + 1)[0], content: Buffer.alloc(256, n).toString('base64') }));
+      await f.h.mailbox.enqueue({ id: `draft-cost-${n}`, destinationAci: alice, timestamp: n, messages });
+      await f.h.mailbox.flush(async () => ({ kind: 'sent' }));
+    }
+    const history = f.h.mailbox.history(), before = await snapshotTree(dir);
+    assert.ok(history.sent.length === maxSentHistory && history.sent.every((e) => e.messages.length === 50));
+    await f.call('drafts.set', { ref: a, text: 'second' }); await f.settled('replacement draft persisted');
+    const after = await snapshotTree(dir), bytes = after[sessionPath].length / 2;
+    t.diagnostic(`dispatcher draft session ciphertext bytes=${bytes}; baseline=${baseline[sessionPath].length / 2}`);
+    assert.equal(bytes, baseline[sessionPath].length / 2, 'same-length draft costs the same with or without retained batches');
+    assert.deepEqual(Object.keys(after).filter((path) => before[path] !== after[path]), [sessionPath], 'retained ciphertext files are unchanged');
+    assert.deepEqual(f.h.mailbox.history(), history);
+    f = await f.relaunch();
+    assert.equal((await f.call('drafts.get', { ref: await f.ref(ALICE) })).text, 'second');
+    assert.deepEqual(f.h.mailbox.history(), history);
+    await f.call('drafts.set', { ref: await f.ref(ALICE), text: '' }); await f.settled('clear and own-device sync persisted');
+    assert.equal((await f.call('drafts.get', { ref: await f.ref(ALICE) })).text, '');
+    const cleared = f.h.mailbox.history(); f = await f.relaunch();
+    assert.equal((await f.call('drafts.get', { ref: await f.ref(ALICE) })).text, '');
+    assert.deepEqual(f.h.mailbox.history(), cleared, 'including the explicit clear sync, no batches are truncated or resent on restart');
   } finally { await f.cleanup(); }
 });

@@ -13,7 +13,7 @@ import { createDeliverySession } from '../../../dist/main/delivery.js';
 import { httpsSendMessages } from '../../../dist/main/delivery-ports.js';
 import { readLinkedDevice } from '../../../dist/main/identity-adapter.js';
 import { linkNative, prekeyNative } from '../../../dist/main/link-native.js';
-import { createMailbox } from '../../../dist/main/outbox.js';
+import { createMailbox, prepareMailboxStore } from '../../../dist/main/outbox.js';
 import { maintainPrekeys } from '../../../dist/main/prekeys.js';
 import { createAccountSync } from '../../../dist/main/account-sync.js';
 import { createChats } from '../../../dist/main/chats.js';
@@ -36,6 +36,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   devices = null, account = false, settleMs = 60000 } = {}) {
   const linked = device ?? await linkedDevice();
   let store = reopened ?? linked.s.store;
+  await prepareMailboxStore(store);
   const context = () => readLinkedDevice(store, linkNative);
   const ctx = context();
   if (ctx.state !== 'ready-for-initial-sync') throw new Error('fixture is not linked');

@@ -52,7 +52,7 @@ import { onboardingBoundary } from './onboarding-boundary.js';
 import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';
 import { createTyping, typingIndicatorsOn } from './typing.js';
 import { typingBoundary } from './typing-boundary.js';
-import { createMailbox } from './outbox.js';
+import { createMailbox, prepareMailboxStore } from './outbox.js';
 import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';
 import { createReceipts } from './receipts.js';
 import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
@@ -138,6 +138,11 @@ export async function composeLink(): Promise<LinkFlow> {
   if (server.state !== 'configured') return link;
   const opened = await deviceStore();
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
+  // MSGR-11.120: remove legacy retained batches from the shared session seal before drafts, idle or sync may write.
+  try { await prepareMailboxStore(opened.store); } catch {
+    opened.store.close(); deviceStoreOpen = null; openStore = null;
+    link = staticLinkFlow('failed', 'store'); return link;
+  }
   openStore = opened.store;
   await disappearing.sweepNow().catch(() => 0);
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),

@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeAccountDocument } from '../dist/main/account-sync-codec.js';
 import { accountNamespace, accountStateFormat, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
-import { mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
+import { inboxNamespace, outboxIndexId, outboxSlotId } from '../dist/main/outbox.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { typingIdleMs, typingResendMs, typingShowMs } from '../dist/main/typing.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
@@ -23,8 +23,12 @@ const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club';
 const typingDoc = (action, timestamp) => ({ v: 1, kind: 'typing', action, timestamp });
 const status = async (f, title) => f.call('typing.status', { ref: await f.ref(title) });
 const set = async (f, title, active) => f.call('typing.set', { ref: await f.ref(title), active });
-/** The sealed session/outbox record as the store holds it (JSON), so any write to it shows. */
-const outboxRecord = (f) => JSON.stringify(f.h.store().get(mailboxNamespace, outboxRecordId) ?? null);
+/** The authoritative index AND every allocated payload/cleanup slot, so this cannot pass on the empty legacy record. */
+const outboxRecord = (f) => {
+  const s = f.h.store(), index = s.get(inboxNamespace, outboxIndexId);
+  assert.ok(index && index.slots.length > 0, 'canary: the authoritative outbox contains the initial sync');
+  return JSON.stringify({ index, records: [...index.slots, ...index.free].map((n) => s.get(inboxNamespace, outboxSlotId(n))) });
+};
 /** Alice's first device, paired so its envelopes decrypt here. */
 async function withAlice() {
   const f = await messagesFixture({ typing: true }), a1 = f.device(alice, 1);
@@ -162,7 +166,7 @@ test('AC1 outbound: typing in Alice\'s chat seals ONE started to Alice\'s device
       assert.doesNotMatch(JSON.stringify({ ...p.body, messages: p.body.messages.map(({ type, ...m }) => m) }), /typing|started|stopped/, 'only ciphertext on the wire');
     }
     // Ephemeral: the 409 got its bounded immediate re-send, yet nothing about typing was written to the persisted outbox.
-    assert.equal(outboxRecord(f), outboxBefore, 'the sealed session/outbox record is byte-identical: no typing entry, sent or parked');
+    assert.equal(outboxRecord(f), outboxBefore, 'the authoritative mailbox is identical: no typing entry, sent or parked');
     assert.deepEqual(f.h.mailbox.counts(), { pending: 0, parked: 0 });
   } finally { await f.cleanup(); }
 });
@@ -203,7 +207,7 @@ test('AC2 a typing signal whose send failed is never persisted: a later reconnec
     // Still online (the socket stays attached), but the relay never answers this PUT: the send throws.
     f.advance(typingResendMs); f.h.network.down = true;
     await set(f, ALICE, true); await f.settled('send failed');
-    assert.equal(outboxRecord(f), outboxBefore, 'pre-fix red anchor: the failed typing send left a pending session/outbox entry');
+    assert.equal(outboxRecord(f), outboxBefore, 'pre-fix red anchor: the failed typing send left a pending outbox entry');
     assert.deepEqual(f.h.mailbox.counts(), { pending: 0, parked: 0 });
     // The user turns Typing indicators off; then the socket drops and an authenticated reconnect flushes the outbox.
     await f.h.phoneSends([events.privacySync(T + typingResendMs + 1, { typingIndicators: false })]); await f.settled('typing off');
@@ -279,7 +283,7 @@ test('AC2 no typing signal before Accept, to a blocked peer, to a group, or whil
     assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: false });
     await f.settled('nothing sent');
     assert.deepEqual([f.puts(alice), f.puts(cara), f.groupPuts()], [[], [], []]);
-    assert.equal(outboxRecord(f), outboxBefore, 'nothing was stored in the session/outbox for later');
+    assert.equal(outboxRecord(f), outboxBefore, 'nothing was stored in the authoritative mailbox for later');
   } finally { await f.cleanup(); }
 });
 
@@ -444,7 +448,7 @@ test('MSGR-14.18 AC1 a typing start waiting behind another lane job, then a priv
     assert.deepEqual(await within(typed, 'the queued typing request answered'), { schemaVersion: 1, signalled: false }, 'pre-fix red anchor: the queued start was sealed and sent');
     await f.settled('nothing sent');
     assert.deepEqual(f.puts(alice), [], 'the relay capture holds nothing for Alice');
-    assert.equal(outboxRecord(f), outboxBefore, 'the sealed session/outbox record is byte-identical');
+    assert.equal(outboxRecord(f), outboxBefore, 'the authoritative mailbox is identical');
     assert.equal(JSON.stringify(readMessagesProgress(f.h.store())), progressBefore, 'nothing retained, no device set or session refresh recorded');
   } finally { await lane.release().catch(() => undefined); await f.cleanup(); }
 });
@@ -474,7 +478,7 @@ test('MSGR-14.18 AC1 a typing start waiting behind another lane job, then the pe
       assert.deepEqual(await within(typed, `${name}: the queued typing request answered`), { schemaVersion: 1, signalled: false }, `${name}: pre-fix red anchor: sealed and sent`);
       await f.settled(`${name}: nothing sent`);
       assert.deepEqual(f.puts(alice), [], `${name}: the relay capture holds nothing for Alice`);
-      assert.equal(outboxRecord(f), outboxBefore, `${name}: the session/outbox record is byte-identical`);
+      assert.equal(outboxRecord(f), outboxBefore, `${name}: the authoritative mailbox is identical`);
     } finally { await lane.release().catch(() => undefined); await f.cleanup(); }
   }
 });
@@ -499,7 +503,7 @@ test('MSGR-14.18 AC2 a typing document answered 409, then the peer blocked befor
     assert.deepEqual(f.puts(alice).map((p) => [p.status, p.body.messages.map((m) => m.destinationDeviceId)]), [[409, [1]]],
       'pre-fix red anchor: the corrected re-send to devices [1, 2] reached the relay');
     assert.deepEqual(readMessagesProgress(f.h.store()).outbound, [], 'the dropped typing item was never retained');
-    assert.equal(outboxRecord(f), outboxBefore, 'the session/outbox record is byte-identical: nothing parked or pending for it');
+    assert.equal(outboxRecord(f), outboxBefore, 'the authoritative mailbox is identical: nothing parked or pending for it');
     f.h.disconnect(); await f.h.reconnect(); await f.settled('reconnected');
     assert.deepEqual(f.puts(alice).map((p) => p.status), [409], 'nothing for that document leaves after a reconnect either');
   } finally { relay.release(); if (lane) await lane.release().catch(() => undefined); await f.cleanup(); }

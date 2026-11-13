@@ -11,6 +11,9 @@ import { checkIntervalMs, createIdleExpiry, dayMs, expireAfterDays, idleUseField
   idlePhase, renewingPorts, validIdleRecord, warnAfterDays } from '../dist/main/idle-expiry.js';
 import { freshStore } from './fixtures/provisioning/flow.mjs';
 import { within } from './fixtures/unlink/harness.mjs';
+import { createMailbox, maxSentHistory, outboxFormat, prepareMailboxStore } from '../dist/main/outbox.js';
+import { batch, recipient } from './fixtures/delivery/harness.mjs';
+import { snapshotTree } from './fixtures/fake-secret-store.mjs';
 
 const T0 = Date.UTC(2026, 9, 1);
 const minute = 60 * 1000;
@@ -255,4 +258,50 @@ test('the record lives only as ciphertext in the store; a flipped ciphertext byt
     const tampered = await s.reopen();
     assert.deepEqual([tampered.ok, tampered.reason], [false, 'store-unreadable']);
   } finally { await s.cleanup(); }
+});
+
+test('MSGR-11.120 main-equivalent idle ports persist renewal and clock high-water at equal byte cost with 1- and 50-item retained batches', async (t) => {
+  const sizes = [];
+  for (const count of [1, 50]) {
+    const s = await freshStore();
+    try {
+      const entries = Array.from({ length: maxSentHistory + 6 }, (_, n) => ({ id: `idle-cost-${n}`, destinationAci: recipient, timestamp: n,
+        messages: Array.from({ length: count }, (_, i) => ({ ...batch(n, i + 1)[0], content: Buffer.alloc(256, n).toString('base64') })), state: 'sent', reason: null }));
+      await s.store.put('session', 'outbox', { format: outboxFormat, entries });
+      await prepareMailboxStore(s.store); // Same barrier that main.ts awaits before exposing idle's store ports.
+      const m = createMailbox(() => s.store), history = m.history();
+      let wall = T0, mono = 0, socketOpen = true;
+      const ports = { linked: () => true, read: () => s.store.get(idleUseNamespace, idleUseRecordId),
+        write: (r) => s.store.put(idleUseNamespace, idleUseRecordId, r), now: () => wall, monotonic: () => mono,
+        inUse: () => socketOpen, expire: async () => { assert.fail('authenticated use cannot expire'); } };
+      const idle = createIdleExpiry(ports); await idle.recordUse();
+      const measured = [];
+      for (let n = 0; n < 3; n++) {
+        const before = await snapshotTree(s.dir); wall += dayMs; mono += dayMs;
+        assert.equal(await idle.check(), 'ok');
+        assert.equal(ports.read().lastUseAt, wall, 'authenticated open socket renews through production check()');
+        const renewed = await snapshotTree(s.dir); socketOpen = false; wall += dayMs; mono += dayMs;
+        assert.equal(await idle.check(), 'ok');
+        assert.equal(ports.read().lastUseAt, wall - dayMs); assert.equal(ports.read().highWater, wall);
+        const checked = await snapshotTree(s.dir);
+        for (const [a, b] of [[before, renewed], [renewed, checked]]) {
+          assert.deepEqual(Object.keys(b).filter((path) => a[path] !== b[path]), ['/device-store/session.rec']);
+          measured.push(b['/device-store/session.rec'].length / 2);
+        }
+        assert.deepEqual(m.history(), history); socketOpen = true;
+      }
+      sizes.push(measured); t.diagnostic(`batch=${count}, idle session ciphertext bytes=${measured.join(',')}`);
+      const persisted = ports.read(); s.store.close();
+      const reopened = await s.reopen(); assert.equal(reopened.ok, true);
+      try {
+        assert.deepEqual(reopened.store.get(idleUseNamespace, idleUseRecordId), persisted);
+        assert.deepEqual(createMailbox(() => reopened.store).history(), history);
+        wall -= 10 * dayMs; mono = 0;
+        const restart = createIdleExpiry({ ...ports, inUse: () => false, read: () => reopened.store.get(idleUseNamespace, idleUseRecordId),
+          write: (r) => reopened.store.put(idleUseNamespace, idleUseRecordId, r) });
+        assert.deepEqual(restart.status(), { state: 'ok', daysLeft: 44 }, 'persisted high-water survives clock rollback and restart');
+      } finally { reopened.store.close(); }
+    } finally { await s.cleanup(); }
+  }
+  assert.deepEqual(sizes[1], sizes[0], 'retained batch volume has no effect on the actual rewritten session ciphertext sizes');
 });

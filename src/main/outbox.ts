@@ -5,21 +5,22 @@ import { decodeEnvelope, isGuid, maxBatchMessages, validGroupBatch, validOutgoin
 /**
  * The local mailbox (MSGR-12.12-DESKTOP): records in the encrypted device store (AES-256-GCM, MSGR-12.4-DESKTOP), main
  * process only, no renderer capability reads them.
- *   - outbox  session/outbox {format: msgr-outbox/1, entries}: queued sends, each already-encrypted ciphertext per
+ *   - outbox  inbox/outbox-index + inbox/outbox-slot-N: queued sends, each already-encrypted ciphertext per
  *     recipient device (the session layer that produces it is MSGR-12.7/12.8's); oldest first. `pending` until PUT
  *     /v1/messages/:aci answered 200, then `sent` (persisted, kept as local history and never sent again); a
  *     409/410/404/400 answer `parked` with its typed reason (kept, shown, never dropped and never retried in a hot loop).
  *     Only the newest maxSentHistory `sent` entries are kept (MSGR-14.1-DESKTOP: every text, sentSync and draftSync is an
- *     entry, and the record shares the whole-namespace `session` seal with drafts, chat activity and the idle record), so
- *     each session write stays bounded; the oldest sent entry goes first, a pending or parked one never. Entry ids are
+ *     entry). Complete batches live in separate sealed slots; the ordered index carries only slot numbers and allocation
+ *     metadata. Draft and idle writes never re-seal them. The oldest sent entry goes first, a pending or parked one never. Entry ids are
  *     never reused (each is minted per send), so dropping a sent one cannot make anything send twice.
  *   - inbox   inbox/segment-NNNNNNNN {format: msgr-inbox/1, envelopes}: every envelope the server pushed, stored as
  *     received ciphertext, keyed by its server guid (a redelivered guid is a duplicate and creates no second record).
  *     Envelopes are appended to numbered segments of at most inboxSegmentEnvelopes envelopes / inboxSegmentChars
  *     content characters, in the device store's per-record `inbox` namespace: a received frame seals and writes only
- *     its own segment, never the lifetime inbox and never the `session` namespace (outbox, drafts, idle record).
+ *     its own segment, never the lifetime inbox and never the `session` namespace (drafts, idle record).
  *     The authenticated record IDs must form a contiguous sequence from zero: a gap refuses history and receives,
- *     leaving every surviving segment intact (MSGR-11.119-DESKTOP).
+ *     leaving every surviving segment intact (MSGR-11.119-DESKTOP). Other inbox records (the outbox index and
+ *     slots) are not segments.
  *   - drafts  session/drafts {format: msgr-drafts/1, drafts}: unsent compose text per conversation (the compose UI is
  *     epic 13's).
  * Records are validated when first read from an opened store and fail closed: an off-schema record makes the mailbox
@@ -39,6 +40,8 @@ export const outboxEntryFields = Object.freeze(['id', 'destinationAci', 'timesta
 export const outboxStates = Object.freeze(['pending', 'sent', 'parked'] as const);
 export const parkReasons = Object.freeze(['mismatched-devices', 'stale-devices', 'unknown-recipient', 'refused'] as const);
 export const maxDraftLength = 65536, maxSentHistory = 64;
+export const outboxIndexId = 'outbox-index', outboxIndexFormat = 'msgr-outbox-index/1', outboxSlotFormat = 'msgr-outbox-slot/1';
+export const outboxSlotId = (n: number) => `outbox-slot-${n}`;
 
 export type OutboxState = (typeof outboxStates)[number];
 export type ParkReason = (typeof parkReasons)[number];
@@ -130,10 +133,133 @@ const validStoredEnvelope = (v: unknown) => { const decoded = decodeEnvelope(v);
 const freezeEntry = (e: OutboxEntry): OutboxEntry => Object.freeze({ ...e, messages: Object.freeze(e.messages.map((m) => Object.freeze({ ...m }))) });
 const freezeAll = <T>(list: readonly T[], each: (v: T) => T = (v) => Object.freeze(v)): readonly T[] => Object.freeze(list.map(each));
 
+type OutboxIndex = Readonly<{ format: typeof outboxIndexFormat; slots: readonly number[]; free: readonly number[]; nextSlot: number; retireLegacy: boolean }>;
+type OutboxData = { index: OutboxIndex | null; entries: readonly OutboxEntry[]; records: Map<number, OutboxEntry | null | undefined> };
+type Repository = { data: OutboxData | null; queue: Promise<unknown> };
+// One authority/queue per opened store, including preparation and callers using more than one Mailbox facade.
+const repositories = new WeakMap<MailboxStore, Repository>();
+const repository = (store: MailboxStore): Repository => {
+  let r = repositories.get(store);
+  if (!r) { r = { data: null, queue: Promise.resolve() }; repositories.set(store, r); }
+  return r;
+};
+const exclusive = <T>(r: Repository, work: () => Promise<T>): Promise<T> => {
+  const next = r.queue.then(work); r.queue = next.catch(() => undefined); return next;
+};
+const retain = (entries: readonly OutboxEntry[]) => {
+  let extra = entries.filter((e) => e.state === 'sent').length - maxSentHistory;
+  return entries.filter((e) => e.state !== 'sent' || extra-- <= 0);
+};
+const uniqueIds = (entries: readonly OutboxEntry[]) => new Set(entries.map((e) => e.id)).size === entries.length;
+function legacyEntries(store: MailboxStore): readonly OutboxEntry[] {
+  const entries = readList<OutboxEntry>(store, outboxRecordId, outboxFormat, 'entries', validEntry);
+  if (!uniqueIds(entries)) throw unreadable();
+  return freezeAll(entries, freezeEntry);
+}
+function validIndex(v: unknown): v is OutboxIndex {
+  if (!isObject(v) || !keysAre(v, ['format', 'slots', 'free', 'nextSlot', 'retireLegacy']) || v.format !== outboxIndexFormat
+    || !Array.isArray(v.slots) || !Array.isArray(v.free) || !safeTime(v.nextSlot) || typeof v.retireLegacy !== 'boolean') return false;
+  const all: unknown[] = [...v.slots, ...v.free];
+  // The arrays partition the allocated range. This also rejects huge forged high-water values without looping over them.
+  return all.length === v.nextSlot && all.every((n) => safeTime(n) && n < (v.nextSlot as number)) && new Set(all).size === all.length;
+}
+function readSlot(store: MailboxStore, slot: number): OutboxEntry | null | undefined {
+  const v = store.get(inboxNamespace, outboxSlotId(slot));
+  if (v === undefined) return undefined;
+  if (!isObject(v) || !keysAre(v, ['format', 'entry']) || v.format !== outboxSlotFormat || (v.entry !== null && !validEntry(v.entry))) throw unreadable();
+  return v.entry === null ? null : freezeEntry(v.entry as OutboxEntry);
+}
+function outboxData(store: MailboxStore, r = repository(store)): OutboxData {
+  if (r.data) return r.data;
+  const raw = store.get(inboxNamespace, outboxIndexId), records = new Map<number, OutboxEntry | null | undefined>();
+  if (raw === undefined) {
+    // Validate ALL legacy entries, even the old sent entries that retention will discard, before the first copy.
+    const entries = Object.freeze(retain(legacyEntries(store)));
+    entries.forEach((entry, slot) => {
+      const copy = readSlot(store, slot);
+      // An interrupted pre-commit migration may have copied this exact entry already. Never overwrite other data.
+      if (copy !== undefined && JSON.stringify(copy) !== JSON.stringify(entry)) throw unreadable();
+      records.set(slot, copy);
+    });
+    return r.data = { index: null, entries, records };
+  }
+  if (!validIndex(raw)) throw unreadable();
+  const index: OutboxIndex = Object.freeze({ ...raw, slots: Object.freeze([...raw.slots]), free: Object.freeze([...raw.free]) });
+  for (const slot of [...index.slots, ...index.free]) records.set(slot, readSlot(store, slot));
+  const entries = index.slots.map((slot) => { const entry = records.get(slot); if (!entry) throw unreadable(); return entry; });
+  if (!uniqueIds(entries)) throw unreadable();
+  if (index.retireLegacy) legacyEntries(store);
+  return r.data = { index, entries: Object.freeze(entries), records };
+}
+async function putOutbox(store: MailboxStore, r: Repository, ns: MailboxNamespace, id: string, value: unknown): Promise<void> {
+  try { await store.put(ns, id, value); } catch (error) {
+    // A rejected write can be ambiguous (e.g. interruption after rename). Reload the authoritative records on retry.
+    r.data = null; throw error;
+  }
+}
+async function putIndex(store: MailboxStore, r: Repository, data: OutboxData, next: OutboxIndex): Promise<void> {
+  const index = Object.freeze({ ...next, slots: Object.freeze([...next.slots]), free: Object.freeze([...next.free]) });
+  await putOutbox(store, r, inboxNamespace, outboxIndexId, index);
+  data.index = index;
+  data.entries = Object.freeze(index.slots.map((slot) => data.records.get(slot) as OutboxEntry));
+}
+/** Called only on the repository queue. Free slots double as persisted cleanup work, including unpublished enqueues. */
+async function prepare(store: MailboxStore, r: Repository, check: () => void): Promise<OutboxData> {
+  check();
+  const data = outboxData(store, r);
+  if (!data.index) {
+    for (const [slot, entry] of data.entries.entries()) {
+      if (data.records.get(slot) === undefined) {
+        check(); await putOutbox(store, r, inboxNamespace, outboxSlotId(slot), { format: outboxSlotFormat, entry });
+        data.records.set(slot, entry); check();
+      }
+    }
+    // This commit is the authority switch. Once it lands, legacy data is NEVER merged into the index again.
+    await putIndex(store, r, data, { format: outboxIndexFormat, slots: data.entries.map((_, n) => n), free: [], nextSlot: data.entries.length, retireLegacy: true });
+    check();
+  }
+  let index = data.index!;
+  if (index.retireLegacy) {
+    check(); await putOutbox(store, r, mailboxNamespace, outboxRecordId, { format: outboxFormat, entries: [] }); check();
+    await putIndex(store, r, data, { ...index, retireLegacy: false }); check();
+    index = data.index!;
+  }
+  const kept = new Set(retain(data.entries).map((e) => e.id));
+  const evicted = index.slots.filter((slot) => !kept.has(data.records.get(slot)!.id));
+  if (evicted.length) {
+    check(); await putIndex(store, r, data, { ...index, slots: index.slots.filter((slot) => !evicted.includes(slot)), free: [...index.free, ...evicted] }); check();
+    index = data.index!;
+  }
+  for (const slot of index.free) {
+    if (data.records.get(slot) != null) {
+      // Unreference first, clear second, recycle last. A crash at any point leaves explicit, retryable cleanup work.
+      check(); await putOutbox(store, r, inboxNamespace, outboxSlotId(slot), { format: outboxSlotFormat, entry: null });
+      data.records.set(slot, null); check();
+    }
+  }
+  return data;
+}
+/** Startup barrier: retire legacy shared-session payloads BEFORE any session consumer can write (including idle). */
+export function prepareMailboxStore(store: MailboxStore): Promise<void> {
+  const r = repository(store);
+  return exclusive(r, async () => { await prepare(store, r, () => {}); });
+}
+
+/** `current` returns the stable opened store object, or null while closed/wiping. */
 export function createMailbox(current: () => MailboxStore | null): Mailbox {
   const store = () => { const s = current(); if (!s) { cache = null; throw new Error('device store closed'); } return s; };
   let queue: Promise<unknown> = Promise.resolve(), flushing: Promise<FlushResult> | null = null;
-  const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
+  const serial = <T>(work: (s: MailboxStore, r: Repository, data: OutboxData, check: () => void) => Promise<T>, expected?: MailboxStore): Promise<T> => {
+    const captured = current();
+    const next = queue.then(() => {
+      const s = store();
+      if (s !== captured) { cache = null; throw new Error('device store changed'); }
+      const r = repository(s);
+      const check = () => { if (current() !== s || (expected && expected !== s)) { cache = null; throw new Error('device store changed'); } };
+      return exclusive(r, async () => { check(); const data = await prepare(s, r, check); check(); return work(s, r, data, check); });
+    });
+    queue = next.catch(() => undefined); return next;
+  };
   // Each record is read and validated ONCE per opened store and then served from a frozen in-memory copy (plus the inbox's
   // guid index), so a status poll, a flush pass or a received frame costs nothing proportional to history. The mailbox is
   // the only writer of these records and validates everything it writes; the copy is replaced only after a put landed. A
@@ -154,35 +280,41 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
   async function write<T>(id: string, format: string, field: string, list: readonly T[]): Promise<void> {
     const c = cached();
     await c.store.put(mailboxNamespace, id, { format, [field]: list });
-    if (cache === c) c.lists.set(id, Object.freeze([...list]));
+    if (cache === c && current() === c.store) c.lists.set(id, Object.freeze([...list]));
+    else throw new Error('device store changed');
   }
-  const outbox = () => read<OutboxEntry>(outboxRecordId, outboxFormat, 'entries', validEntry, freezeEntry);
+  const outbox = () => outboxData(store()).entries;
   const inbox = () => { const c = cached(); c.inbox ??= readInbox(c.store); return c.inbox; };
   const received = () => { const c = cached(), state = inbox(); c.received ??= Object.freeze([...state.all]); return c.received; };
   const drafts = () => read<Draft>(draftsRecordId, draftsFormat, 'drafts', validDraft, (d) => Object.freeze({ ...d }));
-  /** Every outbox write keeps all pending and parked entries but only the newest maxSentHistory sent ones (see the header). */
-  const saveOutbox = (entries: readonly OutboxEntry[]) => {
-    let extra = entries.reduce((n, e) => n + (e.state === 'sent' ? 1 : 0), 0) - maxSentHistory;
-    return write(outboxRecordId, outboxFormat, 'entries', extra <= 0 ? entries : entries.filter((e) => e.state !== 'sent' || extra-- <= 0));
-  };
-  /** Rewrites one entry in place (read inside the queue, so a concurrent enqueue is never lost). */
-  const update = (id: string, next: Pick<OutboxEntry, 'state' | 'reason'>) => serial(async () => {
-    const entries = outbox();
-    await saveOutbox(entries.map((e) => (e.id === id ? Object.freeze({ ...e, state: next.state, reason: next.reason }) : e)));
-  });
+  /** The state-marker write is authoritative independently of later retention maintenance. */
+  const update = (s: MailboxStore, id: string, next: Pick<OutboxEntry, 'state' | 'reason'>) => serial(async (s, r, data, check) => {
+    const slot = data.index!.slots.find((slot) => data.records.get(slot)!.id === id);
+    if (slot === undefined) throw unreadable();
+    const entry = freezeEntry({ ...data.records.get(slot)!, ...next });
+    await putOutbox(s, r, inboxNamespace, outboxSlotId(slot), { format: outboxSlotFormat, entry });
+    data.records.set(slot, entry);
+    data.entries = Object.freeze(data.index!.slots.map((slot) => data.records.get(slot) as OutboxEntry));
+    check(); await prepare(s, r, check);
+  }, s);
   async function runFlush(send: (entry: OutboxEntry) => Promise<SendAnswer>): Promise<FlushResult> {
+    const s = store();
+    await serial(async () => {}, s);
+    if (current() !== s) throw new Error('device store changed');
     let sent = 0, parked = 0;
     for (const entry of outbox().filter((e) => e.state === 'pending')) {
+      if (current() !== s) throw new Error('device store changed');
       const answer: SendAnswer = await send(entry).catch((): SendAnswer => ({ kind: 'retry' }));
+      if (current() !== s) throw new Error('device store changed');
       if (answer.kind === 'retry') return { sent, parked, stopped: 'retry', advice: null };
       if (answer.kind === 'incompatible') return { sent, parked, stopped: 'incompatible', advice: answer.advice };
-      if (answer.kind === 'sent') { await update(entry.id, { state: 'sent', reason: null }); sent++; continue; }
-      await update(entry.id, { state: 'parked', reason: answer.kind }); parked++;
+      if (answer.kind === 'sent') { await update(s, entry.id, { state: 'sent', reason: null }); sent++; continue; }
+      await update(s, entry.id, { state: 'parked', reason: answer.kind }); parked++;
     }
     return { sent, parked, stopped: null, advice: null };
   }
   return Object.freeze({
-    enqueue: (input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }) => serial(async () => {
+    enqueue: (input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }) => serial(async (s, r, data, check) => {
       const group = input.group === true;
       const entry: OutboxEntry = { id: input.id ?? randomUUID(), destinationAci: String(input.destinationAci).toLowerCase(),
         timestamp: input.timestamp, messages: (input.messages ?? []).map((m) => ({
@@ -190,10 +322,20 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
           destinationRegistrationId: m.destinationRegistrationId, type: m.type, content: m.content })), state: 'pending', reason: null,
         ...(group ? { group: true as const } : {}) };
       if (!validEntry(entry)) throw new Error('outbox entry refused');
-      const entries = outbox(), known = entries.find((e) => e.id === entry.id);
+      const known = data.entries.find((e) => e.id === entry.id);
       if (known) return known;
       const frozen = freezeEntry(entry);
-      await saveOutbox([...entries, frozen]);
+      let index = data.index!, slot = index.free[0];
+      if (slot === undefined) {
+        slot = index.nextSlot;
+        if (s.get(inboxNamespace, outboxSlotId(slot)) !== undefined) throw unreadable();
+        // Reserve before writing the payload, so even a failed publication cannot leave an untracked file.
+        await putIndex(s, r, data, { ...index, free: [slot], nextSlot: slot + 1 }); check();
+        index = data.index!;
+      }
+      await putOutbox(s, r, inboxNamespace, outboxSlotId(slot), { format: outboxSlotFormat, entry: frozen });
+      data.records.set(slot, frozen); check();
+      await putIndex(s, r, data, { ...index, slots: [...index.slots, slot], free: index.free.filter((n) => n !== slot) }); check();
       return frozen;
     }),
     outbox: () => outbox(),
@@ -202,7 +344,7 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
       for (const e of outbox()) { if (e.state === 'pending') pending++; else if (e.state === 'parked') parked++; }
       return Object.freeze({ pending, parked });
     },
-    receive: (envelope: DeliveredEnvelope) => serial(async () => {
+    receive: (envelope: DeliveredEnvelope) => serial(async (_s, _r, _data, check) => {
       const checked = decodeEnvelope(envelope);
       if (!checked) throw new Error('envelope refused');
       const state = inbox(), c = cached();
@@ -213,6 +355,7 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
         ? { index: last.index, envelopes: Object.freeze([...last.envelopes, frozen]), chars: last.chars + chars }
         : { index: (last?.index ?? -1) + 1, envelopes: Object.freeze([frozen]), chars };
       await c.store.put(inboxNamespace, inboxSegmentId(next.index), { format: inboxFormat, envelopes: next.envelopes });
+      check();
       if (cache === c && c.inbox === state) { state.all.push(frozen); state.guids.add(frozen.guid); state.last = next; c.received = null; }
       return 'stored' as const;
     }),

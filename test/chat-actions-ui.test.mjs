@@ -9,6 +9,7 @@
 // moved into its place).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { inboxNamespace, outboxIndexId, outboxSlotId } from '../dist/main/outbox.js';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
 import { actionsFixture, alice, refs } from './fixtures/chat-actions/state.mjs';
 
@@ -123,7 +124,12 @@ test('AC1 Mark as read clears the row\'s unread badge through the existing messa
 test('AC2 Delete confirms first: Escape, Cancel and a script-made click send nothing; only a trusted Delete sends chats.delete once', async () => {
   const u = await actionsUi();
   try {
-    const outbox = JSON.stringify(u.f.h.store().get('session', 'outbox')), net = u.f.h.requests.length;
+    const outboxSnapshot = () => {
+      const s = u.f.h.store(), index = s.get(inboxNamespace, outboxIndexId);
+      assert.ok(index && index.slots.length > 0, 'canary: inspect the live mailbox, not the retired legacy record');
+      return JSON.stringify({ index, records: [...index.slots, ...index.free].map((n) => s.get(inboxNamespace, outboxSlotId(n))) });
+    };
+    const outbox = outboxSnapshot(), net = u.f.h.requests.length;
     const ask = () => { const row = u.openByKey('Book club'); u.press(u.item('row-menu-delete')); return row; };
     let row = ask();
     assert.deepEqual([u.confirm.hidden, u.confirm.dataset.state, u.by('chat-delete-name').textContent], [false, 'open', 'Book club']);
@@ -142,7 +148,7 @@ test('AC2 Delete confirms first: Escape, Cancel and a script-made click send not
     assert.deepEqual(u.calls('chats.delete'), [{ ref: refs.group }], 'exactly once');
     await u.poll(() => u.titles().join('|') === 'Alice Liddell|Note to Self', 'the row left the list');
     await u.f.settled();
-    assert.equal(JSON.stringify(u.f.h.store().get('session', 'outbox')), outbox, 'nothing queued');
+    assert.equal(outboxSnapshot(), outbox, 'nothing queued and no existing entry changed');
     assert.deepEqual(u.f.h.requests.slice(net).filter((r) => r.method !== 'GET'), [], 'nothing sent');
     assert.ok(u.view.announced.some((a) => a.text === 'Book club deleted on this computer.'), 'said in the polite status region');
   } finally { await u.cleanup(); }

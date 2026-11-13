@@ -10,7 +10,7 @@ import { httpsSendMessages } from '../dist/main/delivery-ports.js';
 import { openDeviceStore } from '../dist/main/device-store.js';
 import { readLinkedDevice } from '../dist/main/identity-adapter.js';
 import { linkNative } from '../dist/main/link-native.js';
-import { createMailbox } from '../dist/main/outbox.js';
+import { createMailbox, maxSentHistory, outboxFormat, prepareMailboxStore } from '../dist/main/outbox.js';
 import { httpsAuthed, watchSocket } from '../dist/main/unlink-ports.js';
 import { scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
 import { batch, deliveryHarness, frame, guid, headers, recipient } from './fixtures/delivery/harness.mjs';
@@ -131,4 +131,40 @@ test('AC2: no plaintext network fallback: a non-https origin opens no socket and
     assert.doesNotMatch(await read(`src/main/${file}`), /from ['"](node:)?(https?|net|tls|dgram)['"]|new WebSocket|fetch\(|console\./,
       `${file}: no network primitive of its own and no logging`);
   }
+});
+
+test('MSGR-11.120 migrated full-batch history stays complete offline; reconnect sends only pending batches in insertion order', async () => {
+  const device = await linkedDevice();
+  let s = device.s.store, session;
+  try {
+    const entry = (id, state, timestamp) => ({ id, destinationAci: recipient, timestamp,
+      messages: Array.from({ length: 50 }, (_, i) => batch(timestamp, i + 1)[0]), state, reason: state === 'parked' ? 'refused' : null });
+    const entries = Array.from({ length: maxSentHistory + 5 }, (_, n) => entry(`old-${n}`, 'sent', n));
+    entries.splice(2, 0, entry('first-pending', 'pending', 900)); entries.splice(5, 0, entry('second-pending', 'pending', 100));
+    entries.push(entry('parked', 'parked', 1000));
+    await s.put('session', 'outbox', { format: outboxFormat, entries });
+    await prepareMailboxStore(s);
+    const before = createMailbox(() => s); await before.receive(JSON.parse(frame(guid(80), 80))); await before.saveDraft('conv', draftText, 1);
+    const history = before.history(), queue = before.outbox();
+    s.close(); const opened = await openDeviceStore(device.s.dir, device.s.secret.store); assert.equal(opened.ok, true); s = opened.store;
+    const m = createMailbox(() => s), requests = [];
+    assert.deepEqual(m.history(), history); assert.deepEqual(m.outbox(), queue);
+    assert.equal(await m.receive(JSON.parse(frame(guid(80), 80))), 'duplicate', 'received guid dedup survives migration and restart');
+    session = createDeliverySession({ context: () => readLinkedDevice(s, linkNative), mailbox: m, update: () => {},
+      send: httpsSendMessages(async (method, path, _auth, body) => { requests.push({ method, path, body: JSON.parse(body) }); return { status: 200, body: new Uint8Array(Buffer.from('{}')) }; }) });
+    assert.deepEqual(session.status(), { state: 'offline', pending: 2, parked: 1 });
+    assert.equal(await session.flush(), null); assert.deepEqual(requests, []);
+    session.attach({ send: () => true }); await session.settled();
+    assert.deepEqual(requests.map((r) => [r.body.timestamp, r.body.messages.length]), [[900, 50], [100, 50]], 'oldest enqueued first, without sorting by client timestamp');
+    assert.deepEqual(m.outbox().filter((e) => e.state === 'parked').map((e) => e.id), ['parked']);
+    const expected = m.history(); assert.equal(expected.sent.length, maxSentHistory);
+    session.stop(); s.close(); const again = await openDeviceStore(device.s.dir, device.s.secret.store); assert.equal(again.ok, true); s = again.store;
+    const restarted = createMailbox(() => s); assert.deepEqual(restarted.history(), expected);
+    const resends = [];
+    const result = await restarted.flush(async (entry) => { resends.push(entry.id); return { kind: 'sent' }; });
+    assert.deepEqual(resends, [], 'persisted sent batches never reach the send port again');
+    assert.deepEqual(result, { sent: 0, parked: 0, stopped: null, advice: null });
+    assert.deepEqual(restarted.drafts().map((d) => d.text), [draftText]);
+    assert.deepEqual(await scanForSecrets(device.s.dir, [draftText, entries[0].messages[0].content, 'first-pending', recipient]), []);
+  } finally { session?.stop(); s.close(); await device.s.cleanup(); }
 });

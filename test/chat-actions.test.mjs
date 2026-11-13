@@ -1,7 +1,7 @@
 // MSGR-13.7-DESKTOP AC1/AC2 (main process): Pin / Unpin reorders the rows and syncs ONCE (one own-device convPinSync the phone
 // decrypts), converging across replay / older / newer / offline / restart and holding against later snapshots in both
 // directions; Mark as read clears the badge and syncs once (the existing messages.read path); Delete (this device only) purges
-// this computer's history, index, attachment records, draft and activity, sends NOTHING (the session/outbox record and the
+// this computer's history, index, attachment records, draft and activity, sends NOTHING (the authoritative mailbox and the
 // account state byte-identical, no request at the network edge, the phone receives nothing) and a later snapshot cannot
 // bring the chat back. Everything runs the PRODUCTION path: dispatcher -> chat-actions-boundary.ts -> chat-actions.ts ->
 // account-sync.ts emit / chats.ts / search.ts over the real store and the real outbox/delivery session
@@ -9,6 +9,7 @@
 // edge and the clock).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { inboxNamespace, outboxIndexId, outboxSlotId } from '../dist/main/outbox.js';
 import { readAccountState } from '../dist/main/account-sync-reducers.js';
 import { attachmentRecordId } from '../dist/main/attachments.js';
 import { readThumb, thumbRecordId, writeThumb } from '../dist/main/attachment-thumbs.js';
@@ -142,7 +143,12 @@ test('AC2 delete: removes ONLY this computer\'s copy (history, index, attachment
   try {
     const { ref } = await seedGroup(f);
     assert.equal(f.h.search.query('zebra').length, 2, 'canary: both messages are searchable');
-    const outbox = JSON.stringify(f.h.store().get('session', 'outbox')), account = JSON.stringify(f.h.store().get('profile', 'account-state'));
+    const outboxSnapshot = () => {
+      const s = f.h.store(), index = s.get(inboxNamespace, outboxIndexId);
+      assert.ok(index && index.slots.length > 0, 'canary: inspect live mailbox storage');
+      return JSON.stringify({ index, records: [...index.slots, ...index.free].map((n) => s.get(inboxNamespace, outboxSlotId(n))) });
+    };
+    const outbox = outboxSnapshot(), account = JSON.stringify(f.h.store().get('profile', 'account-state'));
     const net = f.h.requests.length, entries = f.h.mailbox.outbox().length;
     assert.deepEqual(await f.call('chats.delete', { ref: refs.group }), { schemaVersion: 1, done: true });
     await f.settled('delete settled');
@@ -155,7 +161,7 @@ test('AC2 delete: removes ONLY this computer\'s copy (history, index, attachment
     assert.equal(readThumb(f.h.store(), ref), null, 'the protected thumbnail is gone');
     assert.equal(f.h.store().get('inbox', thumbRecordId(ref)), null);
     // Nothing account-wide: the outbox and the account state are byte-identical, no request left, the phone got nothing.
-    assert.equal(JSON.stringify(f.h.store().get('session', 'outbox')), outbox, 'the session/outbox record is byte-identical');
+    assert.equal(outboxSnapshot(), outbox, 'the authoritative index and payload records are identical');
     assert.equal(JSON.stringify(f.h.store().get('profile', 'account-state')), account, 'no account-state change (no deleteSync, no event at all)');
     assert.deepEqual([f.h.requests.slice(net), f.h.mailbox.outbox().length - entries], [[], 0], 'no network request and no outbox entry');
     assert.deepEqual(await f.phoneGets(), [], 'the phone receives nothing: its copy is untouched');
