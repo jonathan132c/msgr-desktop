@@ -38,10 +38,11 @@
   const bridge = window.msgr;
   if (!bridge) { render({ state: 'unavailable', daysLeft: 0 }); return; }
   // The main process does not push. One timer at a time, re-armed after each answer: every second while not linked (a
-  // link made in this window shows the footer), every minute once linked (days change slowly).
-  let timer = null;
-  const refresh = () => bridge.invoke('idle.status', {}).then((s) => { render(s); return s.state; },
-    () => { render({ state: 'unavailable', daysLeft: 0 }); return 'unavailable'; });
+  // link made in this window shows the footer), every minute once linked (days change slowly). A rejected request
+  // keeps the last successful display and cadence (MSGR-11.61-DESKTOP); before any answer, retry as unlinked.
+  let timer = null, lastState = 'unlinked';
+  const refresh = () => bridge.invoke('idle.status', {}).then((s) => { render(s); lastState = s.state; return lastState; },
+    () => lastState);
   const schedule = (state) => {
     if (timer !== null || state === 'unavailable') return;
     timer = setTimeout(() => { timer = null; void refresh().then(schedule); }, state === 'unlinked' ? 1000 : 60000);
