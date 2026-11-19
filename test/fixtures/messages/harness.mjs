@@ -52,9 +52,10 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
 /**
  * Linked, snapshot applied, a session both ways with the phone; Alice (2 devices) and Bob (1) are other accounts.
  * `extraMembers` adds that many active members (one device each) to the synced group and the server's roster.
+ * `settleMs` bounds waits on service completion; large real-crypto/store fixtures can opt into more host-load headroom.
  */
-export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false, safety = false, previews = null } = {}) {
-  const h = paired ? await pairedHarness() : await unpairedHarness();
+export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false, safety = false, previews = null, settleMs = 60_000 } = {}) {
+  const h = paired ? await pairedHarness({ settleMs }) : await unpairedHarness({ settleMs });
   const extra = extraMemberAcis(extraMembers);
   // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone
   // re-sends the same state, newer, naming THIS account as the admin member (as a real phone of this account does), through
@@ -297,7 +298,14 @@ function compose(h, state) {
     async transcript(title) { const o = await call('messages.open', { chatRef: await f.ref(title), messageRef: '' });
       const rows = []; for (let index = 0; index < o.count; index++) rows.push(await call('messages.list', { index })); return rows; },
     /** Quit and relaunch over the same store: a fresh mailbox, session, coordinators and message path; the peers keep their state. */
-    async relaunch() { messages.stop(); typing.stop(); const next = await h.relaunch(); const g = compose(next, { ...state, reads: state.reads }); await g.messages.start(); await g.settled('relaunched'); return g; },
+    async relaunch() {
+      messages.stop(); typing.stop();
+      // Match main.ts: peer relay routes and all answer/connected consumers exist before the socket flushes the backlog.
+      // The relay request log starts empty; its read cursors restart too, while the peers keep their ratchets.
+      const next = await h.relaunch({ autoConnect: false }), g = compose(next, { ...state, reads: new Map() });
+      await g.messages.start(); await next.reconnect(); await g.settled('relaunched');
+      return g;
+    },
     cleanup: () => { messages.stop(); typing.stop(); return h.cleanup(); },
   };
   return f;

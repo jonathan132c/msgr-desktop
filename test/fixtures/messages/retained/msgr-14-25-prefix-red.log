@@ -1,0 +1,78 @@
+# MSGR-14.25-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 6d828c75bc5320718ed1c91a9d0492e55a50c4ea (git archive), overlaid with ONLY these test files: test/compose-ui.test.mjs, test/fixtures/chats/chats-ui.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=^MSGR-14\.25 AC: test/compose-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v24.22.2. Absolute paths redacted. Written by test/fixtures/messages/prefix-red.mjs.
+TAP version 13
+# Subtest: MSGR-14.25 AC: Enter shows the own bubble within 200 ms of the keypress, with NO poll tick and BEFORE messages.send answers (so before the relay ack); the composer clears at once and takes more typing and a second send meanwhile
+not ok 1 - MSGR-14.25 AC: Enter shows the own bubble within 200 ms of the keypress, with NO poll tick and BEFORE messages.send answers (so before the relay ack); the composer clears at once and takes more typing and a second send meanwhile
+  ---
+  duration_ms: 254.366417
+  type: 'test'
+  location: '<base>/test/compose-ui.test.mjs:269:1'
+  failureType: 'testCodeFailure'
+  error: 'the bubble shows before the send is answered (transcript: [])'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/compose-ui.test.mjs:288:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-14.25 AC: the SAME bubble reaches its sent state once the send is answered and the relay acked it (sending -> sent on one node, the real message ref, one node per ref)
+not ok 2 - MSGR-14.25 AC: the SAME bubble reaches its sent state once the send is answered and the relay acked it (sending -> sent on one node, the real message ref, one node per ref)
+  ---
+  duration_ms: 225.019083
+  type: 'test'
+  location: '<base>/test/compose-ui.test.mjs:308:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'dataset')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/compose-ui.test.mjs:315:70)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-14.25 AC: a send that did not go (refused chat, rejected call, stopped message path) removes its bubble and puts the text back AHEAD of what was typed since, said in the note
+not ok 3 - MSGR-14.25 AC: a send that did not go (refused chat, rejected call, stopped message path) removes its bubble and puts the text back AHEAD of what was typed since, said in the note
+  ---
+  duration_ms: 226.824125
+  type: 'test'
+  location: '<base>/test/compose-ui.test.mjs:506:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    optimistic bubble, field cleared
+    + actual - expected
+    
+      [
+    +   0,
+    +   'to a closed chat'
+    -   1,
+    -   ''
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: ''
+  actual:
+    0: 0
+    1: 'to a closed chat'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/compose-ui.test.mjs:517:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 0
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 816.839083

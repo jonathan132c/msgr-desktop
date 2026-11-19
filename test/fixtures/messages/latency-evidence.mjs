@@ -25,7 +25,11 @@ export const latencySources = Object.freeze(['src/main/messages.ts', 'src/main/m
   // MSGR-15.2-DESKTOP: the safety gate messages.ts seal() consults on every 1:1 send.
   'src/main/safety-numbers.ts',
   // MSGR-14.18-DESKTOP: the send-policy reads messages.ts send() and seal() consult (blockedDirect, typingMayLeave).
-  'src/main/messages-policy.ts']);
+  'src/main/messages-policy.ts',
+  // MSGR-14.25-DESKTOP: relay acknowledgement updates the local text's persisted sending state on the message lane.
+  'src/main/message-send-state.ts', 'test/fixtures/sync/harness.mjs',
+  // messages.ts's split-out public surface (its send constants and ports), re-exported unchanged.
+  'src/main/messages-api.ts']);
 
 export async function latencyDigest(root = repoRoot) {
   const hash = createHash('sha256');

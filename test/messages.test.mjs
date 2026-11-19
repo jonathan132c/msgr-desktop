@@ -355,7 +355,9 @@ test('AC1 group send to a large roster keeps at most bundleConcurrency key-bundl
 });
 
 test('AC1 an unreachable member costs at most one window of bundles, and the retained group text does not refetch on every 200 until its cool-down passed (RED against the per-200 burst)', async () => {
-  const f = await messagesFixture({ extraMembers: 60 });
+  // Reconnect installs the remaining 50+ real peer sessions and seals their hand-offs. This is a stall bound;
+  // concurrency, fetch count and cool-down behavior below are measured independently of host wall-clock load.
+  const f = await messagesFixture({ extraMembers: 60, settleMs: 180_000 });
   try {
     const k = 10, victim = othersInGroup(f)[k], victimDevices = f.accounts.get(victim);
     f.accounts.delete(victim); // GET /v1/keys/<victim>/1 now fails (404): the member is unreachable

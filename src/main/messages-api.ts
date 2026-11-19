@@ -1,0 +1,183 @@
+import type { DeliveredEnvelope, OutgoingMessage, SendAnswer } from './delivery-codec.js';
+import type { LinkedEvent } from './account-sync-codec.js';
+import type { EmitResult } from './account-sync.js';
+import type { DraftPort } from './account-sync-reducers.js';
+import type { Chats } from './chats.js';
+import type { PeerSessions } from './link-native.js';
+import type { PeerAttachment } from './attachments-codec.js';
+import type { ReceiptType, TypingAction } from './messages-codec.js';
+import type { LinkPreviews } from './link-preview.js';
+import type { Mailbox } from './outbox.js';
+import type { ReactResult } from './reactions.js';
+import type { PinLane } from './pins.js';
+import type { Receipts } from './receipts.js';
+import type { SafetyGate } from './safety-numbers.js';
+import type { MessageSearch } from './search.js';
+import type { Ready, SyncPorts } from './sync.js';
+
+/**
+ * messages.ts's public surface (its constants, ports and the Messages interface), split out unchanged for the size gate;
+ * messages.ts re-exports all of it, so every caller still imports from messages.js.
+ *
+ * Encrypted 1:1 and group text (MSGR-14.1-DESKTOP), main process only, over the shared Signal wire contracts (msgr-ios
+ * docs/content-schema.md: MSGR-4.6-IOS text, MSGR-6.3-IOS group sender keys, MSGR-7.3-IOS sentSync). The renderer reaches it
+ * only through messages-boundary.ts by the chat list's opaque row refs; no aci, conversation id or key ever crosses.
+ *   - send: the relayed row ref is re-derived against the chats listed NOW (chats.ts members()); the text is written to the
+ *     on-device history (search.ts recordMessageHistory, id <own aci>:<timestamp>) and the chat's activity first, the
+ *     chat's draft cleared, then the canonical padded text is sealed with the PEER session (link-native.ts peerSessions) to
+ *     every device of the persisted per-peer set (initially device 1) and queued as ONE PUT /v1/messages/<peer aci> outbox
+ *     entry (envelope type prekey / ciphertext, id prefix message-). A session is installed only from a GET
+ *     /v1/keys/<peer aci>/<deviceId> bundle, under the peer's pinned identity. The set is corrected only from the server's
+ *     409 (missing added, extra dropped) / 410 (stale re-installed) answers to OUR entries, with a bounded immediate
+ *     re-send; the refused entry stays parked like any parked send. A text that could not be sealed or queued (offline when a
+ *     session must be installed) is retained in this module's sealed record and re-sent on resume() (every authenticated
+ *     (re)connect) and after any 200 answer; one whose peer bundle is refused (a changed identity) is retired then, so it
+ *     never blocks the texts behind it. Finally the account's other devices get the published MSGR-7.3-IOS sentSync
+ *     through account-sync.ts emit (Note to Self: the sentSync only).
+ *   - group send (MSGR-6.3-IOS over MSGR-6.1-SERVER PUT /v1/groups/:id/messages): only to a synced, unblocked group this
+ *     account is an active member of (else `unsupported`, nothing written). The roster is ALWAYS the synced group's active
+ *     members; the group route's 409/410 answers to OUR group entries correct only those members' device sets (a member left
+ *     with no device is persisted in `absent`), never add an aci the synced group lacks. Every member device
+ *     that does not yet hold this device's sender key first gets the senderKeyDistribution 1:1 (the peer path above, so a
+ *     session is installed only from a bundle under the pinned identity; recorded in `distributed`, dropped for a device a
+ *     410 names); then the padded text is groupEncrypt-ed ONCE and queued as ONE group outbox entry addressing every device
+ *     of every active member (this account's other devices included, as the server requires; this device omitted), envelope
+ *     type `ciphertext`, registration ids from the held session (else the device's bundle). Only a member device that
+ *     processed the hand-off can open it. 409 (missing added, extra dropped; an aci with every device extra leaves the
+ *     roster) / 410 (stale: re-handed-off) correct it with the same bounded re-send; offline it is retained like a 1:1 text.
+ *     Named gaps: no sentSync (the published MSGR-7.3-IOS inventory has no group destination), and this account's other
+ *     devices get no hand-off of this device's sender key (no own-device kind carries one), so the phone receives the copy
+ *     the server requires but cannot open it; sender-key rotation on a member's removal is the group-management ticket's.
+ *   - receive: every pushed envelope of type prekey / ciphertext (or typing: MSGR-14.23-DESKTOP) the delivery session persisted (the encrypted inbox is
+ *     the durable source; own replay cursor + bounded guid window, as sync.ts) is authorized BEFORE decryption: never from
+ *     this account's own aci (own devices use `sync`, sync.ts), never from a blocked peer, and only from a peer this
+ *     computer knows (a direct conversation, a pending request's peer, or an active member of a synced, unblocked group: the
+ *     1:1 sender-key hand-off); a group envelope only from an active member of that synced, unblocked group. A refusal
+ *     before decryption writes nothing. Then libsignal decrypts it (`identity` vs `decrypt`, distinct; a group message whose
+ *     sender-key distribution id is not its group tag is `decrypt`); a text lands in the history of ITS chat
+ *     (id <sender aci>:<timestamp>, so a redelivery under a new guid, a replay or a resent entry renders once) and the
+ *     chat's activity (unread + 1); a senderKeyDistribution is stored only for a synced, unblocked group the sender is an
+ *     active member of (else `unknown-sender`); anything else is `unsupported`. MSGR-14.10-DESKTOP: a 1:1 attachment document
+ *     (never a group one) goes to the `attachments` sink (its pointers, sealed) before its row, downloading unasked only for
+ *     an accepted or locally started chat (a pending request's file waits for an explicit Try again); sendAttachment() sends one
+ *     1:1 through the same sealed path as a text (no sentSync: no published own-device kind carries an attachment).
+ *   - drafts: per chat in outbox.ts msgr-drafts/1, by row ref, on every save; the chat's latest draft also leaves as ONE
+ *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
+ *     draftSyncIdleMs (injected timer), at once on a switch to another chat or a clear, stamped past the stored version.
+ *   - typing (MSGR-14.3-DESKTOP; when and whether to signal is typing.ts's): typing() seals one content-schema.md typing
+ *     document to a listed, unblocked DIRECT chat's peer devices as ONE batch sealed as a text, every item (re-sends too) tagged
+ *     envelope type `typing`, never prekey/ciphertext, so the relay never wakes the peer for it (MSGR-14.23-DESKTOP) (accepted rows only, so
+ *     never to a message request), but EPHEMERAL: it leaves only through the delivery session's sendNow (never the persisted
+ *     outbox, never `sends`/`outbound`; sealed on the lane, its round trip awaited only after the lane is released), a 409/410 corrects the device set with the same bounded immediate re-send, and a
+ *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. MSGR-14.18-DESKTOP: seal() re-checks the
+    switch, the listed direct row and the block on the lane right before each seal (re-send too; messages-policy.ts typingMayLeave), and drops it on any change. A received typing document (a typing-tagged envelope of either byte form, or an older peer's prekey/ciphertext one; a typing tag on any other document is `unsupported`), authorized before decryption like a text, goes to the `typing` port with its chat;
+ *     a received text from that sender ends it (`stopped`). Named gap: no group typing is sent (none is published for groups).
+ *   - receipts (MSGR-14.2-DESKTOP): a decrypted `receipt` from an authorized 1:1 sender goes to receipts.ts applyPeer (in a
+ *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
+ *     a pending request) is acknowledged with ONE `delivery` receipt per peer per handled batch (not preference gated, as
+ *     iOS); sendReceipt() is the one way a receipt leaves: the 1:1 path above under its own unique stamp, retained offline.
+ *   - quotes (MSGR-14.4-DESKTOP): send(rowRef, text, quoteRef) re-derives the opaque quoteRef against the SAME listed chat's
+ *     live history (search.ts quotable() -> quotes.ts quoteOf(); none = refused whole, nothing written or sent); the quote's
+ *     text is taken from the history here, written into the sealed text (1:1 and group) and the sentSync content alike; a
+ *     received text's quote is recorded as the quoted id only (search.ts `quote`), never its repeated text.
+ *   - edits (MSGR-14.6-DESKTOP; the rules are message-edit.ts's): edit() re-derives the target from the encrypted history (own,
+ *     live, under 24 h on the injected clock; else refused whole or `expired`), replaces its text in place (search.ts
+ *     editMessage), seals the content-schema `edit` document through the same 1:1 outbox path as a text (Note to Self: none),
+ *     then emits the published sentSync edit; a received 1:1 edit applies only to the envelope sender's own message.
+ *   - reactions (MSGR-14.5-DESKTOP; the rules and the send lane are reactions.ts's): react() = sendReaction() over this lane; a
+ *     received 1:1 reaction is the envelope sender's, applied only to a live message of its own chat (applyPeerReaction); MSGR-14.8-DESKTOP pins likewise (pins.ts over pinLane(), applyPeerPin).
+ *   - link previews (MSGR-14.16-DESKTOP; the policy is link-preview.ts's): every send consumes the chat's staged card (`previews`
+ *     take: only while its url is still the text's first https link; a group text never carries one) into the sealed text and
+ *     the sentSync content; a received card is recorded (sanitized, search.ts `preview`) only when its url is one of the body's links.
+ * All session use runs on the initial sync's serial queue (`exclusive`), never nested in an emit. Nothing logs.
+ */
+export { maxGroups, maxPeers, maxRetained, maxRoster, messagesFormat, messagesRecordId, readMessagesProgress } from './messages-progress.js';
+/** Every message outbox entry id starts with this; answered() acts only on such entries. */
+export const messageIdPrefix = 'message-';
+export const maxImmediateResends = 4, rememberedSends = 64, rememberedEnvelopes = 256;
+export const messageRefusals = Object.freeze(['foreign-sender', 'unknown-sender', 'blocked', 'identity', 'decrypt', 'malformed', 'unsupported',
+  'session-failed', 'foreign-identity', 'network', 'unavailable'] as const);
+export type MessageRefusal = (typeof messageRefusals)[number];
+/** MSGR-15.2-DESKTOP `held`: written and retained unsealed, a previously verified peer's identity changed (released by Accept). */
+export type SendState = 'queued' | 'waiting' | 'held' | 'unsupported' | 'unavailable';
+export type SendResult = Readonly<{ state: SendState; messageRef: string }>;
+/** MSGR-14.6-DESKTOP: `expired` = an own message at/after its 24 h edit window (nothing written or sent). */
+export type EditResult = Readonly<{ state: SendState | 'expired' }>;
+/** At most this many GET /v1/keys bundle fetches of one group send are in flight (a failure wastes at most one window). */
+export const bundleConcurrency = 8;
+/** A retained text that last failed offline is not re-tried by a 200-triggered drain for this long (doubling to the cap); a reconnect retries it once. */
+export const offlineRetryMs = 30_000, maxOfflineRetryMs = 600_000;
+/** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
+export const draftSyncIdleMs = 3000, typingSendDeadlineMs = 10_000; // MSGR-11.134-DESKTOP: one typing round trip's own deadline (sendStaged)
+export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
+  /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
+  peers(ready: Ready): PeerSessions | null;
+  /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */
+  history(): (Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> & Partial<Pick<MessageSearch, 'editMessage' | 'transcript' | 'reactToMessage' | 'markSent' | 'markSentBatch'>>) | null;
+  chats(): Pick<Chats, 'members' | 'recordConversationActivity' | 'activity'> | null;
+  mailbox(): (Pick<Mailbox, 'saveDraft' | 'drafts'> & Partial<Pick<Mailbox, 'history'>>) | null;
+  /** account-sync.ts emit: a change made here, applied locally then sent to this account's other devices. */
+  emit(event: LinkedEvent): Promise<EmitResult>;
+  /** The initial sync's serial queue (sync.ts exclusive). */
+  exclusive<T>(work: () => Promise<T>): Promise<T>;
+  /** MSGR-14.10-DESKTOP: where a received 1:1 attachment pointer lands (attachments.ts), before its history row; null = refused. */
+  attachments?(): AttachmentSink | null;
+  /**
+   * MSGR-14.3-DESKTOP delivery.ts sendNow: one EPHEMERAL sealed batch sent once, now, never written to the persisted outbox; the
+   * server's answer, or null when nothing was sent. REQUIRED: a typing document has no other way out (never `enqueue`).
+   */
+  sendNow(input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }): Promise<SendAnswer | null>;
+  /** MSGR-14.3-DESKTOP typing.ts received(): an authorized peer's typing in the chat `conversationId` (`sentAt`: its envelope time). */
+  typing(conversationId: string, senderAci: string, action: TypingAction, sentAt: number): void;
+  /** MSGR-14.2-DESKTOP: where a peer's decrypted receipt is applied (receipts.ts); absent, a receipt is `unavailable`. */
+  receipts?(): Pick<Receipts, 'applyPeer'> | null;
+  /** MSGR-15.2-DESKTOP safety-numbers.ts: holds every 1:1 seal to a changed, previously verified peer; records the change it sees. */
+  safety?(): SafetyGate | null;
+  /** MSGR-14.16-DESKTOP link-preview.ts: take() consumes the chat's staged card, only while its url is still the text's first https link. */
+  previews?(): Pick<LinkPreviews, 'take'> | null;
+}
+/**
+ * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).
+ * `auto` (required): the chat is accepted or locally started, so the download may start unasked; false = recorded only.
+ */
+export interface AttachmentSink {
+  received(messageRef: string, doc: PeerAttachment, auto: boolean): Promise<void>;
+  /** MSGR-14.6-DESKTOP: the message holds an attachment record (sent or received); true on any doubt, so an edit fails closed. */
+  holds(messageRef: string): boolean;
+}
+export interface Messages {
+  /** Sends `text` to the listed chat `rowRef` (MSGR-14.4-DESKTOP: quoting its live message `quoteRef`, '' = none); throws on an unknown ref or quote, an empty/oversized text (refused whole). */
+  send(rowRef: string, text: string, quoteRef?: string): Promise<SendResult>;
+  /**
+   * MSGR-14.10-DESKTOP: sends the attachment document `encode` builds for the message's (timestamp, timer) to the listed DIRECT
+   * chat `rowRef` through the same sealed outbox path as a text (409/410-corrected, retained offline); `recorded` runs with
+   * the message ref before the history row is written. A group or Note to Self is `unsupported` (named gaps).
+   */
+  sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>): Promise<SendResult>;
+  /** MSGR-14.6-DESKTOP: replaces the text of this account's message `messageRef` in the listed chat `rowRef`; throws on any doubt. */
+  edit(rowRef: string, messageRef: string, text: string): Promise<EditResult>;
+  /** MSGR-14.5-DESKTOP (reactions.ts sendReaction): reacts to (or `remove`s this account's reaction to) the live message `messageRef` of the listed chat `rowRef`; throws on any doubt. */
+  react(rowRef: string, messageRef: string, emoji: string, remove: boolean): Promise<ReactResult>;
+  /** MSGR-14.8-DESKTOP: the 1:1 send lane pins.ts seals its content-schema pin documents through (this path's queue, stamps and block rule). */ pinLane(): PinLane;
+  /** The chat's saved draft ('' when none); null when `rowRef` is not a chat listed now. */
+  draft(rowRef: string): string | null;
+  /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */
+  saveDraft(rowRef: string, text: string): Promise<boolean>;
+  /** MSGR-14.3-DESKTOP: seals one typing document to the listed direct chat `rowRef` and sends it now (ephemeral); false when it did not reach the relay. */
+  typing(rowRef: string, action: TypingAction): Promise<boolean>;
+  /** Where an applied draftSync lands (account-sync.ts drafts port). */
+  draftPort(): DraftPort;
+  /** Replays every not-yet-handled message envelope of the inbox (after the persisted cursor). */
+  start(): Promise<void>;
+  /** The delivery session's hook: one envelope persisted to the inbox. */
+  received(envelope: DeliveredEnvelope): void;
+  /** The delivery session's hook: the server's answer to one flushed entry (only our message- entries count; `group` = a group batch). */
+  answered(entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer): void;
+  /** Re-sends retained texts (main.ts: on every authenticated (re)connect). */
+  resume(): Promise<void>;
+  /** MSGR-14.2-DESKTOP: one receipt to an unblocked direct peer; true when queued, false when retained (offline) or refused. */
+  sendReceipt(peerAci: string, type: ReceiptType, timestamps: readonly number[]): Promise<boolean>;
+  refusals(): Readonly<Record<MessageRefusal, number>>;
+  settled(): Promise<void>;
+  stop(): void;
+}

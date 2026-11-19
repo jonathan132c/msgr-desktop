@@ -52,6 +52,8 @@
 // index.html's #reaction-bar, #reaction-picker and #reaction-live (see below).
 // MSGR-14.7-DESKTOP: with `deletes: true` the production Delete for me script (src/renderer/delete.js) runs last over index.html's
 // #message-delete-confirm and the two menus' Delete for me items (#message-menu-delete, #quote-menu-delete).
+// MSGR-14.25-DESKTOP: elements also model dispatchEvent() of a script-made event and the context the platform CustomEvent
+// (compose.js signals each text send to search.js as a `msgr-send` CustomEvent on #transcript).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -155,6 +157,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       focus() { focused = this; }, scrollIntoView(options) { scrolls.push({ node: this, options }); notify(); },
       dispatch(type, init = {}) { const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
         for (let e = this; e; e = e.parentNode) for (const fn of e.listeners[type] ?? []) fn(event); return event; },
+      // MSGR-14.25-DESKTOP: the platform's dispatchEvent of a script-made event (CustomEvent below): synchronous, at this node,
+      // then up the tree only when it bubbles; true unless a listener cancelled it.
+      dispatchEvent(event) { event.target = this;
+        for (let e = this; e; e = event.bubbles ? e.parentNode : null) for (const fn of e.listeners[event.type] ?? []) fn(event); return !event.defaultPrevented; },
       click() { if (!this.disabled) this.dispatch('click'); } };
     if (id !== null) node.id = id;
     if (node.tagName === 'CANVAS') canvasOf(node);
@@ -488,8 +494,11 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       notify(); return result;
     }
   }
+  // MSGR-14.25-DESKTOP: the platform CustomEvent (type, detail, bubbles; isTrusted false: a script made it), for dispatchEvent.
+  class CustomEvent { constructor(type, init = {}) { this.type = String(type); this.detail = init.detail ?? null; this.bubbles = init.bubbles === true; this.cancelable = init.cancelable === true;
+    this.isTrusted = false; this.defaultPrevented = false; this.target = null; } preventDefault() { if (this.cancelable) this.defaultPrevented = true; } }
   const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader, atob: globalThis.atob,
-    Uint8ClampedArray: RendererRgba, getComputedStyle });
+    Uint8ClampedArray: RendererRgba, getComputedStyle, CustomEvent });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search) vm.runInContext(searchSource, context);

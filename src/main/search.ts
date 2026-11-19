@@ -17,7 +17,8 @@ import { nextReactions, validReactions, type SlotReactions } from './reactions.j
  *                                `quote` is the quoted message's id only (never its text), resolved against the live history
  *                                at read time, and `viewOnce` (true only) marks a view-once message, which is never quotable
  *                                and never resolves through a quote; MSGR-14.6-DESKTOP `editedAt` is the last edit's timestamp;
- *                                MSGR-14.5-DESKTOP `reactions` (last) {<reactor aci>: [at, emoji | '']}, never indexed;
+ *                                MSGR-14.5-DESKTOP `reactions` {<reactor aci>: [at, emoji | '']}, never indexed;
+ *                                MSGR-14.25-DESKTOP trailing `sending: true` until a local text's relay ack;
  *   - search-index-<shard>       msgr-search-index/1: the inverted index, [token, locators] pairs; a token's shard is a
  *                                hash of its first two code points, so every token sharing a prefix sits in ONE shard and a
  *                                prefix query reads one shard per term. A locator is `<at, 11-digit base36>.<n>.<s>.<slot>`.
@@ -71,7 +72,7 @@ export const maxPreviewUrl = 2048, maxPreviewTitle = 200, maxPreviewDescription 
 /** MSGR-14.9-DESKTOP: `system` (optional) marks a timer-change system row: the chat's new timer in seconds (0 = off). Such a
  * slot carries no text (never indexed, never searched), never expires, and is never quoted, edited or reacted to. */
 export type MessageInput = Readonly<{ conversationId: string; id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string | null;
-  viewOnce?: boolean; preview?: StoredPreview | null; system?: number | null }>;
+  viewOnce?: boolean; preview?: StoredPreview | null; system?: number | null; sending?: true }>;
 /** MSGR-14.9-DESKTOP: one message the sweep removed. `incomingRank` is its position among the chat's incoming (non-system)
  * stored messages, newest first (0 = newest), read before the sweep wrote anything; null for an outgoing one. */
 export type PrunedMessage = Readonly<{ conversationId: string; messageRef: string; incomingRank: number | null }>;
@@ -84,6 +85,8 @@ export type SearchHit = Readonly<{ chatRef: string; messageRef: string; at: numb
 export type TranscriptQuote = Readonly<{ id: string; messageRef: string | null; text: string }>;
 /** `id` (MSGR-14.2-DESKTOP) is the message id <author aci>:<timestamp> receipts key on: MAIN PROCESS ONLY, no boundary returns it. */
 export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: number; text: string; outgoing: boolean; edited: boolean; quote: TranscriptQuote | null;
+  /** MSGR-14.25-DESKTOP: this computer's text has not yet received its relay acknowledgement. */
+  sending?: true;
   /** MSGR-14.4-DESKTOP: false for a view-once message (never quotable). */
   quotable: boolean;
   /** MSGR-14.16-DESKTOP: the stored link preview card, or null. */
@@ -112,6 +115,10 @@ export interface MessageSearch {
   quotable(chatRef: string, messageRef: string): TranscriptMessage | null;
   /** The typed production writer of message history and its index; resolves to how many messages were new. */
   recordMessageHistory(messages: readonly MessageInput[]): Promise<number>;
+  /** Clears a local text's persisted sending marker after a relay 200; never revives a deleted or expired row. */
+  markSent(conversationId: string, messageId: string): Promise<boolean>;
+  /** Startup recovery: clears acknowledged markers in one pass per affected conversation, including absent receipt targets. */
+  markSentBatch(messages: readonly Pick<MessageInput, 'conversationId' | 'id'>[]): Promise<number>;
   /**
    * MSGR-14.6-DESKTOP: replaces the text of the live, unexpired message `messageId` of `conversationId` in place (same slot,
    * id and ref; its postings rewritten) when its direction is `outgoing` and `editedAt` is newer than its last edit (equal:
@@ -144,7 +151,7 @@ export interface MessageSearch {
 }
 
 type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; editedAt?: number;
-  reactions?: SlotReactions; system?: number };
+  reactions?: SlotReactions; system?: number; sending?: true };
 type Tombstone = { id: string };
 type Slot = Stored | Tombstone;
 type Segment = { format: string; conversationId: string; messages: Slot[] };
@@ -161,10 +168,12 @@ const isLive = (m: Slot): m is Stored => 'text' in m;
 // MSGR-14.4-DESKTOP: a message may carry `quote` (the quoted id) and then `viewOnce` (true only), in that order, after the
 // five base keys; MSGR-14.6-DESKTOP: an edited message carries a trailing editedAt (the edit's own timestamp), after those.
 // MSGR-14.16-DESKTOP: then an optional `preview` card (before editedAt; an edit drops it, so both never meet in practice).
-// MSGR-14.5-DESKTOP: then, last, an optional `reactions` map. Every earlier record stays readable; every other shape stays refused.
+// MSGR-14.5-DESKTOP: then an optional `reactions` map; MSGR-14.25-DESKTOP: finally `sending: true` for a local unacked text.
+// The marker lives with the message (never indexed), survives restart, and goes with its tombstone. Older records stay readable.
 // MSGR-14.9-DESKTOP: a timer-change system row is exactly the five base keys + `system` (no other optional key ever joins it).
 const storedShapes = [[], ['quote'], ['viewOnce'], ['quote', 'viewOnce']].flatMap((tail) => [tail, [...tail, 'preview']])
-  .flatMap((tail) => [tail, [...tail, 'editedAt']]).flatMap((tail) => [tail, [...tail, 'reactions']]).concat([['system']])
+  .flatMap((tail) => [tail, [...tail, 'editedAt']]).flatMap((tail) => [tail, [...tail, 'reactions']])
+  .flatMap((tail) => [tail, [...tail, 'sending']]).concat([['system']])
   .map((tail) => ['id', 'at', 'outgoing', 'text', 'expiresAt', ...tail]);
 const bounded = (v: unknown, max: number) => v === null || (typeof v === 'string' && v.length > 0 && v.length <= max);
 export const validPreview = (v: unknown): v is StoredPreview => isObject(v) && keysAre(v, ['url', 'title', 'description']) && typeof v.url === 'string'
@@ -172,6 +181,7 @@ export const validPreview = (v: unknown): v is StoredPreview => isObject(v) && k
 const validStored = (v: unknown): v is Stored => isObject(v) && storedShapes.some((shape) => keysAre(v, shape))
   && (v.quote === undefined || ident(v.quote)) && (v.viewOnce === undefined || v.viewOnce === true) && (v.editedAt === undefined || time(v.editedAt))
   && (v.preview === undefined || validPreview(v.preview)) && (v.reactions === undefined || validReactions(v.reactions))
+  && (v.sending === undefined || (v.sending === true && v.outgoing === true))
   && (v.system === undefined || (time(v.system) && v.text === '' && v.expiresAt === null))
   && ident(v.id) && time(v.at)
   && typeof v.outgoing === 'boolean' && typeof v.text === 'string' && v.text.length <= maxTextLength && (v.expiresAt === null || time(v.expiresAt));
@@ -238,7 +248,8 @@ function readShard(store: SearchStore, shard: number): Map<string, string> {
 const validInput = (m: unknown): m is MessageInput => isObject(m) && ident(m.conversationId) && ident(m.id) && time(m.at) && typeof m.outgoing === 'boolean'
   && typeof m.text === 'string' && m.text.length <= maxTextLength && (m.expiresAt === null || time(m.expiresAt)) && (m.quote === undefined || m.quote === null || ident(m.quote))
   && (m.viewOnce === undefined || typeof m.viewOnce === 'boolean') && (m.preview === undefined || m.preview === null || validPreview(m.preview))
-  && (m.system === undefined || m.system === null || (time(m.system) && m.text === '' && m.expiresAt === null && !m.quote && m.viewOnce !== true && !m.preview));
+  && (m.sending === undefined || (m.sending === true && m.outgoing === true))
+  && (m.system === undefined || m.system === null || (time(m.system) && m.text === '' && m.expiresAt === null && !m.quote && m.viewOnce !== true && !m.preview && !m.sending));
 
 /** Transcript revisions are numbered across every search instance of the process (a relink composes a new one), so a
  * revision a renderer or boundary saw is never reused for other messages. */
@@ -246,10 +257,16 @@ let revisions = 0;
 
 export function createMessageSearch(ports: SearchPorts): MessageSearch {
   let queue: Promise<unknown> = Promise.resolve();
+  // A full acknowledgement scan also locates the remaining pending texts. After restart the outbox has no document
+  // kinds: every absent receipt target must not scan the same history again. Keep only pending ids, never content.
+  let sendingLocations: { store: SearchStore; chats: Map<string, Map<string, number>> } | null = null;
   // `generation` moves once each write (successful or not) has finished, so a derive cached before or during it is dropped.
   let generation = 0;
-  const serial = <T>(work: () => Promise<T>): Promise<T> => {
-    const next = queue.then(async () => { try { return await work(); } finally { generation++; } });
+  const serial = <T>(work: () => Promise<T>, acknowledgement = false): Promise<T> => {
+    const next = queue.then(async () => {
+      if (!acknowledgement) sendingLocations = null;
+      try { return await work(); } catch (error) { sendingLocations = null; throw error; } finally { generation++; }
+    });
     queue = next.catch(() => undefined); return next;
   };
   // MSGR-13.10-DESKTOP: the last chat derived (its live messages sorted, with their refs). The renderer re-derives the open
@@ -267,7 +284,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   let located: { store: SearchStore; generation: number; ref: string; n: number; c: Conversation } | null = null;
   let framed: { revision: number; focusRef: string | null; result: Transcript } | null = null;
   const same = (a: readonly Stored[], b: readonly Stored[]) => a.length === b.length
-    && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing && m.editedAt === o.editedAt
+    && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing && m.editedAt === o.editedAt && m.sending === o.sending
       && JSON.stringify(m.reactions) === JSON.stringify(o.reactions); });
   const readable = () => (ports.linked() ? ports.store() : null);
   const writable = () => { const store = ports.store(); if (!store) throw new Error('device store closed'); return store; };
@@ -296,6 +313,42 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     for (const [shard, postings] of shards) await store.put(searchNamespace, indexRecordId(shard), { format: indexFormat, postings: [...postings] });
     if (manifest) await store.put(searchNamespace, manifestRecordId, { format: manifestFormat, conversations: manifest });
   };
+  const markSentBatch = (messages: readonly Pick<MessageInput, 'conversationId' | 'id'>[]) => serial(async () => {
+    if (!Array.isArray(messages) || messages.length > maxBatch || !messages.every((m) => isObject(m) && ident(m.conversationId) && ident(m.id))) throw refused();
+    if (messages.length === 0) return 0;
+    const targets = new Map<string, Set<string>>();
+    for (const m of messages) {
+      const ids = targets.get(m.conversationId) ?? new Set<string>(); ids.add(m.id); targets.set(m.conversationId, ids);
+    }
+    const store = writable(), manifest = readManifest(store), segments = new Map<string, Segment>(), now = ports.now();
+    if (sendingLocations?.store !== store) sendingLocations = { store, chats: new Map() };
+    let marked = 0;
+    for (const [n, c] of manifest.entries()) {
+      const ids = targets.get(c.id);
+      if (!ids) continue;
+      const known = sendingLocations.chats.get(c.id), locations = known ?? new Map<string, number>();
+      const selected = known ? [...new Set([...ids].flatMap((id) => { const s = known.get(id); return s === undefined ? [] : [s]; }))].sort((a, b) => b - a)
+        : Array.from({ length: c.segments }, (_, i) => c.segments - i - 1);
+      // Newest first keeps live text acks cheap. Only a COMPLETE scan can prove later receipt targets absent; a known
+      // pending text still re-reads and validates its segment before clearing anything, including after expiry/deletion.
+      for (const s of selected) {
+        const segment = readSegment(store, n, s, c.id);
+        for (const [slot, m] of segment.messages.entries()) {
+          if (!known && isLive(m) && m.sending === true) locations.set(m.id, s);
+          if (!ids.delete(m.id) || !isLive(m) || expired(m, now) || m.sending !== true) continue;
+          const { sending: _sending, ...sent } = m;
+          segment.messages[slot] = sent; marked++;
+          locations.delete(m.id);
+          segments.set(historyRecordId(n, s), segment);
+        }
+        if (!known && s === 0) sendingLocations.chats.set(c.id, locations);
+        if (ids.size === 0) break;
+      }
+    }
+    // Validate every selected segment before writing any, and seal each changed segment only once. No index changes.
+    await writeAll(store, segments, [], null);
+    return marked;
+  }, true);
   /** Tombstones the slots `pick` selects (all reads first), removing each message's postings; resolves to how many. */
   const tombstone = async (store: SearchStore, targets: readonly { n: number; c: Conversation }[], pick: (m: Stored) => boolean, one: boolean, ids: string[] = [],
     beforeWrite?: () => Promise<void>, limit = Number.MAX_SAFE_INTEGER) => {
@@ -356,7 +409,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         : { id: m.quote, messageRef: null, text: '' });
     }
     return Object.freeze({ messageRef: ref, id: m.id, at: m.at, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote,
-      quotable: m.viewOnce !== true && m.system === undefined, preview: m.preview ?? null, reactions: m.reactions ?? null, system: m.system ?? null });
+      quotable: m.viewOnce !== true && m.system === undefined, preview: m.preview ?? null, reactions: m.reactions ?? null, system: m.system ?? null,
+      ...(m.sending === true ? { sending: true as const } : {}) });
   };
 
   return Object.freeze({
@@ -456,7 +510,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
           const s = c.segments - 1, slot = last.messages.length;
           last.messages.push({ id: m.id, at: m.at, outgoing: m.outgoing, text: m.text, expiresAt: m.expiresAt, ...(m.quote ? { quote: m.quote } : {}),
             ...(m.viewOnce === true ? { viewOnce: true as const } : {}), ...(m.preview ? { preview: { url: m.preview.url, title: m.preview.title, description: m.preview.description } } : {}),
-            ...(typeof m.system === 'number' ? { system: m.system } : {}) });
+            ...(typeof m.system === 'number' ? { system: m.system } : {}), ...(m.sending === true ? { sending: true as const } : {}) });
           segments.set(historyRecordId(n, s), last);
           const loc = locator(m.at, n, s, slot);
           for (const token of tokenize(m.text)) change(changes, token).add.push(loc);
@@ -467,6 +521,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       await writeAll(store, segments, reindex(store, changes), manifest);
       return added;
     }),
+    markSent: async (conversationId: string, id: string) => (await markSentBatch([{ conversationId, id }])) > 0,
+    markSentBatch,
     editMessage: (conversationId: string, id: string, text: string, editedAt: number, outgoing: boolean) => serial(async () => {
       if (!ident(conversationId) || !ident(id) || typeof text !== 'string' || text.trim() === '' || text.length > maxTextLength || !time(editedAt)
         || typeof outgoing !== 'boolean') throw new Error('edit refused');
@@ -486,7 +542,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         // MSGR-14.4-DESKTOP: an edit keeps the message's quote reference and view-once mark (key order: quote, viewOnce, editedAt);
         // MSGR-14.16-DESKTOP: it drops a link preview card, whose url belonged to the old text.
         segment.messages[slot] = { id: m.id, at: m.at, outgoing: m.outgoing, text, expiresAt: m.expiresAt, ...(m.quote !== undefined ? { quote: m.quote } : {}),
-          ...(m.viewOnce === true ? { viewOnce: true as const } : {}), editedAt, ...(m.reactions ? { reactions: m.reactions } : {}) };
+          ...(m.viewOnce === true ? { viewOnce: true as const } : {}), editedAt, ...(m.reactions ? { reactions: m.reactions } : {}), ...(m.sending ? { sending: true as const } : {}) };
         // The segment lands before the index: a query re-verifies the slot's text, so a failed index write never surfaces the old text.
         await writeAll(store, new Map([[historyRecordId(n, s), segment]]), reindex(store, changes), null);
         return true;
@@ -503,8 +559,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         if (!isLive(m) || expired(m, ports.now()) || m.system !== undefined) return 'refused' as const;
         const reactions = nextReactions(m.reactions, reactor, emoji ?? '', at);
         if (typeof reactions === 'string') return reactions;
-        const { reactions: _old, ...rest } = m;
-        segment.messages[slot] = { ...rest, reactions };
+        const { reactions: _old, sending, ...rest } = m;
+        segment.messages[slot] = { ...rest, reactions, ...(sending ? { sending: true as const } : {}) };
         await writeAll(store, new Map([[historyRecordId(n, s), segment]]), [], null);
         return 'applied' as const;
       }

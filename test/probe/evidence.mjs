@@ -62,7 +62,7 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-13.6-DESKTOP: the message-request service and boundary main.ts composes at launch, and the requests list script.
   'src/main/chat-requests.ts', 'src/main/chat-requests-boundary.ts', 'src/renderer/requests.js',
   // MSGR-14.1-DESKTOP: the message coordinator, its codec and boundary main.ts composes at launch, and the composer script.
-  'src/main/messages.ts', 'src/main/messages-codec.ts', 'src/main/messages-boundary.ts', 'src/renderer/compose.js',
+  'src/main/messages.ts', 'src/main/messages-api.ts', 'src/main/messages-codec.ts', 'src/main/messages-boundary.ts', 'src/renderer/compose.js',
   // MSGR-14.15-DESKTOP: the message-link policy and the messages.openUrl boundary main.ts composes at launch.
   'src/main/links.ts', 'src/main/links-boundary.ts',
   // MSGR-14.2-DESKTOP: the receipts service main.ts composes at launch (messages.read, the messages.list state).
