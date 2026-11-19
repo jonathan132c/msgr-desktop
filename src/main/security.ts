@@ -259,9 +259,9 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', chatRef: 'string', messageRef: 'string', title: 'string', snippet: 'string',
       timeLabel: 'string' }) as FieldSpec }),
   'messages.open': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string' }) as FieldSpec }),
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string', sequence: 'number' }) as FieldSpec }),
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', outgoing: 'boolean',
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', at: 'number', sequence: 'number', outgoing: 'boolean',
       state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean',
       quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string', sender: 'string', quotable: 'boolean', reactions: 'string', reactable: 'boolean' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
@@ -395,8 +395,8 @@ export interface CapabilityContract {
   'search.result': { request: { index: number }; response: { schemaVersion: number; found: boolean; chatRef: string; messageRef: string; title: string;
     snippet: string; timeLabel: string } };
   'messages.open': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; found: boolean; count: number; focus: number;
-    revision: string } };
-  'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string;
+    revision: string; sequence: number } };
+  'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string; at: number; sequence: number;
     outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string; editable: boolean; edited: boolean;
     quoteState: string; quoteSender: string; quoteText: string; quoteRef: string; sender: string; quotable: boolean; reactions: string; reactable: boolean } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
@@ -536,7 +536,10 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
   try {
     response = await (handler as (request: CapabilityContract[Capability]['request']) => unknown)(verdict.request);
     if (!exactRecord(response, capabilities[verdict.channel].response)
-      || (verdict.channel === 'sync.conversations' && response.schemaVersion !== 1)) throw new Error('capability refused');
+      || (verdict.channel === 'sync.conversations' && response.schemaVersion !== 1)
+      || (verdict.channel === 'messages.list' && (typeof response.at !== 'number' || !Number.isSafeInteger(response.at) || response.at < 0))
+      || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
+        && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
   return response;
 }

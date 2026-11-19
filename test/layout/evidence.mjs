@@ -5,6 +5,7 @@
 // No Electron import here: the gate runs under plain node.
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { toastChecks } from './toasts.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
@@ -52,7 +53,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-15.7-DESKTOP: the Block / Unblock script, its (hidden) details section and its (closed) confirm dialog.
   'src/renderer/block.js',
   // MSGR-16.12-DESKTOP: the Settings list, Appearance / Privacy, Help and About and their theme file (all hidden outside Settings).
-  'src/renderer/settings-nav.js', 'src/renderer/settings-sections.js', 'src/renderer/about.js', 'src/renderer/settings.css']);
+  'src/renderer/settings-nav.js', 'src/renderer/settings-sections.js', 'src/renderer/about.js', 'src/renderer/settings.css',
+  // MSGR-19.3-DESKTOP: the in-app toast script, its theme file and the layout probe's toast measurement.
+  'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs']);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
 
@@ -152,4 +155,5 @@ export const requiredChecks = Object.freeze([
   'anchor: two columns scroll independently: scrolling one leaves the other\'s position and anchor unchanged',
   'anchor: a column handed back keeps its own position and anchor',
   'anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing',
+  ...toastChecks,
 ]);

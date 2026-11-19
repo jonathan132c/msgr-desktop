@@ -217,13 +217,13 @@ test('AC1 drop and paste: a GIF dropped on the conversation and one pasted into 
   } finally { await teardown(a); }
 });
 
-test('the theme: Play / Pause takes the file block\'s button rule (workspace.css, tokens only), and index.html loads gif.js last', async () => {
+test('the theme: Play / Pause takes the file block\'s button rule (workspace.css, tokens only), and index.html loads gif.js after viewer.js', async () => {
   const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const rules = css.match(/^[^\n]*\.msg-gif-play[^\n]*$/gm) ?? [];
   assert.ok(rules.length >= 3, String(rules.length));
   for (const rule of rules) assert.doesNotMatch(rule, /#[0-9a-f]{3,8}\b|rgba?\(|\d+px/i, `no literal color or size: ${rule}`);
-  assert.match(html, /<script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
+  assert.match(html, /<script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><script src="\.\/toasts\.js" defer><\/script><\/head>/);
 });
 
 /** Many real downloaded GIFs, opened by search.js. Hooks install ONLY after download/thumbnail derivation completes. */

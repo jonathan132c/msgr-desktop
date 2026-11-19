@@ -108,7 +108,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-16.12-DESKTOP: Help and About's boundary main.ts composes at launch, the settings scripts and the license-list build step.
   'src/main/about-boundary.ts', 'src/renderer/settings-nav.js', 'src/renderer/settings-sections.js', 'src/renderer/about.js', 'scripts/licenses.mjs',
   // and the installed version's release-notes build step and its input.
-  'scripts/release-notes.mjs', 'release-notes.json']);
+  'scripts/release-notes.mjs', 'release-notes.json',
+  // MSGR-19.3-DESKTOP: the in-app toast script and its theme file.
+  'src/renderer/toasts.js', 'src/renderer/toasts.css']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

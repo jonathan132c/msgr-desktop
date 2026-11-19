@@ -14,6 +14,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
 import { probeAnchors } from './anchor.mjs';
+import { probeToasts } from './toasts.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, railLabels, reportName, reportsDir, shotName, ticket,
   tolerance, widths } from './evidence.mjs';
 
@@ -340,6 +341,7 @@ async function probe(win) {
   await shot(1599);
 
   await probeAnchors({ run, until, resize, click, check, report, widths });
+  await probeToasts({ win, run, until, resize, check, report, reportsDir });
 }
 
 /** MSGR-11.132-DESKTOP: short rows shaped exactly as search.js renders them (messages.list text / caption-less file,

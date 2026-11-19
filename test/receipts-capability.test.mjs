@@ -39,7 +39,7 @@ test('messages.read refuses malformed, foreign, unlisted and request refs whole:
   } finally { await f.cleanup(); }
 });
 
-test('nothing identifying crosses IPC: messages.read answers a done flag only; messages.list rows a state word', async () => {
+test('nothing identifying crosses IPC: messages.read answers a done flag only; messages.list has typed ordering metadata and a state word', async () => {
   const f = await messagesFixture();
   try {
     const a1 = f.device(alice, 1), T = f.h.clock.now - 60_000;
@@ -49,7 +49,16 @@ test('nothing identifying crosses IPC: messages.read answers a done flag only; m
     const answers = [await f.call('messages.read', { chatRef: await f.ref(ALICE) }), ...await f.transcript(ALICE)];
     assert.deepEqual(answers[0], { schemaVersion: 1, done: true });
     assert.deepEqual(answers.slice(1).map((r) => [r.outgoing, r.state]), [[false, ''], [true, 'sent']]);
+    // MSGR-19.3-DESKTOP: only the reviewed numeric `at` field carries the stored timestamp; the message id stays native.
+    // Append positions differ from chronological order because the outgoing message was stored first.
+    assert.deepEqual(answers.slice(1).map((r) => [r.at, r.sequence]), [[T, 2], [f.h.clock.now, 1]]);
     const joined = JSON.stringify([...answers, ...f.responses]);
-    for (const id of [alice, bob, f.h.ctx.aci, 'conv-alice', `${alice}:${T}`, String(T)]) assert.ok(!joined.includes(id), id);
+    for (const id of [alice, bob, f.h.ctx.aci, 'conv-alice', `${alice}:${T}`]) assert.ok(!joined.includes(id), id);
+    for (const answer of [...answers, ...f.responses.map((r) => JSON.parse(r))]) {
+      for (const [field, value] of Object.entries(answer)) {
+        if (field === 'at') assert.ok(Number.isSafeInteger(value) && value >= 0, 'at is numeric ordering metadata');
+        else assert.ok(!JSON.stringify(value).includes(String(T)), `no raw message timestamp in ${field}`);
+      }
+    }
   } finally { await f.cleanup(); }
 });

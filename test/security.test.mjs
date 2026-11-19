@@ -64,7 +64,9 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
       // MSGR-14.8-DESKTOP: the pin script, after it (its menu items follow quote.js's / compose.js's menus).
       ['src="./pins.js" defer', ''],
       // MSGR-14.7-DESKTOP: the Delete for me confirm script, after the pin script, last of the head scripts (it only reacts to the rows search.js renders).
-      ['src="./delete.js" defer', ''], ['src="./diagnostics.js"', ''],
+      ['src="./delete.js" defer', ''],
+      // MSGR-19.3-DESKTOP: the in-app toast script, after delete.js (it presents what search.js reads; no authority beyond messages.send).
+      ['src="./toasts.js" defer', ''], ['src="./diagnostics.js"', ''],
       // MSGR-15.2-DESKTOP: the safety-number script, deferred, so it still runs after every head script (its row listener follows ui.js's).
       ['src="./safety.js" defer', ''],
       // MSGR-14.9-DESKTOP: the timer script, deferred after it (its row listener follows ui.js's).

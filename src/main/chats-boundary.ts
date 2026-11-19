@@ -7,7 +7,8 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  * (empty when the phone has none; the renderer shows "Unknown"), kind, `onTop` (pinned), a time label, the unread count,
  * the mention flag, a one-line draft preview and an opaque `ref`.
  *   - chats.status: linked, how many rows / message requests / picker contacts, and a `revision` that changes whenever
- *     anything a row or the picker shows changes (the renderer refetches rows only then);
+ *     anything a row or the picker shows changes, or a row's latest activity time moves (MSGR-19.3-DESKTOP: the renderer
+ *     refetches rows only then, and its in-app notifications look for new messages only then);
  *   - chats.list {index}: one row (pinned first, then newest) of the latest status snapshot, found: false outside it;
  *   - chats.contact {index}: one New message picker contact of that snapshot as its display name and opaque contact ref
  *     only, found: false outside it;
@@ -54,7 +55,10 @@ export function chatsBoundary(chats: () => Chats, now: () => number): Capability
   const derive = (): Snapshot => {
     const o = chats().overview(), at = now(), rows = o.rows.slice(0, maxListedChats).map((r) => view(r, at)), requests = o.requests;
     const contacts = o.contacts.slice(0, maxPickerContacts);
-    snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts])) };
+    // MSGR-19.3-DESKTOP: each row's latest activity time joins the revision (it is never returned), so a message that leaves
+    // a row looking the same (the same minute, an unread count read back to where it was) still moves it once.
+    const activity = o.rows.slice(0, maxListedChats).map((r) => r.lastActivityAt);
+    snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts, activity])) };
     return snapshot;
   };
   const current = () => snapshot ?? derive();

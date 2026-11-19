@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { layoutDigest, reportName, reportsDir, repoRoot, requiredChecks, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
+import { toastShots } from './layout/toasts.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
 const names = (await readdir(reportsDir).catch(() => [])).filter((name) => name.endsWith('.json')).sort();
@@ -163,6 +164,29 @@ for (const { name, report } of reports) {
     for (const file of report.screenshots) {
       const bytes = await readFile(new URL(file, reportsDir));
       assert.deepEqual([...bytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], file);
+    }
+  });
+  test(`${name}: toasts have measured heights, tokens, keyboard order, motion and theme screenshots`, async () => {
+    const t = report.measurements.toasts;
+    for (const m of [t.dark, t.light]) {
+      assert.equal(m.region.x, 744); assert.equal(m.region.y, 16); assert.equal(m.region.w, 360);
+      assert.equal(m.gap, '10px'); assert.ok(Math.abs(m.second.y - m.card.bottom - 10) < 1);
+      assert.equal(m.radius, '20px'); assert.equal(m.padding, '14px'); assert.equal(m.border, '1px');
+      assert.equal(m.avatar.box.h, 40); assert.equal(m.avatar.radius, '13px');
+      assert.equal(m.title.weight, '600'); assert.equal(m.now.size, '12px'); assert.equal(m.body.size, '14px');
+      assert.equal(m.dismiss.box.h, 32); assert.equal(m.field.box.h, 38); assert.equal(m.send.box.h, 38);
+      assert.equal(m.field.radius, '12px'); assert.equal(m.send.radius, '12px');
+      assert.ok(m.controls.every((c) => c.box.h >= 32 && c.box.w >= 32 && c.name));
+      assert.equal(m.bg, m.surface); assert.equal(m.avatar.bg, m.green); assert.equal(m.avatar.color, m.accent);
+    }
+    assert.deepEqual(t.keyboard.map((k) => k.name), ['Open Mara Okafor', 'Dismiss', 'Reply to Mara Okafor', 'Send']);
+    assert.ok(t.keyboard.every((k) => k.focus && k.outline !== 'none' && parseFloat(k.width) > 0));
+    assert.equal(t.motion.normal.timings[0].duration, 260); assert.equal(t.motion.normal.name, 'toast-in');
+    assert.equal(t.motion.normal.easing, 'cubic-bezier(0.2, 0.9, 0.3, 1.1)');
+    assert.equal(t.motion.reduced.timings.length, 0); assert.equal(t.motion.reduced.name, 'none');
+    assert.deepEqual(report.toastScreenshots, toastShots(report.platform, report.arch));
+    for (const file of report.toastScreenshots) {
+      const bytes = await readFile(new URL(file, reportsDir)); assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
     }
   });
   test(`${name}: the report carries no host-absolute path`, async () => {

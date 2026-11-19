@@ -42,7 +42,7 @@ test('pins.js is the only renderer script that invokes messages.pin / messages.p
   assert.doesNotMatch(source, /console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML|insertAdjacentHTML/);
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   const html = await read('src/renderer/index.html');
-  assert.match(html, /<script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/, 'loaded after reactions.js, followed only by MSGR-14.7-DESKTOP delete.js');
+  assert.match(html, /<script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><script src="\.\/toasts\.js" defer><\/script><\/head>/, 'loaded after reactions.js, followed only by delete.js and MSGR-19.3-DESKTOP toasts.js');
 });
 
 test('the limit is the phone\'s three per chat (msgr-ios docs/linked-account-state.md); the view is newest-pinned first, an equal time ordered by key, only \'1\' values, only this chat\'s live messages', () => {

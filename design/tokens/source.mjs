@@ -11,6 +11,32 @@ const lineOf = (text, needle) => {
   return index + 1;
 };
 
+// Component values sourced from the authored app pane, without executing its prototype controls. Keep the shared
+// canvas palette/radius/spacing names intact: this artboard also uses component dimensions outside those scales.
+export function toastTokens(text) {
+  const entries = [
+    ['inset', '16px', 'position: absolute; top: 16px; right: 16px; width: 360px'],
+    ['width', '360px', 'position: absolute; top: 16px; right: 16px; width: 360px'],
+    ['gap', '10px', 'class="toast-in" role="status"'], ['radius', '20px', 'class="toast-in" role="status"'],
+    ['border', '1px', 'class="toast-in" role="status"'], ['padding', '14px', 'class="toast-in" role="status"'],
+    ['shadow', '0 16px 40px rgba(0,0,0,0.45)', 'class="toast-in" role="status"'],
+    ['avatar-size', '40px', '{{t.initials}}'], ['avatar-radius', '13px', '{{t.initials}}'],
+    ['weight', '600', '{{t.initials}}'], ['body-size', '14px', '{{t.body}}'], ['now-size', '12px', '{{t.name}}</span><span'],
+    ['open-gap', '12px', 'aria-label="Open {{t.name}}"'], ['copy-gap', '2px', '{{t.body}}'],
+    ['line-height', '1.35', '{{t.body}}'], ['dismiss-size', '32px', 'aria-label="Dismiss"'],
+    ['dismiss-inset', '8px', 'aria-label="Dismiss"'], ['dismiss-radius', '10px', 'aria-label="Dismiss"'],
+    ['reply-gap', '8px', 'placeholder="Reply to {{t.first}}"'], ['reply-height', '38px', 'placeholder="Reply to {{t.first}}"'],
+    ['reply-radius', '12px', 'placeholder="Reply to {{t.first}}"'], ['field-padding', '12px', 'placeholder="Reply to {{t.first}}"'],
+    ['duration', '260ms', '.toast-in{animation:toast-in'], ['easing', 'cubic-bezier(.2,.9,.3,1.1)', '.toast-in{animation:toast-in'],
+    ['entry-distance', '24px', '@keyframes toast-in']
+  ];
+  return Object.fromEntries(entries.map(([name, value, needle]) => {
+    const line = lineOf(text, needle);
+    if (!text.split('\n')[line - 1].includes(value)) fail(`toast.${name}: missing authored value ${value}`);
+    return [name, { value, source: { export: 'DesktopInAppNotification', line } }];
+  }));
+}
+
 export function canvasPalette(text) {
   const table = text?.match(/var T = \[([\s\S]*?)\n\];/)?.[1] ?? '';
   const rows = [...table.matchAll(/\['([a-z0-9-]+)', '([^']+)', '(#[A-Fa-f0-9]{6})', '(#[A-Fa-f0-9]{6})'\]/g)];
@@ -50,6 +76,7 @@ export function artifactFromCanvas(exportsText, manifest) {
     size: Object.fromEntries([['control-sm', 36, ['desktop']], ['control', 44, ['desktop', 'touch']], ['control-lg', 48, ['desktop', 'touch']]]
       .map(([name, value, platforms]) => [name, { value, interactive: true, platforms,
         source: { export: 'Desktop', line: lineOf(exportsText.Desktop, `height: ${value}px`) } }])),
+    toast: toastTokens(exportsText.DesktopInAppNotification),
     contrastPairs: canvasPairs(text), prerequisites: [] };
   return parseArtifact(a);
 }
@@ -58,11 +85,12 @@ export function artifactFromCanvas(exportsText, manifest) {
 export function assertReleaseReady(artifact, exportsText) {
   const a = parseArtifact(artifact);
   for (const id of requiredExports) if (!a.exports?.[id] || !exportsText[id]) fail(`missing required export ${id}`);
+  if (!a.exports?.DesktopInAppNotification || !exportsText.DesktopInAppNotification) fail('missing required export DesktopInAppNotification');
   for (const [id, entry] of Object.entries(a.exports)) {
     if (!exportsText[id] || hash(exportsText[id]) !== entry.sha256) fail(`export digest mismatch: ${id}`);
   }
   const expected = artifactFromCanvas(exportsText, a.exports);
-  for (const field of ['color', 'font', 'radius', 'spacing', 'hitTarget', 'size', 'contrastPairs']) {
+  for (const field of ['color', 'font', 'radius', 'spacing', 'hitTarget', 'size', 'toast', 'contrastPairs']) {
     if (JSON.stringify(a[field]) !== JSON.stringify(expected[field])) fail(`${field} differs from canonical canvas data`);
   }
   if (a.prerequisites?.some((p) => p.status === 'missing')) fail('missing design prerequisites');

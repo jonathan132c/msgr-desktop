@@ -121,6 +121,7 @@ export function checkProvenance(artifact, exportsText) {
   }
   for (const [name, font] of Object.entries(artifact.font ?? {})) cites(`font.${name}`, font.family, font.source);
   for (const [name, size] of Object.entries(artifact.size ?? {})) cites(`size.${name}`, `${size.value}px`, size.source);
+  for (const [name, token] of Object.entries(artifact.toast ?? {})) cites(`toast.${name}`, token.value, token.source);
   return failures;
 }
 
@@ -145,6 +146,7 @@ export function renderCss(artifact, mode = 'dark') {
   (artifact.radius?.scale ?? []).forEach((v, i) => lines.push(`  --radius-${i + 1}: ${v}px;`));
   (artifact.spacing?.scale ?? []).forEach((v, i) => lines.push(`  --space-${i + 1}: ${v}px;`));
   for (const [name, size] of Object.entries(artifact.size ?? {})) lines.push(`  --size-${name}: ${size.value}px;`);
+  for (const [name, token] of Object.entries(artifact.toast ?? {})) lines.push(`  --toast-${name}: ${token.value};`);
   lines.push(`  --hit-target-desktop: ${artifact.hitTarget.desktop}px;`, `  --hit-target-touch: ${artifact.hitTarget.touch}px;`, '}');
   return lines.join('\n') + '\n';
 }

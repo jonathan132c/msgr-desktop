@@ -59,7 +59,9 @@
     const time = d.kind === 'noteToSelf' && r.onTop === true ? 'Pinned' : (typeof r.timeLabel === 'string' ? r.timeLabel : '');
     p.avatar.className = d.tint ? `avatar tint-${d.tint}` : 'avatar'; write(p.avatar, d.initials);
     write(p.name, title); write(p.time, time);
-    write(p.preview, draft !== '' ? `Draft: ${draft}` : '');
+    // MSGR-19.3-DESKTOP: what search.js's arrival scan compares per row (it reads only rows whose activity moved).
+    d.draft = draft; d.unread = String(unread); d.activity = `${time} ${unread} ${r.mentioned === true}`;
+    write(p.preview, draft !== '' ? `Draft: ${draft}` : (d.preview || ''));
     p.mention.hidden = r.mentioned !== true;
     p.badge.hidden = unread === 0; write(p.badge, unread === 0 ? '' : String(unread));
     p.row.setAttribute('aria-label', [title, time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', '));
@@ -76,7 +78,7 @@
   };
   const showRequests = (n) => { requests.hidden = n === 0; write(requests, n === 0 ? '' : `${n} message ${n === 1 ? 'request' : 'requests'}`); };
 
-  let linked = false, revision = null, picked = null;
+  let linked = false, revision = null, picked = null, snapshots = 0, asks = 0, polls = Promise.resolve();
   /** Indices 0..n-1 of `channel`, requested together (the main process serves them from one snapshot). */
   const batch = (channel, n) => Promise.all(Array.from({ length: n }, (_, index) => bridge.invoke(channel, { index }).catch(() => null)));
   const fetchRows = async (n) => {
@@ -84,18 +86,29 @@
     // A failed or vanished row keeps the previous list; the next revision rebuilds it.
     return list.every((r) => r && r.found === true && typeof r.ref === 'string' && r.ref !== '') ? list : null;
   };
-  const refresh = async () => {
+  // MSGR-19.3-DESKTOP: polls run one at a time, each numbered when it is asked for (rows data-asked, synchronously), so
+  // search.js can tell a snapshot asked before a focus change from one asked after it.
+  const refresh = () => { const asked = ++asks; rows.dataset.asked = String(asked); polls = polls.then(() => poll(asked), () => poll(asked)); return polls; };
+  const poll = async (asked) => {
     const s = await bridge.invoke('chats.status', {}).catch(() => null);
+    let applied = false, changed = false;
     // A failed poll is not an unlink: the linked state, New message and an open picker stay as they were.
     if (s !== null) linked = s.linked === true;
     compose.disabled = !linked;
     if (!linked) close(false, true);
     if (s !== null && s.revision !== revision) {
       const list = linked ? await fetchRows(count(s.rows, 500)) : [];
-      if (list !== null) { place(list); showRequests(linked ? count(s.requests, 100000) : 0); revision = s.revision; }
+      if (list !== null) { place(list); showRequests(linked ? count(s.requests, 100000) : 0); revision = s.revision; applied = true; changed = true; }
     }
     rows.dataset.state = s === null ? 'unavailable' : linked ? 'linked' : 'unlinked';
+    // Only a successfully applied snapshot can drive arrival detection. A failed list must be retried, not consumed.
+    if (s !== null && (applied || s.revision === revision)) {
+      rows.dataset.snapshot = String(++snapshots);
+      rows.dispatchEvent(new CustomEvent('msgr:chats', { detail: { linked, changed, asked } }));
+    }
   };
+  // search.js asks for a snapshot at once when focus or visibility changes (the arrival catch-up reads it).
+  rows.addEventListener('msgr:chats-refresh', () => { void refresh(); });
   // The main process does not push: one timer at a time, re-armed after each answer.
   let timer = null;
   const schedule = () => {

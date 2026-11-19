@@ -43,6 +43,21 @@ test('AC1: semver, three sourced font families and exact source-derived radii an
 test('AC1: the canonical source table and its actual theme CSS must agree', () => {
   assert.throws(() => canvasPalette(exportsText.DesignSystem.replace('--bg:#0F1315;', '--bg:#000000;')), /table and CSS disagree/);
 });
+test('MSGR-19.3: toast dimensions/motion cite the verbatim board export; altered values, missing provenance and drift fail', () => {
+  const e = manifest.DesktopInAppNotification;
+  assert.equal(createHash('sha256').update(exportsText.DesktopInAppNotification).digest('hex'), e.sha256);
+  assert.equal(e.url, 'https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU');
+  assert.match(e.method, /verbatim authored board export/);
+  for (const [name, value] of Object.entries({ width: '360px', inset: '16px', gap: '10px', radius: '20px', padding: '14px',
+    'avatar-size': '40px', 'avatar-radius': '13px', 'dismiss-size': '32px', 'reply-height': '38px', 'reply-radius': '12px', duration: '260ms' })) {
+    assert.equal(artifact.toast[name].value, value);
+  }
+  assert.throws(() => assertReleaseReady(mutate((a) => { a.toast.width.value = '361px'; }), exportsText), /toast differs/);
+  assert.throws(() => assertReleaseReady(mutate((a) => { delete a.toast.duration.source; }), exportsText), /toast differs/);
+  assert.throws(() => assertReleaseReady(mutate((a) => { delete a.exports.DesktopInAppNotification; }), exportsText), /missing required export/);
+  const noSource = mutate((a) => { delete a.toast.shadow.source; });
+  assert.ok(checkProvenance(noSource, exportsText).some((s) => s.includes('toast.shadow: no source')));
+});
 
 for (const id of requiredExports) {
   test(`AC2: ${id} authored export exists with source URL, page and verified digest`, () => {

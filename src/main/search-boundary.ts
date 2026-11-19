@@ -49,13 +49,17 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     the derive's revision (search.ts), so the row repaints in place. MSGR-14.9-DESKTOP: a timer-change system row is `kind`
  *     system, its text the sentence disappearing.ts systemRowText() gives ("Disappearing messages set to 1 hour"), incoming,
  *     never quotable, editable or reactable.
+ *     MSGR-19.3-DESKTOP: `at` is the stored message timestamp, independent of edits, receipts and expiry. It orders incoming
+ *     notifications across chats (including pinned rows). `sequence` is the immutable per-chat append position; it keeps
+ *     older window backfill behind the arrival baseline even when sender timestamps arrive out of order or are equal.
+ *     messages.open also returns the whole chat's sequence frontier, including history outside the 200-row window.
  * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
  */
 export const maxSnippet = 120;
 type ResultView = CapabilityContract['search.result']['response'];
 type MessageView = CapabilityContract['messages.list']['response'];
 const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
-const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', outgoing: false, state: '',
+const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', at: 0, sequence: 0, outgoing: false, state: '',
   kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false, reactions: '', reactable: false });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
@@ -105,7 +109,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       transcript = [];
       const row = chats().rows().find((r) => r.ref === chatRef), listed = row !== undefined, reactable = row?.kind === 'direct' || row?.kind === 'noteToSelf';
       const t = listed ? search().transcript(chatRef, messageRef === '' ? null : messageRef) : null;
-      if (!t) return { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '' };
+      if (!t) return { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '', sequence: 0 };
       // MSGR-14.10-DESKTOP: an attachment state change (downloaded, failed, retried) of a message in THIS window moves the
       // revision too; another chat's attachment activity does not, so an unchanged chat still fetches no rows.
       const r = receipts(), files = attachments(), at = now(), refs = t.messages.map((m) => m.messageRef);
@@ -136,9 +140,9 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
         const stateOf = new Map(own.map((m, i) => [m.messageRef, states[i] ?? 'sent']));
         built = { key, rows: Object.freeze(t.messages.map((m, i): MessageView => {
           // MSGR-14.9-DESKTOP: a timer-change system row: kind `system`, its sentence as the text, nothing to quote, edit or react to.
-          if (typeof m.system === 'number') return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: systemRowText(m.system), timeLabel: timeLabel(m.at, at), kind: 'system' });
+          if (typeof m.system === 'number') return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: systemRowText(m.system), timeLabel: timeLabel(m.at, at), at: m.at, sequence: m.sequence, kind: 'system' });
           const file = files?.row(m.messageRef) ?? null, receiptState = stateOf.get(m.messageRef) ?? 'sent';
-          return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
+          return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), at: m.at, sequence: m.sequence, outgoing: m.outgoing,
             state: m.outgoing ? (m.sending === true && receiptState === 'sent' ? 'sending' : receiptState) : '',
             kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
             editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
@@ -146,7 +150,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
         })) };
       }
       transcript = built.rows;
-      return { schemaVersion: 1, found: true, count: transcript.length, focus: t.focus, revision };
+      return { schemaVersion: 1, found: true, count: transcript.length, focus: t.focus, revision, sequence: t.sequence };
     },
     'messages.list': ({ index }: { index: number }) => (inRange(index, maxTranscript) ? transcript[index] : undefined) ?? missingMessage,
   });
