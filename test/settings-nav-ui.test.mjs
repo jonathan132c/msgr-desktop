@@ -119,7 +119,8 @@ test('MSGR-16.12 AC1: settings.css really hides the list and the sections ([hidd
   for (const sel of ['.settings-nav[hidden]', '.settings-section[hidden]']) {
     assert.ok(rules.some((r) => r.sels.includes(sel) && display(r.body) === 'none'), `${sel} { display: none }`);
   }
-  for (const value of ['--settings-nav-width: 260px', '--settings-title-size: 28px', '--settings-item-height: 48px', '--settings-heading-size: 26px', '--settings-card-radius: 18px']) {
+  // MSGR-16.5-DESKTOP: type sizes are rem at the reference value under the 16 px default (28 px = 1.75rem, 26 px = 1.625rem), so they scale with the OS text size.
+  for (const value of ['--settings-nav-width: 260px', '--settings-title-size: 1.75rem', '--settings-item-height: 48px', '--settings-heading-size: 1.625rem', '--settings-card-radius: 18px']) {
     assert.match(css, new RegExp(value.replace(/[-]/g, '\\-')), `DesktopSettings.dc.html reference value ${value}`);
   }
   const html = await read('src/renderer/index.html');
@@ -211,7 +212,9 @@ test('MSGR-16.12 AC1: Appearance is the design\'s Match system / Light / Dark ra
   assert.equal(ui.root.getAttribute('data-theme'), null, 'a script-made click chooses nothing'); assert.deepEqual(checked(), ['true', 'false', 'false']);
   ui.click(light);
   assert.equal(ui.root.getAttribute('data-theme'), 'light'); assert.deepEqual(checked(), ['false', 'true', 'false']);
-  assert.equal(ui.rail.getAttribute('aria-label'), 'Switch to dark mode', 'the rail toggle relabelled as ui.js would');
+  // MSGR-16.5-DESKTOP: the rail toggle's label has ONE owner, ui.js (not loaded here), which relabels on any html[data-theme]
+  // change (test/appearance-ui.test.mjs measures it); settings-sections.js keeps no copy of that rule.
+  assert.equal(ui.rail.getAttribute('aria-label'), 'Switch to light mode', 'settings-sections.js leaves the rail label to ui.js');
   assert.deepEqual(group.children.map((c) => c.getAttribute('tabindex')), ['-1', '0', '-1'], 'one tab stop: the checked card');
   light.focus(); ui.key(light, 'ArrowRight');
   assert.equal(ui.root.getAttribute('data-theme'), 'dark'); assert.equal(ui.document.activeElement, dark);
@@ -220,6 +223,11 @@ test('MSGR-16.12 AC1: Appearance is the design\'s Match system / Light / Dark ra
   ui.root.setAttribute('data-theme', 'dark'); // the rail toggle writes it
   await ui.idle('rail toggle observed');
   assert.deepEqual(checked(), ['false', 'false', 'true'], 'the group follows the rail toggle');
-  assert.equal(ui.calls.length, sent, 'Appearance sends nothing');
-  assert.match(ui.by('appearance').textContent, /Not saved yet/, 'the unsaved choice is stated');
+  // settings-sections.js itself stays authority-free: with appearance.js absent nothing is sent. MSGR-16.5-DESKTOP deliberately
+  // revised MSGR-16.12's named gap ("Not saved yet"): appearance.js now saves the choice per computer through appearance.set
+  // only (test/appearance-ui.test.mjs). The initial hint is neutral; only an acknowledged save may claim success.
+  assert.equal(ui.calls.length, sent, 'settings-sections.js sends nothing itself');
+  assert.match(ui.by('appearance').textContent, /Your theme choice applies to this computer only/, 'the initial copy states the per-computer scope');
+  assert.doesNotMatch(ui.by('appearance').textContent, /Saved on this computer|app opens with your choice after a restart/, 'no success claim without the persistence script');
+  assert.doesNotMatch(ui.by('appearance').textContent, /Not saved yet/);
 });

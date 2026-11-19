@@ -35,13 +35,13 @@ main.link-page { max-width: var(--link-layout-max); width: 100%; box-sizing: bor
   background: var(--color-accent-soft); color: var(--color-accent); font-family: var(--font-mono);
   display: flex; align-items: center; justify-content: center; }
 .link-note { display: flex; gap: var(--space-3); padding: var(--link-step-gap) var(--space-4); border-radius: var(--radius-3);
-  border: 1px solid var(--color-line); font-size: 14px; color: var(--color-muted); line-height: 1.45; max-width: var(--link-copy-max); }
+  border: 1px solid var(--color-line); font-size: 0.875rem; color: var(--color-muted); line-height: 1.45; max-width: var(--link-copy-max); }
 .link-note-icon { flex-shrink: 0; fill: none; stroke: var(--color-accent); stroke-width: 1.8; stroke-linejoin: round; }
 .link-panel { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-4);
   padding: var(--link-panel-padding); border-radius: var(--link-panel-radius); background: var(--color-accent); color: var(--color-on-accent); }
 .link-qr { position: relative; width: 100%; max-width: var(--link-qr-max); aspect-ratio: 1; border-radius: var(--link-qr-radius);
   background: var(--link-qr-light); display: flex; align-items: center; justify-content: center; overflow: hidden;
-  font-size: 14px; color: var(--link-qr-placeholder); }
+  font-size: 0.875rem; color: var(--link-qr-placeholder); }
 .link-qr-code { width: 100%; height: 100%; image-rendering: pixelated; }
 .link-status { margin: 0; font-weight: 600; color: inherit; text-align: center; }
 .link-new-code { min-height: var(--size-control); padding: 0 18px; border: 1px solid currentColor; border-radius: var(--radius-2);
@@ -74,7 +74,7 @@ main.link-page #update { margin-top: var(--link-layout-gap); }
    warn tokens (--color-warn-soft field, --color-warn icon), and the launch banner reuses that warning card. */
 :root {
   --idle-gap: 10px;                      /* reference footer gap */
-  --idle-text-size: 13px;                /* reference footer type size */
+  --idle-text-size: 0.8125rem;                /* reference footer type size */
   --idle-line: 1.35;                     /* reference footer line height */
 }
 .idle-footer, .idle-banner { display: flex; align-items: center; gap: var(--idle-gap); padding: var(--space-3); border-radius: var(--radius-3);

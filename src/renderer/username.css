@@ -7,13 +7,13 @@
   /* Reference values the tokens lack (Username.dc.html). */
   --username-column: 390px;
   --username-field-height: 56px;
-  --username-field-font: 18px;
-  --username-label-font: 13px;
+  --username-field-font: 1.125rem;
+  --username-label-font: 0.8125rem;
   --username-label-tracking: 0.6px;
   --username-lede-leading: 1.45;
   --username-card-radius: 24px;
   --username-qr-box: 168px;
-  --username-link-font: 14px;
+  --username-link-font: 0.875rem;
   max-width: var(--username-column);
   display: flex; flex-direction: column; gap: var(--space-4);
 }

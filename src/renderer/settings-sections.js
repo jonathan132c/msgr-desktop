@@ -2,9 +2,9 @@
 // Settings > Appearance and Privacy (MSGR-16.12-DESKTOP) and Secure backups (MSGR-16.9-DESKTOP). A classic deferred script wrapped so it adds no global; text is written
 // with textContent only and every action fires only on a trusted event (event.isTrusted).
 //   - #appearance: Match system / Light / Dark (DesktopSettings.dc.html's radiogroup). The choice is the SAME renderer-local
-//     html[data-theme] override the rail's theme toggle (ui.js) writes: no capability, nothing stored, nothing sent; Match system
-//     removes the override. A rail toggle moves the checked card too (an observer on html[data-theme]); a choice here relabels the
-//     rail toggle as ui.js would. Arrow keys move and choose within the group (one tab stop, roving tabindex).
+//     html[data-theme] override the rail's theme toggle (ui.js) writes; this script holds no capability and stores nothing
+//     (MSGR-16.5-DESKTOP: appearance.js saves a trusted choice on this computer and restores it); Match system removes the override. A rail toggle moves the checked card too (an observer on html[data-theme]); ui.js relabels the rail
+//     toggle on the change (the label's one owner). Arrow keys move and choose within the group (one tab stop, roving tabindex).
 //   - #privacy: READ-ONLY. The phone's synced Read receipts / link previews switches from the existing sync.status, shown once
 //     the initial state applied (data-state="ready"); without the bridge, a refused call or before the state applied it says
 //     unavailable (data-state="unavailable"). No capability changes a privacy setting from this computer, so there is no switch.
@@ -43,8 +43,6 @@
   const options = by('appearance-options');
   if (options) {
     const choices = Array.from(options.children).filter((node) => node.dataset && node.dataset.themeChoice);
-    const rail = by('rail-theme');
-    const light = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: light)') : null;
     const current = () => root.dataset.theme === 'light' || root.dataset.theme === 'dark' ? root.dataset.theme : 'system';
     const paint = () => {
       for (const choice of choices) {
@@ -55,8 +53,6 @@
     const pick = (choice) => {
       const mode = choice.dataset.themeChoice;
       if (mode === 'system') delete root.dataset.theme; else root.dataset.theme = mode;
-      const effective = root.dataset.theme || (light && light.matches ? 'light' : 'dark');
-      if (rail) rail.setAttribute('aria-label', effective === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
       paint();
     };
     choices.forEach((choice, index) => {

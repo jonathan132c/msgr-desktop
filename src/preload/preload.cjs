@@ -43,6 +43,8 @@
 // row ref after the renderer's own confirm (MSGR-15.7-DESKTOP); about.status and about.openLink are Settings > Help and About:
 // this app's version and a fixed, named link (never a URL from here) opened in the OS default browser (MSGR-16.12-DESKTOP);
 // backups.status is Settings > Secure backups: the phone-synced backup status, read-only (MSGR-16.9-DESKTOP).
+// appearance.status and appearance.set read and persist this computer's System / Light / Dark choice, a mode word only,
+// never synced (MSGR-16.5-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -58,6 +60,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'preview.generate', 'preview.cancel', 'preview.card',
   'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete',
   'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',
-  'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status']);
+  'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status',
+  'appearance.status', 'appearance.set']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

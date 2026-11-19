@@ -1,0 +1,23 @@
+# Blackboard contract record for MSGR-16.5-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/appearance-capability.test.mjs pins the schemas and the refusals.
+# No wire kind, field or server route is added or consumed: appearance is per device and never syncs (the published
+# msgr-linked-account-state-v1 inventory keeps no appearance kind; test/account-sync-exclusions.test.mjs pins both directions).
+key: MSGR-16.5-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   appearance.status {} -> {schemaVersion, mode}: this computer's stored mode, system | light | dark (system when none is stored,
+#   the store is closed or the record is off-schema).
+#   appearance.set {mode} -> {schemaVersion, saved}: persists it; a mode outside the closed set refuses the whole call; saved is
+#   false when the store is closed or the stored record is off-schema (never overwritten).
+# No aci, id, account or key material crosses either way.
+exposedSurface:
+  capabilities:
+    - appearance.status
+    - appearance.set
+  registrationApi: false
+  recoveryKeyApi: false
+
+storage:
+  record: 'inbox/appearance in the encrypted device store, exactly {format: msgr-appearance/1, mode}; goes with the store on unlink or idle expiry'
+  sync: 'none: never sent to the phone or another computer, never in renderer storage'

@@ -77,7 +77,9 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
       // About (licenses.js and the build-generated release-notes.js before about.js, which reports a list that did not render
       // and withdraws notes for another version).
       ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
-      ['src="./about.js" defer', '']]);
+      ['src="./about.js" defer', ''],
+      // MSGR-16.5-DESKTOP: the per-device appearance (the one appearance bridge holder), deferred last (it only listens on <html>).
+      ['src="./appearance.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');

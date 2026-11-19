@@ -208,6 +208,8 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * backups.status (MSGR-16.9-DESKTOP, backups-boundary.ts): Settings > Secure backups, READ-ONLY. The phone-synced backup status,
  * plan and last-success time as words (ready / stale / unavailable, never a guessed success). It is the ONLY backup channel:
  * nothing creates, uploads, restores or schedules a backup or touches a recovery key. Strings only; no id, key or epoch crosses.
+ * appearance.status and appearance.set (MSGR-16.5-DESKTOP, appearance-boundary.ts, newest last): this computer's System /
+ * Light / Dark choice as ONE sealed device-store record; the mode word re-derived against the closed set. Never synced.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -359,6 +361,8 @@ export const capabilities = Object.freeze({
   'about.openLink': Object.freeze({ request: Object.freeze({ link: 'string' }) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
   'backups.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string', backup: 'string',
     status: 'string', plan: 'string', lastBackup: 'string', note: 'string' }) as FieldSpec }),
+  'appearance.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', mode: 'string' }) as FieldSpec }),
+  'appearance.set': Object.freeze({ request: Object.freeze({ mode: 'string' }) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -467,6 +471,8 @@ export interface CapabilityContract {
   'about.openLink': { request: { link: string }; response: { schemaVersion: number; opened: boolean } };
   'backups.status': { request: Record<string, never>; response: { schemaVersion: number; state: string; backup: string; status: string; plan: string; lastBackup: string;
     note: string } };
+  'appearance.status': { request: Record<string, never>; response: { schemaVersion: number; mode: string } };
+  'appearance.set': { request: { mode: string }; response: { schemaVersion: number; saved: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

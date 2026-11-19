@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "3437f4eb26924f138133e8d0b9a673d5e1b380fb6d14d54fe5bc9f09a57a1753",
-  "startedAt": "2026-11-17T21:03:35.424Z",
+  "sourceDigest": "bbad467823a53e6d935a7eecc308a2ced64a0b9073ae120b21b83d17641b85f9",
+  "startedAt": "2026-11-19T19:55:51.460Z",
   "result": "pass",
   "checks": [
     {
@@ -3372,6 +3372,252 @@
         },
         "offset": -73.5
       }
+    },
+    {
+      "name": "MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element's type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion",
+      "pass": true,
+      "observed": {
+        "defaultFontSizes": [
+          16,
+          24
+        ],
+        "ratio": 1.5,
+        "root": [
+          16,
+          24
+        ],
+        "elements": 609,
+        "textElements": 206,
+        "unscaled": [],
+        "unscaledCount": 0,
+        "fixed": [],
+        "textlessControlFont": {
+          "count": 79,
+          "elements": [
+            "button#rail-chats.rail-item: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#rail-calls.rail-item: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#rail-stories.rail-item.rail-stories: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "button#rail-theme.rail-item.rail-theme: 13.3333 -> 21.3333",
+            "svg.icon.theme-moon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "svg.icon.theme-sun: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#rail-settings.rail-item: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "button#picker-close.button-icon.picker-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#requests-close.button-icon.picker-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#conversation-back.button-icon.conversation-back: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#conversation-timer-button.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#conversation-search.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#details-toggle.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "rect: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#column-close.column-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#chat-search-prev.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#chat-search-next.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#chat-search-close.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#composer-quote-cancel.button-icon.composer-quote-cancel: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#composer-preview-remove.button-icon.composer-preview-remove: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#reaction-picker-close.button-icon.picker-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#composer-attach.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#viewer-prev.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#viewer-next.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#viewer-close.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#details-close.button-icon.details-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "input#diagnostics-opt-in: 13.3333 -> 21.3333"
+          ]
+        },
+        "headings": [
+          {
+            "id": "h1#settings-title.settings-title",
+            "base": {
+              "h": 33,
+              "px": 28
+            },
+            "large": {
+              "h": 49.5,
+              "px": 42
+            }
+          },
+          {
+            "id": "h2#appearance-title",
+            "base": {
+              "h": 30.5,
+              "px": 26
+            },
+            "large": {
+              "h": 45.5,
+              "px": 39
+            }
+          },
+          {
+            "id": "span.settings-choice-label",
+            "base": {
+              "h": 17.5,
+              "px": 15
+            },
+            "large": {
+              "h": 26.5,
+              "px": 22.5
+            }
+          },
+          {
+            "id": "span.settings-choice-label",
+            "base": {
+              "h": 17.5,
+              "px": 15
+            },
+            "large": {
+              "h": 26.5,
+              "px": 22.5
+            }
+          },
+          {
+            "id": "span.settings-choice-label",
+            "base": {
+              "h": 17.5,
+              "px": 15
+            },
+            "large": {
+              "h": 26.5,
+              "px": 22.5
+            }
+          },
+          {
+            "id": "h2#privacy-title",
+            "base": {
+              "h": 30.5,
+              "px": 26
+            },
+            "large": {
+              "h": 45.5,
+              "px": 39
+            }
+          },
+          {
+            "id": "h2#notifications-title",
+            "base": {
+              "h": 30.5,
+              "px": 26
+            },
+            "large": {
+              "h": 45.5,
+              "px": 39
+            }
+          },
+          {
+            "id": "h2#calls-title",
+            "base": {
+              "h": 30.5,
+              "px": 26
+            },
+            "large": {
+              "h": 45.5,
+              "px": 39
+            }
+          },
+          {
+            "id": "h2#backups-title",
+            "base": {
+              "h": 30.5,
+              "px": 26
+            },
+            "large": {
+              "h": 45.5,
+              "px": 39
+            }
+          },
+          {
+            "id": "h2#about-title",
+            "base": {
+              "h": 30.5,
+              "px": 26
+            },
+            "large": {
+              "h": 45.5,
+              "px": 39
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "MSGR-16.5 AC2: the Appearance previews paint the shared tokens' light and dark bg / accent in either active theme",
+      "pass": true,
+      "observed": [
+        {
+          "theme": "light",
+          "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
+          "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
+          "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+          "tokens": {
+            "light-color-bg": "rgb(247, 248, 244)",
+            "light-color-accent": "rgb(74, 106, 0)",
+            "dark-color-bg": "rgb(15, 19, 21)",
+            "dark-color-accent": "rgb(200, 241, 105)"
+          }
+        },
+        {
+          "theme": "dark",
+          "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
+          "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
+          "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+          "tokens": {
+            "light-color-bg": "rgb(247, 248, 244)",
+            "light-color-accent": "rgb(74, 106, 0)",
+            "dark-color-bg": "rgb(15, 19, 21)",
+            "dark-color-accent": "rgb(200, 241, 105)"
+          }
+        }
+      ]
     }
   ],
   "measurements": {
@@ -6277,6 +6523,244 @@
         },
         "offset": -73.5
       }
+    },
+    "appearancePreviews": [
+      {
+        "theme": "light",
+        "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
+        "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
+        "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+        "tokens": {
+          "light-color-bg": "rgb(247, 248, 244)",
+          "light-color-accent": "rgb(74, 106, 0)",
+          "dark-color-bg": "rgb(15, 19, 21)",
+          "dark-color-accent": "rgb(200, 241, 105)"
+        }
+      },
+      {
+        "theme": "dark",
+        "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
+        "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
+        "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+        "tokens": {
+          "light-color-bg": "rgb(247, 248, 244)",
+          "light-color-accent": "rgb(74, 106, 0)",
+          "dark-color-bg": "rgb(15, 19, 21)",
+          "dark-color-accent": "rgb(200, 241, 105)"
+        }
+      }
+    ],
+    "textSize": {
+      "defaultFontSizes": [
+        16,
+        24
+      ],
+      "ratio": 1.5,
+      "root": [
+        16,
+        24
+      ],
+      "elements": 609,
+      "textElements": 206,
+      "unscaled": [],
+      "unscaledCount": 0,
+      "fixed": [],
+      "textlessControlFont": {
+        "count": 79,
+        "elements": [
+          "button#rail-chats.rail-item: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#rail-calls.rail-item: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#rail-stories.rail-item.rail-stories: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "button#rail-theme.rail-item.rail-theme: 13.3333 -> 21.3333",
+          "svg.icon.theme-moon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "svg.icon.theme-sun: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#rail-settings.rail-item: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "button#picker-close.button-icon.picker-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#requests-close.button-icon.picker-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#conversation-back.button-icon.conversation-back: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#conversation-timer-button.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#conversation-search.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#details-toggle.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "rect: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#column-close.column-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#chat-search-prev.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#chat-search-next.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#chat-search-close.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#composer-quote-cancel.button-icon.composer-quote-cancel: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#composer-preview-remove.button-icon.composer-preview-remove: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#reaction-picker-close.button-icon.picker-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#composer-attach.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#viewer-prev.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#viewer-next.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#viewer-close.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#details-close.button-icon.details-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "input#diagnostics-opt-in: 13.3333 -> 21.3333"
+        ]
+      },
+      "headings": [
+        {
+          "id": "h1#settings-title.settings-title",
+          "base": {
+            "h": 33,
+            "px": 28
+          },
+          "large": {
+            "h": 49.5,
+            "px": 42
+          }
+        },
+        {
+          "id": "h2#appearance-title",
+          "base": {
+            "h": 30.5,
+            "px": 26
+          },
+          "large": {
+            "h": 45.5,
+            "px": 39
+          }
+        },
+        {
+          "id": "span.settings-choice-label",
+          "base": {
+            "h": 17.5,
+            "px": 15
+          },
+          "large": {
+            "h": 26.5,
+            "px": 22.5
+          }
+        },
+        {
+          "id": "span.settings-choice-label",
+          "base": {
+            "h": 17.5,
+            "px": 15
+          },
+          "large": {
+            "h": 26.5,
+            "px": 22.5
+          }
+        },
+        {
+          "id": "span.settings-choice-label",
+          "base": {
+            "h": 17.5,
+            "px": 15
+          },
+          "large": {
+            "h": 26.5,
+            "px": 22.5
+          }
+        },
+        {
+          "id": "h2#privacy-title",
+          "base": {
+            "h": 30.5,
+            "px": 26
+          },
+          "large": {
+            "h": 45.5,
+            "px": 39
+          }
+        },
+        {
+          "id": "h2#notifications-title",
+          "base": {
+            "h": 30.5,
+            "px": 26
+          },
+          "large": {
+            "h": 45.5,
+            "px": 39
+          }
+        },
+        {
+          "id": "h2#calls-title",
+          "base": {
+            "h": 30.5,
+            "px": 26
+          },
+          "large": {
+            "h": 45.5,
+            "px": 39
+          }
+        },
+        {
+          "id": "h2#backups-title",
+          "base": {
+            "h": 30.5,
+            "px": 26
+          },
+          "large": {
+            "h": 45.5,
+            "px": 39
+          }
+        },
+        {
+          "id": "h2#about-title",
+          "base": {
+            "h": 30.5,
+            "px": 26
+          },
+          "large": {
+            "h": 45.5,
+            "px": 39
+          }
+        }
+      ]
     }
   },
   "screenshots": [

@@ -153,6 +153,20 @@ test('AC3: production CSS consumes both modes, links before shell.css and keeps 
   assert.doesNotMatch(shell, /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(|font-family:(?!\s*var\()/);
   for (const [, name] of shell.matchAll(/var\((--[a-z0-9-]+)\)/g)) assert.ok(css.includes(`${name}: `), name);
 });
+// MSGR-16.5-DESKTOP AC2: the mode-fixed names (--<mode>-color-<name>) the Appearance previews read are the SAME values the
+// mode's own rendering gives --color-<name>, for every colour, so a preview can never drift from the shared tokens.
+test('MSGR-16.5 AC2: tokens.css carries every colour of both modes under a mode-fixed name, equal to that mode\'s rendering', async () => {
+  const css = await read('src/renderer/tokens.css');
+  const decls = (text) => Object.fromEntries([...text.matchAll(/^\s+--([a-z0-9-]+): ([^;]+);/gm)].map((m) => [m[1], m[2]]));
+  const fixed = decls(css.slice(css.lastIndexOf('/* Generated')));
+  for (const mode of ['dark', 'light']) {
+    const own = decls(renderCss(artifact, mode));
+    for (const name of Object.keys(artifact.color)) {
+      assert.equal(fixed[`${mode}-color-${name}`], own[`color-${name}`].replace(/var\(--color-/, `var(--${mode}-color-`), `${mode} ${name}`);
+    }
+  }
+  assert.equal(fixed['light-color-bg'], '#F7F8F4'); assert.equal(fixed['dark-color-accent'], '#C8F169');
+});
 // MSGR-11.55-DESKTOP: #update-install's author background/color override the UA button:disabled colours, so the
 // disabled (update.js sets it while update.install runs) and hover states are styled explicitly, from shared tokens only.
 test('the update Install button styles its hover and disabled states with shared tokens only', async () => {

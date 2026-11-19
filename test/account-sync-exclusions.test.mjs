@@ -1,11 +1,14 @@
 // MSGR-12.11-DESKTOP AC2: what account sync must NEVER carry, through the same production path as test/account-sync.test.mjs
 // (fixtures/account-sync/harness.mjs): per-device appearance has no kind (refused whole, counted, nothing stored), a local-only
 // conversation deletion has no way to become an account-wide delete, and no plaintext reaches the relay, the disk or a log.
+// MSGR-16.5-DESKTOP: this computer's own appearance record (appearance.ts) is saved with nothing reaching the network edge.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accountStateRecordId } from '../dist/main/account-sync-reducers.js';
+import { appearanceNamespace, appearanceRecordId, createAppearance } from '../dist/main/appearance.js';
 import { decodeAccountDocument, encodeAccountDocument } from '../dist/main/account-sync-codec.js';
 import { linkedStateRecordId } from '../dist/main/sync.js';
+import { namespaces } from '../dist/main/device-store.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { pairedHarness } from './fixtures/account-sync/harness.mjs';
 import { alice, aliceConversation, canonical, events, folder, markers } from './fixtures/account-sync/phone.mjs';
@@ -36,6 +39,29 @@ test('AC2 appearance stays per-device: this computer can emit no appearance docu
     await h.settled('refused emits');
     assert.equal(h.sends().length, before, 'no outbox entry, no PUT');
     assert.equal(h.account.refusals().refused, 2);
+  } finally { await h.cleanup(); }
+});
+
+test('MSGR-16.5 AC2 appearance never syncs to the phone: saving this computer\'s choice leaves the account state, the session records and the network edge byte-identical (a folderSync emit as the positive control)', async () => {
+  const h = await pairedHarness();
+  try {
+    const appearanceService = createAppearance({ store: () => h.store() });
+    await h.settled('paired');
+    const edge = () => JSON.stringify({ requests: h.requests, sends: h.sends(), acks: h.acks });
+    const state = () => JSON.stringify(namespaces.map((ns) => [ns, [...h.store().ids(ns)].sort()
+      .filter((id) => ns !== appearanceNamespace || id !== appearanceRecordId).map((id) => [id, h.store().get(ns, id)])]));
+    const [edgeBefore, stateBefore] = [edge(), state()];
+    for (const mode of ['dark', 'light', 'system', 'dark']) assert.equal(await appearanceService.save(mode), true);
+    await appearanceService.settled(); await h.settled('appearance saves');
+    assert.equal(appearanceService.restore(), 'dark', 'saved on this computer');
+    assert.equal(edge(), edgeBefore, 'nothing reached the relay: no PUT, no own-device send');
+    assert.equal(state(), stateBefore, 'no other record moved, including the own-device ratchet, account state and outbox');
+    assert.equal(h.account.refusals().refused, 0, 'appearance never even tried the account sync');
+    // Positive control: the same edge capture DOES move for a real account-wide change.
+    assert.equal(await h.account.emit(events.folderSync(T + 1, [folder('aaaaaaaa-0000-4000-8000-000000000009', 'Control')])), 'sent');
+    await h.settled('control emit');
+    assert.notEqual(edge(), edgeBefore, 'the capture sees a real own-device send');
+    assert.notEqual(state(), stateBefore, 'the record capture sees the real sync write too');
   } finally { await h.cleanup(); }
 });
 

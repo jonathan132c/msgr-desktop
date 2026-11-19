@@ -1,6 +1,7 @@
 // MSGR-14.16-DESKTOP: the registry, preload and composition pins of preview.generate / preview.cancel / preview.card, and the
 // whole-call refusals of link-preview-boundary.ts through the PRODUCTION dispatcher (security.ts dispatchCapability) over
 // controlled services. No URL crosses IPC in either direction; a malformed or unknown ref refuses the whole call without detail.
+// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -14,7 +15,7 @@ const refused = /capability refused/;
 const CHAT = 'a'.repeat(32), MESSAGE = 'b'.repeat(32), TEXT = 'Read https://news.example/a';
 
 test('the registry gains exactly preview.generate, preview.cancel and preview.card (followed only by MSGR-14.5-DESKTOP messages.react, MSGR-14.8-DESKTOP messages.pin / messages.pins, MSGR-14.9-DESKTOP\'s three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*); no URL, host or key field either way', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-22, -19), ['preview.generate', 'preview.cancel', 'preview.card']); // then messages.react, then MSGR-14.8-DESKTOP messages.pin / messages.pins, then MSGR-14.9-DESKTOP's timers, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
+  assert.deepEqual(Object.keys(capabilities).slice(-24, -21), ['preview.generate', 'preview.cancel', 'preview.card']); // then messages.react, then MSGR-14.8-DESKTOP messages.pin / messages.pins, then MSGR-14.9-DESKTOP's timers, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
   assert.deepEqual(capabilities['preview.generate'], { request: { ref: 'string', text: 'string' },
     response: { schemaVersion: 'number', state: 'string', title: 'string', description: 'string' } });
   assert.deepEqual(capabilities['preview.cancel'], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
