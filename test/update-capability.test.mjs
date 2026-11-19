@@ -25,7 +25,8 @@ test('the update capabilities are registered with flat, key-free schemas', () =>
   assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.')
     && !c.startsWith('idle.') && !c.startsWith('delivery.') && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.')
     && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.')
-    && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')),
+    && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
+    && !c.startsWith('appearance.')),
     ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install']);
   assert.deepEqual(capabilities['update.status'].request, {});
   assert.deepEqual(capabilities['update.status'].response,
@@ -47,7 +48,8 @@ test('the update boundary module exports only its handler factory and serves exa
     Object.keys(capabilities).filter((c) => !c.startsWith('diagnostics.') && !c.startsWith('link.') && !c.startsWith('settings.')
       && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.') && !c.startsWith('sync.') && !c.startsWith('chats.')
       && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.')
-      && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')).sort());
+      && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
+      && !c.startsWith('appearance.')).sort());
 });
 test('a verified offer round-trips its version and signed notes through the dispatcher', async () => {
   const trustedCase = updateCases().find((c) => c.name === 'trusted');

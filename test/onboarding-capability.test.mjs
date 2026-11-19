@@ -1,6 +1,7 @@
 // MSGR-12.13-DESKTOP: the four onboarding channels as a reviewed, typed boundary: the registry entries, the preload channel
 // list, the handler table main.ts composes, the renderer's call sites, whole-call refusals through the production dispatcher,
 // and that no answer carries an identifier, reservation token or key (byte scan over every answer of a full flow).
+// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -24,7 +25,7 @@ function fakeService() {
 
 test('the registry carries exactly the four reviewed onboarding channels and their typed fields', () => {
   assert.deepEqual(Object.keys(capabilities).filter((c) => c.startsWith('onboarding.')), channels);
-  assert.deepEqual(Object.keys(capabilities).slice(-28, -24), channels, 'followed only by MSGR-13.7-DESKTOP chats.pin / chats.delete, then MSGR-14.16-DESKTOP preview.*, then MSGR-14.5-DESKTOP messages.react, then MSGR-14.8-DESKTOP messages.pin / messages.pins, then MSGR-14.9-DESKTOP\'s three timer channels, then MSGR-15.8-DESKTOP chats.report, then MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*');
+  assert.deepEqual(Object.keys(capabilities).slice(-30, -26), channels, 'followed only by MSGR-13.7-DESKTOP chats.pin / chats.delete, then MSGR-14.16-DESKTOP preview.*, then MSGR-14.5-DESKTOP messages.react, then MSGR-14.8-DESKTOP messages.pin / messages.pins, then MSGR-14.9-DESKTOP\'s three timer channels, then MSGR-15.8-DESKTOP chats.report, then MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*');
   assert.deepEqual(capabilities['onboarding.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', step: 'string' } });
   assert.deepEqual(capabilities['onboarding.username'], { request: { nickname: 'string' }, response: { schemaVersion: 'number', state: 'string', username: 'string' } });
   assert.deepEqual(capabilities['onboarding.claim'], { request: { username: 'string' }, response: { schemaVersion: 'number', state: 'string' } });

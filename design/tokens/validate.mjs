@@ -158,5 +158,23 @@ export function renderThemeCss(artifact) {
   const light = renderCss(artifact, 'light').split('\n').filter(Boolean);
   const scoped = (selector, indent) => light.map((line) => indent + (line === ':root {' ? `${selector} {` : line)).join('\n');
   return renderCss(artifact, 'dark') + '\n@media (prefers-color-scheme: light) {\n' + scoped(':root:not([data-theme="dark"])', '  ') +
-    '\n}\n\n' + scoped(':root[data-theme="light"]', '') + '\n';
+    '\n}\n\n' + scoped(':root[data-theme="light"]', '') + '\n\n' + renderFixedModeCss(artifact);
+}
+
+/** MSGR-16.5-DESKTOP: every mode's colours again under a mode-fixed name (--<mode>-color-<name>) that no theme switch
+ *  changes, for a preview that must show a mode other than the active one (Settings > Appearance), so it reads the shared
+ *  token values instead of a hand copy. Same artifact, same values, same refs. */
+export function renderFixedModeCss(artifact) {
+  const lines = [`/* Generated from design/tokens/msgr-tokens.json v${artifact.version} by scripts/render-tokens.mjs; do not hand-edit. */`,
+    '/* Every mode\'s colours under a mode-fixed name, for previews of a mode other than the active one. */', ':root {'];
+  for (const mode of ['dark', 'light']) {
+    if (!artifact.modes.includes(mode)) fail(`unknown mode ${mode}`);
+    for (const [name, token] of Object.entries(artifact.color)) {
+      if ('ref' in token) lines.push(`  --${mode}-color-${name}: var(--${mode}-color-${REF.exec(token.ref)[1]});`);
+      else if (token[mode] != null) lines.push(`  --${mode}-color-${name}: ${token[mode]};`);
+      else fail(`color.${name}.${mode}: missing value`);
+    }
+  }
+  lines.push('}');
+  return lines.join('\n') + '\n';
 }

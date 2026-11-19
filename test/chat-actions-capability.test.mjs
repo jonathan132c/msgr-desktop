@@ -3,6 +3,7 @@
 // (dist/main/account-sync-codec.js): every field/wire fact of the proposed msgr-linked-conversation-pin-v1 is the decoder's
 // exported name, optionality, nullability and exact enum spelling, the production encoder writes the canonical bytes, the
 // published MSGR-7.5-IOS inventory stays exactly as transcribed, and no local-only deletion kind exists at all.
+// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -21,7 +22,7 @@ const record = parseYamlSubset(await read('contracts/msgr-13-7-desktop.yaml'));
 const refused = /capability refused/;
 
 test('the registry gains exactly chats.pin and chats.delete (followed only by MSGR-14.16-DESKTOP preview.*): a row ref (+ onTop) in, a done flag out, no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-24, -22), ['chats.pin', 'chats.delete']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*, then MSGR-16.12-DESKTOP about.* after them
+  assert.deepEqual(Object.keys(capabilities).slice(-26, -24), ['chats.pin', 'chats.delete']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*, then MSGR-16.12-DESKTOP about.* after them
   assert.deepEqual(capabilities['chats.pin'], { request: { ref: 'string', onTop: 'boolean' }, response: { schemaVersion: 'number', done: 'boolean' } });
   assert.deepEqual(capabilities['chats.delete'], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
   assert.deepEqual(Object.keys(boundaryModule), ['chatActionsBoundary']);

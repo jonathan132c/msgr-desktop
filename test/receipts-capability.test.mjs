@@ -1,6 +1,7 @@
 // MSGR-14.2-DESKTOP capability through the production dispatcher (security.ts dispatchCapability) over messages-boundary.ts and
 // receipts.ts on the messages harness (fixtures/messages/harness.mjs: real store, real libsignal peers, controlled relay):
 // the registry entry and preload sync, whole-call refusals that touch nothing, and that no identifier crosses IPC.
+// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -14,13 +15,13 @@ const ALICE = 'Alice Liddell';
 
 test('the registry gains exactly messages.read {chatRef} -> {done}, after messages.openUrl, typed, no id, aci, hash or key field; the preload lists it', async () => {
   // Followed only by the MSGR-14.3-DESKTOP typing pair (test/typing-capability.test.mjs) and MSGR-14.6-DESKTOP's messages.edit.
-  assert.deepEqual(Object.keys(capabilities).slice(-33, -31), ['messages.openUrl', 'messages.read']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
+  assert.deepEqual(Object.keys(capabilities).slice(-35, -33), ['messages.openUrl', 'messages.read']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
   assert.deepEqual(capabilities['messages.read'], { request: { chatRef: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
   assert.equal(capabilities['messages.list'].response.state, 'string', 'messages.list rows carry an outgoing row\'s receipt state');
   for (const field of [...Object.keys(capabilities['messages.read'].request), ...Object.keys(capabilities['messages.read'].response)]) {
     assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation|timestamp/i, field);
   }
-  assert.match(await read('src/preload/preload.cjs'), /'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set'\]\);/);
 });
 
 test('messages.read refuses malformed, foreign, unlisted and request refs whole: nothing marked, written or sent', async () => {

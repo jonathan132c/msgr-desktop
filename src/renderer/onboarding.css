@@ -15,24 +15,24 @@
   --ob-tick: 4px;                        /* reference progress tick height (radius 2 px) */
   --ob-tick-radius: 2px;
   --ob-tick-gap: 6px;
-  --ob-kicker-size: 12px;                /* reference mono step kicker */
+  --ob-kicker-size: 0.75rem;                /* reference mono step kicker */
   --ob-kicker-tracking: 1px;
-  --ob-title-size: 34px;                 /* reference title */
+  --ob-title-size: 2.125rem;                 /* reference title */
   --ob-title-line: 1.05;
   --ob-title-tracking: -0.6px;
   --ob-lede-line: 1.45;
-  --ob-label-size: 13px;                 /* reference field label */
+  --ob-label-size: 0.8125rem;                 /* reference field label */
   --ob-label-tracking: 0.6px;
   --ob-field-height: 56px;               /* reference username field */
-  --ob-field-size: 18px;
-  --ob-help-size: 13px;
-  --ob-note-size: 14px;
+  --ob-field-size: 1.125rem;
+  --ob-help-size: 0.8125rem;
+  --ob-note-size: 0.875rem;
   --ob-note-term: 76px;                  /* reference note term column */
   --ob-action-height: 52px;              /* reference primary action */
-  --ob-action-size: 16px;
+  --ob-action-size: 1rem;
   --ob-line: 1px;
   --ob-focus: 2px;                       /* keyboard focus ring width (the board has no focus state; MSGR-11.95-DESKTOP) */
-  --ob-body-size: 15px;                  /* reference frame type size */
+  --ob-body-size: 0.9375rem;                  /* reference frame type size */
 }
 body[data-view="onboarding"] main.link-page { display: none; }
 body[data-view="onboarding"] { place-items: start center; }

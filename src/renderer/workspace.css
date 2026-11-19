@@ -12,7 +12,7 @@
   --ws-details-width: 300px;             /* reference details: flex 1 1 300px */
   --ws-rail-item: var(--size-control-lg); /* reference rail buttons (48 px) */
   --ws-profile: 40px;                    /* reference profile avatar */
-  --ws-profile-text: 14px;               /* reference profile initials */
+  --ws-profile-text: 0.875rem;               /* reference profile initials */
   --ws-profile-radius: 13px;
   --ws-control-radius: 15px;             /* reference 44 px buttons */
   --ws-kbd-radius: 6px;
@@ -23,14 +23,14 @@
   --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */
   --ws-gap: 10px;
   --ws-gap-xs: 2px;
-  --ws-title-size: 28px;
+  --ws-title-size: 1.75rem;
   --ws-title-tracking: -0.5px;
-  --ws-name-size: 17px;
-  --ws-details-title: 20px;
-  --ws-meta-size: 13px;
-  --ws-time-size: 12px;
-  --ws-preview-size: 14px;
-  --ws-body-size: 15px;
+  --ws-name-size: 1.0625rem;
+  --ws-details-title: 1.25rem;
+  --ws-meta-size: 0.8125rem;
+  --ws-time-size: 0.75rem;
+  --ws-preview-size: 0.875rem;
+  --ws-body-size: 0.9375rem;
   --ws-label-tracking: 0.6px;
   --ws-bubble-max: 560px;
   --ws-own-max: 480px;
@@ -65,7 +65,7 @@
   --ws-typing-still: 0.8;                /* reference reduced-motion dot opacity */
   --ws-clip: 1px;                        /* MSGR-14.3: the visually hidden live phrase's box (not a visual value) */
   --ws-safety-columns: 4;                /* MSGR-15.2: 3 lines of 4 groups (msgr-ios docs/safety-numbers.md: 12 groups of 5) */
-  --ws-safety-digits-size: 17px;         /* MSGR-15.2: the digits at the header name size, in the mono token font (no reference artboard) */
+  --ws-safety-digits-size: 1.0625rem;         /* MSGR-15.2: the digits at the header name size, in the mono token font (no reference artboard) */
   --ws-safety-digits-tracking: 1px;
   --ws-reaction-columns: 6;              /* MSGR-14.5: the picker's rows of six, the phone's quick row width (no reference artboard) */
   --ws-safety-qr-max: 200px;            /* MSGR-15.2: the QR fits the details column's card (no reference artboard); painted in link.css's QR pair */
@@ -617,7 +617,8 @@ button:disabled { cursor: default; }
 .block { display: flex; flex-direction: column; gap: var(--space-2); }
 .block-action { align-self: flex-start; }
 .block-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-.folder-undo-live, .reaction-live, .timer-live, .block-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+/* MSGR-16.5-DESKTOP: #appearance-note reuses the same card for an unsaved theme choice outside Settings; #appearance-live is clipped. */
+.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
    The hover React action is the Reply action's quiet 44 px icon button, level with it one control further out (in the first

@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
 import { probeAnchors } from './anchor.mjs';
 import { probeToasts } from './toasts.mjs';
+import { probeTextSize } from './text-size.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, railLabels, reportName, reportsDir, shotName, ticket,
   tolerance, widths } from './evidence.mjs';
 
@@ -469,6 +470,7 @@ async function main() {
     await within(loaded, 20000, 'entrypoint did-finish-load');
     win.showInactive();
     await probe(win);
+    await probeTextSize({ check, report, within });
     report.sourceDigest = await layoutDigest();
     report.result = report.checks.length > 0 && report.checks.every((c) => c.pass) ? 'pass' : 'fail';
     code = report.result === 'pass' ? 0 : 1;

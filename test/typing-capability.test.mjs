@@ -1,6 +1,7 @@
 // MSGR-14.3-DESKTOP: the typing.set / typing.status capability pair. The registry entries, the preload channel list and the
 // renderer call sites are pinned to the reviewed shape; refusals go through the production dispatcher over the real message
 // path (fixtures/messages/harness.mjs `typing: true`), and nothing refused reaches the network.
+// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -11,7 +12,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('the registry gains exactly typing.set and typing.status: an opaque row ref + a flag in; a flag and one phrase out; no id, aci, text or key field', () => {
   // Followed only by MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs).
-  assert.deepEqual(Object.keys(capabilities).slice(-31, -29), ['typing.set', 'typing.status']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
+  assert.deepEqual(Object.keys(capabilities).slice(-33, -31), ['typing.set', 'typing.status']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
   assert.deepEqual(capabilities['typing.set'], { request: { ref: 'string', active: 'boolean' }, response: { schemaVersion: 'number', signalled: 'boolean' } });
   assert.deepEqual(capabilities['typing.status'], { request: { ref: 'string' }, response: { schemaVersion: 'number', active: 'boolean', phrase: 'string' } });
   for (const c of ['typing.set', 'typing.status']) {

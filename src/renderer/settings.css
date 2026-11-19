@@ -13,15 +13,15 @@
   --settings-nav-width: 260px;       /* reference settings column basis */
   --settings-nav-span: 64;          /* grid rows the column spans beside the stacked sections (more than main.link-page holds) */
   --settings-nav-gap: 4px;
-  --settings-title-size: 28px;
+  --settings-title-size: 1.75rem;
   --settings-title-tracking: -0.5px;
   --settings-item-height: 48px;
   --settings-item-radius: 14px;
-  --settings-heading-size: 26px;
+  --settings-heading-size: 1.625rem;
   --settings-lede-leading: 1.45;
   --settings-card-radius: 18px;
   --settings-row-height: 52px;
-  --settings-small-size: 13px;
+  --settings-small-size: 0.8125rem;
   --settings-small-tracking: 0.6px;
   --settings-choice-min: 190px;
   --settings-choice-padding: 12px;
@@ -33,12 +33,12 @@
   --settings-focus-ring: 2px;        /* keyboard focus outline width and offset */
   --settings-focus-offset: 2px;
   --settings-heading-focus-offset: 4px;
-  /* The previews show each mode's own background and accent whatever mode is active, as the artboard does: the reference's
-     light #F7F8F4 / #4A6A00 and dark #0F1315 / #C8F169 (= tokens.css light / dark --color-bg / --color-accent). */
-  --settings-preview-light-bg: #F7F8F4;
-  --settings-preview-light-accent: #4A6A00;
-  --settings-preview-dark-bg: #0F1315;
-  --settings-preview-dark-accent: #C8F169;
+  /* The previews show each mode's own background and accent whatever mode is active, as the artboard does: the shared
+     tokens' light / dark --color-bg / --color-accent under tokens.css's mode-fixed names, never a copied literal. */
+  --settings-preview-light-bg: var(--light-color-bg);
+  --settings-preview-light-accent: var(--light-color-accent);
+  --settings-preview-dark-bg: var(--dark-color-bg);
+  --settings-preview-dark-accent: var(--dark-color-accent);
 }
 /* The column sits beside the sections only in the settings view (settings-nav.js unhides it there; [hidden] must win): a
    two-column grid, the column in the first, spanning every row beside the stacked sections and sticky within that span (the

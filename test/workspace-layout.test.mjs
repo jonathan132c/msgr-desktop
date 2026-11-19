@@ -159,6 +159,29 @@ for (const { name, report } of reports) {
       for (const a of m.idle) { assert.equal(a.opacity, '0'); assert.equal(a.pointerEvents, 'none'); assert.equal(a.hit, false); }
     }
   });
+  // MSGR-16.5-DESKTOP AC2, re-derived from the MEASURED type: the larger default text size really moved the rem base, every
+  // element's computed size followed it exactly, and shown headings rendered taller; the previews painted the token colours.
+  test(`MSGR-16.5-DESKTOP ${name}: type scales with the default text size and the Appearance previews paint the shared tokens`, () => {
+    const t = report.measurements.textSize;
+    assert.deepEqual(t.defaultFontSizes, [16, 24]); assert.deepEqual(t.root, [16, 24]); assert.equal(t.ratio, 1.5);
+    assert.ok(t.textElements > 100 && t.textElements <= t.elements, String(t.textElements)); assert.equal(t.unscaledCount, 0, JSON.stringify(t.unscaled));
+    assert.deepEqual(t.fixed, [], 'no element keeps its size when the default text size rises');
+    // The text-less exceptions (Chromium's UA control font on icon-only buttons, their SVG and a checkbox) render no type.
+    assert.ok(t.textlessControlFont.elements.every((e) => /^(button|svg|path|circle|rect|input#diagnostics-opt-in)\b/.test(e)), JSON.stringify(t.textlessControlFont));
+    assert.ok(t.headings.length >= 3);
+    for (const h of t.headings) {
+      assert.ok(Math.abs(h.large.px - h.base.px * 1.5) <= 0.05, h.id);
+      assert.ok(h.large.h > h.base.h * 1.5 * 0.85 && h.large.h < h.base.h * 1.5 * 1.15, `${h.id}: ${h.base.h} -> ${h.large.h}`);
+    }
+    const p = report.measurements.appearancePreviews;
+    assert.deepEqual(p.map((x) => x.theme), ['light', 'dark']);
+    for (const x of p) {
+      assert.deepEqual(x.tokens, { 'light-color-bg': 'rgb(247, 248, 244)', 'light-color-accent': 'rgb(74, 106, 0)', 'dark-color-bg': 'rgb(15, 19, 21)', 'dark-color-accent': 'rgb(200, 241, 105)' });
+      for (const c of [x.tokens['light-color-bg'], x.tokens['light-color-accent']]) assert.ok(x.light.includes(c), x.light);
+      for (const c of [x.tokens['dark-color-bg'], x.tokens['dark-color-accent']]) assert.ok(x.dark.includes(c), x.dark);
+    }
+    assert.equal(p[0].light, p[1].light); assert.equal(p[0].dark, p[1].dark);
+  });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));
     for (const file of report.screenshots) {

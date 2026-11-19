@@ -3,6 +3,7 @@
 // refusals of malformed / over-long / foreign-sender requests, the exact response schemas, snapshot semantics and that only
 // opaque refs, titles, snippets, labels, timestamps, per-chat sequences and the outgoing flag cross IPC (no conversation id, message id, aci or hash).
 process.env.TZ = 'UTC';
+// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -21,7 +22,7 @@ test('the registry gains exactly search.run, search.result, messages.open and me
   // MSGR-15.2-DESKTOP's three safety.* channels, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read
   // (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair; MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs), last.
   // ... and MSGR-14.9-DESKTOP's three timer channels after them.
-  assert.deepEqual(Object.keys(capabilities).slice(-65, -59), [...channels, 'chats.layout', 'chats.setLayout']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
+  assert.deepEqual(Object.keys(capabilities).slice(-67, -61), [...channels, 'chats.layout', 'chats.setLayout']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });

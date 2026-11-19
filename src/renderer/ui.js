@@ -11,7 +11,8 @@
 //   #workspace[data-details] "open" | "closed": a column at >= 900 px, a slide-over below (open by default only where it
 //                          is a column, re-applied on every resize across 900 px, so it never starts out covering the
 //                          conversation).
-//   html[data-theme]       the rail theme toggle ("light" | "dark"), defaulting to the OS mode; not persisted.
+//   html[data-theme]       the rail theme toggle ("light" | "dark"), defaulting to the OS mode; persisted per computer by
+//                          appearance.js (MSGR-16.5-DESKTOP), never by this script, which relabels the toggle on every write.
 // MSGR-12.13-DESKTOP: where #onboarding exists, the linked signal alone no longer opens the workspace. Its data-state
 // (onboarding.js writes it from onboarding.status) decides: "onboarding" -> body[data-view] "onboarding" (only #onboarding
 // shows; the rail cannot leave it), "done" -> the workspace, anything else (undecided: the phone's state has not applied yet)
@@ -75,6 +76,8 @@
   const label = () => theme.setAttribute('aria-label', effective() === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
   theme.addEventListener('click', () => { root.dataset.theme = effective() === 'light' ? 'dark' : 'light'; label(); });
   light.addEventListener('change', label);
+  // The label's ONE owner (MSGR-16.5-DESKTOP): any other html[data-theme] write (settings-sections.js, appearance.js) relabels it here.
+  new MutationObserver(label).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   label();
 
   // Views. Each moved region leaves a comment marker at home, so it returns to the exact place it came from.
