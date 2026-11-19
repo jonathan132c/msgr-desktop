@@ -1,0 +1,155 @@
+# MSGR-16.5-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 9f2164a (git archive), overlaid with ONLY these test files: test/settings-nav-ui.test.mjs, test/workspace-ui.test.mjs, test/fixtures/appearance/appearance-ui.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs and generated test/appearance-restore-prefix.test.mjs; built with the base sources.
+# Command: node --test test/appearance-restore-prefix.test.mjs test/settings-nav-ui.test.mjs test/workspace-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/appearance/prefix-red.mjs.
+✖ AC1 pre-fix behavior: relaunch restores the sealed Dark choice before input (55.068792ms)
+✔ MSGR-16.12 AC1: the Settings list names every story section, in order, each controlling the section of its owning feature (6.244667ms)
+✔ MSGR-16.12 AC1: in Settings each entry, activated from the keyboard, moves focus INTO its section (its heading) and marks itself current (3.025834ms)
+✔ MSGR-16.12 AC1: an entry whose section is hidden right now says so in the polite note and moves no focus (Username without a username) (2.118959ms)
+✔ MSGR-16.12 AC1: a script-made click navigates nowhere; arrows, Home and End move between the entries (1.798333ms)
+✔ MSGR-16.12 AC1: opening Settings marks exactly one entry current (the first) before any activation, as the design column (1.69125ms)
+✔ MSGR-16.12 AC1: the list and this ticket's sections show only in the settings view; the older sections keep their own visibility (3.466666ms)
+✖ MSGR-16.12 AC1: settings.css really hides the list and the sections ([hidden] beats their display), and lays the list out as the design column (0.866917ms)
+✔ MSGR-16.12 AC1: the settings column stays in view (sticky, its 1 px border), wraps above the sections on a narrow window, and uses only named values (0.9485ms)
+✔ MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are honest unavailable states: no enabled control, a stated status, the named gap recorded (1.927583ms)
+✔ MSGR-16.12 AC1: Privacy shows the synced switches read-only from sync.status, and says unavailable without a bridge, on a refusal or before the state applied (5.753917ms)
+✔ MSGR-16.12 AC1: no false success: every trusted and script-made click or key in the unavailable sections sends nothing and changes nothing (2.423959ms)
+✖ MSGR-16.12 AC1: Appearance is the design's Match system / Light / Dark radiogroup over the rail toggle's html[data-theme]; trusted choices only, nothing sent (1.552458ms)
+✔ the workspace stays on the link screen until this computer is linked (the Conversations region shows) (3.848291ms)
+✔ once linked the workspace shows and the linked-state regions move into the chat list; Settings puts them back in place (0.767375ms)
+✔ the workspace view is sticky: a hidden Conversations region (a failed poll) does not throw the user back to the link screen (0.434417ms)
+✔ MSGR-12.13: undecided keeps the link screen; onboarding shows only #onboarding and the rail cannot leave it; done opens the workspace (0.494583ms)
+✔ MSGR-12.13: a done route goes straight to the workspace and never shows #onboarding; not before the linked signal (0.436958ms)
+✔ selecting a chat opens its conversation and renders the header from the row (name, avatar, verified, timer, call, pinned) (0.91175ms)
+✔ Back returns to the list without losing the selection, and re-entering shows the same conversation (0.7515ms)
+✔ a click outside a row, or on a row that is not in the chat list, selects nothing (0.955625ms)
+✔ details start open where they are a column (>= 900 px) and closed where they would cover the conversation (0.906375ms)
+✔ the details toggle collapses and restores the details; the slide-over close button closes them (0.888583ms)
+✔ below 640 px, Back closes an open details slide-over, so it never covers the returned list (0.451791ms)
+✔ the details default follows a resize across 900 px: closed when they would become a slide-over, open when they become a column (0.698291ms)
+✔ below 640 px, opening a chat moves focus into the conversation (Back), since the focused row is hidden (0.627458ms)
+✔ before a chat is selected the details are not rendered and the conversation shows a prompt instead of a blank area (0.445208ms)
+✔ the theme toggle starts from the OS mode, then switches html[data-theme] and its own label (0.992667ms)
+✔ ui.js has no authority: no bridge, network, storage or HTML injection, and adds no global (0.363208ms)
+✖ the rail carries Chats, Calls, conditional Stories, the theme toggle, Settings and the profile, each with an accessible label (0.800292ms)
+✔ the conversation header exposes avatar, name, verified state, timer, call, search and the details toggle; details controls are labelled (0.844208ms)
+✔ the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields and the folder names (0.429125ms)
+✔ workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story's 72/320/300 px (1.642791ms)
+✖ MSGR-16.5 AC2: fonts scale with the OS text size: no screen theme file sizes type in px (planted canaries prove the scan) (1.240709ms)
+✔ MSGR-16.5 AC2: no component overrides a shared token with a raw colour: a literal appears only as a named theme value (--name: ...) of its one theme file (1.151375ms)
+✔ the generated tokens.css lets html[data-theme] override the OS mode in both directions, as the design's theme root does (0.701166ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 31
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 125.768375
+
+✖ failing tests:
+
+test at test/appearance-restore-prefix.test.mjs:11:1
+✖ AC1 pre-fix behavior: relaunch restores the sealed Dark choice before input (55.068792ms)
+  AssertionError [ERR_ASSERTION]: stored Dark is restored before input
+  
+  null !== 'dark'
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-restore-prefix.test.mjs:31:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'dark',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/settings-nav-ui.test.mjs:114:1
+✖ MSGR-16.12 AC1: settings.css really hides the list and the sections ([hidden] beats their display), and lays the list out as the design column (0.866917ms)
+  AssertionError [ERR_ASSERTION]: DesktopSettings.dc.html reference value --settings-title-size: 1.75rem
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:124:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '\n:root {\n  --settings-nav-width: 260px;       \n  --settings-nav-span: 64;          \n  --settings-nav-gap: 4px;\n  --settings-title-size: 28px;\n  --settings-title-tracking: -0.5px;\n  --settings-item-height: 48px;\n  --settings-item-radius: 14px;\n  --settings-heading-size: 26px;\n  --settings-lede-leading: 1.45;\n  --settings-card-radius: 18px;\n  --settings-row-height: 52px;\n  --settings-small-size: 13px;\n  --settings-small-tracking: 0.6px;\n  --settings-choice-min: 190px;\n  --settings-choice-padding: 12px;\n  --settings-choice-gap: 10px;       \n  --settings-preview-height: 92px;\n  --settings-preview-radius: 12px;\n  --settings-preview-stripe: 12px;   \n  --settings-checked-border: 2px;    \n  --settings-focus-ring: 2px;        \n  --settings-focus-offset: 2px;\n  --settings-heading-focus-offset: 4px;\n  \n  --settings-preview-light-bg: #F7F8F4;\n  --settings-preview-light-accent: #4A6A00;\n  --settings-preview-dark-bg: #0F1315;\n  --settings-preview-dark-accent: #C8F169;\n}\n\nbody[data-view="settings"] main.link-page { max-width: calc(var(--link-layout-max) + var(--settings-nav-width) + var(--space-6)); display: grid;\n  grid-template-columns: var(--settings-nav-width) minmax(0, 1fr); column-gap: var(--space-6); align-content: start; }\nbody[data-view="settings"] main.link-page > * { grid-column: 2; }\nbody[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: 1 / span var(--settings-nav-span); }\n.settings-nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; box-sizing: border-box;\n  padding: var(--space-5) var(--space-3) var(--space-5) 0; border-right: 1px solid var(--color-line);\n  display: flex; flex-direction: column; gap: var(--settings-nav-gap); }\n\n@media (max-width: 940px) {\n  body[data-view="settings"] main.link-page { max-width: var(--link-layout-max); grid-template-columns: minmax(0, 1fr); }\n  body[data-view="settings"] main.link-page > *, body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: auto; }\n  .settings-nav { position: static; max-height: none; overflow-y: visible; padding: 0 0 var(--space-4); margin-bottom: var(--space-4);\n    border-right: 0; border-bottom: 1px solid var(--color-line); }\n}\n.settings-nav[hidden], .settings-section[hidden] { display: none; }\n.settings-title { margin: 0 var(--space-2) var(--space-3); font-family: var(--font-display); font-weight: 700; font-size: var(--settings-title-size);\n  letter-spacing: var(--settings-title-tracking); color: var(--color-text); }\n.settings-nav-item { min-height: var(--settings-item-height); padding: 0 var(--space-3); border: 0; border-radius: var(--settings-item-radius); background: transparent;\n  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }\n.settings-nav-item:hover { background: var(--color-surface-2); }\n.settings-nav-item[aria-current="true"] { background: var(--color-surface); color: var(--color-accent); font-weight: 600; }\n.settings-nav-item:focus-visible, .settings-choice:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }\n.settings-nav-note { margin: var(--space-2); font-size: var(--settings-small-size); color: var(--color-muted); }\n.settings-nav-note:empty { display: none; }\n.settings-section h2, #devices h2, #folders h2, #timers h2, #username h2 { font-family: var(--font-display); font-weight: 700; font-size: var(--settings-heading-size); }\n.settings-section h2:focus, #devices h2:focus, #folders h2:focus, #timers h2:focus, #username h2:focus { outline: none; }\n.settings-section h2:focus-visible, #devices h2:focus-visible, #folders h2:focus-visible, #timers h2:focus-visible, #username h2:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-heading-focus-offset); }\n.settings-lede { margin: 0 0 var(--space-4); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n.settings-hint { margin: var(--space-3) 0 0; font-size: var(--settings-small-size); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n.settings-card { display: flex; flex-direction: column; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n.settings-row { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }\n.settings-row + .settings-row { border-top: 1px solid var(--color-bg); }\n.settings-value { color: var(--color-muted); }\n.settings-section[data-state="ready"] .settings-value[data-on="true"] { color: var(--color-accent); }\n\n.settings-section[data-state="ready"] .backups-state[data-backup="on"] { color: var(--color-accent); }\n.settings-subhead { margin: var(--space-5) 0 var(--space-2); font-size: var(--settings-small-size); font-weight: 600; letter-spacing: var(--settings-small-tracking);\n  text-transform: uppercase; color: var(--color-muted); }\n.settings-notes { margin: 0; white-space: pre-line; }\n.settings-notes[data-state="unavailable"] { color: var(--color-muted); }\n.settings-licenses { margin: var(--space-3) 0; padding: 0; list-style: none; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n.settings-license { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; font-family: var(--font-mono); font-size: var(--settings-small-size); overflow-wrap: anywhere; }\n.settings-license + .settings-license { border-top: 1px solid var(--color-bg); }\n.settings-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--settings-choice-min), 100%), 1fr)); gap: var(--space-3); }\n.settings-choice { padding: var(--settings-choice-padding); border: 1px solid var(--color-line); border-radius: var(--settings-card-radius); background: var(--color-surface);\n  color: var(--color-text); font: inherit; text-align: left; display: flex; flex-direction: column; gap: var(--settings-choice-gap); cursor: pointer; }\n.settings-choice[aria-checked="true"] { border: var(--settings-checked-border) solid var(--color-accent); }\n.settings-choice-label { font-weight: 600; }\n.settings-choice-hint { font-size: var(--settings-small-size); color: var(--color-muted); }\n.settings-preview { display: block; height: var(--settings-preview-height); border-radius: var(--settings-preview-radius); border: 1px solid var(--color-line-strong); }\n.settings-preview-light { background: linear-gradient(to top, var(--settings-preview-light-accent) 0 var(--settings-preview-stripe), var(--settings-preview-light-bg) var(--settings-preview-stripe)); }\n.settings-preview-dark { background: linear-gradient(to top, var(--settings-preview-dark-accent) 0 var(--settings-preview-stripe), var(--settings-preview-dark-bg) var(--settings-preview-stripe)); }\n.settings-preview-system { background: linear-gradient(to right, var(--settings-preview-light-bg) 50%, var(--settings-preview-dark-bg) 50%); }\n',
+    expected: /\-\-settings\-title\-size: 1.75rem/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/settings-nav-ui.test.mjs:202:1
+✖ MSGR-16.12 AC1: Appearance is the design's Match system / Light / Dark radiogroup over the rail toggle's html[data-theme]; trusted choices only, nothing sent (1.552458ms)
+  AssertionError [ERR_ASSERTION]: the initial copy states the per-computer scope
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:228:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "Appearance Choose how the app looks on this computer. Your phone keeps its own setting. Match system Follows your computer’s setting Light Bright background, olive accent Dark Ink background, lime accent Not saved yet: after a restart the app matches your computer's setting again.",
+    expected: /Your theme choice applies to this computer only/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/workspace-ui.test.mjs:179:1
+✖ the rail carries Chats, Calls, conditional Stories, the theme toggle, Settings and the profile, each with an accessible label (0.800292ms)
+  AssertionError [ERR_ASSERTION]: 14 px under the 16 px default, scaling with the OS text size (MSGR-16.5-DESKTOP)
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:189:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: `/* Desktop workspace theme (MSGR-13.1-DESKTOP): the ONE place every visual value of the four-region workspace lives, laid\n   out as the board's design of record design/msgr/Desktop.dc.html (the authored export with the app rail is retained at\n   design/exports/Desktop.dc.html): a 72 px app rail, an about-320 px chat list, the flexible conversation and an\n   about-300 px collapsible details column. Colors, fonts, radii, spacing and control sizes are var()s from tokens.css\n   (MSGR-12.3-DESKTOP); the few reference values the token export does not carry are named once below so they can be\n   swapped for tokens later. Fonts fall back to system-ui: the renderer CSP forbids the reference's remote font sheet.\n   Breakpoints (900 px: details becomes a slide-over; 640 px: list and conversation stack) are media-query literals,\n   because custom properties cannot be used in a media condition. */\n:root {\n  --ws-rail-width: 72px;                 /* reference rail: flex 0 0 72px */\n  --ws-list-width: 320px;                /* story: about 320 px chat list */\n  --ws-details-width: 300px;             /* reference details: flex 1 1 300px */\n  --ws-rail-item: var(--size-control-lg); /* reference rail buttons (48 px) */\n  --ws-profile: 40px;                    /* reference profile avatar */\n  --ws-profile-text: 14px;               /* reference profile initials */\n  --ws-profile-radius: 13px;\n  --ws-control-radius: 15px;             /* reference 44 px buttons */\n  --ws-kbd-radius: 6px;\n  --ws-tail-radius: 6px;                 /* reference bubble tail corner */\n  --ws-chip-radius: var(--radius-4);     /* reference chips (18 px) */\n  --ws-chip-pad: 14px;                   /* reference chips: padding 0 14px (MSGR-13.4: the folder tabs) */\n  --ws-row-min: 64px;                    /* reference chat row */\n  --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */\n  --ws-gap: 10px;\n  --ws-gap-xs: 2px;\n  --ws-title-size: 28px;\n  --ws-title-tracking: -0.5px;\n  --ws-name-size: 17px;\n  --ws-details-title: 20px;\n  --ws-meta-size: 13px;\n  --ws-time-size: 12px;\n  --ws-preview-size: 14px;\n  --ws-body-size: 15px;\n  --ws-label-tracking: 0.6px;\n  --ws-bubble-max: 560px;\n  --ws-own-max: 480px;\n  --ws-line: 1px;\n  --ws-badge: 20px;                      /* MSGR-13.2: unread/@ badge (no reference artboard; one line of the 14 px preview) */\n  --ws-picker-max: 320px;                /* MSGR-13.2: picker options scroll past this height */\n  --ws-focus-ring: 2px;                  /* MSGR-13.3: search field focus ring and the found-message highlight (no reference artboard) */\n  --ws-column-min: 320px;                /* MSGR-13.8: every open chat column keeps at least 320 px */\n  --ws-active-line: 3px;                 /* reference active window: inset 0 3px 0 accent */\n  --ws-slot: 26px;                       /* reference window number (26 px, radius 9) */\n  --ws-slot-radius: 9px;\n  --ws-row-slot: 30px;                   /* reference row +N / number badge (30 px, radius 10, 6 px inset) */\n  --ws-row-slot-radius: 10px;\n  --ws-row-slot-inset: 6px;\n  --ws-column-control: 40px;             /* reference window close (40 px, radius 13) */\n  --ws-column-control-radius: 13px;\n  --ws-composer-line: 22px;              /* MSGR-14.1: one composer line; 22 + 2 x 13 = the reference 48 px field */\n  --ws-composer-pad: 13px;\n  --ws-composer-max: 144px;              /* MSGR-14.1: the field grows to three control heights, then scrolls (no reference artboard) */\n  --ws-thumb-edge: 160px;                /* MSGR-14.20: the worker's thumbnail long edge (media-decoder.ts thumbEdge), shown 1:1 */\n  --ws-typing-height: 18px;              /* MSGR-14.3: reference typing row (Desktop.dc.html: height 18px, gap 3px) */\n  --ws-typing-gap: 3px;\n  --ws-typing-dot: 4px;                  /* reference .typing-dot: 4 x 4 px, radius 2 px */\n  --ws-typing-dot-radius: 2px;\n  --ws-typing-dots-pad: 0 0 4px 1px;     /* reference dots wrapper padding */\n  --ws-typing-bounce: -4px;              /* reference typing-bounce: translateY(-4px) at 30% */\n  --ws-typing-shimmer-time: 1.8s;        /* reference typing-shimmer 1.8s linear infinite */\n  --ws-typing-bounce-time: 1.2s;         /* reference typing-bounce 1.2s ease-in-out infinite, dots 2 / 3 delayed .15s / .3s */\n  --ws-typing-delay: 0.15s;\n  --ws-typing-shimmer-size: 250% 100%;   /* reference background-size */\n  --ws-typing-dim: 0.5;                  /* reference dot opacity at rest; 1 at the top of the bounce */\n  --ws-typing-still: 0.8;                /* reference reduced-motion dot opacity */\n  --ws-clip: 1px;                        /* MSGR-14.3: the visually hidden live phrase's box (not a visual value) */\n  --ws-safety-columns: 4;                /* MSGR-15.2: 3 lines of 4 groups (msgr-ios docs/safety-numbers.md: 12 groups of 5) */\n  --ws-safety-digits-size: 17px;         /* MSGR-15.2: the digits at the header name size, in the mono token font (no reference artboard) */\n  --ws-safety-digits-tracking: 1px;\n  --ws-reaction-columns: 6;              /* MSGR-14.5: the picker's rows of six, the phone's quick row width (no reference artboard) */\n  --ws-safety-qr-max: 200px;            /* MSGR-15.2: the QR fits the details column's card (no reference artboard); painted in link.css's QR pair */\n  --ws-timer-option-min: 150px;          /* MSGR-14.9: DesktopSettings.dc.html default-timer grid: minmax(150px, 1fr), gap 8px */\n  --ws-timer-option-gap: 8px;\n  --ws-timer-option-height: 48px;        /* reference option button min-height 48px, radius 14px, checked border 2px */\n  --ws-timer-option-radius: 14px;\n  --ws-timer-checked-line: 2px;\n}\n:root[data-theme="light"] { color-scheme: light; }\n:root[data-theme="dark"] { color-scheme: dark; }\n\n/* Views. "link" (default) is the unchanged link screen; "workspace" and "settings" add the rail. */\n.app { display: contents; }\n.rail, .workspace { display: none; }\n/* shell.css centers the link screen (grid, place-items: center); the rail views span the whole window instead. */\nbody[data-view="workspace"], body[data-view="settings"] { display: block; place-items: normal; font-size: var(--ws-body-size); }\nbody[data-view="workspace"] .app, body[data-view="settings"] .app { display: flex; width: 100%; min-height: 100vh; }\nbody[data-view="workspace"] .rail, body[data-view="settings"] .rail { display: flex; }\nbody[data-view="workspace"] .app { height: 100vh; overflow: hidden; }\nbody[data-view="workspace"] .workspace { display: flex; }\nbody[data-view="workspace"] main.link-page { display: none; }\nbody[data-view="settings"] main.link-page { flex: 1 1 auto; min-width: 0; margin: 0 auto; }\nbody[data-view="settings"] .link-layout { display: none; }\n.rail [hidden], .workspace [hidden] { display: none !important; }\n\n/* App rail. */\n.rail { flex: 0 0 var(--ws-rail-width); width: var(--ws-rail-width); box-sizing: border-box; padding: var(--space-5) 0;\n  border-right: var(--ws-line) solid var(--color-raised); flex-direction: column; align-items: center; gap: var(--space-2); }\n.rail-item { width: var(--ws-rail-item); height: var(--ws-rail-item); border: 0; border-radius: var(--radius-3); padding: 0;\n  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }\n.rail-item[aria-current="page"] { background: var(--color-accent-soft); color: var(--color-accent); }\n.rail-item:disabled { cursor: default; }\n.rail[data-stories="disabled"] .rail-stories { display: none; }\n.rail-theme { margin-top: auto; }\n/* The reference's centered initials square. The initials themselves are a named gap: no capability carries the user's\n   profile name yet, so the square stays empty until the profile ticket supplies them (never invented here). */\n.rail-profile { width: var(--ws-profile); height: var(--ws-profile); border-radius: var(--ws-profile-radius);\n  background: var(--color-tint-green); color: var(--color-accent); display: flex; align-items: center; justify-content: center;\n  font-weight: 600; font-size: var(--ws-profile-text); cursor: default; }\n.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }\n/* As the reference: the sun (switch to light) while dark, the moon (switch to dark) while light. */\n.theme-moon { display: none; }\n@media (prefers-color-scheme: light) {\n  :root:not([data-theme="dark"]) .theme-sun { display: none; }\n  :root:not([data-theme="dark"]) .theme-moon { display: block; }\n}\n:root[data-theme="light"] .theme-sun { display: none; }\n:root[data-theme="light"] .theme-moon { display: block; }\n\n/* The workspace: list | conversation | details as true columns at >= 900 px. */\n.workspace { flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; }\n.chat-list { flex: 0 0 var(--ws-list-width); width: var(--ws-list-width); min-width: 0; box-sizing: border-box;\n  border-right: var(--ws-line) solid var(--color-raised); padding: var(--space-5) var(--space-3);\n  display: flex; flex-direction: column; gap: var(--space-3); overflow-y: auto; }\n.columns { flex: 1 1 0; min-width: 0; display: flex; }\n.conversation { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }\n.details { flex: 0 0 var(--ws-details-width); width: var(--ws-details-width); box-sizing: border-box;\n  border-left: var(--ws-line) solid var(--color-raised); padding: var(--space-6) var(--space-5);\n  display: flex; flex-direction: column; gap: var(--space-4); background: var(--color-bg); overflow-y: auto; }\n.workspace[data-details="closed"] .details { display: none; }\n.workspace .details-close, .workspace .conversation-back { display: none; }\n\n/* Chat list. */\n.list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-2); }\n.list-head h1 { flex: 1; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-title-size);\n  letter-spacing: var(--ws-title-tracking); color: var(--color-text); }\n.button-accent { min-width: v`... 59075 more characters,
+    expected: /--ws-profile-text: 0\.875rem;/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/workspace-ui.test.mjs:260:1
+✖ MSGR-16.5 AC2: fonts scale with the OS text size: no screen theme file sizes type in px (planted canaries prove the scan) (1.240709ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'link.css: font-size: 14px',
+  +   'link.css: font-size: 14px',
+  +   'link.css: --idle-text-size: 13px',
+  +   'onboarding.css: --ob-kicker-size: 12px',
+  +   'onboarding.css: --ob-title-size: 34px',
+  +   'onboarding.css: --ob-label-size: 13px',
+  +   'onboarding.css: --ob-field-size: 18px',
+  +   'onboarding.css: --ob-help-size: 13px',
+  +   'onboarding.css: --ob-note-size: 14px',
+  +   'onboarding.css: --ob-action-size: 16px',
+  +   'onboarding.css: --ob-body-size: 15px',
+  +   'settings.css: --settings-title-size: 28px',
+  +   'settings.css: --settings-heading-size: 26px',
+  +   'settings.css: --settings-small-size: 13px',
+  +   'username.css: --username-field-font: 18px',
+  +   'username.css: --username-label-font: 13px',
+  +   'username.css: --username-link-font: 14px',
+  +   'workspace.css: --ws-profile-text: 14px',
+  +   'workspace.css: --ws-title-size: 28px',
+  +   'workspace.css: --ws-name-size: 17px',
+  +   'workspace.css: --ws-details-title: 20px',
+  +   'workspace.css: --ws-meta-size: 13px',
+  +   'workspace.css: --ws-time-size: 12px',
+  +   'workspace.css: --ws-preview-size: 14px',
+  +   'workspace.css: --ws-body-size: 15px',
+  +   'workspace.css: --ws-safety-digits-size: 17px'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:266:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'link.css: font-size: 14px', 'link.css: font-size: 14px', 'link.css: --idle-text-size: 13px', 'onboarding.css: --ob-kicker-size: 12px', 'onboarding.css: --ob-title-size: 34px', 'onboarding.css: --ob-label-size: 13px', 'onboarding.css: --ob-field-size: 18px', 'onboarding.css: --ob-help-size: 13px', 'onboarding.css: --ob-note-size: 14px', 'onboarding.css: --ob-action-size: 16px', 'onboarding.css: --ob-body-size: 15px', 'settings.css: --settings-title-size: 28px', 'settings.css: --settings-heading-size: 26px', 'settings.css: --settings-small-size: 13px', 'username.css: --username-field-font: 18px', 'username.css: --username-label-font: 13px', 'username.css: --username-link-font: 14px', 'workspace.css: --ws-profile-text: 14px', 'workspace.css: --ws-title-size: 28px', 'workspace.css: --ws-name-size: 17px', 'workspace.css: --ws-details-title: 20px', 'workspace.css: --ws-meta-size: 13px', 'workspace.css: --ws-time-size: 12px', 'workspace.css: --ws-preview-size: 14px', 'workspace.css: --ws-body-size: 15px', 'workspace.css: --ws-safety-digits-size: 17px' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

@@ -11,7 +11,8 @@
 //   #workspace[data-details] "open" | "closed": a column at >= 900 px, a slide-over below (open by default only where it
 //                          is a column, re-applied on every resize across 900 px, so it never starts out covering the
 //                          conversation).
-//   html[data-theme]       the rail theme toggle ("light" | "dark"), defaulting to the OS mode; not persisted.
+//   html[data-theme]       the rail theme toggle ("light" | "dark"), defaulting to the OS mode; persisted per computer by
+//                          appearance.js (MSGR-16.5-DESKTOP), never by this script.
 // MSGR-12.13-DESKTOP: where #onboarding exists, the linked signal alone no longer opens the workspace. Its data-state
 // (onboarding.js writes it from onboarding.status) decides: "onboarding" -> body[data-view] "onboarding" (only #onboarding
 // shows; the rail cannot leave it), "done" -> the workspace, anything else (undecided: the phone's state has not applied yet)

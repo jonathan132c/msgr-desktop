@@ -2,8 +2,8 @@
 // Settings > Appearance and Privacy (MSGR-16.12-DESKTOP) and Secure backups (MSGR-16.9-DESKTOP). A classic deferred script wrapped so it adds no global; text is written
 // with textContent only and every action fires only on a trusted event (event.isTrusted).
 //   - #appearance: Match system / Light / Dark (DesktopSettings.dc.html's radiogroup). The choice is the SAME renderer-local
-//     html[data-theme] override the rail's theme toggle (ui.js) writes: no capability, nothing stored, nothing sent; Match system
-//     removes the override. A rail toggle moves the checked card too (an observer on html[data-theme]); a choice here relabels the
+//     html[data-theme] override the rail's theme toggle (ui.js) writes; this script holds no capability and stores nothing
+//     (MSGR-16.5-DESKTOP: appearance.js saves a trusted choice on this computer and restores it); Match system removes the override. A rail toggle moves the checked card too (an observer on html[data-theme]); a choice here relabels the
 //     rail toggle as ui.js would. Arrow keys move and choose within the group (one tab stop, roving tabindex).
 //   - #privacy: READ-ONLY. The phone's synced Read receipts / link previews switches from the existing sync.status, shown once
 //     the initial state applied (data-state="ready"); without the bridge, a refused call or before the state applied it says

@@ -146,3 +146,56 @@
   --hit-target-desktop: 32px;
   --hit-target-touch: 44px;
 }
+
+/* Generated from design/tokens/msgr-tokens.json v1.0.0 by scripts/render-tokens.mjs; do not hand-edit. */
+/* Every mode's colours under a mode-fixed name, for previews of a mode other than the active one. */
+:root {
+  --dark-color-bg: #0F1315;
+  --dark-color-bg-deep: #0A0D0E;
+  --dark-color-surface: #171C1F;
+  --dark-color-surface-2: #131719;
+  --dark-color-raised: #1F262A;
+  --dark-color-line: #2A3338;
+  --dark-color-line-strong: #4A565B;
+  --dark-color-text: #EEF1EC;
+  --dark-color-muted: #9BA7A6;
+  --dark-color-accent: #C8F169;
+  --dark-color-on-accent: #111A00;
+  --dark-color-accent-soft: #1F2A14;
+  --dark-color-on-accent-muted: #2E3D0A;
+  --dark-color-accent-hover: #E2FAA8;
+  --dark-color-warn: #FFB199;
+  --dark-color-on-warn: #2A120A;
+  --dark-color-warn-soft: #3A1F18;
+  --dark-color-warn-tint: #2A1A14;
+  --dark-color-tint-green: #2B3A1C;
+  --dark-color-tint-orange: #3A2A1C;
+  --dark-color-tint-blue: #1C2F3A;
+  --dark-color-tint-purple: #2E1F3A;
+  --dark-color-ink-blue: #9BD3F5;
+  --dark-color-ink-purple: #D8B4F5;
+  --light-color-bg: #F7F8F4;
+  --light-color-bg-deep: #EEF0EA;
+  --light-color-surface: #FFFFFF;
+  --light-color-surface-2: #F1F3EE;
+  --light-color-raised: #E9ECE6;
+  --light-color-line: #D5DAD3;
+  --light-color-line-strong: #A9B2AC;
+  --light-color-text: #141A16;
+  --light-color-muted: #5B6663;
+  --light-color-accent: #4A6A00;
+  --light-color-on-accent: #FFFFFF;
+  --light-color-accent-soft: #E8F5C8;
+  --light-color-on-accent-muted: #DDE8C6;
+  --light-color-accent-hover: #344B00;
+  --light-color-warn: #B93A10;
+  --light-color-on-warn: #FFFFFF;
+  --light-color-warn-soft: #FCE4DA;
+  --light-color-warn-tint: #FDEBE3;
+  --light-color-tint-green: #E3F0C7;
+  --light-color-tint-orange: #FBE3D6;
+  --light-color-tint-blue: #DCEBF5;
+  --light-color-tint-purple: #ECE0F5;
+  --light-color-ink-blue: #1F5F8B;
+  --light-color-ink-purple: #6B3FA0;
+}

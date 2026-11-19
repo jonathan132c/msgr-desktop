@@ -4,6 +4,8 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { aboutBoundary } from './about-boundary.js';
 import { backupsBoundary } from './backups-boundary.js';
+import { createAppearance } from './appearance.js';
+import { appearanceBoundary } from './appearance-boundary.js';
 import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
 import { createAttachments, liveMessage, type Attachments } from './attachments.js';
 import { attachmentsBoundary } from './attachments-boundary.js';
@@ -269,6 +271,7 @@ const chats = createChats({ store: () => openStore, linked: () => link.context()
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
 const chatLayout = createChatLayout({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   rows: () => chats.rows().map((r) => r.ref) });
+const appearance = createAppearance({ store: () => openStore }); // MSGR-16.5-DESKTOP: this computer's sealed inbox/appearance; never synced, wiped with the store.
 // Chat folders (MSGR-13.4-DESKTOP): the account-wide folder list is the converged account-state folderSync value; every
 // change made here is the whole new list, applied locally and then sealed to the account's other devices by the account
 // sync (emit). The renderer names folders and chats only by opaque refs, resolved against the live list here.
@@ -470,7 +473,8 @@ void app.whenReady().then(async () => {
     // MSGR-16.12-DESKTOP: Help and About: this app's version, and a fixed named link (never a renderer URL) in the OS default browser.
     ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
     // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).
-    ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }) }));
+    ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }),
+    ...appearanceBoundary(() => appearance) })); // MSGR-16.5-DESKTOP: System / Light / Dark per device.
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

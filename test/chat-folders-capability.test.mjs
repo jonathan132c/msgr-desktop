@@ -2,6 +2,7 @@
 // chat-folders-boundary.ts, chat-folders.ts and chats.ts on state written only by production writers
 // (fixtures/folders/state.mjs): the registry entries and their exact flat schemas, malformed / foreign-sender refusals, the
 // per-launch opaque folder refs, and the rule that no aci, groupId, conversation id or synced folder id ever crosses.
+// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -20,8 +21,8 @@ test('the registry gains exactly the seven chats.folder* channels: typed, flat, 
   // MSGR-14.2-DESKTOP's messages.read, the MSGR-14.3-DESKTOP typing pair, MSGR-14.6-DESKTOP's messages.edit and MSGR-12.13-DESKTOP's
   // four onboarding.* channels.) MSGR-13.5-DESKTOP's chats.folderUndo directly follows them (the test below pins it);
   // MSGR-13.7-DESKTOP's chats.pin / chats.delete, then MSGR-14.16-DESKTOP's three preview.* channels come last.
-  assert.deepEqual(Object.keys(capabilities).slice(-59, -52), folderChannels); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*, then MSGR-16.12-DESKTOP about.* after them
-  assert.equal(Object.keys(capabilities).at(-52), 'chats.folderUndo'); // MSGR-16.9-DESKTOP appended backups.status
+  assert.deepEqual(Object.keys(capabilities).slice(-61, -54), folderChannels); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*, then MSGR-16.12-DESKTOP about.* after them
+  assert.equal(Object.keys(capabilities).at(-54), 'chats.folderUndo'); // MSGR-16.9-DESKTOP appended backups.status, then MSGR-16.5-DESKTOP appearance.*
   const done = { schemaVersion: 'number', done: 'boolean' };
   assert.deepEqual(Object.fromEntries(folderChannels.map((c) => [c, capabilities[c]])), {
     'chats.folders': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', tabs: 'number', revision: 'number' } },

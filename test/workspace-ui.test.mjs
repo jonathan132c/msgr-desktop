@@ -4,7 +4,7 @@
 // and workspace-layout.test.mjs gates the retained report.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { loadWorkspaceUi } from './fixtures/workspace/workspace-ui.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -186,7 +186,7 @@ test('the rail carries Chats, Calls, conditional Stories, the theme toggle, Sett
   assert.match(css, /\.rail\[data-stories="disabled"\] \.rail-stories \{ display: none; \}/, 'disabled Stories is not rendered');
   // The profile lays out the design's centered initials (600, 14 px); until a profile source exists it is a named gap.
   assert.match(css, /\.rail-profile \{[^}]*display: flex;[^}]*align-items: center;[^}]*justify-content: center;[^}]*font-weight: 600;[^}]*font-size: var\(--ws-profile-text\);/);
-  assert.match(css, /--ws-profile-text: 14px;/);
+  assert.match(css, /--ws-profile-text: 0\.875rem;/, '14 px under the 16 px default, scaling with the OS text size (MSGR-16.5-DESKTOP)');
   assert.match(html, /<!-- Named gap \(MSGR-13\.1-DESKTOP\): the profile initials[^>]*-->\n<span id="rail-profile"/);
 });
 test('the conversation header exposes avatar, name, verified state, timer, call, search and the details toggle; details controls are labelled', async () => {
@@ -242,6 +242,45 @@ test('workspace.css is the workspace theme file: every color and font is a token
   assert.match(css, /--ws-avatar-sm: var\(--size-control-sm\);/);
   const html = await read('src/renderer/index.html');
   assert.ok(html.indexOf('href="./link.css"') < html.indexOf('href="./workspace.css"'), 'the workspace theme loads after the shared files');
+});
+// MSGR-16.5-DESKTOP AC2: type scales with the OS / default text size. Every font size in the screen theme files is relative
+// (rem, at the design's value under the 16 px default), never a fixed px: a direct `font-size: Npx`, a `font:` shorthand
+// with px, or a custom property that a font-size reads and that is defined in px. tokens.css carries families only.
+const themeFiles = (await readdir(new URL('../src/renderer/', import.meta.url))).filter((file) => file.endsWith('.css')).sort();
+/** The fixed-px font sizes in `sources` ({file: css}), as `file: declaration`. */
+function pxFontSizes(sources) {
+  const found = [];
+  for (const [file, css] of Object.entries(sources)) {
+    for (const m of css.matchAll(/(?:^|[;{\s])(font(?:-size)?\s*:[^;}]*\d(?:\.\d+)?px[^;}]*)/g)) found.push(`${file}: ${m[1].trim()}`);
+    const sized = new Set([...css.matchAll(/font(?:-size)?\s*:[^;}]*var\((--[a-z0-9-]+)\)/g)].map((m) => m[1]));
+    for (const m of css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]*\d(?:\.\d+)?px[^;]*);/g)) if (sized.has(m[1])) found.push(`${file}: ${m[1]}: ${m[2].trim()}`);
+  }
+  return found;
+}
+test('MSGR-16.5 AC2: fonts scale with the OS text size: no screen theme file sizes type in px (planted canaries prove the scan)', async () => {
+  // The scan's own red controls: each fixed-px form is caught, the relative forms are not.
+  assert.deepEqual(pxFontSizes({ 'canary.css': '.a { font-size: 13px; }\n.b { font: 600 14px/1.2 var(--font-body); }\n:root { --c-size: 12px; }\n.c { font-size: var(--c-size); }' }),
+    ['canary.css: font-size: 13px', 'canary.css: font: 600 14px/1.2 var(--font-body)', 'canary.css: --c-size: 12px']);
+  assert.deepEqual(pxFontSizes({ 'ok.css': ':root { --d-size: 0.8125rem; --gap: 12px; }\n.d { font-size: var(--d-size); gap: var(--gap); }\n.e { font: inherit; }' }), []);
+  const sources = Object.fromEntries(await Promise.all(themeFiles.map(async (f) => [f, await read(`src/renderer/${f}`)])));
+  assert.deepEqual(pxFontSizes(sources), []);
+  const tokens = await read('src/renderer/tokens.css');
+  assert.doesNotMatch(tokens, /font-size|--font-size/, 'tokens.css carries font families only (no fixed type scale to bypass)');
+});
+test('MSGR-16.5 AC2: no component overrides a shared token with a raw colour: a literal appears only as a named theme value (--name: ...) of its one theme file', async () => {
+  const literal = /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(/;
+  const offenders = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map((d) => d.trim()).filter((d) => literal.test(d) && !/^--[a-z0-9-]+\s*:/.test(d));
+  assert.deepEqual(offenders('.x { color: #fff; } :root { --ok: #000; }'), ['color: #fff'], 'planted canary: a component literal is caught, a named value is not');
+  for (const file of themeFiles) assert.deepEqual(offenders(await read(`src/renderer/${file}`)), [], file);
+});
+test('MSGR-16.5 AC2: the shell, workspace and settings theme files hold no colour literal at all; the Appearance previews read the shared tokens\' mode-fixed names', async () => {
+  const literal = /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(/;
+  for (const file of ['shell.css', 'workspace.css', 'settings.css']) assert.doesNotMatch((await read(`src/renderer/${file}`)).replace(/\/\*[\s\S]*?\*\//g, ''), literal, file);
+  const css = await read('src/renderer/settings.css'); const tokens = await read('src/renderer/tokens.css');
+  for (const [mode, part] of [['light', 'bg'], ['light', 'accent'], ['dark', 'bg'], ['dark', 'accent']]) {
+    assert.match(css, new RegExp(`--settings-preview-${mode}-${part}: var\\(--${mode}-color-${part}\\);`), `${mode} ${part}`);
+    assert.ok(tokens.includes(`--${mode}-color-${part}: `), `tokens.css defines --${mode}-color-${part}`);
+  }
 });
 test('the generated tokens.css lets html[data-theme] override the OS mode in both directions, as the design\'s theme root does', async () => {
   const tokens = await read('src/renderer/tokens.css');

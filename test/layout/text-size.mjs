@@ -1,0 +1,92 @@
+// MSGR-16.5-DESKTOP AC2, measured in Electron (called by test/layout/probe.mjs after the workspace checks). Two windows
+// built from the PRODUCTION windowPreferences(), differing ONLY in Chromium's default text size (webPreferences
+// defaultFontSize: 16, the "Medium" default, and 24, "Very large"; the rem base the OS / browser text-size setting moves),
+// load the production entrypoint, enter the Settings view through the real rail control and MEASURE every element's
+// computed font size and the rendered height of shown headings: type must scale by exactly 24 / 16. The 16 px window
+// then measures the Appearance previews' painted colours against the shared tokens in both html[data-theme] modes.
+// Controlled state: the linked signal and the onboarding route (no bridge in these windows), as probe.mjs writes them.
+// Every wait is bounded and named on its own signal (a renderer condition re-checked each animation frame).
+// Not covered here: the native OS text-size controls themselves (a per-OS host observation).
+import { BrowserWindow } from 'electron';
+import { fileURLToPath } from 'node:url';
+import { windowPreferences } from '../../dist/main/security.js';
+import { contentHeight, textSizes, widths } from './evidence.mjs';
+
+const entry = fileURLToPath(new URL('../../dist/renderer/index.html', import.meta.url));
+
+async function settingsWindow(defaultFontSize, within) {
+  const win = new BrowserWindow({ width: widths[0], height: contentHeight, useContentSize: true, show: false,
+    webPreferences: { ...windowPreferences(), backgroundThrottling: false, defaultFontSize } });
+  const loaded = new Promise((resolve) => win.webContents.once('did-finish-load', resolve));
+  await win.loadFile(entry); await within(loaded, 20000, `text size ${defaultFontSize}: entrypoint did-finish-load`);
+  const run = (code, name) => within(win.webContents.executeJavaScript(code), 10000, `text size ${defaultFontSize}: ${name}`);
+  const until = (expr, name) => run(`(async () => { const f = () => new Promise((r) => requestAnimationFrame(() => r()));
+    while (!(${expr})) await f(); await f(); return true; })()`, name);
+  await run("document.getElementById('onboarding').dataset.state = 'done'; document.getElementById('sync').hidden = false; true", 'linked signal');
+  await until("document.body.dataset.view === 'workspace'", 'workspace view');
+  await run("document.getElementById('rail-settings').click(); true", 'open Settings');
+  await until("document.body.dataset.view === 'settings'", 'settings view');
+  return { win, run };
+}
+
+/** Every element's computed font size in document order, plus the shown headings' rendered heights. */
+const typeScan = `(() => { const els = [...document.querySelectorAll('*')];
+  const id = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.classList.length ? '.' + [...el.classList].join('.') : '');
+  const shown = (el) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+  const field = (el) => el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && ['text', 'search', ''].includes(el.getAttribute('type') || ''));
+  const text = (el) => field(el) || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== '');
+  return { root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    sizes: els.map((el) => [id(el), parseFloat(getComputedStyle(el).fontSize), text(el)]),
+    headings: [...document.querySelectorAll('.settings-title, .settings-section h2, .settings-choice-label')].filter(shown)
+      .map((el) => [id(el), el.getBoundingClientRect().height, parseFloat(getComputedStyle(el).fontSize)]) }; })()`;
+
+/** The Appearance previews' painted backgrounds and the shared tokens' mode-fixed colours, resolved in the page. */
+const previewScan = `(() => { const probe = document.createElement('span'); document.body.append(probe);
+  const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+  const bg = (cls) => getComputedStyle(document.querySelector('.' + cls)).backgroundImage;
+  const out = { theme: document.documentElement.dataset.theme || 'system', light: bg('settings-preview-light'), dark: bg('settings-preview-dark'),
+    system: bg('settings-preview-system'), tokens: Object.fromEntries(['light-color-bg', 'light-color-accent', 'dark-color-bg', 'dark-color-accent']
+      .map((n) => [n, resolve('--' + n)])) };
+  probe.remove(); return out; })()`;
+
+export async function probeTextSize({ check, report, within }) {
+  const scans = {}, wins = [];
+  try {
+    for (const size of textSizes) {
+      const w = await settingsWindow(size, within); wins.push(w.win);
+      scans[size] = await w.run(typeScan, 'type scan');
+      if (size === textSizes[0]) {
+        const previews = [];
+        for (const theme of ['light', 'dark']) {
+          await w.run(`document.documentElement.dataset.theme = '${theme}'; true`, `theme ${theme}`);
+          previews.push(await w.run(previewScan, `preview scan (${theme})`));
+        }
+        report.measurements.appearancePreviews = previews;
+      }
+    }
+  } finally {
+    for (const win of wins) win.destroy();
+  }
+  const [base, large] = textSizes.map((s) => scans[s]), ratio = textSizes[1] / textSizes[0];
+  const paired = base.sizes.length === large.sizes.length && base.sizes.every(([id], i) => large.sizes[i][0] === id);
+  // Elements carrying text (a non-blank text node of their own, or a text field) must scale exactly. Elements with no text
+  // of their own (icon-only buttons and their SVG, a checkbox) keep Chromium's UA control font, which renders no type; they
+  // are listed, not passed over silently, and must still not stay fixed.
+  const rows = paired ? base.sizes.map(([id, px, hasText], i) => ({ id, px, large: large.sizes[i][1], hasText })) : [];
+  const off = (r) => Math.abs(r.large - r.px * ratio) > 0.05, fmt = (r) => `${r.id}: ${r.px} -> ${r.large}`;
+  const unscaled = paired ? rows.filter((r) => r.hasText && off(r)).map(fmt) : ['element lists differ'];
+  const textless = rows.filter((r) => !r.hasText && off(r)), fixed = rows.filter((r) => r.large <= r.px).map(fmt);
+  const headings = base.headings.map(([id, h, px], i) => ({ id, base: { h, px }, large: large.headings[i] && { h: large.headings[i][1], px: large.headings[i][2] } }));
+  report.measurements.textSize = { defaultFontSizes: [...textSizes], ratio, root: [base.root, large.root], elements: rows.length,
+    textElements: rows.filter((r) => r.hasText).length, unscaled, unscaledCount: unscaled.length, fixed,
+    textlessControlFont: { count: textless.length, elements: textless.map(fmt) }, headings };
+  check(`MSGR-16.5 AC2: raising the default text size ${textSizes[0]} -> ${textSizes[1]} px scales every text-bearing element's type by exactly ${ratio}, none stays fixed, and the shown Settings headings render taller in proportion`,
+    base.root === textSizes[0] && large.root === textSizes[1] && report.measurements.textSize.textElements > 100 && unscaled.length === 0 && fixed.length === 0 && headings.length >= 3
+      && headings.every((x) => x.large && x.large.h >= x.base.h * ratio * 0.85 && x.large.h <= x.base.h * ratio * 1.15), report.measurements.textSize);
+  const p = report.measurements.appearancePreviews;
+  const has = (s, ...colors) => colors.every((c) => typeof s === 'string' && s.includes(c));
+  check('MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
+    p.length === 2 && p.every((x) => has(x.light, x.tokens['light-color-bg'], x.tokens['light-color-accent']) && has(x.dark, x.tokens['dark-color-bg'], x.tokens['dark-color-accent'])
+      && has(x.system, x.tokens['light-color-bg'], x.tokens['dark-color-bg']) && x.tokens['light-color-bg'] === 'rgb(247, 248, 244)' && x.tokens['dark-color-bg'] === 'rgb(15, 19, 21)')
+      && p[0].light === p[1].light && p[0].dark === p[1].dark, p);
+}
