@@ -24,7 +24,7 @@
 //   - MSGR-14.15-DESKTOP: a message's http(s) links are focusable, href-less `a.msg-link` nodes inside its text; a trusted
 //     click or Enter/Space on one asks messages.openUrl (opaque refs + the link's index) to open it in the OS default
 //     browser. Rendering, receiving and re-deriving never open anything.
-//   - MSGR-14.2-DESKTOP: every own bubble carries its receipt state (data-state sent | delivered | read) and the newest one
+//   - MSGR-14.2-DESKTOP: every own bubble carries its state (sending until a local text's relay ack, then sent | delivered | read) and the newest one
 //     names it after the time ("13:44 · Delivered", as Desktop.dc.html draws it); a receipt that moves a state moves the
 //     revision, so the re-derive repaints it in place. messages.read marks the ACTIVE chat read, only while the page is
 //     visible and its newest window (with an incoming message) shows: after a load, a re-derive that changed what shows, a
@@ -42,6 +42,8 @@
 //     place (see reactAction / paintReactions); reactions.js owns the six-emoji row and the picker.
 //   - MSGR-14.7-DESKTOP: every row carries the Delete for me action (button.msg-delete, data-action delete) for delete.js; a
 //     deleted message leaves the next re-derive (the revision moved), so its bubble is removed in place.
+//   - MSGR-14.25-DESKTOP: a text sent from the composer shows as its own bubble at the keypress (data-state sending), before
+//     compose.js's send is answered, then adopts the authoritative ref in place and stays sending until the relay ack.
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
@@ -145,8 +147,8 @@
   // MSGR-14.6-DESKTOP: an edited message says so after its time ("13:44 · Edited", the same meta line; iOS's word), before
   // the newest own bubble's receipt state.
   const stateNames = Object.freeze({ delivered: 'Delivered', read: 'Read' });
-  const ownState = (m) => (m.outgoing === true && Object.hasOwn(stateNames, str(m.state)) ? str(m.state) : m.outgoing === true ? 'sent' : '');
-  const metaText = (m, newest) => [str(m.timeLabel), m.edited === true ? 'Edited' : '', newest && ownState(m) !== 'sent' && ownState(m) !== '' ? stateNames[ownState(m)] : '']
+  const ownState = (m) => (m.outgoing === true && (m.state === 'sending' || Object.hasOwn(stateNames, str(m.state))) ? str(m.state) : m.outgoing === true ? 'sent' : '');
+  const metaText = (m, newest) => [str(m.timeLabel), m.edited === true ? 'Edited' : '', newest ? stateNames[ownState(m)] ?? '' : '']
     .filter((s) => s !== '').join(' · ');
   // MSGR-14.6-DESKTOP: an own text message the main process says is still editable (under 24 h) carries data-editable and a
   // trailing button.msg-actions, the menu trigger (compose.js opens the menu from it and asks for the edit; the main process
@@ -329,14 +331,40 @@
     if (!Array.from(transcript.children).some((n) => n.className === 'msg')) return;
     void bridge.invoke('messages.read', { chatRef: shownRef }).catch(() => null);
   };
+  // MSGR-14.25-DESKTOP optimistic sends: compose.js signals each text send (`msgr-send` on #transcript, see below). Its bubble
+  // is built here at once by bubble() (data-state sending, data-pending, a provisional `pending-<id>` ref no channel accepts,
+  // quotable false, its Delete disabled), kept at the end of the newest window across re-derives until the answer, then
+  // settled IN PLACE: re-tagged with the answer's opaque message ref and given the Reply / React actions, so the re-derive
+  // keeps the SAME node and paints its native state (sending until the relay ack). Only the answer's ref identifies it.
+  // While an unanswered send exists, previously unseen own rows wait for its answer (incoming and known rows still update),
+  // so a poll racing the answer cannot duplicate it or adopt another device's identical text. Rendering only.
+  const pendingSends = new Map();
+  const pendingFor = (chat) => Array.from(pendingSends.values()).filter((p) => p.chat === chat).map((p) => p.node);
+  const forgetSend = (id) => { pendingSends.delete(id); transcript.dataset.pendingSends = String(pendingSends.size); };
+  // The cache owns only unanswered sends in the selected chat. An answer or switch releases it immediately, even if
+  // history cannot load. Confirmed nodes live only in the DOM and follow authoritative reconciliation, including removal
+  // when expired, deleted, or outside its 200 rows. A late answer for a departed chat relies on history alone.
+  const leaveSends = (chat) => { for (const [id, p] of pendingSends) if (p.chat !== chat) { p.node.remove(); forgetSend(id); } };
+  const settle = (node, m) => {
+    const del = Array.from(node.children).find((c) => c.className === 'msg-delete') ?? null;
+    node.dataset.messageRef = str(m.messageRef); delete node.dataset.pending;
+    if (del) del.disabled = false;
+    if (str(m.quoteState) !== '') { node.insertBefore(quoteBlock(m), del); node.dataset.quote = str(m.quoteState); }
+    if (replyable(m)) { node.insertBefore(replyAction(), del); delete node.dataset.quotable; }
+    if (m.reactable === true) { node.insertBefore(reactAction(), del); node.dataset.reactable = 'true'; }
+  };
   /** The re-derived window over the bubbles shown: kept nodes stay (text/time rewritten only when changed), order follows the
    * answers. True when anything shown changed. */
   const reconcile = (answers) => {
     let changed = false;
     const put = (node, value) => { if (node.textContent !== value) { node.textContent = value; changed = true; } };
     const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n])), newest = newestOwn(answers);
+    const pending = Array.from(pendingSends.values()).filter((p) => p.chat === shownRef);
+    const waiting = pending.length > 0;
     const nodes = answers.map((m, i) => {
+      if (waiting && m.outgoing === true && !known.has(str(m.messageRef)) && !pending.some((p) => p.before.has(str(m.messageRef)))) return null;
       const n = known.get(str(m.messageRef));
+      if (n?.dataset.pending !== undefined) { settle(n, m); changed = true; }
       if (n !== undefined && n.dataset.kind === 'system' && m.kind === 'system') { put(n.children[0], str(m.text)); put(n.children[1], str(m.timeLabel)); return n; }
       if (n === undefined || (n.dataset.kind === 'system') !== (m.kind === 'system') || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')
         || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)
@@ -355,14 +383,16 @@
       if (n.dataset.sender !== str(m.sender)) n.dataset.sender = str(m.sender);
       if (paintReactions(box, n, m)) changed = true;
       return n;
-    });
-    const wanted = new Set(nodes);
+    }).filter((n) => n !== null);
+    // Only unanswered bubbles stay after the authoritative rows. A confirmed absent row is gone, including its text.
+    const ordered = [...nodes, ...pendingFor(shownRef)], wanted = new Set(ordered);
     for (const n of Array.from(transcript.children)) if (!wanted.has(n)) { n.remove(); changed = true; }
-    nodes.forEach((n, i) => { if (transcript.children[i] !== n) { transcript.insertBefore(n, transcript.children[i] ?? null); changed = true; } });
+    ordered.forEach((n, i) => { if (transcript.children[i] !== n) { transcript.insertBefore(n, transcript.children[i] ?? null); changed = true; } });
     return changed;
   };
   /** One load (or, with `refresh`, one re-derive of the newest window applied in place); a later load supersedes it. */
   const show = async (chatRef, messageRef, refresh = false) => {
+    if (!refresh) leaveSends(chatRef);
     const mine = ++loads;
     if (!refresh) { busy++; applied = ''; }
     let o = null, answers = [], seen = '';
@@ -384,10 +414,12 @@
       applied = seen; void paintThumbs(); return;
     }
     delete transcript.dataset.target;
+    const keptSends = chatRef === shownRef ? Array.from(transcript.children).filter((n) => n.dataset.pending !== undefined) : [];
     shownRef = chatRef; live = false;
     if (failed) { transcript.replaceChildren(); transcript.dataset.state = 'unavailable'; transcript.dataset.live = 'false'; transcript.dataset.load = String(mine); return; }
     const newest = newestOwn(answers);
-    transcript.replaceChildren(...answers.map((m, i) => bubble(m, i === newest)));
+    if (messageRef === '') { transcript.replaceChildren(...new Set([...keptSends, ...pendingFor(chatRef)])); reconcile(answers); }
+    else transcript.replaceChildren(...answers.map((m, i) => bubble(m, i === newest)));
     applied = seen;
     const target = messageRef !== '' && Number.isInteger(o.focus) && o.focus >= 0 ? transcript.children[o.focus] ?? null : null;
     if (target !== null) {
@@ -411,6 +443,39 @@
     setTimeout(() => { void (due() ? show(shownRef, '', true) : Promise.resolve()).then(guardThumbs).then(paintThumbs).then(poll, poll); }, refreshMs);
   };
   poll();
+  // MSGR-14.25-DESKTOP: compose.js's send signal (see pendingSends above). start: the bubble at once, also after navigation
+  // to a search result or quote (sending returns to the newest window); taken: the answer's ref and ONE re-derive now (not on the
+  // next tick); failed (or taken without a usable ref): removed.
+  transcript.addEventListener('msgr-send', (event) => {
+    const d = event.detail, id = str(d?.id), chat = str(d?.chatRef);
+    if (id === '' || chat === '') return;
+    if (d.phase === 'start' && !pendingSends.has(id) && str(d.text).trim() !== '') {
+      if (chat !== selectedRef() || chat !== shownRef || transcript.dataset.state === 'unavailable') return;
+      const node = bubble({ messageRef: `pending-${id}`, text: str(d.text), outgoing: true, quotable: false, reactable: false, kind: 'text' });
+      node.dataset.state = 'sending'; node.dataset.pending = id;
+      const del = Array.from(node.children).find((c) => c.className === 'msg-delete'); if (del) del.disabled = true;
+      const before = new Set(Array.from(transcript.children).map((n) => n.dataset.messageRef));
+      pendingSends.set(id, { node, chat, before });
+      transcript.dataset.pendingSends = String(pendingSends.size);
+      transcript.appendChild(node);
+      if (!live) {
+        live = true; applied = ''; delete transcript.dataset.target;
+        transcript.dataset.live = 'true'; transcript.dataset.state = 'loaded';
+        void show(chat, '');
+      }
+      return;
+    }
+    const p = pendingSends.get(id);
+    const ref = str(d.messageRef);
+    if (p && d.phase === 'taken' && /^[0-9a-f]{32}$/.test(ref)) { forgetSend(id); p.node.dataset.messageRef = ref; }
+    else if (p) { forgetSend(id); p.node.remove(); }
+    // A prior poll may already have observed this revision while the send's identity was unknown, or may still be in flight.
+    // Invalidate it so even an unchanged window reconciles the now-confirmed node on this pass (or the next poll).
+    if (chat === shownRef && chat === selectedRef()) {
+      applied = '';
+      if (d.phase === 'taken' && live) void show(shownRef, '', busy === 0);
+    }
+  });
   // Shown again (restored, unminimized, back from another space): catch up at once instead of on the next tick.
   // MSGR-14.2-DESKTOP: what arrived while hidden is read only once the page shows again.
   // MSGR-14.20-DESKTOP: hidden clears every painted thumbnail at once (before anything else runs); shown asks again.
@@ -433,6 +498,7 @@
     if (row === null || row.parentNode !== rows || picking) return;
     if (!bar.hidden && bar.dataset.chatRef !== row.dataset.ref) closeBar(false);
     if (transcript.dataset.kept !== undefined && transcript.dataset.kept === row.dataset.ref) {
+      leaveSends(row.dataset.ref);
       const mine = ++loads; shownRef = row.dataset.ref; live = transcript.dataset.live === 'true'; applied = '';
       transcript.dataset.state = 'kept'; transcript.dataset.load = String(mine); markRead(); return;
     }

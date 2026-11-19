@@ -34,7 +34,7 @@ export function withAccountHelpers(h) {
     /** The phone sends these documents, in order; resolves once persisted, acknowledged and applied. */
     async phoneSends(docs, options) { await h.deliver(await h.phoneFrames(docs, options)); },
     /** A restart that keeps the account-sync composition. */
-    async relaunch() { return withAccountHelpers(await h.restart()); },
+    async relaunch(options = {}) { return withAccountHelpers(await h.restart(options)); },
     /** Puts of the account-state record (one per applied change). */
     accountPuts: () => h.puts.filter((p) => p.ns === 'profile' && p.id === 'account-state').length,
   });

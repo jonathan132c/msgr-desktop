@@ -8,17 +8,207 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { chatRef } from '../dist/main/chats.js';
+import { maxSentHistory } from '../dist/main/outbox.js';
 import { createMessageSearch, historyRecordId, indexFormat, indexRecordId, manifestRecordId, maxResults, messageRef, searchNamespace, segmentSize, shardOf, tokenize } from '../dist/main/search.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
+import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { T, searchFixture, history, plaintextNeedles } from './fixtures/search/state.mjs';
 
 const minute = 60_000;
+// These recovery fixtures seal and decrypt 64 real receipts plus multi-segment encrypted history. Bound the whole
+// scenario separately from each service wait; the regression limits are exact history reads/writes, not elapsed time.
+const recoveryTimeoutMs = 300_000, recoverySettleMs = 180_000;
 const refOf = (conversationId, id) => ({ chatRef: chatRef(conversationId), messageRef: messageRef(conversationId, id) });
 const found = (hits) => hits.map((h) => ({ chatRef: h.chatRef, messageRef: h.messageRef }));
 const results = async (f, text, scope = '') => {
   const run = await f.call('search.run', { text, chatRef: scope });
   return Promise.all(Array.from({ length: run.count }, (_, index) => f.call('search.result', { index })));
 };
+
+test('MSGR-14.25 native send state persists until a relay ack, moves the revision, and never revives an expired or deleted message', async () => {
+  const f = await searchFixture();
+  try {
+    const conversationId = 'conv-mara', ref = chatRef(conversationId), at = f.clock.now;
+    const message = (id, extra = {}) => ({ conversationId, id, at, outgoing: true, text: 'local waiting text', expiresAt: null, sending: true, ...extra });
+    await f.search.recordMessageHistory([message('waiting'), message('expires', { expiresAt: at + 10 }), message('deleted')]);
+    assert.equal(f.search.transcript(ref, null).messages[0].sending, true);
+    // Other changes cannot accidentally clear the pending state or produce an off-schema slot (sending is its final key).
+    await f.search.editMessage(conversationId, 'waiting', 'edited while queued', at + 1, true);
+    await f.search.reactToMessage(conversationId, 'waiting', '11111111-1111-4111-8111-111111111111', '👍', at + 2);
+    const reopened = createMessageSearch({ store: () => f.h.store(), linked: () => true, now: () => f.clock.now });
+    const pending = reopened.transcript(ref, null), row = pending.messages.find((m) => m.id === 'waiting');
+    assert.deepEqual([row.sending, row.text], [true, 'edited while queued'], 'pending state is sealed with the message, not an in-memory correction-cache entry');
+    assert.equal(await reopened.markSent(conversationId, 'waiting'), true);
+    const sent = reopened.transcript(ref, null), after = sent.messages.find((m) => m.id === 'waiting');
+    assert.notEqual(sent.revision, pending.revision, 'ack moves the revision even though text, count and receipts are unchanged');
+    assert.deepEqual([after.messageRef, after.sending, after.text, after.edited, after.reactions], [row.messageRef, undefined, row.text, true, row.reactions]);
+    assert.equal(await reopened.markSent(conversationId, 'waiting'), false, 'duplicate ack is a no-op');
+    assert.equal(reopened.transcript(ref, null).revision, sent.revision);
+    await reopened.deleteMessage(conversationId, 'deleted');
+    f.clock.now += 10;
+    assert.equal(await reopened.markSent(conversationId, 'expires'), false, 'an expired slot is not rewritten');
+    assert.equal(await reopened.markSent(conversationId, 'deleted'), false, 'a tombstone is never revived');
+    assert.equal(await reopened.markSent(conversationId, 'unknown'), false);
+    assert.deepEqual(reopened.transcript(ref, null).messages.map((m) => m.id), ['waiting']);
+    await assert.rejects(reopened.recordMessageHistory([message('incoming', { outgoing: false })]), /history refused/);
+    await assert.rejects(reopened.recordMessageHistory([message('system', { system: 60, text: '' })]), /history refused/);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.25 startup recovery scans multi-segment history once for 64 retained receipts, including when mixed with an acknowledged text', { timeout: recoveryTimeoutMs }, async () => {
+  const f = await messagesFixture({ aliceDevices: 1, settleMs: recoverySettleMs });
+  try {
+    const store = f.h.store(), member = f.h.chats.members().find((m) => m.aci === alice), own = f.h.ctx.aci, at = f.h.clock.now;
+    const conversations = [member.id, 'unrelated-recovery-history'], size = segmentSize * 2 + 1;
+    await f.h.search.recordMessageHistory(conversations.flatMap((conversationId) => Array.from({ length: size }, (_, i) => ({
+      conversationId, id: `${own}:${at - size + i}`, at: at - size + i, outgoing: true,
+      text: 'archived recovery row', expiresAt: null, sending: true,
+    }))));
+    for (let i = 0; i < maxSentHistory; i++) assert.equal(await f.messages.sendReceipt(alice, 'delivery', [at - size + i]), true);
+    await f.settled('64 receipt sends acknowledged before startup recovery');
+    const docs = (await f.reads(f.device(alice))).map((d) => JSON.parse(d.text));
+    assert.equal(docs.length, maxSentHistory, 'real libsignal receipt sends fill the retained outbox');
+    assert.ok(docs.every((d) => d.kind === 'receipt'));
+    const entries = f.h.mailbox.history().sent;
+    assert.equal(entries.length, maxSentHistory);
+    assert.ok(entries.every((e) => e.state === 'sent' && e.id.startsWith('message-')));
+
+    const reads = [], writes = [], spy = {
+      get(ns, id) { reads.push(id); return store.get(ns, id); },
+      async put(ns, id, value) { writes.push(id); await store.put(ns, id, value); },
+    };
+    const coldSearch = () => createMessageSearch({ store: () => spy, linked: () => true, now: () => f.h.clock.now });
+    const manifest = store.get(searchNamespace, manifestRecordId), n = manifest.conversations.findIndex((c) => c.id === member.id);
+    const expected = Array.from({ length: manifest.conversations[n].segments }, (_, s) => historyRecordId(n, s));
+    const boundedReads = () => {
+      assert.deepEqual(reads.filter((id) => id.startsWith('search-history-')).sort(), [...expected].sort(),
+        'one read per affected segment, independent of retained receipt count; no unrelated history read');
+      assert.equal(reads.filter((id) => id === manifestRecordId).length, 1, 'one manifest read for the entire recovery batch');
+    };
+    const before = expected.map((id) => store.get(searchNamespace, id));
+    f.h.search = coldSearch(); // No live correction cache or history derive supplies the startup targets.
+    await f.messages.start(); await f.settled('receipt-only startup recovery settled');
+    boundedReads();
+    assert.deepEqual(writes, [], 'receipt acknowledgements never clear unrelated pending text markers');
+    assert.deepEqual(expected.map((id) => store.get(searchNamespace, id)), before);
+
+    // Reproduce the crash window: the relay's sent entry lands, but the consumer has not cleared the text marker yet.
+    f.h.search = { ...f.h.search, markSent: async () => false };
+    const answer = await f.call('messages.send', { ref: member.row.ref, text: 'acknowledged before recovery', quoteRef: '' });
+    assert.equal(answer.sent, true);
+    await f.settled('text acknowledgement persisted before marker recovery');
+    assert.equal(f.h.search.quotable(member.row.ref, answer.messageRef).sending, true);
+    reads.length = 0; writes.length = 0; f.h.search = coldSearch();
+    await f.messages.start(); await f.settled('mixed text and receipt startup recovery settled');
+    boundedReads();
+    assert.deepEqual(writes, [expected.at(-1)], 'only the acknowledged text segment is sealed, once');
+    assert.equal(f.h.search.quotable(member.row.ref, answer.messageRef).sending, undefined, 'the durable relay ack clears its text marker');
+    assert.equal(store.get(searchNamespace, expected[0]).messages[0].sending, true, 'a text with no relay ack remains pending');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.25 batched ack recovery validates all targets before writes and preserves deleted, expired and unacknowledged texts', async () => {
+  const f = await searchFixture();
+  try {
+    const store = f.h.store(), writes = [], at = f.clock.now;
+    let rejectNextWrite = false;
+    const row = (conversationId, id, extra = {}) => ({ conversationId, id, at, outgoing: true, text: 'pending recovery text', expiresAt: null, sending: true, ...extra });
+    await f.search.recordMessageHistory([row('conv-mara', 'same'), row('conv-mara', 'next'), row('conv-mara', 'expired', { expiresAt: at }),
+      row('conv-mara', 'deleted'), row('conv-mara', 'unacknowledged'), row('conv-priya', 'same')]);
+    await f.search.deleteMessage('conv-mara', 'deleted');
+    const spy = { get: (...args) => store.get(...args),
+      put: async (ns, id, value) => {
+        if (rejectNextWrite) { rejectNextWrite = false; throw new Error('injected acknowledgement write failure'); }
+        writes.push(id); await store.put(ns, id, value);
+      } };
+    let current = spy;
+    const search = createMessageSearch({ store: () => current, linked: () => true, now: () => f.clock.now });
+    const targets = [row('conv-mara', 'same'), row('conv-mara', 'same'), row('conv-mara', 'next'), row('conv-mara', 'expired'),
+      row('conv-mara', 'deleted'), row('conv-mara', 'absent-receipt'), row('conv-priya', 'same')].map(({ conversationId, id }) => ({ conversationId, id }));
+    const ids = [historyRecordId(0, 0), historyRecordId(1, 0)], before = ids.map((id) => store.get(searchNamespace, id));
+    assert.equal(await search.markSentBatch([{ conversationId: 'conv-mara', id: 'absent-receipt' }]), 0, 'cache the complete pending-text locations before the failed batch');
+    const bad = { ...before[1], conversationId: 'wrong-chat' };
+    await store.put(searchNamespace, ids[1], bad);
+    await assert.rejects(search.markSentBatch(targets), /search state refused/);
+    assert.deepEqual(writes, [], 'a corrupt later target prevents earlier marker writes');
+    assert.deepEqual(store.get(searchNamespace, ids[0]), before[0]);
+    assert.deepEqual(store.get(searchNamespace, ids[1]), bad, 'corrupt history is never overwritten');
+    await store.put(searchNamespace, ids[1], before[1]);
+    await assert.rejects(search.markSentBatch([{ conversationId: 'conv-mara', id: '' }]), /search state refused/);
+    assert.equal(await search.markSentBatch([]), 0);
+    assert.deepEqual(writes, []);
+    assert.equal(await search.markSentBatch(targets), 3, 'duplicate targets count once and equal ids in different chats remain distinct');
+    assert.deepEqual(writes, ids, 'each changed segment is written once');
+    const mara = store.get(searchNamespace, ids[0]).messages;
+    assert.deepEqual(mara.map((m) => [m.id, m.sending]), [['same', undefined], ['next', undefined], ['expired', true], ['deleted', undefined], ['unacknowledged', true]]);
+    assert.deepEqual(mara[3], { id: 'deleted' }, 'the tombstone stays a tombstone');
+    writes.length = 0;
+    assert.equal(await search.markSentBatch(targets), 0);
+    assert.deepEqual(writes, [], 'replaying the batch performs no writes');
+    await search.recordMessageHistory([row('conv-mara', 'new-after-recovery')]);
+    await search.markSent('conv-mara', 'absent-receipt');
+    rejectNextWrite = true;
+    await assert.rejects(search.markSent('conv-mara', 'new-after-recovery'), /injected acknowledgement write failure/);
+    assert.equal(await search.markSent('conv-mara', 'new-after-recovery'), true, 'a failed seal drops cached removals so its acknowledgement can be retried');
+    assert.equal(search.quotable(chatRef('conv-mara'), messageRef('conv-mara', 'new-after-recovery')).sending, undefined);
+    await search.recordMessageHistory([row('conv-mara', 'later-text')]);
+    assert.equal(await search.markSent('conv-mara', 'later-text'), true, 'a history write invalidates cached absence before a later text acknowledgement');
+    await f.search.recordMessageHistory([row('conv-mara', 'reopened-text')]);
+    current = { ...spy };
+    assert.equal(await search.markSent('conv-mara', 'reopened-text'), true, 'a replacement store drops locations from the previous store');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-14.25 pending receipts acknowledged after restart share one history scan and still settle a queued text', { timeout: recoveryTimeoutMs }, async () => {
+  const f = await messagesFixture({ aliceDevices: 1, settleMs: recoverySettleMs });
+  let g = f;
+  try {
+    const member = f.h.chats.members().find((m) => m.aci === alice), own = f.h.ctx.aci, at = f.h.clock.now, size = segmentSize * 2 + 1;
+    await f.h.search.recordMessageHistory([member.id, 'unrelated-reconnect-history'].flatMap((conversationId) => Array.from({ length: size }, (_, i) => ({
+      conversationId, id: `${own}:${at - size + i}`, at: at - size + i, outgoing: true,
+      text: 'archived reconnect row', expiresAt: null, sending: true,
+    }))));
+    // Install the real peer session before going offline, so receipts are sealed and durably queued rather than unsealed.
+    assert.equal(await f.messages.sendReceipt(alice, 'delivery', [at - 1]), true);
+    await f.settled('peer session installed before disconnect');
+    assert.deepEqual((await f.reads(f.device(alice))).map((d) => JSON.parse(d.text)),
+      [{ v: 1, kind: 'receipt', type: 'delivery', timestamps: [at - 1] }], 'consume the warm-up batch before the relay request log restarts');
+    f.h.disconnect();
+    for (let i = 0; i < maxSentHistory / 2; i++) assert.equal(await f.messages.sendReceipt(alice, 'delivery', [at - size + i]), true);
+    const answer = await f.call('messages.send', { ref: member.row.ref, text: 'text queued among receipts', quoteRef: '' });
+    assert.equal(answer.sent, true);
+    for (let i = maxSentHistory / 2; i < maxSentHistory; i++) assert.equal(await f.messages.sendReceipt(alice, 'delivery', [at - size + i]), true);
+    await f.settled('offline receipt backlog and text persisted');
+    const queued = f.h.mailbox.outbox().filter((e) => e.destinationAci === alice && e.state === 'pending');
+    assert.equal(queued.length, maxSentHistory + 1);
+    assert.equal(f.h.search.quotable(member.row.ref, answer.messageRef).sending, true, 'a queued text remains pending before any relay acknowledgement');
+
+    const reads = [], writes = [], restart = f.h.relaunch;
+    // Instrument the newly opened store before the production fixture composes a fresh message consumer (no kind cache).
+    f.h.relaunch = async (options) => {
+      const h = await restart(options), store = h.store(), spy = {
+        get(ns, id) { reads.push(id); return store.get(ns, id); },
+        async put(ns, id, value) { writes.push(id); await store.put(ns, id, value); },
+      };
+      h.search = createMessageSearch({ store: () => spy, linked: () => true, now: () => h.clock.now });
+      return h;
+    };
+    g = await f.relaunch(); // start -> reconnect -> every relay answer and message-lane job settled, bounded by the fixture.
+    const store = g.h.store(), manifest = store.get(searchNamespace, manifestRecordId), n = manifest.conversations.findIndex((c) => c.id === member.id);
+    const expected = Array.from({ length: manifest.conversations[n].segments }, (_, s) => historyRecordId(n, s));
+    assert.deepEqual(reads.filter((id) => id.startsWith('search-history-')).sort(), [...expected, expected.at(-1)].sort(),
+      'one full scan shared by startup and all restarted receipt callbacks; only the queued text re-reads its own segment');
+    assert.deepEqual(writes, [expected.at(-1)], 'only the relay-acknowledged text is sealed, once');
+    assert.equal(store.get(searchNamespace, expected[0]).messages[0].sending, true, 'receipt targets never clear unrelated pending text markers');
+    assert.equal(g.h.search.quotable(member.row.ref, answer.messageRef).sending, undefined, 'the queued text settles through its real relay acknowledgement');
+    assert.equal(g.h.mailbox.outbox().filter((e) => e.destinationAci === alice && e.state === 'pending').length, 0);
+    assert.deepEqual(g.puts(alice).map((p) => p.status), Array(maxSentHistory + 1).fill(200), 'every pending entry is acknowledged after restart');
+    const docs = (await g.reads(g.device(alice))).map((d) => JSON.parse(d.text));
+    assert.equal(docs.filter((d) => d.kind === 'receipt').length, maxSentHistory, 'real libsignal receipts survive the restart');
+    assert.equal(docs.filter((d) => d.kind === 'text' && d.body === 'text queued among receipts').length, 1);
+    assert.deepEqual(await g.reads(g.device(alice)), [], 'each restarted relay batch is read exactly once');
+  } finally { await g.cleanup(); }
+});
 
 test('AC1 chat-list search finds the seeded matches newest first, across chats, only in chats the list shows', async () => {
   const f = await searchFixture();

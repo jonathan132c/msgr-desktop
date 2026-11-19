@@ -6,8 +6,14 @@
 //   - Enter sends; Shift+Enter is left to the field (a new line). While an IME composition is open (compositionstart ..
 //     compositionend, or a keydown the platform marks isComposing / keyCode 229) Enter only commits the composition: nothing
 //     is sent and the composed text is kept. Send does the same as Enter.
-//   - The field is cleared only after messages.send answered that the text was taken (queued or waiting); otherwise the text
-//     stays. Text typed while the send was in flight stays (only the sent prefix goes) and becomes the draft. The sent message then shows through search.js's own transcript re-derive (once per message ref).
+//   - MSGR-14.25-DESKTOP: Enter clears the field AT ONCE (the sent text kept aside) and the field stays open for typing and
+//     further sends while a send is unanswered (no in-flight block for a text). The send is signalled to search.js, the
+//     transcript's owner, as a `msgr-send` CustomEvent on #transcript (detail {phase start | taken | failed, id, chatRef, text
+//     on start, messageRef on taken}), so the own bubble shows optimistically at the keypress, before messages.send answers
+//     (and so before the relay acknowledges it). Re-derivation keeps it sending until main records the relay's ack. A
+//     send that did not go restores its text into the field AHEAD of anything typed since (into that chat's draft when
+//     another chat is open, into the kept draft while an edit is open) and its bubble is removed. Text typed during a send
+//     becomes the draft; the sent text is never saved back as one.
 //   - Each chat keeps its draft: opening a chat restores drafts.get (unless typing already started), and every change is
 //     saved by drafts.set after a short pause, at once when another chat opens.
 //   - The field grows with its content up to workspace.css's max-height, then scrolls.
@@ -92,7 +98,15 @@
     for (const id of ['composer-quote-author', 'composer-quote-text']) { const n = by(id); if (n) n.textContent = ''; }
     chip.hidden = true; chip.dataset.quoteRef = ''; chip.dataset.quoteChat = ''; chip.dataset.state = 'cleared';
   };
-  let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, saving = 0, loads = 0, typingIn = '';
+  // `sending`: an EDIT is in flight (a text send never blocks the field, MSGR-14.25-DESKTOP); `sendIds` numbers text sends.
+  let ref = '', composing = false, sending = false, timer = null, pending = null, edits = 0, sends = 0, saves = 0, saving = 0, loads = 0, typingIn = '', sendIds = 0;
+  // Only while text sends are unanswered: their chat's latest compose draft, including after a switch or during an edit.
+  // A late send clears main's draft; restore the latest local text afterward, never that send's text or an edit's wording.
+  const sendingDrafts = new Map();
+  const rememberDraft = (chat, text) => {
+    const d = sendingDrafts.get(chat);
+    if (d && d.text !== text) { d.text = text; d.dirty = true; }
+  };
   // Attachments: the files waiting their turn, whether one is in flight, and the staged refs of failed uploads ({ref, chat}).
   let queue = [], attaching = false, retries = [], attachments = 0, fileSaves = 0, fileRetries = 0;
   // MSGR-14.6-DESKTOP: the edit in progress ({chat, messageRef, draft: the field's text before editing}), or null.
@@ -100,7 +114,7 @@
   const cancelButton = by('composer-cancel');
   const retryable = () => retries.some((r) => r.chat === ref);
   const update = () => {
-    sendButton.disabled = editing !== null ? sending || field.value.trim() === '' : sending || attaching || ref === '' || (field.value.trim() === '' && !retryable());
+    sendButton.disabled = editing !== null ? sending || field.value.trim() === '' : attaching || ref === '' || (field.value.trim() === '' && !retryable());
     if (attachButton) attachButton.disabled = ref === '' || attaching || editing !== null;
   };
   // Repeated active reports for the same chat are coalesced: at most one per typingReportMs, the last change in a window
@@ -118,18 +132,21 @@
     void bridge.invoke('typing.set', { ref: to, active }).catch(() => null);
     if (active) typingTimer = setTimeout(() => { typingTimer = null; if (typingDirty && typingIn === to) reportTyping(to, true); }, typingReportMs);
   };
-  /** Saves the pending draft now (a chat switch, a send) or after the pause. */
-  const save = () => {
-    if (timer !== null) { clearTimeout(timer); timer = null; }
-    const p = pending; pending = null;
-    if (p === null) return Promise.resolve();
+  const writeDraft = (p) => {
     // preview.js waits for earlier saves before persisting an explicit Generate snapshot. This matters even when that
     // snapshot equals the old saved value: Messages.saveDraft() may otherwise answer before an older write completes.
     composer.dataset.saving = String(++saving);
     return bridge.invoke('drafts.set', p).catch(() => null).then(() => { composer.dataset.saves = String(++saves); composer.dataset.saving = String(--saving); });
   };
+  /** Saves the pending draft now (a chat switch, a send) or after the pause. */
+  const save = () => {
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    const p = pending; pending = null;
+    return p === null ? Promise.resolve() : writeDraft(p);
+  };
   const schedule = () => {
     if (ref === '') return;
+    rememberDraft(ref, field.value);
     pending = { ref, text: field.value };
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(() => { timer = null; void save(); }, saveAfterMs);
@@ -137,18 +154,35 @@
   /** Opens `next` in the composer: the previous chat's draft is saved first, then this chat's is restored. */
   const open = (next) => {
     if (next === ref) return;
+    rememberDraft(ref, editing === null ? field.value : editing.draft);
     // An edit is dropped with its chat (nothing sent); the chat's draft was saved when the edit began.
     if (editing !== null) { editing = null; leaveEditMode(); }
     void save();
     reportTyping(ref, false);
-    ref = next; field.value = ''; grow(); update(); say(''); composer.dataset.state = 'idle';
+    const local = sendingDrafts.get(next);
+    ref = next; field.value = local?.text ?? ''; grow(); update(); say(''); composer.dataset.state = 'idle';
     if (next === '') return;
     const mine = ++loads, typed = edits;
     void bridge.invoke('drafts.get', { ref: next }).catch(() => null).then((d) => {
       if (mine !== loads || ref !== next) return;
-      if (edits === typed && d && d.found === true && typeof d.text === 'string') { field.value = d.text; grow(); update(); }
+      if (edits === typed && (local || (d && d.found === true && typeof d.text === 'string'))) { field.value = local ? local.text : d.text; grow(); update(); }
       composer.dataset.draft = next;
     });
+  };
+  /** MSGR-14.25-DESKTOP: tells search.js (the transcript's owner) about a text send; no authority crosses (DOM only). */
+  const signal = (detail) => {
+    if (transcript && typeof transcript.dispatchEvent === 'function' && typeof CustomEvent === 'function') transcript.dispatchEvent(new CustomEvent('msgr-send', { detail }));
+  };
+  /** MSGR-14.25-DESKTOP: a send that did not go puts its text back AHEAD of anything typed since: into the field (saved as the
+   * draft), into the kept draft while an edit is open, or, when another chat is open now, into that chat's saved draft. */
+  const restore = (to, text) => {
+    if (editing !== null && editing.chat === to) { editing.draft = text + editing.draft; rememberDraft(to, editing.draft); void writeDraft({ ref: to, text: editing.draft }); return; }
+    // Restoration is a local edit too: a draft read started on a rapid reopen must not overwrite the recovered text.
+    if (ref === to) { edits++; field.value = text + field.value; grow(); schedule(); return; }
+    const local = sendingDrafts.get(to);
+    if (local) { rememberDraft(to, text + local.text); void writeDraft({ ref: to, text: local.text }); return; }
+    void bridge.invoke('drafts.get', { ref: to }).catch(() => null)
+      .then((d) => bridge.invoke('drafts.set', { ref: to, text: text + (d && d.found === true && typeof d.text === 'string' ? d.text : '') })).catch(() => null);
   };
   const send = async () => {
     if (editing !== null) { await saveEdit(); return; }
@@ -159,26 +193,27 @@
       for (const r of mine) run(() => attach(chat, () => sendStaged(r.ref, chat)));
     }
     const text = field.value, to = ref, typed = edits;
-    if (sending || to === '' || text.trim() === '') return;
-    sending = true; update(); say(''); composer.dataset.state = 'sending';
+    if (to === '' || text.trim() === '') return;
+    say(''); composer.dataset.state = 'sending';
     // The draft is cleared by the send in the main process: a pending save must not write it back.
     if (timer !== null) { clearTimeout(timer); timer = null; } pending = null;
     // MSGR-14.4-DESKTOP: the quote quote.js shows for THIS chat (its opaque message ref; '' = none) goes with the send.
-    const quoteRef = quoteFor(to);
+    const quoteRef = quoteFor(to), id = String(++sendIds);
+    const draft = sendingDrafts.get(to) ?? { text: '', dirty: false, sends: 0 };
+    sendingDrafts.set(to, draft); draft.sends++; rememberDraft(to, '');
+    // MSGR-14.25-DESKTOP: the bubble first (search.js inserts it now), then the field is free again: cleared, its text sent.
+    signal({ phase: 'start', id, chatRef: to, text });
+    field.value = ''; grow(); reportTyping(to, false); update();
     const answer = await bridge.invoke('messages.send', { ref: to, text, quoteRef }).catch(() => null);
-    sending = false;
     const taken = answer !== null && answer.sent === true;
-    if (taken) reportTyping(to, false);
     // A taken send used its quote: the chip is cleared, unless another quote was picked meanwhile (that one stays).
     if (taken && quoteRef !== '' && quoteFor(to) === quoteRef) clearQuote();
-    // Typing may have gone on while the send was in flight: only the sent prefix is removed (an edit that was not a pure
-    // append is left as it is), and the pending draft is re-saved as what remains, never the sent text.
-    if (taken && ref === to) {
-      if (field.value === text) field.value = '';
-      else if (field.value.startsWith(text)) field.value = field.value.slice(text.length);
-      grow();
-      if (edits !== typed || pending !== null || timer !== null) schedule();
-    } else if (!taken && ref === to) schedule();
+    signal(taken ? { phase: 'taken', id, chatRef: to, messageRef: typeof answer.messageRef === 'string' ? answer.messageRef : '' } : { phase: 'failed', id, chatRef: to });
+    // Typed during the send: saved again as the draft (the send cleared the main process's copy), never the sent text.
+    if (taken && ref === to && editing === null && edits !== typed) schedule();
+    else if (taken && draft.dirty) void writeDraft({ ref: to, text: draft.text });
+    if (!taken) restore(to, text);
+    if (--draft.sends === 0) sendingDrafts.delete(to);
     const state = taken ? (answer.state === 'held' ? 'held' : 'sent') : answer && answer.state === 'unsupported' ? 'unsupported' : 'failed';
     // Said only while this chat is still the open one: a late answer never speaks over another chat.
     if (ref === to) say(state === 'held' && kindOf(to) === 'group' ? told.heldGroup : told[state]);

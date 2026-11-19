@@ -31,9 +31,10 @@ const bytes = (text) => new Uint8Array(Buffer.from(text));
  * `now` is the controlled clock (default: the producer vector's own timestamp, so the request bytes are the vector's);
  * `others` is the number of further own devices the account has besides the phone and this computer (live from the
  * start; `devices` carries them across a restart), each a real libsignal device under the account identity.
+ * `autoConnect: false` lets a restarted fixture install its relay routes and consumers before reconnect() flushes its outbox.
  */
 export async function syncHarness({ device = null, store: reopened = null, phone = null, bundle = null, now = 1800000900000, others = 0,
-  devices = null, account = false, settleMs = 60000 } = {}) {
+  devices = null, account = false, settleMs = 60000, autoConnect = true } = {}) {
   const linked = device ?? await linkedDevice();
   let store = reopened ?? linked.s.store;
   const context = () => readLinkedDevice(store, linkNative);
@@ -50,10 +51,15 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   // MSGR-14.1-DESKTOP: further composition on the same edges (fixtures/messages/harness.mjs): `route` answers requests for
   // other accounts (peer bundles, PUT /v1/messages/<peer aci>) before the 404; the delivery hooks fan out like main.ts's.
   const hooks = { route: null, received: [], answered: [], connected: [], drafts: null, settled: [] };
+  let relayHold = null;
   const json = (status, value) => ({ status, body: bytes(JSON.stringify(value)) });
   const error = (code) => ({ code, message: code, requestId: 'req-1' });
   const http = async (method, path, auth, body) => {
     if (network.down) throw new Error('network unreachable');
+    // Hold the relay response itself, independently of delivery.enqueue and the messages.send IPC answer.
+    if (method === 'PUT' && relayHold?.path === path) {
+      const gate = relayHold; relayHold = null; gate.enter(); await gate.released;
+    }
     requests.push({ method, path, username: auth.username, body: body ?? null });
     const keyed = live.find((d) => method === 'GET' && path === `/v1/keys/${ctx.aci}/${d.deviceId}`);
     if (keyed) return json(200, keyed.deviceId === 1 && bundle ? bundle() : keyed.bundleBody());
@@ -118,7 +124,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
       drafts: () => hooks.drafts?.() ?? null, exclusive: (work) => sync.exclusive(work) });
   }
   const connect = () => session.attach({ send: (text) => { acks.push(text); return true; } });
-  let sink = connect();
+  let sink = autoConnect ? connect() : null;
   // Each settled() wait stays bounded and named; the bound (`settleMs`, default 60 s) has headroom for the full `npm test` run,
   // where every suite's real libsignal + sealed-store work shares the host (there, drafts.test.mjs's first 1:1 send to a two-device
   // peer outran a 5 s bound, and messages.test.mjs's 60-member group send, ~120 devices of real work running alongside the
@@ -169,8 +175,16 @@ export async function syncHarness({ device = null, store: reopened = null, phone
       return out;
     },
     network, faults,
+    /** Holds the next PUT to `path` at the relay edge. Always release before settled()/cleanup(). */
+    holdNextPut(path) {
+      if (relayHold !== null) throw new Error('relay hold already armed');
+      let enter, release;
+      const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
+      const gate = { path, enter, released }; relayHold = gate;
+      return { entered, release: () => { if (relayHold === gate) relayHold = null; release(); } };
+    },
     /** The socket ends (as on a network loss): the session is offline, nothing flushes. */
-    disconnect() { sink.ended(); },
+    disconnect() { sink?.ended(); },
     /** A new authenticated socket opens (the watcher's reconnect); resolves once its flush and every consumer settled. */
     async reconnect() { sink = connect(); await settled('reconnected'); },
     /** Pushes frames over the attached socket in the given order and waits for persistence, ack and sync to settle. */
@@ -209,11 +223,11 @@ export async function syncHarness({ device = null, store: reopened = null, phone
       return { entered, outcome, release: () => release() };
     },
     /** Quit and relaunch over the same store directory: a fresh mailbox, session and coordinator; the phone keeps its state. */
-    async restart() {
+    async restart({ autoConnect = true } = {}) {
       await quiesce('restart: in-flight store writes settled');
       const opened = await linked.s.reopen();
       if (!opened.ok) throw new Error(`store did not reopen: ${opened.reason}`);
-      return syncHarness({ device: linked, store: opened.store, phone: thePhone, bundle, now: clock.now, devices: live, account, settleMs });
+      return syncHarness({ device: linked, store: opened.store, phone: thePhone, bundle, now: clock.now, devices: live, account, settleMs, autoConnect });
     },
     /** Stops every service, settles every in-flight store write (incl. the hooks.settled consumers), THEN closes and removes the store. */
     async cleanup() { try { await quiesce('cleanup: in-flight store writes settled'); } finally { await linked.s.cleanup(); } },

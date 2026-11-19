@@ -30,7 +30,7 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     state, so a delivered/read change (and only a change) repaints; MSGR-14.10-DESKTOP: and the attachment revision of the
  *     window's messages, so an attachment state change in THIS window (and only there) repaints;
  *   - messages.list {index}: one transcript row of that snapshot, found: false outside it; `state` is an outgoing row's
- *     receipt state (sent | delivered | read, MSGR-14.2-DESKTOP), '' for an incoming one. MSGR-14.10-DESKTOP: `kind` text |
+ *     state (sending before a local text's relay ack, then sent | delivered | read), '' for an incoming one. MSGR-14.10-DESKTOP: `kind` text |
  *     attachment, and for an attachment message its file label, size label and state (sent | downloading | ready | transport
  *     | decrypt), from the sealed attachment record; never a path, URL, attachment id or key. MSGR-14.4-DESKTOP: a quoting
  *     row's quoteState (available | unavailable; '' when it quotes nothing), the QUOTED author's name, the live original's
@@ -137,9 +137,9 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
         built = { key, rows: Object.freeze(t.messages.map((m, i): MessageView => {
           // MSGR-14.9-DESKTOP: a timer-change system row: kind `system`, its sentence as the text, nothing to quote, edit or react to.
           if (typeof m.system === 'number') return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: systemRowText(m.system), timeLabel: timeLabel(m.at, at), kind: 'system' });
-          const file = files?.row(m.messageRef) ?? null;
+          const file = files?.row(m.messageRef) ?? null, receiptState = stateOf.get(m.messageRef) ?? 'sent';
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
-            state: m.outgoing ? stateOf.get(m.messageRef) ?? 'sent' : '',
+            state: m.outgoing ? (m.sending === true && receiptState === 'sent' ? 'sending' : receiptState) : '',
             kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
             editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
             reactions: reactionsValue(summarize(m.reactions, me)), reactable });
