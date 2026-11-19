@@ -110,7 +110,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // and the installed version's release-notes build step and its input.
   'scripts/release-notes.mjs', 'release-notes.json',
   // MSGR-16.5-DESKTOP: the sealed per-device appearance service, its reviewed boundary and its renderer bridge holder.
-  'src/main/appearance.ts', 'src/main/appearance-boundary.ts', 'src/renderer/appearance.js']);
+  'src/main/appearance.ts', 'src/main/appearance-boundary.ts', 'src/renderer/appearance.js',
+  // MSGR-16.5-DESKTOP review round 1: the OS text-size reader main.ts runs for every window it opens.
+  'src/main/text-size.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

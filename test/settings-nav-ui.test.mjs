@@ -212,7 +212,9 @@ test('MSGR-16.12 AC1: Appearance is the design\'s Match system / Light / Dark ra
   assert.equal(ui.root.getAttribute('data-theme'), null, 'a script-made click chooses nothing'); assert.deepEqual(checked(), ['true', 'false', 'false']);
   ui.click(light);
   assert.equal(ui.root.getAttribute('data-theme'), 'light'); assert.deepEqual(checked(), ['false', 'true', 'false']);
-  assert.equal(ui.rail.getAttribute('aria-label'), 'Switch to dark mode', 'the rail toggle relabelled as ui.js would');
+  // MSGR-16.5-DESKTOP: the rail toggle's label has ONE owner, ui.js (not loaded here), which relabels on any html[data-theme]
+  // change (test/appearance-ui.test.mjs measures it); settings-sections.js keeps no copy of that rule.
+  assert.equal(ui.rail.getAttribute('aria-label'), 'Switch to light mode', 'settings-sections.js leaves the rail label to ui.js');
   assert.deepEqual(group.children.map((c) => c.getAttribute('tabindex')), ['-1', '0', '-1'], 'one tab stop: the checked card');
   light.focus(); ui.key(light, 'ArrowRight');
   assert.equal(ui.root.getAttribute('data-theme'), 'dark'); assert.equal(ui.document.activeElement, dark);

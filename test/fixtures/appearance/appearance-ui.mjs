@@ -1,6 +1,6 @@
 // TEST BUILD ONLY (MSGR-16.5-DESKTOP): one renderer WINDOW running the shipped appearance path verbatim in a node:vm context over
 // fixtures/settings/dom.mjs: the shipped index.html's rail (#rail, with ui.js's #rail-theme toggle) and settings page
-// (<main class="link-page">, with #appearance), and the verbatim src/renderer/ui.js, settings-nav.js, settings-sections.js and appearance.js in the
+// (<main class="link-page">, with #appearance), the workspace-level #appearance-note / #appearance-live, and the verbatim src/renderer/ui.js, settings-nav.js, settings-sections.js and appearance.js in the
 // index.html order. ui.js also reads a handful of workspace nodes (the details toggle / close, Back, the chat rows); those are
 // STUBBED by id only, since the theme path never touches them (the workspace's own behaviour is workspace-ui.test.mjs's).
 // The bridge is the production dispatcher (security.ts dispatchCapability) over the handler table the test passes (the
@@ -24,6 +24,8 @@ export async function loadAppearanceWindow({ handlers, osLight = false, view = '
   const workspace = dom.element('div', { id: 'workspace', 'data-pane': 'list', 'data-details': 'open' });
   for (const id of ['chat-rows', 'conversation-back', 'details-toggle', 'details-close']) workspace.appendChild(dom.element('div', { id }));
   dom.body.appendChild(rail); dom.body.appendChild(workspace); dom.body.appendChild(main);
+  // The workspace-level unsaved card and its live region (outside <main>, so outside Settings), when the markup has them.
+  for (const id of ['appearance-note', 'appearance-live']) if (html.includes(`<p id="${id}"`)) dom.body.appendChild(dom.parse(html, `<p id="${id}"`, 'p'));
   dom.body.dataset.view = view;
 
   // The OS colour scheme and the other media queries ui.js asks, each with its `change` listeners.

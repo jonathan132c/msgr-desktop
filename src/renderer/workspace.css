@@ -617,7 +617,8 @@ button:disabled { cursor: default; }
 .block { display: flex; flex-direction: column; gap: var(--space-2); }
 .block-action { align-self: flex-start; }
 .block-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-.folder-undo-live, .reaction-live, .timer-live, .block-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+/* MSGR-16.5-DESKTOP: #appearance-note reuses the same card for an unsaved theme choice outside Settings; #appearance-live is clipped. */
+.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
    The hover React action is the Reply action's quiet 44 px icon button, level with it one control further out (in the first

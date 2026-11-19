@@ -2,7 +2,9 @@
 
 Implementation uses one encrypted `inbox/appearance` record on this computer. It is available while the device store is open,
 including on link/onboarding screens, and goes with the store on unlink or idle expiry. Nothing syncs to another device.
-The renderer's first paint may follow the OS until the asynchronous restore answers.
+The main process sets the session's `nativeTheme.themeSource` from the record (waiting at most 1.5 s for the launch's store
+open) before the window opens, so a stored Light / Dark is the first paint; every `appearance.set` updates it and a wipe
+resets it to Match system.
 
 ## Pre-fix red run
 
@@ -16,7 +18,7 @@ failure: the runner refuses to write the log otherwise). In the same run the rev
 
 Re-run on this macOS host after the source changes, through the producers (never restamped by hand):
 `npm run probe` (test/probe/reports/darwin-arm64.json, result pass), `npm run layout` (test/layout/reports/darwin-arm64.json,
-55/55) and `npm run bench:transcript` (test/fixtures/transcript/retained/bench-darwin-arm64.json, both proposed targets met;
+57/57; re-run again after review round 1) and `npm run bench:transcript` (test/fixtures/transcript/retained/bench-darwin-arm64.json, both proposed targets met;
 an earlier run on a contended host missed the 300 ms chat-open p95 and was replaced by the uncontended re-run).
 
 ## Text size and preview colours, measured in Electron
@@ -35,6 +37,10 @@ design/tokens/validate.mjs from the same token artifact; settings.css holds no c
 
 The UI suites measure two DOM harness windows over one production dispatcher and encrypted store, with controlled media
 queries, visibility and clock. Production currently opens one BrowserWindow; a live second OS window is not claimed.
-The text-size run changes Chromium's default text size directly; driving each supported OS's own text-size control
-(macOS, Windows, Linux) on a native host is still a deferred observation, not a passed test.
+The OS setting reaches that default text size through src/main/text-size.ts: main.ts reads Windows' Accessibility > Text
+size (TextScaleFactor) or GNOME's text-scaling-factor for each window it opens and passes 16 px x that scale as
+webPreferences.defaultFontSize (test/text-size.test.mjs: the parsers, the mapping, the runner calls and the main.ts wiring).
+macOS has no system-wide text-size setting a third-party app can read, so it keeps 16 px (named gap). The text-size run
+changes Chromium's default text size directly; driving each supported OS's own text-size control on a native host is still
+a deferred observation, not a passed test.
 The existing token validator remains responsible for both themes' contrast; this ticket changes no token values.

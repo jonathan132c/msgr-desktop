@@ -42,7 +42,35 @@ test('the registry gains exactly appearance.status and appearance.set, appended 
   assert.match(await read('src/preload/preload.cjs'), /'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set'\]\);/);
   const main = await read('src/main/main.ts');
   assert.match(main, /const appearance = createAppearance\(\{ store: \(\) => openStore \}\);/, 'main.ts composes the service over the one device store, its only port');
-  assert.match(main, /\.\.\.appearanceBoundary\(\(\) => appearance\) \}\)\);/, 'main.ts serves the appearance table');
+  assert.match(main, /\.\.\.appearanceBoundary\(\(\) => appearance, paintTheme\) \}\)\);/, 'main.ts serves the appearance table');
+});
+
+test('AC1 first paint: main.ts sets nativeTheme.themeSource from the restored record BEFORE the window loads, follows every set, and resets on a wipe', async () => {
+  const main = await read('src/main/main.ts');
+  assert.match(main, /const paintTheme = \(mode: AppearanceMode\): void => \{ nativeTheme\.themeSource = mode; \};/);
+  const ready = main.slice(main.indexOf('void app.whenReady()'));
+  assert.ok(ready.indexOf('launchLink = composeLink();') >= 0 && ready.indexOf('launchLink = composeLink();') < ready.indexOf('paintTheme(await restoredAppearance());'),
+    'the restore waits on the launch\'s store open');
+  assert.ok(ready.indexOf('paintTheme(await restoredAppearance());') >= 0, 'the stored mode paints the OS colour scheme');
+  assert.ok(ready.indexOf('paintTheme(await restoredAppearance());') < ready.indexOf('void openWindow();'), 'before the window exists, so its first paint is right');
+  assert.match(main, /resetWindows: \(\) => \{ paintTheme\('system'\);/, 'a wipe removes the record, so the session goes back to Match system');
+  assert.match(main, /setTimeout\(\(\) => resolve\(null\), appearanceRestoreWaitMs\)/, 'the wait for the store is bounded');
+});
+
+test('AC1: appearance.set hands every closed-set mode to the session theme (main\'s nativeTheme), saved or not; a refused mode touches nothing', async (t) => {
+  const f = await fixture(t);
+  const painted = [];
+  const handlers = boundaryModule.appearanceBoundary(() => f.service, (mode) => painted.push(mode));
+  const call = (payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel: 'appearance.set', payload });
+  assert.deepEqual(await call({ mode: 'dark' }), { schemaVersion: 1, saved: true });
+  f.box.store = null;
+  assert.deepEqual(await call({ mode: 'light' }), { schemaVersion: 1, saved: false });
+  f.box.store = f.store;
+  await assert.rejects(call({ mode: 'blue' }), refused);
+  await assert.rejects(handlers['appearance.set']({ mode: 'blue' }), /appearance refused/, 'the handler itself refuses a mode outside the set');
+  assert.deepEqual(painted, ['dark', 'light'], 'the session theme follows each choice; nothing for a refused mode');
+  await dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel: 'appearance.status', payload: {} });
+  assert.deepEqual(painted, ['dark', 'light'], 'a status read paints nothing');
 });
 
 test('AC1: appearance.status answers Match system on a fresh store; appearance.set persists Light / Dark / System and status follows (production dispatcher)', async (t) => {

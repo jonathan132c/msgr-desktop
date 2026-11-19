@@ -169,6 +169,9 @@ test('the theme toggle starts from the OS mode, then switches html[data-theme] a
   const light = await loadWorkspaceUi({ osLight: true });
   assert.equal(light.by('rail-theme').getAttribute('aria-label'), 'Switch to dark mode');
   light.by('rail-theme').click(); assert.equal(light.html.dataset.theme, 'dark');
+  // MSGR-16.5-DESKTOP: ui.js is the label's one owner; another script's html[data-theme] write (a restore, a Settings choice) relabels it too.
+  light.html.dataset.theme = 'light';
+  assert.equal(light.by('rail-theme').getAttribute('aria-label'), 'Switch to dark mode', 'relabelled by ui.js on an outside write');
 });
 test('ui.js has no authority: no bridge, network, storage or HTML injection, and adds no global', async () => {
   const ui = await read('src/renderer/ui.js');

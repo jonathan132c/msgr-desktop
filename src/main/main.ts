@@ -1,10 +1,10 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { aboutBoundary } from './about-boundary.js';
 import { backupsBoundary } from './backups-boundary.js';
-import { createAppearance } from './appearance.js';
+import { createAppearance, type AppearanceMode } from './appearance.js';
 import { appearanceBoundary } from './appearance-boundary.js';
 import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
 import { createAttachments, liveMessage, type Attachments } from './attachments.js';
@@ -69,6 +69,7 @@ import { reactionsBoundary } from './reactions-boundary.js';
 import { createPins } from './pins.js';
 import { pinsBoundary } from './pins-boundary.js';
 import { createMessageSearch } from './search.js';
+import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';
 import { createDisappearing } from './disappearing.js';
 import { disappearingBoundary } from './disappearing-boundary.js';
 import { searchBoundary } from './search-boundary.js';
@@ -272,6 +273,21 @@ const chats = createChats({ store: () => openStore, linked: () => link.context()
 const chatLayout = createChatLayout({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   rows: () => chats.rows().map((r) => r.ref) });
 const appearance = createAppearance({ store: () => openStore }); // MSGR-16.5-DESKTOP: this computer's sealed inbox/appearance; never synced, wiped with the store.
+// MSGR-16.5-DESKTOP: the session theme is nativeTheme.themeSource, which every window's prefers-color-scheme (so tokens.css
+// without html[data-theme]) follows. Set from the restored record before the first window opens, so a saved Light / Dark is
+// the FIRST paint; then from every appearance.set (saved or not), and back to Match system by a wipe.
+const paintTheme = (mode: AppearanceMode): void => { nativeTheme.themeSource = mode; };
+const appearanceRestoreWaitMs = 1500;
+let launchLink: Promise<unknown> | null = null;
+/** The stored mode once the launch's store open settled; past appearanceRestoreWaitMs whatever restore() answers then. */
+async function restoredAppearance(): Promise<AppearanceMode> {
+  if (launchLink !== null) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([launchLink.then(() => null, () => null), new Promise((resolve) => { timer = setTimeout(() => resolve(null), appearanceRestoreWaitMs); })]);
+    clearTimeout(timer);
+  }
+  return appearance.restore();
+}
 // Chat folders (MSGR-13.4-DESKTOP): the account-wide folder list is the converged account-state folderSync value; every
 // change made here is the whole new list, applied locally and then sealed to the account's other devices by the account
 // sync (emit). The renderer names folders and chats only by opaque refs, resolved against the live list here.
@@ -377,7 +393,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     closeStore: async () => { openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
-    resetWindows: () => { for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
+    resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
   const renewing = renewingPorts({ context: () => link.context(), watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
@@ -406,9 +422,11 @@ function composePrekeys() {
     exclusive: (work) => initialSync.exclusive(work) });
 }
 let prekeys = composePrekeys();
-function openWindow(): void {
+async function openWindow(): Promise<void> {
+  // MSGR-16.5-DESKTOP AC2: the OS text size, read for each window opened, is its rem base (text-size.ts), so all type scales.
+  const scale = await osTextScale(process.platform, execTextSize);
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
-    minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload } });
+    minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload, defaultFontSize: defaultFontSizeFor(scale) } });
   mainWindow.webContents.setWindowOpenHandler(() => windowOpenAction());
   mainWindow.webContents.on('will-navigate', (event, target) => {
     if (!mayNavigate(target, entrypoint)) event.preventDefault();
@@ -474,7 +492,7 @@ void app.whenReady().then(async () => {
     ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
     // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).
     ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }),
-    ...appearanceBoundary(() => appearance) })); // MSGR-16.5-DESKTOP: System / Light / Dark per device.
+    ...appearanceBoundary(() => appearance, paintTheme) })); // MSGR-16.5-DESKTOP: System / Light / Dark per device.
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);
@@ -485,14 +503,16 @@ void app.whenReady().then(async () => {
     void deviceStore();
     // MSGR-12.10-DESKTOP: the launch idle check runs before the watcher starts; an expired computer wipes and relinks
     // (wipeOnce makes the old service's start() inert), and the hourly check keeps the clock while it runs.
-    void composeLink().then(() => idle.check()).then(() => unlink.start(), () => unlink.start());
+    launchLink = composeLink();
+    void launchLink.then(() => idle.check()).then(() => unlink.start(), () => unlink.start());
     idleTimer = setInterval(() => { void idle.check(); }, checkIntervalMs);
     idleTimer.unref();
     disappearing.start((fn, ms) => { const t = setInterval(fn, ms); t.unref(); return () => clearInterval(t); });
   } else link = staticLinkFlow('failed', 'store');
-  openWindow();
+  paintTheme(await restoredAppearance());
+  void openWindow();
   updater.start();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) openWindow(); });
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
 });
 // MSGR-16.4-DESKTOP: a Copied username link still within its 60 s is cleared now (only if the clipboard still holds it).
 app.on('before-quit', () => { updater.stop(); void usernamesSettings.flushCopy(); });

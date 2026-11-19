@@ -10,7 +10,7 @@
 // only while no explicit mode is set) and the writes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appearanceBoundary } from '../dist/main/appearance-boundary.js';
@@ -176,6 +176,56 @@ test('AC1 every window: a choice in one window repaints another over the same st
   assert.deepEqual(a.sets(), ['light', 'dark'], 'A wrote only its own two choices');
 });
 
+test('AC1 poll cost: outside Settings no appearance.status is asked after the load read; opening Settings re-reads at once, then every 3 s', async (t) => {
+  const s = await setup(t), l = await s.next();
+  const w = await loadAppearanceWindow({ handlers: l.handlers, view: 'workspace' });
+  await w.idle('restored in the workspace');
+  assert.equal(w.reads(), 1, 'the one load read');
+  await w.advance(30000, 'workspace for 30 s');
+  assert.equal(w.reads(), 1, 'no IPC poll while Settings is not the view');
+  await l.service.save('dark'); // another window
+  w.dom.body.dataset.view = 'settings'; await w.idle('Settings opened');
+  assert.equal(w.reads(), 2, 'opening Settings re-reads'); assert.equal(w.theme(), 'dark', 'and applies the moved mode');
+  await w.advance(3000, 'Settings for 3 s');
+  assert.equal(w.reads(), 3, 'the 3 s re-read runs while Settings shows');
+  w.dom.body.dataset.view = 'workspace'; await w.idle('back to the workspace');
+  await w.advance(30000, 'workspace again');
+  assert.equal(w.reads(), 3, 'and stops once it is left'); assert.deepEqual(w.sets(), []);
+});
+
+test('AC1 failure boundary: a failed save from the rail toggle outside Settings is SHOWN in the workspace and said once', async (t) => {
+  const s = await setup(t), l = await s.next();
+  let fail = true;
+  l.box.store = {
+    get: (...args) => l.store.get(...args),
+    put: (...args) => (fail ? Promise.reject(new Error('controlled store write failure')) : l.store.put(...args)),
+  };
+  const w = await loadAppearanceWindow({ handlers: l.handlers, view: 'workspace' });
+  await w.idle('restored in the workspace');
+  const note = w.by('appearance-note'), live = w.by('appearance-live');
+  assert.equal(w.dom.visible(note), false, 'nothing shown before a choice');
+  assert.equal(live.getAttribute('role'), 'status'); assert.equal(live.getAttribute('aria-live'), 'polite');
+  assert.equal(w.dom.visible(live), true, 'the live region is never inside a hidden section');
+  w.click(w.rail); await w.idle('rail toggled, write rejected');
+  assert.equal(w.theme(), 'light', 'the session is themed'); assert.deepEqual(w.sets(), ['light']);
+  assert.equal(w.dom.visible(w.by('appearance-status')), false, 'Settings > Appearance is hidden here');
+  assert.equal(w.dom.visible(note), true, 'the unsaved copy is visible in the workspace');
+  assert.match(note.textContent, /Not saved\. Your theme choice applies only for this session/);
+  assert.match(live.textContent, /Not saved\. Your theme choice applies only for this session/, 'and announced');
+  // A later save that lands clears both; so does opening Settings, whose own status line then carries the state.
+  fail = false;
+  w.click(w.rail); await w.idle('rail toggled, saved');
+  assert.deepEqual(w.sets(), ['light', 'dark']); assert.deepEqual(record(l), { format: appearanceFormat, mode: 'dark' });
+  assert.equal(w.dom.visible(note), false); assert.equal(live.textContent, '');
+  fail = true;
+  w.click(w.rail); await w.idle('rail toggled, rejected again');
+  assert.equal(w.dom.visible(note), true);
+  w.dom.body.dataset.view = 'settings'; await w.idle('Settings opened');
+  assert.equal(w.dom.visible(note), false, 'inside Settings the section\'s own status line shows it');
+  assertStatus(w, 'unsaved', /Not saved\. Your theme choice applies only for this session/);
+  assert.equal(w.theme(), 'light', 'the re-read on opening Settings keeps the session choice');
+});
+
 test('AC1 failure boundary: script-made clicks and keys persist nothing; an untrusted rail click is never saved', async (t) => {
   const s = await setup(t), l = await s.next();
   const w = await loadAppearanceWindow({ handlers: l.handlers });
@@ -316,4 +366,22 @@ test('AC1 poll race: an old status answer cannot overwrite a newer local choice 
   held.release(); await polling;
   assert.equal(w.theme(), 'dark', 'the poll captured Light before this window chose Dark');
   assert.deepEqual(w.sets(), ['dark']); assert.equal(l.service.restore(), 'dark');
+});
+
+test('one owner of the rail toggle\'s label: ui.js relabels on any html[data-theme] change; settings-sections.js and appearance.js hold no copy of it', async (t) => {
+  const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  for (const path of ['src/renderer/appearance.js', 'src/renderer/settings-sections.js']) {
+    const source = (await read(path)).replace(/^\s*\/\/[^\n]*$/gm, '');
+    assert.doesNotMatch(source, /Switch to (dark|light) mode/, `${path} carries no rail label copy`);
+    assert.doesNotMatch(source, /prefers-color-scheme/, `${path} computes no effective mode`);
+  }
+  assert.match(await read('src/renderer/ui.js'), /new MutationObserver\(label\)\.observe\(root, \{ attributes: true, attributeFilter: \['data-theme'\] \}\);/);
+  // Measured: a restored mode (appearance.js) and a Settings choice (settings-sections.js) both relabel the toggle through ui.js.
+  const s = await setup(t), l = await s.next();
+  await l.service.save('light');
+  const w = await loadAppearanceWindow({ handlers: l.handlers, osLight: false });
+  await w.idle('restored light over a dark OS');
+  assert.equal(w.rail.getAttribute('aria-label'), toDark, 'relabelled for the restored Light');
+  w.click(w.choice('system')); await w.idle('Match system');
+  assert.equal(w.rail.getAttribute('aria-label'), toLight, 'relabelled for the dark OS');
 });
