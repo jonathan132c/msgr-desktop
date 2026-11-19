@@ -55,7 +55,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/settings-nav.js', 'src/renderer/settings-sections.js', 'src/renderer/about.js', 'src/renderer/settings.css',
   // MSGR-16.5-DESKTOP: the script restoring the shared theme in every window; the measured text-size scaling and the
   // Appearance previews' token colours (test/layout/text-size.mjs) and the token renderer that emits their mode-fixed names.
-  'src/renderer/appearance.js', 'test/layout/text-size.mjs', 'design/tokens/validate.mjs']);
+  'src/renderer/appearance.js', 'test/layout/text-size.mjs', 'design/tokens/validate.mjs',
+  // MSGR-14.24-DESKTOP: the received voice-note playback controls script.
+  'src/renderer/voice.js']);
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */

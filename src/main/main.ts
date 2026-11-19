@@ -44,6 +44,10 @@ import { linkNative } from './link-native.js';
 import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';
 import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';
 import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';
+import { createVoicePlayback } from './voice-playback.js';
+import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';
+import { voiceProtection } from './voice-lifecycle.js';
+import { electronVoiceOutput } from './voice-media-electron.js';
 import { nativeBoundary } from './native-boundary.js';
 import { createMessages, type Messages } from './messages.js';
 import { messagesBoundary } from './messages-boundary.js';
@@ -142,6 +146,7 @@ export async function composeLink(): Promise<LinkFlow> {
   const opened = await deviceStore();
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
   openStore = opened.store;
+  voiceSuspended = false;
   await disappearing.sweepNow().catch(() => 0);
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
     store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
@@ -160,6 +165,7 @@ export async function composeLink(): Promise<LinkFlow> {
 // unref'd timer check it, warning from day 38 and, at day 45, running the SAME wipe-and-relink as a revocation. The
 // wipe deletes the record with the store, so a relinked computer starts a fresh clock.
 let openStore: DeviceStore | null = null, renewal: { inUse(): boolean } | null = null;
+let voiceSuspended = false;
 const storeOrRefuse = () => { if (!openStore) throw new Error('device store closed'); return openStore; };
 const idle = createIdleExpiry({ linked: () => link.context().state === 'ready-for-initial-sync',
   read: () => storeOrRefuse().get(idleUseNamespace, idleUseRecordId),
@@ -191,7 +197,7 @@ function composeSync(): InitialSync {
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
-    account: (envelope, plaintext) => accountSync.apply(envelope, plaintext) });
+    account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: () => voice.revalidate() });
 }
 // The account-state sync (MSGR-12.11-DESKTOP): msgr-linked-account-state-v1 both ways over the same own-device sessions. The
 // initial sync stays the one decryptor of own-device `sync` envelopes and hands it every account document (`account` port);
@@ -202,7 +208,7 @@ function composeAccountSync(): AccountSync {
   return createAccountSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), now: Date.now, history: () => search, activity: () => chats,
-    drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work) });
+    drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work), changed: () => voice.revalidate() });
 }
 // Encrypted 1:1 text and drafts (MSGR-14.1-DESKTOP): peer libsignal sessions (sessions installed only from GET /v1/keys bundles
 // under the peer's pinned identity) over the same store, outbox and inbox; sends leave only as ciphertext through the outbox,
@@ -239,7 +245,8 @@ export const media = createMediaDecoder(spawnMediaWorker);
 // The ONE window media protection (MSGR-14.20-DESKTOP): no image-derived pixels while the window is hidden or minimized, the
 // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
 // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
-export const protection = createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' });
+export const protection = voiceProtection(createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' }),
+  { protect: () => voice.protect() });
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
@@ -302,7 +309,15 @@ const chatRequests = createChatRequests({ store: () => openStore, linked: () => 
 // On-device search (MSGR-13.3-DESKTOP): main-process only, over the same store's sealed history and index records. It is
 // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
 // messages are excluded the moment their timer passes and purged by the MSGR-14.9-DESKTOP expiry scheduler below.
-const search = createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now });
+const search = createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
+  changed: () => voice.revalidate() });
+export const voice = createVoicePlayback({
+  allowed: () => !voiceSuspended && protection.revealAllowed(),
+  target: (chatRef, messageRef) => findVoiceTarget(chats, search, attachments, chatBlock, chatRef, messageRef),
+  open: (ref, signal) => attachments.voice(ref, signal), output: electronVoiceOutput,
+  now: () => performance.now(), wallNow: Date.now,
+  timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+});
 // Disappearing messages (MSGR-14.9-DESKTOP): the ONE expiry scheduler, at launch (composeLink awaits it BEFORE the link flow exists,
 // so nothing reports linked, and no workspace, chat list or transcript shows, until what expired while closed is purged) and every minute on
 // an unref'd interval: each expired message's history slot, search postings, attachment pointer and thumbnail, and its share
@@ -386,17 +401,17 @@ function composeUnlink(): UnlinkService {
   const send = httpsAuthed(origin);
   const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
-    stopLink: () => { link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
+    stopLink: () => { voiceSuspended = true; voice.protect(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate
     // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
-    closeStore: async () => { openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { openStore = null; await voice.settled(); await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
-  const renewing = renewingPorts({ context: () => link.context(), watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
+  const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; voice.protect(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
     probe: httpsProbe(probeSend),
     markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
     wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store'); throw error; } } },
@@ -470,6 +485,7 @@ void app.whenReady().then(async () => {
       () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
+    ...voiceBoundary(() => voice),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()),
@@ -515,7 +531,7 @@ void app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
 });
 // MSGR-16.4-DESKTOP: a Copied username link still within its 60 s is cleared now (only if the clipboard still holds it).
-app.on('before-quit', () => { updater.stop(); void usernamesSettings.flushCopy(); });
+app.on('before-quit', () => { voiceSuspended = true; voice.protect(); updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
 app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

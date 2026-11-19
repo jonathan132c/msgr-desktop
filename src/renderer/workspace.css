@@ -401,6 +401,12 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .msg-file-action:focus-visible, .msg-gif-play:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-own .msg-file-action:focus-visible, .msg-own .msg-gif-play:focus-visible { outline-color: var(--color-on-accent); }
 button:disabled { cursor: default; }
+/* MSGR-14.24-DESKTOP: no playback artboard in Desktop.dc.html. Reuse the file controls and shared tokens. */
+.msg-voice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.msg-voice-speed { min-width: var(--size-control); min-height: var(--size-control); padding: 0 var(--space-2);
+  border: var(--ws-line) solid currentColor; border-radius: var(--ws-control-radius); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.msg-voice-speed:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.msg-voice-note { flex-basis: 100%; font-size: var(--ws-meta-size); }
 /* MSGR-14.4-DESKTOP quoted replies (no reference artboard, named gap; every value an existing token or --ws- name). The quote
    block sits first in its bubble (search.js appends it after the other parts): the bubble's author line (.msg-author: 13 px
    600 ink blue; the bubble's own ink on an own bubble) over the quoted text in the 13 px meta size, on the surface fill

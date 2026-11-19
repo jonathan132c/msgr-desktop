@@ -399,8 +399,10 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
       '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
       // MSGR-16.4-DESKTOP: Settings > Username.
-      '<script src="./username.js" defer>', '<script src="./viewer.js" defer>'],
-    'exactly the nine bundled scripts, all external');
+      '<script src="./username.js" defer>', '<script src="./viewer.js" defer>',
+      // MSGR-14.24-DESKTOP: received voice-note playback controls.
+      '<script src="./voice.js" defer>'],
+    'exactly the reviewed bundled scripts, all external');
   assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
@@ -502,10 +504,13 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   // MSGR-16.5-DESKTOP: the per-device appearance.
   const appearance = await readFile(new URL('contracts/msgr-16-5-desktop.yaml', root), 'utf8');
   const appearanceList = [...(appearance.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  // MSGR-14.24-DESKTOP: received voice-note playback.
+  const voice = await readFile(new URL('contracts/msgr-14-24-desktop.yaml', root), 'utf8');
+  const voiceList = [...(voice.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

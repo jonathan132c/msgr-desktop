@@ -3,10 +3,12 @@
 // opening refusal (reorder, drop, truncate, append, tamper), the attachment document's reading rules and the two route bodies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import crypto, { createHash } from 'node:crypto';
+import { syncBuiltinESMExports } from 'node:module';
 import { attachmentMaxBytes, chunkAad, chunkNonce, chunkPlaintextBytes, createChunkSealer, decodeDownloadUrl, decodeUploadTicket, encodeAttachment, fitsCap,
-  openChunked, sealChunked, sealedLength, uploadUrlRequest } from '../dist/main/attachments-codec.js';
+  openChunked, sealChunked, sealedDigest, sealedLength, uploadUrlRequest } from '../dist/main/attachments-codec.js';
 import { decodePeerDocument } from '../dist/main/messages-codec.js';
+import { within } from './fixtures/unlink/harness.mjs';
 
 // contracts/schemas/chunked-aead-v1.json (MSGR-5.5-IOS, shared with MSGR-5.4-ANDROID), the fields this consumer reads.
 const vector = { keyHex: '44'.repeat(32), baseNonceHex: '55'.repeat(12), plaintextBytes: 1048676, outputBytes: 1048708,
@@ -56,6 +58,46 @@ test('opening fails closed on reordered, dropped, truncated, appended or tampere
   for (const [name, bytes] of Object.entries(cases)) {
     assert.throws(() => openChunked(name === 'wrong key' ? Buffer.alloc(32, 9) : key, nonce, bytes ?? sealed), /attachment refused/, name);
   }
+});
+
+test('native provisional plaintext is erased after successful authentication, a bad tag and a wrong key', (t) => {
+  const native = crypto.createDecipheriv, buffers = [];
+  // Observe real native crypto allocations; keep the actual decipher and tag checks in the production path.
+  const observed = t.mock.method(crypto, 'createDecipheriv', (...args) => {
+    const decipher = native(...args), update = decipher.update.bind(decipher), finish = decipher.final.bind(decipher);
+    decipher.update = (...input) => { const bytes = update(...input); buffers.push(bytes); return bytes; };
+    decipher.final = (...input) => { const bytes = finish(...input); buffers.push(bytes); return bytes; };
+    return decipher;
+  });
+  syncBuiltinESMExports();
+  try {
+    const sealed = sealChunked(key, nonce, plaintext), corrupted = Buffer.from(sealed);
+    corrupted[corrupted.length - 1] ^= 1;
+    for (const fault of ['none', 'tag', 'key']) {
+      buffers.length = 0;
+      if (fault === 'none') {
+        const opened = openChunked(key, nonce, sealed);
+        assert.ok(opened.equals(plaintext)); opened.fill(0);
+      } else assert.throws(() => openChunked(fault === 'key' ? Buffer.alloc(32, 9) : key, nonce, fault === 'tag' ? corrupted : sealed), /attachment refused/);
+      assert.ok(buffers.some((b) => b.length > 0), `${fault}: native update output was observed`);
+      assert.ok(buffers.every((b) => b.every((byte) => byte === 0)), `${fault}: no provisional plaintext remains`);
+    }
+  } finally { observed.mock.restore(); syncBuiltinESMExports(); }
+});
+
+test('ciphertext digest cancellation stops at its own yield before reading another slice', async (t) => {
+  const sealed = sealChunked(key, nonce, plaintext), abort = new AbortController();
+  assert.equal((await sealedDigest(sealed)).toString('hex'), vector.outputSha256);
+  let entered;
+  const firstSlice = new Promise((resolve) => { entered = resolve; }), slice = sealed.subarray.bind(sealed);
+  const observed = t.mock.method(sealed, 'subarray', (...args) => { entered(); return slice(...args); });
+  const result = sealedDigest(sealed, abort.signal), rejected = assert.rejects(result, /attachment refused/);
+  try {
+    await within(firstSlice, 'native digest first ciphertext slice'); abort.abort(); await rejected;
+    assert.equal(observed.mock.callCount(), 1, 'cancellation prevented all remaining slices');
+    await assert.rejects(sealedDigest(sealed, abort.signal), /attachment refused/);
+    assert.equal(observed.mock.callCount(), 1, 'a pre-aborted digest never reads ciphertext');
+  } finally { abort.abort(); await Promise.allSettled([result, rejected]); }
 });
 
 test('the sealer refuses bytes past the declared size and a finish short of it', () => {
@@ -108,4 +150,13 @@ test('route bodies: upload-url carries the sealed length; its answer must be a U
   }
   assert.equal(decodeDownloadUrl(body({ downloadUrl: 'https://objects.example/b?sig=2' })), 'https://objects.example/b?sig=2');
   assert.equal(decodeDownloadUrl(body({ downloadUrl: 'file:///etc/passwd' })), null);
+});
+
+test('voice encoder refuses malformed optional metadata and body rather than emitting a document its reader rejects', () => {
+  const doc = decodePeerDocument(padded(voice)), file = doc.attachments[0];
+  for (const field of ['duration', 'width', 'height']) for (const value of [-1, 0.5, NaN, Infinity, '42000']) {
+    assert.throws(() => encodeAttachment({ ...doc, attachments: [{ ...file, [field]: value }] }), /attachment refused/, `${field}: ${value}`);
+  }
+  assert.throws(() => encodeAttachment({ ...doc, body: 42 }), /attachment refused/);
+  assert.equal(decodePeerDocument(encodeAttachment({ ...doc, attachments: [{ ...file, fileName: 'received.m4a', duration: null }] })).attachments[0].duration, null);
 });

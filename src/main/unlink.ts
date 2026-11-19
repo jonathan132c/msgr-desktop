@@ -35,6 +35,8 @@ export interface RevocationSocket {
 }
 export type ProbeResult = 'revoked' | 'linked' | 'network';
 export interface UnlinkPorts {
+  /** Synchronous protected-output invalidation, before marker persistence or network waits. */
+  protect?(): void;
   context(): LinkedDeviceContext;
   /** Opens the authenticated socket the watcher observes. */
   watch(auth: DeviceAuth): RevocationSocket;
@@ -86,6 +88,7 @@ export function createUnlinkService(ports: UnlinkPorts): UnlinkService {
   const linked = () => { const ctx = ports.context(); return ctx.state === 'ready-for-initial-sync' ? ctx : null; };
   // Exactly one wipe per service: a second revocation signal or a second confirm joins the first.
   const wipeOnce = (pending: PendingRevocation) => {
+    ports.protect?.();
     wiping ??= (async () => {
       halt(); state = 'wiped';
       try { await ports.wipe(pending); return 'unlinked' as const; } catch { return 'failed' as const; }
@@ -124,6 +127,7 @@ export function createUnlinkService(ports: UnlinkPorts): UnlinkService {
       void watch(gen).catch(() => { if (gen === generation) state = 'unlinked'; });
     },
     async confirmUnlink(): Promise<'unlinked' | 'failed'> {
+      ports.protect?.();
       if (wiping) return wiping;
       const current = ports.context();
       if (current.state !== 'ready-for-initial-sync' && current.state !== 'unreadable') return 'failed';

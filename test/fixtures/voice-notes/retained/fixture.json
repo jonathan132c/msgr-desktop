@@ -1,0 +1,18 @@
+{
+  "schema": "msgr-voice-fixture/1",
+  "status": "generated",
+  "generator": "system afconvert AAC encoder",
+  "host": "darwin-arm64",
+  "source": {
+    "kind": "synthetic 440 Hz tone",
+    "sampleRate": 48000,
+    "seconds": 12
+  },
+  "output": {
+    "file": "received.m4a",
+    "contentType": "audio/mp4",
+    "sha256": "4624a3e24aae7ba066bfb7cb577c928e52be8a52259b9b5726853a868052e275",
+    "bytes": 75906
+  },
+  "phoneInteroperability": "incomplete: controlled producer, not a real phone send"
+}

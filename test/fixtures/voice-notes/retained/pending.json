@@ -1,0 +1,8 @@
+{
+  "schema": "msgr-voice-pending/1",
+  "ticket": "MSGR-14.24-DESKTOP",
+  "status": "incomplete",
+  "observed": false,
+  "reason": "Controlled darwin-arm64 evidence (cases.json, playback.tap, ui-darwin-arm64.json) was regenerated for the current sources; these observations need a real phone, a physical OS lock, other native hosts, a human listener, an operator or credentials and were not made.",
+  "pending": ["pre-fix behavioral red proof", "audible native output", "physical OS lock", "unlink on native hosts", "real phone send", "Windows/Linux observations", "assistive technology", "operator-attended signed release", "npm run check"]
+}

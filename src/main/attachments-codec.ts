@@ -83,7 +83,13 @@ function openChunk(key: Uint8Array, base: Uint8Array, index: number, final: bool
   if (sealed.length < tagBytes) throw refused();
   const decipher = createDecipheriv('aes-256-gcm', key, chunkNonce(base, index));
   decipher.setAAD(chunkAad(index, final)); decipher.setAuthTag(sealed.subarray(sealed.length - tagBytes));
-  return Buffer.concat([decipher.update(sealed.subarray(0, sealed.length - tagBytes)), decipher.final()]);
+  // update() returns provisional plaintext BEFORE final() authenticates the tag. Own and erase it even when final()
+  // refuses; leaving that allocation to GC would retain decrypted bytes from a corrupt or wrong-key attachment.
+  let plain: Buffer | null = null, tail: Buffer | null = null;
+  try {
+    plain = decipher.update(sealed.subarray(0, sealed.length - tagBytes)); tail = decipher.final();
+    return Buffer.concat([plain, tail]);
+  } finally { plain?.fill(0); tail?.fill(0); }
 }
 
 export interface ChunkSealer {
@@ -142,10 +148,15 @@ export function* openChunks(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Arr
 }
 /** One turn of the event loop: long work over a 100 MiB file yields between 1 MiB steps, so IPC keeps being answered. */
 export const yieldTurn = () => new Promise<void>((resolve) => { setImmediate(resolve); });
-/** The SHA-256 of a sealed output, hashed in 1 MiB slices with an event-loop turn after each (attachments and history parts). */
-export async function sealedDigest(sealed: Uint8Array): Promise<Buffer> {
+/** The SHA-256 of a sealed output, hashed in 1 MiB slices with an event-loop turn after each (attachments and history parts).
+ * Playback can cancel at each turn, before another slice or any later decrypt is attempted. */
+export async function sealedDigest(sealed: Uint8Array, signal?: AbortSignal): Promise<Buffer> {
+  if (signal?.aborted) throw refused();
   const hash = createHash('sha256');
-  for (let at = 0; at < sealed.length; at += chunkPlaintextBytes) { hash.update(sealed.subarray(at, at + chunkPlaintextBytes)); await yieldTurn(); }
+  for (let at = 0; at < sealed.length; at += chunkPlaintextBytes) {
+    hash.update(sealed.subarray(at, at + chunkPlaintextBytes)); await yieldTurn();
+    if (signal?.aborted) throw refused();
+  }
   return hash.digest();
 }
 /**
@@ -193,7 +204,9 @@ export function decodeAttachmentValue(value: Record<string, unknown>): PeerAttac
 /** One file pointer as the producer writes it (optional fields omitted); throws on any field the reader would refuse (MSGR-14.16-DESKTOP: also a link preview's `image`). */
 export function encodeFileValue(f: AttachmentFile): Record<string, unknown> {
   if (!uuid.test(f.attachmentId) || f.digest.length !== digestBytes || f.key.length !== keyBytes || f.nonce.length !== nonceBytes || !count(f.size)
-    || typeof f.contentType !== 'string' || typeof f.viewOnce !== 'boolean') throw refused();
+    || typeof f.contentType !== 'string' || typeof f.viewOnce !== 'boolean'
+    || !(f.fileName === null || typeof f.fileName === 'string')
+    || ![f.width, f.height, f.duration].every((v) => v === null || count(v))) throw refused();
   return { attachmentId: f.attachmentId.toLowerCase(), contentType: f.contentType, digest: f.digest.toString('base64'), key: f.key.toString('base64'),
     nonce: f.nonce.toString('base64'), size: f.size, viewOnce: f.viewOnce, ...(f.fileName !== null ? { fileName: f.fileName } : {}),
     ...(f.width !== null ? { width: f.width } : {}), ...(f.height !== null ? { height: f.height } : {}), ...(f.duration !== null ? { duration: f.duration } : {}) };
@@ -201,7 +214,8 @@ export function encodeFileValue(f: AttachmentFile): Record<string, unknown> {
 /** The padded canonical bytes of one outgoing attachment document; throws on any field the reader would refuse. */
 export function encodeAttachment(doc: Omit<PeerAttachment, 'kind'>): Buffer {
   const files = doc.attachments.map((f) => encodeFileValue(f));
-  if (!count(doc.timestamp) || files.length === 0 || files.length > maxFiles || !(doc.expireTimerSeconds === null || count(doc.expireTimerSeconds))) throw refused();
+  if (!count(doc.timestamp) || files.length === 0 || files.length > maxFiles || !(doc.expireTimerSeconds === null || count(doc.expireTimerSeconds))
+    || !(doc.body === null || typeof doc.body === 'string')) throw refused();
   const value = { v: syncDocumentVersion, kind: attachmentKind, timestamp: doc.timestamp, attachments: files,
     ...(doc.body !== null && doc.body !== '' ? { body: doc.body } : {}), ...(doc.expireTimerSeconds ? { expireTimerSeconds: doc.expireTimerSeconds } : {}) };
   return pad(Buffer.from(canonicalJson(value), 'utf8'));

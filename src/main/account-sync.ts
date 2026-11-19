@@ -50,6 +50,8 @@ export type EmitResult = 'sent' | 'unsent' | 'unchanged' | 'refused' | 'unlinked
 type Queue = 'inbound' | 'outbound';
 type Progress = { format: typeof accountSyncFormat; devices: number[]; refresh: number[]; sends: number; inbound: string[]; outbound: string[] };
 export interface AccountSyncPorts extends Pick<SyncPorts, 'context' | 'store' | 'sessions' | 'fetchBundle' | 'enqueue' | 'now'> {
+  /** Revalidate active protected media after account authorization changes. */
+  changed?(): void;
   /** The on-device history writer (search.ts), or null. */
   history(): HistoryPort | null;
   /** The chat activity writer (chats.ts), or null. */
@@ -123,7 +125,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
         || family === 'usernameLinkSync' || family === 'backupStatusSync') extensions[family]++;
       else applied[family]++;
       return outcome;
-    } catch { counts.unavailable++; return null; }
+    } catch { counts.unavailable++; return null; } finally { ports.changed?.(); }
   }
   /** Documents the record could not take (a store write failed): held for this launch, retried like the persisted ones. */
   const held: Record<Queue, Buffer[]> = { inbound: [], outbound: [] };

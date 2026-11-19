@@ -71,7 +71,7 @@ export const sealPart = (archiveKey, index, plain) => peerSeal(phonePartKey(arch
 export function buildArchive({ archiveKey = randomBytes(32), aci, deviceId, createdAt, mediaCutoff = createdAt - 45 * dayMs, conversations, messages, media = [],
   archiveId = randomUUID(), corrupt = [] }) {
   const expiresAt = createdAt + 86_400 * 1000;
-  const manifestMedia = media.map((m, i) => ({ contentType: m.contentType, ...(m.fileName ? { fileName: m.fileName } : {}), messageId: m.messageId, part: i + 1, position: 0,
+  const manifestMedia = media.map((m, i) => ({ contentType: m.contentType, ...(m.durationMs === undefined ? {} : { durationMs: m.durationMs }), ...(m.fileName ? { fileName: m.fileName } : {}), messageId: m.messageId, part: i + 1, position: 0,
     size: m.bytes.length }));
   const manifest = canonical({ aci, archiveId, conversations, createdAt, deviceId, expiresAt, media: manifestMedia, mediaCutoff, messages, v: 1 });
   const plains = [Buffer.from(manifest, 'utf8'), ...media.map((m) => Buffer.from(m.bytes))];

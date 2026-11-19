@@ -86,6 +86,8 @@ export type Ready = { ctx: Extract<LinkedDeviceContext, { state: 'ready-for-init
 export interface SyncPorts {
   context(): LinkedDeviceContext;
   store(): SyncStore | null;
+  /** Revalidate protected output after a snapshot may have changed listed-chat authorization. */
+  changed?(): void;
   /** The own-device session layer for this linked device over this store (link-native.ts ownDeviceSessions), or null. */
   sessions(ready: Ready): OwnDeviceSessions | null;
   /** GET /v1/keys/<aci>/<deviceId> decoded (sync-codec decodeKeyBundle), or null. */
@@ -268,7 +270,12 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     const key = { timestamp: p.timestamp, snapshotId: p.snapshotId };
     if (state) {
       const previous = readApplied(store);
-      if (!previous || compare(key, previous.applied) > 0) await store.put(syncNamespace, linkedStateRecordId, mergeSnapshot(previous, state, key));
+      if (!previous || compare(key, previous.applied) > 0) {
+        // Snapshot updates can move a playing chat into requests or change its block/membership state. Notify before
+        // progress writes or chunk cleanup can wait, including when a partially applied store write fails.
+        try { await store.put(syncNamespace, linkedStateRecordId, mergeSnapshot(previous, state, key)); }
+        finally { ports.changed?.(); }
+      }
     } else counts['invalid-snapshot']++;
     progress.done = [...progress.done, p.snapshotId].slice(-rememberedSnapshots);
     progress.pending = null;

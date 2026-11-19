@@ -87,6 +87,8 @@ export type TranscriptQuote = Readonly<{ id: string; messageRef: string | null; 
 export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: number; text: string; outgoing: boolean; edited: boolean; quote: TranscriptQuote | null;
   /** MSGR-14.25-DESKTOP: this computer's text has not yet received its relay acknowledgement. */
   sending?: true;
+  /** MSGR-14.24-DESKTOP: the message's expiry (ms), or null; voice playback ends at it. */
+  expiresAt: number | null;
   /** MSGR-14.4-DESKTOP: false for a view-once message (never quotable). */
   quotable: boolean;
   /** MSGR-14.16-DESKTOP: the stored link preview card, or null. */
@@ -105,6 +107,8 @@ export interface SearchPorts {
   /** This computer is linked. */
   linked(): boolean;
   now(): number;
+  /** Invalidate active protected output after any history write, including a failed partial write. */
+  changed?(): void;
 }
 export interface MessageSearch {
   /** Matching messages, newest first (at most maxResults), in every chat or only `scope.chatRef`'s; [] when unreadable. */
@@ -265,7 +269,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   const serial = <T>(work: () => Promise<T>, acknowledgement = false): Promise<T> => {
     const next = queue.then(async () => {
       if (!acknowledgement) sendingLocations = null;
-      try { return await work(); } catch (error) { sendingLocations = null; throw error; } finally { generation++; }
+      try { return await work(); } catch (error) { sendingLocations = null; throw error; } finally { generation++; ports.changed?.(); }
     });
     queue = next.catch(() => undefined); return next;
   };
@@ -408,7 +412,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       quote = Object.freeze(original && original.viewOnce !== true ? { id: m.quote, messageRef: d.refs[i as number] as string, text: original.text }
         : { id: m.quote, messageRef: null, text: '' });
     }
-    return Object.freeze({ messageRef: ref, id: m.id, at: m.at, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote,
+    return Object.freeze({ messageRef: ref, id: m.id, at: m.at, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote, expiresAt: m.expiresAt,
       quotable: m.viewOnce !== true && m.system === undefined, preview: m.preview ?? null, reactions: m.reactions ?? null, system: m.system ?? null,
       ...(m.sending === true ? { sending: true as const } : {}) });
   };

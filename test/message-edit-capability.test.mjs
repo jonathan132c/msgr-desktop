@@ -16,7 +16,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const padded = (text) => pad(Buffer.from(text, 'utf8'));
 
 test('the registry gains exactly messages.edit, last: opaque row + message refs and the text in; a flag and a state out; no id, aci or key field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-31, -30), ['messages.edit']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
+  assert.deepEqual(Object.keys(capabilities).slice(-36, -35), ['messages.edit']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
   assert.deepEqual(capabilities['messages.edit'], { request: { ref: 'string', messageRef: 'string', text: 'string' },
     response: { schemaVersion: 'number', edited: 'boolean', state: 'string' } });
   for (const field of [...Object.keys(capabilities['messages.edit'].request), ...Object.keys(capabilities['messages.edit'].response)]) {
@@ -25,7 +25,7 @@ test('the registry gains exactly messages.edit, last: opaque row + message refs 
   assert.equal(capabilities['messages.list'].response.editable, 'boolean');
   assert.equal(capabilities['messages.list'].response.edited, 'boolean');
   // MSGR-12.13-DESKTOP's four onboarding channels follow it.
-  assert.match(await read('src/preload/preload.cjs'), /'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status'\]\);/);
 });
 
 test('compose.js is the only renderer script that invokes messages.edit, and it reaches no storage, network or log', async () => {

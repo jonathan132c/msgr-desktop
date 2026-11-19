@@ -79,8 +79,13 @@ export { maxImageBytes, thumbRecordId };
 export type BeginState = 'open' | 'too-large' | 'unavailable';
 export type AttachmentSendState = SendState | 'too-large' | 'failed' | 'incomplete' | 'cancelled' | ImageRefusal;
 export type AttachmentState = 'sent' | 'downloading' | 'ready' | 'transport' | 'decrypt';
-export type AttachmentRow = Readonly<{ fileLabel: string; sizeLabel: string; state: AttachmentState }>;
-type StoredFile = { attachmentId: string; contentType: string; key: string; nonce: string; digest: string; size: number; fileName: string | null; stored: boolean };
+export type AttachmentRow = Readonly<{ fileLabel: string; sizeLabel: string; state: AttachmentState; voice?: boolean; durationMs?: number }>;
+/** Optional tails preserve older encrypted records. Unknown view-once status is never playable. */
+export type StoredFile = { attachmentId: string; contentType: string; key: string; nonce: string; digest: string; size: number; fileName: string | null; stored: boolean;
+  duration?: number | null; viewOnce?: boolean };
+export type VoiceFile = Readonly<{ state: 'ready'; bytes: Buffer }> | Readonly<{ state: 'transport' | 'decrypt' | 'none'; bytes?: never }>;
+export const maxVoiceBytes = 16 * 1_048_576;
+const voiceFile = (f: StoredFile) => f.contentType === 'audio/mp4' && f.viewOnce === false && f.size > 0 && f.size <= maxVoiceBytes;
 type Record_ = { format: typeof attachmentFormat; outgoing: boolean; state: AttachmentState; files: StoredFile[] };
 type Staged = { name: string; type: string; size: number; key: Buffer; nonce: Buffer; sealer: ChunkSealer | null; sealed: Buffer[]; ciphertext: Buffer | null;
   /** SHA-256 over the ciphertext, fed chunk by chunk as each is sealed (never one call over the whole file); `digest` once finished. */
@@ -152,6 +157,8 @@ export interface Attachments {
   animation(messageRef: string, requestRef: string): Promise<Animation>;
   /** Cancels one opaque animation request; allowed even while media is protected. */
   cancelAnimation(requestRef: string): void;
+  /** Main-only handoff. Caller owns and zeroes the bytes; abort zeroes an in-flight opening immediately. */
+  voice(messageRef: string, signal: AbortSignal): Promise<VoiceFile>;
   /**
    * Moves whenever the attachment state of one of `messageRefs` changed (messages.open folds in the open window's, so another
    * chat's attachment activity never re-derives this one); without refs, whenever any changed.
@@ -165,7 +172,10 @@ export interface Attachments {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const states: readonly AttachmentState[] = ['sent', 'downloading', 'ready', 'transport', 'decrypt'];
 const validFile = (f: unknown): f is StoredFile => isObject(f) && typeof f.attachmentId === 'string' && typeof f.contentType === 'string' && typeof f.key === 'string'
-  && typeof f.nonce === 'string' && typeof f.digest === 'string' && Number.isSafeInteger(f.size) && (f.fileName === null || typeof f.fileName === 'string') && typeof f.stored === 'boolean';
+  && typeof f.nonce === 'string' && typeof f.digest === 'string' && Number.isSafeInteger(f.size) && Number(f.size) >= 0
+  && (f.fileName === null || typeof f.fileName === 'string') && typeof f.stored === 'boolean'
+  && (f.duration === undefined || f.duration === null || (Number.isSafeInteger(f.duration) && Number(f.duration) >= 0))
+  && (f.viewOnce === undefined || typeof f.viewOnce === 'boolean');
 /** missing (or MSGR-13.7-DESKTOP's null tombstone of a chat deleted on this device) -> null; off-schema -> throws (fail closed). */
 function readRecord(store: Pick<DeviceStore, 'get'>, messageRef: string): Record_ | null {
   const v = store.get(attachmentNamespace, attachmentRecordId(messageRef));
@@ -203,9 +213,12 @@ async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
 async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer> {
   signal?.throwIfAborted();
   const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64'), plain = Buffer.alloc(file.size);
+  const erase = () => { plain.fill(0); key.fill(0); nonce.fill(0); };
+  signal?.addEventListener('abort', erase, { once: true });
   let at = 0;
   try {
     for (const part of openChunks(key, nonce, sealed)) {
+      if (signal?.aborted) { part.fill(0); throw new Error('attachment refused'); }
       const fits = at + part.length <= plain.length;
       if (fits) part.copy(plain, at);
       at += part.length; part.fill(0);
@@ -213,8 +226,8 @@ async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal)
       await yieldTurn();
       signal?.throwIfAborted();
     }
-    if (at !== plain.length) throw new Error('attachment unreadable');
-  } catch (error) { plain.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); }
+    if (signal?.aborted || at !== plain.length) throw new Error('attachment unreadable');
+  } catch (error) { plain.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); signal?.removeEventListener('abort', erase); }
   return plain;
 }
 
@@ -385,7 +398,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     const file = { attachmentId, contentType: s.type, digest, key: s.key, nonce: s.nonce, size: s.size, viewOnce: false,
       fileName: s.name === '' ? null : s.name, width: null, height: null, duration: null };
     const stored: StoredFile = { attachmentId, contentType: s.type, key: s.key.toString('base64'), nonce: s.nonce.toString('base64'), digest: digest.toString('base64'),
-      size: s.size, fileName: file.fileName, stored: true };
+      size: s.size, fileName: file.fileName, stored: true, duration: null, viewOnce: false };
     const result = await messages.sendAttachment(chatRef, caption, (timestamp, timer) => encodeAttachment({ timestamp, attachments: [file], body: caption === '' ? null : caption,
       expireTimerSeconds: timer > 0 ? timer : null }), async (messageRef) => {
       await store.putAttachment(storedAttachmentId(attachmentId), ciphertext);
@@ -482,7 +495,9 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       const store = ports.store();
       let record: Record_ | null;
       try { record = store ? readRecord(store, messageRef) : null; } catch { return Object.freeze({ fileLabel: 'File', sizeLabel: '', state: 'decrypt' }); }
-      return record && Object.freeze({ fileLabel: label(record), sizeLabel: sizeLabel(record.files.reduce((n, f) => n + f.size, 0)), state: shown(messageRef, record) });
+      const first = record?.files[0];
+      return record && Object.freeze({ fileLabel: label(record), sizeLabel: sizeLabel(record.files.reduce((n, f) => n + f.size, 0)), state: shown(messageRef, record),
+        ...(first && record.files.length === 1 && voiceFile(first) ? { voice: true, durationMs: first.duration ?? 0 } : {}) });
     },
     thumbnail(messageRef: string): ThumbRecord | null {
       const store = ports.store();
@@ -492,6 +507,33 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     image: (messageRef: string) => viewImage(messageRef, { live: ports.live, media: ports.media, record: firstFile, open: openFile }),
     animation: (messageRef: string, requestRef: string) => track(animations.load(messageRef, requestRef)),
     cancelAnimation: (requestRef: string) => animations.cancel(requestRef),
+    voice: (messageRef: string, signal: AbortSignal): Promise<VoiceFile> => track((async () => {
+      const store = ports.store();
+      const allowed = () => !stopped && !signal.aborted && ports.store() !== null && ports.auth() !== null && ports.live(messageRef);
+      if (!isRef(messageRef) || !store || !allowed()) throw new Error('attachment refused');
+      const record = readRecord(store, messageRef), file = record?.files[0];
+      if (!record || record.outgoing || record.files.length !== 1 || !file || !voiceFile(file)) return { state: 'none' as const };
+      if (!file.stored) return { state: record.state === 'decrypt' ? 'decrypt' as const : 'transport' as const };
+      let plain: Buffer | null = null;
+      try {
+        const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
+        if (!allowed()) return { state: 'none' as const };
+        // Digest before native opening. openWhole authenticates and checks the declared length in the same cancellable
+        // pass that owns the output buffer; verifies() would first decrypt every chunk again without playback's signal.
+        if (!sealed || sealed.length !== sealedLength(file.size)
+          || !(await sealedDigest(sealed, signal)).equals(Buffer.from(file.digest, 'base64'))) throw new Error('attachment unreadable');
+        if (!allowed()) return { state: 'none' as const };
+        plain = await openWhole(sealed, file, signal);
+        if (!allowed()) { plain.fill(0); return { state: 'none' as const }; }
+        return { state: 'ready' as const, bytes: plain };
+      } catch {
+        plain?.fill(0);
+        if (!allowed()) return { state: 'none' as const };
+        // Persist the failure and forget the cached copy so the existing Try again action really re-fetches it.
+        await write(store, messageRef, { ...record, state: 'decrypt', files: [{ ...file, stored: false }] });
+        return { state: allowed() ? 'decrypt' as const : 'none' as const };
+      }
+    })()),
     revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
     sink: (): AttachmentSink => Object.freeze({
       async received(messageRef: string, doc: PeerAttachment, auto: boolean) {
@@ -499,7 +541,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         if (!store || stopped || typeof auto !== 'boolean') throw new Error('attachments unavailable');
         if (readRecord(store, messageRef)) return;
         const files = doc.attachments.map((f): StoredFile => ({ attachmentId: f.attachmentId, contentType: cleanType(f.contentType), key: f.key.toString('base64'),
-          nonce: f.nonce.toString('base64'), digest: f.digest.toString('base64'), size: f.size, fileName: f.fileName === null ? null : cleanName(f.fileName), stored: false }));
+          nonce: f.nonce.toString('base64'), digest: f.digest.toString('base64'), size: f.size, fileName: f.fileName === null ? null : cleanName(f.fileName), stored: false,
+          duration: f.duration, viewOnce: f.viewOnce }));
         // Not an accepted (or locally started) chat: the row and pointers land, nothing is fetched until the user's Try again.
         if (auto) downloading.add(messageRef);
         try { await write(store, messageRef, { format: attachmentFormat, outgoing: false, state: auto ? 'downloading' : 'transport', files }); } catch (error) { downloading.delete(messageRef); throw error; }

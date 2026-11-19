@@ -59,7 +59,7 @@ const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: fal
   kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false, reactions: '', reactable: false });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
-  row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string }> | null;
+  row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string; voice?: boolean }> | null;
   /** Moves only when the attachment state of one of `messageRefs` changed. */
   revision(messageRefs: readonly string[]): number;
 }
@@ -140,7 +140,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
           const file = files?.row(m.messageRef) ?? null, receiptState = stateOf.get(m.messageRef) ?? 'sent';
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), outgoing: m.outgoing,
             state: m.outgoing ? (m.sending === true && receiptState === 'sent' ? 'sending' : receiptState) : '',
-            kind: file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
+            kind: file?.voice && !m.outgoing && m.quotable ? 'voice' : file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
             editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
             reactions: reactionsValue(summarize(m.reactions, me)), reactable });
         })) };

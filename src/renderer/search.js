@@ -86,8 +86,10 @@
   // a ready/sent image's block also shows its THUMBNAIL (see paintThumbs below), pixels the main process derived from the
   // sanitized image in its isolated worker.
   const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment" });
+  const isFile = (kind) => kind === 'attachment' || kind === 'voice';
   const paintFile = (box, m) => {
     const state = str(m.attachmentState), [name, size, said, save, retry] = box.children;
+    const voice = String(m.kind === 'voice'); if (box.dataset.voice !== voice) box.dataset.voice = voice;
     const put = (node, value) => { if (node.textContent !== value) node.textContent = value; };
     put(name, str(m.fileLabel)); put(size, str(m.sizeLabel)); put(said, fileStates[state] ?? '');
     if (box.dataset.state !== state) { save.disabled = false; retry.disabled = false; box.dataset.state = state; }
@@ -243,7 +245,7 @@
     if (m.kind === 'system') return systemRow(m);
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
-    const parts = m.kind === 'attachment' ? [text, meta, fileBlock(m)] : [text, meta];
+    const parts = isFile(m.kind) ? [text, meta, fileBlock(m)] : [text, meta];
     if (str(m.quoteState) !== '') parts.push(quoteBlock(m));
     let node;
     if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); node.dataset.state = ownState(m); } else {
@@ -258,7 +260,7 @@
     // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply, React and Delete actions).
     if (m.outgoing === true) markEditable(node, m);
     node.dataset.messageRef = str(m.messageRef); node.dataset.quote = str(m.quoteState); node.dataset.sender = str(m.sender);
-    if (m.kind === 'attachment') node.dataset.kind = 'attachment';
+    if (isFile(m.kind)) node.dataset.kind = m.kind;
     return node;
   };
   // MSGR-14.20-DESKTOP inline thumbnails, under the main process's window media protection (media-protection.ts, the ONE
@@ -272,7 +274,7 @@
   const thumbs = new Set();
   let protectedNow = false, thumbPasses = 0, painting = false;
   const thumbEdge = 160;
-  const fileBox = (n) => { const box = n.dataset.kind === 'attachment' ? (n.className === 'msg-own' ? n : n.children[0]) : null; return box?.children[2 + lead(box)] ?? null; };
+  const fileBox = (n) => { const box = isFile(n.dataset.kind) ? (n.className === 'msg-own' ? n : n.children[0]) : null; return box?.children[2 + lead(box)] ?? null; };
   const signalThumbs = () => { transcript.dataset.thumbs = String(++thumbPasses); };
   const clearThumbs = () => {
     if (thumbs.size === 0) return;
@@ -366,7 +368,7 @@
       const n = known.get(str(m.messageRef));
       if (n?.dataset.pending !== undefined) { settle(n, m); changed = true; }
       if (n !== undefined && n.dataset.kind === 'system' && m.kind === 'system') { put(n.children[0], str(m.text)); put(n.children[1], str(m.timeLabel)); return n; }
-      if (n === undefined || (n.dataset.kind === 'system') !== (m.kind === 'system') || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')
+      if (n === undefined || (n.dataset.kind === 'system') !== (m.kind === 'system') || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind ?? '') !== (isFile(m.kind) ? m.kind : '')
         || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)
         || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest);
       const box = n.className === 'msg-own' ? n : n.children[0], o = lead(box);
@@ -375,7 +377,7 @@
       put(box.children[1 + o], metaText(m, i === newest));
       if (n.className === 'msg-own' && n.dataset.state !== ownState(m)) { n.dataset.state = ownState(m); changed = true; }
       if (n.className === 'msg-own') markEditable(n, m);
-      if (m.kind === 'attachment') { const file = box.children[2 + o], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
+      if (isFile(m.kind)) { const file = box.children[2 + o], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
       // MSGR-14.4-DESKTOP: a quote whose original went away (or came back into reach) repaints in place.
       const q = Array.from(box.children).find((c) => c.className === 'msg-quote');
       if (q) { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }

@@ -9,7 +9,7 @@
 // layoutDigest(). Every wait is bounded and named on the effect's own signal (a renderer condition re-checked each
 // animation frame), never a fixed sleep. Exit 1 on any failure.
 // MSGR-13.10-DESKTOP: then the transcript position before/after each relayout (test/layout/anchor.mjs).
-import { app, BrowserWindow, nativeImage } from 'electron';
+import { app, BrowserWindow, nativeImage, nativeTheme } from 'electron';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
@@ -19,6 +19,9 @@ import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows
   tolerance, widths } from './evidence.mjs';
 
 const anchorImageUrl = new URL(`../../dist/renderer/${anchorImage.file}`, import.meta.url);
+// The fixture labels/screenshots start in dark mode; the live toggle below still
+// proves both themes. Do not let the host OS choose this controlled input.
+nativeTheme.themeSource = 'dark';
 
 const report = { ticket, platform: process.platform, arch: process.arch, osVersion: process.getSystemVersion(), electron: process.versions.electron,
   sourceDigest: null, startedAt: new Date().toISOString(), result: 'fail', checks: [], measurements: {}, screenshots: [] };

@@ -42,6 +42,12 @@ function story(now) {
   };
 }
 const texts = (h, c) => (h.transcript(c)?.messages ?? []).map((m) => m.text);
+test('MSGR-14.24: history voice durationMs uses the shared encrypted attachment metadata in milliseconds', async () => withHarness(async (h) => {
+  const s = story(h.clock.now); s.media[2] = { ...s.media[2], contentType: 'audio/mp4', durationMs: 42000, fileName: 'fixture.m4a' };
+  const archive = h.archive(s), session = h.session(); await h.run(session, h.decision(session, archive));
+  const record = h.store().get('inbox', attachmentRecordId(messageRef('c1', `${peer}:${s.messages[4].timestamp}`)));
+  assert.deepEqual([record.files[0].duration, record.files[0].viewOnce, record.files[0].contentType], [42000, false, 'audio/mp4']);
+}));
 const plaintexts = (a, s) => [...s.messages.filter((m) => m.body).map((m) => m.body), ...s.media.map((m) => m.bytes.subarray(0, 40)), a.archiveKey, a.archiveKey.toString('base64')];
 async function withHarness(fn, options) { const h = await historyHarness(options); try { await fn(h); } finally { await h.cleanup(); } }
 async function nothingImported(h, s, name) {

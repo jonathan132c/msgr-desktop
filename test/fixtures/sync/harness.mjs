@@ -50,7 +50,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   const network = { down: false }, faults = { put: null };
   // MSGR-14.1-DESKTOP: further composition on the same edges (fixtures/messages/harness.mjs): `route` answers requests for
   // other accounts (peer bundles, PUT /v1/messages/<peer aci>) before the 404; the delivery hooks fan out like main.ts's.
-  const hooks = { route: null, received: [], answered: [], connected: [], drafts: null, settled: [] };
+  const hooks = { route: null, received: [], answered: [], connected: [], drafts: null, settled: [], protectedChanged: null };
   let relayHold = null;
   const json = (status, value) => ({ status, body: bytes(JSON.stringify(value)) });
   const error = (code) => ({ code, message: code, requestId: 'req-1' });
@@ -112,16 +112,18 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   };
   sync = createInitialSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
     enqueue: (input) => session.enqueue(input), received: () => mailbox.history().received, now: () => clock.now,
+    changed: () => hooks.protectedChanged?.(),
     timer: (fn, ms) => { const t = { ms, cancelled: false, fired: false, fn: () => { t.fired = true; fn(); } }; timers.push(t); return () => { t.cancelled = true; }; },
     ...(account ? { account: (envelope, plaintext) => accountSync.apply(envelope, plaintext) } : {}) });
   // MSGR-12.11-DESKTOP: the account-state sync composed exactly as main.ts composeAccountSync() does, over the REAL on-device
   // history (search.ts) and chat activity (chats.ts) writers of the same store.
-  const search = account ? createMessageSearch({ store: () => observed(store), linked: () => true, now: () => clock.now }) : null;
+  const search = account ? createMessageSearch({ store: () => observed(store), linked: () => true, now: () => clock.now,
+    changed: () => hooks.protectedChanged?.() }) : null;
   const chats = account ? createChats({ store: () => observed(store), linked: () => true, drafts: () => mailbox.drafts(), now: () => clock.now }) : null;
   if (account) {
     accountSync = createAccountSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
       enqueue: (input) => session.enqueue(input), now: () => clock.now, history: () => search, activity: () => chats,
-      drafts: () => hooks.drafts?.() ?? null, exclusive: (work) => sync.exclusive(work) });
+      drafts: () => hooks.drafts?.() ?? null, exclusive: (work) => sync.exclusive(work), changed: () => hooks.protectedChanged?.() });
   }
   const connect = () => session.attach({ send: (text) => { acks.push(text); return true; } });
   let sink = autoConnect ? connect() : null;
