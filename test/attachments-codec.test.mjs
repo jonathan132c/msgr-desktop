@@ -65,6 +65,61 @@ test('the sealer refuses bytes past the declared size and a finish short of it',
   assert.throws(() => t.finish(), /attachment refused/);
 });
 
+test('MSGR-14.19 lifecycle: dispose zeros the whole partial allocation, is idempotent and refuses reuse', () => {
+  for (const pushed of [3073, chunkPlaintextBytes + 3073]) {
+    let buffer;
+    const s = createChunkSealer(key, nonce, 2 * chunkPlaintextBytes, (bytes) => { buffer = Buffer.alloc(bytes); return buffer; });
+    const chunks = s.push(Buffer.alloc(pushed, 0x67));
+    assert.equal(chunks.length, Math.floor(pushed / chunkPlaintextBytes));
+    assert.equal(s.received, pushed);
+    assert.ok(buffer.subarray(0, 3073).every((byte) => byte === 0x67), 'the real allocation contains partial plaintext');
+    // A canary in the unused suffix proves disposal clears the entire allocation.
+    buffer.fill(0xa5, pushed % chunkPlaintextBytes);
+    s.dispose();
+    assert.equal(buffer.every((byte) => byte === 0), true, 'every byte, including the unused suffix, is zero');
+    s.dispose();
+    assert.throws(() => s.push(Buffer.alloc(1)), /attachment refused/);
+    assert.throws(() => s.finish(), /attachment refused/);
+    assert.equal(buffer.every((byte) => byte === 0), true);
+  }
+});
+
+test('MSGR-14.19 lifecycle: finishing, short finish, overrun and cipher failure clear the allocation and refuse reuse', () => {
+  for (const end of ['finish', 'short', 'overrun', 'cipher']) {
+    let buffer;
+    const mutableKey = Buffer.alloc(key.length); mutableKey.set(key);
+    const s = createChunkSealer(mutableKey, nonce, 100, (bytes) => { buffer = Buffer.alloc(bytes, 0xa5); return buffer; });
+    const plain = Buffer.alloc(end === 'finish' || end === 'cipher' ? 100 : 37, 0x67);
+    s.push(plain);
+    assert.ok(buffer.includes(plain));
+    if (end === 'finish') assert.ok(openChunked(key, nonce, Buffer.concat(s.finish())).equals(plain));
+    else if (end === 'overrun') assert.throws(() => s.push(Buffer.alloc(100)), /attachment refused/);
+    else {
+      // Detach the caller-owned, unpooled key after buffering: the native cipher must reject its now-empty key.
+      if (end === 'cipher') structuredClone(mutableKey.buffer, { transfer: [mutableKey.buffer] });
+      assert.throws(() => s.finish());
+    }
+    assert.equal(buffer.every((byte) => byte === 0), true, `${end}: full allocation cleared`);
+    assert.throws(() => s.push(Buffer.alloc(0)), /attachment refused/);
+    assert.throws(() => s.finish(), /attachment refused/);
+    s.dispose();
+  }
+});
+
+test('MSGR-14.19 lifecycle: cipher failure during full-chunk emission clears the allocation and refuses reuse', () => {
+  let buffer;
+  const mutableKey = Buffer.alloc(key.length); mutableKey.set(key);
+  const s = createChunkSealer(mutableKey, nonce, chunkPlaintextBytes + 100, (bytes) => { buffer = Buffer.alloc(bytes, 0xa5); return buffer; });
+  s.push(Buffer.alloc(37, 0x67));
+  assert.ok(buffer.subarray(0, 37).every((byte) => byte === 0x67), 'the allocation holds plaintext before the cipher fails');
+  structuredClone(mutableKey.buffer, { transfer: [mutableKey.buffer] });
+  assert.throws(() => s.push(Buffer.alloc(chunkPlaintextBytes - 37, 0x67)), /attachment refused/);
+  assert.equal(buffer.every((byte) => byte === 0), true, 'the failed emission clears the full allocation');
+  assert.throws(() => s.push(Buffer.alloc(0)), /attachment refused/);
+  assert.throws(() => s.finish(), /attachment refused/);
+  s.dispose();
+});
+
 // docs/content-schema.md "Photo attachment (view once)" and "Voice message" vectors, verbatim.
 const photo = '{"attachments":[{"attachmentId":"0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35","contentType":"image/jpeg","digest":"IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=","height":1536,"key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"MzMzMzMzMzMzMzMz","size":412337,"viewOnce":true,"width":2048}],"kind":"attachment","timestamp":1800000420000,"v":1}';
 const voice = '{"attachments":[{"attachmentId":"7d2c9b10-3e4f-4a5b-8c6d-9e0f1a2b3c4d","contentType":"audio/mp4","digest":"q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s=","duration":42000,"key":"ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY=","nonce":"d3d3d3d3d3d3d3d3","size":168902,"viewOnce":false}],"body":"Listen to this","kind":"attachment","timestamp":1800000480000,"v":1}';
