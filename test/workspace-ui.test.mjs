@@ -233,9 +233,10 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     '<input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
-  const css = await read('src/renderer/workspace.css'); const tokens = await read('src/renderer/tokens.css');
+  // Validate CSS declarations, excluding the artboard's token aliases quoted in comments.
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, ''); const tokens = await read('src/renderer/tokens.css');
   assert.doesNotMatch(css, /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(|font-family:(?!\s*var\()/);
-  const own = new Set([...css.matchAll(/^\s+(--ws-[a-z0-9-]+):/gm)].map((m) => m[1]));
+  const own = new Set([...css.matchAll(/^\s+(--(?:ws|st)-[a-z0-9-]+):/gm)].map((m) => m[1]));
   for (const [, name] of css.matchAll(/var\((--[a-z0-9-]+)\)/g)) assert.ok(own.has(name) || tokens.includes(`${name}: `), name);
   for (const [, name] of css.matchAll(/(?:background|color|border(?:-[a-z]+)?): ([^;]*)/g)) assert.doesNotMatch(name, /#|rgb/);
   assert.match(css, /--ws-rail-width: 72px;/); assert.match(css, /--ws-list-width: 320px;/); assert.match(css, /--ws-details-width: 300px;/);

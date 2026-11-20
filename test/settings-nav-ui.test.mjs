@@ -14,7 +14,7 @@ const story = [['Appearance', 'appearance'], ['Privacy', 'privacy'], ['Username'
   ['Notifications', 'notifications'], ['Calls', 'calls'], ['Secure backups', 'backups'], ['Linked devices', 'devices'], ['Help and About', 'about']];
 // MSGR-16.9-DESKTOP: Secure backups stays here: with no backup status (these bridges serve none) it is unavailable with no control;
 // its read-only phone-synced values are test/backups-ui.test.mjs's.
-const unavailable = ['privacy', 'notifications', 'calls', 'backups'];
+const unavailable = ['notifications', 'calls', 'backups'];
 const synced = (state = 'applied', readReceipts = true, linkPreviews = false) => syncBoundary(() => ({
   status: () => ({ state, contacts: 0, groups: 0, conversations: 0, requests: 0, readReceipts, linkPreviews, revision: 0 }), conversations: () => [] }));
 
@@ -145,7 +145,7 @@ test('MSGR-16.12 AC1: the settings column stays in view (sticky, its 1 px border
   assert.match(html, /Follows your computer’s setting/, 'the design\'s typographic apostrophe');
 });
 
-test('MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are honest unavailable states: no enabled control, a stated status, the named gap recorded', async () => {
+test('MSGR-16.12 AC1: Notifications, Calls and Secure backups are honest unavailable states: no enabled control, a stated status, the named gap recorded', async () => {
   const ui = await loadSettingsUi();
   await ui.idle('settings scripts loaded (no bridge)');
   const html = await read('src/renderer/index.html');
@@ -170,7 +170,7 @@ test('MSGR-16.12 AC1: Notifications, Calls, Secure backups and Privacy are hones
   assert.match(html.slice(html.lastIndexOf('<!--', html.indexOf('<section id="about"')), html.indexOf('<section id="about"')), /no Help and About artboard/);
 });
 
-test('MSGR-16.12 AC1: Privacy shows the synced switches read-only from sync.status, and says unavailable without a bridge, on a refusal or before the state applied', async () => {
+test('MSGR-16.12 AC1 / MSGR-23.4: Privacy keeps phone settings read-only beside the separate local Stories control', async () => {
   for (const [name, bridge, state, receipts, previews] of [['no bridge', 'none', 'unavailable', 'Unavailable', 'Unavailable'],
     ['refused', 'reject', 'unavailable', 'Unavailable', 'Unavailable'], ['not applied', synced('receiving'), 'unavailable', 'Unavailable', 'Unavailable'],
     ['applied', synced('applied', true, false), 'ready', 'On', 'Off']]) {
@@ -178,6 +178,9 @@ test('MSGR-16.12 AC1: Privacy shows the synced switches read-only from sync.stat
     await ui.idle(`privacy read (${name})`);
     assert.equal(ui.by('privacy').getAttribute('data-state'), state, name);
     assert.deepEqual([ui.by('privacy-receipts').textContent, ui.by('privacy-previews').textContent], [receipts, previews], name);
+    assert.equal(ui.by('privacy-stories').disabled, true, 'only stories.js may enable its separate local control');
+    assert.equal(ui.by('privacy-stories').getAttribute('role'), 'switch');
+    assert.match(ui.by('privacy-stories-hint').textContent, /On this computer only/);
     // MSGR-16.9-DESKTOP: beside it, only Secure backups' read-only backups.status.
     assert.deepEqual([...new Set(ui.calls.map((c) => c.channel))].sort(), bridge === 'none' ? [] : ['backups.status', 'sync.status'], `${name}: only the read-only sync.status (and backups.status)`);
   }

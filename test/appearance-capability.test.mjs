@@ -29,8 +29,8 @@ async function fixture(t) {
   return { dir, box, store: opened.store, service, handlers, call };
 }
 
-test('the registry gains exactly appearance.status and appearance.set, appended last: a mode word in, a mode word / saved flag out; no id, aci or key field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-2), ['appearance.status', 'appearance.set']);
+test('the registry gains exactly appearance.status and appearance.set, appended after backups.status (then MSGR-23.4-DESKTOP stories.*): a mode word in, a mode word / saved flag out; no id, aci or key field', async () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-5, -3), ['appearance.status', 'appearance.set']);
   assert.deepEqual(capabilities['appearance.status'], { request: {}, response: { schemaVersion: 'number', mode: 'string' } });
   assert.deepEqual(capabilities['appearance.set'], { request: { mode: 'string' }, response: { schemaVersion: 'number', saved: 'boolean' } });
   for (const channel of ['appearance.status', 'appearance.set']) {
@@ -39,10 +39,10 @@ test('the registry gains exactly appearance.status and appearance.set, appended 
     }
   }
   assert.deepEqual(Object.keys(boundaryModule), ['appearanceBoundary']);
-  assert.match(await read('src/preload/preload.cjs'), /'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled'\]\);/);
   const main = await read('src/main/main.ts');
   assert.match(main, /const appearance = createAppearance\(\{ store: \(\) => openStore \}\);/, 'main.ts composes the service over the one device store, its only port');
-  assert.match(main, /\.\.\.appearanceBoundary\(\(\) => appearance, paintTheme\) \}\)\);/, 'main.ts serves the appearance table');
+  assert.match(main, /\.\.\.appearanceBoundary\(\(\) => appearance, paintTheme\),/, 'main.ts serves the appearance table');
 });
 
 test('AC1 first paint: main.ts sets nativeTheme.themeSource from the restored record BEFORE the window loads, follows every set, and resets on a wipe', async () => {

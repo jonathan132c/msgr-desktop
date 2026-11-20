@@ -104,6 +104,6 @@ test('MSGR-16.9 AC2: main.ts serves backups.status over the open store, the link
   assert.match(main, /\.\.\.backupsBoundary\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', now: Date\.now \}\)/);
   assert.equal([...main.matchAll(/backupsBoundary\(/g)].length, 1, 'composed once');
   const preload = await read('src/preload/preload.cjs');
-  assert.match(preload, /'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set'\]\);/); // MSGR-16.5-DESKTOP appended appearance.* after it
+  assert.match(preload, /'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled'\]\);/); // MSGR-16.5-DESKTOP appended appearance.* after it, then MSGR-23.4-DESKTOP's stories trio
   assert.deepEqual([...preload.matchAll(/'(backup[^']*|[^']*\.(?:restore|archive|recover)[^']*)'/gi)].map((m) => m[1]), ['backups.status']);
 });

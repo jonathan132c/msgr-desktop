@@ -1,0 +1,563 @@
+# Content document schema (v1)
+
+The plaintext every msgr client encrypts with LibSignalClient for one 1:1 message, receipt, typing indicator,
+disappearing-message timer change, attachment message, reaction, edit, pin, group key / sender-key hand-off or
+own-device sent copy, and for one group message (MSGR-4.6-IOS; timers MSGR-5.3-IOS; attachments MSGR-5.5-IOS;
+reactions, edits and pins MSGR-5.7-IOS; groups MSGR-6.3-IOS; `sentSync` MSGR-7.3-IOS). MSGR-3.6-ANDROID must produce
+**the same bytes** for the same document; the vectors below are pinned on iOS by
+`Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which reads this file.
+
+## Shapes
+
+`timestamp` values are milliseconds since the Unix epoch (64-bit integers). Acis are lowercase UUID strings.
+
+MSGR-18.5-IOS adds the own-account `nicknameSync` document described in [linked-account-state.md](linked-account-state.md).
+Its keys are written in the ticket's exact order `v, kind, timestamp, peerAci, nickname`, the single exception to
+sorted-key encoding. It travels only as an own-account `sync`, never as a peer message or nested sent-message copy.
+Its byte-exact set/removal vectors live in `Tests/Fixtures/linked-account-state-vectors.json`; every existing vector
+in this document keeps its bytes.
+
+| `kind` | Fields | Meaning |
+| --- | --- | --- |
+| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds`, optional `linkPreview` (MSGR-5.13-IOS, see "Link previews") | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
+| `receipt` | `v`, `kind`, `type` = `"delivery"` \| `"read"`, `timestamps` | The sender's messages with these `timestamp`s were delivered to (or read on) the device that sends the receipt. One read receipt lists every unread timestamp. |
+| `timerUpdate` | `v`, `kind`, `timestamp`, `expireTimerSeconds` | MSGR-5.3-IOS: the sender changed the chat's disappearing-message timer to `expireTimerSeconds` seconds (`0` = off; the Timer screen offers 30, 300, 3600, 28800, 86400, 604800, 2419200 or a custom 1 – 2419200). The receiver stores it on the conversation and shows "<Name> set disappearing messages to <label>" (or "<Name> turned off disappearing messages"). A missing or negative `expireTimerSeconds` makes it Unsupported. |
+| `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. |
+| `reaction` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `emoji`, `remove` | The sender reacted with `emoji` (non-empty) to the message whose content `timestamp` is `targetTimestamp` and whose author is `targetAuthorAci`. One reaction per sender per message: a new one replaces the sender's previous one; `remove: true` clears it. `timestamp` is the reaction's own send time. |
+| `edit` | `v`, `kind`, `timestamp`, `targetTimestamp`, `body` | The sender replaced the body of ITS OWN message at `targetTimestamp` with `body`. A receiver accepts it only from that message's author and only when `timestamp` is no more than 24 h (86 400 000 ms) after `targetTimestamp`; anything else is dropped and shown as a "dropped content" system row. The previous body is kept locally for the Edited history. |
+| `pin` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `unpin` | The sender pinned (`unpin: false`) or unpinned (`unpin: true`) the message (`targetTimestamp`, `targetAuthorAci`) for both sides of the 1:1 chat. At most 3 messages are pinned per chat: a fourth pin releases the oldest. |
+| `groupKey` | `v`, `kind`, `groupId`, `key`, `revision` | MSGR-6.3-IOS, always sent **1:1** (never in a group fan-out): the group key of `groupId` (the server's lowercase UUID) at server `revision`. `key` is the 32-byte key, standard base64 with padding. A creator or admin sends it to each member device when the member is added or approved, and a new one to every remaining member whenever an active member is removed (the state is re-sealed under it in the same `PATCH`). A receiver stores it when it does not know the group yet or the sender is an active member and `revision` is not older than its own; a different key forgets every sender key of the group. A key that is not 32 bytes, a negative `revision` or an empty `groupId` makes it Unsupported. |
+| `senderKeyDistribution` | `v`, `kind`, `groupId`, `distributionMessage` | MSGR-6.3-IOS, always sent **1:1**: the sender's LibSignalClient `SenderKeyDistributionMessage` (`serialize()`, standard base64) for distribution id = `groupId`. Sent to every member before the sender's first group message and again after every key rotation. A receiver processes it into its sender-key store (`processSenderKeyDistributionMessage`); one whose distribution id is not `groupId` is Unsupported. |
+| `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds` | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
+| `call` | `v`, `kind`, `callId`, `type` = `"offer"` \| `"answer"` \| `"ice"` \| `"hangup"` \| `"busy"`, `video`, optional `sdp`, optional `candidates` = `[{candidate, sdpMLineIndex, sdpMid}]`, optional `reason` | MSGR-8.3-IOS / MSGR-8.2-ANDROID call signaling (see "Calls" below). `callId` is a lowercase UUID that correlates every step of one call. `offer` / `answer` carry a non-empty `sdp` (the full session description, its DTLS fingerprint included) and no `candidates`; `ice` carries one or more trickled `candidates` and no `sdp`; `hangup` / `busy` carry neither. `reason` is written only on a `hangup` that is not a plain hang-up (`"timeout"`). `video` is always written. Anything else is Unsupported. |
+| `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
+| `snapshotRequest` | `v`, `kind`, `timestamp` | MSGR-7.4-IOS: a linked device of this account asks the primary (device 1) for the initial linked-device state. Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else it is Unsupported. See `docs/linked-initial-state.md`. |
+| `snapshotChunk` | `v`, `kind`, `timestamp`, `snapshotId`, `index`, `total`, `data` | MSGR-7.4-IOS: one consecutive byte range (`data`, standard base64, 1 – 32768 bytes) of the canonical `msgr-linked-initial-state-v1` document, sent by the primary in envelope type `sync` to the requesting device only. `snapshotId` is a lowercase UUID naming one response; `index` is 0-based and `total` (1 – 1024) is the bounded completion marker. Anything out of range is Unsupported. See `docs/linked-initial-state.md`. |
+| `readSync`, `deleteSync`, `blockSync`, `folderSync`, `privacySync` | see `docs/linked-account-state.md` | MSGR-7.5-IOS (`msgr-linked-account-state-v1`): the linked-device account-state changes (delivered / read state, account-scoped deletion, blocks, folders, privacy toggles). Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else they are Unsupported. MSGR-7.5-IOS also APPLIES a `sentSync` whose nested document is a `reaction`, `edit`, `pin` or `timerUpdate` as this account's own change; the `sentSync` bytes are unchanged. |
+| `story` | `v`, `kind`, `timestamp`, exactly one of `text` = `{body, background, font}` or `attachment` (ONE attachment file, below), optional `caption`, optional `link` = `{url}`, optional `groupId` | MSGR-23.2-ANDROID produces it; MSGR-23.3-IOS (this repo) and MSGR-23.4-DESKTOP receive it. Sent in envelope type **`story`** (see "Stories" below); `timestamp` with the author's aci identifies the story. Unlike every other kind, a story that breaks its rules is not Unsupported — it is refused as a whole and the receiver stores NOTHING (no story, no "Unsupported message" row). |
+
+`v` is always `1`. `remove` and `unpin` are always written; a reader treats an absent one as `false`. A reaction or pin
+names a message by (`targetTimestamp`, `targetAuthorAci`): in a 1:1 chat the author is either the sender of the
+reaction / pin (the peer) or the receiver itself.
+
+### Profile keys (MSGR-2.9-IOS)
+
+- `profileKey` is an optional **field** of `text`, not a new kind: a client that predates it ignores the unknown field
+  and still shows the text, whereas a new kind would reach it as an "Unsupported message" row.
+- A sender attaches its key to **every outgoing text**, so a conversation that predates profiles learns the key with
+  its next text. It is **never** attached to `receipt` or `typing` documents: delivery receipts go automatically to
+  anyone who messages the account (message requests included), so sharing the key there would hand the profile to
+  strangers.
+- A receiver accepts only standard base64 of exactly 32 bytes. Anything else — not a string, not base64, another
+  length — is ignored and the text is still stored with no key learned; a malformed key never costs the message.
+
+### Link previews (MSGR-5.13-IOS; mirrored by MSGR-5.12-ANDROID)
+
+- `linkPreview` is an optional **field** of `text`, not a new kind: `{"url":"https://…","title":"…","description":"…",
+  "image":{<attachment file>}}`. `url` is required; `title`, `description` and `image` are optional and **omitted**
+  when absent (never `null`). Keys sort like every other object (`description`, `image`, `title`, `url`). A client
+  that predates it ignores the unknown field and shows the text; a text without a card keeps its pre-5.13 bytes.
+- `url` must be an `https` URL of at most 2048 UTF-8 bytes that is, character for character, one of the body's web
+  links (the same detection that makes a link tappable: trailing punctuation and unbalanced brackets are not part of
+  it). The sender sends a card only for such a url (the draft's FIRST https link); a receiver drops a card whose url
+  is not one of the body's links — the text is kept.
+- `title` (≤ 200 characters) and `description` (≤ 300) are already-plain metadata. The sending device strips
+  HTML tags and decodes entities once when ingesting the fetched page. Later draft, send, receive, storage and
+  display boundaries remove control / format (zero-width, bidi) / private-use characters, collapse whitespace and
+  enforce those length caps, without parsing tags or decoding entities again. Literal `<vector>` and `&amp;` text
+  therefore survives an encrypted round trip unchanged. Cards render metadata verbatim, never as HTML or markdown.
+- `image` is the **existing** encrypted attachment pointer of "Attachment files" below (attachmentId, contentType,
+  digest, key, nonce, size, viewOnce = false, width, height): the sender's own stripped, re-encoded JPEG thumbnail
+  (≤ 1024 px), sealed with the chunked AEAD and uploaded to the object store like any attachment. It is never a remote
+  URL: a receiver downloads it from the relay's object store after the ack (digest before decrypt) and never contacts
+  the linked site. A malformed pointer drops only the image.
+- Decoding is tolerant: a `linkPreview` that is not an object, lacks a string `url`, has a non-https `url`, or carries
+  mistyped fields never turns the text into `.unsupported` — the card (or just the bad field) is dropped.
+- Generate preview is currently offered only in loaded direct conversations. Group composers keep sending the
+  original clickable text without a generated card, matching their current transport capabilities.
+- Metadata is fetched ONLY on the sending device, only after its user tapped Generate preview with "Generate link
+  previews" on: https only, a 10 s budget, at most 3 redirects each re-validated, loopback / private / link-local
+  targets refused, 1 MiB of HTML and 5 MiB of image read at most, HTML read as text (no script, no WebView). Relay
+  APIs and pushes stay content-free.
+- The shared fixture both clients decode is `Tests/Fixtures/link-preview.json` (pinned by `LinkPreviewContentTests`):
+  `full`, `minimal` and `urlAbsentFromBody` must re-encode to exactly their bytes; `malformedPreview` and `httpURL`
+  decode to the text without a card; `malformedImage` keeps the card without its image; `unknownFields` ignores the
+  unknown fields and the mistyped `title`.
+
+### Typing indicators (MSGR-4.22-IOS)
+
+- A `typing` document is sent 1:1 in envelope type **`typing`** on every device of the batch (and of its one
+  409 / 410 retry), never `prekey` / `ciphertext`: the relay cannot read the document, so that tag is the only thing
+  its push decision can key on (MSGR-5.16-SERVER: a `typing` envelope wakes no one with an alert). The ciphertext is a
+  PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one. The document bytes
+  are unchanged.
+- A receiver applies a `typing` envelope's document exactly as one in a `prekey` / `ciphertext` envelope (the Typing
+  indicators setting, message-request and block rules unchanged), and still applies a `typing` document from an older
+  peer in a `prekey` / `ciphertext` envelope. A `typing` envelope LibSignalClient refuses is only recorded as
+  processed (and acked): an ephemeral signal never becomes an Undecryptable row.
+- Rollout: a client that predates the tag records a `typing` envelope as an unsupported envelope type and shows no
+  indicator until it updates; no message is ever lost, because texts keep their `prekey` / `ciphertext` type.
+
+### Calls (MSGR-8.3-IOS)
+
+- A `call` document is sent 1:1 through the peer's existing Signal session in envelope type **`call`** (the
+  ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one), so
+  the relay sees only that a call step passed, never the SDP, the DTLS fingerprint that binds the media keys, or any
+  ICE candidate (which carry IP addresses).
+- A receiver never stores a call step as a message row: it records the envelope as processed in the decrypting
+  transaction and hands the step to its call coordinator after the commit (then acks). A `call` document arriving in
+  any other 1:1 envelope type is handled the same way; anything else in a `call` envelope is only recorded.
+- An `offer` whose envelope (server) timestamp is more than 60 s before the receiver's clock is stale: no media is
+  started and it is reported as a missed call. An `offer` with a new `callId` while another call is active is answered
+  with exactly one `busy` for that `callId`; the active call is untouched.
+- Nothing is sent to (and no call rings from) a conversation that is a pending message request or blocked.
+- MSGR-8.4-IOS: a video call writes `"video":true` on EVERY step of the call (offer, answer, ice, hangup, busy) and
+  uses the same envelope type and session as a voice call; there is no separate video document and no wire field for
+  the camera being on or off (that stays local to each device). A receiver keeps the offer's flag for the call.
+
+### Stories (MSGR-23.3-IOS; produced by MSGR-23.2-ANDROID)
+
+- A `story` document is sent 1:1 through the peer's existing Signal session in envelope type **`story`** whatever
+  LibSignalClient's message type (a receiver reads a PreKeySignalMessage or a SignalMessage by its bytes, as for
+  `call`). iOS receives stories only; it sends none yet (MSGR-23.9-IOS adds compose).
+- `text.background` is exactly one of `#3E6B14`, `#1F5F8B`, `#6B3FA0`, `#B4532A`, `#1C2226`, `#A8325E`; `text.font` one
+  of `display`, `body`, `mono`; `attachment` is ONE attachment file shaped exactly like an `attachment` kind's list
+  entry ("Attachment files" below), kept by the receiver as the POINTER only (the viewer, MSGR-23.6-IOS, downloads
+  it); `link.url` is https with a host, at most 2048 UTF-8 bytes; `groupId` is 1 – 128 of `A-Z a-z 0-9 _ -`.
+- A document with both `text` and `attachment`, neither, a background or font outside its set, a non-https
+  `link.url`, an unsafe `groupId`, a malformed pointer or any mistyped present field is refused as a whole: the
+  receiver records the envelope guid, stores nothing and acks it. Anything but a story inside a `story` envelope is
+  only recorded too, and so is a `story` envelope LibSignalClient refuses (never an Undecryptable row).
+- A receiver keeps a story only while its Stories switch is on (Privacy; device-local, never synced), only from an
+  aci with an accepted, unblocked direct conversation, or — when `groupId` is present — from an admin / member of that
+  group on its server-confirmed roster; a duplicate (`author`, `timestamp`) is a no-op. It deletes it at
+  `min(timestamp, received) + 24 h`. Nothing about a story is ever logged.
+- The vectors are under "Story vectors" at the end of this file, byte for byte the MSGR-23.2-ANDROID repo's own
+  (`docs/content-schema.md` there): MSGR-23.2-ANDROID writes `v`, `kind`, then the table's field order, so these
+  bytes are NOT re-encoded by iOS (which only reads stories); they are pinned by `StoryContentVectorTests`.
+
+### Group messages (MSGR-6.3-IOS)
+
+A group message is an ordinary `text` document, padded as below and encrypted ONCE with LibSignalClient's
+`groupEncrypt` (sender key, distribution id = the group id). `PUT /groups/{id}/messages` carries those same bytes for
+every member device with envelope type `ciphertext`; the relay delivers each copy with a `groupId` tag, and a receiver
+runs `groupDecrypt` for any envelope carrying one. Anything but a `text` arriving that way is Unsupported.
+
+### Group state (`stateCiphertext`, MSGR-6.3-IOS)
+
+The group's name, description, avatar and timer never reach the relay in plaintext. Clients seal the canonical JSON
+`{"avatarAttachmentId":"…","description":"…","name":"…","timerSeconds":<n>}` (same canonical encoding as below;
+`avatarAttachmentId` omitted when there is none; `timerSeconds` 0 = off) with **AES-256-GCM** under the 32-byte group
+key and send CryptoKit's combined form: a fresh random 12-byte nonce, then the ciphertext, then the 16-byte tag. No
+padding, no associated data. For example the artboard group's state is
+`{"description":"Building updates and meeting notes","name":"Tenants Union","timerSeconds":2419200}` before sealing.
+
+### Attachment files
+
+Each element of `attachments` describes one file whose bytes live, sealed, in the object store (MSGR-5.1-SERVER). The
+key that opens them travels **only here**, inside the Signal-encrypted envelope; the relay never sees it.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `attachmentId` | string | The server-minted id from `POST /v1/attachments/upload-url` (a lowercase UUID). The receiver fetches `GET /v1/attachments/{attachmentId}/download-url`. |
+| `contentType` | string | The MIME type. Images are always `image/jpeg` (re-encoded without metadata), except a GIF (recognised by its bytes), which is `image/gif`: re-encoded as a GIF keeping only its frames, delays and loop count (MSGR-5.15-IOS); a voice message is `audio/mp4` (AAC in `.m4a`). This field travels only inside the encrypted document — the relay and the object store never see a content type. |
+| `digest` | base64 | SHA-256 of the **ciphertext** (32 bytes). The receiver verifies it before decrypting anything. |
+| `duration` | integer, optional | A voice message's length in **milliseconds**. |
+| `fileName` | string, optional | The original name, for files (images carry `.jpg`). |
+| `height`, `width` | integers, optional | An image's pixel size, after downscaling and orientation. |
+| `key` | base64 | The 32-byte AES-256 key of the chunked AEAD below. |
+| `nonce` | base64 | The 12-byte base nonce of the chunked AEAD below. |
+| `size` | integer | The **plaintext** byte count. |
+| `viewOnce` | bool | A view-once image: shown full-screen once, then deleted by the receiver. |
+
+Binary fields are standard base64 (RFC 4648 §4, `+` and `/`, with `=` padding). A receiver treats the whole document
+as **Unsupported** when `attachments` is missing or empty, or any file lacks (or mistypes) a required field, has an
+`attachmentId` that is not a UUID, a `key` that is not 32 bytes, a `nonce` that is not 12 bytes, a `digest` that is not
+32 bytes, or a negative `size` / `duration`.
+
+## Chunked AEAD (attachment blobs)
+
+The object store only ever receives the output of this construction (identical in MSGR-5.4-ANDROID, MSGR-5.5-IOS,
+MSGR-9.2-ANDROID and MSGR-9.3-IOS). It is AES-256-GCM (Apple CryptoKit on iOS) with a fresh random 32-byte key and
+12-byte base nonce per attachment:
+
+- The plaintext is split into 1 MiB (1 048 576-byte) chunks, the last possibly shorter; an empty input is **one** empty
+  final chunk.
+- Chunk `i` (from 0) uses the 12-byte base nonce with its last 4 bytes XORed with `i` as a big-endian uint32, and
+  AAD = `i` as a big-endian uint32 followed by one byte, `0x01` on the final chunk and `0x00` otherwise. So no two
+  chunks share a nonce, and reordering, dropping or truncating chunks (or appending bytes) fails to open: a reader
+  treats the chunk that ends the stream as final, and only a chunk the sender sealed as final verifies that way.
+- The output is each chunk's ciphertext followed by its 16-byte tag, concatenated: `size + 16 × max(1, ⌈size / 1 MiB⌉)`
+  bytes. The server's 100 MiB cap applies to this ciphertext length.
+
+Test vector: key = 32 bytes of `0x44`, base nonce = 12 bytes of `0x55`, plaintext = 1 048 676 bytes where byte `n` =
+`n mod 251` → output of 1 048 708 bytes whose SHA-256 is
+`2692b291c6c5b0079c360ea89925b29d1f16a6d56a636b93fd013b72dc0ddefa` (pinned by
+`Tests/MsgrProtocolTests/AttachmentCipherTests.swift`).
+
+The parameters and vectors are also machine-readable in `contracts/schemas/chunked-aead-v1.json`, the shared fixture
+`contracts/msgr-5-5-ios.yaml` publishes for the other three tickets; `AttachmentCipherTests` reproduces it.
+
+## Canonical encoding (what a sender writes)
+
+- UTF-8 JSON with **no whitespace** anywhere (no spaces after `:` or `,`, no newlines).
+- Object keys **sorted** in ascending byte order at every level (so `quote`'s keys are `authorAci`, `text`,
+  `timestamp`). An absent optional field is omitted, never `null`.
+- Strings escape only what JSON requires: `"` as `\"`, `\` as `\\`, and U+0000–U+001F as `\b`, `\f`, `\n`, `\r`,
+  `\t` or `\u00XX` (lowercase hex digits). `/` is **not** escaped, and every other character (including non-ASCII and
+  emoji) is written as raw UTF-8, never `\uXXXX`.
+- Integers are plain decimal, no exponent, no fraction.
+
+Swift: `JSONEncoder` with `outputFormatting = [.sortedKeys, .withoutEscapingSlashes]`. Kotlin: serialise the fields
+in sorted order yourself (kotlinx.serialization and Gson keep declaration order by default) and disable HTML escaping.
+
+## Padding
+
+Before encryption the canonical bytes are padded with `0x00` bytes up to the **next** multiple of 160:
+`padded = (n / 160 + 1) * 160` (integer division), so a 159-byte document becomes 160 bytes and a 160-byte document
+becomes 320. After decryption a receiver strips every trailing `0x00` (a JSON document never ends in one).
+
+## Reading (what a receiver accepts)
+
+- Any key order and any whitespace; unknown fields are ignored.
+- A document that is not JSON, has `v` other than `1`, has an unknown `kind`, or lacks (or mistypes) a field its
+  kind requires is **Unsupported**: it is stored as an "Unsupported message" system row at its own integer
+  `timestamp` (or the envelope's), never dropped and never an error.
+
+## Vectors
+
+Each vector is the exact canonical byte string (the fenced line, UTF-8, no trailing newline) and its padded length.
+
+### Text
+
+Padded length: 160 bytes.
+
+```json
+{"body":"hello","kind":"text","timestamp":1800000000000,"v":1}
+```
+
+(62 bytes before padding.)
+
+### Text with a slash and non-ASCII
+
+Padded length: 160 bytes.
+
+```json
+{"body":"Café at 6/7 🙂","kind":"text","timestamp":1800000060000,"v":1}
+```
+
+(74 bytes before padding.)
+
+### Text with a quote
+
+Padded length: 320 bytes.
+
+```json
+{"body":"Yes, reading it now. Sending notes tonight.","kind":"text","quote":{"authorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","text":"Did the draft agreement come through?","timestamp":1800000000000},"timestamp":1800000240000,"v":1}
+```
+
+(234 bytes before padding.)
+
+### Text with a profile key
+
+Padded length: 160 bytes.
+
+```json
+{"body":"hello","kind":"text","profileKey":"ERERERERERERERERERERERERERERERERERERERERERE=","timestamp":1800000000000,"v":1}
+```
+
+(122 bytes before padding; the key is 32 × `0x11`.)
+
+### Malformed profile key (the text is kept, the key is ignored)
+
+Padded length: 160 bytes.
+
+```json
+{"body":"hello","kind":"text","profileKey":"EREREQ==","timestamp":1800000000000,"v":1}
+```
+
+(86 bytes before padding; the key decodes to 4 bytes, so it is dropped and the document reads as the plain `Text`
+vector.)
+
+### Delivery receipt
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"receipt","timestamps":[1800000240000],"type":"delivery","v":1}
+```
+
+(71 bytes before padding.)
+
+### Read receipt
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"receipt","timestamps":[1800000000000,1800000060000,1800000240000],"type":"read","v":1}
+```
+
+(95 bytes before padding.)
+
+### Typing started
+
+Padded length: 160 bytes.
+
+```json
+{"action":"started","kind":"typing","timestamp":1800000300000,"v":1}
+```
+
+(68 bytes before padding.)
+
+### Typing stopped
+
+Padded length: 160 bytes.
+
+```json
+{"action":"stopped","kind":"typing","timestamp":1800000305000,"v":1}
+```
+
+(68 bytes before padding.)
+
+### Reaction
+
+Padded length: 320 bytes.
+
+```json
+{"emoji":"❤️","kind":"reaction","remove":false,"targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000420000,"v":1}
+```
+
+(172 bytes before padding.)
+
+### Reaction removed
+
+Padded length: 320 bytes.
+
+```json
+{"emoji":"❤️","kind":"reaction","remove":true,"targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000480000,"v":1}
+```
+
+(171 bytes before padding.)
+
+### Edit
+
+Padded length: 160 bytes.
+
+```json
+{"body":"Yes, reading it now. Sending notes at 9.","kind":"edit","targetTimestamp":1800000240000,"timestamp":1800000540000,"v":1}
+```
+
+(129 bytes before padding.)
+
+### Pin
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"pin","targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000600000,"unpin":false,"v":1}
+```
+
+(149 bytes before padding.)
+
+### Unpin
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"pin","targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000660000,"unpin":true,"v":1}
+```
+
+(148 bytes before padding.)
+
+### Photo attachment (view once)
+
+Padded length: 480 bytes.
+
+```json
+{"attachments":[{"attachmentId":"0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35","contentType":"image/jpeg","digest":"IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=","height":1536,"key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"MzMzMzMzMzMzMzMz","size":412337,"viewOnce":true,"width":2048}],"kind":"attachment","timestamp":1800000420000,"v":1}
+```
+
+(345 bytes before padding.)
+
+### Voice message
+
+Padded length: 480 bytes.
+
+```json
+{"attachments":[{"attachmentId":"7d2c9b10-3e4f-4a5b-8c6d-9e0f1a2b3c4d","contentType":"audio/mp4","digest":"q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s=","duration":42000,"key":"ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY=","nonce":"d3d3d3d3d3d3d3d3","size":168902,"viewOnce":false}],"body":"Listen to this","kind":"attachment","timestamp":1800000480000,"v":1}
+```
+
+(359 bytes before padding.)
+
+### Text with a disappearing-message timer
+
+Padded length: 160 bytes.
+
+```json
+{"body":"hello","expireTimerSeconds":30,"kind":"text","timestamp":1800000540000,"v":1}
+```
+
+(86 bytes before padding.)
+
+### Timer update (1 week)
+
+Padded length: 160 bytes.
+
+```json
+{"expireTimerSeconds":604800,"kind":"timerUpdate","timestamp":1800000420000,"v":1}
+```
+
+(82 bytes before padding.)
+
+### Timer update (off)
+
+Padded length: 160 bytes.
+
+```json
+{"expireTimerSeconds":0,"kind":"timerUpdate","timestamp":1800000480000,"v":1}
+```
+
+(77 bytes before padding.)
+
+### Group key
+
+Padded length: 160 bytes.
+
+```json
+{"groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","kind":"groupKey","revision":3,"v":1}
+```
+
+(140 bytes before padding.)
+
+### Sender-key distribution
+
+Padded length: 320 bytes.
+
+```json
+{"distributionMessage":"MwECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v","groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","kind":"senderKeyDistribution","v":1}
+```
+
+(176 bytes before padding.)
+
+### Sent sync
+
+Padded length: 320 bytes.
+
+```json
+{"content":{"body":"there","kind":"text","timestamp":1800000600000,"v":1},"destinationAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","kind":"sentSync","timestamp":1800000600000,"v":1}
+```
+
+(180 bytes before padding.)
+
+### Call offer (voice)
+
+Padded length: 320 bytes.
+
+```json
+{"callId":"3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e","kind":"call","sdp":"v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=fingerprint:sha-256 AB:CD:EF\r\n","type":"offer","v":1,"video":false}
+```
+
+(210 bytes before padding; `\r\n` is JSON's escape, four bytes on the wire.)
+
+### Call ICE candidates
+
+Padded length: 320 bytes.
+
+```json
+{"callId":"3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e","candidates":[{"candidate":"candidate:1 1 udp 41885439 203.0.113.7 3478 typ relay raddr 0.0.0.0 rport 0","sdpMLineIndex":0,"sdpMid":"0"}],"kind":"call","type":"ice","v":1,"video":false}
+```
+
+(234 bytes before padding.)
+
+### Call hangup (timeout)
+
+Padded length: 160 bytes.
+
+```json
+{"callId":"3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e","kind":"call","reason":"timeout","type":"hangup","v":1,"video":false}
+```
+
+(118 bytes before padding.)
+
+### Call busy
+
+Padded length: 160 bytes.
+
+```json
+{"callId":"3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e","kind":"call","type":"busy","v":1,"video":false}
+```
+
+(97 bytes before padding.)
+
+### Linked-state snapshot request
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"snapshotRequest","timestamp":1800000900000,"v":1}
+```
+
+(58 bytes before padding.)
+
+### Linked-state snapshot chunk
+
+Padded length: 160 bytes.
+
+```json
+{"data":"eyJ2IjoxfQ==","index":0,"kind":"snapshotChunk","snapshotId":"5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e","timestamp":1800000900000,"total":1,"v":1}
+```
+
+(150 bytes before padding; `data` is standard base64 of the snapshot bytes `{"v":1}` — a real snapshot is
+`docs/linked-initial-state.md`'s document.)
+
+### Unknown kind (stored as an Unsupported system row)
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"sticker","pack":"cats","timestamp":1800000360000,"v":1}
+```
+
+(64 bytes before padding.)
+
+Reaction emoji validation: exactly one emoji grapheme, at most 64 UTF-8 bytes. Emoji presentation, skin tones, ZWJ sequences, regional-indicator flags and keycaps are accepted; free text, control characters and oversized sequences are unsupported. The same validation protects local and received reaction writes.
+
+## Story vectors
+
+MSGR-23.3-IOS checks in MSGR-23.2-ANDROID's story vectors byte for byte (copied from that repo's
+`docs/content-schema.md`, same names, same fenced lines): each is the exact UTF-8 document (no trailing newline),
+`bytes` its length and `padded` its length after the padding above. `StoryContentVectorTests` reads them from THIS
+file: the two stored vectors decode to the expected story, the two decode-only ones are refused (nothing stored).
+
+### `story-text`
+
+A text story with a caption and a link, no group.
+
+```json vector=story-text bytes=189 padded=320
+{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"Rally at noon","background":"#3E6B14","font":"display"},"caption":"See you there","link":{"url":"https://example.org/rally"}}
+```
+
+### `story-photo-group`
+
+A group photo story: `attachment` is one pointer, exactly as an `attachment` kind's list entry, then `caption`, then
+`groupId`.
+
+```json vector=story-photo-group bytes=406 padded=480
+{"v":1,"kind":"story","timestamp":1767225600000,"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false,"width":1080,"height":1920},"caption":"Tonight","groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
+```
+
+### `story-text-and-attachment`
+
+A story carrying BOTH `text` and `attachment`: refused as a whole, nothing stored.
+
+```json vector=story-text-and-attachment decode=unsupported kind=story
+{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false}}
+```
+
+### `story-http-link`
+
+A story whose `link.url` is not https: refused as a whole, never stored without its link.
+
+```json vector=story-http-link decode=unsupported kind=story
+{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"link":{"url":"http://example.org"}}
+```

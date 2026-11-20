@@ -72,6 +72,8 @@ import { createMessageSearch } from './search.js';
 import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';
 import { createDisappearing } from './disappearing.js';
 import { disappearingBoundary } from './disappearing-boundary.js';
+import { createStories } from './stories.js';
+import { storiesBoundary } from './stories-boundary.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
@@ -136,13 +138,14 @@ export function deviceStore(): Promise<DeviceStoreOpenResult> {
  * the first code is shown. A store that refuses to open leaves linking failed (`store`), never a plaintext fallback.
  * MSGR-12.7-DESKTOP: an already-linked store resumes the initial sync (replays the inbox, re-requests if not applied).
  * MSGR-12.8-DESKTOP: and an accepted, unfinished history transfer resumes once that state applied (only missing parts).
+ * MSGR-23.4-DESKTOP: expired stories are swept before the link flow exists, so nothing can list them.
  */
 export async function composeLink(): Promise<LinkFlow> {
   if (server.state !== 'configured') return link;
   const opened = await deviceStore();
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
   openStore = opened.store;
-  await disappearing.sweepNow().catch(() => 0);
+  await disappearing.sweepNow().catch(() => 0); await stories.start();
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
     store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
     history: (handoff) => historyImport.accept(handoff) });
@@ -214,7 +217,7 @@ function composeMessages(): Messages {
     enqueue: (input) => delivery.enqueue(input), sendNow: (input) => delivery.sendNow(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
-    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews,
+    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories,
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
 }
 // Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
@@ -309,6 +312,9 @@ const search = createMessageSearch({ store: () => openStore, linked: () => link.
 // of the chat's unread badge, go. Timer changes apply locally (one system row) and sync as one sealed own-device document.
 const disappearing = createDisappearing({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
   search: () => search, chats: () => chats, emit: (event) => accountSync.emit(event) });
+// Stories (MSGR-23.4-DESKTOP): received stories (messages.ts hands each decrypted one over) each kept in a sealed inbox/story/ record
+// of the same store, swept at launch (composeLink, before the link flow) and by ONE unref'd timer for the next expiresAt.
+const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
 // The chat row menu (MSGR-13.7-DESKTOP): Pin / Unpin applies one convPinSync locally and seals it to this account's other devices
 // (emit); Delete (this device only) purges this computer's copy behind a local tombstone and is given no sender at all.
 const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
@@ -391,7 +397,7 @@ function composeUnlink(): UnlinkService {
     // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
-    closeStore: async () => { openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { stories.stop(); openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -492,7 +498,9 @@ void app.whenReady().then(async () => {
     ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
     // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).
     ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }),
-    ...appearanceBoundary(() => appearance, paintTheme) })); // MSGR-16.5-DESKTOP: System / Light / Dark per device.
+    ...appearanceBoundary(() => appearance, paintTheme), // MSGR-16.5-DESKTOP: System / Light / Dark per device.
+    // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
+    ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);
@@ -518,4 +526,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => { updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

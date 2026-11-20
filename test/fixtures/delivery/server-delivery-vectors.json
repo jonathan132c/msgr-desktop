@@ -2,7 +2,7 @@
   "provenance": {
     "note": "TEST FIXTURE: msgr-server delivery wire shapes, transcribed from the implemented server (MSGR-1.6/1.7/2.5/6.1-SERVER), with synthetic ciphertext. Frames are what DeviceConnection.drain() sends (JSON.stringify of toDelivered(row), field order as written there; groupId present only on group mail). The ack frame is the only client frame parseAck() accepts. Answers are the PUT /v1/messages/:aci replies of registerMessageRoutes(). No real content, key or credential.",
     "sources": ["src/delivery/websocket.ts", "src/messages/message-store.ts", "src/messages/routes.ts", "src/messages/envelope-type.ts"],
-    "envelopeTypes": ["prekey", "ciphertext", "receipt", "typing", "sync", "call"]
+    "envelopeTypes": ["prekey", "ciphertext", "receipt", "typing", "sync", "call", "story"]
   },
   "frames": {
     "direct": "{\"guid\":\"0b6f1c2e-6d0a-4c1e-9a55-3a1f2b7c9d01\",\"type\":\"ciphertext\",\"sourceAci\":\"5e2c8f9a-1b3d-4e6f-8a7b-9c0d1e2f3a4b\",\"sourceDeviceId\":1,\"timestamp\":1761700000000,\"content\":\"AwRjaXBoZXJ0ZXh0LW9uZQ==\"}",
