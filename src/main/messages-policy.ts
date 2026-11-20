@@ -1,7 +1,5 @@
 import { readAccountState, type AccountState } from './account-sync-reducers.js';
-import type { ChatMember } from './chats.js';
 import { readApplied, type Ready } from './sync.js';
-import { typingIndicatorsOn } from './typing.js';
 
 // messages.ts's pure send-policy reads (blockedDirect split out unchanged), over the store as it is NOW; every one fails
 // closed (an unreadable state = blocked / may not leave).
@@ -25,13 +23,4 @@ export function blockDecides(versions: AccountVersions, conversations: Conversat
 /** A direct peer this computer must not send to, by the same rule authorize() refuses on (fails closed: blocked). */
 export function blockedDirect(r: Ready, aci: string): boolean {
   try { return blockDecides(readAccountState(r.store).versions, readApplied(r.store)?.conversations ?? [], aci); } catch { return true; }
-}
-/**
- * MSGR-14.18-DESKTOP: whether a typing document may leave to `aci` NOW, re-checked on the lane immediately before it is sealed
- * (its first send and its bounded 409/410 re-send alike), never only when it was requested: the synced Typing indicators
- * switch is on (typing.ts typingIndicatorsOn), `aci` is still the peer of a direct chat the chat list shows (`listed`: chats.ts
- * members(), so accepted) and it is not blocked.
- */
-export function typingMayLeave(r: Ready, aci: string, listed: readonly ChatMember[]): boolean {
-  return typingIndicatorsOn(r.store) && listed.some((m) => m.row.kind === 'direct' && m.aci === aci) && !blockedDirect(r, aci);
 }
