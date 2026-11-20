@@ -8,6 +8,8 @@ import { mkdtemp, open, readFile, rename, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
+import { readStories, storiesEnabled, storiesFormat, storiesNamespace, storyRecordId, storiesSettingsId, storiesSettingsFormat } from '../dist/main/stories.js';
+import { storedStory } from './fixtures/stories/stories-ui.mjs';
 import { completeWipeAtStartup, nodeWipeFs, pendingRevocationFields, pendingRevocationFile, readPendingRevocation,
   recordUnlinkIntent, wipeDeviceState, wipeMarkerFields, wipeMarkerFile, wipeMarkerFormat, writeAtomic } from '../dist/main/wipe.js';
 import { fakeSecretStore, filesUnder, scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
@@ -27,6 +29,25 @@ async function seededStore() {
     cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 const relative = async (dir) => (await filesUnder(dir)).map((f) => f.path.slice(dir.length + 1).split('\\').join('/'));
+
+test('MSGR-23.4: the shared wipe removes sealed story and local switch records; reopening has neither', async () => {
+  const s = await seededStore(), author = '00000000-0000-4000-8000-000000000001', timestamp = 1_800_000_000_000;
+  try {
+    await s.store.put(storiesNamespace, storyRecordId(author, timestamp), { format: storiesFormat, ...storedStory({ authorAci: author, timestamp }) });
+    await s.store.put(storiesNamespace, storiesSettingsId, { format: storiesSettingsFormat, enabled: false });
+    assert.equal(readStories(s.store).length, 1); assert.equal(storiesEnabled(s.store), false);
+    assert.deepEqual(await scanForSecrets(s.dir, [author, 'quartz-story-canary', storiesSettingsFormat]), [], 'all story state is sealed at rest');
+    s.store.close();
+    await wipeDeviceState(s.dir, null);
+    const fresh = await openDeviceStore(s.dir, s.secret.store);
+    assert.equal(fresh.ok, true);
+    try {
+      assert.deepEqual(readStories(fresh.store), []);
+      assert.equal(fresh.store.get(storiesNamespace, storiesSettingsId), undefined);
+      assert.equal(storiesEnabled(fresh.store), true, 'a new link gets the default; the previous local preference is gone');
+    } finally { fresh.store.close(); }
+  } finally { s.store.close(); await s.cleanup(); }
+});
 /** A recording fs over the real one; `failAt` makes the nth rm throw (a crash mid-wipe). */
 function recordingFs(failAt = -1) {
   const calls = [];

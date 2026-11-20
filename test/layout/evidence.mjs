@@ -14,8 +14,9 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-13.4-DESKTOP with the chat-folder tab strip (the design's All | Work | Family | Unread pills) and folders.js;
 // MSGR-13.6-DESKTOP with the message-request summary row as a button, the (closed) requests panel markup and requests.js;
 // MSGR-14.1-DESKTOP with the real multi-line composer field (compose.js) measured at one line and grown;
-// MSGR-11.132-DESKTOP with short Reply/React rows, hover-bridge pointer delivery and unaffected single-slot controls.
-export const ticket = 'MSGR-11.132-DESKTOP';
+// MSGR-11.132-DESKTOP with short Reply/React rows, hover-bridge pointer delivery and unaffected single-slot controls;
+// MSGR-23.4-DESKTOP with the Stories column (360 px beside the rail, the 44 px Story settings button) opened through ui.js.
+export const ticket = 'MSGR-23.4-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -58,7 +59,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // Appearance previews' token colours (test/layout/text-size.mjs) and the token renderer that emits their mode-fixed names.
   'src/renderer/appearance.js', 'test/layout/text-size.mjs', 'design/tokens/validate.mjs',
   // MSGR-19.3-DESKTOP: the in-app toast script, its theme file and the layout probe's toast measurement.
-  'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs']);
+  'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs',
+  // MSGR-23.4-DESKTOP: the Stories column's script (its styles live in workspace.css above).
+  'src/renderer/stories.js']);
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
@@ -128,6 +131,9 @@ export const requiredChecks = Object.freeze([
   'details controls carry accessible labels',
   'rail and details controls resolve to the shared tokens',
   'Stories is not rendered while disabled and renders with its label when enabled',
+  'MSGR-23.4: Stories shows the 360 px column beside the rail (1 px raised border) with the 44 px, 15 px-radius Story settings button in its head, the 28 px bold title and the 16 px-radius My story card; the workspace is not rendered; the entry is current on the accent',
+  'MSGR-23.4: Stories rows measure 64 px with 14 px radii and 48 px avatars; New and Viewed rings resolve to 2.5 px accent and 2 px line-strong, Viewed opacity .8 and My story 2 px dashed',
+  'MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
   'the theme toggle switches the shared tokens to light and back',
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',
   'MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row',

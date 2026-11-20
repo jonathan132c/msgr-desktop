@@ -13,6 +13,9 @@
 //     #settings-nav-note says it is not available, honestly, instead of moving focus to nothing.
 //   - One button is always aria-current while Settings shows: the first until a trusted activation marks another.
 //   - ArrowDown / ArrowUp (and Home / End) move focus between the buttons; Tab moves on as usual.
+//   - MSGR-23.4-DESKTOP: another script that ALREADY took a trusted activation (stories.js's Story settings) asks for a section by
+//     writing its id to #settings-nav[data-open] once Settings shows; it is taken exactly as that section's own activation and
+//     the attribute removed. A name that is no entry is ignored (removed, nothing focused).
 (() => {
   const nav = document.getElementById('settings-nav');
   if (!nav) return;
@@ -52,5 +55,13 @@
     });
   });
   new MutationObserver(show).observe(body, { attributes: true, attributeFilter: ['data-view'] });
+  const open = () => {
+    const target = nav.dataset.open;
+    if (target === undefined) return;
+    delete nav.dataset.open;
+    const entry = entries.find((e) => e.button.dataset.target === target);
+    if (entry && body.dataset.view === 'settings') { show(); go(entry); }
+  };
+  new MutationObserver(open).observe(nav, { attributes: true, attributeFilter: ['data-open'] });
   show();
 })();

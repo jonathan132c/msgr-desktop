@@ -38,3 +38,12 @@ export function readMessagesProgress(store: Pick<Ready['store'], 'get'>): Progre
     || !(v.cursor === null || typeof v.cursor === 'string') || !perGroup(v.absent) || !perGroup(v.distributed)) throw new Error('message state unreadable');
   return structuredClone(v) as unknown as Progress;
 }
+
+/** The latest progress with ONE handled guid recorded; null keeps the cursor behind an earlier unfinished envelope.
+ * MSGR-23.4 also uses this for a story refused before decrypt: only a guid is retained, never sender or document bytes. */
+export function processedEnvelope(store: Pick<Ready['store'], 'get'>, guid: string, cursor: string | null, limit: number): Progress {
+  const latest = readMessagesProgress(store);
+  latest.processed = [...latest.processed, guid].slice(-limit);
+  if (cursor !== null) latest.cursor = cursor;
+  return latest;
+}

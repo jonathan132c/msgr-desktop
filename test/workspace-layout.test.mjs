@@ -26,6 +26,33 @@ for (const { name, report } of reports) {
     assert.deepEqual(report.checks.map((c) => c.name), [...requiredChecks]);
     assert.deepEqual(report.checks.filter((c) => c.pass !== true).map((c) => c.name), []);
   });
+  test(`MSGR-23.4 ${name}: Stories column and controls match the measured artboard dimensions`, () => {
+    const m = report.measurements.stories;
+    assert.equal(m.list.w, 360); assert.ok(near(m.list.x, m.rail.right, tolerance.rail));
+    assert.deepEqual(m.listLine, ['1px', m.listLine[2], m.listLine[2]]);
+    assert.deepEqual([m.button.w, m.button.h, m.buttonRadius], [44, 44, '15px']);
+    assert.deepEqual([m.title.size, m.title.weight, m.mine.radius], ['28px', '700', '16px']);
+    assert.deepEqual(m.rows.map((r) => r.section), ['new', 'viewed']);
+    for (const r of m.rows) {
+      assert.deepEqual([r.box.h, r.radius, r.avatar.w, r.avatar.h], [64, '14px', 48, 48]);
+      assert.ok(near(parseFloat(r.ring), r.section === 'new' ? 2.5 : 2, 0.5), 'Chromium quantizes fractional borders to device pixels');
+      assert.equal(r.ink[0], r.ink[1]); assert.equal(r.opacity, r.section === 'viewed' ? '0.8' : '1');
+    }
+    assert.deepEqual(m.myRing, { width: '2px', style: 'dashed' });
+  });
+  test(`MSGR-23.4 ${name}: story avatars preserve each shared tint pair and My story is green in both themes`, () => {
+    const { avatarTints } = report.measurements.stories;
+    assert.deepEqual(avatarTints.map((m) => m.theme), ['dark', 'light']);
+    for (const m of avatarTints) {
+      assert.deepEqual(m.avatars.map((a) => a.tint), ['neutral', 'orange', 'green', 'blue', 'purple']);
+      for (const a of [...m.avatars, m.mine]) {
+        assert.equal(a.bg[0], a.bg[1], `${m.theme}/${a.tint ?? 'My story'} background`);
+        assert.equal(a.ink[0], a.ink[1], `${m.theme}/${a.tint ?? 'My story'} text`);
+      }
+      const green = m.avatars.find((a) => a.tint === 'green');
+      assert.deepEqual(m.mine, { bg: green.bg, ink: green.ink });
+    }
+  });
   test(`${name}: the report proves the current layout sources (re-run \`npm run layout\` after changing them)`, () => {
     assert.equal(report.sourceDigest, digest);
   });

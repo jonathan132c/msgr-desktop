@@ -1,0 +1,154 @@
+# Blackboard contract record for MSGR-23.4-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# The RECEIVE side of stories on desktop: the envelope type `story` and the `story` content kind, listed (never viewed: the
+# viewer is MSGR-23.7-DESKTOP, posting MSGR-23.10-DESKTOP).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/story-contract.test.mjs pins this record's consumed fields, enums and vector names to
+# the production codec (src/main/messages-codec.ts storyWire / storyOptional / storyBackgrounds / storyFonts, delivery-codec.ts
+# envelopeTypes) and the four vectors in docs/content-schema.md byte for byte to Android and the retained iOS candidate.
+# Producers (not this repo): msgr-server MSGR-23.1-SERVER publishes msgr-server-envelope-type-v1 with `story` appended (code 7,
+# kept 24 h, background wake only); MSGR-23.2-ANDROID publishes content-document-story (its docs/content-schema.md `story` row and
+# vectors). The MSGR-23.3-IOS candidate has the same four vectors at the immutable source below; its complete schema is
+# retained here and checked by Git blob ID so iOS byte parity requires no sibling checkout. This candidate is not on iOS main.
+# No receipts script: this record consumes, it publishes no new producer; the attachment pointer inside a story reuses the
+# MSGR-14.10-DESKTOP pointer reading (attachments-codec.ts decodeFile), unchanged, and no story attachment is downloaded here.
+key: MSGR-23.4-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated):
+#   stories.status {} -> {enabled, rows, revision}: the local Stories switch, the list's row count and the change revision.
+#   stories.list {index} -> {found, ref, name, meta, section new | viewed, group}: one row (an opaque per-launch ref, never an aci).
+#   stories.setEnabled {on} -> {done}: the local Settings > Privacy Stories switch (off deletes every stored story).
+exposedSurface:
+  capabilities:
+    - stories.status
+    - stories.list
+    - stories.setEnabled
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+dependsOn:
+- name: msgr-server-envelope-type-v1
+  requires:
+    fields:
+    - type
+    wire:
+      type:
+        name: type
+        nullable: false
+        optional: false
+        enum:
+        - prekey
+        - ciphertext
+        - receipt
+        - typing
+        - sync
+        - call
+        - story
+- name: content-document-story
+  requires:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - text
+    - text.body
+    - text.background
+    - text.font
+    - attachment
+    - caption
+    - link
+    - link.url
+    - groupId
+    vectors:
+    - story-text
+    - story-photo-group
+    - story-text-and-attachment
+    - story-http-link
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - story
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      text:
+        name: text
+        nullable: false
+        optional: true
+      text.body:
+        name: body
+        nullable: false
+        optional: false
+      text.background:
+        name: background
+        nullable: false
+        optional: false
+        enum:
+        - '#3E6B14'
+        - '#1F5F8B'
+        - '#6B3FA0'
+        - '#B4532A'
+        - '#1C2226'
+        - '#A8325E'
+      text.font:
+        name: font
+        nullable: false
+        optional: false
+        enum:
+        - display
+        - body
+        - mono
+      attachment:
+        name: attachment
+        nullable: false
+        optional: true
+      caption:
+        name: caption
+        nullable: false
+        optional: true
+      link:
+        name: link
+        nullable: false
+        optional: true
+      link.url:
+        name: url
+        nullable: false
+        optional: false
+      groupId:
+        name: groupId
+        nullable: false
+        optional: true
+
+receiveSide:
+  groupId: 'the content decoder reads the producer groupKey rule: 1..128 ASCII letters, digits, underscore or hyphen, preserving case; admission still requires a group on record (the existing linked initial-state contract supplies lowercase UUID ids)'
+  envelope: 'a pushed envelope of type story (either libsignal byte form) is persisted then acknowledged like any other (delivery.ts), authorized BEFORE decryption by messages.ts (own aci, blocked, unknown sender, non-member group refused, nothing written), decrypted, and its document must be a story (a story tag on any other kind is unsupported; an unreadable story is malformed); story documents in prekey/ciphertext envelopes are also read by bytes: never a message row'
+  acceptance: 'src/main/stories.ts accept(): only while the local Stories switch is on, from an aci with an accepted (synced requestState or accept: key, or a local start listed by chats.ts), unblocked direct conversation, or for a story naming groupId from an active member of that synced, unblocked group; a synced pending direct conversation supersedes a local start; anything else, a duplicate (authorAci, timestamp) or an already expired story is dropped after the ack, logged without content (refusal counters only); refused story tags also retain only their handled guid in existing message progress so a restart does not re-process them'
+  storage: 'ONE sealed record PER STORY inbox/story/<authorAci>.<timestamp> msgr-story/1 {format, authorAci, timestamp, groupId, text | attachment pointer, caption, link, receivedAt, expiresAt = min(timestamp, receivedAt) + 24 h, viewed}, at most 500; one inbox discovery per open store builds an in-memory live-ID index, maintained only after committed writes, so status polls revalidate at most 500 records without scanning historical tombstones or unrelated inbox traffic; off-schema fails closed and is never overwritten; wiped with the store'
+  expiry: 'swept at launch before the link flow and by ONE timer armed for the next expiresAt on the injected clock; an expired story is excluded at read time, so it never renders; attachment/<storyMediaRef> and attachment-thumb/<storyMediaRef> are nulled BEFORE its story record, retaining cleanup references after a failed write for retry; each effective change moves stories.status revision by exactly one, including expiry when cleanup fails and an aggregate row survives; a later successful cleanup never signals the same expiry twice'
+  switch: 'inbox/stories-settings msgr-stories-settings/1 {enabled}, local to this computer (never synced): absent = on, off-schema = off; off hides the rail entry, deletes every stored story and drops incoming stories after their ack'
+
+vectors:
+  source: 'msgr-android docs/content-schema.md (MSGR-23.2-ANDROID) `story` row and vectors story-text, story-photo-group, story-text-and-attachment, story-http-link; copied verbatim into docs/content-schema.md and compared with the retained MSGR-23.3-IOS schema below'
+  ios:
+    repository: msgr-ios
+    revision: '7fcc168494953eebd2c161ab1f289753c650808b'
+    path: docs/content-schema.md
+    blob: '9836bc9a9d16db9c823976d0de96b060cbb7b5d8'
+    snapshot: test/fixtures/stories/ios-content-schema.md
+  decoded: 'story-text and story-photo-group decode to the expected record; story-text-and-attachment and story-http-link decode to nothing (rejected whole) and store nothing'
+
+prerequisites:
+  server: 'MSGR-23.1-SERVER (blocked-by): the envelope type story'
+  producer: 'MSGR-23.2-ANDROID (relates-to): the story content kind and its vectors'
+  iosParity: 'MSGR-23.3-IOS (relates-to): all four vectors and attributes match the retained candidate schema at vectors.ios.revision; the complete source is bound to its Git blob ID by test/story-contract.test.mjs, without a sibling-checkout skip; this does not claim the candidate is published on iOS main'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/DesktopStories.dc.html (the rail entry and the 360 px list column; the main-area viewer is MSGR-23.7-DESKTOP)'
+  namedGaps: 'no story attachment is downloaded on desktop (the viewer owns that); cleanup of any secondary attachment/thumb records is implemented and tested; avatar tints per row are the chat list''s ref-derived tint, the artboard''s per-person tints are sample data'
+  deferredObservations: 'NOT passed here: a live phone posting a story to this computer over the live relay, a live look at the column in the production window'

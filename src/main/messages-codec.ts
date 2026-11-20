@@ -54,6 +54,13 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     pin's own send time. Written by encodePin() canonical/padded with `unpin` always written; read strictly: a non-integer
  *     timestamp / targetTimestamp, a non-uuid targetAuthorAci or a non-boolean unpin is null (malformed); an ABSENT unpin reads
  *     false (the producer's rule). Which message it may reach and the 3-per-chat limit are the receiver's rules (pins.ts).
+ *   - story {v, kind, timestamp, text {body, background, font} | attachment, caption?, link {url}?, groupId?} (MSGR-23.4-DESKTOP,
+ *     read only; the producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, vectors story-text / story-photo-group /
+ *     story-text-and-attachment / story-http-link, copied into this repo's docs/content-schema.md): EXACTLY one of `text` or
+ *     `attachment` (one pointer, attachments-codec.ts decodeFile), `text.background` one of storyBackgrounds and `text.font`
+ *     one of storyFonts (exact strings), `link.url` https only, `groupId` the producer's safe groupKey path segment. Unlike every other kind, a story
+ *     the producer's rules reject is rejected WHOLE (null): both / neither, an off-set background or font, a non-https link,
+ *     an unsafe groupId or a mistyped present field. Who may post one is the receiver's rule (stories.ts), not the codec's.
  * Every other kind is `other` (calls ...: their tickets apply them); nothing here logs.
  */
 export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt', editKind = 'edit', reactionKind = 'reaction';
@@ -66,6 +73,23 @@ export const pinKind = 'pin';
 export const pinWire = Object.freeze({ v: 'v', 'pin.kind': 'kind', 'pin.timestamp': 'timestamp', 'pin.targetTimestamp': 'targetTimestamp',
   'pin.targetAuthorAci': 'targetAuthorAci', 'pin.unpin': 'unpin' } as const);
 export const pinOptional = Object.freeze([] as const);
+/**
+ * MSGR-23.4-DESKTOP: the story document's fields (contract field -> serialized name, the producer's own names: MSGR-23.2-ANDROID
+ * content-document-story) and its optional ones (none nullable; exactly one of text / attachment is present).
+ */
+export const storyKind = 'story';
+export const storyWire = Object.freeze({ v: 'v', kind: 'kind', timestamp: 'timestamp', text: 'text', 'text.body': 'body', 'text.background': 'background',
+  'text.font': 'font', attachment: 'attachment', caption: 'caption', link: 'link', 'link.url': 'url', groupId: 'groupId' } as const);
+export const storyOptional = Object.freeze(['text', 'attachment', 'caption', 'link', 'groupId'] as const);
+/** The producer's closed sets, exact strings (MSGR-23.2-ANDROID content-schema.md `story`). */
+export const storyBackgrounds = Object.freeze(['#3E6B14', '#1F5F8B', '#6B3FA0', '#B4532A', '#1C2226', '#A8325E'] as const);
+export const storyFonts = Object.freeze(['display', 'body', 'mono'] as const);
+/** content-schema.md groupKey.groupId: 1..128 ASCII letters, digits, underscore or hyphen (one path segment). */
+export const isStoryGroupId = (v: unknown): v is string => typeof v === 'string' && v.length >= 1 && v.length <= 128 && !/[^A-Za-z0-9_-]/.test(v);
+export type StoryText = Readonly<{ body: string; background: (typeof storyBackgrounds)[number]; font: (typeof storyFonts)[number] }>;
+/** A story as read: exactly one of `text` / `attachment` is non-null; absent optional fields are null. */
+export type PeerStory = Readonly<{ kind: 'story'; timestamp: number; text: StoryText | null; attachment: AttachmentFile | null; caption: string | null;
+  link: string | null; groupId: string | null }>;
 /** The reaction emoji's bound in UTF-8 bytes (content-schema.md "Reaction emoji validation"). */
 export const maxEmojiBytes = 64;
 /** MSGR-14.6-DESKTOP: the edit document's fields (contract field -> serialized name); it has no optional field. */
@@ -111,7 +135,7 @@ export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timesta
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
 export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
 export type PeerPin = Readonly<{ kind: 'pin'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; unpin: boolean }>;
-export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -136,6 +160,26 @@ export function linkPreviewValue(p: PeerLinkPreview): Record<string, unknown> {
   if (!httpsUrl(p.url) || !(p.title === null || typeof p.title === 'string') || !(p.description === null || typeof p.description === 'string')) throw new Error('text refused');
   return { url: p.url, ...(p.title !== null ? { title: p.title } : {}), ...(p.description !== null ? { description: p.description } : {}),
     ...(p.image !== null ? { image: encodeFileValue(p.image) } : {}) };
+}
+
+/** MSGR-23.4-DESKTOP: a story as the producer reads it, or null (rejected whole: the receiver stores nothing for it). */
+function readStory(v: Record<string, unknown>): PeerStory | null {
+  const has = (k: string) => v[k] !== undefined, text = v.text, link = v.link;
+  if (!count(v.timestamp) || has('text') === has('attachment')) return null;
+  if (has('caption') && typeof v.caption !== 'string') return null;
+  if (has('groupId') && !isStoryGroupId(v.groupId)) return null;
+  if (has('link')) {
+    if (!isObject(link) || typeof link.url !== 'string') return null;
+    try { if (new URL(link.url).protocol !== 'https:') return null; } catch { return null; }
+  }
+  let story: StoryText | null = null, attachment: AttachmentFile | null = null;
+  if (has('text')) {
+    if (!isObject(text) || typeof text.body !== 'string' || !(storyBackgrounds as readonly unknown[]).includes(text.background)
+      || !(storyFonts as readonly unknown[]).includes(text.font)) return null;
+    story = Object.freeze({ body: text.body, background: text.background as StoryText['background'], font: text.font as StoryText['font'] });
+  } else if ((attachment = decodeFile(v.attachment)) === null) return null;
+  return Object.freeze({ kind: 'story', timestamp: v.timestamp, text: story, attachment, caption: has('caption') ? v.caption as string : null,
+    link: has('link') ? (link as { url: string }).url : null, groupId: has('groupId') ? v.groupId as string : null });
 }
 
 /**
@@ -235,5 +279,6 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     if (!count(value.timestamp) || !count(value.targetTimestamp) || !isLowerUuid(value.targetAuthorAci) || typeof unpin !== 'boolean') return null;
     return Object.freeze({ kind: 'pin', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, unpin });
   }
+  if (value.kind === storyKind) return readStory(value);
   return Object.freeze({ kind: 'other' });
 }

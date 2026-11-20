@@ -114,7 +114,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-16.5-DESKTOP review round 1: the OS text-size reader main.ts runs for every window it opens.
   'src/main/text-size.ts',
   // MSGR-19.3-DESKTOP: the in-app toast script and its theme file.
-  'src/renderer/toasts.js', 'src/renderer/toasts.css']);
+  'src/renderer/toasts.js', 'src/renderer/toasts.css',
+  // MSGR-23.4-DESKTOP: the store-backed Stories service, its typed boundary and the renderer's new capability caller.
+  'src/main/stories.ts', 'src/main/stories-boundary.ts', 'src/renderer/stories.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
