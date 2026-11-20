@@ -15,7 +15,8 @@
 // inside). Cancel or Escape closes it, sends NOTHING and returns focus to that Report button; only a trusted click on its
 // Report sends ONE chats.report for the ref the dialog was opened on. The outcome is said in #requests-note with the iOS copy:
 // "Blocked and removed. Reports stay on this device for now." (reportedText) or "Could not complete that. Try again."
-// (requestActionFailedText). Signals: #report-confirm data-state (open | closed) and data-answer (cancelled | done | stale |
+// (requestActionFailedText); after a failed one focus returns to that Report (MSGR-11.111-DESKTOP; the first remaining
+// Accept, else Close, when its row is gone). Signals: #report-confirm data-state (open | closed) and data-answer (cancelled | done | stale |
 // failed). Named gap: no report artboard; the dialog reuses the folder delete confirm (workspace.css .folder-confirm).
 // MSGR-15.7-DESKTOP Block: a direct request also gets button.request-block (the iOS "Block"); block.js owns what it does (its
 // ONE #block-confirm, trusted clicks only, chats.block); this script only renders it and re-reads an open list when block.js
@@ -127,13 +128,18 @@
   const cancelReport = () => { if (asking.ref === null) return; closeConfirm(true); confirmBox.dataset.answer = 'cancelled'; };
   async function reportOne(event) {
     if (event.isTrusted !== true || asking.ref === null || accepting || session === null) return; // a script-made click reports nothing
-    const { ref, title } = asking;
+    const { ref, title, opener } = asking;
     closeConfirm(false);
     accepting = true;
     try {
       const r = await bridge.invoke('chats.report', { ref }).catch(() => null);
       if (session === null) return;
-      if (r === null) { say(failedText); panel.dataset.state = 'failed'; confirmBox.dataset.answer = 'failed'; return; }
+      if (r === null) {
+        say(failedText); panel.dataset.state = 'failed';
+        // MSGR-11.111-DESKTOP: the hidden confirm held the focus; give it back to the row's Report (kept: no reload), else the list.
+        if (opener && rows.contains(opener)) opener.focus(); else refocus();
+        confirmBox.dataset.answer = 'failed'; return;
+      }
       await load(r.done === true ? 'reported' : 'stale', r.done === true ? reportedText : `${title} is no longer a request.`);
       confirmBox.dataset.answer = r.done === true ? 'done' : 'stale';
       refocus();

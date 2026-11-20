@@ -219,6 +219,50 @@ test('MSGR-15.8 production UI: a Report that could not complete says the iOS fai
   } finally { await f.cleanup(); }
 });
 
+// MSGR-11.111-DESKTOP: the failed Report's focus. The confirm hides before the invoke, so its focused Report button must hand the
+// keyboard back: to the opening row's Report (node identity, measured), or, when that row is gone, into the list (refocus()).
+const failing = (channel) => (channel === 'chats.report' ? Promise.reject(new Error('capability refused')) : null);
+/** Node identity, failing with a short name: an assertion diff of two fake DOM nodes would inspect the whole cyclic tree. */
+const focusedIs = (view, node, message) => {
+  const at = view.focused(), name = (n) => (n ? `${n.tagName}#${n.id ?? ''}.${n.className}` : 'nothing');
+  assert.ok(at === node, `${message} (focused: ${name(at)}; expected: ${name(node)})`);
+};
+test('MSGR-11.111 production UI: a Report that could not complete returns focus to the opening row\'s Report button', async () => {
+  const f = await reportFixture();
+  try {
+    const view = await reportUi(f, failing), { reportButton } = await openList(view), box = view.by('report-confirm');
+    trusted(reportButton);
+    await view.until(() => box.dataset.state === 'open', 'opened');
+    trusted(view.by('report-ok'));
+    await view.until(() => box.dataset.answer === 'failed', 'the failure answered');
+    assert.deepEqual([box.hidden, view.by('requests').dataset.state], [true, 'failed']);
+    assert.ok(view.by('request-rows').contains(reportButton), 'canary: the opening row is still listed');
+    focusedIs(view, reportButton, 'focus back on that Report, never left in the hidden dialog');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.111 production UI: a failed Report whose row was rebuilt meanwhile keeps the keyboard in the list', async () => {
+  const f = await reportFixture();
+  try {
+    let view = null;
+    // The row leaves while chats.report is in flight (as a concurrent list reload would rebuild it), then the call fails.
+    const intercept = (channel) => {
+      if (channel !== 'chats.report') return null;
+      const list = view.by('request-rows');
+      list.replaceChildren(...list.children.filter((n) => n.dataset.ref !== refs.dora));
+      return failing(channel);
+    };
+    view = await reportUi(f, intercept);
+    const { reportButton } = await openList(view), box = view.by('report-confirm');
+    trusted(reportButton);
+    await view.until(() => box.dataset.state === 'open', 'opened');
+    trusted(view.by('report-ok'));
+    await view.until(() => box.dataset.answer === 'failed', 'the failure answered');
+    assert.equal(view.by('request-rows').contains(reportButton), false, 'canary: the opening row is gone');
+    focusedIs(view, view.by('request-rows').children[0].children[2], 'the first remaining request\'s Accept');
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-15.8 the markup: the Report confirm is the folder confirm vocabulary, named-gap documented, Cancel first', async () => {
   const html = await read('src/renderer/index.html');
   assert.match(html, /<div id="report-confirm" class="folder-confirm" role="alertdialog" aria-modal="true" aria-labelledby="report-title" aria-describedby="report-copy" hidden><div class="folder-confirm-panel">\n<h2 id="report-title" class="folder-confirm-title">Report <span id="report-name"><\/span>\?<\/h2>/);

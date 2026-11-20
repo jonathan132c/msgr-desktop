@@ -22,7 +22,8 @@ import { isLowerUuid } from './sync-codec.js';
  *     and protected thumbnail record (null tombstones: the pointer held the only key to its stored ciphertext), and its draft
  *     (outbox.ts saveDraft '' directly, never messages.ts, whose save would emit a draftSync). It emits NOTHING: no account-state
  *     event, no outbox entry, no request; these ports hold no sender at all, and there is no wire kind for a local-only delete
- *     (deleteSync is account-scoped and never produced here). The phone and this account's other devices keep the chat.
+ *     (deleteSync is account-scoped and never produced here). The phone and this account's other devices keep the chat. The
+ *     purge after removeLocal is purgeConversationMessages(), which chat-report.ts's Report shares (MSGR-11.111-DESKTOP).
  * Named gaps: the stored attachment ciphertext stays until the one wipe (unopenable: its pointer is gone; the store has no
  * attachment delete); account-scoped per-chat state in profile/account-state (receipts, reactions, the chat pin, folder
  * membership) is synced state and stays.
@@ -58,6 +59,27 @@ export function pinTarget(m: ChatMember, own: string | null): { scope: DraftScop
   return isLowerUuid(own) ? { scope: 'noteToSelf', target: own } : null;
 }
 
+/**
+ * The ONE local purge of a conversation's messages on this computer (MSGR-11.111-DESKTOP: shared by deleteLocal and
+ * chat-report.ts): the history and its index (search.ts deleteConversation), each removed message's attachment pointer and
+ * protected thumbnail (null tombstones, only where a record exists) and the draft (outbox.ts saveDraft '' directly: no
+ * draftSync). Sends nothing. Answers the removed message refs.
+ */
+export async function purgeConversationMessages(store: Pick<DeviceStore, 'get' | 'put'>, search: Pick<MessageSearch, 'deleteConversation'>,
+  saveDraft: ChatActionsPorts['saveDraft'], id: string, now: number): Promise<readonly string[]> {
+  const removed = await search.deleteConversation(id);
+  await nullMessageRecords(store, removed);
+  await saveDraft(id, '', now);
+  return removed;
+}
+/** Nulls each message's attachment pointer and protected thumbnail record where one exists. */
+export async function nullMessageRecords(store: Pick<DeviceStore, 'get' | 'put'>, messageRefs: readonly string[]): Promise<void> {
+  for (const messageRef of messageRefs) {
+    if (store.get(attachmentNamespace, attachmentRecordId(messageRef)) !== undefined) await store.put(attachmentNamespace, attachmentRecordId(messageRef), null);
+    if (store.get(thumbNamespace, thumbRecordId(messageRef)) !== undefined) await store.put(thumbNamespace, thumbRecordId(messageRef), null);
+  }
+}
+
 export function createChatActions(ports: ChatActionsPorts): ChatActions {
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
@@ -86,12 +108,7 @@ export function createChatActions(ports: ChatActionsPorts): ChatActions {
       const chats = ports.chats();
       await chats.removeLocal(m.id);
       await chats.settled();
-      const removed = await ports.search().deleteConversation(m.id);
-      for (const messageRef of removed) {
-        if (store.get(attachmentNamespace, attachmentRecordId(messageRef)) !== undefined) await store.put(attachmentNamespace, attachmentRecordId(messageRef), null);
-        if (store.get(thumbNamespace, thumbRecordId(messageRef)) !== undefined) await store.put(thumbNamespace, thumbRecordId(messageRef), null);
-      }
-      await ports.saveDraft(m.id, '', ports.now());
+      await purgeConversationMessages(store, ports.search(), (id, text, at) => ports.saveDraft(id, text, at), m.id, ports.now());
       return true;
     }),
     settled: async () => { await queue.catch(() => undefined); },

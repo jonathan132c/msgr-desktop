@@ -1,8 +1,7 @@
 import type { BlockSync } from './account-sync-codec.js';
 import { readAccountState } from './account-sync-reducers.js';
 import type { EmitResult } from './account-sync.js';
-import { attachmentNamespace, attachmentRecordId } from './attachments.js';
-import { thumbNamespace, thumbRecordId } from './attachment-thumbs.js';
+import { nullMessageRecords, purgeConversationMessages } from './chat-actions.js';
 import type { Chats, RequestMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import type { MessageSearch } from './search.js';
@@ -19,13 +18,16 @@ import { isLowerUuid } from './sync-codec.js';
  *   1. the report record session/reports msgr-reports/1 {format, reports: [{aci, reportedAt}]} gains this peer once (keyed by
  *      aci, the first reportedAt kept; bounded to maxReports, the oldest going first); it never leaves this computer;
  *   2. this computer's copy of the request's messages is purged exactly as Delete (this device only) purges a chat
- *      (chat-actions.ts deleteLocal): the history and its index (search.ts deleteConversation), each removed message's
+ *      (chat-actions.ts purgeConversationMessages, the one shared purge): the history and its index (search.ts deleteConversation), each removed message's
  *      attachment pointer and protected thumbnail (null tombstones), the draft (outbox.ts directly: no draftSync) and the
  *      unread count. Nothing of it is sent: there is no deleteSync and no upload of any history;
  *   3. ONE blockSync {v, kind, timestamp: max(now, stored block:<aci> + 1), peerAci, blocked: true} through account-sync.ts
  *      emit(): applied locally FIRST through the production reducer (block:<aci> = '1', the synced row's blocked flag), so
  *      pending() stops listing the request, then sealed as one own-aci `sync` outbox entry to this account's OTHER devices
- *      (offline: retained, sent once on the next authenticated connect). Nothing is ever addressed to the requester.
+ *      (offline: retained, sent once on the next authenticated connect). Nothing is ever addressed to the requester;
+ *   4. once the block applied, ONE more sweep of the request's history (MSGR-11.111-DESKTOP): a message admitted between the
+ *      purge and the block (authorization refuses the sender only from block:<aci> on) is purged too, with its attachment /
+ *      thumbnail records and unread; a sweep that finds nothing writes nothing.
  * The purge runs BEFORE the block, so a retry after a failure part-way finds the request still listed and finishes it (every
  * step is idempotent); once the block applied, a duplicate or racing Report finds no request and does nothing (false), so one
  * Report never sends two blockSyncs or writes two report records. A reported peer is blocked and never accepted, so no
@@ -78,17 +80,23 @@ export function createChatReport(ports: ChatReportPorts): ChatReport {
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   const linked = () => { try { return ports.linked(); } catch { return false; } };
   const pending = (): readonly RequestMember[] => { try { return linked() ? ports.pending() : []; } catch { return []; } };
-  /** Purges this computer's copy of the request's messages (idempotent; nothing is sent). */
-  const purge = async (store: Pick<DeviceStore, 'get' | 'put'>, id: string) => {
-    const removed = await ports.search().deleteConversation(id);
-    for (const messageRef of removed) {
-      if (store.get(attachmentNamespace, attachmentRecordId(messageRef)) !== undefined) await store.put(attachmentNamespace, attachmentRecordId(messageRef), null);
-      if (store.get(thumbNamespace, thumbRecordId(messageRef)) !== undefined) await store.put(thumbNamespace, thumbRecordId(messageRef), null);
-    }
-    await ports.saveDraft(id, '', ports.now());
+  /** Zeroes the request's unread count / mention (only when set) and waits for the chat list to settle. */
+  const clearUnread = async (id: string) => {
     const chats = ports.chats(), activity = chats.activity(id);
     if (activity && (activity.unreadCount > 0 || activity.mentioned)) await chats.recordConversationActivity(id, { at: activity.at, unreadCount: 0, mentioned: false });
     await chats.settled();
+  };
+  /** Purges this computer's copy of the request's messages (idempotent; nothing is sent): chat-actions.ts's shared purge, then the unread. */
+  const purge = async (store: Pick<DeviceStore, 'get' | 'put'>, id: string) => {
+    await purgeConversationMessages(store, ports.search(), (c, text, at) => ports.saveDraft(c, text, at), id, ports.now());
+    await clearUnread(id);
+  };
+  /** After the block applied: collects what arrived since purge() (its records and unread); an empty sweep writes nothing (no draft rewrite). */
+  const sweep = async (store: Pick<DeviceStore, 'get' | 'put'>, id: string) => {
+    const removed = await ports.search().deleteConversation(id);
+    if (removed.length === 0) return;
+    await nullMessageRecords(store, removed);
+    await clearUnread(id);
   };
   return Object.freeze({
     report: (ref: string) => serial(async () => {
@@ -107,7 +115,9 @@ export function createChatReport(ports: ChatReportPorts): ChatReport {
       const stored = state.versions[`block:${aci}`]?.[0] ?? -1;
       const outcome = await ports.emit({ v: 1, kind: 'blockSync', timestamp: Math.max(now, stored + 1), peerAci: aci, blocked: true });
       if (outcome === 'refused') throw refused();
-      return outcome === 'sent' || outcome === 'unsent' || outcome === 'unchanged';
+      const done = outcome === 'sent' || outcome === 'unsent' || outcome === 'unchanged';
+      if (done) await sweep(store, request.id);
+      return done;
     }),
     settled: async () => { await queue.catch(() => undefined); },
   });
