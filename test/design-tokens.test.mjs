@@ -176,8 +176,8 @@ test('AC3: production CSS consumes both modes, links before shell.css and keeps 
   const html = await read('dist/renderer/index.html');
   assert.ok(html.indexOf('href="./tokens.css"') >= 0 && html.indexOf('href="./tokens.css"') < html.indexOf('href="./shell.css"'));
   // script-src 'self' admits only the bundled scripts: the update UI (MSGR-16.17-DESKTOP) and the diagnostics consent
-  // toggle (MSGR-16.15-DESKTOP); everything else stays 'none'.
-  assert.match(html, /content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"/);
+  // toggle (MSGR-16.15-DESKTOP); media-src 'self' admits only the bundled message sounds (MSGR-20.3-DESKTOP); everything else stays 'none'.
+  assert.match(html, /content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"/);
   assert.equal(await read('dist/renderer/tokens.css'), css);
   const shell = await read('src/renderer/shell.css');
   assert.doesNotMatch(shell, /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(|font-family:(?!\s*var\()/);
