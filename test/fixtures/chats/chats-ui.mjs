@@ -253,8 +253,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-14.9-DESKTOP: index.html's header timer button (hidden), between the call button and Search in chat.
   ...(withTimer ? [element('button', 'conversation-timer-button')] : []), toggleSearch, ...ids('details-toggle'),
   ...(multichat ? [columnClose] : []),
-  // MSGR-14.8-DESKTOP (`pins`): index.html's banner holds ONE button (#conversation-pinned-open) around its text and count.
-  chatSearch, ...(withPins ? [tree(element('div', 'conversation-pinned'), tree(element('button', 'conversation-pinned-open'), element('span', 'conversation-pinned-text'),
+  // MSGR-14.8-DESKTOP (`pins`): index.html's banner holds ONE button around the SVG (including its path), text and count.
+  chatSearch, ...(withPins ? [tree(element('div', 'conversation-pinned'), tree(element('button', 'conversation-pinned-open'), tree(element('svg'), element('path')), element('span', 'conversation-pinned-text'),
     element('span', 'conversation-pinned-count')))] : ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count')), ...ids('transcript'), element('button', 'transcript-jump'),
   // MSGR-14.3-DESKTOP: index.html's typing live region and row (aria-hidden, the text and three dots), after the pill.
   ...(withTyping ? typingRow() : []),

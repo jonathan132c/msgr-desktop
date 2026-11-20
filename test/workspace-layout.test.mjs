@@ -56,6 +56,23 @@ for (const { name, report } of reports) {
   test(`${name}: the report proves the current layout sources (re-run \`npm run layout\` after changing them)`, () => {
     assert.equal(report.sourceDigest, digest);
   });
+  test(`${name}: MSGR-11.110 the measured banner button covers the surface, including glyph and padding, at every conversation layout`, () => {
+    for (const width of [1280, 800, 600]) {
+      const m = report.measurements[`pin-${width}`];
+      assert.ok(m, `missing pin-${width}: regenerate with npm run layout`);
+      assert.ok(m.row.shown && m.button.shown && m.button.h >= 44);
+      assert.ok(Object.values(m.edges).every((v) => typeof v === 'number' && Math.abs(v) <= 1));
+      for (const edge of ['x', 'y']) assert.ok(m.glyph[edge] >= m.button[edge]);
+      assert.ok(m.glyph.right <= m.button.right && m.glyph.bottom <= m.button.bottom && m.glyph.shown);
+      assert.ok(m.padding.length === 2 && m.padding.every((v) => v > 0));
+      assert.deepEqual(m.hits.map((h) => h.part), ['left padding', 'glyph', 'text', 'count', 'right padding']);
+      assert.ok(m.hits.every((h) => h.button === 'conversation-pinned-open' && h.x >= m.button.x && h.x <= m.button.right
+        && h.y >= m.button.y && h.y <= m.button.bottom));
+    }
+    const live = report.measurements['pin-1280'].live;
+    assert.deepEqual(live, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)',
+      display: 'block', visibility: 'visible', hidden: false, ariaHidden: null, role: 'status', politeness: 'polite', atomic: 'true' });
+  });
   test(`${name}: >= 900 px the rail is 72 px, the list about 320 px, details about 300 px, the conversation the rest`, () => {
     const m = report.measurements['1280'];
     assert.ok(near(m.rail.w, 72, tolerance.rail), JSON.stringify(m.rail));
