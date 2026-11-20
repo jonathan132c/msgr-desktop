@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { acceptKey, acceptedPeers, blockKeys, conversationPins, conversationTimers, readAccountState } from './account-sync-reducers.js';
+import { acceptKey, chatAccountState, readAccountState } from './account-sync-reducers.js';
 import { blockDecides } from './messages-policy.js';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
@@ -159,10 +159,12 @@ export function createChats(ports: ChatsPorts): Chats {
   const view = (): View | null => {
     const store = ports.linked() ? ports.store() : null;
     if (!store) return null;
+    // ONE account-state read (MSGR-11.99-DESKTOP) for the accepts, chat pins, timers and block keys.
+    const { accepted, pins, timers, blocks } = chatAccountState(store);
     return { store, applied: readApplied(store), activity: readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords),
-      started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations), accepted: acceptedPeers(store),
-      pins: conversationPins(store), removed: readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations),
-      timers: conversationTimers(store), blocks: blockKeys(store) };
+      started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations), accepted,
+      pins, removed: readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations),
+      timers, blocks };
   };
   /** MSGR-13.7-DESKTOP: removed here and nothing newer happened in it since (a new message shows it again). */
   const hiddenIn = (v: Pick<View, 'removed'>) => {
