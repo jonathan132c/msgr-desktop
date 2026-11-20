@@ -1,0 +1,63 @@
+# MSGR-11.111-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff), on the unfixed src/main/chat-report.ts and src/renderer/requests.js.
+# Command: node --test --test-name-pattern=MSGR-11\.111 test/chat-report.test.mjs test/requests-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/report/prefix-red-msgr-11-111.mjs.
+✖ MSGR-11.111 a message arriving between the purge and the block landing does not survive the Report (1167.521667ms)
+✖ MSGR-11.111 production UI: a Report that could not complete returns focus to the opening row's Report button (512.319166ms)
+✖ MSGR-11.111 production UI: a failed Report whose row was rebuilt meanwhile keeps the keyboard in the list (530.751375ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1300.578125
+
+✖ failing tests:
+
+test at test/chat-report.test.mjs:82:1
+✖ MSGR-11.111 a message arriving between the purge and the block landing does not survive the Report (1167.521667ms)
+  AssertionError [ERR_ASSERTION]: quartz-report-in-between-body gone from the sealed history and index
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<repo>/test/chat-report.test.mjs:99:62)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/requests-ui.test.mjs:230:1
+✖ MSGR-11.111 production UI: a Report that could not complete returns focus to the opening row's Report button (512.319166ms)
+  AssertionError [ERR_ASSERTION]: focus back on that Report, never left in the hidden dialog (focused: BUTTON#report-cancel.; expected: BUTTON#.devices-button request-report)
+      at focusedIs (file://<repo>/test/requests-ui.test.mjs:228:10)
+      at TestContext.<anonymous> (file://<repo>/test/requests-ui.test.mjs:240:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/requests-ui.test.mjs:244:1
+✖ MSGR-11.111 production UI: a failed Report whose row was rebuilt meanwhile keeps the keyboard in the list (530.751375ms)
+  AssertionError [ERR_ASSERTION]: the first remaining request's Accept (focused: BUTTON#report-cancel.; expected: BUTTON#.button-accent request-accept)
+      at focusedIs (file://<repo>/test/requests-ui.test.mjs:228:10)
+      at TestContext.<anonymous> (file://<repo>/test/requests-ui.test.mjs:262:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
