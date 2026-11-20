@@ -284,7 +284,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   // resolved against exactly the live set this derive shows: a deleted, pruned or expired original resolves to nothing, and
   // since the live set changing is what moves `revision`, a disappeared original repaints its quoting rows (no extra state).
   type Derived = { store: SearchStore; generation: number; id: string; segments: number; live: Sequenced[]; refs: string[]; until: number; revision: number; sequence: number; byId?: Map<string, number> };
-  let cached: Derived | null = null;
+  const derived = new Map<string, Derived>(), maxDerived = 4;
   let located: { store: SearchStore; generation: number; ref: string; n: number; c: Conversation } | null = null;
   let framed: { revision: number; sequence: number; focusRef: string | null; result: Transcript } | null = null;
   const same = (a: readonly Stored[], b: readonly Stored[]) => a.length === b.length
@@ -393,7 +393,10 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       located = { store, generation, ref, n, c };
     }
     const { n, c } = located, now = ports.now();
-    if (cached === null || cached.store !== store || cached.generation !== generation || cached.id !== c.id || cached.segments !== c.segments || now >= cached.until) {
+    // MSGR-19.3-DESKTOP: the last few chats derived are kept by id, so an in-app notification's read of another chat neither
+    // evicts the open chat's derive nor moves its revision (which would make the renderer re-fetch its whole window).
+    let cached = derived.get(c.id) ?? null;
+    if (cached === null || cached.store !== store || cached.generation !== generation || cached.segments !== c.segments || now >= cached.until) {
       const live: Sequenced[] = [];
       let sequence = 0;
       for (let s = 0; s < c.segments; s++) {
@@ -403,9 +406,11 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       }
       live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
       const until = live.reduce((min, m) => (m.expiresAt !== null && m.expiresAt < min ? m.expiresAt : min), Infinity);
-      const revision = cached !== null && cached.id === c.id && same(cached.live, live) ? cached.revision : ++revisions;
+      const revision = cached !== null && same(cached.live, live) ? cached.revision : ++revisions;
       cached = { store, generation, id: c.id, segments: c.segments, live, refs: live.map((m) => messageRef(c.id, m.id)), until, revision, sequence };
     }
+    derived.delete(c.id); derived.set(c.id, cached);
+    for (const id of derived.keys()) { if (derived.size <= maxDerived) break; derived.delete(id); }
     return cached;
   };
   /** One transcript message; its quote (if any) resolved against the same derive's live set, never from a stored copy. A

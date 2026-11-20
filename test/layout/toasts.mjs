@@ -18,7 +18,7 @@ export async function probeToasts({ win, run, until, resize, check, report, repo
     const rows = document.getElementById('chat-rows');
     for (const [ref, name, initials, tint] of [['eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 'Mara Okafor', 'MO', 'green'], ['ffffffffffffffffffffffffffffffff', 'Dad', 'D', 'blue']]) {
       const row = document.createElement('button'); row.type = 'button'; row.dataset.ref = ref; row.dataset.title = name;
-      row.dataset.initials = initials; row.dataset.tint = tint; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false'); rows.append(row);
+      row.dataset.initials = initials; row.dataset.tint = tint; row.dataset.kind = 'direct'; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false'); rows.append(row);
     }
     window.msgr = Object.freeze({ invoke: async () => ({ sent: false, state: 'unavailable' }) });
     return true;

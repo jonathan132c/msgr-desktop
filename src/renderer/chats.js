@@ -59,9 +59,11 @@
     const time = d.kind === 'noteToSelf' && r.onTop === true ? 'Pinned' : (typeof r.timeLabel === 'string' ? r.timeLabel : '');
     p.avatar.className = d.tint ? `avatar tint-${d.tint}` : 'avatar'; write(p.avatar, d.initials);
     write(p.name, title); write(p.time, time);
-    // MSGR-19.3-DESKTOP: what search.js's arrival scan compares per row (it reads only rows whose activity moved).
-    d.draft = draft; d.unread = String(unread); d.activity = `${time} ${unread} ${r.mentioned === true}`;
-    write(p.preview, draft !== '' ? `Draft: ${draft}` : (d.preview || ''));
+    // MSGR-19.3-DESKTOP: what toasts.js's arrival scan compares per row (it reads only rows whose activity moved): the opaque
+    // activity token (never the day-relative time label, which a new day changes with no message), unread and mention.
+    const token = count(r.activity, Number.MAX_SAFE_INTEGER);
+    d.unread = String(unread); d.order = String(token); d.activity = `${token} ${unread} ${r.mentioned === true}`;
+    write(p.preview, draft !== '' ? `Draft: ${draft}` : '');
     p.mention.hidden = r.mentioned !== true;
     p.badge.hidden = unread === 0; write(p.badge, unread === 0 ? '' : String(unread));
     p.row.setAttribute('aria-label', [title, time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', '));

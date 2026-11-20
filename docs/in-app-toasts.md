@@ -3,19 +3,23 @@ MSGR-19.3-DESKTOP adds an in-app notification surface to the development shell. 
 The export is retained verbatim with provenance. Component values join the existing token importer without changing
 shared palette names or radius/spacing scales. `npm run tokens:import` and `npm run tokens` reproduce the committed tokens.
 
-`chats.status`'s revision also moves when a row's latest activity time moves (never returned), so a message that leaves
-a row looking the same between two polls (the same minute, an unread count read back to where it was) is still seen.
+`chats.list` rows carry an opaque per-launch `activity` token (never a time): it takes the next number whenever the row's
+latest activity time moves, rows that moved together numbered oldest first. So a message that leaves a row looking the
+same between two polls (the same minute, an unread count read back to where it was) is still seen, and a new day, which
+relabels rows with no message, moves no token.
 `chats.js` signals only successfully applied row snapshots. `search.js` serializes every `messages.open` and its complete
 `messages.list` batch with transcript navigation and refresh; `toasts.js` takes that one lane (and the bubble reconciler)
-from `search.js` once, by a synchronous `msgr:arrivals-lane` event on `#transcript`. The scan reads a chat only when its row's activity (time label,
-unread count, mention) moved or its last read failed; launch and focus changes open no other chat. The active transcript
+from `search.js` once, by a synchronous `msgr:arrivals-lane` event on `#transcript`. The scan reads a chat only when its row's activity (token,
+unread count, mention) moved or its last read failed; launch, focus changes and midnight open no other chat. A read never
+rewrites the chat list (its preview stays the draft), so an expired or deleted message cannot linger there. The active transcript
 keeps its existing visible-only refresh cadence. Idle preview columns do not poll their histories, avoiding repeated
-cache eviction and row fetches through the main process's single-chat transcript cache; hidden idle columns read nothing.
-When a changed snapshot leaves every row looking the same, only the newest pinned and unpinned rows are read. A chat first
+cache eviction and row fetches; hidden idle columns read nothing. The main process keeps the last few chats derived by id,
+so an arrival read of another chat neither evicts the open chat's derive nor moves its revision. A chat first
 read announces at most its unread increase; after that, an immutable per-chat append-sequence frontier is tracked
-independently of visible cards. The existing `messages.list` response carries typed, validated `at` and `sequence` numbers:
-the stored timestamp orders batched chats across pinned/unpinned rows, and the append position (derived from the existing
-history slot) distinguishes later receives from older window backfill, including equal or out-of-order timestamps.
+independently of visible cards. The existing `messages.list` response carries a typed, validated `sequence` number and no
+timestamp: the rows' activity tokens order batched chats across pinned/unpinned rows, and the append position (derived
+from the existing history slot) distinguishes later receives from older window backfill, including equal or out-of-order
+timestamps.
 `messages.open` also supplies the whole-chat sequence frontier, so append identities outside the first read window are
 consumed as history too.
 The frontier never retreats when messages expire. A row newly listed after the launch baseline can announce its unread
@@ -31,8 +35,11 @@ scan; arrivals outside that window cannot be reconstructed by this renderer surf
 An open inactive column reuses search's bubble reconciliation, with multichat retaining its ref/liveness and inert
 controls and transcript retaining its scroll position; activating that column hands the same nodes back (a row click
 reloads the chat, as before). Open uses the same row action as the list. Quick reply calls the
-existing `messages.send` with the toast's opaque ref and `quoteRef: ''`; it accepts queued/waiting/held like the composer,
-and retains text plus a polite failure message otherwise. It never selects a column or writes a composer draft.
+existing `messages.send` with the toast's opaque ref and `quoteRef: ''`; it accepts queued/waiting/held like the composer
+(a held one clears the field but keeps the card with the composer's held copy), and retains text plus a polite failure
+message otherwise. It never selects a column or writes a composer draft. The placeholder cuts only a direct chat's name to
+its first word. Escape skips an event another surface already handled; the stack (z-index 3, first in body) sits above the
+details slide-over and below the viewer, menus and modal confirms.
 
 Cards aggregate by chat, newest first, with a three-chat cap. A scan publishes its batched arrivals oldest first so
 prepending, eviction and Escape keep the newest-message order even when several chats arrive between polls. Each has six

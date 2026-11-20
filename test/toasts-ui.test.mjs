@@ -114,7 +114,7 @@ for (const arrivals of [['dad', 'jonas', 'priya'], ['mara', 'dad', 'jonas', 'pri
     for (const who of arrivals) await f.receive(who, `${who} between polls`);
     await v.poll();
     const kept = arrivals.slice().reverse().slice(0, 3);
-    assert.deepEqual(titles(v), kept.map((who) => names[who]), 'toast order follows message timestamps, including across pinned rows');
+    assert.deepEqual(titles(v), kept.map((who) => names[who]), 'toast order follows the rows\' activity order, including across pinned rows');
     for (const who of kept) assert.equal(bodyOf(v.card(who)), `${who} between polls`);
     for (const who of arrivals.filter((who) => !kept.includes(who))) same(v.card(who), null, 'only the oldest chat was evicted');
   }));
@@ -391,7 +391,7 @@ test('relisted-chat-arrival announces only the message that restores a locally d
 // Accepted answers follow compose.js: sent=true is taken whatever its state. `queued` is AC6 (above); the production
 // `held` answer (a verified contact's changed identity) is driven here. A `waiting` answer needs a peer device with no
 // session and no fetchable bundle, which the receive that raised this toast has already paired; it is not driven here.
-test('reply-accepted-states: a production held answer removes the card and keeps the text in the transcript', () => use(async (f) => {
+test('reply-accepted-states: a production held answer clears the field, keeps the card and says why, as the composer does', () => use(async (f) => {
   const v = await f.load(); await v.open('union');
   let answer;
   f.intercept = async (_ch, _p, next) => { const a = await next(); if (_ch === 'messages.send') answer = a; return a; };
@@ -400,9 +400,55 @@ test('reply-accepted-states: a production held answer removes the card and keeps
   await f.call('safety.verify', { ref, digits: status.digits }); await f.settled('verified');
   const replacement = peerDevice({ aci: f.peer('mara').aci, registrationId: 9001 });
   await f.safety.changed(replacement.aci, replacement.identityKey); f.accounts.set(replacement.aci, [replacement]);
-  v.reply('mara', 'accepted held').dispatch('keydown', { key: 'Enter' }); await answered(v); await f.settled('held reply retained');
-  assert.deepEqual([answer.sent, answer.state], [true, 'held']); same(v.card('mara'), null, 'held is accepted');
+  const field = v.reply('mara', 'accepted held'); field.dispatch('keydown', { key: 'Enter' }); await answered(v); await f.settled('held reply retained');
+  assert.deepEqual([answer.sent, answer.state], [true, 'held']);
+  const card = v.card('mara'); assert.ok(card, 'a held reply keeps its card so the user learns it was not delivered');
+  assert.deepEqual([card.dataset.state, field.value, card.children[3].hidden], ['held', '', false], 'taken: the field clears, the note shows');
+  assert.equal(card.children[3].textContent, 'Not sent yet: the safety number with this contact changed. Review and accept it in Details to send.');
   assert.equal((await f.transcript(names.mara)).filter((m) => m.outgoing && m.text === 'accepted held').length, 1);
+  await v.advance(6000); same(v.card('mara'), null, 'the held card still expires on its own timer');
+}));
+
+test('row-preview-stays-draft-only: an arrival never writes message text into the chat list', () => use(async (f) => {
+  const v = await f.load(); await v.open('union');
+  await newest(f, v, 'mara', 'disappearing words');
+  const preview = v.row(names.mara).children[1].children[1].children[0];
+  assert.equal(preview.textContent, '', 'the row preview shows only a draft, so an expired or deleted message can never linger there');
+  assert.equal(v.row(names.mara).dataset.preview, undefined);
+}));
+
+test('day-rollover reads no chat: the activity key is the opaque token, never the day-relative label', () => use(async (f) => {
+  await f.receive('dad', 'dad initial history'); const v = await f.load(); await v.open('dad');
+  await newest(f, v, 'mara', 'today'); v.card('mara').children[1].click(); await v.poll(); await v.poll();
+  const labelBefore = v.row(names.mara).getAttribute('aria-label');
+  const d = new Date(f.h.clock.now); f.h.clock.now = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 1).getTime();
+  const dad = v.row(names.dad).dataset.ref, from = v.calls.length;
+  await v.poll(); await v.poll();
+  assert.notEqual(v.row(names.mara).getAttribute('aria-label'), labelBefore, 'the new day relabelled the row');
+  const opened = v.calls.slice(from).filter((c) => c.channel === 'messages.open').map((c) => JSON.parse(c.payload).chatRef);
+  assert.deepEqual([...new Set(opened)].filter((r) => r !== dad), [], 'midnight opens no listed chat but the active one');
+  assert.equal(v.cards().length, 0);
+}));
+
+test('arrival-read-keeps-active-cache: reading another chat does not make the active transcript re-fetch its rows', () => use(async (f) => {
+  for (const text of ['one', 'two', 'three']) await f.receive('dad', `dad ${text}`);
+  const v = await f.load(); await v.open('dad'); await v.poll(); await v.poll();
+  const from = v.calls.length;
+  await newest(f, v, 'mara', 'only Mara is fetched'); await v.poll(); await v.poll();
+  assert.equal(bodyOf(v.card('mara')), 'only Mara is fetched');
+  assert.equal(v.calls.slice(from).filter((c) => c.channel === 'messages.list').length, 1, 'one row for Mara, none re-fetched for Dad');
+}));
+
+test('escape-already-handled and group placeholder', () => use(async (f) => {
+  const v = await f.load(); await v.open('mara'); await newest(f, v, 'dad', 'for Escape');
+  v.root.dispatch('keydown', { key: 'Escape', defaultPrevented: true });
+  assert.ok(v.card('dad'), 'an Escape another surface consumed leaves the toast');
+  v.root.dispatch('keydown', { key: 'Escape' }); same(v.card('dad'), null, 'an unhandled Escape removes it');
+  assert.equal(v.row(names.union).dataset.kind, 'group');
+  // The group row's toast, made by toasts.js's own arrival handler: only a direct chat is cut to a first name.
+  v.by('toasts').dispatch('msgr:incoming', { detail: { ref: v.row(names.union).dataset.ref, messages: [{ text: 'group words' }] } });
+  assert.equal(v.cards()[0].children[2].children[0].getAttribute('placeholder'), 'Reply to Tenants Union');
+  await newest(f, v, 'dad', 'direct'); assert.equal(v.card('dad').children[2].children[0].getAttribute('placeholder'), 'Reply to Dad');
 }));
 
 test('inactive-column-arrival preserves anchored scroll on hand-back', () => use(async (f) => {

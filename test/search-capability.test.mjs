@@ -29,7 +29,7 @@ test('the registry gains exactly search.run, search.result, messages.open and me
   assert.deepEqual(capabilities['messages.open'], { request: { chatRef: 'string', messageRef: 'string' },
     response: { schemaVersion: 'number', found: 'boolean', count: 'number', focus: 'number', revision: 'string', sequence: 'number' } });
   assert.deepEqual(capabilities['messages.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', messageRef: 'string',
-    text: 'string', timeLabel: 'string', at: 'number', sequence: 'number', outgoing: 'boolean', state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string',
+    text: 'string', timeLabel: 'string', sequence: 'number', outgoing: 'boolean', state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string',
     editable: 'boolean', edited: 'boolean',
     // MSGR-14.4-DESKTOP: the quote view, resolved at read time (test/quotes.test.mjs); flat strings, no aci or id.
     quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string',
@@ -79,13 +79,13 @@ test('search.run derives ONE snapshot that search.result indexes; outside it (or
     for (const index of [-1, 1.5, 100, 1e9]) assert.equal((await f.call('search.result', { index })).found, false, String(index));
     assert.equal((await f.call('search.run', { text: 'lantern', chatRef: '' })).count, 4);
     assert.equal((await f.call('search.result', { index: 0 })).snippet, 'my lantern broke');
-    assert.deepEqual(await f.call('messages.list', { index: 0 }), { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', at: 0, sequence: 0, outgoing: false,
+    assert.deepEqual(await f.call('messages.list', { index: 0 }), { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', sequence: 0, outgoing: false,
       state: '', kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '',
       sender: '', quotable: false, reactions: '', reactable: false });
   } finally { await f.cleanup(); }
 });
 
-test('messages.list keeps timestamp and append sequence across edits, expiry and out-of-order timestamps; numeric metadata validates', async () => {
+test('messages.list keeps the append sequence across edits, expiry and out-of-order timestamps, with no timestamp field; numeric metadata validates', async () => {
   const f = await searchFixture();
   try {
     await f.seed();
@@ -98,12 +98,12 @@ test('messages.list keeps timestamp and append sequence across edits, expiry and
       const open = await f.call('messages.open', { chatRef: ref, messageRef: '' });
       return f.call('messages.list', { index: open.count - 1 });
     };
-    const before = await newest(); assert.equal(before.at, at); assert.equal(before.sequence, 5);
+    const before = await newest(); assert.equal('at' in before, false, 'no stored timestamp crosses IPC'); assert.equal(before.sequence, 5);
     assert.deepEqual(Object.keys(before), Object.keys(capabilities['messages.list'].response));
     assert.equal(await f.search.editMessage('conv-mara', 'toast-time', 'edited in place', at + 1, false), true);
     f.clock.now += 60_000;
     const after = await newest();
-    assert.deepEqual([after.messageRef, after.at, after.sequence, after.text], [before.messageRef, at, before.sequence, 'edited in place']);
+    assert.deepEqual([after.messageRef, after.sequence, after.text], [before.messageRef, before.sequence, 'edited in place']);
     await f.search.recordMessageHistory([{ conversationId: 'conv-mara', id: 'backdated', at: at - 1, outgoing: false, text: 'arrived later', expiresAt: at + 60_001 }]);
     const open = await f.call('messages.open', { chatRef: ref, messageRef: '' });
     assert.equal(open.sequence, 6);
@@ -119,10 +119,12 @@ test('messages.list keeps timestamp and append sequence across edits, expiry and
     assert.equal(advanced.revision, stable.revision, 'an already-expired append does not repaint unchanged visible rows');
     assert.equal(advanced.sequence, stable.sequence + 1, 'the cached frame still advances its whole-chat frontier');
     // The dispatcher must refuse malformed ordering metadata just like every other response field.
-    for (const field of ['at', 'sequence']) for (const invalid of ['today', undefined, NaN, Infinity, -1, 0.5]) {
-      await assert.rejects(dispatchCapability({ 'messages.list': () => ({ ...after, [field]: invalid }) },
+    for (const invalid of ['today', undefined, NaN, Infinity, -1, 0.5]) {
+      await assert.rejects(dispatchCapability({ 'messages.list': () => ({ ...after, sequence: invalid }) },
         { senderUrl: entry, entrypoint: entry, channel: 'messages.list', payload: { index: 0 } }), /capability refused/);
     }
+    await assert.rejects(dispatchCapability({ 'messages.list': () => ({ ...after, at }) },
+      { senderUrl: entry, entrypoint: entry, channel: 'messages.list', payload: { index: 0 } }), /capability refused/, 'a timestamp field is refused whole');
     for (const invalid of ['today', undefined, NaN, Infinity, -1, 0.5]) {
       await assert.rejects(dispatchCapability({ 'messages.open': () => ({ ...open, sequence: invalid }) },
         { senderUrl: entry, entrypoint: entry, channel: 'messages.open', payload: { chatRef: ref, messageRef: '' } }), /capability refused/);

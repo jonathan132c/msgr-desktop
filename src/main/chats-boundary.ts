@@ -5,9 +5,9 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  * The chat list capabilities (MSGR-13.2-DESKTOP), reached only through dispatchCapability(). They return no aci, number,
  * number hash, username of a titled conversation, conversation id, profile/group key or other key: a row is its title
  * (empty when the phone has none; the renderer shows "Unknown"), kind, `onTop` (pinned), a time label, the unread count,
- * the mention flag, a one-line draft preview and an opaque `ref`.
+ * the mention flag, a one-line draft preview, an opaque `ref` and (MSGR-19.3-DESKTOP) an opaque per-launch `activity` token.
  *   - chats.status: linked, how many rows / message requests / picker contacts, and a `revision` that changes whenever
- *     anything a row or the picker shows changes, or a row's latest activity time moves (MSGR-19.3-DESKTOP: the renderer
+ *     anything a row or the picker shows changes, or a row's activity token moves (MSGR-19.3-DESKTOP: the renderer
  *     refetches rows only then, and its in-app notifications look for new messages only then);
  *   - chats.list {index}: one row (pinned first, then newest) of the latest status snapshot, found: false outside it;
  *   - chats.contact {index}: one New message picker contact of that snapshot as its display name and opaque contact ref
@@ -40,10 +40,10 @@ const preview = (text: string) => {
   return line.length > maxPreview ? `${line.slice(0, maxPreview - 1)}…` : line;
 };
 type ListView = CapabilityContract['chats.list']['response'];
-const view = (r: ChatRow, now: number): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title, kind: r.kind, onTop: r.pinned,
-  timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: preview(r.draft) });
+const view = (r: ChatRow, now: number, activity: number): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title, kind: r.kind, onTop: r.pinned,
+  timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: preview(r.draft), activity });
 const missing: ListView = Object.freeze({ schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '', unreadCount: 0,
-  mentioned: false, draftPreview: '' });
+  mentioned: false, draftPreview: '', activity: 0 });
 /** 32-bit FNV-1a: a change detector over what the rows show, not a secret. */
 const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0; return h; };
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
@@ -51,14 +51,26 @@ const inRange = (index: number, max: number) => Number.isInteger(index) && index
 type Snapshot = { linked: boolean; rows: readonly ListView[]; requests: number; contacts: readonly PickerContact[]; revision: number };
 
 export function chatsBoundary(chats: () => Chats, now: () => number): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
-  let snapshot: Snapshot | null = null;
+  let snapshot: Snapshot | null = null, tokens = 0;
+  // MSGR-19.3-DESKTOP: a row's `activity` is an opaque per-launch token, never a time: it takes the next number whenever
+  // the row's latest activity time moves (rows that moved together numbered oldest first), so the renderer can see which
+  // rows moved and in what order without a clock-relative label or a stored timestamp crossing IPC.
+  const marks = new Map<string, { at: number | null; token: number }>();
+  const activityOf = (listed: readonly ChatRow[]): number[] => {
+    const refs = new Set(listed.map((r) => r.ref));
+    for (const ref of marks.keys()) if (!refs.has(ref)) marks.delete(ref);
+    const moved = listed.filter((r) => r.lastActivityAt !== null && marks.get(r.ref)?.at !== r.lastActivityAt)
+      .sort((a, b) => (a.lastActivityAt as number) - (b.lastActivityAt as number));
+    for (const r of moved) marks.set(r.ref, { at: r.lastActivityAt, token: ++tokens });
+    return listed.map((r) => marks.get(r.ref)?.token ?? 0);
+  };
   const derive = (): Snapshot => {
-    const o = chats().overview(), at = now(), rows = o.rows.slice(0, maxListedChats).map((r) => view(r, at)), requests = o.requests;
+    const o = chats().overview(), at = now(), listed = o.rows.slice(0, maxListedChats), activity = activityOf(listed);
+    const rows = listed.map((r, i) => view(r, at, activity[i] ?? 0)), requests = o.requests;
     const contacts = o.contacts.slice(0, maxPickerContacts);
-    // MSGR-19.3-DESKTOP: each row's latest activity time joins the revision (it is never returned), so a message that leaves
-    // a row looking the same (the same minute, an unread count read back to where it was) still moves it once.
-    const activity = o.rows.slice(0, maxListedChats).map((r) => r.lastActivityAt);
-    snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts, activity])) };
+    // MSGR-19.3-DESKTOP: rows carry the activity token, so a message that leaves a row looking the same (the same minute, an
+    // unread count read back to where it was) still moves the revision once.
+    snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts])) };
     return snapshot;
   };
   const current = () => snapshot ?? derive();
