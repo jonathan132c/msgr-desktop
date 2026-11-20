@@ -1,9 +1,9 @@
 # MSGR-14.19-DESKTOP pre-fix plaintext zeroing regression (observation seams only).
-# Base: 6d828c75bc5320718ed1c91a9d0492e55a50c4ea (git archive). Overlay: test/attachments.test.mjs, test/fixtures/attachments/harness.mjs.
+# Base: 6d828c75bc5320718ed1c91a9d0492e55a50c4ea (git archive). Overlay: test/attachments-zeroing.test.mjs, test/fixtures/attachments/harness.mjs.
 # Baseline drop() and read/yield cleanup are unmodified; no dispose API was added.
 # Host: darwin-arm64, node v26.13.0. Absolute worktree paths redacted.
 # Baseline build: npm run build (exit 0).
-# Command: node --test --test-reporter=tap --test-name-pattern=MSGR-14[.]19 AC1 test/attachments.test.mjs (exit 1).
+# Command: node --test --test-reporter=tap --test-name-pattern=MSGR-14[.]19 AC1 test/attachments-zeroing.test.mjs (exit 1).
 # Validated zeroing assertion failures: 8; each observed plaintext before cleanup.
 # Observation-only instrumentation diff follows:
 diff --git a<base>/.observation-original/src/main/attachments-codec.ts b<base>/src/main/attachments-codec.ts
@@ -96,9 +96,9 @@ TAP version 13
 # Subtest: MSGR-14.19 AC1 eviction drop after 3073 bytes clears the original sealer allocation
 not ok 1 - MSGR-14.19 AC1 eviction drop after 3073 bytes clears the original sealer allocation
   ---
-  duration_ms: 183.609792
+  duration_ms: 193.939291
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:52:5'
+  location: '<base>/test/attachments-zeroing.test.mjs:40:5'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: evicted sealer allocation
@@ -111,16 +111,16 @@ not ok 1 - MSGR-14.19 AC1 eviction drop after 3073 bytes clears the original sea
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:58:16)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:46:16)
     async Test.run (node:internal/test_runner/test:1409:7)
     async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
   ...
 # Subtest: MSGR-14.19 AC1 eviction drop after 1051649 bytes clears the original sealer allocation
 not ok 2 - MSGR-14.19 AC1 eviction drop after 1051649 bytes clears the original sealer allocation
   ---
-  duration_ms: 167.424375
+  duration_ms: 145.438667
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:52:5'
+  location: '<base>/test/attachments-zeroing.test.mjs:40:5'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: evicted sealer allocation
@@ -133,16 +133,16 @@ not ok 2 - MSGR-14.19 AC1 eviction drop after 1051649 bytes clears the original 
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:58:16)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:46:16)
     async Test.run (node:internal/test_runner/test:1409:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
   ...
 # Subtest: MSGR-14.19 AC1 stop drop clears every original partial sealer allocation synchronously
 not ok 3 - MSGR-14.19 AC1 stop drop clears every original partial sealer allocation synchronously
   ---
-  duration_ms: 212.070875
+  duration_ms: 148.003792
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:74:3'
+  location: '<base>/test/attachments-zeroing.test.mjs:62:3'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: stopped sealer allocations
@@ -155,16 +155,16 @@ not ok 3 - MSGR-14.19 AC1 stop drop clears every original partial sealer allocat
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:79:14)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:67:14)
     async Test.run (node:internal/test_runner/test:1409:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
   ...
 # Subtest: MSGR-14.19 AC1 incomplete drop send drops and clears the original sealer allocation
 not ok 4 - MSGR-14.19 AC1 incomplete drop send drops and clears the original sealer allocation
   ---
-  duration_ms: 188.119458
+  duration_ms: 151.541208
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:86:3'
+  location: '<base>/test/attachments-zeroing.test.mjs:74:3'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: incomplete sealer allocation
@@ -177,16 +177,16 @@ not ok 4 - MSGR-14.19 AC1 incomplete drop send drops and clears the original sea
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:92:14)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:80:14)
     async Test.run (node:internal/test_runner/test:1409:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
   ...
 # Subtest: MSGR-14.19 AC1 eviction paste after 3073 bytes clears the original sealer allocation
 not ok 5 - MSGR-14.19 AC1 eviction paste after 3073 bytes clears the original sealer allocation
   ---
-  duration_ms: 166.542541
+  duration_ms: 138.199125
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:52:5'
+  location: '<base>/test/attachments-zeroing.test.mjs:40:5'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: evicted sealer allocation
@@ -199,16 +199,16 @@ not ok 5 - MSGR-14.19 AC1 eviction paste after 3073 bytes clears the original se
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:58:16)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:46:16)
     async Test.run (node:internal/test_runner/test:1409:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
   ...
 # Subtest: MSGR-14.19 AC1 eviction paste after 1051649 bytes clears the original sealer allocation
 not ok 6 - MSGR-14.19 AC1 eviction paste after 1051649 bytes clears the original sealer allocation
   ---
-  duration_ms: 169.703917
+  duration_ms: 144.784166
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:52:5'
+  location: '<base>/test/attachments-zeroing.test.mjs:40:5'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: evicted sealer allocation
@@ -221,16 +221,16 @@ not ok 6 - MSGR-14.19 AC1 eviction paste after 1051649 bytes clears the original
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:58:16)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:46:16)
     async Test.run (node:internal/test_runner/test:1409:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
   ...
 # Subtest: MSGR-14.19 AC1 stop paste clears every original partial sealer allocation synchronously
 not ok 7 - MSGR-14.19 AC1 stop paste clears every original partial sealer allocation synchronously
   ---
-  duration_ms: 172.546
+  duration_ms: 149.6975
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:74:3'
+  location: '<base>/test/attachments-zeroing.test.mjs:62:3'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: stopped sealer allocations
@@ -243,16 +243,16 @@ not ok 7 - MSGR-14.19 AC1 stop paste clears every original partial sealer alloca
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:79:14)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:67:14)
     async Test.run (node:internal/test_runner/test:1409:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
   ...
 # Subtest: MSGR-14.19 AC1 incomplete paste send drops and clears the original sealer allocation
 not ok 8 - MSGR-14.19 AC1 incomplete paste send drops and clears the original sealer allocation
   ---
-  duration_ms: 225.946417
+  duration_ms: 146.700959
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:86:3'
+  location: '<base>/test/attachments-zeroing.test.mjs:74:3'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: incomplete sealer allocation
@@ -265,7 +265,7 @@ not ok 8 - MSGR-14.19 AC1 incomplete paste send drops and clears the original se
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:92:14)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:80:14)
     async Test.run (node:internal/test_runner/test:1409:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
   ...
@@ -277,4 +277,4 @@ not ok 8 - MSGR-14.19 AC1 incomplete paste send drops and clears the original se
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1626.582833
+# duration_ms 1344.886875

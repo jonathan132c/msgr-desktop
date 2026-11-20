@@ -1,9 +1,9 @@
 # MSGR-14.19-DESKTOP pre-fix plaintext zeroing regression (observation seams only).
-# Base: 6d828c75bc5320718ed1c91a9d0492e55a50c4ea (git archive). Overlay: test/attachments.test.mjs, test/fixtures/attachments/harness.mjs.
+# Base: 6d828c75bc5320718ed1c91a9d0492e55a50c4ea (git archive). Overlay: test/attachments-zeroing.test.mjs, test/fixtures/attachments/harness.mjs.
 # Baseline drop() and read/yield cleanup are unmodified; no dispose API was added.
 # Host: darwin-arm64, node v26.13.0. Absolute worktree paths redacted.
 # Baseline build: npm run build (exit 0).
-# Command: node --test --test-reporter=tap --test-name-pattern=MSGR-14[.]19 AC2 picker test/attachments.test.mjs (exit 1).
+# Command: node --test --test-reporter=tap --test-name-pattern=MSGR-14[.]19 AC2 picker test/attachments-zeroing.test.mjs (exit 1).
 # Validated zeroing assertion failures: 2; each observed plaintext before cleanup.
 # Observation-only instrumentation diff follows:
 diff --git a<base>/.observation-original/src/main/attachments-codec.ts b<base>/src/main/attachments-codec.ts
@@ -96,9 +96,9 @@ TAP version 13
 # Subtest: MSGR-14.19 AC2 picker full reads clear every original allocation after sealing and deliver exact bytes
 not ok 1 - MSGR-14.19 AC2 picker full reads clear every original allocation after sealing and deliver exact bytes
   ---
-  duration_ms: 376.46275
+  duration_ms: 294.334209
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:111:3'
+  location: '<base>/test/attachments-zeroing.test.mjs:99:3'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: picker allocations
@@ -111,16 +111,16 @@ not ok 1 - MSGR-14.19 AC2 picker full reads clear every original allocation afte
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:124:14)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:112:14)
     async Test.run (node:internal/test_runner/test:1409:7)
     async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
   ...
 # Subtest: MSGR-14.19 AC2 picker short reads clear every original allocation after sealing and deliver exact bytes
 not ok 2 - MSGR-14.19 AC2 picker short reads clear every original allocation after sealing and deliver exact bytes
   ---
-  duration_ms: 361.331792
+  duration_ms: 287.219083
   type: 'test'
-  location: '<base>/test/attachments.test.mjs:111:3'
+  location: '<base>/test/attachments-zeroing.test.mjs:99:3'
   failureType: 'testCodeFailure'
   error: |-
     MSGR-14.19 zeroing: picker allocations
@@ -133,7 +133,7 @@ not ok 2 - MSGR-14.19 AC2 picker short reads clear every original allocation aft
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:124:14)
+    TestContext.<anonymous> (file://<base>/test/attachments-zeroing.test.mjs:112:14)
     async Test.run (node:internal/test_runner/test:1409:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
   ...
@@ -145,4 +145,4 @@ not ok 2 - MSGR-14.19 AC2 picker short reads clear every original allocation aft
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 892.182583
+# duration_ms 707.996209
