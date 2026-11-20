@@ -13,11 +13,14 @@
     for (const [box, c] of controls) {
       const active = current.messageRef === c.ref, playing = active && current.state === 'playing', loading = active && current.state === 'loading';
       const label = playing ? 'Pause' : 'Play'; write(c.play, label); c.play.setAttribute('aria-label', `${label} voice note`);
-      // aria-disabled, never `disabled`: disabling the focused button while it loads would drop keyboard focus to <body>,
-      // so the Space that should pause would reach nothing. activate() refuses while it is set.
+      // aria-disabled, never `disabled`: disabling the focused button while it loads (or the focused select when a note
+      // ends, fails or is protected) would drop keyboard focus to <body>, so the Space that should pause would reach
+      // nothing. activate() and the speed listener refuse while it is set. The changing label is the only state cue.
       const busy = String(loading || box.dataset.state === 'downloading');
-      c.play.setAttribute('aria-pressed', String(playing)); if (c.play.getAttribute('aria-disabled') !== busy) c.play.setAttribute('aria-disabled', busy);
-      c.speed.disabled = !active || !['playing', 'paused'].includes(current.state); c.speed.value = String(active ? current.rate : 1);
+      if (c.play.getAttribute('aria-disabled') !== busy) c.play.setAttribute('aria-disabled', busy);
+      const fixed = String(!active || !['playing', 'paused'].includes(current.state));
+      if (c.speed.getAttribute('aria-disabled') !== fixed) c.speed.setAttribute('aria-disabled', fixed);
+      c.speed.value = String(active ? current.rate : 1);
       const state = active ? current.state : 'idle';
       write(c.time, active && current.duration > 0 ? `${clock(current.position)} / ${clock(current.duration)}` : '');
       write(c.note, errors[state] ?? (loading ? 'Loading voice note…' : playing ? 'Playing' : state === 'paused' ? 'Paused' : ''));
@@ -60,8 +63,15 @@
         current.messageRef === ref && current.state === 'playing' ? { messageRef: ref } : { chatRef: selected(), messageRef: ref });
     };
     play.addEventListener('click', activate);
-    play.addEventListener('keydown', (event) => { if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) activate(event); });
-    speed.addEventListener('change', (event) => { if (event.isTrusted === true && !speed.disabled && !document.hidden) void call('voice.setSpeed', { messageRef: ref, rate: Number(speed.value) }); });
+    // A held key's auto-repeat is default-prevented too: otherwise the browser clicks the button on every repeat.
+    play.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (event.repeat) event.preventDefault(); else activate(event);
+    });
+    speed.addEventListener('change', (event) => {
+      if (event.isTrusted !== true || speed.getAttribute('aria-disabled') === 'true' || document.hidden) { paint(); return; }
+      void call('voice.setSpeed', { messageRef: ref, rate: Number(speed.value) });
+    });
   };
   const reconcile = () => {
     const wanted = new Map();

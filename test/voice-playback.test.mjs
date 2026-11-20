@@ -23,6 +23,23 @@ test('production dispatcher/controller: play, pause, resume and all rates use th
     assert.deepEqual(f.sink.events, ['load', 'play', 'rate:1.5', 'pause', 'play', 'rate:2', 'rate:1']);
   } finally { await f.cleanup(); }
 });
+test('a burst of history writes re-derives the playing target once per turn, and a removed note still stops before the writer resumes', async () => {
+  let targets = 0, live = true;
+  const f = playbackFixture({ target: (c, m) => { targets++; return live && c === chat && m === message ? { expiresAt: null } : null; } });
+  try {
+    await f.voice.play(chat, message); await f.sink.started;
+    targets = 0;
+    for (let i = 0; i < 50; i++) f.voice.revalidateSoon();
+    assert.equal(targets, 0, 'the write path itself does no history read');
+    await null;
+    assert.equal(targets, 1, 'fifty writes in one turn cost one re-derivation');
+    live = false; f.voice.revalidateSoon();
+    const writer = Promise.resolve().then(() => f.sink.hosts[0].stopped);
+    assert.equal(await writer, true, 'output is disposed before the writer\'s continuation runs');
+    targets = 0; f.voice.revalidateSoon(); await null;
+    assert.equal(targets, 0, 'nothing playing: no re-derivation at all');
+  } finally { await f.cleanup(); }
+});
 test('another received note replaces the first; natural completion is an output signal, independent of explicit stop', async () => {
   const f = playbackFixture();
   try {

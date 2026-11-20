@@ -45,6 +45,38 @@ test('production conversation scripts/dispatcher: visible-control model, trusted
   } finally { ui?.root.dispatch('pagehide'); await f.cleanup(); }
 });
 
+test('voice controls keep keyboard focus and one toggle model: speed never disabled, held Enter swallowed, label-only state', async () => {
+  const f = await receivedVoiceFixture(); let ui;
+  try {
+    const { row } = await f.receive();
+    ui = await loadSearchUi({ call: f.call }, { voice: true, composer: true });
+    await ui.rendered(1); ui.row('Alice Liddell').click(); await ui.loaded(1);
+    const voiceBox = () => Array.from(ui.by('transcript').children).find((n) => n.dataset.messageRef === row.messageRef)
+      ?.children[0]?.children[2]?.children.find((n) => n.className === 'msg-voice');
+    await ui.until(() => voiceBox() !== undefined, 'production voice controls mounted');
+    const [play, speed] = voiceBox().children;
+    // `disabled` on a focused select drops keyboard focus to <body> the moment a note ends, fails or is protected.
+    let disabled = speed.disabled, disabledWrites = 0;
+    Object.defineProperty(speed, 'disabled', { configurable: true, get: () => disabled, set: (v) => { if (v) disabledWrites++; disabled = v; } });
+    await ui.until(() => speed.getAttribute('aria-disabled') === 'true', 'an idle note announces its speed control unavailable');
+    speed.value = '2'; speed.dispatch('change', { isTrusted: true });
+    assert.equal(speed.value, '1', 'a change while unavailable is reverted'); assert.ok(!f.sink.events.includes('rate:2'));
+    play.focus(); play.dispatch('keydown', { key: 'Enter', isTrusted: true });
+    await ui.until(() => ui.by('transcript').dataset.voiceState === 'playing', 'voice output acknowledged in UI');
+    assert.equal(speed.getAttribute('aria-disabled'), 'false');
+    // A held Enter's auto-repeat must be default-prevented too, or the browser clicks the button on every repeat.
+    const held = play.dispatch('keydown', { key: 'Enter', isTrusted: true, repeat: true });
+    assert.equal(held.defaultPrevented, true, 'a repeated Enter cannot become a click');
+    assert.equal(ui.by('transcript').dataset.voiceState, 'playing', 'the repeat itself toggles nothing');
+    // The label says what pressing does; aria-pressed on top of a changing label is ambiguous (WAI-ARIA APG).
+    assert.equal(play.getAttribute('aria-label'), 'Pause voice note'); assert.equal(play.getAttribute('aria-pressed'), null);
+    assert.equal(disabledWrites, 0, 'the speed select is never disabled');
+    const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+    assert.match(css, /\.msg-voice \.msg-file-action\[aria-disabled="true"\] \{[^}]*cursor: default/, 'a busy play button looks unavailable');
+    assert.match(css, /\.msg-voice-speed\[aria-disabled="true"\] \{[^}]*cursor: default/, 'an unavailable speed control looks unavailable');
+  } finally { ui?.root.dispatch('pagehide'); await f.cleanup(); }
+});
+
 test('cached corruption shows a usable Try again in the production conversation and recovers through that control', async () => {
   const f = await receivedVoiceFixture(); let ui;
   try {

@@ -55,6 +55,7 @@ export async function receivedVoiceFixture(options = {}) {
     now: clock.now, wallNow: () => a.h.clock.now, timer: clock.timer });
   // The same history/account/snapshot signals as main.ts; tests must not rely on a status poll to cancel stale output.
   a.h.hooks.protectedChanged = () => voice.revalidate();
+  a.h.hooks.historyChanged = () => voice.revalidateSoon();
   const protection = voiceProtection(a.protection, voice);
   const handlers = { ...a.handlers, ...voiceBoundary(() => voice) };
   const call = (channel, payload = {}) => dispatchCapability(handlers, { entrypoint, senderUrl: entrypoint, channel, payload });

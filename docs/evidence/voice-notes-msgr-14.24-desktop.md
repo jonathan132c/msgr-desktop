@@ -114,7 +114,8 @@ How to refresh, from this worktree after its dependency setup:
    incomplete.
 4. Refresh affected existing artifacts through their producers when their gates name them stale (attachments:evidence,
    viewer:evidence, gif:evidence, probe, layout, bench:search, bench:transcript). Never just replace a digest.
-   `scripts/source-evidence.mjs` re-runs the digest-gated producers whose test fails. The workflow runs `npm run check`.
+   The gate's setup phase (`scripts/source-evidence.mjs`) regenerates only the launch probe, and only when its explicit
+   staleness check fails; every other stale report fails its freshness test. The workflow runs `npm run check`.
 5. `npm run voice:native-evidence -- --scenario os-lock` (also unlink, phone-received, attended-release) writes an
    incomplete prerequisites record and cannot certify an observation. The MSGR operator must retain real per-host
    OS/device/signing reports separately after observing each scenario. macOS 13+, Windows 10/11 and supported Linux hosts,

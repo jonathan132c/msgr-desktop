@@ -175,7 +175,9 @@ test('main.ts wires every playback invalidation signal into the production compo
   assert.ok(main.includes(`renewingPorts({ context: () => link.context(), protect: () => { ${suspend} }`), 'unlink / revocation / idle expiry entry protects first');
   assert.ok(main.includes(`stopLink: () => { ${suspend}`), 'the wipe sequence suspends playback before the link stops');
   assert.ok(main.includes(`app.on('before-quit', () => { ${suspend}`), 'quit stops output');
-  assert.equal(main.split('changed: () => voice.revalidate()').length - 1, 3, 'snapshot, account-state and history changes revalidate the active note');
+  assert.equal(main.split('changed: () => voice.revalidate()').length - 1, 2, 'snapshot and account-state changes revalidate the active note directly');
+  // History writes are the hot path (every receive, receipt, edit and import batch): coalesced per microtask turn.
+  assert.equal(main.split('changed: () => voice.revalidateSoon()').length - 1, 1, 'history changes revalidate the active note');
   assert.ok(main.includes('...voiceBoundary(() => voice)'), 'the voice capabilities are registered');
   assert.ok(main.includes('target: (chatRef, messageRef) => findVoiceTarget(chats, search, attachments, chatBlock, chatRef, messageRef)'), 'tests and production use the same live target authorization, including the converged block policy');
   assert.ok(main.includes('allowed: () => !voiceSuspended && protection.revealAllowed()'), 'playback is gated by the shared protection policy');

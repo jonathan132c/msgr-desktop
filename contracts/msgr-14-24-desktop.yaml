@@ -51,7 +51,7 @@ implementation:
     revisionWaitMs: 1000
   restrictions:
     - Received, live, non-view-once message of a currently listed unblocked chat only.
-    - History, account-state and snapshot writes directly revalidate active playback before subsequent receive bookkeeping.
+    - Account-state and snapshot writes directly revalidate active playback before subsequent receive bookkeeping; history writes revalidate once per microtask turn, before the writer's continuation runs.
     - Missing legacy duration is readable; unknown legacy viewOnce never authorizes playback.
     - One private sandboxed output host at a time, no account preload or network authority.
     - Private commands validate offsets and rates before posting; one load per host; speed replies must preserve output state.

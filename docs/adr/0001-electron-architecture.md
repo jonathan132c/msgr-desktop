@@ -61,8 +61,8 @@ MSGR-14.24-DESKTOP adds received voice playback through `voice.play`, `voice.pau
 ciphertext length/digest and opens native chunked AEAD once under playback's abort signal; native provisional plaintext
 is zeroed even when tag authentication throws. `findVoiceTarget` in `voice-boundary.ts` owns the live target lookup used
 by main and controlled receive/playback fixtures. Public voice requests and replies have value bounds as well as exact
-field shapes in `security.ts`. History writes, account-state changes and incoming phone snapshots revalidate active output
-directly. A snapshot that removes chat authorization disposes playback before its subsequent progress writes and chunk
+field shapes in `security.ts`. Account-state changes and incoming phone snapshots revalidate active output
+directly; history writes do so once per microtask turn, before the writer's continuation runs. A snapshot that removes chat authorization disposes playback before its subsequent progress writes and chunk
 cleanup, without waiting for a renderer status poll. Failed snapshot writes also revalidate against the state actually
 readable in storage. The private media adapter validates offsets/rates before posting, allows one load per host,
 and checks each reply against its command and the acknowledged output state (a speed change cannot start or pause audio).

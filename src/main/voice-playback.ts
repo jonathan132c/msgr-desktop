@@ -52,6 +52,14 @@ export function createVoicePlayback(ports: VoicePorts) {
     stop(next); chatRef = chat; messageRef = message; moved(); return view();
   };
   const revalidate = () => { if (messageRef !== '' && !authorized()) stop(allowed() ? 'idle' : 'protected'); };
+  // History writes signal every receive, receipt, edit and import batch. Re-derive once per microtask turn: still before
+  // the writer's continuation runs, but a burst costs one history read instead of one per write.
+  let recheck = false;
+  const revalidateSoon = () => {
+    if (recheck || messageRef === '') return;
+    recheck = true;
+    queueMicrotask(() => { recheck = false; revalidate(); });
+  };
   const same = (gen: number) => { if (gen !== generation) return false; revalidate(); return gen === generation; };
   const control = (action: (o: VoiceOutput) => Promise<{ position: number }>, next: 'playing' | 'paused', nextRate = rate) => track((async () => {
     revalidate();
@@ -120,6 +128,7 @@ export function createVoicePlayback(ports: VoicePorts) {
     stop: () => stop(),
     protect: () => stop('protected'),
     revalidate,
+    revalidateSoon,
     status: (after: number): Promise<VoiceView> => {
       if (!Number.isSafeInteger(after) || after < -1) return Promise.reject(refused());
       revalidate();

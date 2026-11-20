@@ -407,6 +407,9 @@ button:disabled { cursor: default; }
   border: var(--ws-line) solid currentColor; border-radius: var(--ws-control-radius); background: var(--color-surface); color: var(--color-text); font: inherit; }
 .msg-voice-speed:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-voice-note { flex-basis: 100%; font-size: var(--ws-meta-size); }
+/* aria-disabled (never `disabled`, which would drop keyboard focus): muted and inert-looking, still focusable. */
+.msg-voice .msg-file-action[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
+.msg-voice-speed[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
 /* MSGR-14.4-DESKTOP quoted replies (no reference artboard, named gap; every value an existing token or --ws- name). The quote
    block sits first in its bubble (search.js appends it after the other parts): the bubble's author line (.msg-author: 13 px
    600 ink blue; the bubble's own ink on an own bubble) over the quoted text in the 13 px meta size, on the surface fill

@@ -1,6 +1,6 @@
 {
   "schema": "msgr-voice-cases/1",
-  "sourceDigest": "81105098eb1bd6640ea4830ff42cb1b0d143d0b042efd31c3a4db38513a17928",
+  "sourceDigest": "2bef6ba6f9091b55bd685281b36b4ee5bb511a021f435364558cfa965ddf1a0e",
   "host": "darwin-arm64",
   "node": "26.13.0",
   "command": [
@@ -124,6 +124,7 @@
     "phone-capture driver self-check: a desktop-built capture of the AAC fixture plays through the production path",
     "a retained MSGR-5.5-IOS phone voice note plays through the production path (incomplete until a real phone capture is retained)",
     "production dispatcher/controller: play, pause, resume and all rates use the output acknowledgements and media clock",
+    "a burst of history writes re-derives the playing target once per turn, and a removed note still stops before the writer resumes",
     "another received note replaces the first; natural completion is an output signal, independent of explicit stop",
     "unsupported and non-finite rates, malformed refs, foreign chats, and off-schema requests are refused",
     "concurrent status consumers receive the reset and playback transitions without displacing each other",
@@ -131,10 +132,11 @@
     "lock immediately settles all concurrent status consumers with the protected reset",
     "production receive/play creates no plaintext file or relay content; scanner first detects a planted canary",
     "production conversation scripts/dispatcher: visible-control model, trusted Enter/Space and speed selection reach playback",
+    "voice controls keep keyboard focus and one toggle model: speed never disabled, held Enter swallowed, label-only state",
     "cached corruption shows a usable Try again in the production conversation and recovers through that control",
     "production chat-switch cancels pending playback before play/status replies reach the controls",
     "production row-removal cancels pending playback before play/status replies reach the controls",
     "the Electron voice probe geometry expression evaluates after two layout frames"
   ],
-  "recordedAt": "2026-11-19T23:05:06.156Z"
+  "recordedAt": "2026-11-20T01:27:35.622Z"
 }

@@ -310,7 +310,7 @@ const chatRequests = createChatRequests({ store: () => openStore, linked: () => 
 // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
 // messages are excluded the moment their timer passes and purged by the MSGR-14.9-DESKTOP expiry scheduler below.
 const search = createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
-  changed: () => voice.revalidate() });
+  changed: () => voice.revalidateSoon() });
 export const voice = createVoicePlayback({
   allowed: () => !voiceSuspended && protection.revealAllowed(),
   target: (chatRef, messageRef) => findVoiceTarget(chats, search, attachments, chatBlock, chatRef, messageRef),
