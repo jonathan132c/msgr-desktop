@@ -110,18 +110,34 @@ const types: Readonly<Record<string, string>> = Object.freeze({ '.jpg': 'image/j
   '.mov': 'video/quicktime', '.zip': 'application/zip' });
 export const contentTypeFor = (name: string) => types[extname(name).toLowerCase()] ?? 'application/octet-stream';
 export type PickedFile = Readonly<{ name: string; type: string; size: number; chunks: () => AsyncGenerator<Buffer> }>;
-/** The file at `path` (the OS picker's answer, never the renderer's): its name, type, size and a bounded chunk reader. */
-export async function readPicked(path: string): Promise<PickedFile | null> {
-  const info = await stat(path).catch(() => null);
+/** Structural main-process file ports; a read spy observes the actual allocation, including an unread suffix. */
+export type PickedFileDeps = Readonly<{
+  stat(path: string): Promise<{ isFile(): boolean; size: number }>;
+  open(path: string, flags: 'r'): Promise<{
+    read(buffer: Buffer, offset: number, length: number, position: number): Promise<{ bytesRead: number }>;
+    close(): Promise<void>;
+  }>;
+}>;
+export const pickedFileDeps: PickedFileDeps = Object.freeze({ stat, open });
+/**
+ * The OS picker's file (never the renderer's): a bounded chunk reader. Each yielded view is valid until the consumer
+ * advances or closes the generator; append() copies/seals it synchronously before then. Every original allocation is
+ * zeroed in full, also on a short/failed read or consumer cancellation (MSGR-14.19-DESKTOP).
+ */
+export async function readPicked(path: string, deps: PickedFileDeps = pickedFileDeps): Promise<PickedFile | null> {
+  const info = await deps.stat(path).catch(() => null);
   if (!info?.isFile()) return null;
   const size = info.size;
   async function* chunks(): AsyncGenerator<Buffer> {
-    const handle = await open(path, 'r');
+    const handle = await deps.open(path, 'r');
     try {
       for (let at = 0; at < size;) {
-        const buffer = Buffer.alloc(Math.min(readChunkBytes, size - at)), { bytesRead } = await handle.read(buffer, 0, buffer.length, at);
-        if (bytesRead === 0) throw transportFailed();
-        at += bytesRead; yield buffer.subarray(0, bytesRead);
+        const buffer = Buffer.alloc(Math.min(readChunkBytes, size - at));
+        try {
+          const { bytesRead } = await handle.read(buffer, 0, buffer.length, at);
+          if (bytesRead === 0) throw transportFailed();
+          at += bytesRead; yield buffer.subarray(0, bytesRead);
+        } finally { buffer.fill(0); }
       }
     } finally { await handle.close(); }
   }

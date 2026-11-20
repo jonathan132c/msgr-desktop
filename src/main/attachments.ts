@@ -19,8 +19,8 @@ import type { MessageSearch } from './search.js';
  *   - ingest (picker / drag-drop / paste): begin() declares name, type and size; the cap is checked on the SEALED size
  *     before anything is stored or requested (`too-large`: nothing written, nothing sent). The bytes are sealed AS THEY
  *     ARRIVE with a fresh random key + base nonce (chunked AEAD); at most one plaintext chunk is held, in memory, zeroed once
- *     sealed. No plaintext temporary file ever exists, so an interrupted ingest leaves nothing on disk; a staged (sealed,
- *     in-memory) attachment is bounded (maxStaged: a full begin() evicts the oldest slot nobody can retry, never a failed upload
+ *     sealed or dropped (MSGR-14.19-DESKTOP). No plaintext temporary file ever exists, so an interrupted ingest leaves nothing
+ *     on disk; a staged (sealed, in-memory) attachment is bounded (maxStaged: a full begin() evicts the oldest slot nobody can retry, never a failed upload
  *     the renderer holds a retry ref for nor one in flight, and is refused only while every slot is one) and dropped on stop().
  *   - send: POST upload-url for the exact sealed length, PUT the ciphertext to the signed URL (exactly its signed headers,
  *     never an Authorization header). A failed upload is `failed` and stays staged, so a retry of the same ref re-issues
@@ -112,6 +112,8 @@ export interface AttachmentPorts {
   /** Writes the decrypted bytes to the user-chosen path (attachment-ports.ts writeChosenFile). */
   writeChosen(path: string, bytes: Uint8Array): Promise<void>;
   random?(bytes: number): Buffer;
+  /** Main-process sealer factory (defaults to createChunkSealer); no allocation or factory crosses IPC. */
+  createSealer?(key: Uint8Array, nonce: Uint8Array, size: number): ChunkSealer;
   /** The automatic per-message download budget in sealed bytes (default maxAutoDownloadBytes). */
   autoDownloadBytes?: number;
   /** MSGR-14.20-DESKTOP: the isolated media worker (media-decoder.ts): sanitize + dimensions + thumbnail; MSGR-14.11-DESKTOP the viewer rendition. */
@@ -220,12 +222,14 @@ async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal)
 
 export function createAttachments(ports: AttachmentPorts): Attachments {
   const random = ports.random ?? randomBytes, autoBudget = ports.autoDownloadBytes ?? maxAutoDownloadBytes;
+  const createSealer = ports.createSealer ?? createChunkSealer;
   const staged = new Map<string, Staged>(), inFlight = new Set<Promise<unknown>>(), downloading = new Set<string>(), revs = new Map<string, number>();
   const aborts = new AbortController(), waiting: Array<() => void> = [];
   let stopped = false, rev = 0, running = 0;
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const drop = (ref: string) => {
     const s = staged.get(ref); if (!s) return;
+    s.sealer?.dispose(); s.sealer = null;
     staged.delete(ref); s.key.fill(0); s.nonce.fill(0); s.image?.fill(0); s.image = null; for (const h of s.head) h.fill(0); s.head = [];
   };
   const moved = (messageRef: string) => { rev++; revs.set(messageRef, (revs.get(messageRef) ?? 0) + 1); };
@@ -258,7 +262,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (kind === 'other') { s.mode = 'refused'; s.refusal = 'image-unsupported'; }
     else if (sanitizable(kind) && s.size > maxImageBytes) { s.mode = 'refused'; s.refusal = 'image-too-large'; }
     else if (sanitizable(kind)) { s.mode = 'image'; s.image = Buffer.alloc(s.size); }
-    else { s.mode = 'stream'; s.sealer = createChunkSealer(s.key, s.nonce, s.size); }
+    else { s.mode = 'stream'; s.sealer = createSealer(s.key, s.nonce, s.size); }
     try { feed(s, head, 0); } finally { head.fill(0); }
   };
   /** Stream: sealed as it arrives; image: copied into the one buffer; refused: discarded. `at` is where `bytes` start in the file. */
@@ -274,8 +278,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (!staged.has(ref)) return 'unavailable';
     const plain = Buffer.from(r.bytes.buffer, r.bytes.byteOffset, r.bytes.length);
     try {
-      const sealer = createChunkSealer(s.key, s.nonce, plain.length);
-      keep(s, [...sealer.push(plain), ...sealer.finish()]);
+      const sealer = createSealer(s.key, s.nonce, plain.length);
+      try { keep(s, [...sealer.push(plain), ...sealer.finish()]); } finally { sealer.dispose(); }
     } finally { plain.fill(0); s.image?.fill(0); s.image = null; }
     s.size = plain.length; s.type = `image/${r.format}`; s.thumb = r.thumb ? { width: r.width, height: r.height, thumb: r.thumb } : null;
     s.digest = s.hash.digest(); s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
