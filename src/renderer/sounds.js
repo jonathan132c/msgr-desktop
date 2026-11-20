@@ -1,7 +1,9 @@
 'use strict';
-// Message sounds (MSGR-20.3-DESKTOP). A classic deferred script wrapped so it adds no global, like multichat.js. It has NO
-// authority: no bridge call, network, storage or logging. It reveals the existing menu's sound-mute action, observes signals
-// the other renderer scripts already write
+// Message sounds (MSGR-20.3-DESKTOP). A classic deferred script wrapped so it adds no global, like multichat.js. It has no
+// bridge call, network, storage write or logging. Its one authority (MSGR-20.6-DESKTOP) is a guarded READ of this window's
+// 'msgr-sounds' storage key before every play: 'off' (written only by sounds-settings.js, Settings > Sounds) silences all
+// three sounds; arrivals are still counted while off, so turning sounds on never replays them. It reveals the existing
+// menu's sound-mute action, observes signals the other renderer scripts already write
 // and plays the three bundled files (src/renderer/sounds/, copied verbatim; origin in docs/third-party.md), each preloaded
 // once as an Audio element from a relative URL (CSP media-src 'self'):
 //   - notification.wav when a received text arrives while the window does not have focus (the desktop posts no OS
@@ -43,7 +45,11 @@
   // The existing row menu owns the action and its keyboard/focus handling. Offer it only while this sound script is active.
   const muteItem = by('row-menu-mute');
   if (muteItem) muteItem.hidden = false;
+  // MSGR-20.6-DESKTOP: Settings > Sounds. Read before EVERY play, never cached, so a change applies to the next sound without a
+  // reload. Only 'off' silences; an absent key or a storage that throws plays (the default).
+  const soundsOn = () => { try { return window.localStorage.getItem('msgr-sounds') !== 'off'; } catch { return true; } };
   const play = (audio) => {
+    if (!soundsOn()) return;
     try {
       audio.currentTime = 0;
       const p = audio.play();
