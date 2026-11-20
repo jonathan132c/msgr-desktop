@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { acceptedPeers, blockKeys, conversationPins, conversationTimers } from './account-sync-reducers.js';
+import { acceptKey, acceptedPeers, blockKeys, conversationPins, conversationTimers, readAccountState } from './account-sync-reducers.js';
+import { blockDecides } from './messages-policy.js';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
 import type { SyncedConversation } from './sync-codec.js';
@@ -90,6 +91,8 @@ export interface Chats {
   rows(): readonly ChatRow[];
   /** The rows (same order) with their folder identity (MSGR-13.4-DESKTOP; main process only); [] when unlinked or unreadable. */
   members(): readonly ChatMember[];
+  /** Current typing switch, listed direct peer and the shared block rule (blockDecides), without deriving rows; main process only, fail closed. */
+  typingMayLeave(peerAci: string): boolean;
   /** How many message requests pending() lists (never among the rows). */
   requests(): number;
   /** MSGR-13.6-DESKTOP: the message requests (pending, not blocked, not accepted), newest first; [] when unlinked or unreadable. */
@@ -162,7 +165,7 @@ export function createChats(ports: ChatsPorts): Chats {
       timers: conversationTimers(store), blocks: blockKeys(store) };
   };
   /** MSGR-13.7-DESKTOP: removed here and nothing newer happened in it since (a new message shows it again). */
-  const hiddenIn = (v: View) => {
+  const hiddenIn = (v: Pick<View, 'removed'>) => {
     const at = new Map(v.removed.map((r) => [r.conversationId, r.removedAt]));
     return (id: string, lastActivityAt: number | null) => { const removedAt = at.get(id); return removedAt !== undefined && (lastActivityAt ?? -1) <= removedAt; };
   };
@@ -172,7 +175,7 @@ export function createChats(ports: ChatsPorts): Chats {
     return v.pins.get(key) ?? fallback;
   };
   /** Accepted on the phone (synced) or by this account's acceptSync (MSGR-13.6-DESKTOP). */
-  const accepted = (v: View, c: Conversation) => c.requestState === 'accepted'
+  const accepted = (v: Pick<View, 'accepted'>, c: Conversation) => c.requestState === 'accepted'
     || (c.kind === 'direct' && c.recipientAci !== undefined && v.accepted.has(c.recipientAci));
   /**
    * MSGR-15.8-DESKTOP / MSGR-15.7-DESKTOP: blocked by THE block rule (messages-policy.ts blockDecides): the converged block:<aci>
@@ -186,6 +189,32 @@ export function createChats(ports: ChatsPorts): Chats {
   const drafts = (): readonly Draft[] => { try { return ports.drafts(); } catch { return []; } };
   /** Acis that already have a phone-synced direct conversation (any state): a local start for one is superseded. */
   const directAcis = (v: View) => new Set((v.applied?.conversations ?? []).flatMap((c) => (c.kind === 'direct' && c.recipientAci ? [c.recipientAci] : [])));
+  const lastActivity = (a: ActivityEntry | undefined, since: number | null) => a ? Math.max(a.lastActivityAt, since ?? 0) : since;
+  /**
+   * MSGR-11.104-DESKTOP: fresh on every seal/retry, never cached. Validate each eligibility record once, sharing the list's
+   * acceptance, activity and removal rules without drafts, row projections or sorting. Full snapshot validation still scans.
+   */
+  const typingMayLeave = (aci: string): boolean => {
+    try {
+      const store = ports.linked() ? ports.store() : null;
+      if (!store || !isLowerUuid(aci)) return false;
+      const applied = readApplied(store);
+      if (applied?.settings.typingIndicators !== true) return false;
+      const versions = readAccountState(store).versions;
+      const direct = applied.conversations.filter((c) => c.kind === 'direct' && c.recipientAci === aci);
+      // THE shared block rule: an existing block:<aci> key decides, so a newer Unblock wins over a stale snapshot flag.
+      if (blockDecides(versions, applied.conversations, aci)) return false;
+      const activity = new Map(readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords)
+        .map((a) => [a.conversationId, a]));
+      const started = readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations);
+      const removed = readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations);
+      const hidden = hiddenIn({ removed }), accepts = { accepted: new Set(versions[acceptKey(aci)] !== undefined ? [aci] : []) };
+      const visible = (id: string, since: number | null) => !hidden(id, lastActivity(activity.get(id), since));
+      // ANY synced direct conversation supersedes a local start, including a pending or removed one.
+      return direct.length > 0 ? direct.some((c) => accepted(accepts, c) && visible(c.id, null))
+        : started.some((s) => s.recipientAci === aci && visible(s.id, s.startedAt));
+    } catch { return false; }
+  };
   function membersOf(v: View): ChatMember[] {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
     // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
@@ -206,7 +235,7 @@ export function createChats(ports: ChatsPorts): Chats {
       const a = activity.get(c.id), aci = c.kind === 'direct' ? c.aci : null, groupId = c.kind === 'group' ? c.groupId : null;
       return { id: c.id, timerSeconds: c.timerSeconds, aci, groupId,
         row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
-          lastActivityAt: a ? Math.max(a.lastActivityAt, c.since ?? 0) : c.since, unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
+          lastActivityAt: lastActivity(a, c.since), unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
           draft: draftText.get(c.id) ?? '' }) };
     }).filter((r) => !hidden(r.id, r.row.lastActivityAt));
     // Pinned first; then newest (never-active last); then the conversation id, so equal times never reorder by arrival.
@@ -239,6 +268,7 @@ export function createChats(ports: ChatsPorts): Chats {
     linked: () => ports.linked(),
     rows: () => Object.freeze(safe(rowsOf, [])),
     members: () => Object.freeze(safe(membersOf, [])),
+    typingMayLeave,
     requests: () => safe(requestsOf, 0),
     pending: () => Object.freeze(safe(pendingOf, [])),
     contacts: () => Object.freeze(safe(namesOf, [])),
