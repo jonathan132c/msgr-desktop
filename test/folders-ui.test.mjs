@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { accountView } from '../dist/main/account-sync-reducers.js';
 import { foldersUi } from './fixtures/folders/folders-ui.mjs';
 import { refs } from './fixtures/folders/state.mjs';
+import { events } from './fixtures/account-sync/phone.mjs';
 
 const all = ['Alice Liddell', 'Note to Self', 'Book club'];
 const folderNames = (u) => (accountView(u.f.h.store()).folders ?? []).map((x) => x.name);
@@ -156,7 +157,7 @@ test('MSGR-13.5 AC1 keyboard Delete of the ACTIVE folder: one chats.folderDelete
     assert.deepEqual([u.shown(), u.shown().length], [all, listed], 'measured: no row is hidden under All');
     assert.deepEqual(folderNames(u), [], 'deleted in the account state (and synced)');
     assert.deepEqual([u.toast.hidden, u.toast.dataset.state, u.by('folder-undo-text').textContent], [false, 'shown', 'Work deleted. Its chats are still in All.']);
-    assert.deepEqual(u.heard(), ['Work deleted. Undo is available for 5 seconds.'], 'said once, through the polite status region');
+    assert.deepEqual(u.heard(), ['Work deleted. Undo is available for 5 seconds: Control or Command Z.'], 'said once, through the polite status region');
   } finally { await u.cleanup(); }
 });
 
@@ -339,6 +340,164 @@ test('AC1 a chat row\'s right-click (or Shift+F10) offers Move to folder; a choi
     assert.deepEqual([u.rowMenu.hidden, u.view.focused()], [true, u.view.row('Note to Self')]);
     assert.deepEqual(u.calls('chats.folderMove').map((c) => [Object.keys(c), /^[0-9a-f]{32}$/.test(c.rowRef), /^[0-9a-f]{32}$/.test(c.folderRef)]),
       [[['rowRef', 'folderRef'], true, true]], 'one move, relayed as opaque refs only');
+  } finally { await u.cleanup(); }
+});
+
+// MSGR-11.98-DESKTOP (tests named MSGR-11.98): the MSGR-13.5 review nits, each a named regression red on the pre-fix base
+// (fixtures/folders/prefix-red.mjs --ticket MSGR-11.98). The platform's focusin / focusout / pointerenter / pointerleave are
+// dispatched explicitly (the fixture's focus() moves focus only). Toast TIMER expiry ('expired'), an explicit hide
+// ('replaced' / 'asked' / 'unlinked') and the MAIN clock's expiry ('unavailable') are asserted apart.
+const deleted = async (u, name, from = 'tab') => {
+  delete u.confirm.dataset.answer;
+  if (from === 'tab') deleteFromTab(u, name); else u.item(name).children[5].click();
+  u.press(u.by('folder-delete-ok'));
+  await u.view.until(() => u.confirm.dataset.answer === 'done' && u.toast.dataset.state === 'shown', `${name} deleted, toast shown`);
+};
+const withHome = async (u) => { await u.f.call('chats.folderCreate', { name: 'Home' }); await u.poll(u.showsTabs(['All', 'Work', 'Home', 'Unread']), 'Home tab'); };
+/** The focused node by a short name (a tab by its label, a Settings folder by its name, else #id or the tag), so a failed
+ * assertion prints a name instead of rendering the whole fake document. */
+const focus = (u) => { const n = u.view.focused();
+  return !n ? null : n.getAttribute('role') === 'tab' ? `tab ${n.textContent}` : n.tagName === 'LI' ? `item ${n.children[0].textContent}` : n.id ? `#${n.id}` : n.tagName; };
+
+test('MSGR-11.98 R2 (nit 5) opening the delete confirm hides a showing Undo toast, so it can neither cover nor act through the modal', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready(); await withWork(u); await withHome(u);
+    await deleted(u, 'Work');
+    deleteFromTab(u, 'Home');
+    assert.deepEqual([dialog(u).open, u.toast.hidden, u.toast.dataset.state, focus(u)], [true, true, 'replaced', '#folder-delete-cancel']);
+    u.by('folder-undo-button').click();
+    assert.deepEqual([u.expireToast(), u.calls('chats.folderUndo')], [0, []], 'no toast timer left, and its Undo acts on nothing');
+    u.by('folder-delete-cancel').click();
+    assert.deepEqual([u.toast.hidden, focus(u)], [true, 'tab Home'], 'Cancel does not bring the old toast back');
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.98 R3 (nit 3) the toast hidden while its Undo has focus moves focus to where the delete left it, never into a hidden node', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready(); await withWork(u); await withHome(u);
+    // Settings origin, explicit hide by the Undo click itself ('asked'): focus leaves the hidden toast at once.
+    await deleted(u, 'Work', 'settings');
+    assert.equal(focus(u), 'item Home', 'the delete left focus on the next folder');
+    const undo = u.by('folder-undo-button');
+    undo.focus(); undo.dispatch('focusin');
+    u.f.h.clock.now += 5000;
+    undo.click();
+    const atClick = [u.toast.hidden, focus(u)]; // read synchronously, before the answer
+    await u.view.until(() => u.toast.dataset.state === 'unavailable', 'late undo answered');
+    assert.deepEqual(atClick, [true, 'item Home'], 'focus left the hidden toast at once, onto the next folder');
+    // Strip origin, hidden because this computer was unlinked ('unlinked').
+    await u.f.call('chats.folderCreate', { name: 'Trips' });
+    await u.poll(u.showsTabs(['All', 'Home', 'Trips', 'Unread']), 'Trips tab');
+    await deleted(u, 'Trips');
+    undo.focus(); undo.dispatch('focusin');
+    u.f.link.linked = false;
+    await u.poll(() => u.strip.dataset.state === 'unlinked', 'unlinked answer');
+    assert.deepEqual([u.toast.hidden, u.toast.dataset.state, focus(u)], [true, 'unlinked', 'tab All'], 'focus on the All tab, not the hidden Undo');
+    u.f.link.linked = true;
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.98 R4 (nit 4) a press inside the confirm off its buttons keeps Escape and Tab working; nothing is sent', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready(); await withWork(u);
+    const panel = u.confirm.children[0];
+    for (const target of [panel, u.confirm, u.by('folder-delete-copy')]) {
+      deleteFromTab(u, 'Work');
+      u.view.body.focus(); target.dispatch('click'); // the platform's press on a non-focusable node: focus left the buttons
+      u.view.key(u.view.focused(), 'Tab');
+      assert.equal(focus(u), '#folder-delete-ok', 'Tab stays inside the dialog');
+      u.view.body.focus(); target.dispatch('click');
+      u.view.key(u.view.focused(), 'Escape');
+      assert.deepEqual([dialog(u).open, u.confirm.dataset.answer, focus(u)], [false, 'cancelled', 'tab Work'], 'Escape is Cancel');
+    }
+    await u.poll(() => u.strip.dataset.state === 'linked', 'settle');
+    assert.deepEqual([u.calls('chats.folderDelete'), folderNames(u)], [[], ['Work']]);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.98 R5 (nit 2) keyboard focus or the pointer on the toast pauses its timer; leaving re-arms it and it then expires', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready(); await withWork(u);
+    await deleted(u, 'Work');
+    const undo = u.by('folder-undo-button');
+    undo.focus(); undo.dispatch('focusin');
+    assert.deepEqual([u.expireToast(), u.toast.hidden, u.toast.dataset.state], [0, false, 'shown'], 'focused: no timer runs, the toast stays');
+    u.toast.dispatch('pointerenter');
+    u.tab('All').focus(); undo.dispatch('focusout');
+    assert.deepEqual([u.expireToast(), u.toast.hidden], [0, false], 'still under the pointer');
+    u.toast.dispatch('pointerleave');
+    assert.deepEqual([u.expireToast(), u.toast.hidden, u.toast.dataset.state], [1, true, 'expired'], 'timer EXPIRY after both left');
+    assert.deepEqual(u.calls('chats.folderUndo'), []);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.98 R5 positive control: a paused toast never extends the main window; Undo past the main clock\'s 5 s is unavailable', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready(); await withWork(u);
+    await deleted(u, 'Work');
+    const undo = u.by('folder-undo-button');
+    undo.focus(); undo.dispatch('focusin');
+    u.f.h.clock.now += 5000;
+    undo.click();
+    await u.view.until(() => u.toast.dataset.state === 'unavailable', 'late undo answered');
+    assert.deepEqual([u.calls('chats.folderUndo').length, folderNames(u), u.heard().at(-1)], [1, [], 'Undo is no longer available.']);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.98 R7 (nit 2) while the toast shows, a trusted Ctrl/Cmd+Z where focus already is restores the folder; a text field, a modal or a script-made key does not', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready(); await withWork(u); await withHome(u);
+    const z = (node, init) => node.dispatch('keydown', { key: 'z', isTrusted: true, ...init });
+    await deleted(u, 'Work');
+    assert.equal(focus(u), 'tab All', 'focus stays where the delete left it, far from the toast');
+    // No-ops: a script-made key, Shift (redo) and a text field's own undo.
+    for (const [node, init] of [[u.view.focused(), { ctrlKey: true, isTrusted: false }], [u.view.focused(), { metaKey: true, shiftKey: true }], [u.by('folders-new-name'), { ctrlKey: true }]]) {
+      const e = z(node, init);
+      assert.deepEqual([e.defaultPrevented, u.toast.hidden, u.calls('chats.folderUndo')], [false, false, []]);
+    }
+    const e = z(u.view.focused(), { metaKey: true });
+    assert.equal(e.defaultPrevented, true);
+    await u.view.until(() => u.toast.dataset.state === 'restored', 'shortcut undo answered');
+    assert.deepEqual([u.calls('chats.folderUndo').length, folderNames(u).sort(), u.heard().at(-1), focus(u)], [1, ['Home', 'Work'], 'Folder restored.', 'tab Work']);
+    // A modal open: the confirm hid the toast, so the key acts on nothing.
+    await deleted(u, 'Home');
+    deleteFromTab(u, 'Work');
+    z(u.view.focused(), { ctrlKey: true });
+    assert.deepEqual([dialog(u).open, u.calls('chats.folderUndo').length], [true, 1]);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.98 R6 (nit 6) a refused delete or Undo is also SHOWN in #folder-note (not a live region) until the next confirm or a success', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready(); await withWork(u); await withHome(u);
+    const note = () => { const n = u.by('folder-note'); return n ? { shown: !n.hidden, text: n.textContent } : null; };
+    assert.deepEqual(note(), { shown: false, text: '' }, 'the markup carries it, hidden');
+    // Refused delete: the phone removed Work while the confirm was open.
+    deleteFromTab(u, 'Work');
+    await u.f.h.phoneSends([events.folderSync(u.f.h.clock.now + 1000, (accountView(u.f.h.store()).folders ?? []).filter((x) => x.name !== 'Work'))]);
+    u.press(u.by('folder-delete-ok'));
+    await u.view.until(() => u.confirm.dataset.answer === 'refused', 'refused delete answered');
+    assert.deepEqual([note(), u.toast.hidden], [{ shown: true, text: 'Couldn\'t delete Work.' }, true]);
+    assert.deepEqual([u.heard().filter((t) => t === 'Couldn\'t delete Work.').length, u.view.announced.filter((a) => a.region === 'folder-note')], [1, []],
+      'said once, through #folder-undo-live only');
+    // The next confirm clears it; a successful delete keeps it clear.
+    deleteFromTab(u, 'Home');
+    assert.equal(note().shown, false, 'cleared by the next confirm');
+    u.press(u.by('folder-delete-ok'));
+    await u.view.until(() => u.confirm.dataset.answer === 'done', 'second delete answered');
+    // Refused Undo: past the main clock's window.
+    u.f.h.clock.now += 5000;
+    u.by('folder-undo-button').click();
+    await u.view.until(() => u.toast.dataset.state === 'unavailable', 'late undo answered');
+    assert.deepEqual(note(), { shown: true, text: 'Undo is no longer available.' });
+    assert.deepEqual(u.view.announced.filter((a) => a.region === 'folder-note'), [], 'never a second live region');
   } finally { await u.cleanup(); }
 });
 
