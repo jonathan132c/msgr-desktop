@@ -286,6 +286,60 @@ test('MSGR-16.5 AC2: the shell, workspace and settings theme files hold no colou
     assert.ok(tokens.includes(`--${mode}-color-${part}: `), `tokens.css defines --${mode}-color-${part}`);
   }
 });
+// MSGR-21.3-DESKTOP: the board's MessageMotion.dc.html keyframes (design of record, claude.ai artifact JFYEPyG36XYffcSr2oavRU)
+// in the ONE theme file: its numbers below are the artboard's (.send-in / .recv-in / .row-grow / .typing-out / fade-only and the
+// prototype notes: 380 ms, 340 ms, 140 ms, bursts 70 ms apart, reduced motion "A 150 ms fade only").
+test('MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the artboard\'s durations and curves, var() colours and radii, #transcript-only rules and the reduced-motion mapping', async () => {
+  const css = await read('src/renderer/workspace.css'), tokens = await read('src/renderer/tokens.css'), search = await read('src/renderer/search.js');
+  /** The body of `@keyframes name { ... }` (balanced braces), or null. */
+  const keyframes = (name) => {
+    const at = css.indexOf(`@keyframes ${name} {`);
+    if (at < 0) return null;
+    let depth = 0;
+    for (let i = css.indexOf('{', at); i < css.length; i++) { if (css[i] === '{') depth++; else if (css[i] === '}' && --depth === 0) return css.slice(css.indexOf('{', at) + 1, i); }
+    return null;
+  };
+  const frames = Object.fromEntries(['send-in', 'recv-in', 'row-grow', 'typing-out', 'fade-only'].map((n) => [n, keyframes(n)]));
+  for (const [name, body] of Object.entries(frames)) assert.ok(body !== null, `@keyframes ${name}`);
+  // The named reference values, exactly the artboard's.
+  for (const [name, value] of [['--ws-send-in-time', '380ms'], ['--ws-send-in-ease', 'cubic-bezier(.2,.9,.25,1.12)'], ['--ws-recv-in-time', '340ms'],
+    ['--ws-recv-in-ease', 'cubic-bezier(.2,.9,.25,1.1)'], ['--ws-row-grow-time', '280ms'], ['--ws-row-grow-ease', 'cubic-bezier(.2,.8,.2,1)'], ['--ws-row-grow-max', '240px'],
+    ['--ws-typing-out-time', '140ms'], ['--ws-typing-out-lift', '-6px'], ['--ws-fade-only-time', '150ms'], ['--ws-arrive-stagger', '70ms']]) {
+    assert.match(css, new RegExp(`\\n {2}${name}: ${value.replace(/[.()]/g, '\\$&')};`), name);
+  }
+  // The keyframes' geometry as the artboard draws it: colours and the exact 15 px radius all come from tokens.css.
+  assert.match(tokens, /--radius-control: 15px;/);
+  assert.doesNotMatch(css, /--radius-control\s*:|--ws-send-in-radius\s*:/, 'the starting radius is owned by tokens.css');
+  assert.match(frames['send-in'], /0% \{ transform: translate\(-56px, 74px\) scale\(\.9, \.82\); background: var\(--color-surface\); color: var\(--color-text\); border-radius: var\(--radius-control\); opacity: \.9; \}/);
+  assert.match(frames['send-in'], /55% \{ background: var\(--color-accent\); color: var\(--color-on-accent\); \} 100% \{ transform: none; opacity: 1; \}/);
+  assert.match(frames['recv-in'], /0% \{ transform: translateY\(96px\) scale\(\.94\); opacity: 0; \} 35% \{ opacity: 1; \} 100% \{ transform: none; opacity: 1; \}/);
+  assert.match(frames['row-grow'], /from \{ max-height: 0; \} to \{ max-height: var\(--ws-row-grow-max\); \}/);
+  assert.match(frames['typing-out'], /to \{ opacity: 0; transform: translateY\(var\(--ws-typing-out-lift\)\); \}/);
+  assert.match(frames['fade-only'], /from \{ opacity: 0; \} to \{ opacity: 1; \}/);
+  for (const body of Object.values(frames)) {
+    for (const [, prop, value] of body.matchAll(/(background|color|border-radius|border-color): ([^;]+);/g)) {
+      const name = /^var\((--[a-z0-9-]+)\)$/.exec(value.trim())?.[1];
+      assert.ok(name && tokens.includes(`${name}: `), `${prop}: ${value} comes from tokens.css`);
+    }
+  }
+  // Where they play: the ACTIVE transcript's arrivals only, durations and curves by name.
+  const rule = (selector) => css.match(new RegExp(`\\n${selector.replace(/[.()[\]>#-]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
+  // The start of each arrival is search.js's data-arrive-delay (0 / 70 / 140 ms), read with attr() and inherited by the bubble.
+  assert.match(rule('#transcript > [data-arrived]'), /\n {2}--ws-arrive-delay: attr\(data-arrive-delay type\(<time>\), 0ms\);\n/);
+  assert.match(rule('#transcript > .msg-own[data-arrived]'), /transform-origin: 100% 100%;\s+animation: send-in var\(--ws-send-in-time\) var\(--ws-send-in-ease\) both, row-grow var\(--ws-row-grow-time\) var\(--ws-row-grow-ease\) both; animation-delay: var\(--ws-arrive-delay\);/);
+  assert.match(rule('#transcript > .msg[data-arrived]'), /animation: row-grow var\(--ws-row-grow-time\) var\(--ws-row-grow-ease\) both; animation-delay: var\(--ws-arrive-delay\);/);
+  assert.match(rule('#transcript > .msg[data-arrived] > .msg-bubble'), /transform-origin: 0% 100%; animation: recv-in var\(--ws-recv-in-time\) var\(--ws-recv-in-ease\) both; animation-delay: var\(--ws-arrive-delay\);/);
+  assert.match(rule('#typing[data-out]'), /animation: typing-out var\(--ws-typing-out-time\) ease-in both;/);
+  const marked = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}\n]*\[data-arrived\][^{}\n]*) \{/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  assert.ok(marked.length >= 3 && marked.every((s) => s.startsWith('#transcript > ')), `every arrival rule is #transcript-scoped (a preview column never animates): ${marked.join(' | ')}`);
+  // Reduced motion: send-in / recv-in become the 150 ms fade, row-grow is off.
+  const reduced = css.match(/@media \(prefers-reduced-motion: reduce\) \{\n([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.match(reduced, /\n {2}#transcript > \.msg-own\[data-arrived\], #transcript > \.msg\[data-arrived\] > \.msg-bubble \{ animation: fade-only var\(--ws-fade-only-time\) both; animation-delay: var\(--ws-arrive-delay\); \}/);
+  assert.match(reduced, /\n {2}#transcript > \.msg\[data-arrived\] \{ animation: none; \}/);
+  assert.ok(css.indexOf('#transcript > .msg-own[data-arrived] {') < css.indexOf('@media (prefers-reduced-motion: reduce)'), 'the reduce block comes later, so it wins');
+  // search.js's stagger and typing-out delay are these same values.
+  assert.match(search, /const staggerMs = 70, typingOutMs = 140,/);
+});
 test('the generated tokens.css lets html[data-theme] override the OS mode in both directions, as the design\'s theme root does', async () => {
   const tokens = await read('src/renderer/tokens.css');
   assert.match(tokens, /@media \(prefers-color-scheme: light\) \{\n[^}]*:root:not\(\[data-theme="dark"\]\) \{\n\s+--color-bg: #F7F8F4;/);

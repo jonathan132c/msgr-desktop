@@ -74,6 +74,17 @@
   --ws-timer-option-height: 48px;        /* reference option button min-height 48px, radius 14px, checked border 2px */
   --ws-timer-option-radius: 14px;
   --ws-timer-checked-line: 2px;
+  --ws-send-in-time: 380ms;              /* MSGR-21.3: MessageMotion.dc.html .send-in: 380 ms, slight overshoot */
+  --ws-send-in-ease: cubic-bezier(.2,.9,.25,1.12);
+  --ws-recv-in-time: 340ms;              /* reference .recv-in: 340 ms, a small spring */
+  --ws-recv-in-ease: cubic-bezier(.2,.9,.25,1.1);
+  --ws-row-grow-time: 280ms;             /* reference .row-grow: the new row opens, older rows glide up */
+  --ws-row-grow-ease: cubic-bezier(.2,.8,.2,1);
+  --ws-row-grow-max: 240px;              /* reference row-grow: max-height 0 -> 240px */
+  --ws-typing-out-time: 140ms;           /* reference .typing-out: 140ms ease-in, before the received bubble (search.js typingOutMs) */
+  --ws-typing-out-lift: -6px;            /* reference typing-out: translateY(-6px) */
+  --ws-fade-only-time: 150ms;            /* reference reduced motion: "A 150 ms fade only" */
+  --ws-arrive-stagger: 70ms;             /* reference bursts: "Several at once arrive 70 ms apart" (search.js staggerMs) */
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -375,9 +386,35 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .typing-dot:nth-child(3) { animation-delay: calc(2 * var(--ws-typing-delay)); }
 @keyframes typing-shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @keyframes typing-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: var(--ws-typing-dim); } 30% { transform: translateY(var(--ws-typing-bounce)); opacity: 1; } }
+/* MSGR-21.3-DESKTOP message motion: the board's MessageMotion.dc.html keyframes, ported as they are. Only an ARRIVAL animates
+   (search.js marks a row data-arrived and sets its data-arrive-delay to 0 / 70 / 140 ms, removing both when the entrance ends),
+   and only in the ACTIVE #transcript: a multi-chat preview's transcript has no id, so it never matches. A sent bubble starts
+   where the composer field is (moved -56 px / +74 px, scaled .90 x .82 about its bottom-right corner, in the field's surface
+   fill, text ink and the motion artboard's 15 px radius) and settles as the accent bubble,
+   the fill and ink cross-fading by 55 %; a received bubble rises 96 px from below at .94 about its bottom-left corner, opaque
+   by 35 %. The new row grows from no height, so older rows glide up (transcript.js keeps the newest in view through that
+   growth by its ResizeObserver). The typing row of the same chat fades 6 px upward first (#typing data-out). The row's start
+   (0 / 70 / 140 ms in order, after the 140 ms typing-out) is search.js's data-arrive-delay, read here with attr() and
+   inherited by the bubble, so no script writes a style. */
+#transcript > [data-arrived] {
+  --ws-arrive-delay: attr(data-arrive-delay type(<time>), 0ms);
+}
+#transcript > .msg-own[data-arrived] { transform-origin: 100% 100%;
+  animation: send-in var(--ws-send-in-time) var(--ws-send-in-ease) both, row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) both; animation-delay: var(--ws-arrive-delay); }
+#transcript > .msg[data-arrived] { animation: row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) both; animation-delay: var(--ws-arrive-delay); }
+#transcript > .msg[data-arrived] > .msg-bubble { transform-origin: 0% 100%; animation: recv-in var(--ws-recv-in-time) var(--ws-recv-in-ease) both; animation-delay: var(--ws-arrive-delay); }
+#typing[data-out] { animation: typing-out var(--ws-typing-out-time) ease-in both; }
+@keyframes send-in { 0% { transform: translate(-56px, 74px) scale(.9, .82); background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-control); opacity: .9; }
+  55% { background: var(--color-accent); color: var(--color-on-accent); } 100% { transform: none; opacity: 1; } }
+@keyframes recv-in { 0% { transform: translateY(96px) scale(.94); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes row-grow { from { max-height: 0; } to { max-height: var(--ws-row-grow-max); } }
+@keyframes typing-out { to { opacity: 0; transform: translateY(var(--ws-typing-out-lift)); } }
+@keyframes fade-only { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .typing-text { animation: none; color: var(--color-muted); background: none; }
   .typing-dot { animation: none; opacity: var(--ws-typing-still); }
+  #transcript > .msg-own[data-arrived], #transcript > .msg[data-arrived] > .msg-bubble { animation: fade-only var(--ws-fade-only-time) both; animation-delay: var(--ws-arrive-delay); }
+  #transcript > .msg[data-arrived] { animation: none; }
 }
 /* MSGR-14.10-DESKTOP: an attachment message's file block inside its bubble (no reference artboard, named gap): the chat
    row's name (600) and muted meta line, then the explicit Save / Try again as 44 px quiet buttons in the bubble's own ink.

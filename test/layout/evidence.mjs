@@ -15,8 +15,9 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-13.6-DESKTOP with the message-request summary row as a button, the (closed) requests panel markup and requests.js;
 // MSGR-14.1-DESKTOP with the real multi-line composer field (compose.js) measured at one line and grown;
 // MSGR-11.132-DESKTOP with short Reply/React rows, hover-bridge pointer delivery and unaffected single-slot controls;
-// MSGR-23.4-DESKTOP with the Stories column (360 px beside the rail, the 44 px Story settings button) opened through ui.js.
-export const ticket = 'MSGR-23.4-DESKTOP';
+// MSGR-23.4-DESKTOP with the Stories column (360 px beside the rail, the 44 px Story settings button) opened through ui.js;
+// MSGR-21.3-DESKTOP with a sent and a received row's entrance (the message-motion keyframes) in the anchor section.
+export const ticket = 'MSGR-21.3-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -162,6 +163,8 @@ export const requiredChecks = Object.freeze([
   '1599: each of the 3 columns is at least 320 px wide and the active one keeps its accent line',
   '1599: at the limit of 3 every +N badge stays hidden and the hint explains',
   'anchor: at the bottom the newest message shows, the bubbles are 12 px apart and the browser\'s own anchoring is off',
+  'MSGR-21.3: a sent and a received row play their entrances (send-in, recv-in and row-grow, or the reduced-motion fade) in the production window',
+  'MSGR-21.3: through a sent and a received row\'s entrance the newest stays in view and the bubbles stay 12 px apart',
   'anchor: at the bottom, composer growth keeps the newest message in view',
   'anchor: scrolled up, composer growth keeps the same message at the same offset and the 12 px spacing',
   'anchor: a 1280 -> 800 px resize re-wraps the messages and keeps the same message at the same offset with the 12 px spacing',

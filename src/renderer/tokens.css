@@ -34,6 +34,7 @@
   --radius-4: 18px;
   --radius-5: 22px;
   --radius-6: 28px;
+  --radius-control: 15px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -109,6 +110,7 @@
     --radius-4: 18px;
     --radius-5: 22px;
     --radius-6: 28px;
+    --radius-control: 15px;
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
@@ -184,6 +186,7 @@
   --radius-4: 18px;
   --radius-5: 22px;
   --radius-6: 28px;
+  --radius-control: 15px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

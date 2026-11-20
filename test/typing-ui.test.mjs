@@ -12,6 +12,7 @@ import { dispatchCapability } from '../dist/main/security.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
 import { alice, entrypoint, messagesFixture } from './fixtures/messages/harness.mjs';
+import { textDoc } from './fixtures/messages/peers.mjs';
 
 const ALICE = 'Alice Liddell', SELF = 'Note to Self';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -146,6 +147,45 @@ test('AC1/AC2 typing in the composer sends through typing.set only while the syn
     f.advance(10_000);
     u.type('again'); await u.view.until(() => u.asked().length === 4, 'reported'); await f.settled('suppressed');
     assert.equal(delivered(), 2, 'no signal left with typing disabled');
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-21.3-DESKTOP: the peer's text arriving while their typing row shows. typing.js's own poll hides the row once the main
+// process ended the indicator; that answer is held here (the row is still showing when the text is re-derived), so what is
+// asserted is search.js's order: #typing data-out BEFORE the row is inserted, the bubble delayed by the 140 ms typing-out.
+test('MSGR-21.3 AC2 the typing row leaves first: #typing carries data-out before the incoming row is inserted, and that bubble waits 140 ms', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    let hold = null;
+    const call = (channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload)));
+    const view = await loadChatsUi((channel, payload) => (channel === 'typing.status' && hold !== null ? hold.then(() => call(channel, payload)) : call(channel, payload)),
+      { search: true, composer: true, typing: true });
+    await view.rendered(1);
+    const row = view.by('typing'), t = view.by('transcript'), a1 = f.device(alice, 1);
+    const polls = () => Number(row.dataset.polls ?? 0);
+    await f.pairWith(a1);
+    let n = polls(); view.row(ALICE).click(); await view.until(() => polls() > n, 'Alice opened');
+    await view.until(() => t.dataset.position === 'newest' && t.dataset.live === 'true', 'the live window settled at the newest');
+    await f.deliver([await f.frame(a1, typingDoc('started', f.h.clock.now))]);
+    n = polls(); view.tick(); await view.until(() => polls() > n, 'typing shown');
+    assert.deepEqual([row.hidden, row.dataset.state], [false, 'typing']);
+    // What the transcript held at the moment data-out was written.
+    const atOut = [], inner = row.dataset;
+    row.dataset = new Proxy(inner, { set: (d, k, v) => { if (k === 'out') atOut.push(t.children.map((c) => c.dataset.messageRef)); d[k] = v; return true; } });
+    let release = null; hold = new Promise((resolve) => { release = resolve; });
+    await f.deliver([await f.frame(a1, textDoc(f.h.clock.now, 'here it is'))]); await f.settled('received');
+    const before = Number(t.dataset.refreshed ?? 0);
+    view.tick(); await view.until(() => Number(t.dataset.refreshed ?? 0) > before, 'the re-derive showed the text');
+    const arrived = t.children.at(-1), ref = arrived.dataset.messageRef;
+    assert.deepEqual([arrived.className, arrived.children[0].children[0].textContent], ['msg', 'here it is']);
+    assert.equal(row.dataset.out, 'true', 'the typing row plays typing-out');
+    assert.ok(atOut.length === 1 && !atOut[0].includes(ref), 'data-out was written before the new row was in the transcript');
+    assert.deepEqual([arrived.dataset.arrived, arrived.dataset.arriveDelay], ['true', '140ms'], 'the row (and its bubble) waits for the typing-out');
+    // typing.js then hides the row (its own poll), and the next re-derive drops data-out, so a later phrase shows again.
+    hold = null; release();
+    await view.until(() => row.hidden === true, 'typing.js hid the row');
+    await view.until(() => view.timers.length > 0, 'polls armed'); view.tick();
+    await view.until(() => row.dataset.out === undefined, 'data-out dropped once the row hid');
   } finally { await f.cleanup(); }
 });
 

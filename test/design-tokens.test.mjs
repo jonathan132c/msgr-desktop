@@ -73,6 +73,16 @@ test('MSGR-19.3: every toast font size is a rem of tokens.css, from the authored
   assert.match(css, /--toast-body-size: 0\.875rem;/); assert.match(css, /--toast-now-size: 0\.75rem;/);
   assert.match(css, /--toast-avatar-size: 40px;/);
 });
+test('MSGR-21.3: the 15 px motion starting radius is a generated shared token with retained export provenance', async () => {
+  assert.deepEqual(artifact.radius.named.control, { value: 15, source: { export: 'DesktopMultiChat', line: 43 } });
+  assert.match(exportsText.DesktopMultiChat.split('\n')[42], /aria-label="New message".*border-radius: 15px;/);
+  const css = await read('src/renderer/tokens.css');
+  assert.equal(css, renderThemeCss(artifact));
+  for (const mode of artifact.modes) assert.match(renderCss(artifact, mode), /\n {2}--radius-control: 15px;/);
+  const changed = mutate((a) => { a.radius.named.control.value = 16; });
+  assert.throws(() => assertReleaseReady(changed, exportsText), /radius differs from canonical canvas data/);
+  assert.ok(checkProvenance(changed, exportsText).some((issue) => issue.includes('radius.control: 16px is not on DesktopMultiChat line 43')));
+});
 
 for (const id of requiredExports) {
   test(`AC2: ${id} authored export exists with source URL, page and verified digest`, () => {

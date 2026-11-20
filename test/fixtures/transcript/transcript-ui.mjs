@@ -105,7 +105,15 @@ function helpers(view) {
     const at = offset(ref, log);
     return at >= 0 && at + n.height <= log.clientHeight;
   };
-  return { t, jump, settled, offset, max, geometry, anchorOf, scrollTo, poll, pollUnchanged, open, holdScrollEvents, visible };
+  /** MSGR-21.3-DESKTOP: the refs of the rows search.js marked as arrivals (data-arrived), in `log` (the active one by default). */
+  const arrived = (log = t) => log.children.filter((n) => n.dataset.arrived !== undefined).map((n) => n.dataset.messageRef);
+  /** A row's animated bubble (an own row is its own bubble), and the row's animation delay (data-arrive-delay, which
+   * workspace.css reads with attr() for the row and its bubble); null when unset. */
+  const bubbleOf = (ref, log = t) => { const n = log.children.find((m) => m.dataset.messageRef === ref); return n === undefined ? null : n.className === 'msg' ? n.children[0] : n; };
+  const delayOf = (ref, log = t) => log.children.find((m) => m.dataset.messageRef === ref)?.dataset.arriveDelay ?? null;
+  /** The platform's animationend (it bubbles) for `name` on `node`, as a finished CSS animation dispatches it. */
+  const endAnimation = (node, name) => node.dispatch('animationend', { animationName: name });
+  return { t, jump, settled, offset, max, geometry, anchorOf, scrollTo, poll, pollUnchanged, open, holdScrollEvents, visible, arrived, bubbleOf, delayOf, endAnimation };
 }
 
 export async function loadTranscriptUi(f, options = {}) {

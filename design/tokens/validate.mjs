@@ -120,6 +120,7 @@ export function checkProvenance(artifact, exportsText) {
     }
   }
   for (const [name, font] of Object.entries(artifact.font ?? {})) cites(`font.${name}`, font.family, font.source);
+  for (const [name, radius] of Object.entries(artifact.radius?.named ?? {})) cites(`radius.${name}`, `${radius.value}px`, radius.source);
   for (const [name, size] of Object.entries(artifact.size ?? {})) cites(`size.${name}`, `${size.value}px`, size.source);
   for (const [name, token] of Object.entries(artifact.toast ?? {})) cites(`toast.${name}`, token.value, token.source);
   return failures;
@@ -152,6 +153,7 @@ export function renderCss(artifact, mode = 'dark') {
   }
   for (const [name, font] of Object.entries(artifact.font ?? {})) lines.push(`  --font-${name}: '${font.family}', ${FONT_FALLBACK[name] ?? 'sans-serif'};`);
   (artifact.radius?.scale ?? []).forEach((v, i) => lines.push(`  --radius-${i + 1}: ${v}px;`));
+  for (const [name, radius] of Object.entries(artifact.radius?.named ?? {})) lines.push(`  --radius-${name}: ${radius.value}px;`);
   (artifact.spacing?.scale ?? []).forEach((v, i) => lines.push(`  --space-${i + 1}: ${v}px;`));
   for (const [name, size] of Object.entries(artifact.size ?? {})) lines.push(`  --size-${name}: ${size.value}px;`);
   for (const [name, token] of Object.entries(artifact.toast ?? {})) lines.push(`  --toast-${name}: ${toastCss(name, token.value)};`);

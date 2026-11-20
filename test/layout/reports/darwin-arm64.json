@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-23.4-DESKTOP",
+  "ticket": "MSGR-21.3-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "5999a17f3c0772fad4c03d308d387170182b58c44197ffd3891348937887582e",
-  "startedAt": "2026-11-20T13:03:43.565Z",
+  "sourceDigest": "7b4af3e57f3b3f9a6d12706d77a56111f39bb7c0bfc0f70711b00e8c097c4b6d",
+  "startedAt": "2026-11-20T15:31:17.825Z",
   "result": "pass",
   "checks": [
     {
@@ -4077,6 +4077,126 @@
       }
     },
     {
+      "name": "MSGR-21.3: a sent and a received row play their entrances (send-in, recv-in and row-grow, or the reduced-motion fade) in the production window",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 2840.5,
+          "max": 2841,
+          "client": 633,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-32",
+            "at": -73.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2983.5,
+          "max": 2984,
+          "client": 633,
+          "width": 888,
+          "count": 42,
+          "anchor": {
+            "ref": "a-34",
+            "at": -38.5
+          },
+          "heights": 3076.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "entrance": {
+          "played": [
+            "recv-in",
+            "row-grow",
+            "row-grow",
+            "send-in"
+          ],
+          "delays": {
+            "own:send-in": 0,
+            "own:row-grow": 0,
+            "row:row-grow": 70,
+            "in:recv-in": 70
+          },
+          "ended": [
+            "in:recv-in",
+            "own:row-grow",
+            "own:send-in",
+            "row:row-grow"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MSGR-21.3: through a sent and a received row's entrance the newest stays in view and the bubbles stay 12 px apart",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 2840.5,
+          "max": 2841,
+          "client": 633,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-32",
+            "at": -73.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2983.5,
+          "max": 2984,
+          "client": 633,
+          "width": 888,
+          "count": 42,
+          "anchor": {
+            "ref": "a-34",
+            "at": -38.5
+          },
+          "heights": 3076.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "entrance": {
+          "played": [
+            "recv-in",
+            "row-grow",
+            "row-grow",
+            "send-in"
+          ],
+          "delays": {
+            "own:send-in": 0,
+            "own:row-grow": 0,
+            "row:row-grow": 70,
+            "in:recv-in": 70
+          },
+          "ended": [
+            "in:recv-in",
+            "own:row-grow",
+            "own:send-in",
+            "row:row-grow"
+          ]
+        }
+      }
+    },
+    {
       "name": "anchor: at the bottom, composer growth keeps the newest message in view",
       "pass": true,
       "observed": {
@@ -4098,16 +4218,16 @@
           "pill": false
         },
         "after": {
-          "top": 2936.5,
-          "max": 2937,
+          "top": 3079.5,
+          "max": 3080,
           "client": 537,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
-            "ref": "a-34",
-            "at": 8.5
+            "ref": "a-35",
+            "at": -63
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -4122,15 +4242,15 @@
       "observed": {
         "before": {
           "top": 1421,
-          "max": 2841,
+          "max": 2984,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -4139,15 +4259,15 @@
         },
         "after": {
           "top": 1421,
-          "max": 2937,
+          "max": 3080,
           "client": 537,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -4163,15 +4283,15 @@
       "observed": {
         "before": {
           "top": 1421,
-          "max": 2841,
+          "max": 2984,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -4180,15 +4300,15 @@
         },
         "after": {
           "top": 1596,
-          "max": 3352,
+          "max": 3495,
           "client": 577,
           "width": 408,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3412.5,
+          "heights": 3531.5,
           "gaps": [
             12
           ],
@@ -4204,15 +4324,15 @@
       "observed": {
         "before": {
           "top": 1456,
-          "max": 2946,
+          "max": 3089,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3062.5,
+          "heights": 3181.5,
           "gaps": [
             12
           ],
@@ -4221,15 +4341,15 @@
         },
         "after": {
           "top": 2100,
-          "max": 3590,
+          "max": 3733,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3706.5,
+          "heights": 3825.5,
           "gaps": [
             12
           ],
@@ -4246,15 +4366,15 @@
       "observed": {
         "before": {
           "top": 2100,
-          "max": 3590,
+          "max": 3733,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3706.5,
+          "heights": 3825.5,
           "gaps": [
             12
           ],
@@ -4263,15 +4383,15 @@
         },
         "after": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -4287,15 +4407,15 @@
       "observed": {
         "a0": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -4304,15 +4424,15 @@
         },
         "a1": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -4321,15 +4441,15 @@
         },
         "a2": {
           "top": 1002,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -4395,15 +4515,15 @@
       "observed": {
         "before": {
           "top": 1002,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -4412,15 +4532,15 @@
         },
         "after": {
           "top": 1002,
-          "max": 3688,
+          "max": 3831,
           "client": 577,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -4435,15 +4555,15 @@
       "observed": {
         "before": {
           "top": 1002,
-          "max": 3688,
+          "max": 3831,
           "client": 577,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -4452,15 +4572,15 @@
         },
         "after": {
           "top": 1151.5,
-          "max": 3485,
+          "max": 3628,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.5
           },
-          "heights": 3601.5,
+          "heights": 3720.5,
           "gaps": [
             12
           ],
@@ -8401,6 +8521,62 @@
         "overflowAnchor": "none",
         "pill": false
       },
+      "arrival": {
+        "before": {
+          "top": 2840.5,
+          "max": 2841,
+          "client": 633,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-32",
+            "at": -73.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2983.5,
+          "max": 2984,
+          "client": 633,
+          "width": 888,
+          "count": 42,
+          "anchor": {
+            "ref": "a-34",
+            "at": -38.5
+          },
+          "heights": 3076.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "entrance": {
+          "played": [
+            "recv-in",
+            "row-grow",
+            "row-grow",
+            "send-in"
+          ],
+          "delays": {
+            "own:send-in": 0,
+            "own:row-grow": 0,
+            "row:row-grow": 70,
+            "in:recv-in": 70
+          },
+          "ended": [
+            "in:recv-in",
+            "own:row-grow",
+            "own:send-in",
+            "row:row-grow"
+          ]
+        }
+      },
       "composerBottom": {
         "before": {
           "top": 2840.5,
@@ -8420,16 +8596,16 @@
           "pill": false
         },
         "after": {
-          "top": 2936.5,
-          "max": 2937,
+          "top": 3079.5,
+          "max": 3080,
           "client": 537,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
-            "ref": "a-34",
-            "at": 8.5
+            "ref": "a-35",
+            "at": -63
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -8439,15 +8615,15 @@
       },
       "scrolledUp": {
         "top": 1421,
-        "max": 2841,
+        "max": 2984,
         "client": 633,
         "width": 888,
-        "count": 40,
+        "count": 42,
         "anchor": {
           "ref": "a-16",
           "at": -25.5
         },
-        "heights": 2957.5,
+        "heights": 3076.5,
         "gaps": [
           12
         ],
@@ -8457,15 +8633,15 @@
       "composerAnchored": {
         "before": {
           "top": 1421,
-          "max": 2841,
+          "max": 2984,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -8474,15 +8650,15 @@
         },
         "after": {
           "top": 1421,
-          "max": 2937,
+          "max": 3080,
           "client": 537,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -8494,15 +8670,15 @@
       "resize": {
         "before": {
           "top": 1421,
-          "max": 2841,
+          "max": 2984,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -8511,15 +8687,15 @@
         },
         "after": {
           "top": 1596,
-          "max": 3352,
+          "max": 3495,
           "client": 577,
           "width": 408,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3412.5,
+          "heights": 3531.5,
           "gaps": [
             12
           ],
@@ -8531,15 +8707,15 @@
       "image": {
         "before": {
           "top": 1456,
-          "max": 2946,
+          "max": 3089,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3062.5,
+          "heights": 3181.5,
           "gaps": [
             12
           ],
@@ -8548,15 +8724,15 @@
         },
         "after": {
           "top": 2100,
-          "max": 3590,
+          "max": 3733,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3706.5,
+          "heights": 3825.5,
           "gaps": [
             12
           ],
@@ -8569,15 +8745,15 @@
       "columnOpen": {
         "before": {
           "top": 2100,
-          "max": 3590,
+          "max": 3733,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3706.5,
+          "heights": 3825.5,
           "gaps": [
             12
           ],
@@ -8586,15 +8762,15 @@
         },
         "after": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -8606,15 +8782,15 @@
       "independent": {
         "a0": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -8623,15 +8799,15 @@
         },
         "a1": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -8640,15 +8816,15 @@
         },
         "a2": {
           "top": 1002,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -8710,15 +8886,15 @@
       "handBack": {
         "before": {
           "top": 1002,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -8727,15 +8903,15 @@
         },
         "after": {
           "top": 1002,
-          "max": 3688,
+          "max": 3831,
           "client": 577,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -8746,15 +8922,15 @@
       "columnClose": {
         "before": {
           "top": 1002,
-          "max": 3688,
+          "max": 3831,
           "client": 577,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -8763,15 +8939,15 @@
         },
         "after": {
           "top": 1151.5,
-          "max": 3485,
+          "max": 3628,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.5
           },
-          "heights": 3601.5,
+          "heights": 3720.5,
           "gaps": [
             12
           ],

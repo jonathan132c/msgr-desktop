@@ -147,6 +147,16 @@ for (const { name, report } of reports) {
     assert.ok(a.columnClose.after.width > a.columnClose.before.width && held(a.columnClose.before.anchor.at, a.columnClose.offset));
     for (const s of [a.composerAnchored.after, a.resize.after, a.image.after, a.columnOpen.after, a.columnClose.after]) assert.ok(spaced(s), JSON.stringify(s.gaps));
   });
+  // MSGR-21.3-DESKTOP AC4, re-derived from the MEASURED before/after states around a sent and a received row's real entrance.
+  test(`MSGR-21.3-DESKTOP ${name}: a sent and a received row's entrance played, grew the transcript by two rows and kept the newest in view with the 12 px spacing`, () => {
+    const { before, after, entrance } = report.measurements.anchor.arrival;
+    assert.ok(['recv-in row-grow row-grow send-in', 'fade-only fade-only'].includes(entrance.played.join(' ')), JSON.stringify(entrance));
+    assert.ok(entrance.ended.some((e) => e.startsWith('own:')) && entrance.ended.some((e) => e.startsWith('in:')), 'both entrances ended (their own animationend)');
+    assert.equal(entrance.delays['in:recv-in'] ?? entrance.delays['in:fade-only'], 70, 'the second arrival started 70 ms later (data-arrive-delay through attr())');
+    assert.equal(entrance.delays['own:send-in'] ?? entrance.delays['own:fade-only'], 0);
+    for (const s of [before, after]) { assert.ok(s.max - s.top <= tolerance.anchor, 'the newest in view'); assert.equal(JSON.stringify(s.gaps), '[12]'); }
+    assert.equal(after.count, before.count + 2); assert.ok(after.max > before.max, 'the layout really grew');
+  });
   test(`${name}: transcript position: two columns scroll independently and a handed-back column keeps its own position`, () => {
     const { a0, a1, a2, b0, b1, b2 } = report.measurements.anchor.independent;
     assert.notEqual(b1.top, b0.top); assert.equal(a1.top, a0.top); assert.deepEqual(a1.anchor, a0.anchor, 'scrolling the active column moved nothing in the other');
