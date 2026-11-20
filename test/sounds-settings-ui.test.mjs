@@ -54,9 +54,40 @@ test('MSGR-20.6 AC1 a script-made change stores nothing; a refused storage still
   assert.equal(refused.by('sounds-toggle').checked, true, 'a refused write shows what is stored (on), never an off sounds.js would not honor');
 });
 
+test('MSGR-20.6 the Sounds card shows only in the settings view: hidden on the link screen before linking and in the workspace', async () => {
+  const ui = await loadSettingsUi({ scripts: ['settings-nav.js', 'sounds-settings.js'], storage: memoryStorage(), view: 'link' });
+  const section = ui.by('sounds');
+  assert.equal(section.hasAttribute('data-settings-only'), true, 'gated like the other Settings-only sections');
+  assert.equal(ui.visible(section), false, 'the link screen (the default before linking) shows no Sounds card');
+  ui.setView('settings');
+  await ui.idle('the settings view applied');
+  assert.equal(ui.visible(section), true, 'shown once Settings is the view');
+  ui.setView('workspace');
+  await ui.idle('the workspace view applied');
+  assert.equal(ui.visible(section), false, 'hidden again outside Settings');
+});
+
+test('MSGR-20.6 a refused storage write is said in the Sounds status line; a stored change clears it', async () => {
+  const refused = await load(throwingStorage());
+  const status = refused.by('sounds-status');
+  assert.deepEqual([status.getAttribute('role'), status.getAttribute('aria-live')], ['status', 'polite'], 'one always-present polite status region');
+  assert.equal(status.textContent, '', 'nothing said before a change');
+  change(refused, false);
+  assert.equal(refused.by('sounds-toggle').checked, true, 'the box shows what is stored');
+  assert.equal(status.textContent, 'Could not save this setting on this computer. Message sounds stay on.', 'the refused write is said');
+  const storage = memoryStorage();
+  const ok = await load(storage);
+  change(ok, false);
+  assert.equal(ok.by('sounds-status').textContent, '', 'a stored change says nothing');
+  ok.by('sounds-status').textContent = 'stale';
+  change(ok, true);
+  assert.equal(ok.by('sounds-status').textContent, '', 'and clears an earlier failure line');
+});
+
 test('MSGR-20.6 AC3 sounds-settings.js holds only its one storage key: no bridge, network or logging; it is in the lint list', async () => {
   const source = await readFile(new URL('../src/renderer/sounds-settings.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /console\.|window\.msgr|invoke\(|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML|textContent\s*=/);
+  assert.doesNotMatch(source, /console\.|window\.msgr|invoke\(|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML/);
+  assert.deepEqual([...source.matchAll(/(\w+)\.textContent\s*=(?!=)/g)].map((m) => m[1]), ['status'], 'text written only to the #sounds-status line');
   assert.deepEqual([...source.matchAll(/localStorage\.(\w+)\(([^,)]*)/g)].map((m) => [m[1], m[2]]).sort(),
     [['getItem', 'key'], ['removeItem', 'key'], ['setItem', 'key']], 'only getItem / setItem / removeItem of its key');
   assert.match(source, /const key = 'msgr-sounds';/);

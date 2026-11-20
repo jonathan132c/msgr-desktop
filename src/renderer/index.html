@@ -193,10 +193,11 @@
 <p id="unlink-copy">Your chats, keys and files on this computer will be deleted. Your phone keeps everything, and you can link this computer again with a new code.</p>
 <div class="unlink-actions"><button id="unlink-cancel" class="devices-button" type="button">Cancel</button><button id="unlink-confirm" class="devices-button unlink-confirm" type="button">Unlink</button></div>
 </div></section>
-<!-- MSGR-20.6-DESKTOP Settings > Sounds, next to Linked devices and shown with it: the Message sounds checkbox (the diagnostics toggle's label vocabulary, shell.css .toggle, in the Privacy card row, settings.css), default on. sounds-settings.js keeps it in this window's localStorage (key msgr-sounds, this computer only, never synced) and sounds.js reads that key before every play: off silences all three message sounds. Named gap: the design of record has no Sounds artboard and no settings-nav entry is added (the story's ten entries). -->
-<section id="sounds" class="devices settings-section" aria-labelledby="sounds-title"><h2 id="sounds-title">Sounds</h2>
+<!-- MSGR-20.6-DESKTOP Settings > Sounds, next to Linked devices and shown only in the Settings view (data-settings-only hidden; sounds-settings.js shows it there, as it has no settings-nav entry), never on the pre-link link screen; a refused storage write is said in #sounds-status: the Message sounds checkbox (the diagnostics toggle's label vocabulary, shell.css .toggle, in the Privacy card row, settings.css), default on. sounds-settings.js keeps it in this window's localStorage (key msgr-sounds, this computer only, never synced) and sounds.js reads that key before every play: off silences all three message sounds. Named gap: the design of record has no Sounds artboard and no settings-nav entry is added (the story's ten entries). -->
+<section id="sounds" class="devices settings-section" aria-labelledby="sounds-title" data-settings-only hidden><h2 id="sounds-title">Sounds</h2>
 <div class="settings-card"><div class="settings-row"><label class="toggle"><input type="checkbox" id="sounds-toggle" checked aria-describedby="sounds-note"> Message sounds</label></div></div>
-<p id="sounds-note" class="settings-hint">Play a sound for messages you send and receive</p></section>
+<p id="sounds-note" class="settings-hint">Play a sound for messages you send and receive</p>
+<p id="sounds-status" class="settings-hint" role="status" aria-live="polite"></p></section>
 <!-- MSGR-13.4-DESKTOP Settings > Chat folders. Named gap: the design of record has no artboard for it; it reuses the Linked devices section above (link.css .devices) and a 44 px field (workspace.css .folders-field). -->
 <section id="folders" class="devices" aria-labelledby="folders-title" hidden><h2 id="folders-title">Chat folders</h2>
 <p>Folders show up as tabs above your chats, on every linked device. Drag a folder, or use Move up and Move down, to change their order. All and Unread always stay.</p>
