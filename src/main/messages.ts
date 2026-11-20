@@ -307,7 +307,14 @@ export function createMessages(ports: MessagePorts): Messages {
   async function correct(entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer) {
     const r = ready();
     if (!r) return;
-    if (answer.kind === 'sent') { await acknowledgeText(ports.history(), r.ctx.aci, members, entry, sent.get(entry.id)); immediate = 0; await drain(r); return; }
+    if (answer.kind === 'sent') {
+      // MSGR-11.161-DESKTOP: the history re-seal runs on search.ts's own queue while the retained texts drain, so the lane
+      // never waits on it before draining; it still comes only from this relay 200, and its failure surfaces after the drain.
+      const ack = acknowledgeText(ports.history(), r.ctx.aci, members, entry, sent.get(entry.id));
+      void ack.catch(() => undefined); immediate = 0;
+      try { await drain(r); } finally { await ack; }
+      return;
+    }
     if (entry.group === true) { await correctGroup(r, entry, answer); return; }
     if (answer.kind !== 'mismatched-devices' && answer.kind !== 'stale-devices') return;
     const progress = readMessagesProgress(r.store), aci = entry.destinationAci, valid = (ids: readonly number[]) => ids.filter(device);

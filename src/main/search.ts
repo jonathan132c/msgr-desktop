@@ -272,9 +272,13 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   let sendingLocations: { store: SearchStore; chats: Map<string, Map<string, number>> } | null = null;
   // `generation` moves once each write (successful or not) has finished, so a derive cached before or during it is dropped.
   let generation = 0;
-  const serial = <T>(work: () => Promise<T>, acknowledgement = false): Promise<T> => {
+  // MSGR-11.161-DESKTOP: a write forgets only the chats it names (`touches`), so another chat's receive between post-restart
+  // receipt acks costs no rescan; a writer of unknown scope ('all': expiry sweeps) and a failed write forget every chat. An
+  // acknowledgement ('ack') only clears markers, so it keeps them.
+  const serial = <T>(work: () => Promise<T>, touches: 'ack' | 'all' | readonly unknown[] = 'all'): Promise<T> => {
     const next = queue.then(async () => {
-      if (!acknowledgement) sendingLocations = null;
+      if (touches === 'all') sendingLocations = null;
+      else if (touches !== 'ack') for (const id of touches) sendingLocations?.chats.delete(String(id));
       try { return await work(); } catch (error) { sendingLocations = null; throw error; } finally { generation++; }
     });
     queue = next.catch(() => undefined); return next;
@@ -359,7 +363,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     // Validate every selected segment before writing any, and seal each changed segment only once. No index changes.
     await writeAll(store, segments, [], null);
     return marked;
-  }, true);
+  }, 'ack');
   /** Tombstones the slots `pick` selects (all reads first), removing each message's postings; resolves to how many. */
   const tombstone = async (store: SearchStore, targets: readonly { n: number; c: Conversation }[], pick: (m: Stored) => boolean, one: boolean, ids: string[] = [],
     beforeWrite?: () => Promise<void>, limit = Number.MAX_SAFE_INTEGER) => {
@@ -549,7 +553,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       if (added === 0) return 0;
       await writeAll(store, segments, reindex(store, changes), manifest);
       return added;
-    }),
+    }, Array.isArray(batch) ? batch.map((m) => m?.conversationId) : 'all'),
     markSent: async (conversationId: string, id: string) => (await markSentBatch([{ conversationId, id }])) > 0,
     markSentBatch,
     editMessage: (conversationId: string, id: string, text: string, editedAt: number, outgoing: boolean) => serial(async () => {
@@ -577,7 +581,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         return true;
       }
       return false;
-    }),
+    }, [conversationId]),
     reactToMessage: (conversationId: string, id: string, reactor: string, emoji: string | null, at: number) => serial(async () => {
       if (!ident(conversationId) || !ident(id) || !(emoji === null || typeof emoji === 'string') || !time(at)) throw new Error('reaction refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n];
@@ -594,13 +598,13 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         return 'applied' as const;
       }
       return 'refused' as const;
-    }),
+    }, [conversationId]),
     deleteMessage: (conversationId: string, id: string) => serial(async () => {
       if (!ident(conversationId) || !ident(id)) throw new Error('delete refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n];
       if (!c) return false;
       return (await tombstone(store, [{ n, c }], (m) => m.id === id, true)) > 0;
-    }),
+    }, [conversationId]),
     deleteConversation: (conversationId: string) => serial(async () => {
       if (!ident(conversationId)) throw new Error('delete refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], ids: string[] = [];
@@ -608,7 +612,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       // Every live message (expired ones too: their text is still stored) is tombstoned and its postings dropped, in one write.
       await tombstone(store, [{ n, c }], () => true, false, ids);
       return Object.freeze(ids.map((id) => messageRef(c.id, id)));
-    }),
+    }, [conversationId]),
     pruneExpired: () => serial(async () => {
       const store = writable(), now = ports.now();
       return tombstone(store, readManifest(store).map((c, n) => ({ n, c })), (m) => expired(m, now), false);
