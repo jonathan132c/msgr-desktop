@@ -52,6 +52,17 @@ re-run; the layout sources are unchanged). The repository's `npm run check` acce
 passing receipt. These checks do not resolve any deferred live-phone, OS/signed-build or contract-gate
 observation below. The workflow owns staging, commit and the eventual PR description's accounting for both nits.
 
+MSGR-11.139-DESKTOP addendum (correcting the paragraph above): the `npm run bench:search` re-run retained with this
+change (commit 3fe0b02, `test/fixtures/search/retained/bench-darwin-arm64.json`) recorded the proposed 500 ms warm-P95
+target as MISSED: `target.worstP95Ms` went from 35.84 to 531.32 and `met` from true to false, the worst query being
+`prefix (2 letters)` (p95 531.32 ms, max 787.02 ms). The same run's `buildMs` 206952.48 and `reopenMs` 1035.88 (later
+re-runs on this host: about 109035 and 79.59) point to heavy host load during that gate run rather than a query-path
+regression, but the handoff above said only that the benches were re-run and omitted the miss. The artifact itself was
+honest (`scripts/search-bench.mjs` records a miss rather than failing, and `test/search-bench.test.mjs` re-derives
+`target.met`); only this prose was incomplete. The miss is superseded on main: the retained artifact was re-measured
+since (latest by MSGR-360, 707f5d4) and now records `worstP95Ms` 31.75, `met: true` against the current source digest.
+The measured JSON is not hand-edited and no new bench run is part of this addendum.
+
 ## MSGR-11.109-DESKTOP pre-fix red and fixed runs
 
 - `prefix-red-msgr-11-109.log`: `node test/fixtures/disappearing/prefix-red.mjs MSGR-11.109 <base>` (base 3fe0b02e809f,
