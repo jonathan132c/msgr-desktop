@@ -159,6 +159,42 @@ test('MSGR-14.25 batched ack recovery validates all targets before writes and pr
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-11.161 N2 another chat\'s history writes keep a complete scan\'s pending-text locations; a same-chat write or an expiry sweep still forces the rescan', async () => {
+  const f = await searchFixture();
+  try {
+    const store = f.h.store(), reads = [], at = f.clock.now;
+    const spy = { get(ns, id) { reads.push(id); return store.get(ns, id); }, put: (ns, id, value) => store.put(ns, id, value) };
+    const search = createMessageSearch({ store: () => spy, linked: () => true, now: () => f.clock.now });
+    const row = (conversationId, id) => ({ conversationId, id, at, outgoing: true, text: 'pending scope text', expiresAt: null, sending: true });
+    await search.recordMessageHistory([...Array.from({ length: segmentSize * 2 + 1 }, (_, i) => row('conv-mara', `mara-${i}`)), row('conv-priya', 'priya-0')]);
+    const manifest = store.get(searchNamespace, manifestRecordId), n = manifest.conversations.findIndex((c) => c.id === 'conv-mara');
+    const mara = Array.from({ length: manifest.conversations[n].segments }, (_, s) => historyRecordId(n, s));
+    const historyReads = () => reads.filter((id) => id.startsWith('search-history-')).sort();
+    const absentReceipt = async () => { reads.length = 0; assert.equal(await search.markSentBatch([{ conversationId: 'conv-mara', id: 'absent-receipt' }]), 0); };
+    await absentReceipt();
+    assert.deepEqual(historyReads(), [...mara].sort(), 'the first absent receipt target scans the whole chat once');
+    // Received / edited / reacted / deleted messages of ANOTHER chat between post-restart receipt acks.
+    await search.recordMessageHistory([{ ...row('conv-priya', 'priya-in'), outgoing: false, sending: undefined }]);
+    await search.editMessage('conv-priya', 'priya-0', 'edited elsewhere', at + 1, true);
+    await search.reactToMessage('conv-priya', 'priya-0', '11111111-1111-4111-8111-111111111111', '👍', at + 2);
+    await search.deleteMessage('conv-priya', 'priya-in');
+    await absentReceipt();
+    assert.deepEqual(historyReads(), [], 'no history segment re-read: the cached locations of conv-mara survive writes to conv-priya');
+    reads.length = 0;
+    assert.equal(await search.markSent('conv-mara', `mara-${segmentSize * 2}`), true);
+    assert.deepEqual(historyReads(), [mara.at(-1)], 'a cached pending text still re-reads and validates its own segment before clearing it');
+    // Positive control: a write to the SAME chat may add a pending text the cache does not know, so it forces the rescan.
+    await search.recordMessageHistory([row('conv-mara', 'mara-new')]);
+    await absentReceipt();
+    assert.deepEqual(historyReads(), [...mara].sort(), 'a same-chat write forces the complete rescan');
+    assert.equal(await search.markSent('conv-mara', 'mara-new'), true, 'and the new pending text is found and acknowledged');
+    // An unscoped writer (the expiry sweep spans every chat) still clears every chat's locations.
+    await search.sweepExpired();
+    await absentReceipt();
+    assert.deepEqual(historyReads().filter((id) => mara.includes(id)), [...mara].sort(), 'an expiry sweep forces the rescan');
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-14.25 pending receipts acknowledged after restart share one history scan and still settle a queued text', { timeout: recoveryTimeoutMs }, async () => {
   const f = await messagesFixture({ aliceDevices: 1, settleMs: recoverySettleMs });
   let g = f;

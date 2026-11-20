@@ -377,7 +377,8 @@
     const own = log === transcript, pending = own ? Array.from(pendingSends.values()).filter((p) => p.chat === shownRef) : [];
     const waiting = pending.length > 0;
     const nodes = answers.map((m, i) => {
-      if (waiting && m.outgoing === true && !known.has(str(m.messageRef)) && !pending.some((p) => p.before.has(str(m.messageRef)))) return null;
+      // MSGR-11.161-DESKTOP: `held` marks that an applied window withheld an unidentified own row (see the taken handler).
+      if (waiting && m.outgoing === true && !known.has(str(m.messageRef)) && !pending.some((p) => p.before.has(str(m.messageRef)))) { for (const p of pending) p.held = true; return null; }
       const n = known.get(str(m.messageRef));
       if (n?.dataset.pending !== undefined) { settle(n, m); changed = true; }
       if (n !== undefined && n.dataset.kind === 'system' && m.kind === 'system') { put(n.children[0], str(m.text)); put(n.children[1], str(m.timeLabel)); return n; }
@@ -448,10 +449,14 @@
   // The newest window of the chat shown is re-derived on this cadence (never while a load is in flight, never for a
   // navigated window around an older message, never for a chat no longer selected, never while the page is hidden).
   const due = () => busy === 0 && live && !document.hidden && shownRef !== '' && shownRef === selectedRef();
+  // MSGR-11.161-DESKTOP: a taken answer re-derives at once only once per poll period; later answers in the same period are
+  // left to the next poll (which coalesces them), so N quick sends never cost N messages.open + messages.list fan-outs.
+  let caughtUp = false;
+  const catchUp = () => { if (!caughtUp) { caughtUp = true; void show(shownRef, '', busy === 0); } };
   const poll = () => {
     // MSGR-14.20-DESKTOP: then the protection check and any block still waiting for its thumbnail (both cost nothing while
     // no image shows).
-    setTimeout(() => { void (due() ? show(shownRef, '', true) : Promise.resolve()).then(guardThumbs).then(paintThumbs).then(poll, poll); }, refreshMs);
+    setTimeout(() => { caughtUp = false; void (due() ? show(shownRef, '', true) : Promise.resolve()).then(guardThumbs).then(paintThumbs).then(poll, poll); }, refreshMs);
   };
   poll();
   // MSGR-14.25-DESKTOP: compose.js's send signal (see pendingSends above). start: the bubble at once, also after navigation
@@ -480,11 +485,13 @@
     const ref = str(d.messageRef);
     if (p && d.phase === 'taken' && /^[0-9a-f]{32}$/.test(ref)) { forgetSend(id); p.node.dataset.messageRef = ref; }
     else if (p) { forgetSend(id); p.node.remove(); }
-    // A prior poll may already have observed this revision while the send's identity was unknown, or may still be in flight.
-    // Invalidate it so even an unchanged window reconciles the now-confirmed node on this pass (or the next poll).
+    // A prior poll may already have applied this revision while it withheld the send's row (identity unknown, `held`): only
+    // then is it invalidated, so even an unchanged window reconciles the now-confirmed node on this pass (or the next poll).
+    // MSGR-11.161-DESKTOP: otherwise the unchanged-revision short-circuit stands, and only the first answer of a poll period
+    // re-derives at once (catchUp), so N quick sends never cost N forced messages.list fan-outs.
     if (chat === shownRef && chat === selectedRef()) {
-      applied = '';
-      if (d.phase === 'taken' && live) void show(shownRef, '', busy === 0);
+      if (p?.held === true) applied = '';
+      if (d.phase === 'taken' && live) catchUp();
     }
   });
   // Shown again (restored, unminimized, back from another space): catch up at once instead of on the next tick.
