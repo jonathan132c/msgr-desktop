@@ -1,12 +1,13 @@
 # Received voice notes — MSGR-14.24-DESKTOP
 
-Current-source status (darwin-arm64, Electron 45.0.0, Node 24 in the lane's sandbox): typecheck, `npm run lint`,
-`npm run lint:voice` and fresh builds passed. The voice suites ran 84 tests: 83 passed, 0 failed, and 1 skipped as
+Current-source status (darwin-arm64, Electron 45.0.0, Node 24 in the lane's sandbox): typecheck, `npm run lint`
+(which syntax-checks the voice files) and fresh builds passed. The voice suites ran 84 tests: 83 passed, 0 failed, and 1 skipped as
 incomplete (the real-phone capture, below). The retained reports were regenerated through their producers for the
 current sources: `cases.json` + `playback.tap` (`voice:evidence`, exit 0, 111 named cases), `ui-darwin-arm64.json` +
 screenshots (`voice:ui-evidence`, 16/16 checks, status `observed-controlled`), `test/probe/reports/darwin-arm64.json`
 (`probe`, 86/86) and `test/fixtures/viewer/retained/viewer-cases.json` (`viewer:evidence`). `test/lint-coverage.test.mjs`
-found that `lint:voice` did not syntax-check `scripts/source-evidence.mjs`; that file is now in it. The workflow still
+requires every shipped `.mjs`/`.cjs` file, including the voice files and `scripts/source-evidence.mjs`, to be in
+`npm run lint`, which the gate plan's lint phase runs. The workflow still
 owns `npm run check`.
 
 What the current sources cover, all exercised by the runs above: native buffer cleanup, playback cancellation, shared target
