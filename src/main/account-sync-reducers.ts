@@ -337,7 +337,11 @@ export function syncedUsername(store: Pick<SyncStore, 'get'>): Version | null {
 export type SyncedLink = Readonly<{ timestamp: number; username: string; linkId: string; key: string }>;
 /** MSGR-16.4-DESKTOP: the converged link and its time, or null (none synced, or an off-schema value: no link from it); throws as readAccountState. */
 export function syncedUsernameLink(store: Pick<SyncStore, 'get'>): SyncedLink | null {
-  const v = readAccountState(store).versions[usernameLinkStateKey];
+  return usernameLinkOf(readAccountState(store));
+}
+/** MSGR-11.113-DESKTOP: syncedUsernameLink over an account state already read (username.ts status(): ONE read per poll). */
+export function usernameLinkOf(state: AccountState): SyncedLink | null {
+  const v = state.versions[usernameLinkStateKey];
   if (!v) return null;
   let x: unknown;
   try { x = JSON.parse(v[1]); } catch { return null; }

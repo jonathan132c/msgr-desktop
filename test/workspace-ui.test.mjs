@@ -229,8 +229,8 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     '<input id="folders-rename-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" aria-label="Folder name">',
     '<input id="folders-new-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Folder name" aria-label="New folder name">',
     // MSGR-16.4-DESKTOP: Settings > Username's field (username.js; the nickname leaves only through username.check to the main
-    // process, which asks the server; shown only for an account with a username).
-    '<input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint">']);
+    // process, which asks the server; shown only for an account with a username; MSGR-11.113-DESKTOP: described by its suffix too).
+    '<input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-suffix username-hint">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
   // Validate CSS declarations, excluding the artboard's token aliases quoted in comments.

@@ -16,6 +16,16 @@ What `npm run check` proves (controlled fixtures, production path; `test/usernam
 Pre-fix red: structural. The base tree has no username.* channel, no `dist/main/username.js` and no usernameSync kind, so every
 suite above fails at module load (import of a missing module) on the base; no separate red log was captured for this ticket.
 
+MSGR-11.113-DESKTOP (the tests named `MSGR-11.113 N1..N8` in `test/username.test.mjs` / `test/username-ui.test.mjs`): the
+pre-fix red run is retained as `msgr-11-113-prefix-red.log`, written by `../prefix-red.mjs <base>` (the base tree with only
+those suites and the username fixtures overlaid). Red on its own assertion each: N1 a status poll minting over the link
+another computer is syncing (and its never-arrives control, which mints at once instead of after linkRetryMs), N3 two
+account-state reads per poll, N4 a rejected poll hiding the section mid-edit, N5 no link note, N6 no focus rule, N7 the
+suffix outside the field's description, N8 raw gaps. The own-change retry control is green on the base (unchanged behavior).
+N2 is not a code nit, so it has no test and no red run. MSGR-16.4-DESKTOP's regenerated latency receipt recorded a
+receive-path miss, which was caused by a loaded host. It is explained, and declined as a fix, in
+`../../messages/retained/README.md`. This ticket keeps that receipt byte-identical, and the receipt on the base meets the target.
+
 Deferred observations, NOT passed (incomplete until an operator records them):
 
 - a live msgr-server round trip for change, link mint and reset (only the transcribed route semantics are exercised);

@@ -1,10 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { UsernameLinkSync, UsernameSync } from './account-sync-codec.js';
-import { syncedUsername, syncedUsernameLink } from './account-sync-reducers.js';
+import { readAccountState, type SyncedLink, syncedUsername, syncedUsernameLink, usernameLinkOf, usernameStateKey } from './account-sync-reducers.js';
 import type { EmitResult } from './account-sync.js';
 import { maxNicknameInput, nicknamePattern, readOnboardingRecord, usernamePattern } from './onboarding.js';
 import { encodeQr, qrRows } from './qr.js';
-import { readApplied, type SyncStore } from './sync.js';
+import { linkedStateRecordId, readApplied, type SyncStore, syncNamespace } from './sync.js';
 import { maxLinkCiphertextBytes, type UsernameChangeClient, type UsernameLinkClient } from './username-ports.js';
 
 /**
@@ -13,8 +13,12 @@ import { maxLinkCiphertextBytes, type UsernameChangeClient, type UsernameLinkCli
  *   - status(): this account's username (nickname + the read-only .NN suffix), and the CURRENT opaque link with its QR matrix.
  *     The username is, in order: the converged account-state `username` key (a usernameSync, local or from another computer),
  *     the phone-synced settings.username, the finished onboarding record (onboarding.ts) — so a later snapshot never brings an
- *     older name back. Read-only, except that a missing or stale link (another username) is minted in the background
- *     (serialized, at most one in flight, retried no sooner than linkRetryMs after a failure).
+ *     older name back. Read-only, except that a link this computer owes is minted in the background (serialized, at most one
+ *     in flight, retried no sooner than linkRetryMs after a failure): a never-linked account's first link, the link of this
+ *     computer's own change whose mint failed, or, once no link for the current name has arrived for linkRetryMs after this
+ *     computer first saw it, the link of a change made elsewhere (MSGR-11.113-DESKTOP: another computer's usernameSync can
+ *     arrive before its usernameLinkSync; minting at once would replace the link it just shared). One poll reads the account
+ *     state once, and the applied snapshot is re-validated only when its record changed.
  *   - check(nickname): the nickname rule first (no request when invalid), the current nickname answers `current` (no request),
  *     else ONE reserve through the injected client. Every check drops the pending reservation first (iOS: "editing the field
  *     drops the pending reservation"); only the NEWEST check's reservation is kept, in memory, bound to its store.
@@ -96,13 +100,28 @@ export function readLinkRecord(store: Pick<SyncStore, 'get'>): LinkRecord | unde
     || Buffer.from(v.key, 'base64url').length !== linkKeyBytes || typeof v.mintedAt !== 'number' || !Number.isSafeInteger(v.mintedAt) || v.mintedAt < 0) return null;
   return v as LinkRecord;
 }
+/** The converged username and link from ONE account-state read; throws on an off-schema account state. */
+type Account = Readonly<{ username: string | null; link: SyncedLink | null }>;
+function readAccount(store: Pick<SyncStore, 'get'>): Account {
+  const state = readAccountState(store), synced = state.versions[usernameStateKey];
+  return { username: synced && usernamePattern.test(synced[1]) ? synced[1] : null, link: usernameLinkOf(state) };
+}
+/** The applied snapshot's settings.username, validated once per committed snapshot record (the store's record token). */
+const appliedNames = new WeakMap<object, Readonly<{ token: symbol; name: string | null }>>();
+function appliedUsername(store: Pick<SyncStore, 'get' | 'recordToken'>): string | null {
+  const token = store.recordToken?.(syncNamespace, linkedStateRecordId), cached = appliedNames.get(store);
+  if (token !== undefined && cached?.token === token) return cached.name;
+  appliedNames.delete(store);
+  const settings = readApplied(store)?.settings.username;
+  const name = typeof settings === 'string' && usernamePattern.test(settings) ? settings : null;
+  if (token !== undefined) appliedNames.set(store, { token, name });
+  return name;
+}
+const usernameIn = (store: Pick<SyncStore, 'get'>, account: Account): string | null =>
+  account.username ?? appliedUsername(store) ?? readOnboardingRecord(store)?.username ?? null;
 /** This account's username (see the module comment for the order), or null; throws on an off-schema account state. */
 export function currentUsername(store: Pick<SyncStore, 'get'>): string | null {
-  const synced = syncedUsername(store);
-  if (synced && usernamePattern.test(synced[1])) return synced[1];
-  const settings = readApplied(store)?.settings.username;
-  if (typeof settings === 'string' && usernamePattern.test(settings)) return settings;
-  return readOnboardingRecord(store)?.username ?? null;
+  return usernameIn(store, readAccount(store));
 }
 /** nonce || AES-256-GCM(username) || tag. */
 export function sealUsername(username: string, key: Uint8Array, nonce: Uint8Array): Buffer {
@@ -130,19 +149,37 @@ export function createUsernames(ports: UsernamePorts): Usernames {
   let issued = 0, latest: { store: UsernameStore; nickname: string; username: string; token: string } | null = null;
   let minting: Promise<unknown> | null = null, failedAt = -Infinity, pendingCopy: Readonly<{ link: string; cancel: () => void }> | null = null;
 
+  /** The name this computer changed to and still owes a link for (its change's mint failed), bound to its store. */
+  let owed: Readonly<{ store: UsernameStore; name: string }> | null = null;
+  /** When this computer first saw `name` with no link for it (a change made elsewhere: its usernameLinkSync may follow). */
+  let waiting: Readonly<{ store: UsernameStore; name: string; since: number }> | null = null;
+
   const syncedOf = (s: UsernameStore) => { try { return syncedUsernameLink(s); } catch { return null; } };
-  /**
-   * The account's current link for `name`: the newer of this computer's record and the converged usernameLinkSync (another
-   * computer's mint replaced the server's link, so its link is the live one). undefined: none for this name; null: off-schema.
-   */
-  const linkFor = (s: UsernameStore, name: string): Readonly<{ linkId: string; key: string }> | null | undefined => {
+  type Links = Readonly<{ record: LinkRecord | undefined; synced: SyncedLink | null }>;
+  /** This computer's record and the converged link (from `account` when the caller already read it); null: off-schema. */
+  const linksOf = (s: UsernameStore, account?: Account): Links | null => {
     const record = readLinkRecord(s);
     if (record === null) return null;
-    let synced;
-    try { synced = syncedUsernameLink(s); } catch { return null; }
+    if (account) return { record, synced: account.link };
+    try { return { record, synced: syncedUsernameLink(s) }; } catch { return null; }
+  };
+  /**
+   * The account's current link for `name`: the newer of this computer's record and the converged usernameLinkSync (another
+   * computer's mint replaced the server's link, so its link is the live one). undefined: none for this name.
+   */
+  const pick = ({ record, synced }: Links, name: string): Readonly<{ linkId: string; key: string }> | undefined => {
     const mine = record && record.username === name ? record : null, theirs = synced && synced.username === name ? synced : null;
     if (theirs && (!mine || theirs.timestamp > mine.mintedAt)) return theirs;
     return mine ?? undefined;
+  };
+  /** null: off-schema. */
+  const linkFor = (s: UsernameStore, name: string) => { const links = linksOf(s); return links === null ? null : pick(links, name); };
+  /** Whether status() / copyLink() may start a background mint for `name`, which has no link yet (see the module comment). */
+  const owes = (s: UsernameStore, name: string, { record, synced }: Links): boolean => {
+    if (record === undefined && synced === null) return true;
+    if (owed !== null && owed.store === s && owed.name === name) return true;
+    if (waiting === null || waiting.store !== s || waiting.name !== name) { waiting = { store: s, name, since: ports.now() }; return false; }
+    return ports.now() - waiting.since >= linkRetryMs;
   };
   /** One mint for the current username (reset: even when a current link exists). Runs on the serial queue only. */
   async function mint(reset: boolean): Promise<ResetState> {
@@ -167,6 +204,7 @@ export function createUsernames(ports: UsernamePorts): Usernames {
     const at = Math.max(ports.now(), (syncedOf(s)?.timestamp ?? -1) + 1, (record?.mintedAt ?? -1) + 1);
     await s.put(usernameLinkNamespace, usernameLinkRecordId, { format: usernameLinkFormat, username: name, linkId: answer.linkId, key: linkKey, mintedAt: at });
     // The server REPLACED the account's link: this account's other computers adopt this one instead of minting over it.
+    if (owed?.name === name) owed = null;
     const outcome = await ports.emit({ v: 1, kind: 'usernameLinkSync', timestamp: at, username: name, linkId: answer.linkId, key: linkKey });
     if (outcome === 'refused' || outcome === 'unlinked') throw refused();
     return 'reset';
@@ -175,11 +213,12 @@ export function createUsernames(ports: UsernamePorts): Usernames {
     if (minting !== null || ports.now() - failedAt < linkRetryMs) return;
     minting = serial(() => mint(false)).catch(() => { failedAt = ports.now(); }).finally(() => { minting = null; });
   };
-  /** The account's current link for the current username, or null (none yet: minted in the background; or off-schema). */
-  const currentLink = (s: UsernameStore, name: string): string | null => {
-    const l = linkFor(s, name), base = ports.base();
-    if (l === null) return null;
-    if (l === undefined) { kick(); return null; }
+  /** The account's current link for the current username, or null (none yet: minted in the background when owed; or off-schema). */
+  const currentLink = (s: UsernameStore, name: string, account?: Account): string | null => {
+    const links = linksOf(s, account), base = ports.base();
+    if (links === null) return null;
+    const l = pick(links, name);
+    if (l === undefined) { if (owes(s, name, links)) kick(); return null; }
     return base ? linkUrl(base, l.linkId, l.key) : null;
   };
   /** The QR matrix of the shown link, encoded once per link (status() is polled; the link changes only on a mint). */
@@ -199,11 +238,12 @@ export function createUsernames(ports: UsernamePorts): Usernames {
     status: (): UsernameStatus => {
       const s = store();
       if (!s) return Object.freeze({ state: 'unavailable', nickname: '', suffix: '', link: '', qr: '' });
-      let name: string | null;
-      try { name = currentUsername(s); } catch { return Object.freeze({ state: 'unavailable', nickname: '', suffix: '', link: '', qr: '' }); }
+      // ONE account-state read serves the name and the link (the 3 s poll, MSGR-11.113-DESKTOP).
+      let account: Account, name: string | null;
+      try { account = readAccount(s); name = usernameIn(s, account); } catch { return Object.freeze({ state: 'unavailable', nickname: '', suffix: '', link: '', qr: '' }); }
       if (!name) return Object.freeze({ state: 'none', nickname: '', suffix: '', link: '', qr: '' });
       // The shown link, Copy and the QR are the SAME stored link; one that cannot be drawn is not shown at all.
-      let link = currentLink(s, name) ?? '', qr = '';
+      let link = currentLink(s, name, account) ?? '', qr = '';
       if (link !== '') { try { qr = qrOf(link); } catch { link = ''; } }
       return Object.freeze({ state: 'set', ...split(name), link, qr });
     },
@@ -252,7 +292,9 @@ export function createUsernames(ports: UsernamePorts): Usernames {
       const stored = syncedUsername(s)?.[0] ?? 0;
       const outcome = await ports.emit({ v: 1, kind: 'usernameSync', timestamp: Math.max(ports.now(), stored + 1), username: final });
       if (outcome === 'refused' || outcome === 'unlinked') throw refused();
-      // The server revoked the old link with the old username: mint the new one now (offline: the background retry does).
+      // The server revoked the old link with the old username: mint the new one now (offline: the background retry does, as
+      // this computer owes it; another computer waits for its usernameLinkSync instead).
+      owed = { store: s, name: final };
       try { await mint(true); } catch { failedAt = ports.now(); }
       return { state: 'changed' as const, username: final };
     }),

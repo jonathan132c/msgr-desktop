@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readAccountState, syncedUsername, syncedUsernameLink } from '../dist/main/account-sync-reducers.js';
-import { currentUsername, linkUrl, openUsername, readLinkRecord, usernameLinkFormat, usernameLinkNamespace, usernameLinkRecordId } from '../dist/main/username.js';
+import { currentUsername, linkRetryMs, linkUrl, openUsername, readLinkRecord, usernameLinkFormat, usernameLinkNamespace, usernameLinkRecordId } from '../dist/main/username.js';
 import { linkPath } from '../dist/main/username-ports.js';
 import { readQrV6 } from './fixtures/safety/qr-read.mjs';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
@@ -296,4 +296,93 @@ test('copy flush (main.ts before-quit): a quit inside the 60 s clears the copied
     const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
     assert.match(main, /app\.on\('before-quit', \(\) => \{ updater\.stop\(\); void usernamesSettings\.flushCopy\(\); \}\);/, 'main.ts flushes on quit');
   } finally { await f.close(); }
+});
+
+// MSGR-11.113-DESKTOP (fast follow of MSGR-16.4-DESKTOP's review nits). Pre-fix red run: fixtures/username/prefix-red.mjs.
+/** A change on A whose usernameSync reached B while its usernameLinkSync is still on the way. */
+async function raced(t) {
+  const relay = usernameRelay(), a = await usernameFixture(t, { relay }), b = await usernameFixture(t, { relay });
+  await minted(a); await forward(a, b); await minted(b);
+  assert.equal(posts(a).length, 1, 'positive control: the never-linked account minted its first link exactly once');
+  await a.call('username.check', { nickname: 'rowan' });
+  a.clock.now = T + 5000;
+  await a.call('username.change', { username: 'rowan.42' });
+  const [change, link, ...rest] = a.emitted.splice(0);
+  assert.deepEqual([change.kind, link.kind, rest], ['usernameSync', 'usernameLinkSync', []]);
+  const { applyAccountEvent } = await import('../dist/main/account-sync-reducers.js');
+  await applyAccountEvent({ store: b.store, ownAci: 'x', history: null, activity: null }, change);
+  const shared = (await a.call('username.status')).link;
+  return { a, b, link, shared, deliver: () => applyAccountEvent({ store: b.store, ownAci: 'x', history: null, activity: null }, link) };
+}
+
+test('MSGR-11.113 N1 status() mints nothing over a link another computer is syncing: the usernameSync arrived before its usernameLinkSync', async (t) => {
+  const { a, b, shared, deliver } = await raced(t);
+  try {
+    b.clock.now = T + 6000;
+    const seen = await minted(b);
+    assert.deepEqual([seen.state, seen.nickname, seen.link], ['set', 'rowan', ''], 'B shows the new name and no link yet');
+    assert.equal(posts(a).length, 2, 'no POST from B\'s status poll (only A\'s first mint and A\'s change)');
+    assert.equal(resolves(a, shared), 'rowan.42', 'the link A just shared still resolves');
+    await deliver();
+    assert.equal((await minted(b)).link, shared, 'once its usernameLinkSync arrives, B adopts A\'s link');
+    assert.equal(posts(a).length, 2, 'still no mint of B\'s own');
+  } finally { await a.close(); await b.close(); }
+});
+
+test('MSGR-11.113 N1 control: a usernameLinkSync that never arrives is minted here linkRetryMs after this computer first saw the name', async (t) => {
+  const { a, b } = await raced(t);
+  try {
+    b.clock.now = T + 6000;
+    await minted(b);
+    b.clock.now = T + 6000 + linkRetryMs - 1;
+    assert.equal((await minted(b)).link, '', 'still waiting for the other computer\'s link');
+    assert.equal(posts(a).length, 2);
+    b.clock.now = T + 6000 + linkRetryMs;
+    const s = await minted(b);
+    assert.equal(posts(a).length, 3, 'then exactly one mint, so the section never stays link-less');
+    assert.equal(resolves(b, s.link), 'rowan.42');
+  } finally { await a.close(); await b.close(); }
+});
+
+test('MSGR-11.113 N1 control: this computer\'s own change whose mint failed is still retried by the poll after linkRetryMs', async (t) => {
+  const f = await usernameFixture(t);
+  try {
+    await minted(f);
+    const send = f.relay.send, gate = { down: true };
+    f.relay.send = (method, path, ...rest) => (gate.down && method === 'POST' && path === linkPath ? Promise.reject(new Error('request failed')) : send(method, path, ...rest));
+    await f.call('username.check', { nickname: 'rowan' });
+    f.clock.now = T + 5000;
+    assert.equal((await f.call('username.change', { username: 'rowan.42' })).state, 'changed');
+    gate.down = false;
+    assert.equal((await minted(f)).link, '', 'no retry inside linkRetryMs');
+    f.clock.now = T + 5000 + linkRetryMs;
+    const s = await minted(f);
+    assert.equal(posts(f).length, 2, 'the owed link minted once');
+    assert.equal(resolves(f, s.link), 'rowan.42');
+  } finally { await f.close(); }
+});
+
+test('MSGR-11.113 N3 one status poll reads the account state once; the applied snapshot is re-read only when its record changed', async (t) => {
+  const f = await usernameFixture(t, { count: true });
+  try {
+    const first = await minted(f);
+    f.counts.clear();
+    assert.deepEqual(await f.call('username.status'), first, 'the same answer');
+    assert.equal(f.counts.get('token profile/account-state'), 1, 'ONE account-state read for the name and the link');
+    assert.equal(f.counts.get('get profile/linked-state') ?? 0, 0, 'the unchanged applied snapshot is neither read nor re-validated');
+    await applySnapshot(f.store, { username: false });
+    assert.equal((await f.call('username.status')).state, 'none', 'a newer snapshot without the username is read again');
+    await f.store.put('profile', 'linked-state', { format: 'nope' });
+    assert.equal((await f.call('username.status')).state, 'unavailable', 'an off-schema snapshot still fails closed');
+    await applySnapshot(f.store);
+    assert.deepEqual(await f.call('username.status'), first, 'and a valid one shows the name again');
+    await f.call('username.check', { nickname: 'rowan' });
+    await f.call('username.change', { username: 'rowan.42' });
+    f.counts.clear();
+    assert.equal((await f.call('username.status')).nickname, 'rowan');
+    assert.deepEqual([f.counts.get('token profile/account-state'), f.counts.get('get profile/linked-state') ?? 0], [1, 0],
+      'with a converged username key the snapshot is never consulted');
+    f.store.close();
+    assert.equal((await f.call('username.status')).state, 'unavailable', 'a closed store is unavailable, never a remembered name');
+  } finally { await f.close().catch(() => undefined); }
 });
