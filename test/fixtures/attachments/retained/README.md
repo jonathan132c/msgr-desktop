@@ -1,4 +1,57 @@
-# MSGR-14.20-DESKTOP retained attachment evidence
+# Retained attachment evidence
+
+## MSGR-14.21-DESKTOP: failed uploads waiting in another chat
+
+The composer keeps each failed upload's staged ref with its chat. If another file is refused `unavailable` while retries
+belong to another chat, the note says: "Couldn't add the file now. Attachments are waiting in another chat. Return to that
+chat to retry them, then add this file again." Send retries the open chat only. The two-slot limit and protection against
+evicting failed or in-flight uploads are unchanged; no capability or crypto/storage boundary changes.
+
+`test/attachments-ui.test.mjs` has three `MSGR-14.21` cases (drop, paste, picker), each through the verbatim renderer scripts,
+production dispatcher, encrypted store, attachment service and real libsignal peers. A newer phone snapshot supplies an
+accepted Bob chat. Two refused object-store PUTs leave uploads in Alice; Bob's attempted file must explain the other chat
+without asking for Send, reading another renderer slice, uploading or sending a message. Without resetting the fixture,
+Send in Alice must retry both original refs and both upload-ticket/PUT sequences. Both Alice devices independently decrypt
+the original bytes. The same input in Bob then sends exactly one byte-identical attachment and shows its outgoing file row.
+Both picker attempts must target Bob through `attachments.pick` alone; drop/paste must use a fresh staged ref for Bob
+without relaying the refused file until Alice's retries have succeeded.
+Waits use named, bounded attachment answers, transcript/draft signals and production `settled()` promises.
+
+The controller must capture the pre-fix evidence with:
+
+```sh
+node test/fixtures/attachments/prefix-red-cross-chat.mjs 6d828c75bc5320718ed1c91a9d0492e55a50c4ea
+```
+
+The runner archives that revision into a fresh temporary directory **inside this worktree**, overlays only the new UI
+suite, builds the unmodified base sources and runs only the three `MSGR-14.21` tests. It uses the archived renderer even if
+`MSGR_RENDERER_SRC` was set by its caller. It writes `prefix-red-cross-chat.log` here only when all three cases fail on the
+intended other-chat note assertion; a build error, module load error, timeout or different assertion does not qualify.
+The log records the full base revision, command, host, exit status and path-redacted output. The temporary archive is removed
+on completion. This log is retained once; the fixed-tree tests continue through recovery.
+
+`prefix-red-cross-chat.log` was captured on darwin-arm64 (node v26.13.0) with the command above: all three cases failed on
+the other-chat note assertion against the base. On the fixed tree, `npm run build`, `npm run typecheck`, `npm run lint` and
+`node --test test/attachments-ui.test.mjs` (17/17, including the three `MSGR-14.21` cases) pass.
+
+`compose.js` is pinned by launch, layout and transcript benchmark evidence. After the final build, the controller must run
+the actual producers sequentially from the worktree before the full gate:
+
+```sh
+./node_modules/.bin/electron test/probe/launcher.mjs
+./node_modules/.bin/electron test/layout/probe.mjs
+./node_modules/.bin/electron test/perf/transcript-bench.mjs
+```
+
+On darwin-arm64 these refresh `test/probe/reports/darwin-arm64.json` and its preview offer/loading screenshots,
+`test/layout/reports/darwin-arm64.json` and all five width screenshots, and
+`test/fixtures/transcript/retained/bench-darwin-arm64.json`. Keep changed screenshots and actual measurements/raw traces,
+including any target misses. Never replace digest fields by hand. All three were run against the final build on darwin-arm64
+(launch 86/86, layout 55/55, transcript open and scroll targets met), and `lint-coverage`, `probe-evidence`,
+`workspace-layout` and `transcript-bench` accept the fresh reports. The complete `npm run check` is the workflow's/CI's gate.
+Windows/Linux native evidence and live phone/service interoperability remain unmeasured by these controlled fixtures.
+
+## MSGR-14.20-DESKTOP: image metadata
 
 - `prefix-red-attachments-exif.log`: the AC1 suite (`test/attachments-exif.test.mjs`) run against the UNMODIFIED base send
   path, before any production change: the peer-side AEAD (written independently in `../harness.mjs`) opened every metadata
