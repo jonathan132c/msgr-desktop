@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accountSyncRecordId, readAccountProgress } from '../dist/main/account-sync.js';
 import { accountFamilies } from '../dist/main/account-sync-codec.js';
-import { accountView } from '../dist/main/account-sync-reducers.js';
+import { acceptedPeers, accountView, blockedPeers, conversationPins, conversationTimers, readAccountState } from '../dist/main/account-sync-reducers.js';
 import { chatRef } from '../dist/main/chats.js';
 import { readApplied } from '../dist/main/sync.js';
 import { otherAci } from './fixtures/provisioning/phone.mjs';
@@ -24,6 +24,43 @@ const totalApplied = (h) => Object.values(applied(h)).reduce((a, b) => a + b, 0)
 const quiet = (h) => assert.deepEqual(Object.values(h.account.refusals()).reduce((a, b) => a + b, 0), 0, 'no account refusal');
 const view = (h) => accountView(h.store());
 const aliceRow = (h) => readApplied(h.store()).conversations.find((c) => c.id === aliceConversation);
+
+test('MSGR-11.110 N1 validated account snapshots and chat selectors reuse unchanged committed state, own their collections and reject malformed replacements', async () => {
+  const h = await pairedHarness();
+  try {
+    const raw = h.store(); let reads = 0;
+    const store = { recordToken: (ns, id) => raw.recordToken(ns, id), get: (ns, id) => { reads++; return raw.get(ns, id); } };
+    const versions = { [`accept:${alice}`]: [1, '1'], [`block:${bob}`]: [2, '1'], [`timer:${alice}`]: [3, '300'],
+      [`chatpin:direct:${alice}`]: [4, '1'], 'chatpin:noteToSelf:old': [4, '0'], 'chatpin:noteToSelf:current': [5, '1'],
+      ...Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`reaction:unrelated:${i}`, [i, '👍']])) };
+    await raw.put('profile', 'account-state', { format: 'msgr-account-state/1', versions });
+    const state = readAccountState(store), baseline = reads;
+    assert.ok(Object.isFrozen(state.versions) && Object.isFrozen(state.versions[`timer:${alice}`]));
+    assert.throws(() => { state.versions[`timer:${alice}`][1] = '0'; }, TypeError);
+    for (let i = 0; i < 10; i++) {
+      assert.equal(readAccountState(store), state);
+      const accepted = acceptedPeers(store), blocked = blockedPeers(store), pins = conversationPins(store), timers = conversationTimers(store);
+      assert.ok(accepted.has(alice) && blocked.has(bob));
+      assert.equal(pins.get('noteToSelf:'), true); assert.equal(pins.get(`direct:${alice}`), true); assert.equal(timers.get(alice), 300);
+      accepted.clear(); blocked.clear(); pins.clear(); timers.clear();
+    }
+    assert.equal(reads, baseline, 'warmed readers do not clone account-state again');
+    await raw.put('profile', 'other', { value: true });
+    assert.equal(readAccountState(store), state); assert.equal(reads, baseline);
+    await raw.put('profile', 'account-state', { format: 'msgr-account-state/1', versions: {} });
+    assert.notEqual(readAccountState(store), state); assert.equal(acceptedPeers(store).size, 0, 'replacement/eviction invalidates selectors');
+    await raw.put('profile', 'account-state', { format: 'broken', versions: {} });
+    assert.throws(() => readAccountState(store), /account state refused/);
+    assert.equal(conversationPins(store).size, 0);
+    await raw.put('profile', 'account-state', { format: 'msgr-account-state/1', versions });
+    assert.equal(conversationTimers(store).get(alice), 300, 'valid state recovers');
+    let legacy = { format: 'msgr-account-state/1', versions: {} };
+    const uncached = { get: () => legacy };
+    assert.deepEqual(readAccountState(uncached).versions, {});
+    legacy = { format: 'invalid', versions: {} };
+    assert.throws(() => readAccountState(uncached), /account state refused/, 'readers without tokens validate every time');
+  } finally { await h.cleanup(); }
+});
 
 /** The table: one row per event family; `doc(own)` builds it for this account, `expect(view, own)` reads its converged state. */
 const table = [

@@ -51,6 +51,35 @@ async function probe(win) {
   const click = (selector, name) => run(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.click(); return true; })()`, name);
   const shot = async (w) => { const image = await within(wc.capturePage(), 10000, `screenshot ${w}`); const file = shotName(report.platform, report.arch, w);
     await writeFile(new URL(file, reportsDir), image.toPNG()); report.screenshots.push(file); };
+  // MSGR-11.110: actual rectangles and hit testing in the hardened window; the modeled DOM does not prove geometry.
+  const pinScan = async (width) => {
+    const m = await run(`(() => { const L = window.__layout, row = L.q('#conversation-pinned'), button = L.q('#conversation-pinned-open');
+      const glyph = button.querySelector('svg'), text = L.q('#conversation-pinned-text'), count = L.q('#conversation-pinned-count');
+      const r = row.getBoundingClientRect(), b = button.getBoundingClientRect(), cs = getComputedStyle(button);
+      const center = (el) => { const x = el.getBoundingClientRect(); return [x.left + x.width / 2, x.top + x.height / 2]; };
+      const points = [['left padding', b.left + parseFloat(cs.paddingLeft) / 2, b.top + b.height / 2],
+        ['glyph', ...center(glyph)], ['text', ...center(text)], ['count', ...center(count)],
+        ['right padding', b.right - parseFloat(cs.paddingRight) / 2, b.top + b.height / 2]];
+      const hits = points.map(([part, x, y]) => { const el = document.elementFromPoint(x, y);
+        return { part, x, y, button: el?.closest('button')?.id ?? null }; });
+      const live = L.q('#pin-live'), ls = getComputedStyle(live);
+      return { row: L.box(row), button: L.box(button), glyph: L.box(glyph), text: L.box(text), count: L.box(count), hits,
+        padding: [parseFloat(cs.paddingLeft), parseFloat(cs.paddingRight)],
+        edges: { left: b.left - r.left, top: b.top - r.top, right: r.right - b.right, bottom: r.bottom - b.bottom },
+        live: { position: ls.position, width: ls.width, height: ls.height, overflow: ls.overflow, clipPath: ls.clipPath,
+          display: ls.display, visibility: ls.visibility, hidden: live.hidden, ariaHidden: live.getAttribute('aria-hidden'),
+          role: live.getAttribute('role'), politeness: live.getAttribute('aria-live'), atomic: live.getAttribute('aria-atomic') } }; })()`, `pin surface at ${width}`);
+    report.measurements[`pin-${width}`] = m;
+    check(`${width}: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it`,
+      m.row.shown && m.button.shown && m.button.h >= 44 && Object.values(m.edges).every((v) => Math.abs(v) <= 1)
+      && m.glyph.shown && m.glyph.x >= m.button.x && m.glyph.right <= m.button.right
+      && m.glyph.y >= m.button.y && m.glyph.bottom <= m.button.bottom && m.padding.every((v) => v > 0)
+      && m.hits.every((h) => h.button === 'conversation-pinned-open'), m);
+    if (width === 1280) check('MSGR-11.110 the always-present polite pin live region is visually clipped by the shared rule',
+      m.live.position === 'absolute' && m.live.width === '1px' && m.live.height === '1px' && m.live.overflow === 'hidden' && m.live.clipPath === 'inset(50%)'
+      && m.live.display !== 'none' && m.live.visibility === 'visible' && !m.live.hidden && m.live.ariaHidden === null
+      && m.live.role === 'status' && m.live.politeness === 'polite' && m.live.atomic === 'true', m.live);
+  };
 
   const entry = wc.getURL().split(new URL('../../', import.meta.url).href).join('file:///<repo>/');
   await run(helpers, 'install measurement helpers');
@@ -189,6 +218,7 @@ async function probe(win) {
     && r.pinned.bottom <= r.transcript.y && r.transcript.bottom <= r.composer.y && near(r.composer.bottom, contentHeight, tolerance.edge)
     && near(r.composer.bottom, r.conversation.bottom, tolerance.edge);
   check('1280: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(wide), wide);
+  await pinScan(1280);
   // MSGR-14.1-DESKTOP: the composer as Desktop.dc.html draws it (48 px field and Send, 16 px radius), multi-line through compose.js.
   const composer = await run(`(() => { const L = window.__layout, f = document.getElementById('composer-field'), s = document.getElementById('composer-send');
     const one = { field: L.box(f), send: L.box(s), radius: getComputedStyle(f).borderTopLeftRadius, sendRadius: getComputedStyle(s).borderTopLeftRadius, tag: f.tagName };
@@ -311,6 +341,7 @@ async function probe(win) {
   const shut = await regions('800 closed'); report.measurements['800-closed'] = shut;
   check('800: opening and closing the slide-over never reflows the conversation', !shut.details.shown && JSON.stringify(shut.conversation) === JSON.stringify(over.conversation), { open: over.conversation, closed: shut.conversation });
   check('800: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(shut), shut);
+  await pinScan(800);
 
   // 600: list and conversation stack.
   await resize(widths[2]);
@@ -318,6 +349,7 @@ async function probe(win) {
   const full = 600 - stacked.rail.w;
   check('600: only the conversation shows, full width beside the rail', stacked.conversation.shown && !stacked.list.shown && near(stacked.conversation.w, full, tolerance.edge), stacked);
   check('600: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(stacked), stacked);
+  await pinScan(600);
   await shot(600);
   // Back with the details slide-over open: the list returns uncovered.
   await click('#details-toggle', 'details toggle (600)'); await until("document.getElementById('workspace').dataset.details === 'open'", 'slide-over open at 600');

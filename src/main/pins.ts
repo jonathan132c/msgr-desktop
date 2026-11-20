@@ -52,7 +52,7 @@ export type PinResult = Readonly<{ state: PinState }>;
 /** One pinned, live message of a chat: the history's view of it, when it was pinned, and its account-state key. */
 export type PinnedMessage = Readonly<{ message: TranscriptMessage; pinnedAt: number; key: string }>;
 export type PinView = Readonly<{ items: readonly TranscriptMessage[]; revision: string }>;
-type Lookups = Pick<MessageSearch, 'quotable'>;
+type Lookups = Pick<MessageSearch, 'quotable'> & Partial<Pick<MessageSearch, 'liveToken'>>;
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const pinKey = (id: string) => `pin:${id}`;
 
@@ -68,6 +68,24 @@ export function liveMessage(history: Lookups, conversationId: string, rowRef: st
 }
 /** Whose messages can be pinned in a chat: a direct chat's two participants, Note to Self's own; a group none (named gap). */
 const authorsOf = (member: ChatMember, own: string) => (member.row.kind === 'direct' && member.aci ? [own, member.aci] : member.row.kind === 'noteToSelf' ? [own] : []);
+type Descriptor = Readonly<{ key: string; pinnedAt: number }>;
+const newest = (a: Descriptor, b: Descriptor) => b.pinnedAt - a.pinnedAt || Buffer.compare(Buffer.from(b.key, 'utf8'), Buffer.from(a.key, 'utf8'));
+const candidates = new WeakMap<Readonly<Record<string, Version>>, ReadonlyMap<string, readonly Descriptor[]>>();
+/** Account snapshots are immutable: enumerate unrelated keys once per committed snapshot, never once per poll. */
+function pinCandidates(versions: Readonly<Record<string, Version>>, member: ChatMember, own: string): readonly Descriptor[] {
+  let indexed = candidates.get(versions);
+  if (!indexed) {
+    const byAuthor = new Map<string, Descriptor[]>();
+    for (const [key, v] of Object.entries(versions)) {
+      if (!key.startsWith('pin:') || v[1] !== '1') continue;
+      const author = key.slice(4, key.lastIndexOf(':')), list = byAuthor.get(author) ?? [];
+      list.push(Object.freeze({ key, pinnedAt: v[0] })); byAuthor.set(author, list);
+    }
+    indexed = byAuthor; candidates.set(versions, indexed);
+  }
+  const byAuthor = indexed;
+  return [...new Set(authorsOf(member, own))].flatMap((author) => byAuthor.get(author) ?? []).sort(newest);
+}
 /** Every live pinned message of the chat, newest-pinned first (equal times: the key sorting later by UTF-8 bytes first). */
 export function pinnedIn(versions: Readonly<Record<string, Version>>, history: Lookups, member: ChatMember, own: string): readonly PinnedMessage[] {
   const prefixes = authorsOf(member, own).map((a) => `pin:${a}:`), out: PinnedMessage[] = [];
@@ -76,7 +94,7 @@ export function pinnedIn(versions: Readonly<Record<string, Version>>, history: L
     const message = liveMessage(history, member.id, member.row.ref, key.slice(4));
     if (message) out.push(Object.freeze({ message, pinnedAt: v[0], key }));
   }
-  return Object.freeze(out.sort((a, b) => b.pinnedAt - a.pinnedAt || Buffer.compare(Buffer.from(b.key, 'utf8'), Buffer.from(a.key, 'utf8'))));
+  return Object.freeze(out.sort(newest));
 }
 
 type Writer = Pick<SyncStore, 'get' | 'put'>;
@@ -116,6 +134,9 @@ const refused = () => new Error('pin refused');
 const done = (state: PinState): PinResult => Object.freeze({ state });
 
 export function createPins(ports: PinsPorts): Pins {
+  // Keep descriptors only, never cached message text. A token includes history writes, store identity and natural expiry.
+  let selected: { versions: Readonly<Record<string, Version>>; store: SyncStore; history: Lookups; token: symbol; chat: string;
+    kind: string; peer: string | null; own: string; targets: readonly Descriptor[] } | null = null;
   const member = (rowRef: string): ChatMember | null => {
     if (!isRef(rowRef)) return null;
     try { return ports.members().find((m) => m.row.ref === rowRef) ?? null; } catch { return null; }
@@ -138,12 +159,26 @@ export function createPins(ports: PinsPorts): Pins {
   return Object.freeze({
     view(rowRef: string): PinView {
       const m = member(rowRef);
-      if (!m) throw refused();
+      if (!m) { selected = null; throw refused(); }
       const lane = ports.lane(), r = lane?.ready() ?? null, history = (lane?.history() ?? null) as Partial<Lookups> | null;
-      if (!r || !history?.quotable) return empty;
+      if (!r || !history?.quotable) { selected = null; return empty; }
       let versions: Readonly<Record<string, Version>>;
-      try { versions = readAccountState(r.store).versions; } catch { return empty; }
-      const items = pinnedIn(versions, history as Lookups, m, r.ctx.aci).slice(0, maxPins).map((p) => p.message);
+      try { versions = readAccountState(r.store).versions; } catch { selected = null; return empty; }
+      const h = history as Lookups, own = r.ctx.aci, token = h.liveToken?.(rowRef);
+      if (h.liveToken && token == null) { selected = null; return empty; }
+      let items: TranscriptMessage[];
+      if (token !== undefined && token !== null && selected?.token === token && selected.versions === versions && selected.store === r.store
+        && selected.history === h && selected.chat === m.id && selected.kind === m.row.kind && selected.peer === m.aci && selected.own === own) {
+        items = selected.targets.flatMap((p) => { const live = liveMessage(h, m.id, rowRef, p.key.slice(4)); return live ? [live] : []; });
+      } else {
+        const targets: Descriptor[] = []; items = [];
+        for (const p of pinCandidates(versions, m, own)) {
+          const live = liveMessage(h, m.id, rowRef, p.key.slice(4));
+          if (live) { targets.push(p); items.push(live); }
+          if (items.length === maxPins) break;
+        }
+        selected = token == null ? null : { versions, store: r.store, history: h, token, chat: m.id, kind: m.row.kind, peer: m.aci, own, targets };
+      }
       if (items.length === 0) return empty;
       const revision = createHash('sha256').update(items.map((x) => `${x.messageRef}\0${x.at}\0${x.text}`).join('\0'), 'utf8').digest('hex').slice(0, 16);
       return Object.freeze({ items: Object.freeze(items), revision });

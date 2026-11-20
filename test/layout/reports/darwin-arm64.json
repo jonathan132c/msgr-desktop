@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "978495867bd19af82942043ee4fac4f1f10da120dc249f57bc645244b7f5f8d6",
-  "startedAt": "2026-11-20T06:46:59.397Z",
+  "sourceDigest": "fa1d6dc7494e211477047ec6deb76d4b50204ee31a455aa97f7d6ad1b3ee2394",
+  "startedAt": "2026-11-20T08:00:40.098Z",
   "result": "pass",
   "checks": [
     {
@@ -1104,6 +1104,131 @@
           "bottom": 800,
           "shown": true
         }
+      }
+    },
+    {
+      "name": "1280: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it",
+      "pass": true,
+      "observed": {
+        "row": {
+          "x": 416,
+          "y": 88,
+          "w": 540,
+          "h": 44,
+          "right": 956,
+          "bottom": 132,
+          "shown": true
+        },
+        "button": {
+          "x": 416,
+          "y": 88,
+          "w": 540,
+          "h": 44,
+          "right": 956,
+          "bottom": 132,
+          "shown": true
+        },
+        "glyph": {
+          "x": 432,
+          "y": 101,
+          "w": 18,
+          "h": 18,
+          "right": 450,
+          "bottom": 119,
+          "shown": true
+        },
+        "text": {
+          "x": 460,
+          "y": 101,
+          "w": 437,
+          "h": 18,
+          "right": 897,
+          "bottom": 119,
+          "shown": true
+        },
+        "count": {
+          "x": 907,
+          "y": 103,
+          "w": 33,
+          "h": 15,
+          "right": 940,
+          "bottom": 118,
+          "shown": true
+        },
+        "hits": [
+          {
+            "part": "left padding",
+            "x": 424,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "glyph",
+            "x": 441,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "text",
+            "x": 678.2890625,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "count",
+            "x": 923.2890625,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "right padding",
+            "x": 948,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          }
+        ],
+        "padding": [
+          16,
+          16
+        ],
+        "edges": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "live": {
+          "position": "absolute",
+          "width": "1px",
+          "height": "1px",
+          "overflow": "hidden",
+          "clipPath": "inset(50%)",
+          "display": "block",
+          "visibility": "visible",
+          "hidden": false,
+          "ariaHidden": null,
+          "role": "status",
+          "politeness": "polite",
+          "atomic": "true"
+        }
+      }
+    },
+    {
+      "name": "MSGR-11.110 the always-present polite pin live region is visually clipped by the shared rule",
+      "pass": true,
+      "observed": {
+        "position": "absolute",
+        "width": "1px",
+        "height": "1px",
+        "overflow": "hidden",
+        "clipPath": "inset(50%)",
+        "display": "block",
+        "visibility": "visible",
+        "hidden": false,
+        "ariaHidden": null,
+        "role": "status",
+        "politeness": "polite",
+        "atomic": "true"
       }
     },
     {
@@ -2876,6 +3001,113 @@
       }
     },
     {
+      "name": "800: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it",
+      "pass": true,
+      "observed": {
+        "row": {
+          "x": 416,
+          "y": 137,
+          "w": 360,
+          "h": 44,
+          "right": 776,
+          "bottom": 181,
+          "shown": true
+        },
+        "button": {
+          "x": 416,
+          "y": 137,
+          "w": 360,
+          "h": 44,
+          "right": 776,
+          "bottom": 181,
+          "shown": true
+        },
+        "glyph": {
+          "x": 432,
+          "y": 150,
+          "w": 18,
+          "h": 18,
+          "right": 450,
+          "bottom": 168,
+          "shown": true
+        },
+        "text": {
+          "x": 460,
+          "y": 150,
+          "w": 257,
+          "h": 18,
+          "right": 717,
+          "bottom": 168,
+          "shown": true
+        },
+        "count": {
+          "x": 727,
+          "y": 152,
+          "w": 33,
+          "h": 15,
+          "right": 760,
+          "bottom": 167,
+          "shown": true
+        },
+        "hits": [
+          {
+            "part": "left padding",
+            "x": 424,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "glyph",
+            "x": 441,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "text",
+            "x": 588.2890625,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "count",
+            "x": 743.2890625,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "right padding",
+            "x": 768,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          }
+        ],
+        "padding": [
+          16,
+          16
+        ],
+        "edges": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "live": {
+          "position": "absolute",
+          "width": "1px",
+          "height": "1px",
+          "overflow": "hidden",
+          "clipPath": "inset(50%)",
+          "display": "block",
+          "visibility": "visible",
+          "hidden": false,
+          "ariaHidden": null,
+          "role": "status",
+          "politeness": "polite",
+          "atomic": "true"
+        }
+      }
+    },
+    {
       "name": "600: only the conversation shows, full width beside the rail",
       "pass": true,
       "observed": {
@@ -3028,6 +3260,113 @@
           "right": 600,
           "bottom": 800,
           "shown": true
+        }
+      }
+    },
+    {
+      "name": "600: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it",
+      "pass": true,
+      "observed": {
+        "row": {
+          "x": 96,
+          "y": 137,
+          "w": 480,
+          "h": 44,
+          "right": 576,
+          "bottom": 181,
+          "shown": true
+        },
+        "button": {
+          "x": 96,
+          "y": 137,
+          "w": 480,
+          "h": 44,
+          "right": 576,
+          "bottom": 181,
+          "shown": true
+        },
+        "glyph": {
+          "x": 112,
+          "y": 150,
+          "w": 18,
+          "h": 18,
+          "right": 130,
+          "bottom": 168,
+          "shown": true
+        },
+        "text": {
+          "x": 140,
+          "y": 150,
+          "w": 377,
+          "h": 18,
+          "right": 517,
+          "bottom": 168,
+          "shown": true
+        },
+        "count": {
+          "x": 527,
+          "y": 152,
+          "w": 33,
+          "h": 15,
+          "right": 560,
+          "bottom": 167,
+          "shown": true
+        },
+        "hits": [
+          {
+            "part": "left padding",
+            "x": 104,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "glyph",
+            "x": 121,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "text",
+            "x": 328.2890625,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "count",
+            "x": 543.2890625,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "right padding",
+            "x": 568,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          }
+        ],
+        "padding": [
+          16,
+          16
+        ],
+        "edges": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "live": {
+          "position": "absolute",
+          "width": "1px",
+          "height": "1px",
+          "overflow": "hidden",
+          "clipPath": "inset(50%)",
+          "display": "block",
+          "visibility": "visible",
+          "hidden": false,
+          "ariaHidden": null,
+          "role": "status",
+          "politeness": "polite",
+          "atomic": "true"
         }
       }
     },
@@ -6050,6 +6389,109 @@
         true
       ]
     },
+    "pin-1280": {
+      "row": {
+        "x": 416,
+        "y": 88,
+        "w": 540,
+        "h": 44,
+        "right": 956,
+        "bottom": 132,
+        "shown": true
+      },
+      "button": {
+        "x": 416,
+        "y": 88,
+        "w": 540,
+        "h": 44,
+        "right": 956,
+        "bottom": 132,
+        "shown": true
+      },
+      "glyph": {
+        "x": 432,
+        "y": 101,
+        "w": 18,
+        "h": 18,
+        "right": 450,
+        "bottom": 119,
+        "shown": true
+      },
+      "text": {
+        "x": 460,
+        "y": 101,
+        "w": 437,
+        "h": 18,
+        "right": 897,
+        "bottom": 119,
+        "shown": true
+      },
+      "count": {
+        "x": 907,
+        "y": 103,
+        "w": 33,
+        "h": 15,
+        "right": 940,
+        "bottom": 118,
+        "shown": true
+      },
+      "hits": [
+        {
+          "part": "left padding",
+          "x": 424,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "glyph",
+          "x": 441,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "text",
+          "x": 678.2890625,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "count",
+          "x": 923.2890625,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "right padding",
+          "x": 948,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        }
+      ],
+      "padding": [
+        16,
+        16
+      ],
+      "edges": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "live": {
+        "position": "absolute",
+        "width": "1px",
+        "height": "1px",
+        "overflow": "hidden",
+        "clipPath": "inset(50%)",
+        "display": "block",
+        "visibility": "visible",
+        "hidden": false,
+        "ariaHidden": null,
+        "role": "status",
+        "politeness": "polite",
+        "atomic": "true"
+      }
+    },
     "composer": {
       "one": {
         "field": {
@@ -7022,6 +7464,212 @@
         "right": 800,
         "bottom": 800,
         "shown": true
+      }
+    },
+    "pin-800": {
+      "row": {
+        "x": 416,
+        "y": 137,
+        "w": 360,
+        "h": 44,
+        "right": 776,
+        "bottom": 181,
+        "shown": true
+      },
+      "button": {
+        "x": 416,
+        "y": 137,
+        "w": 360,
+        "h": 44,
+        "right": 776,
+        "bottom": 181,
+        "shown": true
+      },
+      "glyph": {
+        "x": 432,
+        "y": 150,
+        "w": 18,
+        "h": 18,
+        "right": 450,
+        "bottom": 168,
+        "shown": true
+      },
+      "text": {
+        "x": 460,
+        "y": 150,
+        "w": 257,
+        "h": 18,
+        "right": 717,
+        "bottom": 168,
+        "shown": true
+      },
+      "count": {
+        "x": 727,
+        "y": 152,
+        "w": 33,
+        "h": 15,
+        "right": 760,
+        "bottom": 167,
+        "shown": true
+      },
+      "hits": [
+        {
+          "part": "left padding",
+          "x": 424,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "glyph",
+          "x": 441,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "text",
+          "x": 588.2890625,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "count",
+          "x": 743.2890625,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "right padding",
+          "x": 768,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        }
+      ],
+      "padding": [
+        16,
+        16
+      ],
+      "edges": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "live": {
+        "position": "absolute",
+        "width": "1px",
+        "height": "1px",
+        "overflow": "hidden",
+        "clipPath": "inset(50%)",
+        "display": "block",
+        "visibility": "visible",
+        "hidden": false,
+        "ariaHidden": null,
+        "role": "status",
+        "politeness": "polite",
+        "atomic": "true"
+      }
+    },
+    "pin-600": {
+      "row": {
+        "x": 96,
+        "y": 137,
+        "w": 480,
+        "h": 44,
+        "right": 576,
+        "bottom": 181,
+        "shown": true
+      },
+      "button": {
+        "x": 96,
+        "y": 137,
+        "w": 480,
+        "h": 44,
+        "right": 576,
+        "bottom": 181,
+        "shown": true
+      },
+      "glyph": {
+        "x": 112,
+        "y": 150,
+        "w": 18,
+        "h": 18,
+        "right": 130,
+        "bottom": 168,
+        "shown": true
+      },
+      "text": {
+        "x": 140,
+        "y": 150,
+        "w": 377,
+        "h": 18,
+        "right": 517,
+        "bottom": 168,
+        "shown": true
+      },
+      "count": {
+        "x": 527,
+        "y": 152,
+        "w": 33,
+        "h": 15,
+        "right": 560,
+        "bottom": 167,
+        "shown": true
+      },
+      "hits": [
+        {
+          "part": "left padding",
+          "x": 104,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "glyph",
+          "x": 121,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "text",
+          "x": 328.2890625,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "count",
+          "x": 543.2890625,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "right padding",
+          "x": 568,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        }
+      ],
+      "padding": [
+        16,
+        16
+      ],
+      "edges": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "live": {
+        "position": "absolute",
+        "width": "1px",
+        "height": "1px",
+        "overflow": "hidden",
+        "clipPath": "inset(50%)",
+        "display": "block",
+        "visibility": "visible",
+        "hidden": false,
+        "ariaHidden": null,
+        "role": "status",
+        "politeness": "polite",
+        "atomic": "true"
       }
     },
     "600-back-details": {

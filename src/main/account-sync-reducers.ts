@@ -28,7 +28,7 @@ import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, typ
  * synced settings (the existing AppliedState row shapes, one put). A change naming a chat or message this computer does not
  * hold is recorded without inventing state. Visible UI for these states belongs to the later feature tickets.
  * Side effects run before the ordering record is written, and every one is idempotent, so an interrupted apply re-runs
- * safely. Records are validated on every read and fail closed: an off-schema record refuses the apply and is never
+ * safely. Records are validated on each committed replacement and fail closed: an off-schema record refuses the apply and is never
  * overwritten. Nothing here logs.
  */
 export const accountNamespace = syncNamespace;
@@ -64,14 +64,50 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 const refused = () => new Error('account state refused');
 const empty: AccountState = Object.freeze({ format: accountStateFormat, versions: Object.freeze({}) });
+type AccountReader = Pick<SyncStore, 'get' | 'recordToken'>;
+const snapshots = new WeakMap<AccountReader, { token: symbol; state: AccountState }>();
 /** missing -> empty; off-schema -> throws (fail closed, never overwritten). */
-export function readAccountState(store: Pick<SyncStore, 'get'>): AccountState {
+export function readAccountState(store: AccountReader): AccountState {
+  // The optional hook describes COMMITTED, readable state. Calling it even on a hit checks that the store is still open.
+  let token: symbol | undefined;
+  try { token = store.recordToken?.(accountNamespace, accountStateRecordId); } catch (error) { snapshots.delete(store); throw error; }
+  const cached = snapshots.get(store);
+  if (token !== undefined && cached?.token === token) return cached.state;
+  snapshots.delete(store);
   const v = store.get(accountNamespace, accountStateRecordId);
-  if (v === undefined) return empty;
-  if (!isObject(v) || Object.keys(v).join() !== 'format,versions' || v.format !== accountStateFormat || !isObject(v.versions)) throw refused();
-  const versions = Object.entries(v.versions);
-  if (versions.length > maxVersions || !versions.every(([, x]) => Array.isArray(x) && x.length === 2 && count(x[0]) && typeof x[1] === 'string')) throw refused();
-  return v as unknown as AccountState;
+  let state = empty;
+  if (v !== undefined) {
+    if (!isObject(v) || Object.keys(v).join() !== 'format,versions' || v.format !== accountStateFormat || !isObject(v.versions)) throw refused();
+    const versions = Object.entries(v.versions);
+    if (versions.length > maxVersions || !versions.every(([, x]) => Array.isArray(x) && x.length === 2 && count(x[0]) && typeof x[1] === 'string')) throw refused();
+    // Own the snapshot even for readers whose get() returns a shared value; nobody can mutate a cached version tuple.
+    const owned = Object.fromEntries(versions.map(([k, x]) => { const [at, value] = x as Version; return [k, Object.freeze([at, value] as const)]; }));
+    state = Object.freeze({ format: accountStateFormat, versions: Object.freeze(owned) });
+  }
+  if (token !== undefined) snapshots.set(store, { token, state });
+  return state;
+}
+/** Private selector caches; public Map/Set results are copies so callers cannot poison another reader's view. */
+type Selectors = { accepted: Set<string>; blocked: Set<string>; blocks: Map<string, boolean>; pins: Map<string, boolean>; timers: Map<string, number> };
+const selectors = new WeakMap<AccountState, Selectors>();
+function chatSelectors(store: AccountReader): Selectors {
+  const state = readAccountState(store), cached = selectors.get(state);
+  if (cached) return cached;
+  const out: Selectors = { accepted: new Set(), blocked: new Set(), blocks: new Map(), pins: new Map(), timers: new Map() };
+  let note: Version | null = null;
+  for (const [k, x] of Object.entries(state.versions)) {
+    if (k.startsWith('accept:')) out.accepted.add(k.slice(7));
+    else if (k.startsWith('block:')) { out.blocks.set(k.slice(6), x[1] === '1'); if (x[1] === '1') out.blocked.add(k.slice(6)); }
+    else if (k.startsWith('timer:') && /^\d{1,10}$/.test(x[1])) out.timers.set(k.slice(6), Number(x[1]));
+    else if (k.startsWith('chatpin:')) {
+      const id = k.slice(8);
+      out.pins.set(id, x[1] === '1');
+      if (id.startsWith('noteToSelf:') && (note === null || supersedes(note, x))) note = x;
+    }
+  }
+  if (note !== null) out.pins.set('noteToSelf:', note[1] === '1');
+  selectors.set(state, out);
+  return out;
 }
 /** Last-writer-wins: newer timestamp, or equal and the value sorts later by UTF-8 bytes. */
 export function supersedes(stored: Version | undefined, next: Version): boolean {
@@ -316,28 +352,14 @@ export const conversationPinKey = (scope: DraftScope, target: string) => `chatpi
  * account's own devices can write a noteToSelf key, so the newest one is this account's Note to Self, whatever aci it names). An
  * unreadable account state pins nothing here (fail closed: the snapshot's own `pinned` stays what the list shows).
  */
-export function conversationPins(store: Pick<SyncStore, 'get'>): ReadonlyMap<string, boolean> {
-  const out = new Map<string, boolean>();
-  let note: Version | null = null;
-  try {
-    for (const [k, x] of Object.entries(readAccountState(store).versions)) {
-      if (!k.startsWith('chatpin:')) continue;
-      const id = k.slice(8);
-      out.set(id, x[1] === '1');
-      if (id.startsWith('noteToSelf:') && (note === null || supersedes(note, x))) note = x;
-    }
-  } catch { return new Map(); }
-  if (note !== null) out.set('noteToSelf:', note[1] === '1');
-  return out;
+export function conversationPins(store: AccountReader): ReadonlyMap<string, boolean> {
+  try { return new Map(chatSelectors(store).pins); } catch { return new Map(); }
 }
 /** MSGR-14.9-DESKTOP: the history id of the timer-change system row of one converged timerUpdate. */
 export const systemTimerId = (timestamp: number, seconds: number) => `system-timer:${timestamp}:${seconds}`;
 /** MSGR-14.9-DESKTOP: the converged per-chat timers (timer:<peer aci>, LWW), peer aci -> seconds; unreadable = none (fail closed). */
-export function conversationTimers(store: Pick<SyncStore, 'get'>): ReadonlyMap<string, number> {
-  try {
-    return new Map(Object.entries(readAccountState(store).versions).filter(([k, x]) => k.startsWith('timer:') && /^\d{1,10}$/.test(x[1]))
-      .map(([k, x]) => [k.slice(6), Number(x[1])]));
-  } catch { return new Map(); }
+export function conversationTimers(store: AccountReader): ReadonlyMap<string, number> {
+  try { return new Map(chatSelectors(store).timers); } catch { return new Map(); }
 }
 /** MSGR-15.2-DESKTOP: the account-state key of one peer's verified identity (account-wide, never evicted). */
 export const verifyKey = (peerAci: string) => `verify:${peerAci}`;
@@ -387,21 +409,21 @@ export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
   });
 }
 /** MSGR-13.6-DESKTOP: the accepted peers; an unreadable account state accepts nobody (fail closed: a request stays a request). */
-export function acceptedPeers(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
-  try { return new Set(Object.keys(readAccountState(store).versions).filter((k) => k.startsWith('accept:')).map((k) => k.slice(7))); } catch { return new Set(); }
+export function acceptedPeers(store: AccountReader): ReadonlySet<string> {
+  try { return new Set(chatSelectors(store).accepted); } catch { return new Set(); }
 }
 /**
  * MSGR-15.8-DESKTOP: the peers the converged account state says are blocked (block:<aci> = '1', the blockSync reducer's
  * last-writer-wins key: a local Report or Block, or one synced from another device). An unreadable account state blocks
  * nobody here (the request list reads it; every SEND path fails closed through messages-policy.ts blockedDirect instead).
  */
-export function blockedPeers(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
-  return new Set([...blockKeys(store)].filter(([, blocked]) => blocked).map(([aci]) => aci));
+export function blockedPeers(store: AccountReader): ReadonlySet<string> {
+  try { return new Set(chatSelectors(store).blocked); } catch { return new Set(); }
 }
 /**
  * MSGR-15.7-DESKTOP: every peer a blockSync ever named, with its converged state (block:<aci> '1' = true, '0' = false). Where a
  * key exists it decides over the synced row's flag (messages-policy.ts blockDecides). Unreadable: none.
  */
-export function blockKeys(store: Pick<SyncStore, 'get'>): ReadonlyMap<string, boolean> {
-  try { return new Map(Object.entries(readAccountState(store).versions).filter(([k]) => k.startsWith('block:')).map(([k, x]) => [k.slice(6), x[1] === '1'])); } catch { return new Map(); }
+export function blockKeys(store: AccountReader): ReadonlyMap<string, boolean> {
+  try { return new Map(chatSelectors(store).blocks); } catch { return new Map(); }
 }

@@ -101,7 +101,11 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
  * index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
  * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed). */
 export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string; sequence: number }>;
-export interface SearchStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
+export interface SearchStore {
+  get(namespace: Namespace, id: string): unknown;
+  put(namespace: Namespace, id: string, value: unknown): Promise<void>;
+  recordToken?(namespace: Namespace, id: string): symbol;
+}
 export interface SearchPorts {
   /** The open device store, or null (closed, wiping). */
   store(): SearchStore | null;
@@ -116,6 +120,8 @@ export interface MessageSearch {
   transcript(chatRef: string, messageRef: string | null): Transcript | null;
   /** MSGR-14.4-DESKTOP: one LIVE (not deleted, pruned or expired), non-view-once message of the chat `chatRef` by its opaque ref, else null. */
   quotable(chatRef: string, messageRef: string): TranscriptMessage | null;
+  /** Main-process only: identity of the current live derive (store, writes and natural expiry); builds no transcript window. */
+  liveToken(chatRef: string): symbol | null;
   /** The typed production writer of message history and its index; resolves to how many messages were new. */
   recordMessageHistory(messages: readonly MessageInput[]): Promise<number>;
   /** Clears a local text's persisted sending marker after a relay 200; never revives a deleted or expired row. */
@@ -283,9 +289,10 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   // MSGR-14.4-DESKTOP: `byId` (built on the first quote resolution of a derive) maps a live id to its index, so a quote is
   // resolved against exactly the live set this derive shows: a deleted, pruned or expired original resolves to nothing, and
   // since the live set changing is what moves `revision`, a disappeared original repaints its quoting rows (no extra state).
-  type Derived = { store: SearchStore; generation: number; id: string; segments: number; live: Sequenced[]; refs: string[]; until: number; revision: number; sequence: number; byId?: Map<string, number> };
+  type Derived = { store: SearchStore; generation: number; manifestToken: symbol | undefined; token: symbol; id: string; segments: number;
+    live: Sequenced[]; refs: string[]; byRef: Map<string, number>; until: number; revision: number; sequence: number; byId?: Map<string, number> };
   const derived = new Map<string, Derived>(), maxDerived = 4;
-  let located: { store: SearchStore; generation: number; ref: string; n: number; c: Conversation } | null = null;
+  let located: { store: SearchStore; generation: number; manifestToken: symbol | undefined; ref: string; n: number; c: Conversation } | null = null;
   let framed: { revision: number; sequence: number; focusRef: string | null; result: Transcript } | null = null;
   const same = (a: readonly Stored[], b: readonly Stored[]) => a.length === b.length
     && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing && m.editedAt === o.editedAt && m.sending === o.sending
@@ -384,19 +391,22 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   /** The chat's live messages (cached, see above); 'empty' for a chat with no history yet; null when unreadable/unknown. Throws on off-schema. */
   const derive = (ref: string): Derived | 'empty' | null => {
     const store = readable();
-    if (!store || !isRef(ref)) return null;
-    if (located === null || located.store !== store || located.generation !== generation || located.ref !== ref) {
+    if (!store) { derived.clear(); located = null; framed = null; return null; }
+    if (!isRef(ref)) return null;
+    const manifestToken = store.recordToken?.(searchNamespace, manifestRecordId);
+    if (located === null || located.store !== store || located.generation !== generation || located.manifestToken !== manifestToken || located.ref !== ref) {
       const manifest = readManifest(store), n = manifest.findIndex((c) => chatRef(c.id) === ref), c = manifest[n];
       // MSGR-14.1-DESKTOP: a chat with no history yet is an empty transcript (its first sent or received message then
       // moves the revision), not an unknown one; whether the chat is listed at all is the boundary's decision.
       if (!c) return 'empty';
-      located = { store, generation, ref, n, c };
+      located = { store, generation, manifestToken, ref, n, c };
     }
     const { n, c } = located, now = ports.now();
     // MSGR-19.3-DESKTOP: the last few chats derived are kept by id, so an in-app notification's read of another chat neither
     // evicts the open chat's derive nor moves its revision (which would make the renderer re-fetch its whole window).
     let cached = derived.get(c.id) ?? null;
-    if (cached === null || cached.store !== store || cached.generation !== generation || cached.segments !== c.segments || now >= cached.until) {
+    if (cached === null || cached.store !== store || cached.generation !== generation || cached.manifestToken !== manifestToken
+      || cached.segments !== c.segments || now >= cached.until) {
       const live: Sequenced[] = [];
       let sequence = 0;
       for (let s = 0; s < c.segments; s++) {
@@ -407,7 +417,9 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
       const until = live.reduce((min, m) => (m.expiresAt !== null && m.expiresAt < min ? m.expiresAt : min), Infinity);
       const revision = cached !== null && same(cached.live, live) ? cached.revision : ++revisions;
-      cached = { store, generation, id: c.id, segments: c.segments, live, refs: live.map((m) => messageRef(c.id, m.id)), until, revision, sequence };
+      const refs = live.map((m) => messageRef(c.id, m.id));
+      cached = { store, generation, manifestToken, token: Symbol(), id: c.id, segments: c.segments, live, refs,
+        byRef: new Map(refs.map((r, i) => [r, i])), until, revision, sequence };
     }
     derived.delete(c.id); derived.set(c.id, cached);
     for (const id of derived.keys()) { if (derived.size <= maxDerived) break; derived.delete(id); }
@@ -492,9 +504,12 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       try {
         const d = isRef(focusRef) ? derive(ref) : null;
         if (d === null || d === 'empty') return null;
-        const i = d.refs.indexOf(focusRef), m = d.live[i];
+        const i = d.byRef.get(focusRef), m = i === undefined ? undefined : d.live[i];
         return m && m.viewOnce !== true && m.system === undefined ? view(d, m, focusRef) : null;
       } catch { return null; }
+    },
+    liveToken: (ref: string) => {
+      try { const d = derive(ref); return d === null ? null : d === 'empty' ? null : d.token; } catch { return null; }
     },
     recordMessageHistory: (batch: readonly MessageInput[]) => serial(async () => {
       if (!Array.isArray(batch) || batch.length === 0 || batch.length > maxBatch || !batch.every(validInput)) throw new Error('history refused');

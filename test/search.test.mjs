@@ -210,6 +210,41 @@ test('MSGR-14.25 pending receipts acknowledged after restart share one history s
   } finally { await g.cleanup(); }
 });
 
+test('MSGR-11.110 N1 indexed live lookups avoid linear ref scans and window replacement; tokens change on writes, expiry, store replacement and unlink', async () => {
+  const f = await searchFixture();
+  try {
+    let raw = f.h.store(), linked = true, reads = 0;
+    const wrap = (s) => ({ get: (ns, id) => { reads++; return s.get(ns, id); }, put: (ns, id, value) => s.put(ns, id, value),
+      recordToken: (ns, id) => s.recordToken(ns, id) });
+    let store = wrap(raw);
+    const s = createMessageSearch({ store: () => store, linked: () => linked, now: () => f.clock.now });
+    const chat = chatRef('conv-mara'), ref = messageRef('conv-mara', 'long-0'), expiry = f.clock.now + 100;
+    await s.recordMessageHistory(Array.from({ length: 1024 }, (_, i) => ({ conversationId: 'conv-mara', id: `long-${i}`, at: T - 60_000 + i,
+      outgoing: false, text: `lookup ${i}`, expiresAt: i === 0 ? expiry : null })));
+    const window = s.transcript(chat, null), token = s.liveToken(chat), baseline = reads, indexOf = Array.prototype.indexOf;
+    let scans = 0;
+    Array.prototype.indexOf = function (value, from) { if (this.length >= 1024 && value === ref) scans++; return indexOf.call(this, value, from); };
+    try {
+      for (let i = 0; i < 20; i++) { assert.equal(s.quotable(chat, ref).text, 'lookup 0'); assert.equal(s.liveToken(chat), token); }
+    } finally { Array.prototype.indexOf = indexOf; }
+    assert.equal(scans, 0, 'no history-length linear ref search per lookup');
+    assert.equal(reads, baseline, 'no history clones on warmed live reads');
+    assert.equal(s.transcript(chat, null), window, 'quotable/liveToken never construct or replace the transcript window');
+    await s.editMessage('conv-mara', 'long-0', 'current text', T + 1, false);
+    assert.notEqual(s.liveToken(chat), token); assert.equal(s.quotable(chat, ref).text, 'current text');
+    const edited = s.liveToken(chat);
+    f.clock.now = expiry - 1; assert.equal(s.liveToken(chat), edited); assert.equal(s.quotable(chat, ref).text, 'current text');
+    f.clock.now = expiry; assert.notEqual(s.liveToken(chat), edited); assert.equal(s.quotable(chat, ref), null);
+    const beforeStore = s.liveToken(chat);
+    // A fresh facade over the same committed records is still another store identity.
+    store = wrap(raw); assert.notEqual(s.liveToken(chat), beforeStore);
+    const beforeUnlink = s.liveToken(chat);
+    linked = false; assert.equal(s.liveToken(chat), null); assert.equal(s.quotable(chat, ref), null);
+    linked = true; assert.notEqual(s.liveToken(chat), beforeUnlink);
+    raw.close(); assert.equal(s.liveToken(chat), null); assert.equal(s.quotable(chat, messageRef('conv-mara', 'long-1')), null);
+  } finally { await f.cleanup(); }
+});
+
 test('AC1 chat-list search finds the seeded matches newest first, across chats, only in chats the list shows', async () => {
   const f = await searchFixture();
   try {

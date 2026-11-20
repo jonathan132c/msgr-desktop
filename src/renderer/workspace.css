@@ -263,20 +263,18 @@ body[data-view="workspace"] #sync-list { display: none; }
 .conversation-timer { display: flex; align-items: center; gap: var(--space-1); font-size: var(--ws-meta-size); color: var(--color-muted); }
 .conversation-actions { display: flex; gap: var(--space-2); }
 .pinned { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-3) var(--space-6) 0;
-  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-text);
+  padding: 0; border: 0; border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-text);
   font: inherit; text-align: left; }
 .pinned .icon { color: var(--color-accent); }
 .pinned-text { flex: 1; min-width: 0; }
 .pinned-count { font-size: var(--ws-meta-size); color: var(--color-muted); }
 .pinned[hidden] { display: none; }
-/* MSGR-14.8-DESKTOP: the banner's text + count are one button filling the 44 px surface row (pins.js / search.js open the pin). */
-.pinned-open { display: flex; flex: 1; align-items: center; gap: var(--ws-gap); min-width: 0; min-height: var(--size-control); padding: 0; border: 0;
-  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* MSGR-14.8-DESKTOP: the whole banner (glyph and padding included) is one 44 px button (pins.js / search.js open the pin). */
+.pinned-open { display: flex; flex: 1; align-items: center; gap: var(--ws-gap); min-width: 0; min-height: var(--size-control); padding: 0 var(--space-4); border: 0;
+  border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pinned-open .icon { flex-shrink: 0; }
 .pinned-open .pinned-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pinned-open:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-/* The pin answers for screen readers (#pin-live, pins.js): always in the tree, never hidden, clipped to nothing as .typing-live. */
-.pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
-  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Bottom-anchored by the first row's auto margin, not justify-content: flex-end, so a long transcript still scrolls to its top. */
 .transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
   gap: var(--space-3); padding: var(--space-6); }
@@ -618,7 +616,7 @@ button:disabled { cursor: default; }
 .block-action { align-self: flex-start; }
 .block-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 /* MSGR-16.5-DESKTOP: #appearance-note reuses the same card for an unsaved theme choice outside Settings; #appearance-live is clipped. */
-.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live, .pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
    The hover React action is the Reply action's quiet 44 px icon button, level with it one control further out (in the first

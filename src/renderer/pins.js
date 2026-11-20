@@ -7,7 +7,7 @@
 //     page is visible (paused while document.hidden, one ask on becoming visible) and at once on a chat switch and after a pin
 //     answer; ONE ask (index 0) while messages.pins' revision stands, and only when it moved one more ask per further pin,
 //     whose answers are kept and painted (moving on to the next pin asks nothing). No pins: the banner is hidden.
-//   - The banner's text and count are ONE button (#conversation-pinned-open). search.js opens the shown pinned message by the
+//   - The banner's glyph, text, count and padding are ONE button (#conversation-pinned-open). search.js opens the shown pinned message by the
 //     same navigation as a search result (messages.open around it: scrolled into view and data-highlighted) on a TRUSTED click
 //     or Enter / Space (no held-key repeat); after that this script shows the next pin (1 of 3 -> 2 of 3 -> 3 of 3 -> 1 of 3).
 //   - Pin / Unpin is an item of the message menus: quote.js's #quote-menu (#quote-menu-pin, a right-click over a row) and, on
@@ -45,9 +45,9 @@
     if (!one || selectedRef() !== shown.chat) return;
     index = i; banner.dataset.index = String(i);
     // Desktop.dc.html's banner copy: "Pinned: <text>" and, with more than one pin, "n of m".
-    text.textContent = `Pinned: ${one.text}`; count.textContent = n > 1 ? `${i + 1} of ${n}` : '';
+    text.textContent = `Pinned: ${one.text.trim() === '' ? 'Attachment' : one.text}`; count.textContent = n > 1 ? `${i + 1} of ${n}` : '';
     open.dataset.messageRef = one.messageRef; open.dataset.chatRef = shown.chat;
-    open.setAttribute('aria-label', `Pinned message${n > 1 ? ` ${i + 1} of ${n}` : ''}: ${one.text}`);
+    open.setAttribute('aria-label', `${text.textContent}${count.textContent ? ` ${count.textContent}` : ''}`);
     banner.hidden = false;
   };
   const arm = () => { if (timer === null && !document.hidden) timer = setTimeout(() => { timer = null; void ask(); }, pollMs); };
