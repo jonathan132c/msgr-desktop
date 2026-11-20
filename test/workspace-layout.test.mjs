@@ -210,8 +210,9 @@ for (const { name, report } of reports) {
     assert.deepEqual(t.defaultFontSizes, [16, 24]); assert.deepEqual(t.root, [16, 24]); assert.equal(t.ratio, 1.5);
     assert.ok(t.textElements > 100 && t.textElements <= t.elements, String(t.textElements)); assert.equal(t.unscaledCount, 0, JSON.stringify(t.unscaled));
     assert.deepEqual(t.fixed, [], 'no element keeps its size when the default text size rises');
-    // The text-less exceptions (Chromium's UA control font on icon-only buttons, their SVG and a checkbox) render no type.
-    assert.ok(t.textlessControlFont.elements.every((e) => /^(button|svg|path|circle|rect|input#diagnostics-opt-in)\b/.test(e)), JSON.stringify(t.textlessControlFont));
+    // The text-less exceptions (Chromium's UA control font on icon-only buttons, their SVG and the checkboxes; MSGR-20.6-DESKTOP
+    // Settings > Sounds' #sounds-toggle beside the diagnostics one) render no type.
+    assert.ok(t.textlessControlFont.elements.every((e) => /^(button|svg|path|circle|rect|input#diagnostics-opt-in|input#sounds-toggle)\b/.test(e)), JSON.stringify(t.textlessControlFont));
     assert.ok(t.headings.length >= 3);
     for (const h of t.headings) {
       assert.ok(Math.abs(h.large.px - h.base.px * 1.5) <= 0.05, h.id);

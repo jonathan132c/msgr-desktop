@@ -10,8 +10,6 @@
 // data-sends), bounded and named. The messages harness's peer is "Alice"; the story's "Mara" is any peer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
 import { composeFolders } from './fixtures/folders/state.mjs';
@@ -22,7 +20,6 @@ import { within } from './fixtures/unlink/harness.mjs';
 
 const ALICE = 'Alice Liddell', MARA = 'Mara Okafor', PRIYA = 'Priya Lal';
 const none = Object.freeze({ notification: 0, incoming: 0, outgoing: 0 });
-const read = (path) => readFile(new URL(`../${path}`, import.meta.url));
 
 /** The production UI over the real message path, with sounds.js last. */
 async function ui(f, { focused = true, bridge = f, folders = false } = {}) {
@@ -649,23 +646,36 @@ for (const [failure, options] of [['rejects', { reject: true }], ['throws', { th
   } finally { await f.cleanup(); }
 });
 
-test('MSGR-20.3 AC4 npm run build puts exactly the three files in dist/renderer/sounds/, byte-identical to the board assets', async () => {
-  const sums = { 'notification.wav': '7323c6ced9605a9b8a406cd088550d06d1a39dc8d37c9abfe52b536482468ad5',
-    'message_incoming.mp3': 'a5bff45cc4ce9af02afc9a0eb3c9b70fa1b5c31b8f686d5483fb43ffb9440f91',
-    'message_outgoing.wav': '551c9e9a322d29efb24582b7465d8c5605338bd263d5c84eb93c148cf0648d48' };
-  assert.deepEqual((await readdir(new URL('../dist/renderer/sounds/', import.meta.url))).sort(), Object.keys(sums).sort());
-  for (const [name, sum] of Object.entries(sums)) {
-    assert.equal(createHash('sha256').update(await read(`dist/renderer/sounds/${name}`)).digest('hex'), sum, `dist ${name}`);
-    assert.equal(createHash('sha256').update(await read(`src/renderer/sounds/${name}`)).digest('hex'), sum, `src ${name}`);
-  }
-  const notice = (await read('docs/third-party.md')).toString('utf8');
-  for (const origin of ['mixkit-software-interface-start-2574.wav', 'mixkit-message-pop-alert-2354.mp3', 'mixkit-long-pop-2358.wav', 'https://mixkit.co/license/#sfxFree']) assert.ok(notice.includes(origin), origin);
+test('MSGR-20.6 AC2 Message sounds unchecked: focused, unfocused and a taken send play nothing; checked again, a focused arrival plays message_incoming once', async () => {
+  const f = await messagesFixture();
+  try {
+    const view = await ui(f), p = await peer(f), field = view.by('composer-field'), composer = view.by('composer');
+    assert.ok(view.soundsSettingsLoaded, 'sounds-settings.js ran');
+    await second(view);
+    assert.equal(view.toggleSounds(false), false, 'the trusted uncheck held');
+    assert.deepEqual(view.storage.entries(), { 'msgr-sounds': 'off' });
+    await p.receive('quiet, focused');
+    await second(view);
+    assert.equal(unread(view, ALICE), '1', 'the focused arrival reached the list');
+    view.setFocus(false);
+    await p.receive('quiet, away');
+    await second(view);
+    assert.equal(unread(view, ALICE), '2', 'the unfocused arrival reached the list');
+    view.setFocus(true);
+    await open(view, ALICE);
+    field.value = 'quiet send'; field.dispatch('input');
+    field.dispatch('keydown', { key: 'Enter', shiftKey: false, isComposing: false, keyCode: 13 });
+    await view.until(() => composer.dataset.sends === '1', 'the send answered');
+    await view.idle();
+    assert.equal(composer.dataset.state, 'sent', 'messages.send took it');
+    assert.deepEqual(view.played(), none, 'nothing played for either arrival or the send');
+    // No reload: the same window. The quiet window the silent arrivals opened has expired, so only the toggle decides.
+    await second(view); view.elapseSoundWindow();
+    assert.equal(view.toggleSounds(true), true, 'the trusted re-check held');
+    await p.receive('audible again');
+    await second(view); await second(view);
+    assert.ok(view.by('transcript').children.some((n) => n.className === 'msg' && n.textContent.includes('audible again')), 'the arrival is on screen');
+    assert.deepEqual(view.played(), { notification: 0, incoming: 1, outgoing: 0 }, 'message_incoming exactly once');
+  } finally { await f.cleanup(); }
 });
-
-test('MSGR-20.3 AC5 sounds.js and its test are in the lint list; the script holds no authority and logs nothing', async () => {
-  const { scripts } = JSON.parse((await read('package.json')).toString('utf8'));
-  for (const file of ['src/renderer/sounds.js', 'test/sounds-ui.test.mjs', 'test/fixtures/sounds/sounds-ui.mjs']) assert.match(scripts.lint, new RegExp(`node --check ${file.replace(/\./g, '\\.')}( |$)`), file);
-  const source = (await read('src/renderer/sounds.js')).toString('utf8');
-  assert.doesNotMatch(source, /console\.|window\.msgr|invoke\(|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML|textContent\s*=/, 'no bridge, storage, network, logging or text writes');
-  assert.match(source, /new Audio\(`\.\/sounds\/\$\{file\}`\)/, 'relative URLs only');
-});
+// MSGR-20.3 AC4 / AC5 (bundled assets, lint list, script authority): test/sounds-assets.test.mjs.

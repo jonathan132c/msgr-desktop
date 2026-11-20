@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "169f30e1128f1d787ffc380c804774d03b292f8a2c696187fd3815fadbfc713b",
-  "startedAt": "2026-11-20T13:03:22.500Z",
+  "sourceDigest": "946a46e7ac23ed9a99d4d78a430cabc9c6d6a6075c38b886e45abf649e3117de",
+  "startedAt": "2026-11-20T14:52:31.915Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -533,6 +533,7 @@
           "composer-field:textarea",
           "onboarding-name:text",
           "diagnostics-opt-in:checkbox",
+          "sounds-toggle:checkbox",
           "folders-rename-name:text",
           "folders-new-name:text",
           "username-input:text"
@@ -1008,6 +1009,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-20T13:03:32.595Z",
+  "finishedAt": "2026-11-20T14:52:41.895Z",
   "result": "pass"
 }
