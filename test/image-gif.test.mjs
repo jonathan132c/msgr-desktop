@@ -13,17 +13,13 @@ import { readFile } from 'node:fs/promises';
 import { animatedGif, badGifs, compositeGif, frameColors, framePixels, gif, gifDelays, gifMetadataIn, gifSize, hasPostEoi, interlacedGif, lzwEncode, noEoiGif, postEoiCases, previousGif, stillGif } from './fixtures/attachments/gif-fixtures.mjs';
 import { evidenceDigest, gifCases, retainedFile, schema, ticket } from './fixtures/gif/write-retained.mjs';
 import { inProcessMedia } from './fixtures/attachments/harness.mjs';
+import { within } from './fixtures/unlink/harness.mjs';
 
 const gifModule = await import('../dist/main/image-gif.js').catch(() => ({}));
 const { animBudget, animEdge, checkFramesReply = () => null, checkReply, gifMaxFrames, imageKind, maxDelayMs, maxPlays, minDelayMs } = decoder;
 const v = 'msgr-media-decode/1';
 const ask = (bytes, purpose) => prepareMedia({ v, id: 7, bytes: new Uint8Array(bytes), ...(purpose ? { purpose } : {}) });
 const rgbaOf = (colors) => Buffer.concat(colors.map((c) => Buffer.from(c.length === 4 ? c : [...c, 255])));
-const within = (promise, name) => {
-  let timer;
-  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${name}: no signal within 5000 ms`)), 5000); })])
-    .finally(() => clearTimeout(timer));
-};
 
 for (const c of postEoiCases()) {
   test(`MSGR-11.129 post-EOI worker: ${c.name} strips payload and unused bits through prepareMedia`, () => {
