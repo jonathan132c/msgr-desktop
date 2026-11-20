@@ -395,19 +395,20 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
    by 35 %. The new row grows from no height, so older rows glide up (transcript.js keeps the newest in view through that
    growth by its ResizeObserver). The typing row of the same chat fades 6 px upward first (#typing data-out). The row's start
    (0 / 70 / 140 ms in order, after the 140 ms typing-out) is search.js's data-arrive-delay, read here with attr() and
-   inherited by the bubble, so no script writes a style. */
+   inherited by the bubble, so no script writes a style. row-grow fills backwards only (no 240 px cap after it ends) and
+   its first frame drops the block padding (the own row is its own padded bubble), so every row opens from 0. */
 #transcript > [data-arrived] {
   --ws-arrive-delay: attr(data-arrive-delay type(<time>), 0ms);
 }
 #transcript > .msg-own[data-arrived] { transform-origin: 100% 100%;
-  animation: send-in var(--ws-send-in-time) var(--ws-send-in-ease) both, row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) both; animation-delay: var(--ws-arrive-delay); }
-#transcript > .msg[data-arrived] { animation: row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) both; animation-delay: var(--ws-arrive-delay); }
+  animation: send-in var(--ws-send-in-time) var(--ws-send-in-ease) both, row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) backwards; animation-delay: var(--ws-arrive-delay); }
+#transcript > .msg[data-arrived] { animation: row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) backwards; animation-delay: var(--ws-arrive-delay); }
 #transcript > .msg[data-arrived] > .msg-bubble { transform-origin: 0% 100%; animation: recv-in var(--ws-recv-in-time) var(--ws-recv-in-ease) both; animation-delay: var(--ws-arrive-delay); }
 #typing[data-out] { animation: typing-out var(--ws-typing-out-time) ease-in both; }
 @keyframes send-in { 0% { transform: translate(-56px, 74px) scale(.9, .82); background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-control); opacity: .9; }
   55% { background: var(--color-accent); color: var(--color-on-accent); } 100% { transform: none; opacity: 1; } }
 @keyframes recv-in { 0% { transform: translateY(96px) scale(.94); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; opacity: 1; } }
-@keyframes row-grow { from { max-height: 0; } to { max-height: var(--ws-row-grow-max); } }
+@keyframes row-grow { from { max-height: 0; padding-block: 0; } to { max-height: var(--ws-row-grow-max); } }
 @keyframes typing-out { to { opacity: 0; transform: translateY(var(--ws-typing-out-lift)); } }
 @keyframes fade-only { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {

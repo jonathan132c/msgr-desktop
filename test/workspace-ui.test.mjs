@@ -315,7 +315,8 @@ test('MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the art
   assert.match(frames['send-in'], /0% \{ transform: translate\(-56px, 74px\) scale\(\.9, \.82\); background: var\(--color-surface\); color: var\(--color-text\); border-radius: var\(--radius-control\); opacity: \.9; \}/);
   assert.match(frames['send-in'], /55% \{ background: var\(--color-accent\); color: var\(--color-on-accent\); \} 100% \{ transform: none; opacity: 1; \}/);
   assert.match(frames['recv-in'], /0% \{ transform: translateY\(96px\) scale\(\.94\); opacity: 0; \} 35% \{ opacity: 1; \} 100% \{ transform: none; opacity: 1; \}/);
-  assert.match(frames['row-grow'], /from \{ max-height: 0; \} to \{ max-height: var\(--ws-row-grow-max\); \}/);
+  // The own row is its own padded bubble (content-box), so the start frame also collapses its block padding: it opens from 0.
+  assert.match(frames['row-grow'], /from \{ max-height: 0; padding-block: 0; \} to \{ max-height: var\(--ws-row-grow-max\); \}/);
   assert.match(frames['typing-out'], /to \{ opacity: 0; transform: translateY\(var\(--ws-typing-out-lift\)\); \}/);
   assert.match(frames['fade-only'], /from \{ opacity: 0; \} to \{ opacity: 1; \}/);
   for (const body of Object.values(frames)) {
@@ -328,8 +329,12 @@ test('MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the art
   const rule = (selector) => css.match(new RegExp(`\\n${selector.replace(/[.()[\]>#-]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
   // The start of each arrival is search.js's data-arrive-delay (0 / 70 / 140 ms), read with attr() and inherited by the bubble.
   assert.match(rule('#transcript > [data-arrived]'), /\n {2}--ws-arrive-delay: attr\(data-arrive-delay type\(<time>\), 0ms\);\n/);
-  assert.match(rule('#transcript > .msg-own[data-arrived]'), /transform-origin: 100% 100%;\s+animation: send-in var\(--ws-send-in-time\) var\(--ws-send-in-ease\) both, row-grow var\(--ws-row-grow-time\) var\(--ws-row-grow-ease\) both; animation-delay: var\(--ws-arrive-delay\);/);
-  assert.match(rule('#transcript > .msg[data-arrived]'), /animation: row-grow var\(--ws-row-grow-time\) var\(--ws-row-grow-ease\) both; animation-delay: var\(--ws-arrive-delay\);/);
+  assert.match(rule('#transcript > .msg-own[data-arrived]'), /transform-origin: 100% 100%;\s+animation: send-in var\(--ws-send-in-time\) var\(--ws-send-in-ease\) both, row-grow var\(--ws-row-grow-time\) var\(--ws-row-grow-ease\) backwards; animation-delay: var\(--ws-arrive-delay\);/);
+  assert.match(rule('#transcript > .msg[data-arrived]'), /animation: row-grow var\(--ws-row-grow-time\) var\(--ws-row-grow-ease\) backwards; animation-delay: var\(--ws-arrive-delay\);/);
+  // row-grow fills backwards only: once it ends its 240 px cap is gone, so a taller row is never clipped while data-arrived stays.
+  for (const sel of ['#transcript > .msg-own[data-arrived]', '#transcript > .msg[data-arrived]']) {
+    assert.doesNotMatch(rule(sel), /row-grow [^,;]*\b(both|forwards)\b/, `${sel}: row-grow keeps no forwards fill`);
+  }
   assert.match(rule('#transcript > .msg[data-arrived] > .msg-bubble'), /transform-origin: 0% 100%; animation: recv-in var\(--ws-recv-in-time\) var\(--ws-recv-in-ease\) both; animation-delay: var\(--ws-arrive-delay\);/);
   assert.match(rule('#typing[data-out]'), /animation: typing-out var\(--ws-typing-out-time\) ease-in both;/);
   const marked = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}\n]*\[data-arrived\][^{}\n]*) \{/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
