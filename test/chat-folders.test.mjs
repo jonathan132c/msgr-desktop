@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { accountView, readAccountState } from '../dist/main/account-sync-reducers.js';
 import { readAccountProgress } from '../dist/main/account-sync.js';
 import { maxFolders } from '../dist/main/account-sync-codec.js';
+import { createChatFolders } from '../dist/main/chat-folders.js';
 import { conformsToSchema, events, folder } from './fixtures/account-sync/phone.mjs';
 import { alice, composeFolders, foldersFixture, groupId, refs } from './fixtures/folders/state.mjs';
 
@@ -324,5 +325,39 @@ test('AC1 unlinked or an unreadable account state: no write lands (done false / 
     await f.h.store().put('profile', 'account-state', { format: 'msgr-account-state/9', versions: {} });
     await assert.rejects(f.call('chats.folderCreate', { name: 'Late' }), refused);
     assert.deepEqual((await f.tabs()).map((t) => t.kind), ['all', 'unread'], 'off-schema: fail closed, no user folder');
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-11.98-DESKTOP R1 (review nit 1): the Undo window is measured from when the delete APPLIED here, not from when the
+// own-device send returned. The emit port below is account-sync.ts emit (local apply, then the send) with the injected clock
+// moved on while it is awaited, as a slow seal / relay round trip would; the service is composed as main.ts composes it.
+const slowEmit = (f, latencyMs) => createChatFolders({ store: () => f.h.store(), linked: () => true, ownAci: () => f.h.ctx.aci,
+  members: () => f.h.chats.members(), now: () => f.h.clock.now,
+  emit: async (event) => { const outcome = await f.h.account.emit(event); f.h.clock.now += latencyMs; return outcome; } });
+
+test('MSGR-11.98 R1 send latency never extends the Undo window: 7000 ms spent in emit after the local apply leaves nothing to undo', async () => {
+  const f = await foldersFixture();
+  try {
+    await threeFolders(f);
+    const slow = slowEmit(f, 7000), id = view(f)[1].id, deletedAt = f.h.clock.now;
+    assert.equal(await slow.remove(id), true);
+    assert.deepEqual([names(f), f.h.clock.now], [['A', 'C'], deletedAt + 7000], 'applied, and the send took 7 s on the injected clock');
+    await f.settled(); await f.h.phoneReads();
+    const sends = f.h.sends().length, puts = f.h.accountPuts();
+    assert.equal(await slow.undo(), false, '7 s after the delete applied: past the 5 s window, whatever the send took');
+    await f.settled('expired undo');
+    assert.deepEqual([names(f), f.h.sends().length, f.h.accountPuts(), await phoneGets(f)], [['A', 'C'], sends, puts, []], 'nothing written or sent');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.98 R1 positive control: with 4000 ms of send latency an Undo at once is still inside the window and restores the folder', async () => {
+  const f = await foldersFixture();
+  try {
+    await threeFolders(f);
+    const before = deepCopy(view(f)), slow = slowEmit(f, 4000);
+    assert.equal(await slow.remove(before[1].id), true);
+    f.h.clock.now += 999; // deletedAt + 4999
+    assert.equal(await slow.undo(), true);
+    assert.deepEqual(view(f), before, 'restored exactly');
   } finally { await f.cleanup(); }
 });

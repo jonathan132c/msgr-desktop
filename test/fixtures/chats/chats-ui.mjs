@@ -88,7 +88,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const deleteSource = withDeletes ? await read('delete.js').catch(() => '') : '';
   // MSGR-15.7-DESKTOP: the Block / Unblock script and the confirm's two disclosures, read from the shipped markup ('' before it).
   const blockSource = withBlock ? await read('block.js').catch(() => '') : '';
-  const blockHtml = withBlock ? await read('index.html').catch(() => '') : '';
+  const blockHtml = withBlock || folders ? await read('index.html').catch(() => '') : '';
   const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
   const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
@@ -342,6 +342,16 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       element('p', 'chat-delete-copy'), tree(element('div'), button('chat-delete-cancel', 'Cancel'), button('chat-delete-ok', 'Delete'))));
     chatDialog.setAttribute('role', 'alertdialog'); chatDialog.setAttribute('aria-modal', 'true'); chatDialog._hidden = true;
     overlayNodes.push(dialog, chatDialog, live, toast);
+    // MSGR-11.98-DESKTOP: the visible, non-live failure line #folder-note, modeled ONLY when the shipped markup carries it (the
+    // pre-fix renderer has none), with the class, role / aria-live and hidden the markup gives it, as #block-note below.
+    const note = /<p id="folder-note"([^>]*)>/.exec(blockHtml);
+    if (note) {
+      const node = element('p', 'folder-note'), attr = (name) => new RegExp(`\\s${name}="([^"]*)"`).exec(note[1])?.[1] ?? null;
+      node.className = attr('class') ?? '';
+      for (const name of ['role', 'aria-live', 'aria-atomic']) if (attr(name) !== null) node.setAttribute(name, attr(name));
+      node._hidden = /\shidden(\s|$)/.test(note[1]);
+      overlayNodes.push(node);
+    }
   }
   // MSGR-15.8-DESKTOP: with `requests`, index.html's Report confirm (hidden alertdialog: the title's name span, the copy, Cancel,
   // Report) after the chat delete confirm; its copy is the shipped markup's (requests-ui.test.mjs pins the two equal).

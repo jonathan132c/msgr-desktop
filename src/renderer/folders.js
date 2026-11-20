@@ -21,6 +21,11 @@
 //     shows the Undo toast (#folder-undo) for undoMs: Undo sends chats.folderUndo (it names nothing: the main process holds
 //     the folder and its own clock decides; this timer only hides the toast) and focus goes to the restored folder.
 //     What happened is said in #folder-undo-live (ONE always-present polite status region whose TEXT changes).
+//     MSGR-11.98-DESKTOP: opening the confirm hides a showing toast; a press inside the confirm off its buttons refocuses
+//     Cancel (Escape / Tab keep working); keyboard focus or the pointer on the toast pauses its timer (undoMs again once
+//     both left; the main clock still decides); while it shows, a trusted Ctrl/Cmd+Z outside a text field or modal is its
+//     Undo (keyboard users need not Tab to the document's end within undoMs); a toast hidden with focus in it returns focus where the delete left it; a
+//     refused delete / Undo is also SHOWN in the non-live #folder-note until the next confirm, a success or unlink.
 //   - the chat-row menu (#row-menu, right-click or Shift+F10 / ContextMenu on a row): "Move to folder" lists the user folders
 //     (the one holding the chat marked) and "Remove from folder"; a choice is one chats.folderMove. MSGR-13.7-DESKTOP: above it,
 //     the chat's own actions: Pin / Unpin (chats.pin, the label from the row's data-pinned), Mark as read (messages.read),
@@ -60,6 +65,7 @@
   const undoBox = by('folder-undo'), undoText = by('folder-undo-text'), undoButton = by('folder-undo-button'), undoLive = by('folder-undo-live');
   if (!confirmBox || !confirmName || !confirmCancel || !confirmOk || !undoBox || !undoText || !undoButton || !undoLive) return;
   const undoMs = 5000; // chat-folders.ts undoWindowMs: the main process's clock decides, this only hides the toast
+  const note = by('folder-note'); // MSGR-11.98-DESKTOP: the visible (non-live) failure line; absent markup: announced only
   // MSGR-13.7-DESKTOP: the row menu's conversation actions and the chat delete confirm (absent markup: the menu is Move to folder only).
   const act = { pin: by('row-menu-pin'), read: by('row-menu-read'), window: by('row-menu-window'), remove: by('row-menu-delete') };
   const rowActions = by('row-menu-actions'), chatBox = by('chat-delete-confirm'), chatName = by('chat-delete-name');
@@ -168,7 +174,7 @@
         paintStrip(); paintSettings();
       }
     }
-    if (!linked) { closeMenu(menu, false); closeMenu(rowMenu, false); if (asking.ref !== null) closeConfirm(false); if (chatAsking.ref !== null) closeChatConfirm(false); hideUndo('unlinked'); }
+    if (!linked) { closeMenu(menu, false); closeMenu(rowMenu, false); if (asking.ref !== null) closeConfirm(false); if (chatAsking.ref !== null) closeChatConfirm(false); hideUndo('unlinked'); showNote(''); }
     settings.hidden = !linked;
     strip.dataset.state = s === null ? 'unavailable' : linked ? 'linked' : 'unlinked';
     strip.dataset.answers = String(++answers);
@@ -284,9 +290,11 @@
   // MSGR-13.5-DESKTOP: the delete confirm dialog and the Undo toast.
   const asking = { ref: null, name: '', opener: null, from: null };
   const announce = (text) => write(undoLive, text);
+  const showNote = (text) => { if (note) { write(note, text); note.hidden = text === ''; } };
   const askDelete = (ref, opener, from) => {
     const t = tabOf(ref);
     if (!t || t.kind !== 'user') return;
+    hideUndo('replaced'); showNote(''); // MSGR-11.98-DESKTOP: no toast left over (or clickable through) the modal
     asking.ref = ref; asking.name = t.name; asking.opener = opener; asking.from = from;
     write(confirmName, t.name); confirmBox.hidden = false; confirmBox.dataset.state = 'open';
     confirmCancel.focus();
@@ -303,12 +311,29 @@
     if (event.key === 'Escape') { event.preventDefault(); cancelDelete(); return; }
     if (event.key === 'Tab') { event.preventDefault(); (event.target === confirmCancel ? confirmOk : confirmCancel).focus(); }
   });
+  // MSGR-11.98-DESKTOP: a press inside the dialog off its two buttons leaves focus outside the trap; it goes back to Cancel.
+  confirmBox.addEventListener('click', (event) => { if (asking.ref !== null && event.target !== confirmCancel && event.target !== confirmOk) confirmCancel.focus(); });
   let undoTimer = null;
+  const restored = { ref: null, from: null, back: null };
+  const visible = (n) => { for (let e = n; e; e = e.parentNode) { if (e === document.body) return true; if (e.hidden) return false; } return false; };
   const hideUndo = (state) => {
     if (undoTimer !== null) { clearTimeout(undoTimer); undoTimer = null; }
-    if (!undoBox.hidden) { undoBox.hidden = true; undoBox.dataset.state = state; }
+    if (undoBox.hidden) return;
+    const had = undoBox.contains(document.activeElement);
+    undoBox.hidden = true; undoBox.dataset.state = state;
+    // MSGR-11.98-DESKTOP: focus never stays in the hidden toast (it would drop to <body>): back where the delete left it.
+    if (had) (visible(restored.back) ? restored.back : made.get(active))?.focus();
   };
-  const restored = { ref: null, from: null };
+  // MSGR-11.98-DESKTOP: keyboard focus or the pointer on the toast pauses its timer; once both left it runs undoMs again.
+  // The main process's own window is never extended: a late Undo answers "no longer available".
+  const paused = { focus: false, pointer: false };
+  const armUndo = () => {
+    if (undoTimer !== null) { clearTimeout(undoTimer); undoTimer = null; }
+    if (!undoBox.hidden && !paused.focus && !paused.pointer) undoTimer = setTimeout(() => { undoTimer = null; hideUndo('expired'); }, undoMs);
+  };
+  for (const [type, key, on] of [['focusin', 'focus', true], ['focusout', 'focus', false], ['pointerenter', 'pointer', true], ['pointerleave', 'pointer', false]]) {
+    undoBox.addEventListener(type, () => { paused[key] = on; armUndo(); });
+  }
   confirmOk.addEventListener('click', async (event) => {
     if (event.isTrusted !== true || asking.ref === null) return; // a script-made click deletes nothing
     const { ref, name, from } = asking, at = user().findIndex((t) => t.ref === ref);
@@ -321,13 +346,13 @@
     if (from === 'settings') { const rest = user(); (rest.length > 0 ? listed.get(rest[Math.min(at, rest.length - 1)].ref)?.item : newName)?.focus(); }
     else focusTab(ok ? active : (tabOf(ref) ? ref : active));
     confirmBox.dataset.answer = ok ? 'done' : 'refused';
-    if (!ok) { announce(`Couldn't delete ${name}.`); return; }
-    restored.ref = ref; restored.from = from;
-    write(undoText, `${name} deleted. Its chats are still in All.`); announce(`${name} deleted. Undo is available for 5 seconds.`);
-    undoBox.hidden = false; undoBox.dataset.state = 'shown';
-    undoTimer = setTimeout(() => { undoTimer = null; hideUndo('expired'); }, undoMs);
+    if (!ok) { announce(`Couldn't delete ${name}.`); showNote(`Couldn't delete ${name}.`); return; }
+    restored.ref = ref; restored.from = from; restored.back = document.activeElement;
+    write(undoText, `${name} deleted. Its chats are still in All.`); announce(`${name} deleted. Undo is available for 5 seconds: Control or Command Z.`);
+    showNote(''); undoBox.hidden = false; undoBox.dataset.state = 'shown';
+    paused.focus = undoBox.contains(document.activeElement); paused.pointer = false; armUndo();
   });
-  undoButton.addEventListener('click', async () => {
+  const undoNow = async () => {
     if (undoBox.hidden) return;
     const { ref, from } = restored;
     hideUndo('asked');
@@ -335,8 +360,19 @@
     const ok = r !== null && r.done === true;
     await reload();
     if (from === 'settings') (ok ? listed.get(ref)?.item : newName)?.focus(); else focusTab(ok && tabOf(ref) ? ref : active);
-    announce(ok ? 'Folder restored.' : 'Undo is no longer available.');
+    announce(ok ? 'Folder restored.' : 'Undo is no longer available.'); showNote(ok ? '' : 'Undo is no longer available.');
     undoBox.dataset.state = ok ? 'restored' : 'unavailable';
+  };
+  undoButton.addEventListener('click', undoNow);
+  // MSGR-11.98-DESKTOP: the toast is the document's last node, so Tab alone may not reach it within undoMs. While it shows,
+  // a trusted Ctrl/Cmd+Z anywhere outside a text field (the field's own undo wins) and outside a modal is its Undo, without
+  // moving focus first (button aria-keyshortcuts; the deleted announcement names the keys).
+  const typing = (n) => n?.tagName === 'INPUT' || n?.tagName === 'TEXTAREA' || n?.isContentEditable === true;
+  document.addEventListener('keydown', (event) => {
+    if (undoBox.hidden || event.isTrusted !== true || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (String(event.key).toLowerCase() !== 'z' || typing(event.target) || asking.ref !== null || (chatBox && !chatBox.hidden)) return;
+    event.preventDefault();
+    undoNow();
   });
   items.edit.addEventListener('click', () => { const ref = open.ref; closeMenu(menu, false); if (ref !== null) { goSettings(); openEditor(ref); } });
   items.reorder.addEventListener('click', () => { const ref = open.ref; closeMenu(menu, false); if (ref !== null) { goSettings(); listed.get(ref)?.item.focus(); } });

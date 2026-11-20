@@ -592,9 +592,9 @@ button:disabled { cursor: default; }
 .safety-changed-text { margin: 0; line-height: 1.4; }
 .safety-help { margin: 0; font-size: var(--ws-meta-size); }
 /* MSGR-13.5-DESKTOP deleting a chat folder (folders.js; no reference artboard, named gap). The confirm is a modal over the
-   whole window (the workspace and Settings alike): the folder menu's surface panel (radius 16, surface) centred, holding
-   the Unlink this computer confirm's heading, copy and Cancel / Delete pair (link.css .unlink-actions, .devices-button,
-   .unlink-confirm). The Undo toast is Desktop.dc.html's linked-state footer card (12 px padding, 16 px radius, surface,
+   whole window (the workspace and Settings alike): the folder menu's surface panel (radius 16, surface) centred, holding its
+   own heading and copy (below; not link.css .unlink-dialog h3 / p) and the Unlink this computer confirm's Cancel / Delete
+   pair (link.css .unlink-actions, .devices-button, .unlink-confirm). The Undo toast is Desktop.dc.html's linked-state footer card (12 px padding, 16 px radius, surface,
    13 px muted line) with the 44 px accent Undo, at the window's bottom edge above everything. Every value is an existing
    token or --ws- name; #folder-undo-live is visually clipped like #typing-live. */
 .folder-confirm { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: var(--space-6); }
