@@ -50,6 +50,10 @@ test('nothing identifying crosses IPC: messages.read answers a done flag only; m
     const answers = [await f.call('messages.read', { chatRef: await f.ref(ALICE) }), ...await f.transcript(ALICE)];
     assert.deepEqual(answers[0], { schemaVersion: 1, done: true });
     assert.deepEqual(answers.slice(1).map((r) => [r.outgoing, r.state]), [[false, ''], [true, 'sent']]);
+    // MSGR-19.3-DESKTOP: rows carry only the opaque per-chat append position, never the stored timestamp. Append positions
+    // differ from chronological order because the outgoing message was stored first.
+    assert.deepEqual(answers.slice(1).map((r) => r.sequence), [2, 1]);
+    assert.ok(answers.slice(1).every((r) => !('at' in r)), 'no timestamp field in messages.list');
     const joined = JSON.stringify([...answers, ...f.responses]);
     for (const id of [alice, bob, f.h.ctx.aci, 'conv-alice', `${alice}:${T}`, String(T)]) assert.ok(!joined.includes(id), id);
   } finally { await f.cleanup(); }

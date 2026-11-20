@@ -62,5 +62,13 @@
     "retrieved": "2026-10-25",
     "method": "original authored HTML from canvas preview srcdoc file map",
     "sha256": "246e31d4390db0b171781591ad96e9fa87394a887cce743ae0670fd73d41e8c4"
+  },
+  "DesktopInAppNotification": {
+    "file": "design/exports/DesktopInAppNotification.dc.html",
+    "page": "Desktop",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU",
+    "retrieved": "2026-11-07",
+    "method": "verbatim authored board export design/msgr/DesktopInAppNotification.dc.html",
+    "sha256": "5deb3794cf8a225aec18fa2d7b80b5cadb6b86e55c7d7d841046bd53e7e75f08"
   }
 }

@@ -397,12 +397,12 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       '<script src="./gif.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
-      '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
+      '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
       // MSGR-16.4-DESKTOP: Settings > Username.
       '<script src="./username.js" defer>', '<script src="./viewer.js" defer>',
       // MSGR-14.24-DESKTOP: received voice-note playback controls.
       '<script src="./voice.js" defer>'],
-    'exactly the reviewed bundled scripts, all external');
+    'exactly the reviewed bundled scripts, including MSGR-19.3-DESKTOP toasts, all external');
   assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'"]) {

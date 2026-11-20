@@ -69,7 +69,7 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
-  block: withBlock = false, voice: withVoice = false } = {}) {
+  block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -91,6 +91,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const blockHtml = withBlock ? await read('index.html').catch(() => '') : '';
   const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
   const voiceSource = withVoice ? await read('voice.js') : '';
+  const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [];
   let focused = null;
@@ -155,7 +156,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
         if (selector !== '[role="option"]' && !data) throw new Error(`unsupported selector ${selector}`);
         for (let e = this; e; e = e.parentNode) if (data ? e.dataset?.[key] !== undefined : e.attrs?.role === 'option') return e; return null; },
       contains(node) { for (let e = node; e; e = e.parentNode) if (e === this) return true; return false; },
-      focus() { focused = this; }, scrollIntoView(options) { scrolls.push({ node: this, options }); notify(); },
+      focus() { if (focused === this) return; const old = focused; focused = this;
+        if (withToasts) { old?.dispatch('blur'); this.dispatch('focus'); } }, scrollIntoView(options) { scrolls.push({ node: this, options }); notify(); },
+      dispatchEvent(event) { return !this.dispatch(event.type, event).defaultPrevented; },
       dispatch(type, init = {}) { const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
         for (let e = this; e; e = e.parentNode) for (const fn of e.listeners[type] ?? []) fn(event); return event; },
       // MSGR-14.25-DESKTOP: the platform's dispatchEvent of a script-made event (CustomEvent below): synchronous, at this node,
@@ -201,6 +204,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   };
 
   const root = element('#document'), html = element('html'), body = element('body'); body.dataset.view = 'link'; tree(root, html); tree(html, body);
+  if (withToasts) { const region = element('div', 'toasts'); region.setAttribute('role', 'region'); region.setAttribute('aria-label', 'Notifications'); body.append(region); }
   const rail = tree(element('nav', 'rail'), ...ids('rail-chats', 'rail-calls', 'rail-stories', 'rail-theme', 'rail-settings'));
   const workspace = element('div', 'workspace'); workspace.dataset.pane = 'list'; workspace.dataset.details = 'open';
   const compose = element('button', 'new-message'); compose.disabled = true; compose.setAttribute('aria-expanded', 'false');
@@ -438,7 +442,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     '(prefers-reduced-motion: reduce)': reducedMotion };
   const mediaListeners = {};
   // innerWidth / innerHeight: the modeled window's viewport (MSGR-14.4-DESKTOP quote.js keeps its menu inside it).
-  const window = { innerWidth: 1280, innerHeight: 800, addEventListener: (type, fn) => root.addEventListener(type, fn), matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
+  // MSGR-19.3-DESKTOP: window focus / blur fire only through setFocus(); every other window event (MSGR-14.24-DESKTOP
+  // voice.js's pagehide) is heard on the document root, where the tests dispatch it.
+  const windowListeners = {};
+  const window = { innerWidth: 1280, innerHeight: 800, addEventListener: (type, fn) => {
+    if (type === 'focus' || type === 'blur') (windowListeners[type] ??= []).push(fn); else root.addEventListener(type, fn); },
+    matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
     addEventListener(type, fn) { if (type === 'change') (mediaListeners[q] ??= []).push(fn); } }) };
   const setMedia = (q, value) => { media[q] = value; for (const fn of mediaListeners[q] ?? []) fn({ matches: value, media: q }); };
   class MutationObserver { constructor(fn) { this.fn = fn; }
@@ -465,15 +474,18 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     }
   };
   window.msgr = Object.freeze({ invoke });
-  const timers = []; let armedTotal = 0;
-  const setTimeout = (fn, ms) => { armedTotal++; timers.push({ fn, ms, id: armedTotal }); notify(); return armedTotal; };
+  const timers = []; let armedTotal = 0, clock = 0;
+  const setTimeout = (fn, ms) => { armedTotal++; timers.push({ fn, ms, at: clock + ms, id: armedTotal }); notify(); return armedTotal; };
   const clearTimeout = (id) => { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); };
   let pageHidden = false;
   const document = { body, documentElement: html, getElementById: (id) => byId.get(id) ?? null, createElement: (tag) => element(tag),
     createElementNS: (_ns, tag) => element(tag), createComment: (text) => element('#comment'), addEventListener: (type, fn) => root.addEventListener(type, fn),
+    hasFocus: () => windowFocused,
+    get activeElement() { return focused; },
     get hidden() { return pageHidden; }, get visibilityState() { return pageHidden ? 'hidden' : 'visible'; } };
   /** The page is hidden (minimized, another tab/space) or shown again: document.hidden, then one visibilitychange. */
   const setHidden = (value) => { pageHidden = Boolean(value); root.dispatch('visibilitychange'); notify(); };
+  const setFocus = (value) => { windowFocused = Boolean(value); for (const fn of windowListeners[windowFocused ? 'focus' : 'blur'] ?? []) fn(); notify(); };
   // MSGR-14.10-DESKTOP: the platform's FileReader over the fake File below (readAsDataURL answers in a later microtask, as the
   // platform answers asynchronously; every read is recorded in `reads`, its slice range and size).
   const reads = [];
@@ -498,8 +510,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-14.25-DESKTOP: the platform CustomEvent (type, detail, bubbles; isTrusted false: a script made it), for dispatchEvent.
   class CustomEvent { constructor(type, init = {}) { this.type = String(type); this.detail = init.detail ?? null; this.bubbles = init.bubbles === true; this.cancelable = init.cancelable === true;
     this.isTrusted = false; this.defaultPrevented = false; this.target = null; } preventDefault() { if (this.cancelable) this.defaultPrevented = true; } }
+  // MSGR-19.3-DESKTOP: performance.now() is the harness's controlled clock (toasts.js measures its remaining time on it).
   const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader, atob: globalThis.atob,
-    Uint8ClampedArray: RendererRgba, getComputedStyle, CustomEvent });
+    Uint8ClampedArray: RendererRgba, getComputedStyle, CustomEvent, performance: { now: () => clock } });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search) vm.runInContext(searchSource, context);
@@ -594,7 +607,13 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-14.7-DESKTOP: with `deletes: true` the production Delete for me script (src/renderer/delete.js) runs last, as in
   // index.html. MSGR_RENDERER_SRC without a delete.js runs nothing for it (the pre-fix renderer).
   if (withDeletes && deleteSource !== '') vm.runInContext(deleteSource, context);
-  // MSGR-15.7-DESKTOP: with `block: true` the production Block / Unblock script runs after delete.js, as in index.html.
+  // MSGR-19.3-DESKTOP: with `toasts: true` the production toast script runs after delete.js, as in index.html.
+  if (withToasts) {
+    const region = byId.get('toasts'), plain = region.dataset;
+    region.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+    if (toastSource !== '') vm.runInContext(toastSource, context);
+  }
+  // MSGR-15.7-DESKTOP: with `block: true` the production Block / Unblock script runs after the toasts, as in index.html.
   if (withBlock && blockSource !== '') vm.runInContext(blockSource, context);
   // MSGR-14.24-DESKTOP: with `voice: true` the production voice-note controls run last, as in index.html.
   if (withVoice) vm.runInContext(voiceSource, context);
@@ -611,12 +630,23 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const tick = () => { const due = timers.splice(0); for (const t of due) t.fn(); return due.length; };
   /** Every bridge call answered, and still none after the answers' continuations ran (a follow-up call they make counts). */
   const idle = async () => { do { await until(() => inflight === 0, 'every bridge call answered'); await new Promise(setImmediate); } while (inflight !== 0); };
+  /** Deadline-aware time for notification tests; tick() retains its legacy "fire the armed timers" semantics. Each due
+   * callback and its bridge continuations settle before the next deadline, including timers those continuations re-arm. */
+  const advance = async (ms) => {
+    const target = clock + ms;
+    for (;;) {
+      const due = timers.filter((t) => t.at <= target).sort((a, b) => a.at - b.at || a.id - b.id)[0];
+      if (!due) break;
+      clock = due.at; timers.splice(timers.indexOf(due), 1); due.fn(); await idle();
+    }
+    clock = target; await idle();
+  };
   const key = (node, k) => node.dispatch('keydown', { key: k });
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
     showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
-    scrollWrites, relayout, setHidden, rgbaAllocations, gifResourceEvents, transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
+    scrollWrites, relayout, setHidden, rgbaAllocations, gifResourceEvents, setFocus, advance, now: () => clock, toastsLoaded: toastSource !== '', transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
     viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */

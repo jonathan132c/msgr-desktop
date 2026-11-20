@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "094e8d20e0a92242901d0fab570d3ac22209e2eb9ae90b553a480aee49a99107",
-  "startedAt": "2026-11-20T01:27:48.098Z",
+  "sourceDigest": "e474f938af1c8e4d18a7ba8ccced46b6afd814d8ac846f0a71b48661ab518159",
+  "startedAt": "2026-11-20T05:39:29.440Z",
   "result": "pass",
   "checks": [
     {
@@ -3374,6 +3374,550 @@
       }
     },
     {
+      "name": "toasts: both themes measure the authored region, cards, avatar, typography and controls at 1120 px",
+      "pass": true,
+      "observed": {
+        "dark": {
+          "region": {
+            "x": 744,
+            "y": 16,
+            "w": 360,
+            "h": 246,
+            "right": 1104,
+            "bottom": 262
+          },
+          "card": {
+            "x": 744,
+            "y": 16,
+            "w": 360,
+            "h": 118,
+            "right": 1104,
+            "bottom": 134
+          },
+          "second": {
+            "x": 744,
+            "y": 144,
+            "w": 360,
+            "h": 118,
+            "right": 1104,
+            "bottom": 262
+          },
+          "radius": "20px",
+          "border": "1px",
+          "padding": "14px",
+          "shadow": "rgba(0, 0, 0, 0.45) 0px 16px 40px 0px",
+          "surface": "rgb(23, 28, 31)",
+          "text": "rgb(238, 241, 236)",
+          "muted": "rgb(155, 167, 166)",
+          "accent": "rgb(200, 241, 105)",
+          "green": "rgb(43, 58, 28)",
+          "bg": "rgb(23, 28, 31)",
+          "avatar": {
+            "box": {
+              "x": 759,
+              "y": 31,
+              "w": 40,
+              "h": 40,
+              "right": 799,
+              "bottom": 71
+            },
+            "radius": "13px",
+            "size": "14px",
+            "weight": "600",
+            "color": "rgb(200, 241, 105)",
+            "bg": "rgb(43, 58, 28)",
+            "name": null,
+            "placeholder": null
+          },
+          "title": {
+            "box": {
+              "x": 811,
+              "y": 31,
+              "w": 88.1484375,
+              "h": 17.5,
+              "right": 899.1484375,
+              "bottom": 48.5
+            },
+            "radius": "0px",
+            "size": "15px",
+            "weight": "600",
+            "color": "rgb(238, 241, 236)",
+            "bg": "rgba(0, 0, 0, 0)",
+            "name": null,
+            "placeholder": null
+          },
+          "now": {
+            "box": {
+              "x": 907.1484375,
+              "y": 34,
+              "w": 23.15625,
+              "h": 14,
+              "right": 930.3046875,
+              "bottom": 48
+            },
+            "radius": "0px",
+            "size": "12px",
+            "weight": "400",
+            "color": "rgb(155, 167, 166)",
+            "bg": "rgba(0, 0, 0, 0)",
+            "name": null,
+            "placeholder": null
+          },
+          "body": {
+            "box": {
+              "x": 811,
+              "y": 50.5,
+              "w": 246,
+              "h": 18.8984375,
+              "right": 1057,
+              "bottom": 69.3984375
+            },
+            "radius": "0px",
+            "size": "14px",
+            "weight": "400",
+            "color": "rgb(155, 167, 166)",
+            "bg": "rgba(0, 0, 0, 0)",
+            "name": null,
+            "placeholder": null
+          },
+          "dismiss": {
+            "box": {
+              "x": 1063,
+              "y": 25,
+              "w": 32,
+              "h": 32,
+              "right": 1095,
+              "bottom": 57
+            },
+            "radius": "10px",
+            "size": "15px",
+            "weight": "400",
+            "color": "rgb(155, 167, 166)",
+            "bg": "rgba(0, 0, 0, 0)",
+            "name": "Dismiss",
+            "placeholder": null
+          },
+          "field": {
+            "box": {
+              "x": 759,
+              "y": 81,
+              "w": 259.5234375,
+              "h": 38,
+              "right": 1018.5234375,
+              "bottom": 119
+            },
+            "radius": "12px",
+            "size": "14px",
+            "weight": "400",
+            "color": "rgb(238, 241, 236)",
+            "bg": "rgb(15, 19, 21)",
+            "name": "Reply to Mara Okafor",
+            "placeholder": "Reply to Mara"
+          },
+          "send": {
+            "box": {
+              "x": 1026.5234375,
+              "y": 81,
+              "w": 62.4765625,
+              "h": 38,
+              "right": 1089,
+              "bottom": 119
+            },
+            "radius": "12px",
+            "size": "14px",
+            "weight": "600",
+            "color": "rgb(17, 26, 0)",
+            "bg": "rgb(200, 241, 105)",
+            "name": "Send",
+            "placeholder": null
+          },
+          "controls": [
+            {
+              "box": {
+                "x": 759,
+                "y": 31,
+                "w": 330,
+                "h": 40,
+                "right": 1089,
+                "bottom": 71
+              },
+              "name": "Open Mara Okafor"
+            },
+            {
+              "box": {
+                "x": 1063,
+                "y": 25,
+                "w": 32,
+                "h": 32,
+                "right": 1095,
+                "bottom": 57
+              },
+              "name": "Dismiss"
+            },
+            {
+              "box": {
+                "x": 759,
+                "y": 81,
+                "w": 259.5234375,
+                "h": 38,
+                "right": 1018.5234375,
+                "bottom": 119
+              },
+              "name": "Reply to Mara Okafor"
+            },
+            {
+              "box": {
+                "x": 1026.5234375,
+                "y": 81,
+                "w": 62.4765625,
+                "h": 38,
+                "right": 1089,
+                "bottom": 119
+              },
+              "name": "Send"
+            }
+          ],
+          "gap": "10px",
+          "role": "region",
+          "label": "Notifications",
+          "cardRole": "status",
+          "live": "polite"
+        },
+        "light": {
+          "region": {
+            "x": 744,
+            "y": 16,
+            "w": 360,
+            "h": 246,
+            "right": 1104,
+            "bottom": 262
+          },
+          "card": {
+            "x": 744,
+            "y": 16,
+            "w": 360,
+            "h": 118,
+            "right": 1104,
+            "bottom": 134
+          },
+          "second": {
+            "x": 744,
+            "y": 144,
+            "w": 360,
+            "h": 118,
+            "right": 1104,
+            "bottom": 262
+          },
+          "radius": "20px",
+          "border": "1px",
+          "padding": "14px",
+          "shadow": "rgba(0, 0, 0, 0.45) 0px 16px 40px 0px",
+          "surface": "rgb(255, 255, 255)",
+          "text": "rgb(20, 26, 22)",
+          "muted": "rgb(91, 102, 99)",
+          "accent": "rgb(74, 106, 0)",
+          "green": "rgb(227, 240, 199)",
+          "bg": "rgb(255, 255, 255)",
+          "avatar": {
+            "box": {
+              "x": 759,
+              "y": 31,
+              "w": 40,
+              "h": 40,
+              "right": 799,
+              "bottom": 71
+            },
+            "radius": "13px",
+            "size": "14px",
+            "weight": "600",
+            "color": "rgb(74, 106, 0)",
+            "bg": "rgb(227, 240, 199)",
+            "name": null,
+            "placeholder": null
+          },
+          "title": {
+            "box": {
+              "x": 811,
+              "y": 31,
+              "w": 88.1484375,
+              "h": 17.5,
+              "right": 899.1484375,
+              "bottom": 48.5
+            },
+            "radius": "0px",
+            "size": "15px",
+            "weight": "600",
+            "color": "rgb(20, 26, 22)",
+            "bg": "rgba(0, 0, 0, 0)",
+            "name": null,
+            "placeholder": null
+          },
+          "now": {
+            "box": {
+              "x": 907.1484375,
+              "y": 34,
+              "w": 23.15625,
+              "h": 14,
+              "right": 930.3046875,
+              "bottom": 48
+            },
+            "radius": "0px",
+            "size": "12px",
+            "weight": "400",
+            "color": "rgb(91, 102, 99)",
+            "bg": "rgba(0, 0, 0, 0)",
+            "name": null,
+            "placeholder": null
+          },
+          "body": {
+            "box": {
+              "x": 811,
+              "y": 50.5,
+              "w": 246,
+              "h": 18.8984375,
+              "right": 1057,
+              "bottom": 69.3984375
+            },
+            "radius": "0px",
+            "size": "14px",
+            "weight": "400",
+            "color": "rgb(91, 102, 99)",
+            "bg": "rgba(0, 0, 0, 0)",
+            "name": null,
+            "placeholder": null
+          },
+          "dismiss": {
+            "box": {
+              "x": 1063,
+              "y": 25,
+              "w": 32,
+              "h": 32,
+              "right": 1095,
+              "bottom": 57
+            },
+            "radius": "10px",
+            "size": "15px",
+            "weight": "400",
+            "color": "rgb(91, 102, 99)",
+            "bg": "rgba(0, 0, 0, 0)",
+            "name": "Dismiss",
+            "placeholder": null
+          },
+          "field": {
+            "box": {
+              "x": 759,
+              "y": 81,
+              "w": 259.5234375,
+              "h": 38,
+              "right": 1018.5234375,
+              "bottom": 119
+            },
+            "radius": "12px",
+            "size": "14px",
+            "weight": "400",
+            "color": "rgb(20, 26, 22)",
+            "bg": "rgb(247, 248, 244)",
+            "name": "Reply to Mara Okafor",
+            "placeholder": "Reply to Mara"
+          },
+          "send": {
+            "box": {
+              "x": 1026.5234375,
+              "y": 81,
+              "w": 62.4765625,
+              "h": 38,
+              "right": 1089,
+              "bottom": 119
+            },
+            "radius": "12px",
+            "size": "14px",
+            "weight": "600",
+            "color": "rgb(255, 255, 255)",
+            "bg": "rgb(74, 106, 0)",
+            "name": "Send",
+            "placeholder": null
+          },
+          "controls": [
+            {
+              "box": {
+                "x": 759,
+                "y": 31,
+                "w": 330,
+                "h": 40,
+                "right": 1089,
+                "bottom": 71
+              },
+              "name": "Open Mara Okafor"
+            },
+            {
+              "box": {
+                "x": 1063,
+                "y": 25,
+                "w": 32,
+                "h": 32,
+                "right": 1095,
+                "bottom": 57
+              },
+              "name": "Dismiss"
+            },
+            {
+              "box": {
+                "x": 759,
+                "y": 81,
+                "w": 259.5234375,
+                "h": 38,
+                "right": 1018.5234375,
+                "bottom": 119
+              },
+              "name": "Reply to Mara Okafor"
+            },
+            {
+              "box": {
+                "x": 1026.5234375,
+                "y": 81,
+                "w": 62.4765625,
+                "h": 38,
+                "right": 1089,
+                "bottom": 119
+              },
+              "name": "Send"
+            }
+          ],
+          "gap": "10px",
+          "role": "region",
+          "label": "Notifications",
+          "cardRole": "status",
+          "live": "polite"
+        },
+        "keyboard": [
+          {
+            "className": "toast-open",
+            "disabled": false,
+            "name": "Open Mara Okafor",
+            "focus": true,
+            "outline": "solid",
+            "width": "1px"
+          },
+          {
+            "className": "toast-dismiss",
+            "disabled": false,
+            "name": "Dismiss",
+            "focus": true,
+            "outline": "solid",
+            "width": "1px"
+          },
+          {
+            "className": "toast-field",
+            "disabled": false,
+            "name": "Reply to Mara Okafor",
+            "focus": true,
+            "outline": "solid",
+            "width": "1px"
+          },
+          {
+            "className": "toast-send",
+            "disabled": false,
+            "name": "Send",
+            "focus": true,
+            "outline": "solid",
+            "width": "1px"
+          }
+        ],
+        "motion": {
+          "normal": {
+            "timings": [
+              {
+                "delay": 0,
+                "direction": "normal",
+                "duration": 260,
+                "easing": "linear",
+                "endDelay": 0,
+                "fill": "both",
+                "iterationStart": 0,
+                "iterations": 1
+              }
+            ],
+            "name": "toast-in",
+            "duration": "0.26s",
+            "easing": "cubic-bezier(0.2, 0.9, 0.3, 1.1)"
+          },
+          "reduced": {
+            "timings": [],
+            "name": "none",
+            "duration": "0s",
+            "easing": "ease"
+          }
+        }
+      }
+    },
+    {
+      "name": "toasts: real Tab input reaches Open, Dismiss, Reply and Send in order with visible focus",
+      "pass": true,
+      "observed": [
+        {
+          "className": "toast-open",
+          "disabled": false,
+          "name": "Open Mara Okafor",
+          "focus": true,
+          "outline": "solid",
+          "width": "1px"
+        },
+        {
+          "className": "toast-dismiss",
+          "disabled": false,
+          "name": "Dismiss",
+          "focus": true,
+          "outline": "solid",
+          "width": "1px"
+        },
+        {
+          "className": "toast-field",
+          "disabled": false,
+          "name": "Reply to Mara Okafor",
+          "focus": true,
+          "outline": "solid",
+          "width": "1px"
+        },
+        {
+          "className": "toast-send",
+          "disabled": false,
+          "name": "Send",
+          "focus": true,
+          "outline": "solid",
+          "width": "1px"
+        }
+      ]
+    },
+    {
+      "name": "toasts: right-entry animation measures 260 ms and reduced motion disables it",
+      "pass": true,
+      "observed": {
+        "normal": {
+          "timings": [
+            {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 260,
+              "easing": "linear",
+              "endDelay": 0,
+              "fill": "both",
+              "iterationStart": 0,
+              "iterations": 1
+            }
+          ],
+          "name": "toast-in",
+          "duration": "0.26s",
+          "easing": "cubic-bezier(0.2, 0.9, 0.3, 1.1)"
+        },
+        "reduced": {
+          "timings": [],
+          "name": "none",
+          "duration": "0s",
+          "easing": "ease"
+        }
+      }
+    },
+    {
       "name": "MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element's type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion",
       "pass": true,
       "observed": {
@@ -3386,7 +3930,7 @@
           16,
           24
         ],
-        "elements": 610,
+        "elements": 613,
         "textElements": 206,
         "unscaled": [],
         "unscaledCount": 0,
@@ -6524,6 +7068,479 @@
         "offset": -73.5
       }
     },
+    "toasts": {
+      "dark": {
+        "region": {
+          "x": 744,
+          "y": 16,
+          "w": 360,
+          "h": 246,
+          "right": 1104,
+          "bottom": 262
+        },
+        "card": {
+          "x": 744,
+          "y": 16,
+          "w": 360,
+          "h": 118,
+          "right": 1104,
+          "bottom": 134
+        },
+        "second": {
+          "x": 744,
+          "y": 144,
+          "w": 360,
+          "h": 118,
+          "right": 1104,
+          "bottom": 262
+        },
+        "radius": "20px",
+        "border": "1px",
+        "padding": "14px",
+        "shadow": "rgba(0, 0, 0, 0.45) 0px 16px 40px 0px",
+        "surface": "rgb(23, 28, 31)",
+        "text": "rgb(238, 241, 236)",
+        "muted": "rgb(155, 167, 166)",
+        "accent": "rgb(200, 241, 105)",
+        "green": "rgb(43, 58, 28)",
+        "bg": "rgb(23, 28, 31)",
+        "avatar": {
+          "box": {
+            "x": 759,
+            "y": 31,
+            "w": 40,
+            "h": 40,
+            "right": 799,
+            "bottom": 71
+          },
+          "radius": "13px",
+          "size": "14px",
+          "weight": "600",
+          "color": "rgb(200, 241, 105)",
+          "bg": "rgb(43, 58, 28)",
+          "name": null,
+          "placeholder": null
+        },
+        "title": {
+          "box": {
+            "x": 811,
+            "y": 31,
+            "w": 88.1484375,
+            "h": 17.5,
+            "right": 899.1484375,
+            "bottom": 48.5
+          },
+          "radius": "0px",
+          "size": "15px",
+          "weight": "600",
+          "color": "rgb(238, 241, 236)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "name": null,
+          "placeholder": null
+        },
+        "now": {
+          "box": {
+            "x": 907.1484375,
+            "y": 34,
+            "w": 23.15625,
+            "h": 14,
+            "right": 930.3046875,
+            "bottom": 48
+          },
+          "radius": "0px",
+          "size": "12px",
+          "weight": "400",
+          "color": "rgb(155, 167, 166)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "name": null,
+          "placeholder": null
+        },
+        "body": {
+          "box": {
+            "x": 811,
+            "y": 50.5,
+            "w": 246,
+            "h": 18.8984375,
+            "right": 1057,
+            "bottom": 69.3984375
+          },
+          "radius": "0px",
+          "size": "14px",
+          "weight": "400",
+          "color": "rgb(155, 167, 166)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "name": null,
+          "placeholder": null
+        },
+        "dismiss": {
+          "box": {
+            "x": 1063,
+            "y": 25,
+            "w": 32,
+            "h": 32,
+            "right": 1095,
+            "bottom": 57
+          },
+          "radius": "10px",
+          "size": "15px",
+          "weight": "400",
+          "color": "rgb(155, 167, 166)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "name": "Dismiss",
+          "placeholder": null
+        },
+        "field": {
+          "box": {
+            "x": 759,
+            "y": 81,
+            "w": 259.5234375,
+            "h": 38,
+            "right": 1018.5234375,
+            "bottom": 119
+          },
+          "radius": "12px",
+          "size": "14px",
+          "weight": "400",
+          "color": "rgb(238, 241, 236)",
+          "bg": "rgb(15, 19, 21)",
+          "name": "Reply to Mara Okafor",
+          "placeholder": "Reply to Mara"
+        },
+        "send": {
+          "box": {
+            "x": 1026.5234375,
+            "y": 81,
+            "w": 62.4765625,
+            "h": 38,
+            "right": 1089,
+            "bottom": 119
+          },
+          "radius": "12px",
+          "size": "14px",
+          "weight": "600",
+          "color": "rgb(17, 26, 0)",
+          "bg": "rgb(200, 241, 105)",
+          "name": "Send",
+          "placeholder": null
+        },
+        "controls": [
+          {
+            "box": {
+              "x": 759,
+              "y": 31,
+              "w": 330,
+              "h": 40,
+              "right": 1089,
+              "bottom": 71
+            },
+            "name": "Open Mara Okafor"
+          },
+          {
+            "box": {
+              "x": 1063,
+              "y": 25,
+              "w": 32,
+              "h": 32,
+              "right": 1095,
+              "bottom": 57
+            },
+            "name": "Dismiss"
+          },
+          {
+            "box": {
+              "x": 759,
+              "y": 81,
+              "w": 259.5234375,
+              "h": 38,
+              "right": 1018.5234375,
+              "bottom": 119
+            },
+            "name": "Reply to Mara Okafor"
+          },
+          {
+            "box": {
+              "x": 1026.5234375,
+              "y": 81,
+              "w": 62.4765625,
+              "h": 38,
+              "right": 1089,
+              "bottom": 119
+            },
+            "name": "Send"
+          }
+        ],
+        "gap": "10px",
+        "role": "region",
+        "label": "Notifications",
+        "cardRole": "status",
+        "live": "polite"
+      },
+      "light": {
+        "region": {
+          "x": 744,
+          "y": 16,
+          "w": 360,
+          "h": 246,
+          "right": 1104,
+          "bottom": 262
+        },
+        "card": {
+          "x": 744,
+          "y": 16,
+          "w": 360,
+          "h": 118,
+          "right": 1104,
+          "bottom": 134
+        },
+        "second": {
+          "x": 744,
+          "y": 144,
+          "w": 360,
+          "h": 118,
+          "right": 1104,
+          "bottom": 262
+        },
+        "radius": "20px",
+        "border": "1px",
+        "padding": "14px",
+        "shadow": "rgba(0, 0, 0, 0.45) 0px 16px 40px 0px",
+        "surface": "rgb(255, 255, 255)",
+        "text": "rgb(20, 26, 22)",
+        "muted": "rgb(91, 102, 99)",
+        "accent": "rgb(74, 106, 0)",
+        "green": "rgb(227, 240, 199)",
+        "bg": "rgb(255, 255, 255)",
+        "avatar": {
+          "box": {
+            "x": 759,
+            "y": 31,
+            "w": 40,
+            "h": 40,
+            "right": 799,
+            "bottom": 71
+          },
+          "radius": "13px",
+          "size": "14px",
+          "weight": "600",
+          "color": "rgb(74, 106, 0)",
+          "bg": "rgb(227, 240, 199)",
+          "name": null,
+          "placeholder": null
+        },
+        "title": {
+          "box": {
+            "x": 811,
+            "y": 31,
+            "w": 88.1484375,
+            "h": 17.5,
+            "right": 899.1484375,
+            "bottom": 48.5
+          },
+          "radius": "0px",
+          "size": "15px",
+          "weight": "600",
+          "color": "rgb(20, 26, 22)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "name": null,
+          "placeholder": null
+        },
+        "now": {
+          "box": {
+            "x": 907.1484375,
+            "y": 34,
+            "w": 23.15625,
+            "h": 14,
+            "right": 930.3046875,
+            "bottom": 48
+          },
+          "radius": "0px",
+          "size": "12px",
+          "weight": "400",
+          "color": "rgb(91, 102, 99)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "name": null,
+          "placeholder": null
+        },
+        "body": {
+          "box": {
+            "x": 811,
+            "y": 50.5,
+            "w": 246,
+            "h": 18.8984375,
+            "right": 1057,
+            "bottom": 69.3984375
+          },
+          "radius": "0px",
+          "size": "14px",
+          "weight": "400",
+          "color": "rgb(91, 102, 99)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "name": null,
+          "placeholder": null
+        },
+        "dismiss": {
+          "box": {
+            "x": 1063,
+            "y": 25,
+            "w": 32,
+            "h": 32,
+            "right": 1095,
+            "bottom": 57
+          },
+          "radius": "10px",
+          "size": "15px",
+          "weight": "400",
+          "color": "rgb(91, 102, 99)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "name": "Dismiss",
+          "placeholder": null
+        },
+        "field": {
+          "box": {
+            "x": 759,
+            "y": 81,
+            "w": 259.5234375,
+            "h": 38,
+            "right": 1018.5234375,
+            "bottom": 119
+          },
+          "radius": "12px",
+          "size": "14px",
+          "weight": "400",
+          "color": "rgb(20, 26, 22)",
+          "bg": "rgb(247, 248, 244)",
+          "name": "Reply to Mara Okafor",
+          "placeholder": "Reply to Mara"
+        },
+        "send": {
+          "box": {
+            "x": 1026.5234375,
+            "y": 81,
+            "w": 62.4765625,
+            "h": 38,
+            "right": 1089,
+            "bottom": 119
+          },
+          "radius": "12px",
+          "size": "14px",
+          "weight": "600",
+          "color": "rgb(255, 255, 255)",
+          "bg": "rgb(74, 106, 0)",
+          "name": "Send",
+          "placeholder": null
+        },
+        "controls": [
+          {
+            "box": {
+              "x": 759,
+              "y": 31,
+              "w": 330,
+              "h": 40,
+              "right": 1089,
+              "bottom": 71
+            },
+            "name": "Open Mara Okafor"
+          },
+          {
+            "box": {
+              "x": 1063,
+              "y": 25,
+              "w": 32,
+              "h": 32,
+              "right": 1095,
+              "bottom": 57
+            },
+            "name": "Dismiss"
+          },
+          {
+            "box": {
+              "x": 759,
+              "y": 81,
+              "w": 259.5234375,
+              "h": 38,
+              "right": 1018.5234375,
+              "bottom": 119
+            },
+            "name": "Reply to Mara Okafor"
+          },
+          {
+            "box": {
+              "x": 1026.5234375,
+              "y": 81,
+              "w": 62.4765625,
+              "h": 38,
+              "right": 1089,
+              "bottom": 119
+            },
+            "name": "Send"
+          }
+        ],
+        "gap": "10px",
+        "role": "region",
+        "label": "Notifications",
+        "cardRole": "status",
+        "live": "polite"
+      },
+      "keyboard": [
+        {
+          "className": "toast-open",
+          "disabled": false,
+          "name": "Open Mara Okafor",
+          "focus": true,
+          "outline": "solid",
+          "width": "1px"
+        },
+        {
+          "className": "toast-dismiss",
+          "disabled": false,
+          "name": "Dismiss",
+          "focus": true,
+          "outline": "solid",
+          "width": "1px"
+        },
+        {
+          "className": "toast-field",
+          "disabled": false,
+          "name": "Reply to Mara Okafor",
+          "focus": true,
+          "outline": "solid",
+          "width": "1px"
+        },
+        {
+          "className": "toast-send",
+          "disabled": false,
+          "name": "Send",
+          "focus": true,
+          "outline": "solid",
+          "width": "1px"
+        }
+      ],
+      "motion": {
+        "normal": {
+          "timings": [
+            {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 260,
+              "easing": "linear",
+              "endDelay": 0,
+              "fill": "both",
+              "iterationStart": 0,
+              "iterations": 1
+            }
+          ],
+          "name": "toast-in",
+          "duration": "0.26s",
+          "easing": "cubic-bezier(0.2, 0.9, 0.3, 1.1)"
+        },
+        "reduced": {
+          "timings": [],
+          "name": "none",
+          "duration": "0s",
+          "easing": "ease"
+        }
+      }
+    },
     "appearancePreviews": [
       {
         "theme": "light",
@@ -6560,7 +7577,7 @@
         16,
         24
       ],
-      "elements": 610,
+      "elements": 613,
       "textElements": 206,
       "unscaled": [],
       "unscaledCount": 0,
@@ -6769,5 +7786,9 @@
     "darwin-arm64-600.png",
     "darwin-arm64-1600.png",
     "darwin-arm64-1599.png"
+  ],
+  "toastScreenshots": [
+    "darwin-arm64-toasts-dark.png",
+    "darwin-arm64-toasts-light.png"
   ]
 }

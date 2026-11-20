@@ -89,6 +89,8 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
   sending?: true;
   /** MSGR-14.24-DESKTOP: the message's expiry (ms), or null; voice playback ends at it. */
   expiresAt: number | null;
+  /** MSGR-19.3-DESKTOP: immutable per-chat append position (1-based), derived from the history slot, never stored anew. */
+  sequence: number;
   /** MSGR-14.4-DESKTOP: false for a view-once message (never quotable). */
   quotable: boolean;
   /** MSGR-14.16-DESKTOP: the stored link preview card, or null. */
@@ -97,9 +99,10 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
   reactions: SlotReactions | null;
   /** MSGR-14.9-DESKTOP: a timer-change system row's new timer in seconds, else null. */
   system: number | null }>;
-/** `focus` is the index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
+/** `sequence` is the whole chat's append frontier, including slots outside the window and tombstones. `focus` is the
+ * index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
  * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed). */
-export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string }>;
+export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string; sequence: number }>;
 export interface SearchStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
 export interface SearchPorts {
   /** The open device store, or null (closed, wiping). */
@@ -156,6 +159,7 @@ export interface MessageSearch {
 
 type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; editedAt?: number;
   reactions?: SlotReactions; system?: number; sending?: true };
+type Sequenced = Stored & { sequence: number };
 type Tombstone = { id: string };
 type Slot = Stored | Tombstone;
 type Segment = { format: string; conversationId: string; messages: Slot[] };
@@ -219,7 +223,7 @@ const parse = (text: string): Locator => { const [at, n, s, slot] = text.split('
 const matches = (term: string, token: string) => token === term || (Array.from(term).length >= 2 && token.startsWith(term));
 const expired = (m: Stored, now: number) => m.expiresAt !== null && m.expiresAt <= now;
 /** A listed chat no message was recorded for yet: live and empty; revision 0 is below every derived one (they start at 1). */
-const emptyTranscript: Transcript = Object.freeze({ messages: Object.freeze([]), focus: -1, revision: '0' });
+const emptyTranscript: Transcript = Object.freeze({ messages: Object.freeze([]), focus: -1, revision: '0', sequence: 0 });
 
 /** missing -> []; off-schema -> throws (fail closed, never overwritten). */
 function readManifest(store: SearchStore): Conversation[] {
@@ -283,10 +287,10 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   // MSGR-14.4-DESKTOP: `byId` (built on the first quote resolution of a derive) maps a live id to its index, so a quote is
   // resolved against exactly the live set this derive shows: a deleted, pruned or expired original resolves to nothing, and
   // since the live set changing is what moves `revision`, a disappeared original repaints its quoting rows (no extra state).
-  type Derived = { store: SearchStore; generation: number; id: string; segments: number; live: Stored[]; refs: string[]; until: number; revision: number; byId?: Map<string, number> };
-  let cached: Derived | null = null;
+  type Derived = { store: SearchStore; generation: number; id: string; segments: number; live: Sequenced[]; refs: string[]; until: number; revision: number; sequence: number; byId?: Map<string, number> };
+  const derived = new Map<string, Derived>(), maxDerived = 4;
   let located: { store: SearchStore; generation: number; ref: string; n: number; c: Conversation } | null = null;
-  let framed: { revision: number; focusRef: string | null; result: Transcript } | null = null;
+  let framed: { revision: number; sequence: number; focusRef: string | null; result: Transcript } | null = null;
   const same = (a: readonly Stored[], b: readonly Stored[]) => a.length === b.length
     && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing && m.editedAt === o.editedAt && m.sending === o.sending
       && JSON.stringify(m.reactions) === JSON.stringify(o.reactions); });
@@ -393,26 +397,37 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       located = { store, generation, ref, n, c };
     }
     const { n, c } = located, now = ports.now();
-    if (cached === null || cached.store !== store || cached.generation !== generation || cached.id !== c.id || cached.segments !== c.segments || now >= cached.until) {
-      const live: Stored[] = [];
-      for (let s = 0; s < c.segments; s++) for (const m of readSegment(store, n, s, c.id).messages) if (isLive(m) && !expired(m, now)) live.push(m);
+    // MSGR-19.3-DESKTOP: the last few chats derived are kept by id, so an in-app notification's read of another chat neither
+    // evicts the open chat's derive nor moves its revision (which would make the renderer re-fetch its whole window).
+    let cached = derived.get(c.id) ?? null;
+    if (cached === null || cached.store !== store || cached.generation !== generation || cached.segments !== c.segments || now >= cached.until) {
+      const live: Sequenced[] = [];
+      let sequence = 0;
+      for (let s = 0; s < c.segments; s++) {
+        const messages = readSegment(store, n, s, c.id).messages;
+        sequence = s * segmentSize + messages.length;
+        for (const [slot, m] of messages.entries()) if (isLive(m) && !expired(m, now)) live.push({ ...m, sequence: s * segmentSize + slot + 1 });
+      }
       live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
       const until = live.reduce((min, m) => (m.expiresAt !== null && m.expiresAt < min ? m.expiresAt : min), Infinity);
-      const revision = cached !== null && cached.id === c.id && same(cached.live, live) ? cached.revision : ++revisions;
-      cached = { store, generation, id: c.id, segments: c.segments, live, refs: live.map((m) => messageRef(c.id, m.id)), until, revision };
+      const revision = cached !== null && same(cached.live, live) ? cached.revision : ++revisions;
+      cached = { store, generation, id: c.id, segments: c.segments, live, refs: live.map((m) => messageRef(c.id, m.id)), until, revision, sequence };
     }
+    derived.delete(c.id); derived.set(c.id, cached);
+    for (const id of derived.keys()) { if (derived.size <= maxDerived) break; derived.delete(id); }
     return cached;
   };
   /** One transcript message; its quote (if any) resolved against the same derive's live set, never from a stored copy. A
    * view-once original never resolves (unavailable, no text), however live it still is. */
-  const view = (d: Derived, m: Stored, ref: string): TranscriptMessage => {
+  const view = (d: Derived, m: Sequenced, ref: string): TranscriptMessage => {
     let quote: TranscriptQuote | null = null;
     if (m.quote !== undefined) {
       const byId = d.byId ??= new Map(d.live.map((x, i) => [x.id, i])), i = byId.get(m.quote), original = i === undefined ? undefined : d.live[i];
       quote = Object.freeze(original && original.viewOnce !== true ? { id: m.quote, messageRef: d.refs[i as number] as string, text: original.text }
         : { id: m.quote, messageRef: null, text: '' });
     }
-    return Object.freeze({ messageRef: ref, id: m.id, at: m.at, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote, expiresAt: m.expiresAt,
+    return Object.freeze({ messageRef: ref, id: m.id, at: m.at, sequence: m.sequence, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote,
+      expiresAt: m.expiresAt,
       quotable: m.viewOnce !== true && m.system === undefined, preview: m.preview ?? null, reactions: m.reactions ?? null, system: m.system ?? null,
       ...(m.sending === true ? { sending: true as const } : {}) });
   };
@@ -468,13 +483,13 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       try {
         const d = derive(ref);
         if (d === null || d === 'empty') return d === null ? null : emptyTranscript;
-        if (framed !== null && framed.revision === d.revision && framed.focusRef === focusRef) return framed.result;
+        if (framed !== null && framed.revision === d.revision && framed.sequence === d.sequence && framed.focusRef === focusRef) return framed.result;
         const { live, refs } = d, at = focusRef === null ? -1 : refs.indexOf(focusRef);
         const start = at < 0 ? Math.max(0, live.length - maxTranscript)
           : Math.max(0, Math.min(at - Math.floor(maxTranscript / 2), live.length - maxTranscript));
         const messages = live.slice(start, start + maxTranscript).map((m, i) => view(d, m, refs[start + i] as string));
-        const result: Transcript = Object.freeze({ messages: Object.freeze(messages), focus: at < 0 ? -1 : at - start, revision: String(d.revision) });
-        framed = { revision: d.revision, focusRef, result };
+        const result: Transcript = Object.freeze({ messages: Object.freeze(messages), focus: at < 0 ? -1 : at - start, revision: String(d.revision), sequence: d.sequence });
+        framed = { revision: d.revision, sequence: d.sequence, focusRef, result };
         return result;
       } catch { return null; }
     },

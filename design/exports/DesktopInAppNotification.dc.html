@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop in-app notification</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+.theme-root{--bg:#0F1315;--bg-deep:#0A0D0E;--surface:#171C1F;--surface-2:#131719;--raised:#1F262A;--line:#2A3338;--line-strong:#4A565B;--text:#EEF1EC;--muted:#9BA7A6;--accent:#C8F169;--on-accent:#111A00;--accent-soft:#1F2A14;--on-accent-muted:#2E3D0A;--accent-hover:#E2FAA8;--warn:#FFB199;--on-warn:#2A120A;--warn-soft:#3A1F18;--warn-tint:#2A1A14;--tint-green:#2B3A1C;--tint-orange:#3A2A1C;--tint-blue:#1C2F3A;--tint-purple:#2E1F3A;--ink-blue:#9BD3F5;--ink-purple:#D8B4F5;color-scheme:dark}
+.theme-root[data-theme="light"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--on-accent-muted:#DDE8C6;--accent-hover:#344B00;--warn:#B93A10;--on-warn:#FFFFFF;--warn-soft:#FCE4DA;--warn-tint:#FDEBE3;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}
+@media (prefers-color-scheme: light){.theme-root[data-theme="system"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--on-accent-muted:#DDE8C6;--accent-hover:#344B00;--warn:#B93A10;--on-warn:#FFFFFF;--warn-soft:#FCE4DA;--warn-tint:#FDEBE3;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}}
+a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
+.toast-in{animation:toast-in 260ms cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes toast-in{from{transform:translateX(24px);opacity:0}to{transform:translateX(0);opacity:1}}
+@media (prefers-reduced-motion: reduce){.toast-in{animation:none}}
+</style>
+</helmet>
+<div class="theme-root" data-theme="{{theme}}" style="width: 1480px; height: 900px; box-sizing: border-box; background: var(--bg-deep); color: var(--text); font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; display: flex; overflow: hidden">
+
+<div style="position: relative; flex: 0 0 1120px; height: 900px; background: var(--bg); border-right: 1px solid var(--line); display: flex; overflow: hidden; opacity: {{appOpacity}}">
+
+<nav aria-label="App" style="flex: 0 0 72px; box-sizing: border-box; padding: 20px 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 8px">
+<span style="width: 48px; height: 48px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg></span>
+</nav>
+
+<aside style="flex: 0 0 300px; box-sizing: border-box; border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; gap: 10px">
+<span style="margin: 0 8px; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 28px; letter-spacing: -0.5px">Chats</span>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px; border-radius: 16px; background: {{r.bg}}">
+<span style="width: 44px; height: 44px; border-radius: 14px; background: {{r.tint}}; color: {{r.ink}}; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{r.initials}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-weight: 600">{{r.name}}</span><span style="font-size: 13px; color: {{r.timeInk}}">{{r.time}}</span></span><span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.preview}}</span><sc-if value="{{r.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{r.badge}}</span></sc-if></span></span>
+</div>
+</sc-for>
+</aside>
+
+<main style="flex: 1; min-width: 0; display: grid; grid-template-columns: {{cols}}; gap: 1px; background: var(--line)">
+<sc-for list="{{panes}}" as="p" hint-placeholder-count="1">
+<section style="background: var(--bg); display: flex; flex-direction: column; min-width: 0">
+<header style="display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 16px; border-bottom: 1px solid var(--line)"><span style="width: 40px; height: 40px; border-radius: 13px; background: {{p.tint}}; color: {{p.ink}}; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center">{{p.initials}}</span><span style="font-weight: 600">{{p.name}}</span></header>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 16px">
+<sc-for list="{{p.msgs}}" as="m" hint-placeholder-count="2">
+<div style="align-self: {{m.align}}; max-width: 85%; padding: 10px 14px; border-radius: {{m.radius}}; background: {{m.bg}}; color: {{m.ink}}; box-shadow: {{m.ring}}; display: flex; flex-direction: column; gap: 4px"><span>{{m.text}}</span><span style="align-self: flex-end; font-size: 12px; opacity: 0.75">{{m.meta}}</span></div>
+</sc-for>
+</div>
+<div style="padding: 8px 16px 20px 16px"><div style="height: 44px; border-radius: 15px; background: var(--surface); padding: 0 14px; display: flex; align-items: center; color: var(--muted)">Message {{p.name}}</div></div>
+</section>
+</sc-for>
+</main>
+
+<div role="region" aria-label="Notifications" style="position: absolute; top: 16px; right: 16px; width: 360px; z-index: 5; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{toasts}}" as="t" hint-placeholder-count="1">
+<div class="toast-in" role="status" aria-live="polite" style="position: relative; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,0.45); padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<button onClick="{{t.open}}" aria-label="Open {{t.name}}" style="border: 0; background: none; color: var(--text); font: inherit; text-align: left; padding: 0 32px 0 0; display: flex; align-items: flex-start; gap: 12px">
+<span style="width: 40px; height: 40px; border-radius: 13px; background: {{t.tint}}; color: {{t.ink}}; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{t.initials}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: baseline; gap: 8px"><span style="font-weight: 600">{{t.name}}</span><span style="font-size: 12px; color: var(--muted)">now</span></span><span style="font-size: 14px; color: var(--muted); line-height: 1.35">{{t.body}}</span></span>
+</button>
+<button onClick="{{t.close}}" aria-label="Dismiss" style="position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 10px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<div style="display: flex; gap: 8px"><label style="flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); display: flex; align-items: center"><input type="text" placeholder="Reply to {{t.first}}" aria-label="Reply to {{t.name}}" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 14px"></label><button onClick="{{t.close}}" style="height: 38px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 14px; font-weight: 600">Send</button></div>
+</div>
+</sc-for>
+</div>
+
+<sc-if value="{{suppressed}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 4; padding: 6px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600">No toast: that chat is open in a window</div>
+</sc-if>
+</div>
+
+<aside style="flex: 1; min-width: 0; box-sizing: border-box; padding: 36px 28px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent)">Prototype controls</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 26px">Desktop toast</h1>
+<p style="margin: 0; color: var(--muted); line-height: 1.45; font-size: 14px">Top right of the window, with a quick reply. Up to three stack, newest on top.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted)">Open windows</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{layouts}}" as="l" hint-placeholder-count="2">
+<button aria-pressed="{{l.checked}}" onClick="{{l.pick}}" style="height: 40px; padding: 0 12px; border: {{l.border}}; border-radius: 14px; background: {{l.bg}}; color: var(--text); font: inherit; font-size: 14px">{{l.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span id="focus-l" style="display: flex; flex-direction: column; gap: 2px"><span>App window in front</span><span style="font-size: 13px; color: var(--muted)">{{focusHint}}</span></span>
+<button role="switch" aria-checked="{{focusOn}}" aria-labelledby="focus-l" onClick="{{toggleFocus}}" style="width: 48px; height: 44px; padding: 0; border: 0; background: none; display: flex; align-items: center; flex-shrink: 0"><span style="width: 48px; height: 28px; box-sizing: border-box; padding: 3px; border-radius: 14px; background: {{fBg}}; display: flex; align-items: center; justify-content: {{fJc}}"><span style="width: 22px; height: 22px; border-radius: 11px; background: {{fKnob}}"></span></span></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted)">Send a message from</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{senders}}" as="s" hint-placeholder-count="3">
+<button onClick="{{s.send}}" style="height: 40px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 14px; font-weight: 600">{{s.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{osNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: var(--accent)">{{osNoteText}}</span></sc-if>
+</div>
+<ul style="margin: 0; padding: 14px 16px 14px 32px; border-radius: 16px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45">
+<li>Hidden when that chat is open in any multi-chat window.</li>
+<li>Stays 6 s; hovering or typing a reply pauses it. Esc dismisses the newest.</li>
+<li>Same chat updates its toast; a 4th chat drops the oldest.</li>
+<li>Window in the background or minimised: the system notification is used instead, never both.</li>
+</ul>
+</aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["system","light","dark"],"default":"system"},"$preview":{"width":1480,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { layout: 'multi', focused: true, toasts: [{ from: 'dk', count: 1 }], extra: {}, suppressed: false, osFrom: null };
+this.timer = null;
+}
+componentWillUnmount() { clearTimeout(this.timer); }
+renderVals() {
+var self = this;
+var s = this.state;
+var P = {
+mo: { name: 'Mara Okafor', first: 'Mara', initials: 'MO', tint: 'var(--tint-green)', ink: 'var(--accent)', texts: ['Are you still up for coffee at 4?', 'I can bring the draft', 'Or tomorrow works too'], base: ['14:06', 'Call me when you’re free', 0], msgs: [['in', 'Did the draft agreement come through?', '13:58'], ['out', 'Yes, reading it now.', '14:02 · Read']] },
+tu: { name: 'Tenants Union', first: 'Tenants Union', initials: 'TU', tint: 'var(--tint-orange)', ink: 'var(--warn)', texts: ['Ines: Meeting moved to 7:30', 'Ines: @Rowan can you open the lobby?', 'Jonas: Thanks all'], base: ['13:44', 'Ines is typing', 0], msgs: [['in', 'Ines: @Rowan can you bring the sign-in sheet?', '13:40'], ['out', 'Yes, I’ll print twenty copies.', '13:44 · Delivered']] },
+dk: { name: 'Dad', first: 'Dad', initials: 'DK', tint: 'var(--tint-blue)', ink: 'var(--ink-blue)', texts: ['Call when you can', 'Not urgent', 'Love you'], base: ['11:15', 'Voice message · 0:42', 1], msgs: [] },
+jr: { name: 'Jonas Reyes', first: 'Jonas', initials: 'JR', tint: 'var(--tint-purple)', ink: 'var(--ink-purple)', texts: ['Try me later?', 'Free now', 'Calling you'], base: ['Yesterday', 'Missed voice call', 0], msgs: [] }
+};
+var open = s.layout === 'multi' ? ['tu', 'mo'] : ['tu'];
+var send = function (id) {
+return function () {
+var cur = self.state;
+var openNow = cur.layout === 'multi' ? ['tu', 'mo'] : ['tu'];
+var extra = Object.assign({}, cur.extra);
+extra[id] = (extra[id] || 0) + 1;
+if (!cur.focused) { self.setState({ extra: extra, osFrom: id, suppressed: false }); return; }
+if (openNow.indexOf(id) >= 0) {
+clearTimeout(self.timer);
+self.setState({ extra: extra, suppressed: true, osFrom: null });
+self.timer = setTimeout(function () { self.setState({ suppressed: false }); }, 2200);
+return;
+}
+var list = cur.toasts.slice();
+var at = -1;
+list.forEach(function (t, i) { if (t.from === id) at = i; });
+if (at >= 0) { var t = list.splice(at, 1)[0]; list.unshift({ from: id, count: t.count + 1 }); }
+else { list.unshift({ from: id, count: 1 }); if (list.length > 3) list.pop(); }
+self.setState({ extra: extra, toasts: list, suppressed: false, osFrom: null });
+};
+};
+var dropToast = function (id) { return function () { self.setState({ toasts: self.state.toasts.filter(function (t) { return t.from !== id; }) }); }; };
+return {
+theme: this.props.theme || 'system',
+appOpacity: s.focused ? 1 : 0.55,
+rows: ['tu', 'mo', 'dk', 'jr'].map(function (id) {
+var p = P[id], e = s.extra[id] || 0, isOpen = open.indexOf(id) >= 0, unread = isOpen ? 0 : p.base[2] + e;
+return { name: p.name, initials: p.initials, tint: p.tint, ink: p.ink, time: e ? 'now' : p.base[0], timeInk: unread ? 'var(--accent)' : 'var(--muted)', preview: e ? p.texts[(e - 1) % 3] : p.base[1], hasBadge: unread > 0, badge: unread, bg: isOpen ? 'var(--surface)' : 'transparent' };
+}),
+cols: 'repeat(' + open.length + ', minmax(0, 1fr))',
+panes: open.map(function (id) {
+var p = P[id], n = s.extra[id] || 0, m = p.msgs.slice();
+for (var i = 0; i < n; i++) m.push(['in', p.texts[i % 3], 'now', i === n - 1]);
+return { name: p.name, initials: p.initials, tint: p.tint, ink: p.ink, msgs: m.map(function (x) { var inc = x[0] === 'in'; return { text: x[1], meta: x[2], align: inc ? 'flex-start' : 'flex-end', radius: inc ? '6px 20px 20px 20px' : '20px 6px 20px 20px', bg: inc ? 'var(--raised)' : 'var(--accent)', ink: inc ? 'var(--text)' : 'var(--on-accent)', ring: x[3] && s.suppressed ? '0 0 0 2px var(--accent)' : 'none' }; }) };
+}),
+toasts: s.focused ? s.toasts.map(function (t) {
+var p = P[t.from], latest = p.texts[(t.count - 1) % 3];
+return { name: p.name, first: p.first, initials: p.initials, tint: p.tint, ink: p.ink, body: t.count > 1 ? t.count + ' new messages · ' + latest : latest, close: dropToast(t.from), open: dropToast(t.from) };
+}) : [],
+suppressed: s.suppressed,
+layouts: [['single', 'Tenants Union'], ['multi', 'Tenants Union + Mara']].map(function (d) { var on = s.layout === d[0]; return { label: d[1], checked: on ? 'true' : 'false', border: on ? '2px solid var(--accent)' : '1px solid var(--line)', bg: on ? 'var(--accent-soft)' : 'transparent', pick: function () { self.setState({ layout: d[0], suppressed: false }); } }; }),
+focusOn: s.focused ? 'true' : 'false', fBg: s.focused ? 'var(--accent)' : 'var(--line)', fJc: s.focused ? 'flex-end' : 'flex-start', fKnob: s.focused ? 'var(--on-accent)' : 'var(--muted)',
+focusHint: s.focused ? 'Toasts show inside the window' : 'Messages go to the system notification',
+toggleFocus: function () { self.setState({ focused: !self.state.focused, osFrom: null }); },
+osNote: !!s.osFrom,
+osNoteText: s.osFrom ? 'Sent to the system notification centre from ' + P[s.osFrom].name + ' (no in-app toast).' : '',
+senders: [['mo', 'Mara'], ['tu', 'Tenants Union'], ['dk', 'Dad'], ['jr', 'Jonas']].map(function (d) { return { label: d[1], send: send(d[0]) }; })
+};
+}
+}
+</script>
+</body>
+</html>

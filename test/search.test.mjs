@@ -261,21 +261,21 @@ test('AC1 a result opens its chat transcript around the found message (focus = t
     await f.seed();
     const [hit] = await results(f, 'cabin');
     const open = await f.call('messages.open', { chatRef: hit.chatRef, messageRef: hit.messageRef });
-    assert.deepEqual(Object.keys(open), ['schemaVersion', 'found', 'count', 'focus', 'revision']);
+    assert.deepEqual(Object.keys(open), ['schemaVersion', 'found', 'count', 'focus', 'revision', 'sequence']);
     assert.match(open.revision, /^\d+\.\d+$/, 'an opaque revision: the derive and the time-label day');
-    assert.deepEqual({ ...open, revision: undefined }, { schemaVersion: 1, found: true, count: 3, focus: 0, revision: undefined });
+    assert.deepEqual({ ...open, revision: undefined }, { schemaVersion: 1, found: true, count: 3, focus: 0, revision: undefined, sequence: 3 });
     const rows = await Promise.all([0, 1, 2, 3].map((index) => f.call('messages.list', { index })));
     assert.deepEqual(rows.map((r) => [r.found, r.text, r.outgoing]), [[true, 'Can you bring the lantern to the cabin?', false],
       [true, 'Yes, the brass lantern is packed.', true], [true, 'Zephyr says hello from Montréal', false], [false, '', false]]);
     assert.equal(rows[0].messageRef, hit.messageRef);
     // No message asked for: the newest window, no focus; an unlisted chat: nothing.
     const newest = await f.call('messages.open', { chatRef: hit.chatRef, messageRef: '' });
-    assert.deepEqual({ ...newest, revision: undefined }, { schemaVersion: 1, found: true, count: 3, focus: -1, revision: undefined });
+    assert.deepEqual({ ...newest, revision: undefined }, { schemaVersion: 1, found: true, count: 3, focus: -1, revision: undefined, sequence: 3 });
     assert.equal(newest.revision, open.revision, 'the same derive on the same day: the same revision');
     // The time labels are relative to the local day: the next day is another revision (the derive itself is unchanged).
     f.clock.now = T + 86_400_000;
     assert.notEqual((await f.call('messages.open', { chatRef: hit.chatRef, messageRef: '' })).revision, open.revision, 'a new day is a new revision');
-    assert.deepEqual(await f.call('messages.open', { chatRef: chatRef('conv-request'), messageRef: '' }), { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '' });
+    assert.deepEqual(await f.call('messages.open', { chatRef: chatRef('conv-request'), messageRef: '' }), { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '', sequence: 0 });
   } finally { await f.cleanup(); }
 });
 

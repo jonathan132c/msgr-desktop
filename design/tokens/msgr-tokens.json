@@ -70,6 +70,14 @@
       "retrieved": "2026-10-25",
       "method": "original authored HTML from canvas preview srcdoc file map",
       "sha256": "246e31d4390db0b171781591ad96e9fa87394a887cce743ae0670fd73d41e8c4"
+    },
+    "DesktopInAppNotification": {
+      "file": "design/exports/DesktopInAppNotification.dc.html",
+      "page": "Desktop",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU",
+      "retrieved": "2026-11-07",
+      "method": "verbatim authored board export design/msgr/DesktopInAppNotification.dc.html",
+      "sha256": "5deb3794cf8a225aec18fa2d7b80b5cadb6b86e55c7d7d841046bd53e7e75f08"
     }
   },
   "color": {
@@ -187,6 +195,183 @@
       "source": {
         "export": "Desktop",
         "line": 31
+      }
+    }
+  },
+  "toast": {
+    "inset": {
+      "value": "16px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 55
+      }
+    },
+    "width": {
+      "value": "360px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 55
+      }
+    },
+    "gap": {
+      "value": "10px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 57
+      }
+    },
+    "radius": {
+      "value": "20px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 57
+      }
+    },
+    "border": {
+      "value": "1px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 57
+      }
+    },
+    "padding": {
+      "value": "14px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 57
+      }
+    },
+    "shadow": {
+      "value": "0 16px 40px rgba(0,0,0,0.45)",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 57
+      }
+    },
+    "avatar-size": {
+      "value": "40px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 59
+      }
+    },
+    "avatar-radius": {
+      "value": "13px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 59
+      }
+    },
+    "weight": {
+      "value": "600",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 59
+      }
+    },
+    "body-size": {
+      "value": "14px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 60
+      }
+    },
+    "now-size": {
+      "value": "12px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 60
+      }
+    },
+    "open-gap": {
+      "value": "12px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 58
+      }
+    },
+    "copy-gap": {
+      "value": "2px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 60
+      }
+    },
+    "line-height": {
+      "value": "1.35",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 60
+      }
+    },
+    "dismiss-size": {
+      "value": "32px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 62
+      }
+    },
+    "dismiss-inset": {
+      "value": "8px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 62
+      }
+    },
+    "dismiss-radius": {
+      "value": "10px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 62
+      }
+    },
+    "reply-gap": {
+      "value": "8px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 63
+      }
+    },
+    "reply-height": {
+      "value": "38px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 63
+      }
+    },
+    "reply-radius": {
+      "value": "12px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 63
+      }
+    },
+    "field-padding": {
+      "value": "12px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 63
+      }
+    },
+    "duration": {
+      "value": "260ms",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 18
+      }
+    },
+    "easing": {
+      "value": "cubic-bezier(.2,.9,.3,1.1)",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 18
+      }
+    },
+    "entry-distance": {
+      "value": "24px",
+      "source": {
+        "export": "DesktopInAppNotification",
+        "line": 19
       }
     }
   },

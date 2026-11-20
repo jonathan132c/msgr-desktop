@@ -67,6 +67,20 @@
   const str = (v) => (typeof v === 'string' ? v : '');
   const rowFor = (ref) => Array.from(rows.children).find((r) => r.dataset.ref === ref) ?? null;
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
+  // messages.list indexes ONE main-process snapshot. Navigation, refresh and arrival scans share this lane, including
+  // the complete list fan-out; a later messages.open must never replace a snapshot that is still being read.
+  let reading = Promise.resolve();
+  const readWindow = (chatRef, messageRef, unchanged = '') => {
+    const work = async () => {
+      const o = await bridge.invoke('messages.open', { chatRef, messageRef }).catch(() => null);
+      const seen = o?.found === true && str(o.revision) !== '' ? `${clamp(o.count, 200)} ${o.revision}` : '';
+      const same = seen !== '' && seen === unchanged;
+      const answers = o?.found === true && !same ? await Promise.all(Array.from({ length: clamp(o.count, 200) },
+        (_, index) => bridge.invoke('messages.list', { index }).catch(() => null))) : [];
+      return { o, seen, answers, same, failed: o === null || answers.some((m) => !m || m.found !== true) };
+    };
+    const answer = reading.then(work); reading = answer.catch(() => null); return answer;
+  };
 
   /** One search: a count, then every result of that snapshot in one parallel batch; null when any answer failed. */
   const run = async (text, chatRef) => {
@@ -357,11 +371,12 @@
   };
   /** The re-derived window over the bubbles shown: kept nodes stay (text/time rewritten only when changed), order follows the
    * answers. True when anything shown changed. */
-  const reconcile = (answers) => {
+  const reconcile = (answers, log = transcript) => {
     let changed = false;
     const put = (node, value) => { if (node.textContent !== value) { node.textContent = value; changed = true; } };
-    const known = new Map(Array.from(transcript.children).map((n) => [n.dataset.messageRef, n])), newest = newestOwn(answers);
-    const pending = Array.from(pendingSends.values()).filter((p) => p.chat === shownRef);
+    const known = new Map(Array.from(log.children).map((n) => [n.dataset.messageRef, n])), newest = newestOwn(answers);
+    // Unanswered sends belong to the active transcript only; an inactive column (msgr:column-refresh) holds none.
+    const own = log === transcript, pending = own ? Array.from(pendingSends.values()).filter((p) => p.chat === shownRef) : [];
     const waiting = pending.length > 0;
     const nodes = answers.map((m, i) => {
       if (waiting && m.outgoing === true && !known.has(str(m.messageRef)) && !pending.some((p) => p.before.has(str(m.messageRef)))) return null;
@@ -387,9 +402,9 @@
       return n;
     }).filter((n) => n !== null);
     // Only unanswered bubbles stay after the authoritative rows. A confirmed absent row is gone, including its text.
-    const ordered = [...nodes, ...pendingFor(shownRef)], wanted = new Set(ordered);
-    for (const n of Array.from(transcript.children)) if (!wanted.has(n)) { n.remove(); changed = true; }
-    ordered.forEach((n, i) => { if (transcript.children[i] !== n) { transcript.insertBefore(n, transcript.children[i] ?? null); changed = true; } });
+    const ordered = own ? [...nodes, ...pendingFor(shownRef)] : nodes, wanted = new Set(ordered);
+    for (const n of Array.from(log.children)) if (!wanted.has(n)) { n.remove(); changed = true; }
+    ordered.forEach((n, i) => { if (log.children[i] !== n) { log.insertBefore(n, log.children[i] ?? null); changed = true; } });
     return changed;
   };
   /** One load (or, with `refresh`, one re-derive of the newest window applied in place); a later load supersedes it. */
@@ -397,17 +412,13 @@
     if (!refresh) leaveSends(chatRef);
     const mine = ++loads;
     if (!refresh) { busy++; applied = ''; }
-    let o = null, answers = [], seen = '';
+    let result;
     try {
-      o = await bridge.invoke('messages.open', { chatRef, messageRef }).catch(() => null);
-      seen = o && o.found === true && typeof o.revision === 'string' && o.revision !== '' ? `${clamp(o.count, 200)} ${o.revision}` : '';
-      // An unchanged revision of the window that shows: nothing to fetch or reconcile.
-      if (refresh && seen !== '' && seen === applied) return;
-      answers = o && o.found === true ? await Promise.all(Array.from({ length: clamp(o.count, 200) },
-        (_, index) => bridge.invoke('messages.list', { index }).catch(() => null))) : [];
+      result = await readWindow(chatRef, messageRef, refresh ? applied : '');
     } finally { if (!refresh) busy--; }
     if (mine !== loads) return;
-    const failed = o === null || answers.some((m) => !m || m.found !== true);
+    const { o, answers, seen, same, failed } = result;
+    if (same) return;
     // A failed re-derive keeps what shows (and the revision it showed); the next one tries again. An unchanged one signals
     // nothing, so transcript.js (which observes data-refreshed) does no layout read or scroll write for it.
     if (refresh) {
@@ -506,6 +517,9 @@
     }
     void show(str(row.dataset.ref), '');
   });
+  // MSGR-19.3-DESKTOP: toasts.js (loaded later) reads arrivals over THIS lane: its synchronous `msgr:arrivals-lane` on
+  // #transcript receives the shared window reader (one lane with navigation and refresh) and the in-place reconciler.
+  transcript.addEventListener('msgr:arrivals-lane', (event) => { if (event.detail && typeof event.detail === 'object') Object.assign(event.detail, { readWindow, reconcile }); });
   // MSGR-14.8-DESKTOP: the pinned banner's button (pins.js names the shown pin in its data-message-ref) opens that message of the
   // open chat by the same navigation as a search result, only on a TRUSTED click or Enter / Space (no held-key repeat).
   const pinned = by('conversation-pinned-open');

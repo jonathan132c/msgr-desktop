@@ -5,6 +5,7 @@
 // No Electron import here: the gate runs under plain node.
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { toastChecks } from './toasts.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
@@ -57,7 +58,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // Appearance previews' token colours (test/layout/text-size.mjs) and the token renderer that emits their mode-fixed names.
   'src/renderer/appearance.js', 'test/layout/text-size.mjs', 'design/tokens/validate.mjs',
   // MSGR-14.24-DESKTOP: the received voice-note playback controls script.
-  'src/renderer/voice.js']);
+  'src/renderer/voice.js',
+  // MSGR-19.3-DESKTOP: the in-app toast script, its theme file and the layout probe's toast measurement.
+  'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs']);
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
@@ -159,6 +162,7 @@ export const requiredChecks = Object.freeze([
   'anchor: two columns scroll independently: scrolling one leaves the other\'s position and anchor unchanged',
   'anchor: a column handed back keeps its own position and anchor',
   'anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing',
+  ...toastChecks,
   'MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element\'s type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion',
   'MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
 ]);

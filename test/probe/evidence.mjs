@@ -115,7 +115,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/text-size.ts',
   // MSGR-14.24-DESKTOP: received voice-note playback: the service, its isolated media host, lifecycle and boundary, and its scripts.
   'src/main/voice-playback.ts', 'src/main/voice-media.ts', 'src/main/voice-media-electron.ts', 'src/main/voice-lifecycle.ts', 'src/main/voice-boundary.ts',
-  'src/preload/voice-media.cjs', 'src/renderer/voice.js', 'src/renderer/voice-media.html', 'src/renderer/voice-media.js']);
+  'src/preload/voice-media.cjs', 'src/renderer/voice.js', 'src/renderer/voice-media.html', 'src/renderer/voice-media.js',
+  // MSGR-19.3-DESKTOP: the in-app toast script and its theme file.
+  'src/renderer/toasts.js', 'src/renderer/toasts.css']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
