@@ -91,40 +91,48 @@ export interface ChunkSealer {
   push(bytes: Uint8Array): Buffer[];
   /** Seals the final chunk; throws unless exactly the declared size was pushed. */
   finish(): Buffer[];
+  /** Zeros the entire plaintext allocation and permanently refuses push/finish; safe to repeat. */
+  dispose(): void;
   readonly received: number;
 }
 /**
  * A streaming sealer for a plaintext of exactly `size` bytes (declared first, so the final chunk is known when it fills).
- * At most one chunk of plaintext is held, in memory only, and zeroed as soon as it is sealed: nothing reaches a file.
+ * At most one chunk of plaintext is held, in memory only, and zeroed as soon as it is sealed or disposed. The caller must
+ * dispose an abandoned stream. `allocate` is a main-process observation seam; production uses Buffer.alloc.
  */
-export function createChunkSealer(key: Uint8Array, nonce: Uint8Array, size: number): ChunkSealer {
+export function createChunkSealer(key: Uint8Array, nonce: Uint8Array, size: number, allocate: (bytes: number) => Buffer = Buffer.alloc): ChunkSealer {
   if (key.length !== keyBytes || nonce.length !== nonceBytes || !count(size)) throw refused();
-  const last = Math.max(1, Math.ceil(size / chunkPlaintextBytes)) - 1, buffer = Buffer.alloc(Math.min(chunkPlaintextBytes, Math.max(size, 0)));
+  const last = Math.max(1, Math.ceil(size / chunkPlaintextBytes)) - 1, buffer = allocate(Math.min(chunkPlaintextBytes, Math.max(size, 0)));
   let index = 0, filled = 0, received = 0, done = false;
-  const emit = (final: boolean) => { const out = sealChunk(key, nonce, index, final, buffer.subarray(0, filled)); buffer.fill(0, 0, filled); filled = 0; index++; return out; };
+  const dispose = () => { buffer.fill(0); filled = 0; done = true; };
+  const emit = (final: boolean) => { const out = sealChunk(key, nonce, index, final, buffer.subarray(0, filled)); buffer.fill(0); filled = 0; index++; return out; };
   return {
     push(bytes: Uint8Array): Buffer[] {
-      if (done || received + bytes.length > size) { buffer.fill(0); done = true; throw refused(); }
-      const out: Buffer[] = [];
-      for (let at = 0; at < bytes.length;) {
-        const take = Math.min(bytes.length - at, chunkPlaintextBytes - filled);
-        buffer.set(bytes.subarray(at, at + take), filled); filled += take; at += take; received += take;
-        if (filled === chunkPlaintextBytes && index < last) out.push(emit(false));
-      }
-      return out;
+      try {
+        if (done || received + bytes.length > size) throw refused();
+        const out: Buffer[] = [];
+        for (let at = 0; at < bytes.length;) {
+          const take = Math.min(bytes.length - at, chunkPlaintextBytes - filled);
+          buffer.set(bytes.subarray(at, at + take), filled); filled += take; at += take; received += take;
+          if (filled === chunkPlaintextBytes && index < last) out.push(emit(false));
+        }
+        return out;
+      } catch { dispose(); throw refused(); }
     },
     finish(): Buffer[] {
-      if (done || received !== size || index !== last) { buffer.fill(0); done = true; throw refused(); }
-      done = true;
-      return [emit(true)];
+      try {
+        if (done || received !== size || index !== last) throw refused();
+        return [emit(true)];
+      } finally { dispose(); }
     },
+    dispose,
     get received() { return received; },
   };
 }
 /** The whole sealed output of `plain` (the contract vector's shape). */
 export function sealChunked(key: Uint8Array, nonce: Uint8Array, plain: Uint8Array): Buffer {
   const sealer = createChunkSealer(key, nonce, plain.length);
-  return Buffer.concat([...sealer.push(plain), ...sealer.finish()]);
+  try { return Buffer.concat([...sealer.push(plain), ...sealer.finish()]); } finally { sealer.dispose(); }
 }
 /**
  * Opens a sealed output ONE chunk at a time, in order: each chunk's plaintext (the caller zeroes it) before the next is
