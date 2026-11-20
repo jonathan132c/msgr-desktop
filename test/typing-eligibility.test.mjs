@@ -10,7 +10,7 @@ import { encodeAccountDocument } from '../dist/main/account-sync-codec.js';
 import { createChats } from '../dist/main/chats.js';
 import { peerStateNamespace, peerStateRecordId } from '../dist/main/link-native.js';
 import { readMessagesProgress } from '../dist/main/messages.js';
-import { mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
+import { inboxNamespace, mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { events } from './fixtures/account-sync/phone.mjs';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
@@ -18,8 +18,10 @@ import { peerDevice } from './fixtures/messages/peers.mjs';
 
 const ALICE = 'Alice Liddell';
 const set = async (f, title, active) => f.call('typing.set', { ref: await f.ref(title), active });
-/** The sealed session/outbox record as the store holds it (JSON), so any write to it shows. */
-const outboxRecord = (f) => JSON.stringify(f.h.store().get(mailboxNamespace, outboxRecordId) ?? null);
+/** The sealed session/outbox record and the sent-history segments (MSGR-11.120-DESKTOP: inbox/outbox-sent-*) as the store
+ * holds them (JSON), so any write to the outbox, pending, parked or sent, shows. */
+const outboxRecord = (f) => JSON.stringify([f.h.store().get(mailboxNamespace, outboxRecordId) ?? null,
+  ...f.h.store().ids(inboxNamespace).filter((id) => id.startsWith('outbox-sent-')).sort().map((id) => [id, f.h.store().get(inboxNamespace, id)])]);
 /** `promise`, or a named failure once `ms` pass first (a bound on a production signal, never a sleep before an assertion). */
 async function within(promise, name, ms = 10000) {
   let timer;

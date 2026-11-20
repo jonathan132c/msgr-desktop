@@ -1,0 +1,32 @@
+# MSGR-11.120-DESKTOP pre-fix red run on the BASE (fix-cause rubric: the signal before the diff).
+# Base: d9beb7d (git archive), overlaid with ONLY these files: test/outbox-sent.test.mjs; built with the base sources.
+# Command: node --test --test-name-pattern="MSGR-11.120 signal" test/outbox-sent.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/delivery/prefix-red-msgr-11-120.mjs.
+✖ MSGR-11.120 signal: sent entries of maximal batches leave session/outbox, so a later draft write re-seals a flat session namespace while history() keeps the newest sent entries in order (23706.112458ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23823.594833
+
+✖ failing tests:
+
+test at test/outbox-sent.test.mjs:41:1
+✖ MSGR-11.120 signal: sent entries of maximal batches leave session/outbox, so a later draft write re-seals a flat session namespace while history() keeps the newest sent entries in order (23706.112458ms)
+  AssertionError [ERR_ASSERTION]: the sealed session file after 80 sent maximal batches is as large as after one (sizes 6359 .. 394882)
+  
+  394882 !== 6359
+  
+      at TestContext.<anonymous> (file://<base>/test/outbox-sent.test.mjs:51:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 394882,
+    expected: 6359,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
