@@ -36,7 +36,7 @@ const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a 
 export function createMessages(ports: MessagePorts): Messages {
   let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null;
   const inFlight = new Set<Promise<unknown>>();
-  let draftSaves: Promise<unknown> = Promise.resolve();
+  const draftSaves = new Map<string, Promise<unknown>>(); // MSGR-11.140-DESKTOP: one draft-save queue per conversation id
   const counts = Object.fromEntries(messageRefusals.map((r) => [r, 0])) as Record<MessageRefusal, number>;
   const sent = new Map<string, Outbound>();
   // MSGR-14.3-DESKTOP: typing items: sent through sendNow (never the outbox), re-sent at once after a 409/410 like a text (bounded), never retained.
@@ -574,8 +574,10 @@ export function createMessages(ports: MessagePorts): Messages {
     },
     saveDraft(rowRef: string, text: string): Promise<boolean> {
       // The mailbox cache changes only after persistence. Serialize the unchanged check too: a later revert must not
-      // be acknowledged against the old value while an explicit Generate snapshot is still being written.
-      const next = draftSaves.then(async () => {
+      // be acknowledged against the old value while an explicit Generate snapshot is still being written (MSGR-11.131).
+      // MSGR-11.140-DESKTOP: serialized per chat (its conversation id), so a slow save in one chat never delays another's.
+      const id = member(rowRef)?.id ?? null, tail = (id !== null ? draftSaves.get(id) : undefined) ?? Promise.resolve();
+      const next = tail.then(async () => {
         const m = member(rowRef);
         if (!m || typeof text !== 'string' || text.length > maxDraftLength) throw new Error('draft refused');
         const r = ready(), mailbox = ports.mailbox();
@@ -586,7 +588,10 @@ export function createMessages(ports: MessagePorts): Messages {
         queueDraft(m, r.ctx.aci, text);
         return true;
       });
-      draftSaves = next.catch(() => undefined);
+      if (id !== null) {
+        const settled = next.catch(() => undefined);
+        draftSaves.set(id, settled); void settled.finally(() => { if (draftSaves.get(id) === settled) draftSaves.delete(id); });
+      }
       return track(next);
     },
     async typing(rowRef: string, action: TypingAction): Promise<boolean> {

@@ -1,0 +1,34 @@
+# MSGR-11.140-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: cccfb39 (git archive), overlaid with ONLY these test files: test/drafts.test.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=^MSGR-11\.140 N1 test/drafts.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/messages/prefix-red-msgr-11-140.mjs.
+TAP version 13
+# Subtest: MSGR-11.140 N1 a draft save held in one chat never delays another chat's save (nor a refused one)
+not ok 1 - MSGR-11.140 N1 a draft save held in one chat never delays another chat's save (nor a refused one)
+  ---
+  duration_ms: 5204.207541
+  type: 'test'
+  location: '<base>/test/drafts.test.mjs:100:1'
+  failureType: 'testCodeFailure'
+  error: "timed out waiting for: Note to Self's save resolved while Alice's is held"
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    Timeout.<anonymous> (file://<base>/test/drafts.test.mjs:97:94)
+    listOnTimeout (node:internal/timers:685:17)
+    process.processTimers (node:internal/timers:618:7)
+  ...
+# Subtest: MSGR-11.140 N1 control: within ONE chat a later revert still waits for the held write, so it is never acknowledged against the stale cache
+ok 2 - MSGR-11.140 N1 control: within ONE chat a later revert still waits for the held write, so it is never acknowledged against the stale cache
+  ---
+  duration_ms: 271.179583
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5608.554208

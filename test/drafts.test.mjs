@@ -79,6 +79,61 @@ test('AC2 typing coalesces: every pause saves locally, but a chat\'s draft syncs
   } finally { await f.cleanup(); }
 });
 
+// MSGR-11.140-DESKTOP: the mailbox port (fixtures/sync/harness.mjs h.mailbox, read live by messages.ts) wrapped so the FIRST
+// draft write is held before it reaches outbox.ts until release(); `writes` lists every write that reached the real mailbox.
+const holdFirstDraftWrite = (f) => {
+  const real = f.h.mailbox, writes = [];
+  let first = true, enter, release;
+  const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
+  f.h.mailbox = Object.freeze({ ...real, saveDraft: async (id, text, at) => {
+    if (first) { first = false; enter(); await released; }
+    await real.saveDraft(id, text, at); writes.push(text);
+  } });
+  return { entered, release, writes };
+};
+/** `promise`'s own settlement, bounded: a named failure instead of a hung suite. */
+const within = (promise, what, ms = 5000) => {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out waiting for: ${what}`)), ms); })]).finally(() => clearTimeout(timer));
+};
+
+test('MSGR-11.140 N1 a draft save held in one chat never delays another chat\'s save (nor a refused one)', async () => {
+  const f = await messagesFixture();
+  const held = holdFirstDraftWrite(f);
+  try {
+    const a = await f.ref(ALICE), self = await f.ref(SELF);
+    const pa = f.call('drafts.set', { ref: a, text: 'held words' });
+    await within(held.entered, "Alice's draft write reached the mailbox port");
+    assert.deepEqual(await within(f.call('drafts.set', { ref: self, text: 'buy stamps' }), "Note to Self's save resolved while Alice's is held"),
+      { schemaVersion: 1, saved: true });
+    assert.deepEqual(held.writes, ['buy stamps'], "only Note to Self's write landed; Alice's is still held");
+    await within(assert.rejects(f.call('drafts.set', { ref: 'f'.repeat(32), text: 'x' }), /capability refused/), 'a forged ref refused while Alice is held');
+    held.release();
+    assert.deepEqual(await within(pa, "Alice's held save resolved once released"), { schemaVersion: 1, saved: true });
+    await f.settled('drafts saved');
+    assert.equal((await f.call('drafts.get', { ref: a })).text, 'held words');
+    assert.equal((await f.call('drafts.get', { ref: self })).text, 'buy stamps');
+  } finally { held.release(); await f.cleanup(); }
+});
+
+test('MSGR-11.140 N1 control: within ONE chat a later revert still waits for the held write, so it is never acknowledged against the stale cache', async () => {
+  const f = await messagesFixture();
+  const held = holdFirstDraftWrite(f);
+  try {
+    const a = await f.ref(ALICE), order = [];
+    const first = f.call('drafts.set', { ref: a, text: 'snapshot' }).then((r) => { order.push('snapshot'); return r; });
+    await within(held.entered, "Alice's draft write reached the mailbox port");
+    // The mailbox cache still says '' (the held write has not persisted): the revert must not resolve against it.
+    const revert = f.call('drafts.set', { ref: a, text: '' }).then((r) => { order.push('revert'); return r; });
+    held.release();
+    assert.deepEqual(await within(Promise.all([first, revert]), "both of Alice's saves resolved"), [{ schemaVersion: 1, saved: true }, { schemaVersion: 1, saved: true }]);
+    assert.deepEqual(order, ['snapshot', 'revert'], 'the same chat\'s saves resolve in order');
+    assert.deepEqual(held.writes, ['snapshot', ''], 'the revert was written after the held write, not acknowledged against the stale cache');
+    await f.settled('drafts saved');
+    assert.equal((await f.call('drafts.get', { ref: a })).text, '');
+  } finally { held.release(); await f.cleanup(); }
+});
+
 test('AC2 drafts refuse whole on a forged or malformed ref and an oversized text; nothing is written or sent', async () => {
   const f = await messagesFixture();
   try {
