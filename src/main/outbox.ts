@@ -9,10 +9,22 @@ import { decodeEnvelope, isGuid, maxBatchMessages, validGroupBatch, validOutgoin
  *     recipient device (the session layer that produces it is MSGR-12.7/12.8's); oldest first. `pending` until PUT
  *     /v1/messages/:aci answered 200, then `sent` (persisted, kept as local history and never sent again); a
  *     409/410/404/400 answer `parked` with its typed reason (kept, shown, never dropped and never retried in a hot loop).
- *     Only the newest maxSentHistory `sent` entries are kept (MSGR-14.1-DESKTOP: every text, sentSync and draftSync is an
- *     entry, and the record shares the whole-namespace `session` seal with drafts, chat activity and the idle record), so
- *     each session write stays bounded; the oldest sent entry goes first, a pending or parked one never. Entry ids are
- *     never reused (each is minted per send), so dropping a sent one cannot make anything send twice.
+ *     The record holds only pending and parked entries: it shares the whole-namespace `session` seal with drafts, chat
+ *     activity and the idle record, so every one of those writes re-seals it.
+ *   - sent    inbox/outbox-sent-NNNNNNNN {format: msgr-outbox-sent/1, entries} (MSGR-11.120-DESKTOP): the sent history, in
+ *     segments of at most sentSegmentEntries entries in the per-record `inbox` namespace, so a session write never re-seals
+ *     sent payloads (up to maxBatchMessages ciphertexts each). Only the newest maxSentHistory sent entries are kept
+ *     (MSGR-14.1-DESKTOP: every text, sentSync and draftSync is an entry); the oldest goes first, a pending or parked one
+ *     never. A sent transition appends to the newest segment (or opens the next), then drops the one overflowing oldest
+ *     entry (a segment emptied that way becomes a null tombstone: the store has no delete), and only then rewrites
+ *     session/outbox without the entry, so a stop in between leaves it pending as well as recorded: the pending copy wins
+ *     (re-sent, see the ceiling below) and the recorded one is not appended again, so history holds it once. Segment IDs
+ *     form a contiguous sequence from zero whose tombstones all precede the live segments; a gap, a tombstone after a live
+ *     segment, an empty or oversized segment, a non-sent entry or a repeated id is unreadable. Entry ids are never reused
+ *     (each is minted per send), so dropping a sent one cannot make anything send twice. A session/outbox written before
+ *     this change that still holds sent entries reads as before (they are history, oldest first, ahead of the segments),
+ *     and the first outbox write moves them: segments first, then ONE session/outbox rewrite without them. outbox() lists
+ *     the sent history and the unsent entries merged by timestamp, each keeping its own order.
  *   - inbox   inbox/segment-NNNNNNNN {format: msgr-inbox/1, envelopes}: every envelope the server pushed, stored as
  *     received ciphertext, keyed by its server guid (a redelivered guid is a duplicate and creates no second record).
  *     Envelopes are appended to numbered segments of at most inboxSegmentEnvelopes envelopes / inboxSegmentChars
@@ -35,6 +47,8 @@ export const outboxRecordId = 'outbox', draftsRecordId = 'drafts';
 export const inboxSegmentEnvelopes = 64, inboxSegmentChars = 1024 * 1024;
 export const inboxSegmentId = (n: number) => `segment-${String(n).padStart(8, '0')}`;
 export const outboxFormat = 'msgr-outbox/1', inboxFormat = 'msgr-inbox/1', draftsFormat = 'msgr-drafts/1';
+export const sentFormat = 'msgr-outbox-sent/1', sentSegmentEntries = 8;
+export const sentSegmentId = (n: number) => `outbox-sent-${String(n).padStart(8, '0')}`;
 export const outboxEntryFields = Object.freeze(['id', 'destinationAci', 'timestamp', 'messages', 'state', 'reason'] as const);
 export const outboxStates = Object.freeze(['pending', 'sent', 'parked'] as const);
 export const parkReasons = Object.freeze(['mismatched-devices', 'stale-devices', 'unknown-recipient', 'refused'] as const);
@@ -109,8 +123,8 @@ const readList = <T>(store: MailboxStore, id: string, format: string, field: str
 const contentChars = (envelopes: readonly DeliveredEnvelope[]) => envelopes.reduce((n, e) => n + e.content.length, 0);
 type InboxCache = { all: DeliveredEnvelope[]; guids: Set<string>; last: { index: number; envelopes: readonly DeliveredEnvelope[]; chars: number } | null };
 /** Reads the complete canonical sequence from authenticated IDs; a gap, empty or oversized segment is unreadable. */
-function readInbox(store: MailboxStore): InboxCache {
-  const segments = new Set(store.ids(inboxNamespace).filter((id) => /^segment-\d+$/.test(id)));
+function readInbox(store: MailboxStore, ids: readonly string[]): InboxCache {
+  const segments = new Set(ids.filter((id) => /^segment-\d+$/.test(id)));
   const all: DeliveredEnvelope[] = [];
   let last: InboxCache['last'] = null;
   // Bound validation by the record count, never an arbitrary highest index. Unrelated inbox records are not segments.
@@ -126,6 +140,40 @@ function readInbox(store: MailboxStore): InboxCache {
   return { all, guids: new Set(all.map((e) => e.guid)), last };
 }
 const validStoredEnvelope = (v: unknown) => { const decoded = decodeEnvelope(v); return decoded !== null && decoded.guid === (v as { guid: unknown }).guid; };
+/** The sent history's segments by index (null = an evicted tombstone) and the ids they hold. */
+type SentCache = { segments: (readonly OutboxEntry[] | null)[]; ids: Set<string> };
+const sentIdsOf = (segments: SentCache['segments']) => new Set(segments.flatMap((s) => (s ?? []).map((e) => e.id)));
+/** Reads the sent segments (see the header): contiguous from zero, tombstones first, each live one bounded; else unreadable. */
+function readSent(store: MailboxStore, ids: readonly string[]): SentCache {
+  const present = new Set(ids.filter((id) => /^outbox-sent-\d{8}$/.test(id)));
+  const segments: SentCache['segments'] = [];
+  let count = 0;
+  for (let index = 0; index < present.size; index++) {
+    const id = sentSegmentId(index);
+    if (!present.has(id)) throw unreadable();
+    if (store.get(inboxNamespace, id) === null) {
+      if (count > 0) throw unreadable();
+      segments.push(null);
+      continue;
+    }
+    const list = readRecord<OutboxEntry>(store, inboxNamespace, id, sentFormat, 'entries', (v) => validEntry(v) && v.state === 'sent');
+    if (list === undefined || list.length === 0 || list.length > sentSegmentEntries) throw unreadable();
+    segments.push(freezeAll(list, freezeEntry));
+    count += list.length;
+  }
+  const sent = sentIdsOf(segments);
+  if (sent.size !== count) throw unreadable();
+  return { segments, ids: sent };
+}
+/** Two oldest-first lists merged by timestamp, each keeping its own order (ties: the first list's entry first). */
+function mergeByTime(a: readonly OutboxEntry[], b: readonly OutboxEntry[]): OutboxEntry[] {
+  const out: OutboxEntry[] = [];
+  let i = 0, j = 0;
+  for (let x = a[0], y = b[0]; x !== undefined || y !== undefined; x = a[i], y = b[j]) {
+    if (x !== undefined && (y === undefined || x.timestamp <= y.timestamp)) { out.push(x); i++; } else if (y !== undefined) { out.push(y); j++; }
+  }
+  return out;
+}
 
 const freezeEntry = (e: OutboxEntry): OutboxEntry => Object.freeze({ ...e, messages: Object.freeze(e.messages.map((m) => Object.freeze({ ...m }))) });
 const freezeAll = <T>(list: readonly T[], each: (v: T) => T = (v) => Object.freeze(v)): readonly T[] => Object.freeze(list.map(each));
@@ -138,12 +186,17 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
   // guid index), so a status poll, a flush pass or a received frame costs nothing proportional to history. The mailbox is
   // the only writer of these records and validates everything it writes; the copy is replaced only after a put landed. A
   // different store object (restart, relink) drops the copy. An off-schema record is never cached, so it keeps refusing.
-  let cache: { store: MailboxStore; lists: Map<string, readonly unknown[]>; inbox: InboxCache | null; received: readonly DeliveredEnvelope[] | null } | null = null;
+  // The inbox namespace's IDs are enumerated once per opened store, at the first read of either the inbox or the sent
+  // segments: after that both are served from memory, and only this mailbox writes those records.
+  type View = { all: readonly OutboxEntry[]; sent: readonly OutboxEntry[] };
+  let cache: { store: MailboxStore; lists: Map<string, readonly unknown[]>; ids: readonly string[] | null; inbox: InboxCache | null;
+    received: readonly DeliveredEnvelope[] | null; sent: SentCache | null; view: View | null } | null = null;
   const cached = () => {
     const s = store();
-    if (cache?.store !== s) cache = { store: s, lists: new Map(), inbox: null, received: null };
+    if (cache?.store !== s) cache = { store: s, lists: new Map(), ids: null, inbox: null, received: null, sent: null, view: null };
     return cache;
   };
+  const inboxIds = () => { const c = cached(); c.ids ??= c.store.ids(inboxNamespace); return c.ids; };
   function read<T>(id: string, format: string, field: string, valid: (v: unknown) => boolean, freeze: (v: T) => T): readonly T[] {
     const c = cached(), hit = c.lists.get(id);
     if (hit) return hit as readonly T[];
@@ -154,16 +207,50 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
   async function write<T>(id: string, format: string, field: string, list: readonly T[]): Promise<void> {
     const c = cached();
     await c.store.put(mailboxNamespace, id, { format, [field]: list });
-    if (cache === c) c.lists.set(id, Object.freeze([...list]));
+    if (cache === c) { c.lists.set(id, Object.freeze([...list])); c.view = null; }
   }
-  const outbox = () => read<OutboxEntry>(outboxRecordId, outboxFormat, 'entries', validEntry, freezeEntry);
-  const inbox = () => { const c = cached(); c.inbox ??= readInbox(c.store); return c.inbox; };
+  /** session/outbox as stored: pending and parked entries (plus, until migrated, legacy sent ones). */
+  const stored = () => read<OutboxEntry>(outboxRecordId, outboxFormat, 'entries', validEntry, freezeEntry);
+  const sentState = () => { const c = cached(); c.sent ??= readSent(c.store, inboxIds()); return c.sent; };
+  /** The sent history (legacy, then segments; an id still unsent in session/outbox is not history yet) and the merged list. */
+  const view = (): View => {
+    const c = cached();
+    if (c.view) return c.view;
+    const raw = stored(), state = sentState(), unsent = raw.filter((e) => e.state !== 'sent'), unsentIds = new Set(unsent.map((e) => e.id));
+    const sent = Object.freeze([...raw.filter((e) => e.state === 'sent' && !state.ids.has(e.id)), ...state.segments.flatMap((s) => s ?? [])]
+      .filter((e) => !unsentIds.has(e.id)));
+    c.view = { all: Object.freeze(mergeByTime(sent, unsent)), sent };
+    return c.view;
+  };
+  const outbox = () => view().all;
+  const inbox = () => { const c = cached(); c.inbox ??= readInbox(c.store, inboxIds()); return c.inbox; };
   const received = () => { const c = cached(), state = inbox(); c.received ??= Object.freeze([...state.all]); return c.received; };
   const drafts = () => read<Draft>(draftsRecordId, draftsFormat, 'drafts', validDraft, (d) => Object.freeze({ ...d }));
-  /** Every outbox write keeps all pending and parked entries but only the newest maxSentHistory sent ones (see the header). */
-  const saveOutbox = (entries: readonly OutboxEntry[]) => {
-    let extra = entries.reduce((n, e) => n + (e.state === 'sent' ? 1 : 0), 0) - maxSentHistory;
-    return write(outboxRecordId, outboxFormat, 'entries', extra <= 0 ? entries : entries.filter((e) => e.state !== 'sent' || extra-- <= 0));
+  /** Appends sent entries to the segments, then evicts past maxSentHistory; each put is reflected in memory once it landed. */
+  async function appendSent(entries: readonly OutboxEntry[]): Promise<void> {
+    const c = cached(), state = sentState(), segments = [...state.segments], queue = [...entries];
+    const put = async (index: number, list: readonly OutboxEntry[] | null) => {
+      await c.store.put(inboxNamespace, sentSegmentId(index), list === null ? null : { format: sentFormat, entries: list });
+      segments[index] = list === null ? null : Object.freeze([...list]);
+      if (cache === c && c.sent === state) { state.segments = [...segments]; state.ids = sentIdsOf(segments); c.view = null; }
+    };
+    const tail = segments.length - 1, last = tail >= 0 ? segments[tail] : null;
+    if (last && last.length < sentSegmentEntries) await put(tail, [...last, ...queue.splice(0, sentSegmentEntries - last.length)]);
+    while (queue.length > 0) await put(segments.length, queue.splice(0, sentSegmentEntries));
+    let extra = segments.reduce((n, s) => n + (s?.length ?? 0), 0) - maxSentHistory;
+    for (let index = 0; extra > 0 && index < segments.length; index++) {
+      const segment = segments[index];
+      if (!segment) continue;
+      const drop = Math.min(extra, segment.length);
+      await put(index, drop === segment.length ? null : segment.slice(drop));
+      extra -= drop;
+    }
+  }
+  /** Every outbox write records sent entries in the segments FIRST, then keeps only pending and parked ones (see the header). */
+  const saveOutbox = async (entries: readonly OutboxEntry[]) => {
+    const state = sentState(), moving = entries.filter((e) => e.state === 'sent' && !state.ids.has(e.id));
+    if (moving.length > 0) await appendSent(moving);
+    await write(outboxRecordId, outboxFormat, 'entries', entries.filter((e) => e.state !== 'sent'));
   };
   /** Rewrites one entry in place (read inside the queue, so a concurrent enqueue is never lost). */
   const update = (id: string, next: Pick<OutboxEntry, 'state' | 'reason'>) => serial(async () => {
@@ -216,7 +303,7 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
       if (cache === c && c.inbox === state) { state.all.push(frozen); state.guids.add(frozen.guid); state.last = next; c.received = null; }
       return 'stored' as const;
     }),
-    history: () => Object.freeze({ received: received(), sent: Object.freeze(outbox().filter((e) => e.state === 'sent')) }),
+    history: () => Object.freeze({ received: received(), sent: view().sent }),
     saveDraft: (conversationId: string, text: string, updatedAt: number) => serial(async () => {
       const draft = { conversationId, text, updatedAt };
       if (!validDraft(draft)) throw new Error('draft refused');
