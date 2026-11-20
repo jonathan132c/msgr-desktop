@@ -9,7 +9,7 @@ import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
 import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, windowed } from './messages-group.js';
-import { accountVersions, blockDecides, blockedDirect, typingMayLeave, type AccountVersions } from './messages-policy.js';
+import { accountVersions, blockDecides, blockedDirect, type AccountVersions } from './messages-policy.js';
 import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, readMessagesProgress, sameItem, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
@@ -70,7 +70,7 @@ export function createMessages(ports: MessagePorts): Messages {
   async function seal(r: Ready, item: Retained, bundles: Bundles): Promise<Sealed | null> {
     // MSGR-14.18-DESKTOP: a typing item (first send or 409/410 re-send) re-checks the switch, the listed row and the block NOW,
     // on the lane: a change applied since the request drops it silently (never retained, so nothing about it leaves later).
-    if (transient.has(item) && !typingMayLeave(r, item.peerAci, members())) { failure = 'other'; return null; }
+    if (transient.has(item) && !ports.chats()?.typingMayLeave(item.peerAci)) { failure = 'other'; return null; }
     const peers = ports.peers(r);
     if (!peers) return none('session-failed');
     const before = readMessagesProgress(r.store), aci = item.peerAci, devices = before.devices[aci] ?? [1], gate = ports.safety?.() ?? null;

@@ -10,9 +10,15 @@ import { readFile } from 'node:fs/promises';
 import * as chatsModule from '../dist/main/chats.js';
 import * as boundaryModule from '../dist/main/chats-boundary.js';
 import { capabilities } from '../dist/main/security.js';
+import { accountNamespace, accountStateFormat, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
+import { blockedDirect } from '../dist/main/messages-policy.js';
+import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
+import { typingIndicatorsOn } from '../dist/main/typing.js';
 import { T, acis, chatsFixture, day, hashes, hour, snapshot } from './fixtures/chats/state.mjs';
+import { vector } from './fixtures/sync/phone.mjs';
 
-const { activityFormat, activityRecordId, chatsNamespace, createChats, startedFormat, startedRecordId } = chatsModule;
+const { activityFormat, activityRecordId, chatsNamespace, createChats, startedFormat, startedRecordId,
+  removedFormat, removedRecordId, maxActivityRecords, maxStartedConversations, maxRemovedConversations } = chatsModule;
 const { timeLabel } = boundaryModule;
 const listAll = async (f) => {
   const s = await f.call('chats.status'), rows = [];
@@ -312,4 +318,161 @@ test('the chats modules log nothing and reach no diagnostics, network or key-adj
     assert.doesNotMatch(source, /console\.|createDiagnosticLog|diagnostics|native-boundary|link-native|electron/, file);
   }
   assert.deepEqual(Object.keys(boundaryModule).sort(), ['chatsBoundary', 'maxListedChats', 'maxPickerContacts', 'timeLabel']);
+});
+
+// MSGR-11.104: controlled records over the real fixture snapshot. Both the focused query and the existing production
+// membership/block policy read the SAME validated state; expectations are explicit, separate from read-budget assertions.
+function typingView(f, records = new Map(), drafts = () => []) {
+  const store = { get: (ns, id) => records.has(`${ns}/${id}`) ? records.get(`${ns}/${id}`) : f.h.store().get(ns, id),
+    put: (...args) => f.h.store().put(...args) };
+  return { store, chats: createChats({ store: () => store, linked: () => f.link.linked, drafts, now: () => f.clock.now }) };
+}
+const directTyping = (id, recipientAci = acis.mara, extra = {}) => ({ id, kind: 'direct', recipientAci, timerSeconds: 0,
+  pinned: false, blocked: false, requestState: 'accepted', ...extra });
+const typingActivity = (conversationId, lastActivityAt) => ({ conversationId, lastActivityAt, unreadCount: 0, mentioned: false });
+
+test('MSGR-11.104 eligibility parity: accepted, accept-key presence, local starts, duplicate direct peers, the shared block rule and non-direct exclusions', async () => {
+  const f = await chatsFixture();
+  try {
+    const base = f.h.store().get(syncNamespace, linkedStateRecordId), peer = acis.mara;
+    const group = { ...JSON.parse(vector.snapshot).groups[0], members: [{ aci: peer, role: 'member' }] };
+    const local = { id: 'local', recipientAci: peer, startedAt: T };
+    const cases = [
+      { name: 'accepted snapshot', expected: true },
+      { name: 'pending request', conversations: [directTyping('peer', peer, { requestState: 'pending' })], expected: false },
+      { name: 'acceptSync key (empty value still accepts)', conversations: [directTyping('peer', peer, { requestState: 'pending' })], versions: { [`accept:${peer}`]: [1, ''] }, expected: true },
+      { name: 'blockSync holds an accepted peer', versions: { [`block:${peer}`]: [1, '1'] }, expected: false },
+      { name: 'unblock key', versions: { [`block:${peer}`]: [1, '0'] }, expected: true },
+      // THE shared rule (messages-policy.ts blockDecides): an existing block:<aci> key decides, so a newer Unblock beats a stale flag.
+      { name: 'a newer unblock key wins over a stale snapshot block', conversations: [directTyping('peer', peer, { blocked: true })], versions: { [`block:${peer}`]: [1, '0'] }, expected: true },
+      { name: 'a block key wins over an unblocked snapshot', conversations: [directTyping('peer', peer, { blocked: false })], versions: { [`block:${peer}`]: [1, '1'] }, expected: false },
+      { name: 'snapshot block with no block key', conversations: [directTyping('peer', peer, { blocked: true })], expected: false },
+      { name: 'duplicate direct peer with one accepted', conversations: [directTyping('pending', peer, { requestState: 'pending' }), directTyping('accepted')], expected: true },
+      { name: 'any duplicate direct block wins', conversations: [directTyping('accepted'), directTyping('blocked', peer, { requestState: 'pending', blocked: true })], expected: false },
+      { name: 'a local start needs no synced contact', conversations: [], started: [local], expected: true },
+      { name: 'any pending synced direct supersedes the start', conversations: [directTyping('pending', peer, { requestState: 'pending' })], started: [local], expected: false },
+      { name: 'a removed synced direct still supersedes the start', started: [local], removed: [{ conversationId: 'peer', removedAt: T }], expected: false },
+      { name: 'blocked local start', conversations: [], started: [local], versions: { [`block:${peer}`]: [1, '1'] }, expected: false },
+      { name: 'no peer', conversations: [], expected: false },
+      { name: 'Note to Self alone', conversations: base.conversations.filter((c) => c.kind === 'noteToSelf'), expected: false },
+      { name: 'a group alone', groups: [group],
+        conversations: [{ id: 'group', kind: 'group', groupId: group.groupId, timerSeconds: 0, pinned: false, blocked: false, requestState: 'accepted' }], expected: false },
+      { name: 'privacy off', enabled: false, expected: false },
+    ];
+    for (const c of cases) {
+      const records = new Map([
+        [`${syncNamespace}/${linkedStateRecordId}`, { ...base, contacts: [], groups: c.groups ?? [], conversations: c.conversations ?? [directTyping('peer')],
+          settings: { ...base.settings, typingIndicators: c.enabled ?? true } }],
+        [`${accountNamespace}/${accountStateRecordId}`, { format: accountStateFormat, versions: c.versions ?? {} }],
+        [`${chatsNamespace}/${startedRecordId}`, { format: startedFormat, started: c.started ?? [] }],
+        [`${chatsNamespace}/${removedRecordId}`, { format: removedFormat, removed: c.removed ?? [] }],
+      ]);
+      const { chats, store } = typingView(f, records);
+      assert.ok(readApplied(store), `${c.name}: a valid snapshot (non-direct cases cannot pass through invalid-state suppression)`);
+      const existing = typingIndicatorsOn(store) && chats.members().some((m) => m.row.kind === 'direct' && m.aci === peer) && !blockedDirect({ store }, peer);
+      assert.equal(existing, c.expected, `${c.name}: existing production policy`);
+      assert.equal(chats.typingMayLeave(peer), c.expected, `${c.name}: focused query`);
+    }
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.104 tombstone parity: equal/older activity stays hidden; newer activity reopens; local starts retain their start time', async () => {
+  const f = await chatsFixture();
+  try {
+    const peer = acis.mara, base = f.h.store().get(syncNamespace, linkedStateRecordId);
+    for (const local of [false, true]) {
+      const id = local ? 'local' : 'peer', startedAt = T - 10;
+      const records = new Map([
+        [`${syncNamespace}/${linkedStateRecordId}`, { ...base, conversations: local ? [] : [directTyping(id)] }],
+        [`${chatsNamespace}/${startedRecordId}`, { format: startedFormat, started: local ? [{ id, recipientAci: peer, startedAt }] : [] }],
+        [`${chatsNamespace}/${removedRecordId}`, { format: removedFormat, removed: [{ conversationId: id, removedAt: T }] }],
+      ]);
+      const { chats } = typingView(f, records);
+      for (const at of [null, T - 1, T, T + 1]) {
+        records.set(`${chatsNamespace}/${activityRecordId}`, { format: activityFormat, activity: at === null ? [] : [typingActivity(id, at)] });
+        const expected = at !== null && at > T;
+        assert.equal(chats.members().some((m) => m.aci === peer), expected, `${local}/${at}: listed`);
+        assert.equal(chats.typingMayLeave(peer), expected, `${local}/${at}: eligibility is re-read`);
+      }
+      if (local) {
+        records.set(`${chatsNamespace}/${activityRecordId}`, { format: activityFormat, activity: [typingActivity(id, T - 100)] });
+        records.set(`${chatsNamespace}/${removedRecordId}`, { format: removedFormat, removed: [{ conversationId: id, removedAt: startedAt - 1 }] });
+        assert.equal(chats.members().find((m) => m.aci === peer).row.lastActivityAt, startedAt);
+        assert.equal(chats.typingMayLeave(peer), true, 'start newer than removal wins even over older recorded activity');
+      }
+    }
+    // Exercise the production writers too: removing and then receiving newer activity changes this same service's query.
+    assert.equal(f.chats.typingMayLeave(peer), true);
+    await f.chats.removeLocal('conv-mara');
+    assert.equal(f.chats.typingMayLeave(peer), false);
+    await f.chats.recordConversationActivity('conv-mara', { at: T, unreadCount: 0, mentioned: false });
+    assert.equal(f.chats.typingMayLeave(peer), false);
+    await f.chats.recordConversationActivity('conv-mara', { at: T + 1, unreadCount: 1, mentioned: false });
+    assert.equal(f.chats.typingMayLeave(peer), true);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.104 read budget: small and larger valid state reads each eligibility record once and never derives drafts', async () => {
+  const f = await chatsFixture();
+  try {
+    const base = f.h.store().get(syncNamespace, linkedStateRecordId);
+    for (const count of [1, 250]) {
+      const records = new Map([
+        [`${syncNamespace}/${linkedStateRecordId}`, { ...base, conversations: Array.from({ length: count }, (_, i) => directTyping(`peer-${i}`)) }],
+        [`${chatsNamespace}/${activityRecordId}`, { format: activityFormat, activity: Array.from({ length: count }, (_, i) => typingActivity(`peer-${i}`, T)) }],
+        [`${chatsNamespace}/${startedRecordId}`, { format: startedFormat, started: [{ id: 'local', recipientAci: acis.lena, startedAt: T }] }],
+      ]);
+      const reads = new Map(), { store } = typingView(f, records);
+      let draftReads = 0;
+      const chats = createChats({ linked: () => true, now: () => T, drafts: () => { draftReads++; return f.h.mailbox.drafts(); },
+        store: () => ({ get: (ns, id) => { const key = `${ns}/${id}`; reads.set(key, (reads.get(key) ?? 0) + 1); return store.get(ns, id); }, put: store.put }) });
+      for (const peer of [acis.mara, acis.lena]) {
+        reads.clear();
+        assert.equal(chats.typingMayLeave(peer), true);
+        assert.deepEqual([...reads].sort(), [
+          [`${syncNamespace}/${linkedStateRecordId}`, 1], [`${accountNamespace}/${accountStateRecordId}`, 1],
+          [`${chatsNamespace}/${activityRecordId}`, 1], [`${chatsNamespace}/${startedRecordId}`, 1], [`${chatsNamespace}/${removedRecordId}`, 1],
+        ].sort(), `${count} conversations: ${peer} reads only its five required records once`);
+        assert.equal(draftReads, 0, 'typing never derives drafts, even when drafts() would succeed');
+      }
+    }
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.104 fail closed: missing snapshot, invalid records, oversize lists, throwing reads, unlinked and closed stores', async () => {
+  const f = await chatsFixture();
+  try {
+    const base = f.h.store().get(syncNamespace, linkedStateRecordId);
+    const cases = [
+      [syncNamespace, linkedStateRecordId, undefined],
+      [syncNamespace, linkedStateRecordId, { ...base, settings: { ...base.settings, typingIndicators: 'yes' } }],
+      [syncNamespace, linkedStateRecordId, { ...base, contacts: [{ aci: 'invalid' }] }],
+      [accountNamespace, accountStateRecordId, { format: accountStateFormat, versions: { unrelated: [1, false] } }],
+      [chatsNamespace, activityRecordId, { format: activityFormat, activity: [{ conversationId: 'other', lastActivityAt: -1, unreadCount: 0, mentioned: false }] }],
+      [chatsNamespace, startedRecordId, { format: startedFormat, started: [{ id: 'other', recipientAci: acis.lena, startedAt: 'now' }] }],
+      [chatsNamespace, removedRecordId, { format: removedFormat, removed: [{ conversationId: 'other', removedAt: -1 }] }],
+      [chatsNamespace, activityRecordId, { format: activityFormat, activity: Array(maxActivityRecords + 1).fill(typingActivity('other', T)) }],
+      [chatsNamespace, startedRecordId, { format: startedFormat, started: Array(maxStartedConversations + 1).fill({ id: 'other', recipientAci: acis.lena, startedAt: T }) }],
+      [chatsNamespace, removedRecordId, { format: removedFormat, removed: Array(maxRemovedConversations + 1).fill({ conversationId: 'other', removedAt: T }) }],
+    ];
+    for (const [ns, id, value] of cases) {
+      const { chats } = typingView(f, new Map([[`${ns}/${id}`, value]]));
+      assert.equal(chats.typingMayLeave(acis.mara), false, `${ns}/${id}: invalid anywhere refuses even a valid accepted peer`);
+    }
+    const keys = [[syncNamespace, linkedStateRecordId], [accountNamespace, accountStateRecordId],
+      [chatsNamespace, activityRecordId], [chatsNamespace, startedRecordId], [chatsNamespace, removedRecordId]];
+    for (const [ns, id] of keys) {
+      const store = { get: (n, i) => { if (n === ns && i === id) throw new Error('controlled read failure'); return f.h.store().get(n, i); } };
+      const chats = createChats({ store: () => store, linked: () => true, drafts: () => [], now: () => T });
+      assert.equal(chats.typingMayLeave(acis.mara), false, `${ns}/${id}: read threw`);
+    }
+    f.link.linked = false;
+    assert.equal(f.chats.typingMayLeave(acis.mara), false);
+    const closed = createChats({ store: () => null, linked: () => true, drafts: () => [], now: () => T });
+    assert.equal(closed.typingMayLeave(acis.mara), false);
+    const missing = typingView(f, new Map([[`${accountNamespace}/${accountStateRecordId}`, undefined]]));
+    f.link.linked = true;
+    assert.equal(missing.chats.typingMayLeave(acis.mara), true, 'missing account state is the existing valid empty state');
+    for (const bad of ['', 'bad', acis.mara.toUpperCase(), null]) assert.equal(f.chats.typingMayLeave(bad), false);
+  } finally { await f.cleanup(); }
 });
