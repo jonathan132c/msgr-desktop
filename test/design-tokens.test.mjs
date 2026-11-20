@@ -58,6 +58,21 @@ test('MSGR-19.3: toast dimensions/motion cite the verbatim board export; altered
   const noSource = mutate((a) => { delete a.toast.shadow.source; });
   assert.ok(checkProvenance(noSource, exportsText).some((s) => s.includes('toast.shadow: no source')));
 });
+// Review PRRT_kwDOVVY93c65y2_b / MSGR-16.5-DESKTOP AC2: the OS text size reaches the renderer only as the rem base, so every
+// toast font size resolves to rem in every mode block of the generated tokens.css (the artifact keeps the authored px).
+test('MSGR-19.3: every toast font size is a rem of tokens.css, from the authored px', async () => {
+  const toasts = await read('src/renderer/toasts.css'), css = await read('src/renderer/tokens.css');
+  const used = new Set([...toasts.matchAll(/font-size:\s*var\((--toast-[a-z0-9-]+)\)/g)].map((m) => m[1]));
+  assert.deepEqual([...used].sort(), ['--toast-body-size', '--toast-now-size']);
+  for (const name of used) {
+    const values = [...css.matchAll(new RegExp(`${name}: ([^;]+);`, 'g'))].map((m) => m[1]);
+    assert.equal(values.length, 3, `${name} in the dark, OS-light and explicit-light blocks`);
+    for (const value of values) assert.match(value, /^\d+(\.\d+)?rem$/, `${name}: ${value}`);
+  }
+  assert.deepEqual([artifact.toast['body-size'].value, artifact.toast['now-size'].value], ['14px', '12px']);
+  assert.match(css, /--toast-body-size: 0\.875rem;/); assert.match(css, /--toast-now-size: 0\.75rem;/);
+  assert.match(css, /--toast-avatar-size: 40px;/);
+});
 
 for (const id of requiredExports) {
   test(`AC2: ${id} authored export exists with source URL, page and verified digest`, () => {

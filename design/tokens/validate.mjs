@@ -128,7 +128,15 @@ export function checkProvenance(artifact, exportsText) {
 /** The named missing inputs (artboards and the canonical token export) this artifact is still waiting on. */
 export const missingPrerequisites = (artifact) => (artifact.prerequisites ?? []).filter((p) => p.status === 'missing').map((p) => p.name);
 
-const FONT_FALLBACK = { display: 'system-ui, sans-serif', body: 'system-ui, sans-serif', mono: 'ui-monospace, monospace' };
+// MSGR-16.5-DESKTOP AC2: the OS text size reaches the renderer only as the rem base, so the toast TYPE sizes render as rem
+// of the authored px (the artifact keeps the cited px). An explicit list: the dimension tokens also end in -size.
+const TOAST_FONT_SIZES = ['body-size', 'now-size'];
+const toastCss = (name, value) => {
+  const px = /^(\d+(?:\.\d+)?)px$/.exec(value);
+  return TOAST_FONT_SIZES.includes(name) && px ? `${Number(px[1]) / 16}rem` : value;
+};
+
+const FONT_FALLBACK ={ display: 'system-ui, sans-serif', body: 'system-ui, sans-serif', mono: 'ui-monospace, monospace' };
 
 /** Deterministic CSS custom-property rendering of one mode: the desktop renderer's only theme file. */
 export function renderCss(artifact, mode = 'dark') {
@@ -146,7 +154,7 @@ export function renderCss(artifact, mode = 'dark') {
   (artifact.radius?.scale ?? []).forEach((v, i) => lines.push(`  --radius-${i + 1}: ${v}px;`));
   (artifact.spacing?.scale ?? []).forEach((v, i) => lines.push(`  --space-${i + 1}: ${v}px;`));
   for (const [name, size] of Object.entries(artifact.size ?? {})) lines.push(`  --size-${name}: ${size.value}px;`);
-  for (const [name, token] of Object.entries(artifact.toast ?? {})) lines.push(`  --toast-${name}: ${token.value};`);
+  for (const [name, token] of Object.entries(artifact.toast ?? {})) lines.push(`  --toast-${name}: ${toastCss(name, token.value)};`);
   lines.push(`  --hit-target-desktop: ${artifact.hitTarget.desktop}px;`, `  --hit-target-touch: ${artifact.hitTarget.touch}px;`, '}');
   return lines.join('\n') + '\n';
 }

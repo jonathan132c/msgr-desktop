@@ -176,6 +176,34 @@ test('AC5-pause-reasons: hover alone pauses, with no reply focus or text', () =>
   await v.advance(1); same(v.card('mara'), null, 'leaving resumes only the remaining four seconds');
 }));
 
+// Review PRRT_kwDOVVY93c65y2_f: leaving the window hides and pauses the toasts; it never drops a card, its typed reply or
+// its remaining lifetime (the design export: `toasts: s.focused ? ... : []` over unchanged state).
+for (const mode of ['blurred', 'hidden']) {
+  const away = (v, on) => (mode === 'hidden' ? v.setHidden(on) : v.setFocus(!on));
+  test(`AC5-away-${mode}: the card and its half-typed reply survive leaving and returning`, () => use(async (f) => {
+    const v = await f.load(); await v.open('union'); const card = await newest(f, v);
+    const field = v.reply('mara', 'half typed'); field.focus();
+    away(v, true); await v.idle();
+    same(v.card('mara'), card, 'leaving the window keeps the card');
+    assert.equal(v.by('toasts').dataset.away, 'true', 'the region is hidden while away');
+    away(v, false); await v.idle();
+    same(v.card('mara'), card, 'the same card is back on return'); same(card.children[2].children[0], field, 'the same reply field');
+    assert.equal(field.value, 'half typed'); assert.equal(v.by('toasts').dataset.away, '', 'shown again on return');
+  }));
+  test(`AC5-away-${mode}: the lifetime freezes while away and only the remainder runs on return`, () => use(async (f) => {
+    const v = await f.load(); await v.open('union'); const card = await newest(f, v);
+    await v.advance(2000); away(v, true); await v.idle();
+    await v.advance(6000); same(v.card('mara'), card, 'no expiry while away');
+    away(v, false); await v.idle();
+    await v.advance(3999); same(v.card('mara'), card, 'the remaining time has not elapsed');
+    await v.advance(1); same(v.card('mara'), null, 'only the remaining four seconds resumed');
+  }));
+}
+test('AC5-away: toasts.css hides the region while away', async () => {
+  const css = await readFile(new URL('../src/renderer/toasts.css', import.meta.url), 'utf8');
+  assert.match(css, /#toasts\[data-away="true"\]\s*\{[^}]*visibility:\s*hidden/);
+});
+
 test('AC5-explicit-dismissal and stale callback cannot drop replacement', () => use(async (f) => {
   const v = await f.load(); await v.open('union'); const card = await newest(f, v);
   const stale = v.timers.find((t) => t.ms === 6000).fn; await newest(f, v, 'dad', 'Dad message');

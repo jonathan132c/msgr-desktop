@@ -44,7 +44,9 @@ details slide-over and below the viewer, menus and modal confirms.
 Cards aggregate by chat, newest first, with a three-chat cap. A scan publishes its batched arrivals oldest first so
 prepending, eviction and Escape keep the newest-message order even when several chats arrive between polls. Each has six
 seconds of active lifetime, independently paused by pointer hover, reply focus/text and an in-flight send.
-Dismiss and Escape cancel its deadline; stale callbacks
+While the window is blurred or hidden the cards are hidden (`#toasts[data-away="true"]`) and paused, never dropped: a typed
+reply, a send in flight and the remaining lifetime come back with the window. Type sizes render as rem of the authored px
+(the OS text size is the rem base, MSGR-16.5-DESKTOP AC2). Dismiss and Escape cancel its deadline; stale callbacks
 cannot remove a replacement card. User strings use text nodes. The sandbox, CSP, encrypted storage and native crypto
 boundaries stay in place, with no renderer network/filesystem authority or notification settings.
 

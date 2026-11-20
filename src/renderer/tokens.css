@@ -53,8 +53,8 @@
   --toast-avatar-size: 40px;
   --toast-avatar-radius: 13px;
   --toast-weight: 600;
-  --toast-body-size: 14px;
-  --toast-now-size: 12px;
+  --toast-body-size: 0.875rem;
+  --toast-now-size: 0.75rem;
   --toast-open-gap: 12px;
   --toast-copy-gap: 2px;
   --toast-line-height: 1.35;
@@ -128,8 +128,8 @@
     --toast-avatar-size: 40px;
     --toast-avatar-radius: 13px;
     --toast-weight: 600;
-    --toast-body-size: 14px;
-    --toast-now-size: 12px;
+    --toast-body-size: 0.875rem;
+    --toast-now-size: 0.75rem;
     --toast-open-gap: 12px;
     --toast-copy-gap: 2px;
     --toast-line-height: 1.35;
@@ -203,8 +203,8 @@
   --toast-avatar-size: 40px;
   --toast-avatar-radius: 13px;
   --toast-weight: 600;
-  --toast-body-size: 14px;
-  --toast-now-size: 12px;
+  --toast-body-size: 0.875rem;
+  --toast-now-size: 0.75rem;
   --toast-open-gap: 12px;
   --toast-copy-gap: 2px;
   --toast-line-height: 1.35;

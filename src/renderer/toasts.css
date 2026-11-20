@@ -3,6 +3,8 @@
    and the modal confirms (4), whose full-window layers then also take the pointer. */
 #toasts { position: fixed; top: var(--toast-inset); right: var(--toast-inset); width: var(--toast-width); z-index: 3; display: flex; flex-direction: column; gap: var(--toast-gap); pointer-events: none; }
 body[data-view="link"] #toasts, body[data-view="onboarding"] #toasts { display: none; }
+/* While the window is blurred or hidden (toasts.js data-away) the paused cards are kept but neither painted nor clickable. */
+#toasts[data-away="true"] { visibility: hidden; }
 .toast { position: relative; box-sizing: border-box; border-radius: var(--toast-radius); background: var(--color-surface); color: var(--color-text); border: var(--toast-border) solid var(--color-line); box-shadow: var(--toast-shadow); padding: var(--toast-padding); display: flex; flex-direction: column; gap: var(--toast-gap); pointer-events: auto; animation: toast-in var(--toast-duration) var(--toast-easing) both; }
 .toast-open { border: 0; background: none; color: var(--color-text); font: inherit; text-align: left; padding: 0 var(--toast-dismiss-size) 0 0; display: flex; align-items: flex-start; gap: var(--toast-open-gap); min-height: var(--hit-target-desktop); cursor: pointer; }
 .toast-avatar { width: var(--toast-avatar-size); height: var(--toast-avatar-size); border-radius: var(--toast-avatar-radius); background: var(--color-accent-soft); color: var(--color-accent); font-weight: var(--toast-weight); font-size: var(--toast-body-size); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }

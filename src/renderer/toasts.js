@@ -195,10 +195,18 @@
     // Deferred scripts may execute after the first IPC answer; consume an already-applied initial snapshot too.
     if (rows.dataset.snapshot !== undefined) void scan(asked());
   }
-  const prune =() => { for (const p of cards.values()) if (!rowFor(p.ref) || isOpen(p.ref) || rows.dataset.state === 'unlinked' || !foreground()) drop(p); };
+  const prune = () => { for (const p of cards.values()) if (!rowFor(p.ref) || isOpen(p.ref) || rows.dataset.state === 'unlinked') drop(p); };
   rows.addEventListener('msgr:chats', prune); rows.addEventListener('click', prune);
   if (columns) new MutationObserver(prune).observe(columns, { childList: true });
-  window.addEventListener('blur', prune); document.addEventListener('visibilitychange', prune);
+  // As the design export (`toasts: s.focused ? ... : []` over unchanged state): while the window is blurred or hidden the
+  // region is hidden (toasts.css data-away) and every card paused, so a typed reply, a send in flight and the remaining
+  // lifetime all survive until the window is back in front.
+  const away = () => {
+    const off = !foreground();
+    for (const p of cards.values()) pause(p, 'away', off);
+    if (region.dataset.away !== (off ? 'true' : '')) { region.dataset.away = off ? 'true' : ''; signal(); }
+  };
+  window.addEventListener('blur', away); window.addEventListener('focus', away); document.addEventListener('visibilitychange', away);
   // An Escape another surface already handled (a confirm, the viewer, a menu: defaultPrevented) is not the toasts' too.
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229 && cards.size) { event.preventDefault(); drop(Array.from(cards.values()).pop()); }
