@@ -62,6 +62,24 @@ test('MSGR-11.120 signal: sent entries of maximal batches leave session/outbox, 
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-11.120 a draft write keeps the cached outbox view (no rebuild); an outbox write still replaces it', async () => {
+  const f = await fixture();
+  try {
+    const m = f.mailbox();
+    for (let n = 1; n <= 3; n++) await m.enqueue({ id: `s${n}`, destinationAci: recipient, timestamp: n, messages: batch(n) });
+    await m.flush(f.recording);
+    await m.enqueue({ id: 'p', destinationAci: recipient, timestamp: 4, messages: batch(4) });
+    const all = m.outbox(), sent = m.history().sent;
+    await m.saveDraft('conv-1', 'a draft', 10);
+    assert.equal(m.outbox(), all, 'outbox() after a draft save is the same cached array (the view was not rebuilt)');
+    assert.equal(m.history().sent, sent, 'history().sent after a draft save is the same cached array');
+    assert.deepEqual(m.drafts().map((d) => d.text), ['a draft']);
+    await m.enqueue({ id: 'q', destinationAci: recipient, timestamp: 5, messages: batch(5) });
+    assert.notEqual(m.outbox(), all, 'positive control: an outbox write invalidates the view');
+    assert.deepEqual(m.outbox().map((e) => e.id), ['s1', 's2', 's3', 'p', 'q']);
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-11.120 a sent transition writes the sent segment first, then session/outbox; segments stay bounded, evicted ones are null tombstones, and the per-record files are sealed', async () => {
   const f = await fixture();
   try {

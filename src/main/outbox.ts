@@ -207,7 +207,8 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
   async function write<T>(id: string, format: string, field: string, list: readonly T[]): Promise<void> {
     const c = cached();
     await c.store.put(mailboxNamespace, id, { format, [field]: list });
-    if (cache === c) { c.lists.set(id, Object.freeze([...list])); c.view = null; }
+    // Only session/outbox feeds view() (the sent segments clear it in appendSent), so a drafts write keeps the merged view.
+    if (cache === c) { c.lists.set(id, Object.freeze([...list])); if (id === outboxRecordId) c.view = null; }
   }
   /** session/outbox as stored: pending and parked entries (plus, until migrated, legacy sent ones). */
   const stored = () => read<OutboxEntry>(outboxRecordId, outboxFormat, 'entries', validEntry, freezeEntry);
@@ -237,6 +238,10 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
     const tail = segments.length - 1, last = tail >= 0 ? segments[tail] : null;
     if (last && last.length < sentSegmentEntries) await put(tail, [...last, ...queue.splice(0, sentSegmentEntries - last.length)]);
     while (queue.length > 0) await put(segments.length, queue.splice(0, sentSegmentEntries));
+    // Deliberate trade-off: the store has no delete and readSent requires contiguous ids from 0, so an emptied segment
+    // stays a payload-free null tombstone (as sync-progress and chat-purge do); about one per sentSegmentEntries lifetime
+    // sends. Bounding them (a ring of ceil(maxSentHistory / 8) + 1 slots or a persisted low-water index) changes the
+    // on-disk format and is a follow-up, not this ticket.
     let extra = segments.reduce((n, s) => n + (s?.length ?? 0), 0) - maxSentHistory;
     for (let index = 0; extra > 0 && index < segments.length; index++) {
       const segment = segments[index];
