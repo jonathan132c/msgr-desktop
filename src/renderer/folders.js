@@ -421,7 +421,8 @@
       }
     } else if (b === act.read) outcome = (await bridge.invoke('messages.read', { chatRef: ref }).catch(() => null))?.done === true ? 'done' : 'refused';
     else outcome = openWindow(ref);
-    if (b !== act.window) rowFor(ref)?.focus();
+    // MSGR-11.99-DESKTOP: Open in new window too: multichat.js moves no focus, so the hidden menu item would keep it (-> body).
+    rowFor(ref)?.focus();
     // The menu may have reopened for another chat during the round trip: its current data-ref is not this answer's ref.
     rowMenu.dataset.actionRef = ref;
     rowMenu.dataset.action = `${b.id.slice('row-menu-'.length)}-${outcome}`; rowMenu.dataset.acted = String(++acted);
@@ -462,7 +463,8 @@
       closeChatConfirm(false);
       const ok = (await bridge.invoke('chats.delete', { ref }).catch(() => null))?.done === true;
       // The row leaves on chats.js's next poll; focus goes to the chat after it (else before it), never to a removed node.
-      (ok ? next : rowFor(ref))?.focus();
+      // MSGR-11.99-DESKTOP: the only visible row (the only chat, or a folder tab's last) falls back to the active tab.
+      (ok ? next ?? made.get(active) : rowFor(ref))?.focus();
       announce(ok ? `${name} deleted on this computer.` : `Couldn't delete ${name}.`);
       chatBox.dataset.answer = ok ? 'done' : 'refused';
     });

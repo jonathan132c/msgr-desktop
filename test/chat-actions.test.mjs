@@ -13,6 +13,7 @@ import { readAccountState } from '../dist/main/account-sync-reducers.js';
 import { attachmentRecordId } from '../dist/main/attachments.js';
 import { readThumb, thumbRecordId, writeThumb } from '../dist/main/attachment-thumbs.js';
 import { messageRef } from '../dist/main/search.js';
+import { createChatActions } from '../dist/main/chat-actions.js';
 import { actionsFixture, alice, composeActions, groupId, pinDoc, refs } from './fixtures/chat-actions/state.mjs';
 
 const refused = /capability refused/;
@@ -209,6 +210,90 @@ test('AC2 the local tombstone fails closed: an off-schema chat-removed record li
     assert.deepEqual(f.h.chats.members(), []);
     await assert.rejects(f.h.chats.removeLocal('conv-alice'), /chat state unreadable/);
     assert.deepEqual(f.h.store().get('session', 'chat-removed'), bad, 'never overwritten');
+  } finally { await f.cleanup(); }
+});
+
+/**
+ * MSGR-11.99-DESKTOP N1: the production actions over the fixture's harness with ONE controlled failure at a purge boundary:
+ * `search` (search.ts deleteConversation), `pointer` (the attachment pointer's null in nullMessageRecords) or `draft`
+ * (outbox.ts saveDraft). Everything else is the harness's own store, search, chats and mailbox.
+ */
+function failingActions(h, fail) {
+  const store = () => { const s = h.store(); return s && { get: (ns, id) => s.get(ns, id),
+    put: (ns, id, v) => (fail.at === 'pointer' && ns === 'inbox' && id.startsWith('attachment/') ? Promise.reject(new Error('injected pointer failure')) : s.put(ns, id, v)) }; };
+  const search = () => ({ deleteConversation: (id) => (fail.at === 'search' ? Promise.reject(new Error('injected search failure')) : h.search.deleteConversation(id)) });
+  return createChatActions({ store, linked: () => true, ownAci: () => h.ctx.aci, chats: () => h.chats, search,
+    saveDraft: (id, text, at) => (fail.at === 'draft' ? Promise.reject(new Error('injected draft failure')) : h.mailbox.saveDraft(id, text, at)),
+    emit: (event) => h.account.emit(event), now: () => h.clock.now });
+}
+/** Book club's purge completed: no history, index, attachment pointer, thumbnail or draft left on this computer. */
+function assertPurged(h, ref, how) {
+  assert.deepEqual(h.search.query('zebra'), [], `${how}: nothing is found`);
+  assert.deepEqual(h.search.transcript(refs.group, null)?.messages ?? [], [], `${how}: no message left in its history`);
+  assert.equal(h.store().get('inbox', attachmentRecordId(ref)), null, `${how}: the attachment pointer is tombstoned`);
+  assert.equal(h.store().get('inbox', thumbRecordId(ref)), null, `${how}: the thumbnail is tombstoned`);
+  assert.equal(h.mailbox.drafts().some((d) => d.conversationId === 'conv-group'), false, `${how}: the draft is gone`);
+}
+for (const [at, retry] of [['search', 'next action'], ['pointer', 'relaunch'], ['draft', 'next action'], ['search', 'relaunch']]) {
+  test(`MSGR-11.99 N1 a delete failing at the ${at} step hides the chat at once and its purge completes on the ${retry}`, async () => {
+    const f = await actionsFixture();
+    let f2 = null;
+    try {
+      const { ref } = await seedGroup(f);
+      const outbox = JSON.stringify(f.h.store().get('session', 'outbox')), account = JSON.stringify(f.h.store().get('profile', 'account-state'));
+      const net = f.h.requests.length, fail = { at };
+      await assert.rejects(failingActions(f.h, fail).deleteLocal(refs.group), new RegExp(`injected ${at} failure`));
+      await f.settled('failed delete settled');
+      assert.deepEqual(await f.order(), [refs.alice, refs.note], 'the tombstone landed first: the chat is hidden');
+      const canary = { search: f.h.search.query('zebra').length, pointer: f.h.store().get('inbox', attachmentRecordId(ref)) === null ? 0 : 1,
+        draft: f.h.mailbox.drafts().filter((d) => d.conversationId === 'conv-group').length }[at];
+      assert.ok(canary > 0, `canary: the ${at} failure really left purge work behind`);
+      fail.at = null;
+      let h = f.h;
+      if (retry === 'relaunch') { h = await f.h.relaunch(); f2 = composeActions(h); await f2.settled('relaunch settled'); }
+      // The next action: Alice is already pinned, so this pin changes and sends nothing itself.
+      assert.equal(await (f2 ?? f).actions.pin(refs.alice, true), true);
+      await (f2 ?? f).settled('retry settled');
+      assertPurged(h, ref, `${at} / ${retry}`);
+      assert.deepEqual(await (f2 ?? f).order(), [refs.alice, refs.note], 'still hidden after the retry');
+      assert.equal(JSON.stringify(h.store().get('session', 'outbox')), outbox, 'the session/outbox record is byte-identical');
+      assert.equal(JSON.stringify(h.store().get('profile', 'account-state')), account, 'no account-state change');
+      assert.deepEqual(f2 ? h.sends() : f.h.requests.slice(net), [], 'nothing at the network edge');
+      assert.deepEqual(await (f2 ?? f).phoneGets(), [], 'the phone receives nothing');
+    } finally { if (f2) await f2.h.cleanup(); else await f.cleanup(); }
+  });
+}
+
+test('MSGR-11.99 N1 a chat listed again before the retry still has its RETAINED message refs nulled when its entry is dropped', async () => {
+  const f = await actionsFixture();
+  try {
+    const { ref } = await seedGroup(f);
+    await assert.rejects(failingActions(f.h, { at: 'pointer' }).deleteLocal(refs.group), /injected pointer failure/);
+    await f.settled('failed delete settled');
+    const [entry] = f.h.store().get('inbox', 'chat-purge').pending;
+    assert.ok(entry.messages.includes(ref), 'canary: the removed message ref was retained in the journal');
+    assert.notEqual(f.h.store().get('inbox', attachmentRecordId(ref)), null, 'canary: the pointer was left behind');
+    f.h.clock.now += 1_000;
+    await f.h.chats.recordConversationActivity('conv-group', { at: f.h.clock.now, unreadCount: 1, mentioned: false });
+    assert.ok((await f.order()).includes(refs.group), 'canary: newer activity lists the chat again');
+    assert.equal(await f.actions.pin(refs.alice, true), true);
+    await f.settled('drained');
+    assert.equal(f.h.store().get('inbox', attachmentRecordId(ref)), null, 'the retained pointer is nulled');
+    assert.equal(f.h.store().get('inbox', thumbRecordId(ref)), null, 'the retained thumbnail is nulled');
+    assert.deepEqual(f.h.store().get('inbox', 'chat-purge').pending, [], 'the entry left the journal');
+    assert.ok((await f.order()).includes(refs.group), 'the chat listed again stays listed');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.99 N1 an off-schema pending-purge record fails closed: a delete is refused before the tombstone and it is never overwritten', async () => {
+  const f = await actionsFixture();
+  try {
+    const bad = { format: 'msgr-chat-purge/2', pending: [] };
+    await f.h.store().put('inbox', 'chat-purge', bad);
+    await assert.rejects(f.actions.deleteLocal(refs.group), /chat action refused/);
+    await f.settled('refused');
+    assert.ok((await f.order()).includes(refs.group), 'nothing was removed');
+    assert.deepEqual(f.h.store().get('inbox', 'chat-purge'), bad, 'never overwritten');
   } finally { await f.cleanup(); }
 });
 

@@ -431,3 +431,14 @@ export function blockedPeers(store: AccountReader): ReadonlySet<string> {
 export function blockKeys(store: AccountReader): ReadonlyMap<string, boolean> {
   try { return new Map(chatSelectors(store).blocks); } catch { return new Map(); }
 }
+/**
+ * MSGR-11.99-DESKTOP: acceptedPeers + conversationPins + conversationTimers + blockKeys from ONE account-state read (the chat
+ * list's view), each failing closed exactly as those do: an unreadable account state yields all four empty.
+ */
+export function chatAccountState(store: AccountReader): Readonly<{ accepted: ReadonlySet<string>; pins: ReadonlyMap<string, boolean>;
+  timers: ReadonlyMap<string, number>; blocks: ReadonlyMap<string, boolean> }> {
+  try {
+    const s = chatSelectors(store);
+    return { accepted: new Set(s.accepted), pins: new Map(s.pins), timers: new Map(s.timers), blocks: new Map(s.blocks) };
+  } catch { return { accepted: new Set(), pins: new Map(), timers: new Map(), blocks: new Map() }; }
+}
