@@ -11,22 +11,10 @@ import { readFile } from 'node:fs/promises';
 import { canonical } from './fixtures/account-sync/phone.mjs';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
-import { loadSearchUi } from './fixtures/search/search-ui.mjs';
+import { composer, holding, navigateTo, ownWith, pollWhileHeld, refreshAfterAck } from './fixtures/messages/compose-ui.mjs';
 import { operationGate, within } from './fixtures/unlink/harness.mjs';
 
 const ALICE = 'Alice Liddell', SELF = 'Note to Self';
-async function composer(f, bridge = f, options = {}) {
-  const view = await loadSearchUi(bridge, { ...options, composer: true });
-  assert.ok(view.composeLoaded, 'compose.js ran');
-  await view.rendered(1);
-  const field = view.by('composer-field'), node = view.by('composer'), send = view.by('composer-send');
-  const sends = () => view.calls.filter((c) => c.channel === 'messages.send');
-  const type = (text) => { field.value = text; field.dispatch('input'); };
-  const key = (init) => field.dispatch('keydown', { key: 'Enter', shiftKey: false, isComposing: false, keyCode: 13, ...init });
-  const open = async (title) => { const loads = view.signals.transcript.length; view.row(title).click(); await view.until(() => view.signals.transcript.length > loads, `${title} opened`); };
-  const answered = (n) => view.until(() => Number(node.dataset.sends ?? 0) >= n, `send ${n} answered`);
-  return { view, field, node, send, sends, type, key, open, answered };
-}
 
 test('AC2 Enter sends exactly once and clears; Shift+Enter adds a line and sends nothing; Enter inside an IME composition commits only, keeping the text', async () => {
   const f = await messagesFixture();
@@ -237,34 +225,6 @@ test('a send that did not go is SAID in the composer\'s polite live region (refu
       ['failed', false, "Couldn't send. Your message is still here. Try again.", 'after stop']);
   } finally { await f.cleanup(); }
 });
-
-/** The own bubbles in #transcript showing exactly `text`. */
-const ownWith = (t, text) => t.children.filter((n) => n.className === 'msg-own' && n.children[0].textContent === text);
-/** Holds each messages.send before it reaches main. This proves optimism before IPC; holdNextPut below separately proves
- * the interval AFTER the IPC answer and BEFORE the relay ack (enqueue does not await the relay). */
-const holding = (f) => {
-  const held = [];
-  return { held, bridge: { call: (channel, payload) => (channel === 'messages.send'
-    ? new Promise((resolve) => { held.push(() => resolve(f.call(channel, payload))); }) : f.call(channel, payload)) } };
-};
-/** A held send prevents idle(): wait for ALL existing one-second polls to re-arm, their completion signal after tick(). */
-const pollWhileHeld = async (view, name) => {
-  await view.until(() => view.timers.some((x) => x.ms === 1000), `${name}: poll armed`);
-  const polls = view.timers.filter((x) => x.ms === 1000).length;
-  view.tick();
-  await view.until(() => view.timers.filter((x) => x.ms === 1000).length >= polls, `${name}: polls completed and re-armed`);
-};
-const refreshAfterAck = async (view) => {
-  await view.until(() => view.timers.some((x) => x.ms === 1000), 'post-ack transcript poll armed');
-  view.tick(); await view.idle();
-};
-const navigateTo = async (view, text) => {
-  const answers = view.signals.search.length, loads = view.signals.transcript.length;
-  view.search(text); await view.searched(answers + 1);
-  view.by('search-results').children[0].click();
-  await view.until(() => view.signals.transcript.length > loads && view.by('transcript').dataset.state === 'navigated', 'search result opened');
-  await view.idle();
-};
 
 test('MSGR-14.25 AC: Enter shows the own bubble within 200 ms of the keypress, with NO poll tick and BEFORE messages.send answers (so before the relay ack); the composer clears at once and takes more typing and a second send meanwhile', async () => {
   const f = await messagesFixture();
@@ -615,6 +575,29 @@ test('MSGR-14.25 a poll that sees history before the send answer keeps the origi
     release(); await c.answered(1);
     await c.view.until(() => node.dataset.state === 'sent', 'unchanged revision reconciles once the answer identifies the message');
     assert.deepEqual([ownWith(t, 'history before answer')[0] === node, node.dataset.messageRef], [true, answer.messageRef]);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.161 N4 quick taken answers share the poll\'s re-derive: one immediate catch-up per poll period, not one messages.open + messages.list fan-out per send', async () => {
+  const f = await messagesFixture();
+  try {
+    const { held, bridge } = holding(f), c = await composer(f, bridge), t = c.view.by('transcript');
+    await c.open(ALICE); await c.view.idle();
+    const count = (channel) => c.view.calls.filter((x) => x.channel === channel).length, texts = ['one', 'two', 'three', 'four'];
+    for (const text of texts) { c.type(`burst ${text}`); c.key({}); }
+    const opens = count('messages.open'), lists = count('messages.list');
+    for (const release of held) release();
+    await c.answered(texts.length); await c.view.idle();
+    const nodes = texts.map((text) => ownWith(t, `burst ${text}`)[0]);
+    assert.ok(nodes.every((n) => /^[0-9a-f]{32}$/.test(n.dataset.messageRef)), 'every bubble re-tagged with its answer\'s ref at once');
+    assert.equal(nodes[0].dataset.pending, undefined, 'the first answer still re-derives at once (settled in place, no poll tick)');
+    assert.equal(count('messages.open') - opens, 1, `${texts.length} taken answers in one poll period cost ONE immediate re-derive`);
+    assert.ok(count('messages.list') - lists <= t.children.length, 'so at most one messages.list fan-out before the poll');
+    await f.settled('burst acked'); await refreshAfterAck(c.view);
+    assert.deepEqual(nodes.map((n) => [n.dataset.state, ownWith(t, n.children[0].textContent)[0] === n]), texts.map(() => ['sent', true]));
+    const settled = count('messages.list');
+    await refreshAfterAck(c.view);
+    assert.equal(count('messages.list'), settled, 'an unchanged revision fetches nothing again');
   } finally { await f.cleanup(); }
 });
 
