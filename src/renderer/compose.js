@@ -43,6 +43,8 @@
 // (too large, can't send here, couldn't send, no room while failed uploads wait); while one is relayed and uploaded the note
 // says "Sending the attachment…" (data-attach-state sending); every failed upload keeps its staged ref (per chat), and Send retries each of
 // that chat's failed uploads, also when the field holds text (which is then sent as well), so none is left silently unsent.
+// MSGR-14.21-DESKTOP: when a file cannot be added while failed uploads wait in another chat, the note directs the user back
+// to that chat to retry them, then add the refused file again. Send here can retry only this chat's failed uploads.
 // The transcript row's Save (attachments.save: the OS save dialog in the main process) and Try again (attachments.retry)
 // are handled here by delegation on #transcript; each button is usable again once its call is answered (a retry that fails
 // straight back into the same state keeps a working Try again); a Save that fails (rejected in the main process) is said in
@@ -76,6 +78,7 @@
     heldGroup: "Not sent yet: the safety number of someone in this group changed. Open your chat with them and accept it in that chat's Details to send." });
   const toldFile = Object.freeze({ 'too-large': 'This file is too large. Attachments can be up to 100 MB.', unsupported: "Can't send attachments to this chat.",
     failed: "Couldn't send the attachment. Select Send to try again.", unavailable: "Couldn't add the file now. If attachments are waiting, select Send to retry them first.", other: "Couldn't send the attachment. Try again.",
+    unavailableOtherChat: "Couldn't add the file now. Attachments are waiting in another chat. Return to that chat to retry them, then add this file again.",
     // MSGR-14.20-DESKTOP: an image is sent only once its hidden details (location, camera) were removed; these never went.
     'image-unsupported': "This image type can't be sent yet: its hidden details (like location) can't be removed. Send a JPEG or PNG instead.",
     'image-malformed': "This image couldn't be checked for hidden details (like location), so it wasn't sent.",
@@ -233,7 +236,10 @@
     const state = answer && typeof answer.state === 'string' ? answer.state : 'other';
     if (state === 'failed' && answer.staged) retries.push({ ref: answer.staged, chat });
     // A failed upload with no staged ref (the picker's) left nothing for Send to retry, so it is not told to select Send.
-    const told = state === 'failed' && !answer.staged ? 'other' : state;
+    // MSGR-14.21-DESKTOP: unavailable while another chat holds retries cannot be fixed by Send here. Use the JOB's chat,
+    // not the selection at answer time; the existing guard below keeps a late answer from speaking over another chat.
+    const told = state === 'failed' && !answer.staged ? 'other'
+      : state === 'unavailable' && retries.some((r) => r.chat !== chat) ? 'unavailableOtherChat' : state;
     // MSGR-15.2-DESKTOP: a held attachment was taken but is kept unsent, so it is said like a held text.
     if (ref === chat) say(state === 'held' ? toldFile.held : answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[told] ?? toldFile.other);
     composer.dataset.attachState = state; composer.dataset.attachments = String(++attachments);

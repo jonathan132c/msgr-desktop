@@ -7,17 +7,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { alice } from './fixtures/messages/harness.mjs';
+import { alice, bob } from './fixtures/messages/harness.mjs';
 import { attachmentsFixture, cap, plaintextOf } from './fixtures/attachments/harness.mjs';
 import { loadSearchUi } from './fixtures/search/search-ui.mjs';
+import { chunkSnapshot } from './fixtures/sync/phone.mjs';
 
-const ALICE = 'Alice Liddell', size = 3 * 1_048_576 + 100;
+const ALICE = 'Alice Liddell', BOB = 'Bob', size = 3 * 1_048_576 + 100;
 async function ui(a) {
   const view = await loadSearchUi(a, { composer: true });
   assert.ok(view.composeLoaded);
   await view.rendered(1);
   const node = view.by('composer'), t = view.by('transcript'), note = view.by('composer-note'), attach = view.by('composer-attach');
-  const open = async (title) => { const loads = view.signals.transcript.length; view.row(title).click(); await view.until(() => view.signals.transcript.length > loads, `${title} opened`); };
+  const open = async (title) => {
+    const row = view.row(title), load = Number(t.dataset.load ?? 0);
+    assert.ok(row, `${title} is listed`);
+    row.click();
+    await view.until(() => Number(t.dataset.load ?? 0) > load, `${title} transcript opened`);
+    await view.until(() => node.dataset.draft === row.dataset.ref, `${title} draft restored`);
+  };
   const answered = (n) => view.until(() => node.dataset.attachments === String(n), `attachment ${n} answered`);
   const used = (channel) => view.calls.filter((c) => c.channel === channel);
   /** One re-derive of the open chat after the main process changed it (a send, a download), waited on data-refreshed. */
@@ -197,6 +204,111 @@ test('a third file while two failed uploads wait is refused with a note; both re
     assert.deepEqual([c.node.dataset.attachState, c.note.hidden, a.store.calls.filter((x) => x.method === 'PUT').length], ['queued', true, 4]);
     const got = await a.peerReceives(a.f.device(alice, 1));
     assert.deepEqual(got.map((g) => g.doc.attachments[0].fileName).sort(), ['one.png', 'two.png']);
+  } finally { await a.cleanup(); }
+});
+
+/** Add an accepted second direct chat through a NEWER phone snapshot, preserving the fixture's own group membership. */
+async function addBobChat(a) {
+  const { contacts, groups, conversations, settings, applied } = a.h.store().get('profile', 'linked-state');
+  const state = { v: 1, contacts, groups, conversations: [...conversations, { id: 'conv-bob', kind: 'direct', recipientAci: bob, title: BOB,
+    timerSeconds: 0, pinned: false, blocked: false, requestState: 'accepted' }], settings };
+  await a.h.deliver(await a.h.frames(chunkSnapshot(Buffer.from(JSON.stringify(state), 'utf8'), { timestamp: applied.timestamp + 1 })));
+  await a.settled('Bob chat synced');
+  return a.f.ref(BOB);
+}
+
+/** The actual input paths: drop/paste relay via FileReader; picker delegates the dialog and readPicked to main. */
+async function addFile(a, c, input, file) {
+  if (input === 'picker') {
+    const path = a.userFile(file.name);
+    await writeFile(path, file.bytes); a.dialogs.pickPath = path;
+    c.attach.click();
+  } else {
+    const files = [c.view.file(file.name, 'application/pdf', file.bytes)];
+    const event = input === 'drop' ? c.view.drop(c.view.by('transcript'), files) : c.view.paste(files);
+    assert.equal(event.defaultPrevented, true);
+  }
+}
+
+// MSGR-14.21-DESKTOP: each input continues from refusal through recovery in the SAME fixture. The two failed uploads must
+// keep their exact staged refs and bytes, even while another chat cannot add a file. Every asynchronous assertion follows
+// an answered attachment, transcript/draft signal, or the production services' settled() promises (no fixed sleeps).
+for (const input of ['drop', 'paste', 'picker']) test(`MSGR-14.21 ${input}: other-chat refusal and retry recovery`, async () => {
+  const a = await attachmentsFixture();
+  try {
+    const chatB = await addBobChat(a), c = await ui(a), chatA = await a.f.ref(ALICE);
+    const waiting = [{ name: 'one.pdf', bytes: Buffer.from('first retryable attachment in chat A') },
+      { name: 'two.pdf', bytes: Buffer.from('second retryable attachment in chat A') }];
+    const later = { name: 'three.pdf', bytes: Buffer.from('the refused attachment for chat B') };
+    const uploads = () => a.routeCalls.filter((x) => x.method === 'POST' && x.path === '/v1/attachments/upload-url');
+    const puts = () => a.store.calls.filter((x) => x.method === 'PUT');
+    await c.open(ALICE);
+    a.store.faults.put.push('refuse', 'refuse');
+    c.view.paste(waiting.map((f) => c.view.file(f.name, 'application/pdf', f.bytes)));
+    await c.answered(2); await a.settled('two failed uploads waiting in Alice');
+    assert.equal(c.node.dataset.attachState, 'failed');
+    assert.deepEqual([uploads().length, puts().length], [2, 2], 'both failures reached the signed upload PUT');
+    const original = c.used('attachments.send').map((x) => JSON.parse(x.payload));
+    assert.equal(original.length, 2);
+    assert.notEqual(original[0].ref, original[1].ref);
+    assert.ok(original.every((x) => x.chatRef === chatA));
+
+    await c.open(BOB);
+    assert.equal(c.view.by('composer-send').disabled, true, 'Send in B cannot retry A');
+    await addFile(a, c, input, later);
+    await c.answered(3); await a.settled(`${input} refused in Bob`);
+    assert.deepEqual([c.node.dataset.attachState, c.note.hidden], ['unavailable', false]);
+    assert.match(c.note.textContent, /waiting in another chat/i, 'MSGR-14.21: unavailable note identifies another chat');
+    assert.match(c.note.textContent, /Return to that chat to retry them, then add this file again\./);
+    assert.doesNotMatch(c.note.textContent, /select Send/i, 'the open chat cannot perform that retry');
+    assert.deepEqual([uploads().length, puts().length, c.view.reads.length], [2, 2, 2], 'the refused file was neither uploaded nor read by FileReader');
+    assert.deepEqual([c.used('attachments.begin').length, c.used('attachments.append').length, c.used('attachments.send').length],
+      [input === 'picker' ? 2 : 3, 2, 2], 'a refused begin never reaches append or send');
+    assert.deepEqual(c.used('attachments.pick').map((x) => JSON.parse(x.payload)), input === 'picker' ? [{ chatRef: chatB, caption: '' }] : []);
+    assert.equal(a.dialogs.picks, input === 'picker' ? 1 : 0, 'only the picker invokes the main-process dialog');
+    assert.deepEqual([a.f.puts(alice).length, a.f.puts(bob).length, c.used('messages.send').length, c.t.children.length], [0, 0, 0, 0], 'no message for a failed or refused upload');
+
+    await c.open(ALICE);
+    assert.equal(c.view.by('composer-field').value, '');
+    assert.equal(c.view.by('composer-send').disabled, false, 'both retry refs still enable Send in A');
+    c.view.by('composer-send').click();
+    await c.answered(5); await a.settled('both original uploads retried in Alice');
+    assert.deepEqual(c.used('attachments.send').slice(2).map((x) => JSON.parse(x.payload)), original, 'Send retries the original refs for A, in order');
+    assert.deepEqual([uploads().length, puts().length, c.node.dataset.attachState, c.note.hidden], [4, 4, 'queued', true], 'both upload-ticket and PUT sequences were reissued');
+    assert.ok(puts()[0].body.equals(puts()[2].body) && puts()[1].body.equals(puts()[3].body), 'the retained ciphertext was retried');
+    for (const n of [1, 2]) {
+      const got = await a.peerReceives(a.f.device(alice, n));
+      assert.deepEqual(got.map((g) => g.doc.attachments[0].fileName).sort(), waiting.map((f) => f.name), `Alice device ${n} opens exactly the two originals`);
+      for (const file of waiting) assert.ok(got.find((g) => g.doc.attachments[0].fileName === file.name).plaintext.equals(file.bytes), `Alice device ${n}: ${file.name} bytes kept`);
+    }
+    assert.equal(a.f.puts(bob).length, 0, 'retrying A sends nothing to B');
+
+    await c.open(BOB);
+    await addFile(a, c, input, later);
+    await c.answered(6); await a.settled(`${input} accepted in Bob after Alice retries`);
+    assert.deepEqual([c.node.dataset.attachState, c.note.hidden, c.note.textContent, uploads().length, puts().length], ['queued', true, '', 5, 5]);
+    assert.equal(c.view.reads.length, input === 'picker' ? 2 : 3, 'the picker never reads in the renderer');
+    assert.equal(a.dialogs.picks, input === 'picker' ? 2 : 0);
+    if (input === 'picker') {
+      assert.deepEqual(c.used('attachments.pick').map((x) => JSON.parse(x.payload)),
+        [{ chatRef: chatB, caption: '' }, { chatRef: chatB, caption: '' }], 'the same picker input retries the refused file in B');
+      assert.deepEqual([c.used('attachments.begin').length, c.used('attachments.append').length, c.used('attachments.send').length],
+        [2, 2, 4], 'both picker attempts stay on the main-process path');
+    } else {
+      assert.deepEqual([c.used('attachments.begin').length, c.used('attachments.append').length, c.used('attachments.send').length],
+        [4, 3, 5], 'the previously refused file is read and relayed exactly once after recovery');
+      const sent = JSON.parse(c.used('attachments.send').at(-1).payload);
+      assert.deepEqual([sent.chatRef, sent.caption], [chatB, '']);
+      assert.ok(original.every((x) => x.ref !== sent.ref), 'B gets a new staged ref after both A refs were retried');
+    }
+    const got = await a.peerReceives(a.f.device(bob, 1));
+    assert.equal(got.length, 1, 'Bob receives exactly one attachment, after recovery');
+    assert.equal(got[0].doc.attachments[0].fileName, later.name);
+    assert.ok(got[0].plaintext.equals(later.bytes));
+    await c.refreshed('Bob outgoing attachment shown');
+    const shown = c.t.children.filter((n) => n.className === 'msg-own' && n.dataset.kind === 'attachment');
+    assert.equal(shown.length, 1);
+    assert.deepEqual([c.fileRow(shown[0]).name, c.fileRow(shown[0]).state], [later.name, 'Sent']);
   } finally { await a.cleanup(); }
 });
 
