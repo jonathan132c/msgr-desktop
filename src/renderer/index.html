@@ -204,12 +204,12 @@
 <section id="username" class="devices username" aria-labelledby="username-title" data-state="unavailable" hidden><h2 id="username-title">Username</h2>
 <p class="username-lede">Share this instead of your phone number. It is only used to start a chat and never shows as your name in chat lists.</p>
 <div class="username-group"><label for="username-input" class="username-label">Your username</label>
-<div class="username-field"><input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint"><span id="username-suffix" class="username-suffix"></span></div>
+<div class="username-field"><input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-suffix username-hint"><span id="username-suffix" class="username-suffix"></span></div>
 <span id="username-hint" class="username-hint">The two digits are assigned for you so names can't be squatted or guessed.</span>
 <p id="username-note" class="username-note" hidden></p>
 <button id="username-change" class="username-change" type="button" disabled>Change username</button></div>
 <div class="username-card"><canvas id="username-qr" class="username-qr" role="img" aria-label="QR code for your username link" hidden></canvas>
-<span id="username-link" class="username-link"></span>
+<span id="username-link" class="username-link"></span><span id="username-link-note" class="username-link-note" hidden>Your link is not ready yet. It appears here once this computer reaches the server.</span>
 <button id="username-copy" class="username-copy" type="button" disabled>Copy</button></div>
 <button id="username-reset" class="username-reset" type="button" disabled>Reset link and QR code</button>
 <p id="username-live" class="username-live" role="status" aria-live="polite" aria-atomic="true"></p></section>

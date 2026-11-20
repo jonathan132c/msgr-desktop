@@ -33,8 +33,10 @@ export async function applySnapshot(store, { username = true } = {}) {
   await store.put(syncNamespace, linkedStateRecordId, mergeSnapshot(null, state, { timestamp: vector.timestamp, snapshotId: '0f0e0d0c-0b0a-4908-8706-050403020100' }));
 }
 
-/** Composes the service over `dataDir` (a fresh scratch dir unless given), the snapshot applied on first open. */
-export async function usernameFixture(t, { dataDir = null, secretStore = null, relay = usernameRelay(), username = true, now = T } = {}) {
+/** Composes the service over `dataDir` (a fresh scratch dir unless given), the snapshot applied on first open. `count`
+ *  (MSGR-11.113-DESKTOP): the service reads the store through a pass-through that counts each get / recordToken by
+ *  `<op> <namespace>/<id>` in `counts` (the store, its records and its token semantics unchanged). */
+export async function usernameFixture(t, { dataDir = null, secretStore = null, relay = usernameRelay(), username = true, now = T, count = false } = {}) {
   const dir = dataDir ?? await mkdtemp(join(tmpdir(), 'msgr-username-'));
   if (!dataDir) t.after(() => rm(dir, { recursive: true, force: true }));
   const secret = secretStore ?? fakeSecretStore().store;
@@ -48,7 +50,10 @@ export async function usernameFixture(t, { dataDir = null, secretStore = null, r
     await applyAccountEvent({ store, ownAci, history: null, activity: null }, event);
     return 'sent';
   };
-  const service = createUsernames({ store: () => store, linked: () => link.linked, change: () => httpsUsernameChange((...a) => relay.send(...a), () => auth),
+  const counts = new Map(), bump = (key) => counts.set(key, (counts.get(key) ?? 0) + 1);
+  const seen = !count ? store : Object.freeze({ get: (ns, id) => { bump(`get ${ns}/${id}`); return store.get(ns, id); }, put: (ns, id, v) => store.put(ns, id, v),
+    recordToken: (ns, id) => { bump(`token ${ns}/${id}`); return store.recordToken(ns, id); } });
+  const service = createUsernames({ store: () => seen, linked: () => link.linked, change: () => httpsUsernameChange((...a) => relay.send(...a), () => auth),
     links: () => httpsUsernameLink((...a) => relay.send(...a), () => auth), base: () => base, emit, clipboard, timer: timers.timer, now: () => clock.now });
   const handlers = usernameBoundary(() => service);
   const answers = [];
@@ -60,5 +65,5 @@ export async function usernameFixture(t, { dataDir = null, secretStore = null, r
   const close = async () => { await service.settled(); store.close(); };
   /** A relaunch: this store closed, the same directory reopened with a fresh service (the relay keeps its state). */
   const relaunch = async () => { await close(); return usernameFixture(t, { dataDir: dir, secretStore: secret, relay, now: clock.now }); };
-  return { dir, store, service, handlers, call, answers, relay, clock, link, emitted, clipboard, timers, close, relaunch };
+  return { dir, store, service, handlers, call, answers, relay, clock, link, emitted, clipboard, timers, close, relaunch, counts };
 }
