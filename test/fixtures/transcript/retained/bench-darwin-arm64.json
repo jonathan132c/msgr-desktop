@@ -3,7 +3,7 @@
   "ticket": "MSGR-13.10-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
-  "startedAt": "2026-11-20T15:31:43.936Z",
+  "startedAt": "2026-11-20T16:29:48.636Z",
   "device": {
     "platform": "darwin",
     "arch": "arm64",
@@ -19,8 +19,8 @@
     "electron": "45.0.0",
     "chrome": "156.0.8078.48",
     "node": "24.22.0",
-    "commit": "4c62368ba8e5617e7e15f99baa8e57a8f27a38ad",
-    "sourceDigest": "161c49357ffbb29571e084578921b1ec49f7128a1abf348a5fe1d75146ec7360",
+    "commit": "f593c1db1c214b56ee9304783ab99c4e18b0a9f6",
+    "sourceDigest": "913a7db1229927f5194b795f14fb81a09a146a734ec2d063bf675c9908f8de26",
     "secretStore": "test fixture wrap (fake-secret-store.mjs), real AES-256-GCM records",
     "window": {
       "width": 1280,
@@ -41,215 +41,215 @@
     "runs": 41,
     "perOpen": [
       {
-        "loadedMs": 74.4,
-        "firstFrameMs": 77.4,
-        "paintMs": 85.7
+        "loadedMs": 69.2,
+        "firstFrameMs": 74.4,
+        "paintMs": 91.3
       },
       {
-        "loadedMs": 15.7,
-        "firstFrameMs": 16.2,
-        "paintMs": 24.5
-      },
-      {
-        "loadedMs": 17,
-        "firstFrameMs": 22.1,
-        "paintMs": 38.8
-      },
-      {
-        "loadedMs": 15,
-        "firstFrameMs": 16,
-        "paintMs": 24.3
-      },
-      {
-        "loadedMs": 13.2,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.7
-      },
-      {
-        "loadedMs": 12.8,
-        "firstFrameMs": 16.3,
-        "paintMs": 33.1
-      },
-      {
-        "loadedMs": 20.3,
-        "firstFrameMs": 24.5,
-        "paintMs": 41.5
-      },
-      {
-        "loadedMs": 17.6,
-        "firstFrameMs": 24.3,
-        "paintMs": 32.7
-      },
-      {
-        "loadedMs": 17.3,
-        "firstFrameMs": 24.7,
-        "paintMs": 33
-      },
-      {
-        "loadedMs": 14.5,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 13.2,
-        "firstFrameMs": 16.4,
-        "paintMs": 24.8
-      },
-      {
-        "loadedMs": 19,
-        "firstFrameMs": 23,
-        "paintMs": 31.4
-      },
-      {
-        "loadedMs": 11.7,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.7
-      },
-      {
-        "loadedMs": 19.1,
-        "firstFrameMs": 24.8,
-        "paintMs": 34.6
-      },
-      {
-        "loadedMs": 14.5,
-        "firstFrameMs": 14.7,
-        "paintMs": 24.8
-      },
-      {
-        "loadedMs": 13.1,
-        "firstFrameMs": 14.5,
-        "paintMs": 24.4
-      },
-      {
-        "loadedMs": 12.7,
-        "firstFrameMs": 16.6,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 12.6,
-        "firstFrameMs": 14.8,
-        "paintMs": 25.1
-      },
-      {
-        "loadedMs": 16.5,
-        "firstFrameMs": 24.2,
-        "paintMs": 32.5
-      },
-      {
-        "loadedMs": 13.6,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.7
-      },
-      {
-        "loadedMs": 12,
-        "firstFrameMs": 16.6,
-        "paintMs": 23.4
-      },
-      {
-        "loadedMs": 17.2,
-        "firstFrameMs": 18,
-        "paintMs": 25.9
-      },
-      {
-        "loadedMs": 12,
-        "firstFrameMs": 14.6,
-        "paintMs": 24.9
-      },
-      {
-        "loadedMs": 12.2,
+        "loadedMs": 13,
         "firstFrameMs": 16.1,
         "paintMs": 24.4
       },
       {
-        "loadedMs": 14.6,
-        "firstFrameMs": 14.9,
-        "paintMs": 23.4
+        "loadedMs": 15,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.8
       },
       {
-        "loadedMs": 16.7,
-        "firstFrameMs": 17.6,
-        "paintMs": 25.5
+        "loadedMs": 12.6,
+        "firstFrameMs": 14.8,
+        "paintMs": 23.1
       },
       {
         "loadedMs": 12.1,
-        "firstFrameMs": 15.3,
-        "paintMs": 25
+        "firstFrameMs": 16.2,
+        "paintMs": 24.6
       },
       {
-        "loadedMs": 16,
+        "loadedMs": 12.9,
+        "firstFrameMs": 18.3,
+        "paintMs": 33
+      },
+      {
+        "loadedMs": 12,
+        "firstFrameMs": 18,
+        "paintMs": 26.3
+      },
+      {
+        "loadedMs": 11.7,
         "firstFrameMs": 16.4,
         "paintMs": 24.7
       },
       {
         "loadedMs": 13.5,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.7
+        "firstFrameMs": 15.9,
+        "paintMs": 33.1
       },
       {
-        "loadedMs": 14.1,
+        "loadedMs": 13.8,
         "firstFrameMs": 16.3,
-        "paintMs": 24.7
+        "paintMs": 33.3
+      },
+      {
+        "loadedMs": 13,
+        "firstFrameMs": 14.5,
+        "paintMs": 24.8
       },
       {
         "loadedMs": 12.1,
-        "firstFrameMs": 15.4,
-        "paintMs": 23.7
-      },
-      {
-        "loadedMs": 12.1,
-        "firstFrameMs": 15,
-        "paintMs": 23.7
-      },
-      {
-        "loadedMs": 12.1,
-        "firstFrameMs": 17.4,
-        "paintMs": 24
-      },
-      {
-        "loadedMs": 12.9,
-        "firstFrameMs": 18,
-        "paintMs": 26.4
-      },
-      {
-        "loadedMs": 14.6,
-        "firstFrameMs": 16.3,
-        "paintMs": 23.8
-      },
-      {
-        "loadedMs": 11.3,
-        "firstFrameMs": 17.2,
-        "paintMs": 25.5
+        "firstFrameMs": 16.1,
+        "paintMs": 24.4
       },
       {
         "loadedMs": 11.7,
+        "firstFrameMs": 14.8,
+        "paintMs": 25.1
+      },
+      {
+        "loadedMs": 12.6,
+        "firstFrameMs": 16.1,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 11.8,
         "firstFrameMs": 16.4,
         "paintMs": 24.8
       },
       {
-        "loadedMs": 15.4,
-        "firstFrameMs": 16.4,
-        "paintMs": 24.7
+        "loadedMs": 11.5,
+        "firstFrameMs": 15.6,
+        "paintMs": 31.5
       },
       {
         "loadedMs": 11.7,
-        "firstFrameMs": 15.3,
-        "paintMs": 23.8
+        "firstFrameMs": 16.3,
+        "paintMs": 26.3
+      },
+      {
+        "loadedMs": 11.4,
+        "firstFrameMs": 16.3,
+        "paintMs": 33.1
+      },
+      {
+        "loadedMs": 12.1,
+        "firstFrameMs": 14.8,
+        "paintMs": 23
+      },
+      {
+        "loadedMs": 11.7,
+        "firstFrameMs": 18.1,
+        "paintMs": 25
+      },
+      {
+        "loadedMs": 14.3,
+        "firstFrameMs": 17,
+        "paintMs": 26.5
+      },
+      {
+        "loadedMs": 13.5,
+        "firstFrameMs": 14.5,
+        "paintMs": 24.4
+      },
+      {
+        "loadedMs": 13.3,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 11.1,
+        "firstFrameMs": 16.5,
+        "paintMs": 24.8
       },
       {
         "loadedMs": 11.5,
         "firstFrameMs": 16.8,
-        "paintMs": 25.5
+        "paintMs": 24.4
       },
       {
-        "loadedMs": 14.9,
+        "loadedMs": 11.1,
+        "firstFrameMs": 15.4,
+        "paintMs": 25.6
+      },
+      {
+        "loadedMs": 11.4,
         "firstFrameMs": 16.3,
-        "paintMs": 24.6
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 11.2,
+        "firstFrameMs": 14.9,
+        "paintMs": 23.1
+      },
+      {
+        "loadedMs": 11.5,
+        "firstFrameMs": 16.6,
+        "paintMs": 24.8
+      },
+      {
+        "loadedMs": 11.1,
+        "firstFrameMs": 18,
+        "paintMs": 26.5
+      },
+      {
+        "loadedMs": 11.4,
+        "firstFrameMs": 14.9,
+        "paintMs": 33.4
+      },
+      {
+        "loadedMs": 11.6,
+        "firstFrameMs": 15.8,
+        "paintMs": 22.4
+      },
+      {
+        "loadedMs": 11.4,
+        "firstFrameMs": 18.1,
+        "paintMs": 26.5
+      },
+      {
+        "loadedMs": 12.7,
+        "firstFrameMs": 16.4,
+        "paintMs": 24.8
+      },
+      {
+        "loadedMs": 11.4,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 11.6,
+        "firstFrameMs": 16.5,
+        "paintMs": 24.8
+      },
+      {
+        "loadedMs": 11.5,
+        "firstFrameMs": 16.4,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 11.4,
+        "firstFrameMs": 16.9,
+        "paintMs": 24.8
+      },
+      {
+        "loadedMs": 11.1,
+        "firstFrameMs": 14.9,
+        "paintMs": 31.6
+      },
+      {
+        "loadedMs": 11.6,
+        "firstFrameMs": 16.4,
+        "paintMs": 33
+      },
+      {
+        "loadedMs": 12.3,
+        "firstFrameMs": 18,
+        "paintMs": 26.4
       }
     ],
-    "firstPaintMs": 85.7,
-    "warmP50Ms": 24.7,
-    "warmP95Ms": 34.6,
-    "warmMaxMs": 41.5
+    "firstPaintMs": 91.3,
+    "warmP50Ms": 24.8,
+    "warmP95Ms": 33.1,
+    "warmMaxMs": 33.4
   },
   "scroll": {
     "scrollRangePx": 21490,
@@ -259,230 +259,230 @@
     "meanFps": 120,
     "p50FrameMs": 8.3,
     "p95FrameMs": 10,
-    "maxFrameMs": 10.4,
+    "maxFrameMs": 10.3,
     "longFrames": 0,
     "trace": [
       0,
-      8.3,
-      16.6,
+      6.8,
+      16.7,
       25,
-      33.3,
-      41.7,
-      49.9,
-      57.7,
-      65.6,
-      75.2,
-      83.3,
+      33.4,
+      40.1,
+      48.5,
+      58.4,
+      66.7,
+      75,
+      83.1,
       91.7,
-      98.4,
-      106.9,
-      117,
-      124.9,
+      100.2,
+      108.4,
+      116.7,
+      125.1,
       133.3,
-      140.4,
-      149.2,
-      158.5,
-      166.6,
-      175.1,
-      183.3,
+      141.7,
+      150,
+      157.1,
+      167,
+      175,
+      183.4,
       191.7,
-      200,
-      207.1,
-      216.8,
+      198.7,
+      208.6,
+      216.6,
       225,
-      233.4,
-      241.6,
-      250,
+      233.3,
+      241.7,
+      248.7,
       256.8,
-      265.2,
-      275.4,
-      283.3,
+      265.1,
+      275.3,
+      283.2,
       291.7,
-      300,
+      298.5,
       308.3,
       316.7,
       325,
       333.4,
-      341.6,
-      349.9,
+      340.1,
+      350,
       358.4,
       366.7,
-      374.8,
-      381.7,
-      392,
-      400,
-      408.4,
-      416.7,
-      425,
+      374.9,
+      383.4,
+      391.6,
+      398.6,
+      408.6,
+      415.1,
+      423.4,
       433.4,
-      441,
-      450.2,
-      458.3,
-      466.6,
+      440.2,
+      450.1,
+      456.8,
+      467,
       475,
-      483.4,
+      481.8,
       491.7,
-      498.3,
-      507.7,
-      515.7,
-      525.3,
-      533.2,
-      541.7,
-      550,
+      499.3,
+      508.5,
+      516.6,
+      524.9,
+      533.4,
+      540.1,
+      550.3,
       558.3,
       566.7,
       575,
-      583,
-      591.8,
+      583.4,
+      591.6,
       600,
-      608.4,
-      616.7,
+      607.1,
+      617,
       625,
-      632.5,
-      641.5,
-      650,
+      631.7,
+      641.7,
+      649.2,
       658.4,
-      666.6,
+      666.7,
       675,
-      683.4,
-      691.6,
-      698.8,
-      708.3,
-      716.7,
-      725,
+      683.3,
+      691.7,
+      700,
+      706.8,
+      717.1,
+      723.7,
       733.3,
       741.7,
-      748.7,
-      758.7,
-      765.5,
-      773.7,
-      782.2,
-      791.9,
-      799.9,
-      808.4,
-      816.6,
-      823.4,
-      833.6,
-      841.6,
+      750,
+      758.4,
+      766.7,
+      775,
+      783.4,
+      790.5,
+      798.5,
+      806.8,
+      817,
+      824.9,
+      833.3,
+      841.7,
       850,
       858.3,
-      866.7,
-      875,
-      881.7,
-      891.7,
-      899.1,
-      906.7,
-      917,
-      924.9,
+      866.6,
+      874.1,
+      881.8,
+      890.2,
+      898.3,
+      906.8,
+      916.8,
+      925,
       933.4,
-      941.6,
+      941.7,
       950,
-      958.4,
-      966.6,
-      975,
-      983.3,
-      991.7,
-      999.3,
-      1008.4,
-      1016.7,
-      1025,
-      1033.3,
-      1040,
-      1048.8,
-      1056.7,
-      1067,
-      1073.3,
-      1081.7,
-      1092,
-      1098.9,
-      1108.6,
-      1116.6,
-      1125,
-      1133.3,
-      1141.7,
-      1150.1,
+      958.3,
+      966.7,
+      974.1,
+      982.2,
+      991.4,
+      1000.1,
+      1007.5,
+      1017,
+      1024.9,
+      1033.4,
+      1041.7,
+      1050,
+      1058.3,
+      1066.7,
+      1075,
+      1083.3,
+      1091.7,
+      1098.4,
+      1106.8,
+      1117,
+      1124.9,
+      1132.7,
+      1141.4,
+      1150,
       1158.4,
-      1165.7,
+      1166.7,
       1175,
-      1183.3,
-      1191.6,
-      1200,
+      1181.7,
+      1190.6,
+      1200.3,
       1208.3,
-      1216.7,
-      1223.8,
+      1215.6,
+      1223.4,
       1233.7,
-      1241.6,
-      1250,
-      1258.4,
+      1241.7,
+      1248.4,
+      1256.8,
       1266.7,
-      1274.9,
+      1275,
       1283.3,
       1291.7,
-      1300,
-      1306.9,
-      1317,
-      1324.9,
-      1333.3,
-      1340,
-      1348.8,
-      1356.7,
+      1300.1,
+      1308.3,
+      1316.7,
+      1325,
+      1333.4,
+      1341.7,
+      1350,
+      1358.3,
       1366.7,
-      1373.3,
-      1383.7,
-      1391.5,
-      1400,
+      1373.6,
+      1383.3,
+      1391.7,
+      1400.1,
       1408.3,
-      1416.6,
-      1425,
-      1433.4,
-      1441.7,
-      1450,
-      1458.3,
-      1466.6,
-      1475,
-      1482.1,
-      1492,
-      1499.9,
-      1508.3,
+      1415.3,
+      1425.3,
+      1432.3,
+      1442,
+      1448.5,
+      1456.7,
+      1465.1,
+      1475.3,
+      1483.3,
+      1490.1,
+      1498.5,
+      1508.6,
       1516.6,
-      1525,
-      1533.4,
+      1523.4,
+      1531.8,
       1541.7,
-      1548.5,
-      1558.6,
-      1566.5,
-      1574.1,
-      1583.5,
-      1591.6,
+      1550,
+      1558.3,
+      1566.7,
+      1575,
+      1583.4,
+      1591.7,
       1600,
-      1608.3,
+      1608.4,
       1616.7,
       1625,
-      1633.3,
+      1633.4,
       1641.7,
       1650,
-      1658.3,
-      1666.7,
-      1675,
-      1683.4,
+      1658.4,
+      1666.5,
+      1675.1,
+      1683.3,
       1691.7,
-      1700,
-      1708.3,
-      1715.9,
-      1725,
-      1733.3,
-      1741.6,
+      1699.4,
+      1706.7,
+      1715.1,
+      1723.4,
+      1731.8,
+      1742.1,
       1750,
-      1757.3,
-      1766.2,
-      1775,
-      1783.2,
-      1790,
-      1800.3,
-      1808.2,
+      1756.8,
+      1767,
+      1774.1,
+      1781.8,
+      1791.7,
+      1800.1,
+      1808.4,
       1816.7,
-      1825,
-      1831.7,
+      1824.9,
+      1831.8,
       1840.1,
       1850.3,
       1858.3,
@@ -490,37 +490,28 @@
       1875,
       1883.3,
       1891.7,
-      1900,
-      1907.1,
-      1917,
-      1924.9,
+      1898.5,
+      1908.4,
+      1916.7,
+      1925.1,
       1933.3,
       1941.7,
-      1950,
+      1950.1,
       1958.4,
       1966.7,
-      1975,
+      1975.1,
       1983.3,
-      1991.7,
+      1991.6,
       2000
     ],
-    "reportedRun": 4,
+    "reportedRun": 3,
     "runs": [
       {
         "frames": 241,
-        "durationMs": 1999.7,
-        "meanFps": 120.02,
+        "durationMs": 2000,
+        "meanFps": 120,
         "p50FrameMs": 8.3,
-        "p95FrameMs": 10.1,
-        "maxFrameMs": 10.4,
-        "longFrames": 0
-      },
-      {
-        "frames": 241,
-        "durationMs": 1999.9,
-        "meanFps": 120.01,
-        "p50FrameMs": 8.3,
-        "p95FrameMs": 10.1,
+        "p95FrameMs": 10,
         "maxFrameMs": 10.4,
         "longFrames": 0
       },
@@ -529,17 +520,17 @@
         "durationMs": 2000,
         "meanFps": 120,
         "p50FrameMs": 8.3,
-        "p95FrameMs": 9.9,
+        "p95FrameMs": 10.2,
         "maxFrameMs": 10.4,
         "longFrames": 0
       },
       {
         "frames": 241,
-        "durationMs": 1998.7,
-        "meanFps": 120.08,
+        "durationMs": 2000.1,
+        "meanFps": 119.99,
         "p50FrameMs": 8.3,
         "p95FrameMs": 9.9,
-        "maxFrameMs": 11.7,
+        "maxFrameMs": 10.4,
         "longFrames": 0
       },
       {
@@ -548,7 +539,16 @@
         "meanFps": 120,
         "p50FrameMs": 8.3,
         "p95FrameMs": 10,
-        "maxFrameMs": 10.4,
+        "maxFrameMs": 10.3,
+        "longFrames": 0
+      },
+      {
+        "frames": 241,
+        "durationMs": 2008.4,
+        "meanFps": 119.5,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 10.2,
+        "maxFrameMs": 19.9,
         "longFrames": 0
       }
     ]
@@ -560,16 +560,16 @@
     "withinBase": true,
     "passP95RangeMs": [
       9.9,
-      10.1
+      10.2
     ],
-    "passSpreadMs": 0.2,
-    "baseWithinPasses": false
+    "passSpreadMs": 0.3,
+    "baseWithinPasses": true
   },
   "targets": {
     "openPaint": {
       "proposedMs": 300,
       "metric": "p95 over the warm opens of: row click -> the animation frame after the first frame that started after the transcript load landed (that load's frame has been presented)",
-      "measuredMs": 34.6,
+      "measuredMs": 33.1,
       "met": true
     },
     "scrolling": {
