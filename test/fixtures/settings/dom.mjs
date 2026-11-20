@@ -39,6 +39,8 @@ export function createDom() {
       contains(other) { for (let at = other; at; at = at.parentNode) if (at === this) return true; return false; },
       focus() { document.activeElement = this; document.focused.push(this); },
       scrollIntoView() { this.scrolled = (this.scrolled ?? 0) + 1; },
+      // MSGR-23.4-DESKTOP: as HTMLElement.click(), a SCRIPT-made click (isTrusted false) that bubbles.
+      click() { dispatch(this, 'click', { isTrusted: false }); },
     };
     node.dataset = new Proxy({}, {
       get: (_t, key) => (typeof key === 'string' ? node.attrs[kebab(key)] : undefined),

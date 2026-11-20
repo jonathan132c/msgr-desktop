@@ -1,0 +1,43 @@
+import type { CapabilityHandlersFor } from './security.js';
+import type { Stories, StorySnapshot } from './stories.js';
+
+/**
+ * The Stories list capabilities (MSGR-23.4-DESKTOP), reached only through dispatchCapability(). No aci, group id, timestamp,
+ * content, attachment pointer or key crosses: a row is its name, its meta line, its section and an opaque per-launch ref.
+ *   - stories.status {} -> {enabled, rows, revision}: the local Stories switch (the rail entry shows only while it is on), how
+ *     many rows the list has and the change signal (stories.ts `revision`, which moves by exactly one per effective change,
+ *     including expiry while media cleanup retries). Each call derives the list ONCE from the bounded live-record index and
+ *     keeps it as the snapshot stories.list indexes; historical tombstones and unrelated inbox records are not scanned.
+ *   - stories.list {index} -> {found, ref, name, meta, section new | viewed, group}: one row of the latest status snapshot,
+ *     found: false outside it, after any effective change, store replacement or the snapshot's first expiry (even before a
+ *     sweep). Validity is checked without deriving the list again; N row requests cost N constant-time snapshot lookups.
+ *   - stories.setEnabled {on} -> {done}: the Settings > Privacy switch (local to this computer); off deletes every stored story.
+ * Without a service every call answers the empty / off form; a non-integer index refuses the whole call. Nothing logs.
+ */
+export const maxListedStories = 500;
+const refused = () => new Error('stories refused');
+const empty = Object.freeze({ schemaVersion: 1, found: false, ref: '', name: '', meta: '', section: '', group: false });
+
+export function storiesBoundary(service: () => Stories | null): CapabilityHandlersFor<'stories.status' | 'stories.list' | 'stories.setEnabled'> {
+  let snapshot: StorySnapshot | null = null, owner: Stories | null = null;
+  return Object.freeze({
+    'stories.status': () => {
+      const s = service(), enabled = s?.enabled() ?? false;
+      owner = s;
+      snapshot = s && enabled ? s.snapshot() : null;
+      return { schemaVersion: 1, enabled, rows: Math.min(snapshot?.rows.length ?? 0, maxListedStories), revision: s?.revision() ?? 0 };
+    },
+    'stories.list': ({ index }) => {
+      if (!Number.isSafeInteger(index) || index < 0) throw refused();
+      const s = service();
+      // A status snapshot never grants access after unlink, disabling, expiry or another effective change.
+      const row = s && s === owner && snapshot?.current() && index < maxListedStories ? snapshot.rows[index] : null;
+      return row ? { schemaVersion: 1, found: true, ref: row.ref, name: row.name, meta: row.meta, section: row.section, group: row.group } : { ...empty };
+    },
+    'stories.setEnabled': async ({ on }) => {
+      const s = service();
+      snapshot = null; owner = null;
+      return { schemaVersion: 1, done: s ? await s.setEnabled(on) : false };
+    },
+  });
+}

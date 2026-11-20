@@ -5,7 +5,7 @@ import type { DraftPort } from './account-sync-reducers.js';
 import type { Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import type { ReceiptType, TypingAction } from './messages-codec.js';
+import type { PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
 import type { LinkPreviews } from './link-preview.js';
 import type { Mailbox } from './outbox.js';
 import type { ReactResult } from './reactions.js';
@@ -48,7 +48,7 @@ import type { Ready, SyncPorts } from './sync.js';
  *     Named gaps: no sentSync (the published MSGR-7.3-IOS inventory has no group destination), and this account's other
  *     devices get no hand-off of this device's sender key (no own-device kind carries one), so the phone receives the copy
  *     the server requires but cannot open it; sender-key rotation on a member's removal is the group-management ticket's.
- *   - receive: every pushed envelope of type prekey / ciphertext (or typing: MSGR-14.23-DESKTOP) the delivery session persisted (the encrypted inbox is
+ *   - receive: every pushed envelope of type prekey / ciphertext (or typing: MSGR-14.23-DESKTOP; or story: MSGR-23.4-DESKTOP, its story handed to stories.ts accept(), never a row) the delivery session persisted (the encrypted inbox is
  *     the durable source; own replay cursor + bounded guid window, as sync.ts) is authorized BEFORE decryption: never from
  *     this account's own aci (own devices use `sync`, sync.ts), never from a blocked peer, and only from a peer this
  *     computer knows (a direct conversation, a pending request's peer, or an active member of a synced, unblocked group: the
@@ -135,6 +135,7 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   safety?(): SafetyGate | null;
   /** MSGR-14.16-DESKTOP link-preview.ts: take() consumes the chat's staged card, only while its url is still the text's first https link. */
   previews?(): Pick<LinkPreviews, 'take'> | null;
+  /** MSGR-23.4-DESKTOP stories.ts accept(): where a decrypted story goes (its acceptance rule is there; null = kept or dropped silently); absent = `unavailable`. */ stories?(): { accept(aci: string, story: PeerStory, groupTag: string | null): Promise<MessageRefusal | null> } | null;
 }
 /**
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).

@@ -263,20 +263,18 @@ body[data-view="workspace"] #sync-list { display: none; }
 .conversation-timer { display: flex; align-items: center; gap: var(--space-1); font-size: var(--ws-meta-size); color: var(--color-muted); }
 .conversation-actions { display: flex; gap: var(--space-2); }
 .pinned { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-3) var(--space-6) 0;
-  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-text);
+  padding: 0; border: 0; border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-text);
   font: inherit; text-align: left; }
 .pinned .icon { color: var(--color-accent); }
 .pinned-text { flex: 1; min-width: 0; }
 .pinned-count { font-size: var(--ws-meta-size); color: var(--color-muted); }
 .pinned[hidden] { display: none; }
-/* MSGR-14.8-DESKTOP: the banner's text + count are one button filling the 44 px surface row (pins.js / search.js open the pin). */
-.pinned-open { display: flex; flex: 1; align-items: center; gap: var(--ws-gap); min-width: 0; min-height: var(--size-control); padding: 0; border: 0;
-  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* MSGR-14.8-DESKTOP: the whole banner (glyph and padding included) is one 44 px button (pins.js / search.js open the pin). */
+.pinned-open { display: flex; flex: 1; align-items: center; gap: var(--ws-gap); min-width: 0; min-height: var(--size-control); padding: 0 var(--space-4); border: 0;
+  border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pinned-open .icon { flex-shrink: 0; }
 .pinned-open .pinned-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pinned-open:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-/* The pin answers for screen readers (#pin-live, pins.js): always in the tree, never hidden, clipped to nothing as .typing-live. */
-.pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
-  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Bottom-anchored by the first row's auto margin, not justify-content: flex-end, so a long transcript still scrolls to its top. */
 .transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
   gap: var(--space-3); padding: var(--space-6); }
@@ -618,7 +616,7 @@ button:disabled { cursor: default; }
 .block-action { align-self: flex-start; }
 .block-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 /* MSGR-16.5-DESKTOP: #appearance-note reuses the same card for an unsaved theme choice outside Settings; #appearance-live is clipped. */
-.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live, .pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
    The hover React action is the Reply action's quiet 44 px icon button, level with it one control further out (in the first
@@ -691,3 +689,99 @@ button:disabled { cursor: default; }
   .workspace[data-pane="list"] .columns { display: none; }
   .workspace .conversation-back { display: flex; }
 }
+
+/* Stories list (MSGR-23.4-DESKTOP): workspace.css owns the Stories column's visual values, laid out as the board's
+   design of record design/msgr/DesktopStories.dc.html (its aside: the 360 px column beside the 72 px rail). Colors, fonts and
+   radii are var()s from tokens.css (MSGR-12.3-DESKTOP); the reference values the token export does not carry are named once
+   below (--st-*) so they can be swapped for tokens later. The main area beside the column is the viewer's (MSGR-23.7-DESKTOP):
+   only its var(--color-bg-deep) ground is drawn here. The rail entry's hide rule stays workspace.css's
+   (.rail[data-stories="disabled"] .rail-stories). Fonts fall back to system-ui (the renderer CSP forbids remote font sheets). */
+:root {
+  --st-column-width: 360px;          /* reference aside: flex 0 0 360px */
+  --st-column-pad-block: var(--space-5);  /* reference: padding 20px 12px */
+  --st-column-pad-inline: var(--space-3);
+  --st-head-height: 44px;            /* reference head row and the Story settings button: 44 px */
+  --st-head-pad: var(--space-2);     /* reference: padding 0 8px */
+  --st-title-size: 1.75rem;          /* reference h1: Bricolage Grotesque 700 28px, letter-spacing -0.5px (type in rem: MSGR-16.5 AC2) */
+  --st-title-tracking: -0.5px;
+  --st-button: 44px;
+  --st-button-radius: 15px;          /* reference Story settings: border-radius 15px */
+  --st-icon: 18px;
+  --st-mine-margin: 14px 4px 4px 4px; /* reference My story card: margin 14px 4px 4px 4px; padding 10px; radius 16px */
+  --st-mine-pad: 10px;
+  --st-mine-radius: var(--radius-3);
+  --st-gap: var(--space-3);          /* reference: gap 12px between avatar and text */
+  --st-text-gap: 2px;
+  --st-avatar: 48px;                 /* reference avatar box 48 px, ring inset 0 radius 17px, initials inset 4px radius 13px */
+  --st-ring-radius: 17px;
+  --st-initials-inset: 4px;
+  --st-initials-radius: 13px;
+  --st-initials-size: 0.875rem;
+  --st-ring-mine: 2px;               /* reference My story ring: 2px dashed var(--line-strong) */
+  --st-ring-new: 2.5px;              /* reference New ring: 2.5px solid var(--accent) */
+  --st-ring-viewed: 2px;             /* reference Viewed ring: 2px solid var(--line-strong) */
+  --st-sub-size: 0.75rem;             /* reference My story subtitle: 12px muted, line-height 1.35 */
+  --st-sub-leading: 1.35;
+  --st-section-pad: 16px 12px 6px 12px; /* reference h2: padding 16px 12px 6px 12px; 12px 600 uppercase, .6px tracking */
+  --st-section-size: 0.75rem;
+  --st-section-tracking: 0.6px;
+  --st-row-height: 64px;             /* reference rows: height 64px, padding 0 12px, radius 14px */
+  --st-row-pad: var(--space-3);
+  --st-row-radius: var(--radius-2);
+  --st-viewed-opacity: 0.8;          /* reference Viewed rows: opacity .8 */
+  --st-meta-size: 0.8125rem;          /* reference meta: 13px muted */
+  --st-foot-margin: auto 12px 0 12px; /* reference footer: margin auto 12px 0 12px; 12px muted, line-height 1.45 */
+  --st-foot-size: 0.75rem;
+  --st-foot-leading: 1.45;
+  --st-line: 1px;
+}
+
+/* The view: rail + the Stories column + the (viewer's) main area; nothing of the workspace or the settings page. */
+body[data-view="stories"] { display: block; place-items: normal; font-size: var(--ws-body-size); }
+body[data-view="stories"] .app { display: flex; width: 100%; height: 100vh; overflow: hidden; }
+body[data-view="stories"] .rail { display: flex; }
+body[data-view="stories"] main.link-page { display: none; }
+.stories { display: none; }
+body[data-view="stories"] .stories:not([hidden]) { display: flex; flex: 1 1 auto; min-width: 0; }
+
+.stories-list { flex: 0 0 var(--st-column-width); width: var(--st-column-width); box-sizing: border-box; min-width: 0;
+  border-right: var(--st-line) solid var(--color-raised); padding: var(--st-column-pad-block) var(--st-column-pad-inline);
+  display: flex; flex-direction: column; overflow-y: auto; color: var(--color-text); font-family: var(--font-body); }
+.stories-stage { flex: 1 1 auto; min-width: 0; background: var(--color-bg-deep); }
+.stories-head { display: flex; align-items: center; justify-content: space-between; height: var(--st-head-height); padding: 0 var(--st-head-pad); }
+.stories-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--st-title-size); letter-spacing: var(--st-title-tracking); }
+.stories-settings { width: var(--st-button); height: var(--st-button); box-sizing: border-box; padding: 0; border: var(--st-line) solid var(--color-line);
+  border-radius: var(--st-button-radius); background: none; color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.stories-settings .icon { width: var(--st-icon); height: var(--st-icon); }
+
+.stories-mine { margin: var(--st-mine-margin); padding: var(--st-mine-pad); border-radius: var(--st-mine-radius); background: var(--color-surface);
+  display: flex; align-items: center; gap: var(--st-gap); }
+.stories-mine-sub { font-size: var(--st-sub-size); color: var(--color-muted); line-height: var(--st-sub-leading); }
+
+.story-avatar { position: relative; width: var(--st-avatar); height: var(--st-avatar); flex-shrink: 0; }
+.story-ring { position: absolute; inset: 0; border-radius: var(--st-ring-radius); box-sizing: border-box; }
+.story-ring-mine { border: var(--st-ring-mine) dashed var(--color-line-strong); }
+.story-ring-new { border: var(--st-ring-new) solid var(--color-accent); }
+.story-ring-viewed { border: var(--st-ring-viewed) solid var(--color-line-strong); }
+.story-initials { position: absolute; inset: var(--st-initials-inset); border-radius: var(--st-initials-radius);
+  font-weight: 600; font-size: var(--st-initials-size); display: flex; align-items: center; justify-content: center; }
+/* Neutral defaults have lower specificity than the shared .tint-* pairs, wherever those appear in the theme file. */
+:where(.story-initials) { background: var(--color-raised); color: var(--color-text); }
+.story-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--st-text-gap); text-align: left; }
+.story-name { font-weight: 600; }
+.story-meta { font-size: var(--st-meta-size); color: var(--color-muted); }
+
+.stories-section { margin: 0; padding: var(--st-section-pad); font-size: var(--st-section-size); font-weight: 600; letter-spacing: var(--st-section-tracking);
+  text-transform: uppercase; color: var(--color-muted); }
+.stories-rows { display: flex; flex-direction: column; }
+.story-row { display: flex; align-items: center; gap: var(--st-gap); height: var(--st-row-height); box-sizing: border-box; padding: 0 var(--st-row-pad);
+  border: 0; border-radius: var(--st-row-radius); background: transparent; color: var(--color-text); font: inherit; width: 100%; cursor: pointer; }
+.story-row[data-section="viewed"] { opacity: var(--st-viewed-opacity); }
+.story-row[aria-current="true"] { background: var(--color-surface); }
+.story-row:focus-visible, .stories-settings:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+
+/* Always in the accessibility tree beside the view (which can be hidden), using the existing live-region clipping values. */
+.stories-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.stories-foot { margin: var(--st-foot-margin); font-size: var(--st-foot-size); color: var(--color-muted); line-height: var(--st-foot-leading); }

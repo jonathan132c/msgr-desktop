@@ -51,6 +51,35 @@ async function probe(win) {
   const click = (selector, name) => run(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.click(); return true; })()`, name);
   const shot = async (w) => { const image = await within(wc.capturePage(), 10000, `screenshot ${w}`); const file = shotName(report.platform, report.arch, w);
     await writeFile(new URL(file, reportsDir), image.toPNG()); report.screenshots.push(file); };
+  // MSGR-11.110: actual rectangles and hit testing in the hardened window; the modeled DOM does not prove geometry.
+  const pinScan = async (width) => {
+    const m = await run(`(() => { const L = window.__layout, row = L.q('#conversation-pinned'), button = L.q('#conversation-pinned-open');
+      const glyph = button.querySelector('svg'), text = L.q('#conversation-pinned-text'), count = L.q('#conversation-pinned-count');
+      const r = row.getBoundingClientRect(), b = button.getBoundingClientRect(), cs = getComputedStyle(button);
+      const center = (el) => { const x = el.getBoundingClientRect(); return [x.left + x.width / 2, x.top + x.height / 2]; };
+      const points = [['left padding', b.left + parseFloat(cs.paddingLeft) / 2, b.top + b.height / 2],
+        ['glyph', ...center(glyph)], ['text', ...center(text)], ['count', ...center(count)],
+        ['right padding', b.right - parseFloat(cs.paddingRight) / 2, b.top + b.height / 2]];
+      const hits = points.map(([part, x, y]) => { const el = document.elementFromPoint(x, y);
+        return { part, x, y, button: el?.closest('button')?.id ?? null }; });
+      const live = L.q('#pin-live'), ls = getComputedStyle(live);
+      return { row: L.box(row), button: L.box(button), glyph: L.box(glyph), text: L.box(text), count: L.box(count), hits,
+        padding: [parseFloat(cs.paddingLeft), parseFloat(cs.paddingRight)],
+        edges: { left: b.left - r.left, top: b.top - r.top, right: r.right - b.right, bottom: r.bottom - b.bottom },
+        live: { position: ls.position, width: ls.width, height: ls.height, overflow: ls.overflow, clipPath: ls.clipPath,
+          display: ls.display, visibility: ls.visibility, hidden: live.hidden, ariaHidden: live.getAttribute('aria-hidden'),
+          role: live.getAttribute('role'), politeness: live.getAttribute('aria-live'), atomic: live.getAttribute('aria-atomic') } }; })()`, `pin surface at ${width}`);
+    report.measurements[`pin-${width}`] = m;
+    check(`${width}: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it`,
+      m.row.shown && m.button.shown && m.button.h >= 44 && Object.values(m.edges).every((v) => Math.abs(v) <= 1)
+      && m.glyph.shown && m.glyph.x >= m.button.x && m.glyph.right <= m.button.right
+      && m.glyph.y >= m.button.y && m.glyph.bottom <= m.button.bottom && m.padding.every((v) => v > 0)
+      && m.hits.every((h) => h.button === 'conversation-pinned-open'), m);
+    if (width === 1280) check('MSGR-11.110 the always-present polite pin live region is visually clipped by the shared rule',
+      m.live.position === 'absolute' && m.live.width === '1px' && m.live.height === '1px' && m.live.overflow === 'hidden' && m.live.clipPath === 'inset(50%)'
+      && m.live.display !== 'none' && m.live.visibility === 'visible' && !m.live.hidden && m.live.ariaHidden === null
+      && m.live.role === 'status' && m.live.politeness === 'polite' && m.live.atomic === 'true', m.live);
+  };
 
   const entry = wc.getURL().split(new URL('../../', import.meta.url).href).join('file:///<repo>/');
   await run(helpers, 'install measurement helpers');
@@ -189,6 +218,7 @@ async function probe(win) {
     && r.pinned.bottom <= r.transcript.y && r.transcript.bottom <= r.composer.y && near(r.composer.bottom, contentHeight, tolerance.edge)
     && near(r.composer.bottom, r.conversation.bottom, tolerance.edge);
   check('1280: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(wide), wide);
+  await pinScan(1280);
   // MSGR-14.1-DESKTOP: the composer as Desktop.dc.html draws it (48 px field and Send, 16 px radius), multi-line through compose.js.
   const composer = await run(`(() => { const L = window.__layout, f = document.getElementById('composer-field'), s = document.getElementById('composer-send');
     const one = { field: L.box(f), send: L.box(s), radius: getComputedStyle(f).borderTopLeftRadius, sendRadius: getComputedStyle(s).borderTopLeftRadius, tag: f.tagName };
@@ -222,6 +252,63 @@ async function probe(win) {
     return { off, on, label, after: L.box(el) }; })()`, 'stories scan');
   check('Stories is not rendered while disabled and renders with its label when enabled',
     !stories.off.shown && stories.off.w === 0 && stories.on.shown && stories.on.w === 48 && stories.label === 'Stories' && !stories.after.shown, stories);
+  // MSGR-23.4-DESKTOP: the Stories column (design/msgr/DesktopStories.dc.html). This window has no bridge, so the probe enables the
+  // rail entry as controlled state (stories.js writes it from stories.status in the app) and opens it through ui.js.
+  await run("document.getElementById('rail').dataset.stories = 'enabled'; document.getElementById('rail-stories').click(); true", 'open Stories');
+  await until("document.body.dataset.view === 'stories'", 'stories view');
+  const column = await run(`(() => { const L = window.__layout, q = (s) => document.querySelector(s), cs = (el) => getComputedStyle(el);
+    const probe = document.createElement('span'); document.body.append(probe);
+    const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+    const list = q('.stories-list'), button = q('#stories-settings'), title = q('#stories-title'), mine = q('.stories-mine'), entry = q('#rail-stories');
+    // This bridge-free layout host supplies empty row controls in the production classes. The DOM/bridge suite proves
+    // how real rows are populated; these boxes isolate the shipped CSS dimensions, including both ring treatments.
+    const rows = ['new', 'viewed'].map((section) => {
+      const row = document.createElement('button'), avatar = document.createElement('span'), ring = document.createElement('span');
+      row.className = 'story-row'; row.dataset.section = section; avatar.className = 'story-avatar'; ring.className = 'story-ring story-ring-' + section;
+      avatar.appendChild(ring); row.appendChild(avatar); list.appendChild(row);
+      const m = { section, box: L.box(row), radius: cs(row).borderTopLeftRadius, avatar: L.box(avatar), ring: cs(ring).borderTopWidth,
+        ink: [cs(ring).borderTopColor, resolve(section === 'new' ? '--color-accent' : '--color-line-strong')], opacity: cs(row).opacity };
+      row.remove(); return m;
+    });
+    // Resolve both sides of every shared tint pair in BOTH themes: neutral defaults must never override .tint-*.
+    const root = document.documentElement, previousTheme = root.getAttribute('data-theme');
+    const avatarTints = ['dark', 'light'].map((theme) => {
+      root.dataset.theme = theme;
+      const pairs = [['neutral', '--color-raised', '--color-text'], ['orange', '--color-tint-orange', '--color-warn'],
+        ['green', '--color-tint-green', '--color-accent'], ['blue', '--color-tint-blue', '--color-ink-blue'], ['purple', '--color-tint-purple', '--color-ink-purple']];
+      const avatars = pairs.map(([tint, bg, ink]) => {
+        const avatar = document.createElement('span'), initials = document.createElement('span');
+        avatar.className = 'story-avatar'; initials.className = 'story-initials' + (tint === 'neutral' ? '' : ' tint-' + tint);
+        initials.textContent = 'MO'; avatar.appendChild(initials); list.appendChild(avatar);
+        const colors = { tint, bg: [cs(initials).backgroundColor, resolve(bg)], ink: [cs(initials).color, resolve(ink)] };
+        avatar.remove(); return colors;
+      });
+      const own = q('.stories-mine .story-initials');
+      return { theme, avatars, mine: { bg: [cs(own).backgroundColor, resolve('--color-tint-green')], ink: [cs(own).color, resolve('--color-accent')] } };
+    });
+    if (previousTheme === null) root.removeAttribute('data-theme'); else root.dataset.theme = previousTheme;
+    const out = { rail: L.box(q('#rail')), list: L.box(list), listLine: [cs(list).borderRightWidth, cs(list).borderRightColor, resolve('--color-raised')],
+      button: L.box(button), buttonLine: [cs(button).borderTopWidth, cs(button).borderTopColor, resolve('--color-line')], buttonRadius: cs(button).borderTopLeftRadius,
+      title: { box: L.box(title), size: cs(title).fontSize, weight: cs(title).fontWeight }, mine: { box: L.box(mine), radius: cs(mine).borderTopLeftRadius, bg: [cs(mine).backgroundColor, resolve('--color-surface')] },
+      rows, avatarTints, myRing: { width: cs(q('.story-ring-mine')).borderTopWidth, style: cs(q('.story-ring-mine')).borderTopStyle },
+      stage: L.box(q('.stories-stage')), workspace: L.box(q('#workspace')), entry: { current: entry.getAttribute('aria-current'), bg: [cs(entry).backgroundColor, resolve('--color-accent-soft')], ink: [cs(entry).color, resolve('--color-accent')] } };
+    probe.remove(); return out; })()`, 'stories column');
+  report.measurements.stories = column;
+  check('MSGR-23.4: Stories shows the 360 px column beside the rail (1 px raised border) with the 44 px, 15 px-radius Story settings button in its head, the 28 px bold title and the 16 px-radius My story card; the workspace is not rendered; the entry is current on the accent',
+    column.list.shown && column.list.w === 360 && near(column.list.x, column.rail.right, tolerance.rail) && column.listLine[0] === '1px' && column.listLine[1] === column.listLine[2]
+    && column.button.shown && column.button.w === 44 && column.button.h === 44 && column.buttonRadius === '15px' && column.buttonLine[0] === '1px' && column.buttonLine[1] === column.buttonLine[2]
+    && column.button.right <= column.list.right && column.button.y >= column.list.y && column.title.size === '28px' && column.title.weight === '700'
+    && column.mine.box.shown && column.mine.radius === '16px' && column.mine.bg[0] === column.mine.bg[1] && column.stage.shown && !column.workspace.shown
+    && column.entry.current === 'page' && column.entry.bg[0] === column.entry.bg[1] && column.entry.ink[0] === column.entry.ink[1], column);
+  check('MSGR-23.4: Stories rows measure 64 px with 14 px radii and 48 px avatars; New and Viewed rings resolve to 2.5 px accent and 2 px line-strong, Viewed opacity .8 and My story 2 px dashed',
+    column.rows.length === 2 && column.rows.every((r) => r.box.h === 64 && r.radius === '14px' && r.avatar.w === 48 && r.avatar.h === 48
+      && r.ink[0] === r.ink[1] && near(parseFloat(r.ring), r.section === 'new' ? 2.5 : 2, 0.5) && r.opacity === (r.section === 'viewed' ? '0.8' : '1'))
+      && column.myRing.width === '2px' && column.myRing.style === 'dashed', column);
+  check('MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
+    column.avatarTints.length === 2 && column.avatarTints.every((m) => m.avatars.length === 5
+      && [...m.avatars, m.mine].every((a) => a.bg[0] === a.bg[1] && a.ink[0] === a.ink[1])), column.avatarTints);
+  await run("document.getElementById('rail-chats').click(); document.getElementById('rail').dataset.stories = 'disabled'; true", 'back to chats');
+  await until("document.body.dataset.view === 'workspace'", 'workspace view again');
   // The toggle starts from the host's OS mode, so the probe flips from whichever it is and back; the page background is
   // the generated --color-bg of each mode (#0F1315 dark, #F7F8F4 light).
   const bg = () => run('getComputedStyle(document.documentElement).backgroundColor', 'page background');
@@ -254,6 +341,7 @@ async function probe(win) {
   const shut = await regions('800 closed'); report.measurements['800-closed'] = shut;
   check('800: opening and closing the slide-over never reflows the conversation', !shut.details.shown && JSON.stringify(shut.conversation) === JSON.stringify(over.conversation), { open: over.conversation, closed: shut.conversation });
   check('800: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(shut), shut);
+  await pinScan(800);
 
   // 600: list and conversation stack.
   await resize(widths[2]);
@@ -261,6 +349,7 @@ async function probe(win) {
   const full = 600 - stacked.rail.w;
   check('600: only the conversation shows, full width beside the rail', stacked.conversation.shown && !stacked.list.shown && near(stacked.conversation.w, full, tolerance.edge), stacked);
   check('600: header, pinned banner, transcript and composer keep their order, composer at the bottom', places(stacked), stacked);
+  await pinScan(600);
   await shot(600);
   // Back with the details slide-over open: the list returns uncovered.
   await click('#details-toggle', 'details toggle (600)'); await until("document.getElementById('workspace').dataset.details === 'open'", 'slide-over open at 600');

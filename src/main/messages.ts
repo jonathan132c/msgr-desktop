@@ -10,7 +10,7 @@ import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js'
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
 import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, windowed } from './messages-group.js';
 import { accountVersions, blockDecides, blockedDirect, type AccountVersions } from './messages-policy.js';
-import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, readMessagesProgress, sameItem, type Outbound,
+import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, processedEnvelope, readMessagesProgress, sameItem, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
 import { quoteOf } from './quotes.js';
@@ -29,8 +29,8 @@ import { bundleConcurrency, draftSyncIdleMs, maxImmediateResends, maxOfflineRetr
   rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState } from './messages-api.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** A peer envelope this module decrypts: prekey / ciphertext, or (MSGR-14.23-DESKTOP) `typing`, whose bytes are either form. */
-const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing';
+/** A peer envelope this module decrypts: prekey / ciphertext, or `typing` (MSGR-14.23-DESKTOP) / `story` (MSGR-23.4-DESKTOP), whose bytes are either form. */
+const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing' || e.type === 'story';
 const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
 
 export function createMessages(ports: MessagePorts): Messages {
@@ -388,14 +388,13 @@ export function createMessages(ports: MessagePorts): Messages {
     if (r) for (const [aci, timestamps] of owed) await receipt(r, aci, 'delivery', timestamps).catch(() => false);
   }
   async function process(e: DeliveredEnvelope): Promise<void> {
-    const r = ready();
-    if (!r || !peerEnvelope(e)) { gap = true; return; }
+    const r = ready(); if (!r || !peerEnvelope(e)) { gap = true; return; }
     let progress: Progress;
     try { progress = readMessagesProgress(r.store); } catch { counts.unavailable++; gap = true; return; }
     if (progress.processed.includes(e.guid)) { if (!gap) handled = e.guid; return; }
     const verdict = authorize(r, e);
-    // Refused before decryption: nothing written; only the in-memory cursor passes it (it lands with the next write).
-    if (typeof verdict === 'string') { counts[verdict]++; if (!gap) handled = e.guid; return; }
+    // Refused before decryption: only the in-memory cursor, except stories also retain the handled guid for restart replay.
+    if (typeof verdict === 'string') { counts[verdict]++; if (!gap) handled = e.guid; if (e.type === 'story') await save(r, processedEnvelope(r.store, e.guid, gap ? null : e.guid, rememberedEnvelopes)); return; }
     const peers = ports.peers(r);
     if (!peers) { counts['session-failed']++; gap = true; return; }
     const aci = e.sourceAci as string, from = e.sourceDeviceId as number;
@@ -407,7 +406,9 @@ export function createMessages(ports: MessagePorts): Messages {
       const doc = decodePeerDocument(opened.plaintext);
       opened.plaintext.fill(0);
       // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it).
-      if (e.type === 'typing' && doc?.kind !== 'typing') refusal = doc === null ? 'malformed' : 'unsupported';
+      // MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too.
+      if ((e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story')) refusal = doc === null ? 'malformed' : 'unsupported';
+      else if (doc?.kind === 'story') refusal = await (ports.stories?.()?.accept(aci, doc, verdict.group).catch(() => 'unavailable' as const) ?? 'unavailable');
       else try {
         if (doc?.kind === 'text' && verdict.conversation !== null) {
           // MSGR-14.4-DESKTOP: a quote is kept as the quoted id only; its repeated text is never stored. MSGR-14.16-DESKTOP: a card
@@ -446,10 +447,8 @@ export function createMessages(ports: MessagePorts): Messages {
       } catch { refusal = 'unavailable'; }
     }
     if (refusal) counts[refusal]++;
-    const latest = readMessagesProgress(r.store);
-    latest.processed = [...latest.processed, e.guid].slice(-rememberedEnvelopes);
-    if (!gap) { latest.cursor = e.guid; handled = e.guid; }
-    await save(r, latest);
+    if (!gap) handled = e.guid;
+    await save(r, processedEnvelope(r.store, e.guid, gap ? null : e.guid, rememberedEnvelopes));
   }
 
   const draftEmits = new Map<string, { scope: DraftScope; target: string; text: string }>();

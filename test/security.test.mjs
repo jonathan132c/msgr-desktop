@@ -91,7 +91,9 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       // MSGR-16.12-DESKTOP: the authority-free Settings list, Appearance / Privacy, the build-generated license list and Help and
       // About (licenses.js and the build-generated release-notes.js before about.js, which reports a list that did not render
       // and withdraws notes for another version).
-      ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
+      ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''],
+      // MSGR-23.4-DESKTOP: the Stories list and the Privacy Stories switch, after the Settings list (it hands Story settings to it).
+      ['src="./stories.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
       ['src="./about.js" defer', ''],
       // MSGR-16.5-DESKTOP: the per-device appearance (the one appearance bridge holder), deferred last (it only listens on <html>).
       ['src="./appearance.js" defer', '']]);

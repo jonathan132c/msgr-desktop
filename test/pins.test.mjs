@@ -10,9 +10,12 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chatRef } from '../dist/main/chats.js';
+import { chatRef, createChats } from '../dist/main/chats.js';
+import { readAccountState } from '../dist/main/account-sync-reducers.js';
 import { messagesRecordId } from '../dist/main/messages.js';
-import { maxPins, maxPinSkewMs } from '../dist/main/pins.js';
+import { createPins, maxPins, maxPinSkewMs } from '../dist/main/pins.js';
+import { pinsBoundary } from '../dist/main/pins-boundary.js';
+import { dispatchCapability } from '../dist/main/security.js';
 import { historyRecordId, manifestRecordId, messageRef as messageRefOf, searchNamespace } from '../dist/main/search.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
@@ -56,6 +59,88 @@ async function banner(f, ref) {
   return { count: head.count, revision: head.revision, texts: items.map((x) => x.text), refs: items.map((x) => x.messageRef) };
 }
 const aliceReads = async (f) => [(await f.reads(f.device(alice, 1))).map((d) => d.text), (await f.reads(f.device(alice, 2))).map((d) => d.text)];
+
+test('MSGR-11.110 N1 warmed messages.pins polls clone/enumerate no account state, resolve only three targets and preserve the transcript window; live changes invalidate immediately', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const raw = f.h.store(), own = f.h.ctx.aci, T = f.h.clock.now - 60_000, expiry = f.h.clock.now + 100;
+    const active = Array.from({ length: 1024 }, (_, i) => ({ conversationId: 'conv-alice', id: `${alice}:${T + i}`, at: T + i,
+      outgoing: false, text: `active ${i}`, expiresAt: i === 4 ? expiry : null }));
+    const others = Array.from({ length: 320 }, (_, i) => ({ conversationId: 'conv-bob', id: `${own}:${T - i - 1}`, at: T - i - 1,
+      outgoing: true, text: `other ${i}`, expiresAt: null }));
+    await f.h.search.recordMessageHistory([...active, ...others,
+      { conversationId: 'conv-alice', id: `${alice}:${T - 1}`, at: T - 1, outgoing: false, text: 'private view once', expiresAt: null, viewOnce: true },
+      { conversationId: 'conv-alice', id: 'system-timer:1:0', at: T - 2, outgoing: false, text: '', expiresAt: null, system: 0 }]);
+    const versions = { ...Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`reaction:unrelated:${i}`, [i, '👍']])),
+      ...Object.fromEntries(others.map((m) => [`pin:${m.id}`, [f.h.clock.now + 10, '1']])),
+      ...Object.fromEntries(active.slice(0, 5).map((m) => [`pin:${m.id}`, [f.h.clock.now, '1']])),
+      [`pin:${alice}:${T - 1}`]: [f.h.clock.now + 20, '1'], 'pin:system-timer:1:0': [f.h.clock.now + 30, '1'] };
+    await raw.put('profile', 'account-state', { format: 'msgr-account-state/1', versions });
+    let accountReads = 0, linked = true;
+    const store = { recordToken: (ns, id) => raw.recordToken(ns, id), put: (ns, id, value) => raw.put(ns, id, value),
+      get: (ns, id) => { if (ns === 'profile' && id === 'account-state') accountReads++; return raw.get(ns, id); } };
+    const chats = createChats({ store: () => store, linked: () => linked, drafts: () => [], now: () => f.h.clock.now });
+    const lookups = [], history = { ...f.h.search, quotable: (chat, ref) => { lookups.push(ref); return f.h.search.quotable(chat, ref); } };
+    const lane = f.messages.pinLane(), pins = createPins({ members: () => chats.members(), lane: () => ({ ...lane, history: () => history,
+      ready: () => { const r = lane.ready(); return linked && r ? { ...r, store } : null; } }), emit: (event) => f.h.account.emit(event) });
+    const handlers = pinsBoundary(() => pins, () => f.h.clock.now), ref = await f.ref(ALICE);
+    const ask = (index = 0) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel: 'messages.pins', payload: { ref, index } });
+    const framed = f.h.search.transcript(ref, null), first = await ask();
+    assert.deepEqual([first.count, first.text], [3, 'active 4'], 'newest-first tie break, incoming fourth/fifth display cap');
+    assert.deepEqual((await Promise.all([0, 1, 2].map(ask))).map((x) => x.messageRef), [4, 3, 2].map((i) => messageRefOf('conv-alice', `${alice}:${T + i}`)));
+    const snapshot = readAccountState(store).versions, reads = accountReads, entries = Object.entries;
+    let enumerations = 0;
+    Object.entries = (value) => { if (value === snapshot) enumerations++; return entries(value); };
+    lookups.length = 0;
+    try { for (let i = 0; i < 12; i++) assert.equal((await ask()).revision, first.revision); }
+    finally { Object.entries = entries; }
+    assert.equal(accountReads, reads, 'no account-state clone on unchanged polls, including chats.members selectors');
+    assert.equal(enumerations, 0, 'no full account-state enumeration on unchanged polls');
+    assert.equal(lookups.length, 12 * 3, 'only the three displayed targets resolved, no other-chat candidates');
+    assert.ok(lookups.every((r) => [2, 3, 4].some((i) => r === messageRefOf('conv-alice', `${alice}:${T + i}`))));
+    assert.equal(f.h.search.transcript(ref, null), framed, 'pin reads never replace the cached transcript window');
+    await f.h.search.editMessage('conv-alice', `${alice}:${T + 4}`, 'edited pin', f.h.clock.now, false);
+    const edited = await ask(); assert.equal(edited.text, 'edited pin'); assert.notEqual(edited.revision, first.revision);
+    f.h.clock.now = expiry - 1; assert.equal((await ask()).text, 'edited pin');
+    const writes = f.h.puts.length, requests = f.h.requests.length;
+    f.h.clock.now = expiry;
+    assert.equal((await ask()).text, 'active 3', 'natural expiry invalidates selected descriptors without a sweep/unpin');
+    assert.deepEqual([f.h.puts.length, f.h.requests.length], [writes, requests], 'expiry reads write and send nothing');
+    await f.h.search.deleteMessage('conv-alice', `${alice}:${T + 3}`);
+    assert.equal((await ask()).text, 'active 2', 'history deletion invalidates immediately');
+    await f.h.search.recordMessageHistory([{ conversationId: 'conv-alice', id: `${alice}:${T - 10}`, at: T - 10, outgoing: false, text: 'late import', expiresAt: null }]);
+    await raw.put('profile', 'account-state', { format: 'msgr-account-state/1', versions: { [`pin:${alice}:${T - 10}`]: [1, '1'] } });
+    assert.equal((await ask()).text, 'late import', 'account replacement/eviction and history import invalidate');
+    await raw.put('profile', 'account-state', { format: 'invalid', versions: {} });
+    assert.equal((await ask()).count, 0, 'malformed state never serves the previous cached text');
+    await raw.put('profile', 'account-state', { format: 'msgr-account-state/1', versions: { [`pin:${alice}:${T + 2}`]: [1, '1'] } });
+    assert.equal((await ask()).text, 'active 2', 'valid replacement recovers');
+    linked = false; await assert.rejects(ask(), /capability refused/, 'unlink removes the listed chat');
+    linked = true; assert.equal((await ask()).text, 'active 2');
+    raw.close(); await assert.rejects(ask(), /capability refused/, 'a closed store refuses even after warming');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.110 N1 a failed account put leaves the warmed view intact until the retained local pin commits on retry', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const sent = await sendToAlice(f, 'commit only');
+    assert.equal((await banner(f, sent.ref)).count, 0);
+    const token = f.h.store().recordToken('profile', 'account-state');
+    f.h.faults.put = (ns, id) => ns === 'profile' && id === 'account-state';
+    // Preserve account-sync's existing policy: a failed local apply is retained for retry while its published change leaves.
+    assert.equal((await pin(f, sent.ref, sent.messageRef)).state, 'queued');
+    await f.settled('failed pin');
+    assert.equal(f.h.store().recordToken('profile', 'account-state'), token);
+    assert.equal((await banner(f, sent.ref)).count, 0);
+    f.h.faults.put = null;
+    await f.h.account.resume(); await f.settled('retained local pin committed');
+    assert.notEqual(f.h.store().recordToken('profile', 'account-state'), token);
+    assert.deepEqual((await banner(f, sent.ref)).texts, ['commit only']);
+  } finally { await f.cleanup(); }
+});
 
 test('AC1 pin / unpin: each Alice device decrypts the published pin document once, the phone its sentSync pin, and the banner shows (then drops) the message', async () => {
   const f = await messagesFixture();

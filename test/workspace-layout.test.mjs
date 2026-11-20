@@ -26,8 +26,52 @@ for (const { name, report } of reports) {
     assert.deepEqual(report.checks.map((c) => c.name), [...requiredChecks]);
     assert.deepEqual(report.checks.filter((c) => c.pass !== true).map((c) => c.name), []);
   });
+  test(`MSGR-23.4 ${name}: Stories column and controls match the measured artboard dimensions`, () => {
+    const m = report.measurements.stories;
+    assert.equal(m.list.w, 360); assert.ok(near(m.list.x, m.rail.right, tolerance.rail));
+    assert.deepEqual(m.listLine, ['1px', m.listLine[2], m.listLine[2]]);
+    assert.deepEqual([m.button.w, m.button.h, m.buttonRadius], [44, 44, '15px']);
+    assert.deepEqual([m.title.size, m.title.weight, m.mine.radius], ['28px', '700', '16px']);
+    assert.deepEqual(m.rows.map((r) => r.section), ['new', 'viewed']);
+    for (const r of m.rows) {
+      assert.deepEqual([r.box.h, r.radius, r.avatar.w, r.avatar.h], [64, '14px', 48, 48]);
+      assert.ok(near(parseFloat(r.ring), r.section === 'new' ? 2.5 : 2, 0.5), 'Chromium quantizes fractional borders to device pixels');
+      assert.equal(r.ink[0], r.ink[1]); assert.equal(r.opacity, r.section === 'viewed' ? '0.8' : '1');
+    }
+    assert.deepEqual(m.myRing, { width: '2px', style: 'dashed' });
+  });
+  test(`MSGR-23.4 ${name}: story avatars preserve each shared tint pair and My story is green in both themes`, () => {
+    const { avatarTints } = report.measurements.stories;
+    assert.deepEqual(avatarTints.map((m) => m.theme), ['dark', 'light']);
+    for (const m of avatarTints) {
+      assert.deepEqual(m.avatars.map((a) => a.tint), ['neutral', 'orange', 'green', 'blue', 'purple']);
+      for (const a of [...m.avatars, m.mine]) {
+        assert.equal(a.bg[0], a.bg[1], `${m.theme}/${a.tint ?? 'My story'} background`);
+        assert.equal(a.ink[0], a.ink[1], `${m.theme}/${a.tint ?? 'My story'} text`);
+      }
+      const green = m.avatars.find((a) => a.tint === 'green');
+      assert.deepEqual(m.mine, { bg: green.bg, ink: green.ink });
+    }
+  });
   test(`${name}: the report proves the current layout sources (re-run \`npm run layout\` after changing them)`, () => {
     assert.equal(report.sourceDigest, digest);
+  });
+  test(`${name}: MSGR-11.110 the measured banner button covers the surface, including glyph and padding, at every conversation layout`, () => {
+    for (const width of [1280, 800, 600]) {
+      const m = report.measurements[`pin-${width}`];
+      assert.ok(m, `missing pin-${width}: regenerate with npm run layout`);
+      assert.ok(m.row.shown && m.button.shown && m.button.h >= 44);
+      assert.ok(Object.values(m.edges).every((v) => typeof v === 'number' && Math.abs(v) <= 1));
+      for (const edge of ['x', 'y']) assert.ok(m.glyph[edge] >= m.button[edge]);
+      assert.ok(m.glyph.right <= m.button.right && m.glyph.bottom <= m.button.bottom && m.glyph.shown);
+      assert.ok(m.padding.length === 2 && m.padding.every((v) => v > 0));
+      assert.deepEqual(m.hits.map((h) => h.part), ['left padding', 'glyph', 'text', 'count', 'right padding']);
+      assert.ok(m.hits.every((h) => h.button === 'conversation-pinned-open' && h.x >= m.button.x && h.x <= m.button.right
+        && h.y >= m.button.y && h.y <= m.button.bottom));
+    }
+    const live = report.measurements['pin-1280'].live;
+    assert.deepEqual(live, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)',
+      display: 'block', visibility: 'visible', hidden: false, ariaHidden: null, role: 'status', politeness: 'polite', atomic: 'true' });
   });
   test(`${name}: >= 900 px the rail is 72 px, the list about 320 px, details about 300 px, the conversation the rest`, () => {
     const m = report.measurements['1280'];
