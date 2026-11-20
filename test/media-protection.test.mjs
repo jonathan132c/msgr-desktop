@@ -6,6 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createMediaProtection } from '../dist/main/media-protection.js';
 
 const src = new URL('../src/', import.meta.url);
@@ -51,10 +53,16 @@ test('it fails toward protected: before the window was ever shown it counts as h
   assert.equal(p.revealAllowed(), true);
 });
 
-/** Every main-process / renderer / preload source file. */
+/** Every main-process / renderer / preload source file, subdirectories included (MSGR-20.3-DESKTOP: src/renderer/sounds/). */
 async function sources() {
   const out = [];
-  for (const dir of ['main/', 'renderer/', 'preload/']) for (const f of await readdir(new URL(dir, src))) out.push({ path: `${dir}${f}`, text: await read(`${dir}${f}`) });
+  for (const dir of ['main/', 'renderer/', 'preload/']) {
+    for (const f of await readdir(new URL(dir, src), { recursive: true, withFileTypes: true })) {
+      if (!f.isFile()) continue;
+      const rel = relative(fileURLToPath(new URL(dir, src)), join(f.parentPath, f.name)).split(sep).join('/');
+      out.push({ path: `${dir}${rel}`, text: await read(`${dir}${rel}`) });
+    }
+  }
   return out;
 }
 test('single implementation: only media-protection.ts computes hidden/locked/unlinked, and the thumbnail handler takes it as its guard', async () => {

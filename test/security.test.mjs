@@ -24,6 +24,16 @@ test('the request filter admits only bundled renderer file: loads and devtools: 
   for (const url of ['https://example.com', 'http://localhost:3000', 'ws://example.com', 'wss://example.com',
     'blob:file:///x', 'data:text/html,x', 'chrome://gpu', 'FILE-not-a-scheme://x', '']) assert.equal(mayRequest(url, root), false, url);
 });
+test('MSGR-20.3 the bundled sound files pass the request filter; remote audio and files outside the renderer stay denied', () => {
+  const root = 'file:///app/dist/renderer/';
+  for (const file of ['notification.wav', 'message_incoming.mp3', 'message_outgoing.wav']) {
+    assert.equal(mayRequest(root + 'sounds/' + file, root), true, file);
+    for (const url of ['https://example.com/sounds/' + file, 'file:///app/dist/sounds/' + file,
+      root + 'sounds/../../' + file, 'file:///app/dist/renderer-evil/sounds/' + file]) {
+      assert.equal(mayRequest(url, root), false, url);
+    }
+  }
+});
 test('the request filter refuses every file: read outside the bundled renderer directory', () => {
   const root = 'file:///app/dist/renderer/';
   for (const url of ['file:///etc/hosts', 'file:///C:/Windows/System32/drivers/etc/hosts', 'file:///app/dist/main/main.js',
@@ -37,11 +47,12 @@ test('the request filter fails closed on a malformed renderer root', () => {
     assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
   }
 });
-test('the renderer CSP admits only bundled scripts and the page loads exactly the twenty reviewed ones, no inline script', async () => {
+test('the renderer CSP admits only bundled scripts and media and the page loads exactly the reviewed scripts listed below, no inline script', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
-  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+  // MSGR-20.3-DESKTOP: media-src 'self' (the bundled message sounds) and nothing wider.
+  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
   // update.js (MSGR-16.17-DESKTOP), link.js (MSGR-12.6-DESKTOP), settings.js (MSGR-12.9-DESKTOP), footer.js
   // (MSGR-12.10-DESKTOP), delivery.js (MSGR-12.12-DESKTOP), sync.js (MSGR-12.7-DESKTOP), the authority-free workspace
   // UI state ui.js (MSGR-13.1-DESKTOP), the chat list chats.js (MSGR-13.2-DESKTOP), on-device search search.js
@@ -75,6 +86,8 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
       ['src="./username.js" defer', ''],
       // MSGR-15.7-DESKTOP: Block / Unblock, deferred last (its row listener follows ui.js's; it owns #block and #block-confirm).
       ['src="./block.js" defer', ''],
+      // MSGR-20.3-DESKTOP: the authority-free message sounds, deferred after block.js (it only observes signals the earlier scripts write).
+      ['src="./sounds.js" defer', ''],
       // MSGR-16.12-DESKTOP: the authority-free Settings list, Appearance / Privacy, the build-generated license list and Help and
       // About (licenses.js and the build-generated release-notes.js before about.js, which reports a list that did not render
       // and withdraws notes for another version).
@@ -85,7 +98,7 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'sounds.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

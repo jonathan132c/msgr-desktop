@@ -27,10 +27,14 @@
 //     Open in new window (multichat.js's Multi toggle + "+N" button, so the multi-chat column limit decides; at the limit it
 //     opens nothing) and Delete (this device only), which opens the #chat-delete-confirm dialog (focus on Cancel; Cancel /
 //     Escape / a script-made click send nothing; only a TRUSTED Delete click sends chats.delete, once). Every action targets
-//     the ref the menu was opened on, never a row index. Signals: #row-menu data-action / data-acted, #chat-delete-confirm
+//     the ref the menu was opened on, never a row index. Signals: #row-menu data-action-ref / data-action / data-acted, #chat-delete-confirm
 //     data-state / data-answer. MSGR-15.7-DESKTOP: for a DIRECT row, Block / Unblock (#row-menu-block), shown and labelled from
 //     ONE chats.blockStatus for the opened ref; the menu writes that ref on #row-menu data-ref and block.js does the rest (its
 //     confirm, trusted clicks only).
+//     MSGR-20.3-DESKTOP: Mute sounds until window closes / Unmute sounds is a trusted, renderer-local action (no bridge
+//     call). Its per-chat refs live only in this window, survive row repaint/reorder and folder filtering, and are dropped
+//     when a chat leaves the list or the computer unlinks. data-muted on each row is the production input to sounds.js;
+//     the item stays hidden until sounds.js loads. This is not a persisted or phone-synced notification preference.
 //   - Settings > Chat folders (#folders): the folders in order with their chat count, Edit (rename inline in #folders-rename:
 //     Enter saves, Escape cancels; the field is a plain text input), drag-to-reorder (dragstart/dragover/drop) and the
 //     keyboard equivalent (Move up / Move down, or Alt+ArrowUp / Alt+ArrowDown on a folder), and create (#folders-new-name +
@@ -62,13 +66,27 @@
   const chatCancel = by('chat-delete-cancel'), chatOk = by('chat-delete-ok'), multiToggle = by('multi-toggle');
   // MSGR-15.7-DESKTOP: Block / Unblock for a direct row (block.js acts on it; absent markup: no such item).
   act.block = by('row-menu-block');
+  act.mute = by('row-menu-mute');
   const actions = rowActions && act.pin && act.read && act.window && act.remove && chatBox && chatName && chatCancel && chatOk
-    ? [act.pin, act.read, act.window, ...(act.block ? [act.block] : []), act.remove] : [];
+    ? [act.pin, ...(act.mute ? [act.mute] : []), act.read, act.window, ...(act.block ? [act.block] : []), act.remove] : [];
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const count = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
   const say = (text) => write(status, text);
   const up = (node, stop, ok) => { for (let n = node; n && n !== stop; n = n.parentNode) if (ok(n)) return n; return null; };
+
+  // Window-local sound mutes, keyed by the same opaque ref as the menu, never by a row position or a title.
+  const soundMutes = new Set();
+  const reflectSoundMutes = () => {
+    if (rows.dataset.state === 'unlinked') soundMutes.clear();
+    if (rows.dataset.state !== 'linked' && rows.dataset.state !== 'unlinked') return;
+    const present = new Set(Array.from(rows.children).map((r) => r.dataset.ref));
+    for (const ref of soundMutes) if (!present.has(ref)) soundMutes.delete(ref);
+    for (const row of rows.children) row.dataset.muted = String(soundMutes.has(row.dataset.ref));
+  };
+  // A completed list answer, rather than transient node moves, decides which chats still exist.
+  new MutationObserver(reflectSoundMutes).observe(rows, { attributes: true, attributeFilter: ['data-state'] });
+  reflectSoundMutes();
 
   // Until the first answer (and whenever unlinked) the strip is the two fixed tabs index.html bundles.
   const fixed = () => [{ ref: 'all', kind: 'all', name: '', chats: 0, rows: new Set() }, { ref: 'unread', kind: 'unread', name: '', chats: 0, rows: new Set() }];
@@ -199,6 +217,7 @@
     rowItems.replaceChildren(...choices);
     // MSGR-13.7-DESKTOP: Pin or Unpin from the row's own converged state; Open in new window only where multi-chat runs.
     if (actions.length) { const pinned = row.dataset.pinned === 'true'; write(act.pin, pinned ? 'Unpin' : 'Pin'); act.pin.dataset.onTop = String(!pinned); act.window.hidden = !multiToggle || !adds; }
+    if (act.mute) write(act.mute, soundMutes.has(ref) ? 'Unmute sounds' : 'Mute sounds until window closes');
     rowMenu.dataset.ref = ref;
     if (actions.length && act.block) labelBlock(ref, row.dataset.kind === 'direct');
     showMenu(rowMenu, ref, row, how);
@@ -357,14 +376,24 @@
   const chatAction = async (b, ref) => {
     let outcome = 'refused';
     if (b === act.pin) outcome = (await bridge.invoke('chats.pin', { ref, onTop: b.dataset.onTop === 'true' }).catch(() => null))?.done === true ? 'done' : 'refused';
-    else if (b === act.read) outcome = (await bridge.invoke('messages.read', { chatRef: ref }).catch(() => null))?.done === true ? 'done' : 'refused';
+    else if (b === act.mute) {
+      const row = rowFor(ref);
+      if (row && rows.dataset.state === 'linked') {
+        if (soundMutes.has(ref)) soundMutes.delete(ref); else soundMutes.add(ref);
+        row.dataset.muted = String(soundMutes.has(ref));
+        outcome = 'done';
+      }
+    } else if (b === act.read) outcome = (await bridge.invoke('messages.read', { chatRef: ref }).catch(() => null))?.done === true ? 'done' : 'refused';
     else outcome = openWindow(ref);
     if (b !== act.window) rowFor(ref)?.focus();
+    // The menu may have reopened for another chat during the round trip: its current data-ref is not this answer's ref.
+    rowMenu.dataset.actionRef = ref;
     rowMenu.dataset.action = `${b.id.slice('row-menu-'.length)}-${outcome}`; rowMenu.dataset.acted = String(++acted);
   };
   if (actions.length) rowActions.addEventListener('click', (event) => {
     const b = up(event.target, rowActions, (n) => n.parentNode === rowActions), ref = open.ref, opener = open.opener;
     if (!b || b.disabled || b.hidden || ref === null) return;
+    if (b === act.mute && event.isTrusted !== true) return;
     closeMenu(rowMenu, false);
     if (b === act.block) return; // MSGR-15.7-DESKTOP: block.js opened its confirm from the item's own click (before this bubbled here)
     if (b === act.remove) askChatDelete(ref, opener); else void chatAction(b, ref);

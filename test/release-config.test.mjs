@@ -7,7 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { composeUpdater, loadReleaseConfig, parseReleaseConfig, releaseConfigFile, releaseConfigFormat, releaseSchedule }
   from '../dist/main/release-config.js';
 import { writeReleaseConfig } from '../scripts/release-config.mjs';
@@ -103,8 +104,12 @@ test('a fixture signer is never a production default: no trust root, feed or tes
     'the gate build (no MSGR_RELEASE_CONFIG) ships no release configuration');
   const marker = trusted.trustRoot.split('\n')[1];
   for (const dir of ['main', 'renderer', 'preload']) {
-    for (const name of await readdir(new URL(`../dist/${dir}/`, import.meta.url))) {
-      const text = await readFile(new URL(`../dist/${dir}/${name}`, import.meta.url), 'utf8');
+    // Subdirectories included (MSGR-20.3-DESKTOP: dist/renderer/sounds/): every shipped file is scanned.
+    const root = fileURLToPath(new URL(`../dist/${dir}/`, import.meta.url));
+    for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const name = relative(root, join(entry.parentPath, entry.name)).split(sep).join('/');
+      const text = await readFile(join(entry.parentPath, entry.name), 'utf8');
       // A PEM header alone is the parser's check (update-manifest.js); a header followed by key material is a key.
       assert.doesNotMatch(text, /BEGIN PUBLIC KEY-----(\\n|\s)*[A-Za-z0-9+/]{16}|msgr\.invalid/, `${dir}/${name}`);
       assert.ok(!text.includes(marker), `${dir}/${name}`);

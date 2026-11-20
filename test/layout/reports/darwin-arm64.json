@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "f01c488099aa37f3b7d7025c1890b6cce2e1b9812627ca0f258e9e33fa9ecc8e",
-  "startedAt": "2026-11-20T02:02:32.550Z",
+  "sourceDigest": "7dcfa9bae323ebe4f5582b705c6c27821d984ee3142f69070cba0631bca19986",
+  "startedAt": "2026-11-20T05:25:20.942Z",
   "result": "pass",
   "checks": [
     {
@@ -3930,8 +3930,8 @@
           16,
           24
         ],
-        "elements": 612,
-        "textElements": 206,
+        "elements": 614,
+        "textElements": 207,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
@@ -7577,8 +7577,8 @@
         16,
         24
       ],
-      "elements": 612,
-      "textElements": 206,
+      "elements": 614,
+      "textElements": 207,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],

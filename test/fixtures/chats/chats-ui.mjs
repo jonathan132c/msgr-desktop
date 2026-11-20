@@ -231,10 +231,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const folderNodes = folders ? [tree(element('div', 'folder-tabs'), fixedTab('all', 'All', true), fixedTab('unread', 'Unread', false)),
     tree(element('div', 'folder-menu'), menuItem('folder-menu-edit', 'Edit'), menuItem('folder-menu-reorder', 'Reorder'), menuItem('folder-menu-delete', 'Delete')),
     // MSGR-13.7-DESKTOP: index.html's chat actions group (Pin, Mark as read, Open in new window, Delete) before Move to folder.
-    tree(element('div', 'row-menu'), tree(element('div', 'row-menu-actions'), menuItem('row-menu-pin', 'Pin'), menuItem('row-menu-read', 'Mark as read'),
+    tree(element('div', 'row-menu'), tree(element('div', 'row-menu-actions'), menuItem('row-menu-pin', 'Pin'), menuItem('row-menu-mute', 'Mute sounds until window closes'), menuItem('row-menu-read', 'Mark as read'),
       menuItem('row-menu-window', 'Open in new window'), ...(withBlock ? [menuItem('row-menu-block', 'Block')] : []), menuItem('row-menu-delete', 'Delete (this device only)')),
     element('p', 'row-menu-label'), element('div', 'row-menu-items'))] : [];
   if (folders) { byId.get('folder-menu')._hidden = true; byId.get('row-menu')._hidden = true; }
+  // MSGR-20.3-DESKTOP: as in index.html, only sounds.js reveals the window-local sound mute action.
+  if (folders) byId.get('row-menu-mute')._hidden = true;
   // MSGR-15.7-DESKTOP: index.html's row menu Block item starts hidden (folders.js shows it for a direct row).
   if (folders && withBlock) byId.get('row-menu-block')._hidden = true;
   const list = tree(element('aside', 'chat-list'), tree(element('div'), ...(multichat ? [multiToggle] : []), compose), picker, tree(element('label'), searchField),
@@ -432,9 +434,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (withRequests) { const node = byId.get('report-confirm'), plain = node.dataset;
     node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
   // MSGR-13.4-DESKTOP: every data-* write (or delete) on the folder strip, the two menus and the settings section wakes until().
+  // MSGR-20.3-DESKTOP: writes also reach attributeFilter observers (sounds.js consumes the completed read action).
   if (folders) for (const id of ['folder-tabs', 'folder-menu', 'row-menu', 'folders', 'folder-delete-confirm', 'folder-undo', 'chat-delete-confirm']) {
     const node = byId.get(id), plain = node.dataset;
-    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; }, deleteProperty: (t, k) => { delete t[k]; notify(); return true; } });
+    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); attributed(node, k); notify(); return true; }, deleteProperty: (t, k) => { delete t[k]; attributed(node, k); notify(); return true; } });
   }
 
   const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false, '(min-width: 1600px)': max4,
@@ -642,6 +645,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     scrollWrites, relayout, setHidden, rgbaAllocations, gifResourceEvents, setFocus, advance, now: () => clock, toastsLoaded: toastSource !== '', transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
     viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
+    /** MSGR-20.3-DESKTOP: the vm context, so fixtures/sounds/sounds-ui.mjs can add the platform's Audio / focus and run sounds.js last. */
+    context,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */
