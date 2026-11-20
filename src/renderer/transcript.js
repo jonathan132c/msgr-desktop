@@ -31,8 +31,9 @@
     for (const e of entries) { const k = keepers.get(e.target) ?? keepers.get(e.target.parentNode); if (k) due.add(k); }
     for (const k of due) k.resized();
   }) : null;
-  /** Observes the size of every message in `log` (an image loading or a re-wrap changes one). */
-  const watch = (log) => { if (sizes) for (const n of Array.from(log.children)) if (!watched.has(n)) { watched.add(n); sizes.observe(n); } };
+  /** Observes the size of every message in `log` (an image loading or a re-wrap changes one), padding included: an own row's
+   * arrival (workspace.css row-grow) also grows its padding. */
+  const watch = (log) => { if (sizes) for (const n of Array.from(log.children)) if (!watched.has(n)) { watched.add(n); sizes.observe(n, { box: 'border-box' }); } };
 
   const keeper = (log, active) => {
     // `wrote`: the scrollTop this keeper's last pin left (null after a fresh load), so a scroll event can be told apart as the

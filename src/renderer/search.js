@@ -44,6 +44,7 @@
 //     deleted message leaves the next re-derive (the revision moved), so its bubble is removed in place.
 //   - MSGR-14.25-DESKTOP: a text sent from the composer shows as its own bubble at the keypress (data-state sending), before
 //     compose.js's send is answered, then adopts the authoritative ref in place and stays sending until the relay ack.
+//   - MSGR-21.3-DESKTOP message motion (keyframes in workspace.css): the arrival marks of the block before show() below.
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
@@ -383,8 +384,8 @@
       if (n?.dataset.pending !== undefined) { settle(n, m); changed = true; }
       if (n !== undefined && n.dataset.kind === 'system' && m.kind === 'system') { put(n.children[0], str(m.text)); put(n.children[1], str(m.timeLabel)); return n; }
       if (n === undefined || (n.dataset.kind === 'system') !== (m.kind === 'system') || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind === 'attachment') !== (m.kind === 'attachment')
-        || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)
-        || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest);
+        || (n.dataset.quotable === 'false') !== !replyable(m)
+        || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest); // never copies an arrival mark
       const box = n.className === 'msg-own' ? n : n.children[0], o = lead(box);
       // A changed text is rendered again (links rebuilt), never flattened into one text run.
       if (box.children[o].textContent !== str(m.text)) { renderText(box.children[o], str(m.text)); changed = true; }
@@ -392,9 +393,10 @@
       if (n.className === 'msg-own' && n.dataset.state !== ownState(m)) { n.dataset.state = ownState(m); changed = true; }
       if (n.className === 'msg-own') markEditable(n, m);
       if (m.kind === 'attachment') { const file = box.children[2 + o], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
-      // MSGR-14.4-DESKTOP: a quote whose original went away (or came back into reach) repaints in place.
+      // Quotes reconcile in place, including a taken send's first authoritative quote, so its entrance keeps running.
       const q = Array.from(box.children).find((c) => c.className === 'msg-quote');
-      if (q) { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }
+      if (str(m.quoteState) === '' || !q) { if (q) { q.remove(); changed = true; } else if (str(m.quoteState) !== '') { box.insertBefore(quoteBlock(m), actionsOf(box)); changed = true; } }
+      else { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }
       if (n.dataset.quote !== str(m.quoteState)) n.dataset.quote = str(m.quoteState);
       if (n.dataset.sender !== str(m.sender)) n.dataset.sender = str(m.sender);
       if (paintReactions(box, n, m)) changed = true;
@@ -406,23 +408,41 @@
     ordered.forEach((n, i) => { if (log.children[i] !== n) { log.insertBefore(n, log.children[i] ?? null); changed = true; } });
     return changed;
   };
+  // MSGR-21.3-DESKTOP arrivals: a row new to a re-derive of the SAME live, visible window read at the newest (arrivalsIn) gets
+  // data-arrived + data-arrive-delay (0 / 70 / 140 ms; workspace.css reads it with attr()), after this chat's #typing data-out (kept
+  // until it hides or shows a new phrase); dropped when its entrance ends. Never on a load or hand-back; `calm`: the page was hidden.
+  const staggerMs = 70, typingOutMs = 140, typing = by('typing'), entrances = new Set(['send-in', 'recv-in', 'fade-only']);
+  let calm = false, outPhrases = '';
+  const arrivalsIn = (answers, shown = new Set(Array.from(transcript.children).map((n) => n.dataset.messageRef))) =>
+    (document.hidden || !live || transcript.dataset.position !== 'newest' ? [] : answers.filter((m) => m.kind !== 'system' && !shown.has(str(m.messageRef))));
+  const typingOut = () => (!typing || typing.hidden || typing.dataset.state !== 'typing' || typing.dataset.ref !== shownRef ? false
+    : (typing.dataset.out = 'true', outPhrases = typing.dataset.phrases ?? '', true));
+  const typingBack = () => { if (typing && typing.dataset.out !== undefined && (typing.hidden || (typing.dataset.phrases ?? '') !== outPhrases)) delete typing.dataset.out; };
+  const markArrivals = (arrivals, base, refs = new Set(arrivals.map((m) => str(m.messageRef)))) => { let i = 0;
+    for (const n of Array.from(transcript.children)) if (refs.has(n.dataset.messageRef)) { n.dataset.arriveDelay = `${base + staggerMs * i++}ms`; n.dataset.arrived = 'true'; } };
+  // An ended / cancelled entrance drops its mark (no replay); row-grow alone never does (it would cut off a reduced-motion fade).
+  const entranceEnded = (event, t = event.target, row = t && t.className === 'msg-bubble' ? t.parentNode : t) => {
+    if (entrances.has(event.animationName) && row && row.dataset && row.dataset.arrived !== undefined) { delete row.dataset.arrived; delete row.dataset.arriveDelay; } };
+  for (const type of ['animationend', 'animationcancel']) document.addEventListener(type, (event) => entranceEnded(event));
   /** One load (or, with `refresh`, one re-derive of the newest window applied in place); a later load supersedes it. */
   const show = async (chatRef, messageRef, refresh = false) => {
     if (!refresh) leaveSends(chatRef);
     const mine = ++loads;
     if (!refresh) { busy++; applied = ''; }
-    let result;
+    typingBack(); let result;
     try {
       result = await readWindow(chatRef, messageRef, refresh ? applied : '');
     } finally { if (!refresh) busy--; }
     if (mine !== loads) return;
     const { o, answers, seen, same, failed } = result;
-    if (same) return;
+    if (same) { calm = false; return; } // nothing arrived, also while hidden
     // A failed re-derive keeps what shows (and the revision it showed); the next one tries again. An unchanged one signals
     // nothing, so transcript.js (which observes data-refreshed) does no layout read or scroll write for it.
     if (refresh) {
       if (failed || o.found !== true) return;
-      if (reconcile(answers)) { transcript.dataset.refreshed = String(++refreshes); markRead(); }
+      const arrivals = calm || applied === '' ? [] : arrivalsIn(answers); calm = false; // #typing leaves BEFORE rows go in
+      const base = arrivals.some((m) => m.outgoing !== true) && typingOut() ? typingOutMs : 0;
+      if (reconcile(answers)) { markArrivals(arrivals, base); transcript.dataset.refreshed = String(++refreshes); markRead(); }
       applied = seen; void paintThumbs(); return;
     }
     delete transcript.dataset.target;
@@ -473,7 +493,8 @@
       const before = new Set(Array.from(transcript.children).map((n) => n.dataset.messageRef));
       pendingSends.set(id, { node, chat, before });
       transcript.dataset.pendingSends = String(pendingSends.size);
-      transcript.appendChild(node);
+      const arrivals = live && !calm && applied !== '' ? arrivalsIn([{ messageRef: node.dataset.messageRef, kind: 'text' }]) : [];
+      transcript.appendChild(node); markArrivals(arrivals, 0); // MSGR-21.3 send-in as the field clears; catchUp keeps this node
       if (!live) {
         live = true; applied = ''; delete transcript.dataset.target;
         transcript.dataset.live = 'true'; transcript.dataset.state = 'loaded';
@@ -498,7 +519,7 @@
   // MSGR-14.2-DESKTOP: what arrived while hidden is read only once the page shows again.
   // MSGR-14.20-DESKTOP: hidden clears every painted thumbnail at once (before anything else runs); shown asks again.
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearThumbs(); else void guardThumbs().then(paintThumbs); });
-  document.addEventListener('visibilitychange', () => { if (due()) { markRead(); void show(shownRef, '', true); } });
+  document.addEventListener('visibilitychange', () => { if (due()) { markRead(); calm = true; void show(shownRef, '', true); } });
   /** Selects the result's chat through ui.js (its row's click), then opens the transcript at the message. */
   const open = async (r) => {
     const row = rowFor(r.chatRef);
@@ -518,6 +539,7 @@
     if (transcript.dataset.kept !== undefined && transcript.dataset.kept === row.dataset.ref) {
       leaveSends(row.dataset.ref);
       const mine = ++loads; shownRef = row.dataset.ref; live = transcript.dataset.live === 'true'; applied = '';
+      for (const n of Array.from(transcript.children)) { delete n.dataset.arrived; delete n.dataset.arriveDelay; } // no animationcancel may have come
       transcript.dataset.state = 'kept'; transcript.dataset.load = String(mine); markRead(); return;
     }
     void show(str(row.dataset.ref), '');

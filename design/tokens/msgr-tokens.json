@@ -141,6 +141,15 @@
     "source": {
       "export": "DesignSystem",
       "line": 205
+    },
+    "named": {
+      "control": {
+        "value": 15,
+        "source": {
+          "export": "DesktopMultiChat",
+          "line": 43
+        }
+      }
     }
   },
   "spacing": {

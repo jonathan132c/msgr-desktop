@@ -1,20 +1,31 @@
 // TEST BUILD ONLY (MSGR-14.26-DESKTOP): the retained PRE-FIX red run (the fix-cause rubric: the signal before the diff), the same
-// procedure as fixtures/settings/prefix-red.mjs. `node test/fixtures/transcript/prefix-red.mjs <base-commit>` exports the base
-// tree (git archive) into ./.prefix-red inside this checkout, overlays ONLY transcript-ui.test.mjs and its fixture (no production
-// file), builds it with the base sources, runs the suite there and writes retained/msgr-14-26-prefix-red.log (the command, the
-// base, the host and the node:test output, absolute paths redacted), then removes ./.prefix-red. Expected red: the tests named
-// MSGR-14.26 AC1 (the base transcript.js measures the scroll event of its own pin, delivered after the new bubble re-wrapped, as
-// the reader scrolling away, and stops following); every other test in the suite, the MSGR-14.26 regression included, green.
-// Not part of `npm run check`; the log is retained once.
+// procedure as fixtures/settings/prefix-red.mjs. `node test/fixtures/transcript/prefix-red.mjs <base-commit> [ticket]` exports the
+// base tree (git archive) into ./.prefix-red inside this checkout, overlays ONLY the ticket's test files and their fixture (no
+// production file), builds it with the base sources, runs the suites there and writes retained/<ticket>-prefix-red.log (the
+// command, the base, the host and the node:test output, absolute paths redacted), then removes ./.prefix-red. Not part of
+// `npm run check`; each log is retained once.
+//   - MSGR-14.26 (the default): transcript-ui.test.mjs. Expected red: the tests named MSGR-14.26 AC1 (the base transcript.js
+//     measures the scroll event of its own pin, delivered after the new bubble re-wrapped, as the reader scrolling away, and
+//     stops following); every other test in the suite, the MSGR-14.26 regression included, green.
+//   - MSGR-21.3: message-motion-ui / transcript-ui / typing-ui / workspace-ui. Expected red: the tests named MSGR-21.3 that need the change (the
+//     base search.js marks no arrival, re-derives a send only on its tick and never writes #typing data-out; the base
+//     workspace.css has no motion keyframes); the never-animated cases (nothing is ever marked on the base) and every
+//     other test, the MSGR-13.10 / MSGR-14.26 transcript and MSGR-14.3 typing tests included, green.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
+const runs = Object.freeze({
+  'MSGR-14.26': { suites: ['test/transcript-ui.test.mjs'], log: 'msgr-14-26-prefix-red.log' },
+  'MSGR-21.3': { suites: ['test/message-motion-ui.test.mjs', 'test/transcript-ui.test.mjs', 'test/typing-ui.test.mjs', 'test/workspace-ui.test.mjs'], log: 'msgr-21-3-prefix-red.log' },
+});
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
-const base = process.argv[2];
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '')) { process.stderr.write('usage: node test/fixtures/transcript/prefix-red.mjs <base-commit>\n'); process.exit(2); }
-export const suites = ['test/transcript-ui.test.mjs'];
+const [base, ticket = 'MSGR-14.26'] = process.argv.slice(2);
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !Object.hasOwn(runs, ticket)) {
+  process.stderr.write(`usage: node test/fixtures/transcript/prefix-red.mjs <base-commit> [${Object.keys(runs).join(' | ')}]\n`); process.exit(2);
+}
+export const suites = runs[ticket].suites;
 const overlay = [...suites, 'test/fixtures/transcript/transcript-ui.mjs'];
 
 await rm(work, { recursive: true, force: true });
@@ -28,14 +39,14 @@ try {
   const build = spawnSync('npm', ['run', 'build'], { cwd: work, encoding: 'utf8' });
   if (build.status !== 0) throw new Error(`base build failed:\n${build.stdout}${build.stderr}`);
   const run = spawnSync(process.execPath, ['--test', ...suites], { cwd: work, encoding: 'utf8', timeout: 900_000 });
-  const redact = (s) => s.split(work).join('<base>/').split(root).join('<repo>/');
-  const header = ['# MSGR-14.26-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).',
+  const redact = (s) => s.split(work).join('<base>/').split(root).join('<repo>/').replace(/[ \t]+$/gm, '');
+  const header = [`# ${ticket}-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).`,
     `# Base: ${base} (git archive), overlaid with ONLY these test files: ${overlay.join(', ')}; built with the base sources.`,
     `# Command: node --test ${suites.join(' ')}   (exit ${run.status}${run.signal ? `, signal ${run.signal}` : ''})`,
     `# Host: ${platform()}-${arch()}, node ${process.version}. Absolute paths redacted. Written by test/fixtures/transcript/prefix-red.mjs.`, ''];
   await mkdir(new URL('retained/', import.meta.url), { recursive: true });
-  await writeFile(new URL('retained/msgr-14-26-prefix-red.log', import.meta.url), `${header.join('\n')}${redact(run.stdout)}${redact(run.stderr)}`);
-  process.stdout.write(`pre-fix run exit ${run.status}; wrote test/fixtures/transcript/retained/msgr-14-26-prefix-red.log\n`);
+  await writeFile(new URL(`retained/${runs[ticket].log}`, import.meta.url), `${header.join('\n')}${redact(run.stdout)}${redact(run.stderr)}`);
+  process.stdout.write(`pre-fix run exit ${run.status}; wrote test/fixtures/transcript/retained/${runs[ticket].log}\n`);
 } finally {
   await rm(work, { recursive: true, force: true });
 }

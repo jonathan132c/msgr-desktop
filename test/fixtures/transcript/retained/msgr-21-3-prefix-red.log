@@ -1,0 +1,216 @@
+# MSGR-21.3-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 6d828c75 (git archive), overlaid with ONLY these test files: test/message-motion-ui.test.mjs, test/typing-ui.test.mjs, test/workspace-ui.test.mjs, test/fixtures/transcript/transcript-ui.mjs; built with the base sources.
+# Command: node --test test/message-motion-ui.test.mjs test/typing-ui.test.mjs test/workspace-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/transcript/prefix-red.mjs.
+✖ MSGR-21.3 AC1 a taken send: the field is empty and the new own row exists with data-arrived in the same macrotask as the answer, with no tick (1858.120667ms)
+✖ MSGR-21.3 AC1 a re-derive bringing ONE new incoming row to a live window at the bottom marks only that row (1465.322333ms)
+✖ MSGR-21.3 AC2 three rows in one re-derive start 0, 70 and 140 ms apart, in order (1389.805208ms)
+✖ MSGR-21.3 AC2 the attribute goes when the entrance ends (normal and reduced motion), and a later reconcile never replays it (1257.842042ms)
+✔ MSGR-21.3 AC2 never animated: an older window navigated to (1336.121458ms)
+✖ MSGR-21.3 AC2 never animated: the first re-derive after the page was hidden; the next one does (positive control) (1359.8845ms)
+✔ MSGR-21.3 AC2 never animated: rows arriving while scrolled up; the "New messages" pill shows as before (1490.345708ms)
+✖ MSGR-21.3 AC2 never animated: a multi-chat column handing its transcript back (and a preview never matches the #transcript-scoped rules) (2206.769791ms)
+✔ AC1 the indicator shows in the ACTIVE chat only, with the design's phrase, and goes the moment another chat opens (475.778833ms)
+✔ AC1 multi-chat: a preview column never shows the indicator; it follows the chat into the active column (462.408667ms)
+✔ AC2 screen readers ANNOUNCE one phrase: an always-present live region whose text changes once per phrase, never re-announced by repeated answers (561.775584ms)
+✔ AC1/AC2 typing in the composer sends through typing.set only while the synced switch is on (renderer -> dispatcher -> wire) (481.423292ms)
+✖ MSGR-21.3 AC2 the typing row leaves first: #typing carries data-out before the incoming row is inserted, and that bubble waits 140 ms (730.766583ms)
+✔ AC2 reduced motion stops the shimmer and the dots but keeps the row and its phrase; values are the design export's (1.295625ms)
+✔ AC2 reduced motion survives the cascade: no rule outside the reduce block re-animates the typing text or dots over it (1.774667ms)
+✔ AC1 a hidden typing row keeps its box (the transcript never jumps) and runs no unseen animation; the live region stays outside it (1.108333ms)
+✔ the workspace stays on the link screen until this computer is linked (the Conversations region shows) (3.971834ms)
+✔ once linked the workspace shows and the linked-state regions move into the chat list; Settings puts them back in place (0.876167ms)
+✔ the workspace view is sticky: a hidden Conversations region (a failed poll) does not throw the user back to the link screen (0.474584ms)
+✔ MSGR-12.13: undecided keeps the link screen; onboarding shows only #onboarding and the rail cannot leave it; done opens the workspace (0.536583ms)
+✔ MSGR-12.13: a done route goes straight to the workspace and never shows #onboarding; not before the linked signal (0.455042ms)
+✔ selecting a chat opens its conversation and renders the header from the row (name, avatar, verified, timer, call, pinned) (0.612792ms)
+✔ Back returns to the list without losing the selection, and re-entering shows the same conversation (0.86975ms)
+✔ a click outside a row, or on a row that is not in the chat list, selects nothing (0.5505ms)
+✔ details start open where they are a column (>= 900 px) and closed where they would cover the conversation (0.916583ms)
+✔ the details toggle collapses and restores the details; the slide-over close button closes them (0.962834ms)
+✔ below 640 px, Back closes an open details slide-over, so it never covers the returned list (0.506375ms)
+✔ the details default follows a resize across 900 px: closed when they would become a slide-over, open when they become a column (0.738083ms)
+✔ below 640 px, opening a chat moves focus into the conversation (Back), since the focused row is hidden (0.654042ms)
+✔ before a chat is selected the details are not rendered and the conversation shows a prompt instead of a blank area (0.375792ms)
+✔ the theme toggle starts from the OS mode, then switches html[data-theme] and its own label (0.956625ms)
+✔ ui.js has no authority: no bridge, network, storage or HTML injection, and adds no global (0.391083ms)
+✔ the rail carries Chats, Calls, conditional Stories, the theme toggle, Settings and the profile, each with an accessible label (0.573667ms)
+✔ the conversation header exposes avatar, name, verified state, timer, call, search and the details toggle; details controls are labelled (0.427417ms)
+✔ the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields and the folder names (0.329208ms)
+✔ workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story's 72/320/300 px (1.785625ms)
+✖ MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the artboard's durations and curves, var() colours and radii, #transcript-only rules and the reduced-motion mapping (0.849334ms)
+✔ the generated tokens.css lets html[data-theme] override the OS mode in both directions, as the design's theme root does (0.561542ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 30
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12508.378833
+
+✖ failing tests:
+
+test at test/message-motion-ui.test.mjs:15:1
+✖ MSGR-21.3 AC1 a taken send: the field is empty and the new own row exists with data-arrived in the same macrotask as the answer, with no tick (1858.120667ms)
+  AssertionError [ERR_ASSERTION]: in the answer's macrotask: the field cleared, the send counted and the re-derive ASKED (pre-fix: none until the tick)
+  + actual - expected
+
+    [
+      '',
+      '1',
+  +   0
+  -   1
+    ]
+
+      at TestContext.<anonymous> (file://<base>/test/message-motion-ui.test.mjs:39:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ '', '1', 0 ],
+    expected: [ '', '1', 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-motion-ui.test.mjs:54:1
+✖ MSGR-21.3 AC1 a re-derive bringing ONE new incoming row to a live window at the bottom marks only that row (1465.322333ms)
+  AssertionError [ERR_ASSERTION]: exactly the new row
+  + actual - expected
+
+  + []
+  - [
+  -   'c5c8b5fa31c7895ae11d849ca86557b8'
+  - ]
+
+      at TestContext.<anonymous> (file://<base>/test/message-motion-ui.test.mjs:62:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'c5c8b5fa31c7895ae11d849ca86557b8' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-motion-ui.test.mjs:68:1
+✖ MSGR-21.3 AC2 three rows in one re-derive start 0, 70 and 140 ms apart, in order (1389.805208ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + []
+  - [
+  -   'c5c8b5fa31c7895ae11d849ca86557b8',
+  -   '34b506af5849e16a09ab523422869a58',
+  -   'f04da7c469f0ec02a3c0614848467147'
+  - ]
+
+      at TestContext.<anonymous> (file://<base>/test/message-motion-ui.test.mjs:75:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'c5c8b5fa31c7895ae11d849ca86557b8', '34b506af5849e16a09ab523422869a58', 'f04da7c469f0ec02a3c0614848467147' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-motion-ui.test.mjs:80:1
+✖ MSGR-21.3 AC2 the attribute goes when the entrance ends (normal and reduced motion), and a later reconcile never replays it (1257.842042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + []
+  - [
+  -   'c5c8b5fa31c7895ae11d849ca86557b8',
+  -   '34b506af5849e16a09ab523422869a58'
+  - ]
+
+      at TestContext.<anonymous> (file://<base>/test/message-motion-ui.test.mjs:87:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'c5c8b5fa31c7895ae11d849ca86557b8', '34b506af5849e16a09ab523422869a58' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-motion-ui.test.mjs:127:1
+✖ MSGR-21.3 AC2 never animated: the first re-derive after the page was hidden; the next one does (positive control) (1359.8845ms)
+  AssertionError [ERR_ASSERTION]: a normal re-derive marks its new row
+  + actual - expected
+
+  + []
+  - [
+  -   '34b506af5849e16a09ab523422869a58'
+  - ]
+
+      at TestContext.<anonymous> (file://<base>/test/message-motion-ui.test.mjs:141:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ '34b506af5849e16a09ab523422869a58' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-motion-ui.test.mjs:159:1
+✖ MSGR-21.3 AC2 never animated: a multi-chat column handing its transcript back (and a preview never matches the #transcript-scoped rules) (2206.769791ms)
+  AssertionError [ERR_ASSERTION]: positive control: the next re-derive of the same live window marks it
+  + actual - expected
+
+  + []
+  - [
+  -   'e8b8d6f54fa2cbe81d28093fd88802de'
+  - ]
+
+      at TestContext.<anonymous> (file://<base>/test/message-motion-ui.test.mjs:180:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'e8b8d6f54fa2cbe81d28093fd88802de' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/typing-ui.test.mjs:156:1
+✖ MSGR-21.3 AC2 the typing row leaves first: #typing carries data-out before the incoming row is inserted, and that bubble waits 140 ms (730.766583ms)
+  AssertionError [ERR_ASSERTION]: the typing row plays typing-out
+  + actual - expected
+
+  + undefined
+  - 'true'
+
+      at TestContext.<anonymous> (file://<base>/test/typing-ui.test.mjs:181:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'true',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-ui.test.mjs:249:1
+✖ MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the artboard's durations and curves, var() colours and radii, #transcript-only rules and the reduced-motion mapping (0.849334ms)
+  AssertionError [ERR_ASSERTION]: @keyframes send-in
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:260:61)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
