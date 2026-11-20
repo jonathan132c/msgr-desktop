@@ -90,7 +90,7 @@ export async function nullMessageRecords(store: Pick<DeviceStore, 'get' | 'put'>
  * cleared once the purge finished. Every action drains it first. Off-schema: refused (a delete) and never overwritten.
  */
 export const purgeNamespace = 'inbox', purgeRecordId = 'chat-purge', purgeFormat = 'msgr-chat-purge/1';
-/** Bounds: pending deletes, and message refs across them (every slot of one chat's history at most). */
+/** Bounds: pending deletes, and message refs PER delete (every slot of one chat's history at most). */
 export const maxPendingPurges = 100, maxPurgeMessages = maxSegments * segmentSize;
 type PendingPurge = { conversationId: string; messages: string[] };
 function readPurges(store: Pick<DeviceStore, 'get'>): PendingPurge[] {
@@ -105,7 +105,7 @@ function readPurges(store: Pick<DeviceStore, 'get'>): PendingPurge[] {
     && (p as PendingPurge).conversationId.length > 0 && (p as PendingPurge).conversationId.length <= 128
     && Array.isArray((p as PendingPurge).messages) && (p as PendingPurge).messages.every(isRef);
   if (!pending.every(valid) || new Set(pending.map((p) => p.conversationId)).size !== pending.length
-    || pending.reduce((n, p) => n + p.messages.length, 0) > maxPurgeMessages) throw refused();
+    || pending.some((p) => p.messages.length > maxPurgeMessages)) throw refused();
   return pending.map((p) => ({ conversationId: p.conversationId, messages: [...p.messages] }));
 }
 
@@ -119,7 +119,7 @@ export function createChatActions(ports: ChatActionsPorts): ChatActions {
     return ports.chats().members().find((m) => m.row.ref === ref);
   };
   const writePurges = (store: Pick<DeviceStore, 'put'>, pending: readonly PendingPurge[]) => {
-    if (pending.length > maxPendingPurges || pending.reduce((n, p) => n + p.messages.length, 0) > maxPurgeMessages) throw refused();
+    if (pending.length > maxPendingPurges || pending.some((p) => p.messages.length > maxPurgeMessages)) throw refused();
     return store.put(purgeNamespace, purgeRecordId, { format: purgeFormat, pending });
   };
   /** One delete's purge, journalled: the removed refs are retained before any pointer is nulled; done = its entry leaves. */
@@ -132,8 +132,9 @@ export function createChatActions(ports: ChatActionsPorts): ChatActions {
     await writePurges(store, pending);
   };
   /**
-   * Completes every journalled purge whose chat is still hidden (one listed again, by a newer message or New message, is
-   * dropped from the journal unpurged: purging now would take what arrived after the delete). Failures leave the journal
+   * Completes every journalled purge whose chat is still hidden (one listed again, by a newer message or New message, has
+   * only its retained message refs nulled and leaves the journal: purging its history now would take what arrived after
+   * the delete). Failures leave the journal
    * naming the work for the next action; they never fail the action that drained.
    */
   const drain = async (store: Pick<DeviceStore, 'get' | 'put'>) => {
@@ -142,7 +143,11 @@ export function createChatActions(ports: ChatActionsPorts): ChatActions {
       if (pending.length === 0) return;
       const shown = new Set(ports.chats().members().map((m) => m.id));
       for (const entry of [...pending]) {
-        if (shown.has(entry.conversationId)) { pending.splice(pending.indexOf(entry), 1); await writePurges(store, pending); } else await purge(store, pending, entry);
+        if (!shown.has(entry.conversationId)) { await purge(store, pending, entry); continue; }
+        // Its retained refs name messages removed BEFORE the delete: nulling them cannot touch what arrived later.
+        await nullMessageRecords(store, entry.messages);
+        pending.splice(pending.indexOf(entry), 1);
+        await writePurges(store, pending);
       }
     } catch { /* retried by the next action; the journal still names it */ }
   };

@@ -264,6 +264,27 @@ for (const [at, retry] of [['search', 'next action'], ['pointer', 'relaunch'], [
   });
 }
 
+test('MSGR-11.99 N1 a chat listed again before the retry still has its RETAINED message refs nulled when its entry is dropped', async () => {
+  const f = await actionsFixture();
+  try {
+    const { ref } = await seedGroup(f);
+    await assert.rejects(failingActions(f.h, { at: 'pointer' }).deleteLocal(refs.group), /injected pointer failure/);
+    await f.settled('failed delete settled');
+    const [entry] = f.h.store().get('inbox', 'chat-purge').pending;
+    assert.ok(entry.messages.includes(ref), 'canary: the removed message ref was retained in the journal');
+    assert.notEqual(f.h.store().get('inbox', attachmentRecordId(ref)), null, 'canary: the pointer was left behind');
+    f.h.clock.now += 1_000;
+    await f.h.chats.recordConversationActivity('conv-group', { at: f.h.clock.now, unreadCount: 1, mentioned: false });
+    assert.ok((await f.order()).includes(refs.group), 'canary: newer activity lists the chat again');
+    assert.equal(await f.actions.pin(refs.alice, true), true);
+    await f.settled('drained');
+    assert.equal(f.h.store().get('inbox', attachmentRecordId(ref)), null, 'the retained pointer is nulled');
+    assert.equal(f.h.store().get('inbox', thumbRecordId(ref)), null, 'the retained thumbnail is nulled');
+    assert.deepEqual(f.h.store().get('inbox', 'chat-purge').pending, [], 'the entry left the journal');
+    assert.ok((await f.order()).includes(refs.group), 'the chat listed again stays listed');
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-11.99 N1 an off-schema pending-purge record fails closed: a delete is refused before the tombstone and it is never overwritten', async () => {
   const f = await actionsFixture();
   try {
