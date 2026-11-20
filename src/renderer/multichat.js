@@ -109,6 +109,13 @@
     };
     Array.from(log.children).forEach(walk);
   };
+  // Incoming reads share search.js's reconciliation, without selecting this column or replacing kept nodes. A navigated
+  // column keeps its older window. The transcript keeper observes the mutation and preserves its newest/anchor position.
+  columns.addEventListener('msgr:column-refresh', (event) => {
+    const p = previews.get(event.detail.ref);
+    if (!p || !open.includes(event.detail.ref) || event.detail.ref === open[current] || p.live !== 'true') return;
+    event.detail.apply(p.log); inert(p.log, true);
+  });
   /** Selects `row` through ui.js (and search.js loads its transcript) without counting as a row click here. A preview
    * that kept a transcript hands those nodes back first, at the position that column last showed, and search.js takes them
    * as this selection's load (data-kept). */

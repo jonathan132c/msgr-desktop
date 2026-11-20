@@ -339,15 +339,15 @@ test('AC1: a thumbnail outside the ACTIVE transcript (moved into a multi-chat pr
   } finally { await teardown(a); }
 });
 
-test('AC1/AC4: the markup and theme: a labelled modal dialog after the columns, viewer.js loaded last, every visual value a token or --ws- name', async () => {
+test('AC1/AC4: the markup and theme: a labelled modal dialog after the columns, viewer.js loaded after quote.js, every visual value a token or --ws- name', async () => {
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
   // tabindex=-1: a click on the picture, stage or note focuses the dialog itself, so focus never falls to body behind it.
   assert.match(html, /<div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-title" tabindex="-1" hidden>/);
   for (const [id, label] of [['viewer-prev', 'Previous image'], ['viewer-next', 'Next image'], ['viewer-close', 'Close viewer']]) assert.match(html, new RegExp(`id="${id}" class="button-icon" type="button" aria-label="${label}"`));
   assert.match(html, /<canvas id="viewer-canvas" class="viewer-canvas" role="img" aria-label="Image" hidden><\/canvas>/);
-  // MSGR-14.4-DESKTOP's quote.js loads between typing.js and this script; MSGR-14.12-DESKTOP's gif.js is the one script after it.
-  assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
+  // The transcript helpers retain their order; MSGR-19.3-DESKTOP's toasts.js follows delete.js.
+  assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><script src="\.\/toasts\.js" defer><\/script><\/head>/);
   assert.match(html, /<!-- MSGR-14\.11-DESKTOP: the image viewer[^>]*Named gap: the design of record has no viewer artboard/);
   const rules = css.match(/^\.(?:viewer|msg-thumb|msg-own \.msg-thumb|column-preview \.msg-thumb)[^\n]*$/gm) ?? [];
   assert.ok(rules.length >= 9, String(rules.length));

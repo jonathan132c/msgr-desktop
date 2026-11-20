@@ -1,0 +1,30 @@
+/* MSGR-19.3-DESKTOP: only the authored export's app-window pane. Dimensions and motion are generated toast tokens.
+   z-index 3 with #toasts FIRST in body: above the details slide-over (2), under the viewer and menus (3, later in the tree)
+   and the modal confirms (4), whose full-window layers then also take the pointer. */
+#toasts { position: fixed; top: var(--toast-inset); right: var(--toast-inset); width: var(--toast-width); z-index: 3; display: flex; flex-direction: column; gap: var(--toast-gap); pointer-events: none; }
+body[data-view="link"] #toasts, body[data-view="onboarding"] #toasts { display: none; }
+/* While the window is blurred or hidden (toasts.js data-away) the paused cards are kept but neither painted nor clickable. */
+#toasts[data-away="true"] { visibility: hidden; }
+.toast { position: relative; box-sizing: border-box; border-radius: var(--toast-radius); background: var(--color-surface); color: var(--color-text); border: var(--toast-border) solid var(--color-line); box-shadow: var(--toast-shadow); padding: var(--toast-padding); display: flex; flex-direction: column; gap: var(--toast-gap); pointer-events: auto; animation: toast-in var(--toast-duration) var(--toast-easing) both; }
+.toast-open { border: 0; background: none; color: var(--color-text); font: inherit; text-align: left; padding: 0 var(--toast-dismiss-size) 0 0; display: flex; align-items: flex-start; gap: var(--toast-open-gap); min-height: var(--hit-target-desktop); cursor: pointer; }
+.toast-avatar { width: var(--toast-avatar-size); height: var(--toast-avatar-size); border-radius: var(--toast-avatar-radius); background: var(--color-accent-soft); color: var(--color-accent); font-weight: var(--toast-weight); font-size: var(--toast-body-size); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.toast-avatar.tint-orange { background: var(--color-tint-orange); color: var(--color-warn); }
+.toast-avatar.tint-green { background: var(--color-tint-green); color: var(--color-accent); }
+.toast-avatar.tint-blue { background: var(--color-tint-blue); color: var(--color-ink-blue); }
+.toast-avatar.tint-purple { background: var(--color-tint-purple); color: var(--color-ink-purple); }
+.toast-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--toast-copy-gap); }
+.toast-heading { display: flex; align-items: baseline; gap: var(--toast-reply-gap); }
+.toast-name { font-weight: var(--toast-weight); overflow-wrap: anywhere; }
+.toast-now { font-size: var(--toast-now-size); color: var(--color-muted); }
+.toast-body { font-size: var(--toast-body-size); color: var(--color-muted); line-height: var(--toast-line-height); overflow-wrap: anywhere; white-space: pre-wrap; }
+.toast-dismiss { position: absolute; top: var(--toast-dismiss-inset); right: var(--toast-dismiss-inset); width: var(--toast-dismiss-size); height: var(--toast-dismiss-size); padding: 0; border: 0; border-radius: var(--toast-dismiss-radius); background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; font: inherit; cursor: pointer; }
+.toast-reply { display: flex; gap: var(--toast-reply-gap); }
+.toast-field { flex: 1; min-width: 0; box-sizing: border-box; height: var(--toast-reply-height); padding: 0 var(--toast-field-padding); border-radius: var(--toast-reply-radius); background: var(--color-bg); border: var(--toast-border) solid var(--color-line); color: var(--color-text); font: inherit; font-size: var(--toast-body-size); }
+.toast-field::placeholder { color: var(--color-muted); }
+.toast-send { box-sizing: border-box; height: var(--toast-reply-height); padding: 0 var(--toast-padding); border: 0; border-radius: var(--toast-reply-radius); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--toast-body-size); font-weight: var(--toast-weight); cursor: pointer; }
+.toast-send:hover:not(:disabled) { background: var(--color-accent-hover); }
+.toast-send:disabled { background: var(--color-accent-soft); color: var(--color-muted); cursor: default; }
+.toast-note { font-size: var(--toast-body-size); color: var(--color-muted); }
+.toast button:focus-visible, .toast-field:focus-visible { outline: var(--toast-border) solid var(--color-accent); outline-offset: var(--toast-copy-gap); }
+@keyframes toast-in { from { transform: translateX(var(--toast-entry-distance)); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

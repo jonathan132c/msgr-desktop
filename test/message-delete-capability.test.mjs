@@ -36,7 +36,7 @@ test('delete.js is the only renderer script that invokes messages.delete, and it
   const source = await read('src/renderer/delete.js');
   assert.doesNotMatch(source, /console\.|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML/);
   assert.match(source, /event\.isTrusted !== true \|\| asking === null\) return;/, 'only a trusted Delete click deletes');
-  assert.match(await read('src/renderer/index.html'), /<script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><\/head>/);
+  assert.match(await read('src/renderer/index.html'), /<script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><script src="\.\/toasts\.js" defer><\/script><\/head>/);
 });
 
 test('consumed deleteSync: the PUBLISHED closed-inventory kind, written by the production codec and read back strictly; no kind or field added', () => {

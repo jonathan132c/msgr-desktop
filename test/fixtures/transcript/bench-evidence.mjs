@@ -62,7 +62,9 @@ export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/searc
   // MSGR-14.7-DESKTOP: the Delete for me script the entrypoint loads (every row carries its Delete action).
   'src/renderer/delete.js',
   // MSGR-16.5-DESKTOP: the appearance script loaded beside the transcript (its status poll runs only while Settings shows).
-  'src/renderer/appearance.js']);
+  'src/renderer/appearance.js',
+  // MSGR-19.3-DESKTOP: the in-app toast script and its theme file.
+  'src/renderer/toasts.js', 'src/renderer/toasts.css']);
 
 export async function benchDigest(root = repoRoot) {
   const hash = createHash('sha256');

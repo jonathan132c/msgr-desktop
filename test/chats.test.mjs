@@ -53,6 +53,29 @@ test('AC1 ordering: pinned first, then newest by last activity (never-active las
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-19.3-DESKTOP activity token: moves only with a row\'s latest activity (never with a new day), numbered in activity order, no time', async () => {
+  const f = await chatsFixture();
+  try {
+    await f.seed();
+    const tokens = async () => Object.fromEntries((await listAll(f)).rows.map((r) => [r.title || 'Unknown', r.activity]));
+    const first = await tokens();
+    assert.ok(Object.values(first).every((t) => Number.isSafeInteger(t) && t >= 0 && t < 1000), 'a small per-launch counter, never a timestamp');
+    assert.equal(first['Note to Self'], 0, 'a never-active row has no token');
+    assert.ok(first['Mara Okafor'] < first['Priya Lal'] && first['Priya Lal'] < first['Jonas Reyes'], 'numbered oldest activity first');
+    const before = (await f.call('chats.status')).revision;
+    f.clock.now += 2 * day;
+    const later = await tokens(), status = await f.call('chats.status');
+    assert.deepEqual(later, first, 'a day rollover relabels rows but moves no token');
+    assert.notEqual(status.revision, before, 'the labels themselves still repaint');
+    await f.chats.recordConversationActivity('conv-mara', { at: T - 10 * day, unreadCount: 1, mentioned: false });
+    assert.deepEqual(await tokens(), first, 'an older activity time (kept, never moved back) moves nothing');
+    await f.chats.recordConversationActivity('conv-priya', { at: f.clock.now, unreadCount: 0, mentioned: false });
+    const moved = await tokens();
+    assert.ok(moved['Priya Lal'] > Math.max(...Object.values(first)), 'new activity takes the next token');
+    assert.deepEqual({ ...moved, 'Priya Lal': first['Priya Lal'] }, first, 'only that row moved');
+  } finally { await f.cleanup(); }
+});
+
 test('AC1 every named row state through the production dispatcher: pinned, unread, mention, draft, Note to Self, time', async () => {
   const f = await chatsFixture();
   try {
@@ -60,7 +83,7 @@ test('AC1 every named row state through the production dispatcher: pinned, unrea
     const { rows } = await listAll(f);
     const by = (title) => rows.find((r) => r.title === title);
     assert.deepEqual(Object.keys(rows[0]), Object.keys(capabilities['chats.list'].response));
-    const strip = ({ schemaVersion, found, ref, ...rest }) => rest;
+    const strip = ({ schemaVersion, found, ref, activity, ...rest }) => rest;
     assert.deepEqual(strip(by('Mara Okafor')), { title: 'Mara Okafor', kind: 'direct', onTop: true, timeLabel: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(T - 3 * day).getUTCDay()],
       unreadCount: 1, mentioned: false, draftPreview: '' });
     assert.deepEqual(strip(by('Note to Self')), { title: 'Note to Self', kind: 'noteToSelf', onTop: true, timeLabel: '', unreadCount: 0, mentioned: false, draftPreview: '' });
@@ -70,7 +93,7 @@ test('AC1 every named row state through the production dispatcher: pinned, unrea
     assert.deepEqual(strip(rows[4]), { title: '', kind: 'direct', onTop: false, timeLabel: '', unreadCount: 0, mentioned: false, draftPreview: '' });
     assert.equal(new Set(rows.map((r) => r.ref)).size, 5, 'every row has its own stable ref');
     assert.deepEqual((await f.call('chats.list', { index: 5 })), { schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '',
-      unreadCount: 0, mentioned: false, draftPreview: '' });
+      unreadCount: 0, mentioned: false, draftPreview: '', activity: 0 });
     // A cleared draft disappears; the refs are stable across reads.
     await f.h.mailbox.saveDraft('conv-priya', '', T);
     const again = await listAll(f);

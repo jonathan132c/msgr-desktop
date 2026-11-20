@@ -95,7 +95,7 @@
     const settle = () => {
       watch(log);
       // A preview's content only arrives with a hand-over: the position it had in the column it came from is re-applied.
-      if (!active) { adopt(); measure(); return; }
+      if (!active) { if (!adopt()) hold(); measure(); return; }
       const load = log.dataset.load ?? '', fresh = load !== seen, now = Array.from(log.children).map((n) => n.dataset.messageRef ?? '');
       const arrived = !fresh && now.some((r) => r !== '' && !known.has(r));
       seen = load; known = new Set(now);

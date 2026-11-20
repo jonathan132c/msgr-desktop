@@ -1,0 +1,45 @@
+{
+  "ticket": "MSGR-19.3-DESKTOP",
+  "base": "fd5e81ebd7ea59e7943cf1b9abfffaf7a0ae1544",
+  "rendererHashes": {
+    "src/renderer/ui.js": {
+      "base": "f4303b640d3e6a986f805782e7d31bbd9d8b0fd8457f8f4e04b9b90155be5bb6",
+      "current": "f4303b640d3e6a986f805782e7d31bbd9d8b0fd8457f8f4e04b9b90155be5bb6"
+    },
+    "src/renderer/chats.js": {
+      "base": "5c22037748edab65fbc9075b4385b43c585e3eb005318a46973d38b7856f1cba",
+      "current": "18a3bfca1757a4f2c4bd8ec43a9808f1cb648227baa84e9f64cae6cbfcd6ecb3"
+    },
+    "src/renderer/search.js": {
+      "base": "156d4a1e98b5edbe12984a383d7d59863d2af21e14747f7f91a1861a48754ce6",
+      "current": "f66cf2e2f727991ff1bbef60aa4e4533cb610d31a9387cba0c4058c22a88197d"
+    },
+    "src/renderer/multichat.js": {
+      "base": "ffb36963e5928221f0a47d91855b4b4d7fde5441dc447f16f371fc0566ee21c1",
+      "current": "1067ebe3fe92d9b9e3286d939039b48a4ed341e5345aacdda4e1e01302cabff8"
+    },
+    "src/renderer/transcript.js": {
+      "base": "a4946ebe7fd21ace07e826dbbd3a2e75930d152637ca1f3d6ca66d26a9df6613",
+      "current": "2537848dd071286e6448cfafdcc2ef02ab34e1710287e221f58f1cf4bfef9836"
+    }
+  },
+  "cases": [
+    "AC1-focused-arrival",
+    "AC2-inactive-column"
+  ],
+  "assertions": [
+    "one focused-arrival toast",
+    "incoming message appended to its open column"
+  ],
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "--test-name-pattern=AC1-focused-arrival|AC2-inactive-column",
+    "test/toasts-ui.test.mjs"
+  ],
+  "exitStatus": 1,
+  "signal": null,
+  "intendedAssertionFailures": true,
+  "output": "TAP version 13\n# Subtest: AC1-focused-arrival and AC1-open-active-column\nnot ok 1 - AC1-focused-arrival and AC1-open-active-column\n  ---\n  duration_ms: 927.47775\n  type: 'test'\n  location: '<repo>/test/toasts-ui.test.mjs:22:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    one focused-arrival toast\n    \n    0 !== 1\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 1\n  actual: 0\n  operator: 'strictEqual'\n  stack: |-\n    file://<repo>/test/toasts-ui.test.mjs:25:10\n    async use (file://<repo>/test/toasts-ui.test.mjs:10:68)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n  ...\n# Subtest: AC2-inactive-column\nnot ok 2 - AC2-inactive-column\n  ---\n  duration_ms: 526.269959\n  type: 'test'\n  location: '<repo>/test/toasts-ui.test.mjs:36:68'\n  failureType: 'testCodeFailure'\n  error: |-\n    incoming message appended to its open column\n    \n    0 !== 1\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 1\n  actual: 0\n  operator: 'strictEqual'\n  stack: |-\n    file://<repo>/test/toasts-ui.test.mjs:42:10\n    async use (file://<repo>/test/toasts-ui.test.mjs:10:68)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n1..2\n# tests 2\n# suites 0\n# pass 0\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 1945.689958\n"
+}
