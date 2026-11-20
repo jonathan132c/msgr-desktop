@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "6a21b3200c199823377c0396c889834cd433b53eac6999e2df47a56354b03a7d",
-  "startedAt": "2026-11-20T16:08:22.270Z",
+  "sourceDigest": "66ef3e7c0f629272b8569188c8d77fad2f61126f5258b82f27e15671b9127919",
+  "startedAt": "2026-11-20T17:17:29.511Z",
   "result": "pass",
   "checks": [
     {
@@ -5147,13 +5147,13 @@
           16,
           24
         ],
-        "elements": 647,
-        "textElements": 216,
+        "elements": 656,
+        "textElements": 219,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
         "textlessControlFont": {
-          "count": 84,
+          "count": 85,
           "elements": [
             "button#rail-chats.rail-item: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
@@ -5238,7 +5238,8 @@
             "path: 13.3333 -> 21.3333",
             "circle: 13.3333 -> 21.3333",
             "circle: 13.3333 -> 21.3333",
-            "input#diagnostics-opt-in: 13.3333 -> 21.3333"
+            "input#diagnostics-opt-in: 13.3333 -> 21.3333",
+            "input#sounds-toggle: 13.3333 -> 21.3333"
           ]
         },
         "headings": [
@@ -5251,6 +5252,17 @@
             "large": {
               "h": 49.5,
               "px": 42
+            }
+          },
+          {
+            "id": "h2#sounds-title",
+            "base": {
+              "h": 30.5,
+              "px": 26
+            },
+            "large": {
+              "h": 45.5,
+              "px": 39
             }
           },
           {
@@ -9466,13 +9478,13 @@
         16,
         24
       ],
-      "elements": 647,
-      "textElements": 216,
+      "elements": 656,
+      "textElements": 219,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
       "textlessControlFont": {
-        "count": 84,
+        "count": 85,
         "elements": [
           "button#rail-chats.rail-item: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
@@ -9557,7 +9569,8 @@
           "path: 13.3333 -> 21.3333",
           "circle: 13.3333 -> 21.3333",
           "circle: 13.3333 -> 21.3333",
-          "input#diagnostics-opt-in: 13.3333 -> 21.3333"
+          "input#diagnostics-opt-in: 13.3333 -> 21.3333",
+          "input#sounds-toggle: 13.3333 -> 21.3333"
         ]
       },
       "headings": [
@@ -9570,6 +9583,17 @@
           "large": {
             "h": 49.5,
             "px": 42
+          }
+        },
+        {
+          "id": "h2#sounds-title",
+          "base": {
+            "h": 30.5,
+            "px": 26
+          },
+          "large": {
+            "h": 45.5,
+            "px": 39
           }
         },
         {

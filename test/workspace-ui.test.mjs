@@ -226,6 +226,8 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     // the main process, which asks the server; shown only in the onboarding view).
     '<input id="onboarding-name" class="onboarding-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="onboarding-help">',
     '<input type="checkbox" id="diagnostics-opt-in" disabled>',
+    // MSGR-20.6-DESKTOP: Settings > Sounds' Message sounds checkbox (sounds-settings.js; this window's storage only, never sent).
+    '<input type="checkbox" id="sounds-toggle" checked aria-describedby="sounds-note">',
     '<input id="folders-rename-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" aria-label="Folder name">',
     '<input id="folders-new-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Folder name" aria-label="New folder name">',
     // MSGR-16.4-DESKTOP: Settings > Username's field (username.js; the nickname leaves only through username.check to the main
