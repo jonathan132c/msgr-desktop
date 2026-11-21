@@ -42,7 +42,8 @@ export async function loadWorkspaceUi({ wide = true, stacked = false, osLight = 
   const ids = (...list) => list.map((id) => element('div', id));
   const rail = tree(element('nav', 'rail'), ...ids('rail-chats', 'rail-calls', 'rail-stories', 'rail-theme', 'rail-settings'));
   const workspace = element('div', 'workspace'); workspace.dataset.pane = 'list'; workspace.dataset.details = 'open';
-  const list = tree(element('aside'), ...ids('ws-banner-slot', 'ws-sync-slot', 'chat-rows', 'ws-delivery-slot', 'ws-footer-slot'));
+  // MSGR-11.70-DESKTOP: #ws-update-slot sits between the Messages and footer slots, as in index.html.
+  const list = tree(element('aside'), ...ids('ws-banner-slot', 'ws-sync-slot', 'chat-rows', 'ws-delivery-slot', 'ws-update-slot', 'ws-footer-slot'));
   const conversation = tree(element('section'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
     'conversation-timer-line', 'conversation-timer', 'conversation-call', 'details-toggle', 'conversation-pinned', 'conversation-pinned-text',
     'conversation-pinned-count', 'composer-field'));
