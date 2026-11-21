@@ -1,11 +1,14 @@
 // Build step (`npm run build`, MSGR-16.12-DESKTOP): the open-source license inventory Settings > Help and About lists.
-// Reads package.json (this app: name, version, license) and package-lock.json, walks the RUNTIME dependency closure (the
-// package's `dependencies`, resolved the way node does: a nested node_modules/<parent>/node_modules/<name> first, then the
-// hoisted node_modules/<name>; devDependencies never), and writes dist/renderer/licenses.js: a classic deferred renderer script
-// (CSP script-src 'self') that writes each entry into #about-licenses with textContent. Deterministic: the app first, then the
-// closure sorted by name; the same inputs always give the same bytes (test/licenses.test.mjs pins the built file to them).
-// FAILS LOUDLY (exit 1, nothing written) when a runtime dependency is missing from the lockfile, is marked dev, or carries no
-// license string: an inventory that silently drops a package (an AGPL one included) is worse than a failed build.
+// Reads package.json (this app: name, version, license) and package-lock.json, walks the RUNTIME dependency closure (each
+// package's `dependencies` and `optionalDependencies`, MSGR-11.170-DESKTOP; devDependencies never), resolving every name the
+// way node does: <from>/node_modules/<name> first, then each enclosing node_modules folder in turn, up to the hoisted
+// node_modules/<name>. It writes dist/renderer/licenses.js: a classic deferred renderer script (CSP script-src 'self') that
+// writes each entry into #about-licenses with textContent. Deterministic: the app first, then the closure sorted by name; the
+// same inputs always give the same bytes (test/licenses.test.mjs pins the built file to them).
+// FAILS LOUDLY (exit 1, nothing written) when a runtime dependency resolves nowhere in the lockfile, is marked dev, or carries
+// no license string: an inventory that silently drops a package (an AGPL one included) is worse than a failed build. The one
+// skip: an optional dependency with no lockfile entry (npm did not install it), skipped only because it is optional; an
+// optional dependency that IS in the lockfile goes through every check above.
 // Usage: node scripts/licenses.mjs [--package <package.json>] [--lock <package-lock.json>] [--out <file>]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -14,6 +17,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = new URL('../', import.meta.url);
 const spdx = /^[A-Za-z0-9.+\-() ]{1,128}$/;
 
+/** The lockfile key node would load `name` from when required by the package at `from` ('' = the app), else null:
+ *  <from>/node_modules/<name>, then each enclosing node_modules folder in turn, up to the hoisted node_modules/<name>. */
+function resolve(packages, name, from) {
+  for (let dir = from; ;) {
+    const path = dir === '' ? `node_modules/${name}` : `${dir}/node_modules/${name}`;
+    if (Object.hasOwn(packages, path)) return path;
+    if (dir === '') return null;
+    const at = dir.lastIndexOf('/node_modules/'); // never split on a bare '/': a scoped name (@scope/pkg) holds one
+    dir = at < 0 ? '' : dir.slice(0, at);
+  }
+}
+
 /** [name, version, license] for the app and every runtime dependency; throws naming the first package it cannot account for. */
 export function inventory(pkg, lock) {
   if (typeof pkg?.name !== 'string' || typeof pkg.version !== 'string' || typeof pkg.license !== 'string' || !spdx.test(pkg.license)) {
@@ -21,19 +36,27 @@ export function inventory(pkg, lock) {
   }
   const packages = lock?.packages;
   if (typeof packages !== 'object' || packages === null) throw new Error('package-lock.json has no packages map');
-  const found = new Map(), queue = Object.keys(pkg.dependencies ?? {}).map((name) => ({ name, from: '' }));
+  const found = new Map(), queue = [];
+  const enqueue = (owner, from) => {
+    const optional = owner.optionalDependencies ?? {};
+    for (const name of Object.keys(owner.dependencies ?? {})) if (!Object.hasOwn(optional, name)) queue.push({ name, from, optional: false });
+    for (const name of Object.keys(optional)) queue.push({ name, from, optional: true });
+  };
+  enqueue(pkg, '');
   while (queue.length > 0) {
-    const { name, from } = queue.shift();
-    const nested = from === '' ? null : `${from}/node_modules/${name}`, hoisted = `node_modules/${name}`;
-    const path = nested !== null && Object.hasOwn(packages, nested) ? nested : hoisted;
+    const { name, from, optional } = queue.shift();
+    const path = resolve(packages, name, from);
+    if (path === null) {
+      if (optional) continue;
+      throw new Error(`runtime dependency ${name} is not in package-lock.json`);
+    }
     if (found.has(path)) continue;
-    const entry = Object.hasOwn(packages, path) ? packages[path] : undefined;
-    if (entry === undefined) throw new Error(`runtime dependency ${name} is not in package-lock.json`);
+    const entry = packages[path];
     if (entry.dev === true) throw new Error(`runtime dependency ${name} is marked dev in package-lock.json`);
     if (typeof entry.version !== 'string' || entry.version === '') throw new Error(`runtime dependency ${name} has no version in package-lock.json`);
     if (typeof entry.license !== 'string' || !spdx.test(entry.license)) throw new Error(`runtime dependency ${name} has no license in package-lock.json`);
     found.set(path, [name, entry.version, entry.license]);
-    for (const child of Object.keys(entry.dependencies ?? {})) queue.push({ name: child, from: path });
+    enqueue(entry, path);
   }
   const closure = [...found.values()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1));
   return Object.freeze([[pkg.name, pkg.version, pkg.license], ...closure].map((e) => Object.freeze(e)));
