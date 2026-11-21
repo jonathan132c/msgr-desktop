@@ -1,0 +1,94 @@
+# MSGR-11.145-DESKTOP pre-fix red run on the BASE (fix-cause rubric: the signal before the diff).
+# Base: d0cd87381b4c8a86e7ffe3e981edfd50b7cb4886 (git archive), overlaid with ONLY these files: test/sync-progress-writes.test.mjs, test/fixtures/sync/retained/progress-writes.json; built with the base sources.
+# Command: node --test test/sync-progress-writes.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/sync/prefix-red-msgr-11-145.mjs.
+✔ MSGR-11.125 nit: after an apply, another chunk's progress persistence leaves the sealed profile byte-identical (353.935208ms)
+✔ MSGR-11.125 nit: per-chunk progress bytes do not grow with the processed-GUID history (36941.793833ms)
+✔ MSGR-11.125 shape: each chunk writes its record, ONE processed segment and the scalar record, all in the inbox namespace (31494.3345ms)
+✔ MSGR-11.125 measurement: persisted progress per chunk is flat at 4, 64 and the 1024-chunk bound, and each snapshot completes (468033.247459ms)
+✔ MSGR-11.125 duplicates: a guid in the current segment, an older retained segment or only the legacy record is ignored with no write (12815.928666ms)
+✖ MSGR-11.125 window: past rememberedEnvelopes guids the oldest segment's slot is reused and the retained window still dedups (76634.537417ms)
+✖ MSGR-11.145 nit: past a full window cycle at most processedSegments segment records exist and eviction writes no null (128809.26375ms)
+✔ MSGR-11.145 restart: a relaunch over a cycled ring head re-processes nothing and keeps head, pending and cursor (79811.842834ms)
+✖ MSGR-11.145 migration: an absolute-layout /2 store with head >= processedSegments dedups, then moves its window into slots once (248.798708ms)
+✔ MSGR-11.145 fail closed: an off-schema record in the slot a new segment would reuse is never overwritten (90.181583ms)
+✔ MSGR-11.125 restart: a relaunch resumes the pending response from the cursor and re-processes nothing (3140.923334ms)
+✔ MSGR-11.125 migration: a legacy-only store recovers its pending response and migrates with ONE legacy tombstone (139.107708ms)
+✔ MSGR-11.125 fail closed: an off-schema scalar, segment or legacy record is unavailable and never overwritten; a null legacy record never falls back (249.165792ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 10
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 838941.193375
+
+✖ failing tests:
+
+test at test/sync-progress-writes.test.mjs:181:1
+✖ MSGR-11.125 window: past rememberedEnvelopes guids the oldest segment's slot is reused and the retained window still dedups (76634.537417ms)
+  AssertionError [ERR_ASSERTION]: the evicted segment's slot holds the newest segment
+  + actual - expected
+  
+  + undefined
+  - [
+  -   '5e5e5e5e-0000-4000-8000-000000002522',
+  -   '5e5e5e5e-0000-4000-8000-000000002523',
+  -   '5e5e5e5e-0000-4000-8000-000000002524'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:190:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: [ '5e5e5e5e-0000-4000-8000-000000002522', '5e5e5e5e-0000-4000-8000-000000002523', '5e5e5e5e-0000-4000-8000-000000002524' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/sync-progress-writes.test.mjs:213:1
+✖ MSGR-11.145 nit: past a full window cycle at most processedSegments segment records exist and eviction writes no null (128809.26375ms)
+  AssertionError [ERR_ASSERTION]: distinct segment ids written: 20 (at most 17)
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:219:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/sync-progress-writes.test.mjs:255:1
+✖ MSGR-11.145 migration: an absolute-layout /2 store with head >= processedSegments dedups, then moves its window into slots once (248.798708ms)
+  AssertionError [ERR_ASSERTION]: moves, ONE tombstone per moved absolute id, the guid, then the scalar
+  + actual - expected
+  
+    [
+  +   'sync-processed-00000020=segment',
+  -   'sync-processed-00000000=segment',
+  -   'sync-processed-00000001=segment',
+  -   'sync-processed-00000002=segment',
+  -   'sync-processed-00000003=segment',
+  -   'sync-processed-00000017=null',
+  -   'sync-processed-00000018=null',
+  -   'sync-processed-00000019=null',
+  -   'sync-processed-00000020=null',
+  -   'sync-processed-00000003=segment',
+      'sync-progress=segment'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/sync-progress-writes.test.mjs:275:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'sync-processed-00000020=segment', 'sync-progress=segment' ],
+    expected: [ 'sync-processed-00000000=segment', 'sync-processed-00000001=segment', 'sync-processed-00000002=segment', 'sync-processed-00000003=segment', 'sync-processed-00000017=null', 'sync-processed-00000018=null', 'sync-processed-00000019=null', 'sync-processed-00000020=null', 'sync-processed-00000003=segment', 'sync-progress=segment' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
