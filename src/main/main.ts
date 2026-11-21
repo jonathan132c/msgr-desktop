@@ -30,7 +30,7 @@ import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-cod
 import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';
 import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';
-import { startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';
+import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';
 import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';
 import { createHistoryImport, type HistoryImport } from './history-import.js';
 import { idleBoundary } from './idle-boundary.js';
@@ -95,7 +95,12 @@ app.enableSandbox();
 // for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory
 // snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.
 // The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the
-// diagnostics.* capabilities await, and a crash seen before it settles is recorded (consent-gated) once it has.
+// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed
+// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition
+// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it
+// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.
+const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\n'); };
+const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });
 let diagnostics: Promise<PrivateDiagnostics> | null = null;
 const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };
 /** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */
@@ -108,9 +113,9 @@ async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostic
     const refused = () => { throw new Error('diagnostics encryption unavailable'); };
     cipher = { encrypt: refused, decrypt: refused }; available = false;
   }
-  return startPrivateDiagnostics({ proc: process, consent: loadConsent(profileDir, cipher), available,
+  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,
     extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },
-    save: (next) => saveConsent(profileDir, next, cipher), sink: (line) => { process.stderr.write(line + '\n'); },
+    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,
     appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });
 }
 /** The diagnostics.* handlers, each awaiting the composition (a failed composition refuses, like any throwing handler). */
