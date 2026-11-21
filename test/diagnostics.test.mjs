@@ -465,7 +465,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-23.4-DESKTOP: the Stories list and its Settings > Privacy switch.
       '<script src="./stories.js" defer>',
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
-      '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
+      '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update-offer.js" defer>', '<script src="./update.js" defer>',
       // MSGR-16.4-DESKTOP: Settings > Username.
       '<script src="./username.js" defer>', '<script src="./viewer.js" defer>'],
     'exactly the reviewed bundled scripts, including MSGR-19.3-DESKTOP toasts, all external');

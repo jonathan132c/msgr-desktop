@@ -223,6 +223,17 @@ test('the update Install button styles its hover and disabled states with shared
     }
   }
 });
+// MSGR-11.67-DESKTOP (MSGR-16.13-DESKTOP review nit): delivery.js writes the verified notes with textContent into
+// #delivery-update-notes, so, as #update-notes, the shipped shell.css keeps their line breaks with white-space: pre-line.
+test('MSGR-11.67: the delivery update prompt keeps the signed release notes\' line breaks', async () => {
+  const shell = await read('src/renderer/shell.css');
+  const rule = (selector) => new RegExp(`(?:^|\\})\\s*${selector}\\s*\\{([^}]*)\\}`, 'm').exec(shell)?.[1];
+  for (const selector of ['#update-notes', '#delivery-update-notes']) {
+    const body = rule(selector);
+    assert.ok(body, `a ${selector} rule`);
+    assert.match(body, /white-space:\s*pre-line/, selector);
+  }
+});
 test('AC3: the same mobile import is plain JSON with bare hex, family names and numeric dimensions', () => {
   for (const token of Object.values(artifact.color)) for (const mode of artifact.modes) assert.match(token[mode], /^#[0-9A-F]{6}$/);
   for (const value of [...artifact.radius.scale, ...artifact.spacing.scale]) assert.equal(typeof value, 'number');
