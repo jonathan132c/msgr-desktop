@@ -143,18 +143,18 @@
     return found;
   };
   /** The message text into `span`: plain runs as text, each link an href-less, focusable `a.msg-link` (role link) whose
-   * data-link is its index in the message; textContent stays exactly the message text. */
+   * data-link is its index in the message; textContent stays exactly the message text. MSGR-11.80-DESKTOP: a rebuild of a span holding
+   * the focused link moves focus to the new link of the same index (else the last; a text left with no link has none to hold it); focus elsewhere is never taken. */
   const renderText = (span, text) => {
-    const found = messageLinks(text);
-    if (found.length === 0) { span.textContent = text; return; }
-    const parts = []; let at = 0;
+    const found = messageLinks(text), had = document.activeElement, keep = had?.className === 'msg-link' && span.contains(had) ? Number(had.dataset.link) : -1;
+    if (found.length === 0) { span.textContent = text; return; } const parts = [], links = []; let at = 0;
     found.forEach((l, i) => {
       if (l.start > at) parts.push(el('span', '', text.slice(at, l.start)));
       const a = el('a', 'msg-link', text.slice(l.start, l.end)); a.tabIndex = 0; a.setAttribute('role', 'link'); a.dataset.link = String(i);
-      parts.push(a); at = l.end;
+      parts.push(a); links.push(a); at = l.end;
     });
     if (at < text.length) parts.push(el('span', '', text.slice(at)));
-    span.replaceChildren(...parts);
+    span.replaceChildren(...parts); if (keep >= 0) links[Math.min(keep, links.length - 1)].focus();
   };
   // MSGR-14.2-DESKTOP: an outgoing row's receipt state (messages.list `state`) as data-state on every own bubble, and, as the
   // design of record draws it ("13:44 · Delivered" in the own bubble's meta line), the state named after the time on the

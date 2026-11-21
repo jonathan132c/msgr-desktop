@@ -204,8 +204,62 @@ test('AC2: visible focus: the link focus ring and hover live in the workspace th
   assert.match(css, /\.msg-own \.msg-link:focus-visible \{ outline-color: var\(--color-on-accent\); \}/, 'the ring stays visible on the accent own bubble');
   assert.match(css, /\.msg-link:hover \{ color: var\(--color-accent\); \}/, 'Desktop.dc.html a:hover');
   assert.match(css, /^\.column-preview \.msg-link \{ cursor: inherit; \}$/m, 'an inert preview-column link shows the column\'s cursor, not a link pointer');
-  assert.match(css, /^\.column-preview \.msg-link:hover \{ color: inherit; \}$/m, 'and no link hover');
+  assert.match(css, /^\.column-preview \.msg-link:hover \{ color: inherit; text-decoration-thickness: auto; \}$/m, 'and no link hover');
   const rules = css.match(/^\.(?:msg|msg-own) ?\.?msg-link[^\n]*$|^\.msg-link[^\n]*$/gm) ?? [];
   assert.ok(rules.length >= 4, String(rules.length));
   for (const rule of rules) assert.doesNotMatch(rule, /#[0-9a-f]{3,8}\b|\d+px/i, `no literal color or size: ${rule}`);
+});
+
+// MSGR-11.80-DESKTOP (review nits of MSGR-14.15-DESKTOP). Pre-fix red run retained as
+// fixtures/links/retained/msgr-11-80-prefix-red.log (fixtures/links/prefix-red-msgr-11-80.mjs <base>).
+test('MSGR-11.80 N1: an own-bubble link kept in a preview column shows no hover: the preview rule also resets the own-bubble underline', async () => {
+  const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+  // `.msg-own .msg-link:hover` (0,3,0) thickens the underline; the later `.column-preview .msg-link:hover` (0,3,0) wins per
+  // property only for what it names, so it must name the thickness too ('auto' = the base .msg-link underline).
+  const lines = css.split('\n'), at = (selector) => lines.findIndex((l) => l.startsWith(`${selector} {`));
+  const own = at('.msg-own .msg-link:hover'), preview = at('.column-preview .msg-link:hover');
+  assert.equal(lines[own], '.msg-own .msg-link:hover { color: inherit; text-decoration-thickness: var(--ws-focus-ring); }', 'the own-bubble hover it must neutralize');
+  assert.ok(own >= 0 && preview > own, 'the preview rule comes later, so it wins at equal specificity');
+  assert.equal(lines[preview], '.column-preview .msg-link:hover { color: inherit; text-decoration-thickness: auto; }', 'the preview hover resets both properties the hover rules set');
+});
+
+test('MSGR-11.80 N2: a re-derive that rebuilds a focused link keeps keyboard focus on the new same-index link of the same bubble', async () => {
+  const u = await linksUi(['before https://old.example/a and https://old.example/b']);
+  try {
+    const node = u.bubbleOf(u.refs[0]), [, old] = u.linksOf(u.refs[0]);
+    // Node identity is compared with assert.ok: a failing assert.equal would inspect the whole fake DOM graph.
+    old.focus();
+    assert.ok(u.view.focused() === old, 'the second link has keyboard focus before the re-derive');
+    const search = u.search, edited = 'after https://new.example/one and https://new.example/two.';
+    u.search = Object.freeze({ ...search, transcript: (...args) => {
+      const t = search.transcript(...args);
+      return t && { ...t, revision: `${t.revision}e`, messages: t.messages.map((m) => (m.messageRef === u.refs[0] ? { ...m, text: edited } : m)) };
+    } });
+    await u.view.poll();
+    assert.ok(u.bubbleOf(u.refs[0]) === node, 'the same bubble, reconciled in place');
+    const rebuilt = u.linksOf(u.refs[0]);
+    assert.deepEqual(rebuilt.map((a) => a.textContent), ['https://new.example/one', 'https://new.example/two']);
+    assert.ok(rebuilt[1] !== old, 'the link node was rebuilt (the condition under which focus used to drop)');
+    assert.ok(u.view.focused() === rebuilt[1], 'focus is on the NEW link with the same data-link index, not the detached one');
+    assert.ok(node.contains(u.view.focused()), 'inside the same bubble');
+    const opening = u.nextOpen('Enter on the re-focused link');
+    u.view.focused().dispatch('keydown', { key: 'Enter', isTrusted: true });
+    assert.equal(await opening, 'https://new.example/two', 'Enter opens the link the rebuilt text holds now');
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.80 N2 control: a re-derive rebuilding links of a message that did NOT hold focus leaves focus where it was', async () => {
+  const u = await linksUi(['plain https://one.example/', 'other https://two.example/']);
+  try {
+    const [held] = u.linksOf(u.refs[1]);
+    held.focus();
+    const search = u.search;
+    u.search = Object.freeze({ ...search, transcript: (...args) => {
+      const t = search.transcript(...args);
+      return t && { ...t, revision: `${t.revision}e`, messages: t.messages.map((m) => (m.messageRef === u.refs[0] ? { ...m, text: 'changed https://three.example/' } : m)) };
+    } });
+    await u.view.poll();
+    assert.deepEqual(u.linksOf(u.refs[0]).map((a) => a.textContent), ['https://three.example/'], 'the other message was rebuilt');
+    assert.ok(u.view.focused() === held, 'focus stays on the untouched message\'s link (no focus stolen by a rebuild elsewhere)');
+  } finally { await u.cleanup(); }
 });
