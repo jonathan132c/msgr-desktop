@@ -158,12 +158,17 @@ test('nothing identifying crosses IPC: every response string is a 32-hex ref, a 
       for (let index = 0; index < open.count; index++) answers.push(await f.call('messages.list', { index }));
     }
     const texts = new Set(history.map((m) => m.text)), titles = new Set(f.chats.rows().map((r) => r.title));
-    const strings = answers.flatMap((a) => Object.values(a).filter((v) => typeof v === 'string'));
+    const fields = answers.flatMap((a) => Object.entries(a).filter(([, v]) => typeof v === 'string'));
     // A messages.open revision is two counters ("<derive>.<local day>"), never an id; an outgoing row's receipt state
-    // (MSGR-14.2-DESKTOP) is one of three words. MSGR-14.10-DESKTOP: a row's `kind` is text.
-    for (const s of strings) assert.ok(s === '' || s === 'text' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s) || /^\d+\.\d+$/.test(s)
-      || /^(sent|delivered|read)$/.test(s)
-      || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s), s);
+    // (MSGR-14.2-DESKTOP) is one of three words. MSGR-14.10-DESKTOP: a row's `kind` is text. MSGR-11.76-DESKTOP: the dotted
+    // number is admitted for the `revision` field ONLY, never as any other field's value.
+    const admitted = (key, s) => s === '' || s === 'text' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s)
+      || (key === 'revision' && /^\d+\.\d+$/.test(s)) || /^(sent|delivered|read)$/.test(s)
+      || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s);
+    assert.ok(fields.some(([key]) => key === 'revision'), 'a messages.open revision was checked');
+    for (const [key, s] of fields) assert.ok(admitted(key, s), `${key}: ${s}`);
+    // MSGR-11.76-DESKTOP control: the same dotted number forged into any other response field is refused.
+    for (const key of ['snippet', 'title', 'text', 'timeLabel', 'messageRef', 'chatRef', 'state', 'kind']) assert.ok(!admitted(key, '1.2'), key);
     const joined = JSON.stringify(answers);
     for (const id of [...history.flatMap((m) => [m.conversationId, `"${m.id}"`]), ...Object.values(acis), ...hashes]) assert.ok(!joined.includes(id), id);
   } finally { await f.cleanup(); }

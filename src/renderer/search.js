@@ -50,9 +50,9 @@
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
 // which transcript.js reads as "a fresh load") and data-live ("true" while the newest window shows); data-refreshed once per
 // re-derive that changed what shows (an unchanged one writes nothing). The steady cost of an idle open chat is therefore ONE
-// messages.open a second while the page is visible (none while hidden), answered from the main process's cached derive
-// (search.ts transcript(), search-boundary.ts) without reading the store; the messages.list fan-out (up to 200 calls) runs
-// only for a load and for a re-derive whose revision changed (a write, a passed timer, a new day for the time labels).
+// messages.open a second while the page is visible (none while hidden); its window comes from the cached derive (search.ts
+// transcript()), but its listed-chat check still reads the store (search-boundary.ts chats().rows()); the messages.list
+// fan-out (up to 200 calls) runs only for a load and a re-derive whose revision moved (a write, a passed timer, a new label day).
 (() => {
   const by = (id) => document.getElementById(id);
   const list = by('chat-list'), field = by('search-field'), results = by('search-results'), note = by('search-note'), rows = by('chat-rows');
