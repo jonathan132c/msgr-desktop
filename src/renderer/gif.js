@@ -170,8 +170,9 @@
     }
     if (changed) signal();
   };
+  // MSGR-11.151-DESKTOP: no scroll listener. Admission ignores the viewport, so scrolling cannot change eligibility; freed
+  // capacity is re-scanned by ask()'s finally, this observer, becoming visible and the initial scan below.
   new MutationObserver(scan).observe(transcript, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-thumbs', 'data-load', 'data-refreshed'] });
-  transcript.addEventListener('scroll', scan);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { scan(); return; }
     if (players.size === 0) return;

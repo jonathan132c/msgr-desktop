@@ -407,6 +407,34 @@ test('MSGR-11.130 R2 off-size/oversized ready answers are rejected before base64
   } finally { await teardown(a); }
 });
 
+// MSGR-11.151-DESKTOP: scrolling the transcript walks nothing (admission ignores the viewport); capacity refills still re-scan.
+// Measured on the file block's `children` reads: only gif.js's scan reads them on a scroll (transcript.js reads row geometry).
+// Pre-fix red run: fixtures/gif/prefix-red-msgr-11-151.mjs -> retained/msgr-11-151-prefix-red.log.
+const countWalks = (box) => {
+  let kids = box.children, walks = 0;
+  Object.defineProperty(box, 'children', { configurable: true, enumerable: true, get() { walks++; return kids; }, set(v) { kids = v; } });
+  return () => walks;
+};
+
+test('MSGR-11.151 scroll: fifty scroll events on the active #transcript walk no row and ask nothing; a transcript mutation still re-scans and re-admits', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await received(a); await u.view.idle();
+    const walks = countWalks(u.box()), asked = u.asks().length;
+    for (let i = 0; i < 50; i++) u.t.dispatch('scroll');
+    await u.view.idle();
+    assert.deepEqual([walks(), u.asks().length], [0, asked], 'no transcript walk and no ask per scroll');
+    // Positive control: a production refill trigger (the MutationObserver on #transcript) still walks the rows.
+    u.t.dataset.thumbs = 'rescan'; await u.view.idle();
+    assert.ok(walks() > 0, 'the observer re-scanned');
+    // ... and re-admits a canvas that left and returned (a fresh player through the same scan).
+    const c = u.canvas(); c.remove();
+    await u.view.until(() => u.box().dataset.gif === undefined, 'the departed canvas dropped its player');
+    u.box().appendChild(c); await u.ready();
+    assert.equal(u.asks().length, asked + 1, 'refill admitted one fresh ask');
+  } finally { await teardown(a); }
+});
+
 // MSGR-11.101-DESKTOP: pause intent across recreated players, single-frame stills, one shared button style.
 // Pre-fix red run: fixtures/gif/prefix-red-controls.mjs -> retained/prefix-red-controls.log.
 /** A user-paused player recreated: asked once more, paused on frame 0 with Play, no timer; a script click changes nothing. */
