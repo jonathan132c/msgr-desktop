@@ -20,7 +20,7 @@ path. A code regression would slow every run by roughly the same amount.
 
 Disposition: no fix, because there is nothing to fix. Later re-timings on the same host met the target again (for example
 1acafb4, MSGR-11.161-DESKTOP, producedAt 2026-11-20T10:54:13Z: receive p50 100.27 ms, max 108.87 ms, `metProposed` true).
-The receipt this tree now carries is MSGR-11.146-DESKTOP's (below), which meets the target on every leg. A future
+The receipt this tree now carries is MSGR-11.75-DESKTOP's (below), which meets the target on every leg. A future
 re-timing that records a miss should say why here.
 
 ## The MSGR-11.140-DESKTOP latency re-timing miss
@@ -45,3 +45,18 @@ MSGR-11.146-DESKTOP changed `src/main/outbox.ts`, a latency source (readInbox co
 the digest moved and the receipt was re-timed by `npm run messages:evidence`. That run met the proposed 1 s on every leg, each
 `metProposed` true: coldSend 126.41 ms; send p50 79.66 ms, p95 91.59 ms, max 95.68 ms; receive p50 127.56 ms, p95 153.09 ms,
 max 160.94 ms. This supersedes the MSGR-11.140 receipt's misses above, consistent with their host-load explanation.
+
+## The MSGR-11.75-DESKTOP latency re-timing
+
+MSGR-11.75-DESKTOP changed `src/main/account-sync.ts` (drain() reuses the progress record it just wrote) and
+`test/fixtures/sync/harness.mjs` (a read counter), both latency sources, so the digest moved and the receipt was re-timed. Its
+first run (producedAt 2026-11-21T15:01:06.026Z) missed the proposed 1 s on two legs: coldSend 1204.07 ms (`metProposed`
+false); send p50 723.42 ms, max 843.49 ms (met); receive p50 1221.15 ms, p95 1913.07 ms, max 4823.93 ms (`metProposed`
+false).
+
+Explanation: a loaded host, not a code regression. The change removes reads from the account-sync drain and adds an
+in-memory counter; it adds no I/O or await to send or receive. Every leg slowed together, about ninefold, including send, and
+the numbers match the MSGR-11.140 miss above (send p50 793.79 ms, receive p50 1191.66 ms), also measured on a busy host.
+Re-timed on a quieter host (producedAt 2026-11-21T16:05:17.305Z, the same source digest), the receipt this tree carries met
+the proposed 1 s on every leg, each `metProposed` true: coldSend 213.61 ms; send p50 130.81 ms, p95 179.85 ms, max 686.9 ms;
+receive p50 195.79 ms, p95 234.4 ms, max 265.27 ms. This supersedes the MSGR-11.146 receipt.

@@ -422,11 +422,13 @@ export async function applyAccountEvent(ports: ReducerPorts, event: LinkedEvent)
   }
   for (const key of change.drop) delete versions[key];
   const keys = Object.keys(versions);
-  if (keys.length > maxVersions) for (const key of evictable(keys, versions, change.set, keys.length - maxVersions)) delete versions[key];
+  // The post-eviction size from the one key array: evictable may return fewer than asked (only account-wide keys left).
+  let size = keys.length;
+  if (size > maxVersions) for (const key of evictable(keys, versions, change.set, size - maxVersions)) { delete versions[key]; size--; }
   const mine = (putsStarted.get(ports.store) ?? 0) + 1;
   putsStarted.set(ports.store, mine);
   await ports.store.put(accountNamespace, accountStateRecordId, { format: accountStateFormat, versions });
-  if (valid && Object.keys(versions).length <= maxVersions && putsStarted.get(ports.store) === mine && ports.store.recordToken) {
+  if (valid && size <= maxVersions && putsStarted.get(ports.store) === mine && ports.store.recordToken) {
     try {
       const token = ports.store.recordToken(accountNamespace, accountStateRecordId);
       snapshots.set(ports.store, { token, state: Object.freeze({ format: accountStateFormat, versions: Object.freeze(versions) }) });

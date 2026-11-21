@@ -23,6 +23,9 @@ const req = record.dependsOn[0].requires;
 // the vectors and schema are), so the re-carry and upstream-mutation checks run in every checkout, CI included, and a missing
 // or drifted copy fails instead of silently skipping (the earlier read left the repo for ../../../boards).
 const producerText = await read('test/fixtures/account-sync/msgr-7-5-ios.yaml');
+// The live published record, where a checkout sits beside the MSGR board store (the delivery-lane worktree); absent elsewhere.
+const liveProducerUrl = new URL('../../../boards/MSGR/contracts/msgr-7-5-ios.yaml', root);
+const liveProducerText = await readFile(liveProducerUrl, 'utf8').catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
 const decodes = (value) => decodeAccountDocument(Buffer.from(typeof value === 'string' ? value : JSON.stringify(value), 'utf8'));
 
 test('AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map', () => {
@@ -57,6 +60,11 @@ test('AC3: the proposal re-carries every published producer fact unchanged (the 
   assert.deepEqual(req.fields, published.spec.fields);
   assert.deepEqual(req.wire, published.spec.wire);
 });
+
+test('MSGR-11.75: the vendored MSGR-7.5-IOS record is byte-identical to the live published record wherever the board store is present',
+  { skip: liveProducerText === null ? 'no MSGR board store beside this checkout; the vendored, sha256-pinned copy above is the baseline' : false }, () => {
+    assert.equal(producerText, liveProducerText, 'MSGR-7.5-IOS republished its contract: re-vendor fixtures/account-sync/msgr-7-5-ios.yaml and re-pin provenance.json');
+  });
 
 test('AC3 schema: the retained published schema resolves and its required sets, enums and closure equal the decoder\'s, object by object', async () => {
   assert.equal(sha256(schemaText), provenance.schema.sha256, 'fixtures/account-sync/linked-account-state-v1.json is the published schema, unchanged');
