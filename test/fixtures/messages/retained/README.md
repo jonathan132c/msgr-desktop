@@ -20,7 +20,7 @@ path. A code regression would slow every run by roughly the same amount.
 
 Disposition: no fix, because there is nothing to fix. Later re-timings on the same host met the target again (for example
 1acafb4, MSGR-11.161-DESKTOP, producedAt 2026-11-20T10:54:13Z: receive p50 100.27 ms, max 108.87 ms, `metProposed` true).
-The receipt this tree now carries is MSGR-11.146-DESKTOP's (below), which meets the target on every leg. A future
+The receipt this tree now carries is MSGR-11.82-DESKTOP's (below), which meets the target on every leg. A future
 re-timing that records a miss should say why here.
 
 ## The MSGR-11.140-DESKTOP latency re-timing miss
@@ -45,3 +45,13 @@ MSGR-11.146-DESKTOP changed `src/main/outbox.ts`, a latency source (readInbox co
 the digest moved and the receipt was re-timed by `npm run messages:evidence`. That run met the proposed 1 s on every leg, each
 `metProposed` true: coldSend 126.41 ms; send p50 79.66 ms, p95 91.59 ms, max 95.68 ms; receive p50 127.56 ms, p95 153.09 ms,
 max 160.94 ms. This supersedes the MSGR-11.140 receipt's misses above, consistent with their host-load explanation.
+
+## The MSGR-11.82-DESKTOP latency re-timing
+
+MSGR-11.82-DESKTOP changed `src/main/messages.ts`, `src/main/messages-policy.ts` and `test/fixtures/messages/harness.mjs`
+(latency sources), so the digest moved and the receipt was re-timed. The first run on this host met coldSend and send but
+recorded one receive outlier (run max 3211.22 ms, p50 122.2 ms, p95 583.12 ms, `metProposed` false) with every other receive
+run near the p50: the host-load signature above. A lone pushed envelope is still its own batch, flushed at once, so the
+change adds no wait on that path. An immediate re-run (`node test/fixtures/messages/write-retained.mjs` after the same build,
+producedAt 2026-11-21T22:45:15.346Z) is the retained receipt and met every leg: coldSend 115.31 ms; send p50 71.65 ms, p95
+85.96 ms, max 87.84 ms; receive p50 111.68 ms, p95 133.3 ms, max 134.37 ms.

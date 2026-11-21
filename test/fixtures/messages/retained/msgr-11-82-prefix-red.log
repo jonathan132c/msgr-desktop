@@ -1,0 +1,213 @@
+# MSGR-11.82-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 039254cf460fa1ef1d90bddf0283db8ad2e6ab91 (git archive), overlaid with ONLY these test files: test/receipts.test.mjs, test/fixtures/messages/harness.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=^MSGR-11\.82 N test/receipts.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/messages/prefix-red-msgr-11-82.mjs.
+TAP version 13
+# Subtest: MSGR-11.82 N1 a retained delivery receipt to a peer blocked since it was retained is retired by the reconnect drain: nothing reaches the peer
+not ok 1 - MSGR-11.82 N1 a retained delivery receipt to a peer blocked since it was retained is retired by the reconnect drain: nothing reaches the peer
+  ---
+  duration_ms: 283.36225
+  type: 'test'
+  location: '<base>/test/receipts.test.mjs:326:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    no bundle fetch and no PUT for the blocked peer (pre-fix: the receipt was re-sent)
+    + actual - expected
+    
+    + [
+    +   {
+    +     body: null,
+    +     method: 'GET',
+    +     path: '/v1/keys/11111111-1111-4111-8111-111111111111/1',
+    +     username: '6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8.2'
+    +   },
+    +   {
+    +     body: '{"timestamp":1800000899999,"messages":[{"destinationDeviceId":1,"destinationRegistrationId":7001,"type":"prekey","content":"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"}]}',
+    +     method: 'PUT',
+    +     path: '/v1/messages/11111111-1111-4111-8111-111111111111',
+    +     username: '6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8.2'
+    +   }
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0:
+      method: 'GET'
+      path: '/v1/keys/11111111-1111-4111-8111-111111111111/1'
+      username: '6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8.2'
+      body: ~
+    1:
+      method: 'PUT'
+      path: '/v1/messages/11111111-1111-4111-8111-111111111111'
+      username: '6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8.2'
+      body: '{"timestamp":1800000899999,"messages":[{"destinationDeviceId":1,"destinationRegistrationId":7001,"type":"prekey","content":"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"}]}'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/receipts.test.mjs:334:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.82 N1 read receipts turned off: a retained READ receipt is retired, while a retained delivery receipt (never preference gated) and text behind it still leave
+not ok 2 - MSGR-11.82 N1 read receipts turned off: a retained READ receipt is retired, while a retained delivery receipt (never preference gated) and text behind it still leave
+  ---
+  duration_ms: 362.69625
+  type: 'test'
+  location: '<base>/test/receipts.test.mjs:340:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix: the read receipt left too
+    + actual - expected
+    
+      [
+    +   'receipt:read',
+        'receipt:delivery',
+        'text:retained words'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'receipt:delivery'
+    1: 'text:retained words'
+  actual:
+    0: 'receipt:read'
+    1: 'receipt:delivery'
+    2: 'text:retained words'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/receipts.test.mjs:352:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.82 N2 a burst of pushed texts from one peer is acknowledged with ONE delivery receipt naming every timestamp, not one per envelope
+not ok 3 - MSGR-11.82 N2 a burst of pushed texts from one peer is acknowledged with ONE delivery receipt naming every timestamp, not one per envelope
+  ---
+  duration_ms: 479.0715
+  type: 'test'
+  location: '<base>/test/receipts.test.mjs:372:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix: three receipts of one timestamp each
+    + actual - expected
+    
+      [
+        {
+          kind: 'receipt',
+          timestamps: [
+            1800000840000,
+    +     ],
+    +     type: 'delivery',
+    +     v: 1
+    +   },
+    +   {
+    +     kind: 'receipt',
+    +     timestamps: [
+            1800000840001,
+    +     ],
+    +     type: 'delivery',
+    +     v: 1
+    +   },
+    +   {
+    +     kind: 'receipt',
+    +     timestamps: [
+            1800000840002
+          ],
+          type: 'delivery',
+          v: 1
+        }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      v: 1
+      kind: 'receipt'
+      type: 'delivery'
+      timestamps:
+        0: 1800000840000
+        1: 1800000840001
+        2: 1800000840002
+  actual:
+    0:
+      kind: 'receipt'
+      timestamps:
+        0: 1800000840000
+      type: 'delivery'
+      v: 1
+    1:
+      kind: 'receipt'
+      timestamps:
+        0: 1800000840001
+      type: 'delivery'
+      v: 1
+    2:
+      kind: 'receipt'
+      timestamps:
+        0: 1800000840002
+      type: 'delivery'
+      v: 1
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/receipts.test.mjs:378:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.82 N3 a batch of fresh texts reads the chat list ONCE (one chats.ts row rebuild), not once per recorded text
+not ok 4 - MSGR-11.82 N3 a batch of fresh texts reads the chat list ONCE (one chats.ts row rebuild), not once per recorded text
+  ---
+  duration_ms: 483.526875
+  type: 'test'
+  location: '<base>/test/receipts.test.mjs:385:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix: one members() call per fresh text
+    
+    3 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/receipts.test.mjs:395:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.82 N4 a peer receipt moves only its own chat's messages.open revision: another open chat keeps its revision (no rebuild)
+not ok 5 - MSGR-11.82 N4 a peer receipt moves only its own chat's messages.open revision: another open chat keeps its revision (no rebuild)
+  ---
+  duration_ms: 528.469333
+  type: 'test'
+  location: '<base>/test/receipts.test.mjs:400:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    another open chat keeps its revision (pre-fix: the global counter moved it)
+    + actual - expected
+    
+    + '2.20270115001.1.08b041935798'
+    - '2.20270115001.0.08b041935798'
+                     ^
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '2.20270115001.0.08b041935798'
+  actual: '2.20270115001.1.08b041935798'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/receipts.test.mjs:410:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 0
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2266.553875
