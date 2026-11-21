@@ -1,15 +1,26 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { collectors, launch, launchSnapshot, manifest, metadata, put, scratch, stageCollectors, syntheticInstance }
-  from './fixtures/contracts/receipt-collector-proof.mjs';
+import { collectors, counters, launch, launchSnapshot, manifest, metadata, put, scratch, stageCollectors,
+  syntheticInstance } from './fixtures/contracts/receipt-collector-proof.mjs';
+
+// The staged checkout takes no collector argument, so every collector test shares ONE staging per file
+// (top-level tests run sequentially); each collector keeps its own synthetic instance and preload files.
+let shared;
+const stagedOnce = () => shared ??= scratch().then(async (root) => {
+  await stageCollectors(join(root, 'checkout'));
+  return root;
+});
+after(async () => {
+  if (shared) await rm(await shared, { recursive: true, force: true });
+  assert.equal(counters.stagings, shared ? 1 : 0, 'the collector checkout is staged once per file');
+});
 
 for (const collector of collectors) test(`${collector.script}: real CLI guards, shared delegation and resolver failure cleanup`, async (t) => {
-  const dir = await scratch(), staged = join(dir, 'checkout'), instance = join(dir, 'instance');
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const root = await stagedOnce(), staged = join(root, 'checkout');
+  const dir = join(root, collector.ticket), instance = join(dir, 'instance');
   const info = await metadata(collector);
-  await stageCollectors(staged);
   await syntheticInstance(instance, info);
 
   await t.test('missing arguments exit 2 with usage and no new receipt', async () => {
@@ -35,7 +46,6 @@ for (const collector of collectors) test(`${collector.script}: real CLI guards, 
     assert.deepEqual(await manifest(instance), before);
     await assert.rejects(readFile(join(staged, info.receiptsFile)), { code: 'ENOENT' });
     await rm(join(instance, 'contracts/duplicate-own.yaml'));
-    await rm(join(staged, 'helper-trace.jsonl'));
   });
 
   if (info.consumerFixtures?.length) await t.test('registered consumer cannot be relabelled as an expectation fixture', async () => {
@@ -50,7 +60,6 @@ for (const collector of collectors) test(`${collector.script}: real CLI guards, 
     assert.deepEqual(await manifest(instance), before);
     await assert.rejects(readFile(join(staged, info.receiptsFile)), { code: 'ENOENT' });
     await rm(join(instance, 'contracts', consumer.storeName));
-    await rm(join(staged, 'helper-trace.jsonl'));
   });
 
   await t.test('controlled subprocess failure follows real isolation/run paths and cleans without writing success', async () => {
