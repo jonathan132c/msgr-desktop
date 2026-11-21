@@ -168,9 +168,13 @@ function compose(h, state) {
   const stories = storiesModule.createStories?.({ store: () => h.store(), now: () => h.clock.now, members: () => h.chats.members(),
     timer: (fn, ms) => { const t = { at: h.clock.now + ms, fn, cancelled: false }; storyTimers.push(t); return () => { t.cancelled = true; }; } }) ?? null;
   if (stories) { gate.stories = () => stories; h.hooks.settled.push(() => stories.settled()); }
+  // MSGR-11.82-DESKTOP: the message path's chat-list reads (chats().members(), each a chats.ts row rebuild) are COUNTED, a spy
+  // like `decrypts`; every call still reaches the production chat list.
+  const memberReads = { count: 0 };
+  const chatsPort = () => h.chats && Object.freeze({ ...h.chats, members: () => { memberReads.count++; return h.chats.members(); } });
   messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle, ...gate,
     enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
-    history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive,
+    history: () => h.search, chats: chatsPort, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive,
     // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
     attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts,
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
@@ -210,7 +214,7 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories,
+    h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads,
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
     storyTimers: () => storyTimers.filter((t) => !t.cancelled),
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
