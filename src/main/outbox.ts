@@ -30,8 +30,9 @@ import { decodeEnvelope, isGuid, maxBatchMessages, validGroupBatch, validOutgoin
  *     Envelopes are appended to numbered segments of at most inboxSegmentEnvelopes envelopes / inboxSegmentChars
  *     content characters, in the device store's per-record `inbox` namespace: a received frame seals and writes only
  *     its own segment, never the lifetime inbox and never the `session` namespace (outbox, drafts, idle record).
- *     The authenticated record IDs must form a contiguous sequence from zero: a gap refuses history and receives,
- *     leaving every surviving segment intact (MSGR-11.119-DESKTOP).
+ *     The authenticated canonical (8-digit) record IDs must form a contiguous sequence from zero: a gap refuses history
+ *     and receives, leaving every surviving segment intact (MSGR-11.119-DESKTOP); a non-canonical segment-* ID is an
+ *     unrelated record, neither a segment nor a gap, and is never rewritten (MSGR-11.146-DESKTOP).
  *   - drafts  session/drafts {format: msgr-drafts/1, drafts}: unsent compose text per conversation (the compose UI is
  *     epic 13's).
  * Records are validated when first read from an opened store and fail closed: an off-schema record makes the mailbox
@@ -124,10 +125,11 @@ const contentChars = (envelopes: readonly DeliveredEnvelope[]) => envelopes.redu
 type InboxCache = { all: DeliveredEnvelope[]; guids: Set<string>; last: { index: number; envelopes: readonly DeliveredEnvelope[]; chars: number } | null };
 /** Reads the complete canonical sequence from authenticated IDs; a gap, empty or oversized segment is unreadable. */
 function readInbox(store: MailboxStore, ids: readonly string[]): InboxCache {
-  const segments = new Set(ids.filter((id) => /^segment-\d+$/.test(id)));
+  const segments = new Set(ids.filter((id) => /^segment-\d{8}$/.test(id)));
   const all: DeliveredEnvelope[] = [];
   let last: InboxCache['last'] = null;
-  // Bound validation by the record count, never an arbitrary highest index. Unrelated inbox records are not segments.
+  // Bound validation by the canonical record count, never an arbitrary highest index. Unrelated inbox records, including
+  // a non-canonical segment-* id (not inboxSegmentId's 8 digits, MSGR-11.146-DESKTOP), are not segments.
   for (let index = 0; index < segments.size; index++) {
     const id = inboxSegmentId(index);
     if (!segments.has(id)) throw unreadable();
