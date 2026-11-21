@@ -18,20 +18,20 @@ test('the workspace stays on the link screen until this computer is linked (the 
   assert.equal(ui.body.dataset.view, 'link');
   ui.by('rail-chats').click(); ui.by('rail-settings').click();
   assert.equal(ui.body.dataset.view, 'link', 'the rail cannot open the workspace while unlinked');
-  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer']);
+  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', '<!--update-->', 'update', '<!--idle-footer-->', 'idle-footer']);
 });
 test('once linked the workspace shows and the linked-state regions move into the chat list; Settings puts them back in place', async () => {
   const ui = await loadWorkspaceUi();
   ui.by('sync').hidden = false;
   assert.equal(ui.body.dataset.view, 'workspace');
-  assert.deepEqual(ui.order(ui.list), ['ws-banner-slot', 'ws-sync-slot', 'chat-rows', 'ws-delivery-slot', 'ws-footer-slot']);
-  assert.deepEqual(['ws-banner-slot', 'ws-sync-slot', 'ws-delivery-slot', 'ws-footer-slot'].map((id) => ui.order(ui.by(id))),
-    [['idle-banner'], ['sync'], ['delivery'], ['idle-footer']]);
+  assert.deepEqual(ui.order(ui.list), ['ws-banner-slot', 'ws-sync-slot', 'chat-rows', 'ws-delivery-slot', 'ws-update-slot', 'ws-footer-slot']);
+  assert.deepEqual(['ws-banner-slot', 'ws-sync-slot', 'ws-delivery-slot', 'ws-update-slot', 'ws-footer-slot'].map((id) => ui.order(ui.by(id))),
+    [['idle-banner'], ['sync'], ['delivery'], ['update'], ['idle-footer']]);
   assert.equal(ui.by('rail-chats').getAttribute('aria-current'), 'page');
   ui.by('rail-settings').click();
   assert.equal(ui.body.dataset.view, 'settings'); assert.equal(ui.by('rail-settings').getAttribute('aria-current'), 'page');
   assert.equal(ui.by('rail-chats').getAttribute('aria-current'), 'false');
-  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer']);
+  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', '<!--update-->', 'update', '<!--idle-footer-->', 'idle-footer']);
   ui.by('rail-chats').click();
   assert.equal(ui.body.dataset.view, 'workspace'); assert.deepEqual(ui.order(ui.by('ws-sync-slot')), ['sync']);
 });
@@ -39,6 +39,57 @@ test('the workspace view is sticky: a hidden Conversations region (a failed poll
   const ui = await loadWorkspaceUi();
   ui.by('sync').hidden = false; ui.by('sync').hidden = true;
   assert.equal(ui.body.dataset.view, 'workspace');
+});
+// MSGR-11.70-DESKTOP (MSGR-13.1-DESKTOP review nits). The fixture has no layout engine, so visibility is pinned as element
+// placement through the production ui.js plus the shipped CSS text that decides it, never as a faked measurement.
+const within = (node, ancestor) => { for (let e = node; e; e = e.parentNode) if (e === ancestor) return true; return false; };
+test('MSGR-11.70-DESKTOP N1: the Updates region leaves the hidden link page for the chat list in the workspace view, and returns in Settings', async () => {
+  const ui = await loadWorkspaceUi();
+  const update = ui.by('update'), slot = ui.by('ws-update-slot');
+  ui.by('sync').hidden = false;
+  assert.equal(ui.body.dataset.view, 'workspace');
+  // Node identity, compared as booleans so a failure reports the verdict, not the whole circular fixture tree.
+  assert.equal(update.parentNode === slot, true, '#update is moved into #ws-update-slot');
+  assert.equal(within(update, ui.page), false, 'no longer under main.link-page, which the workspace view hides');
+  ui.by('rail-settings').click();
+  assert.equal(update.parentNode === ui.page, true, 'Settings shows it in place again');
+  assert.equal(ui.order(ui.page).indexOf('update'), ui.order(ui.page).indexOf('<!--update-->') + 1, 'right after its home marker');
+  ui.by('rail-chats').click();
+  assert.equal(update.parentNode === slot, true);
+  // The shipped markup carries the slot, and the shipped theme explains why the move is needed and when the moved region shows.
+  const html = await read('src/renderer/index.html'), css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(html, /<div id="ws-delivery-slot" class="list-slot"><\/div><div id="ws-update-slot" class="list-slot"><\/div><div id="ws-footer-slot"/);
+  assert.match(html, /<section id="update" aria-labelledby="update-title">/);
+  assert.match(css, /\nbody\[data-view="workspace"\] main\.link-page \{ display: none; \}/, 'the hidden ancestor no descendant rule can reveal');
+  // In the chat list it is the update PROMPT: shown while update.js reports a verified offer (ready / installing), else hidden;
+  // the full status line stays in Settings.
+  assert.match(css, /\n\.chat-list #update:not\(\[data-state="ready"\]\):not\(\[data-state="installing"\]\) \{ display: none; \}/);
+  const hiding = [...css.matchAll(/([^{}]*)\{[^}]*display: none;[^}]*\}/g)].map((m) => m[1].trim()).filter((s) => /#update\b|#ws-update-slot/.test(s));
+  assert.deepEqual(hiding, ['.chat-list #update:not([data-state="ready"]):not([data-state="installing"])'], 'no other rule hides the moved prompt');
+});
+test('MSGR-11.70-DESKTOP N2: disabled accent and icon buttons are muted, from tokens only and keyed off :disabled alone', async () => {
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, ''), tokens = await read('src/renderer/tokens.css');
+  const rule = (selector) => css.match(new RegExp(`\\n${selector.replace(/[.:()]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? null;
+  const accent = rule('.button-accent:disabled'), icon = rule('.button-icon:disabled');
+  assert.ok(accent !== null && icon !== null, 'both rules exist');
+  assert.match(accent, /background: var\(--color-raised\);/); assert.match(accent, /color: var\(--color-muted\);/);
+  assert.match(icon, /color: var\(--color-muted\);/);
+  for (const body of [accent, icon]) {
+    for (const [, value] of body.matchAll(/:\s*([^;]+);/g)) {
+      const name = /^var\((--[a-z0-9-]+)\)$/.exec(value.trim())?.[1];
+      assert.ok(name && tokens.includes(`${name}: `), `${value} is a tokens.css var()`);
+    }
+  }
+  // Later than the enabled looks of the same specificity (.button-accent.button-icon, .chat-search .button-icon), so they win.
+  assert.ok(css.indexOf('\n.button-accent:disabled {') > css.indexOf('\n.button-accent.button-icon {'));
+  assert.ok(css.indexOf('\n.button-icon:disabled {') > css.indexOf('\n.chat-search .button-icon {'));
+  assert.match(css, /\nbutton:disabled \{ cursor: default; \}/);
+  // The placeholder controls the review named carry those classes and start disabled, so the muted look reaches them; the
+  // scripts that enable them (compose.js, chats.js, search.js) only drop `disabled`, which lifts it.
+  const html = await read('src/renderer/index.html');
+  for (const [id, cls] of [['new-message', 'button-accent button-icon'], ['conversation-search', 'button-icon'], ['composer-attach', 'button-icon'], ['composer-send', 'button-accent']]) {
+    assert.match(html, new RegExp(`<button id="${id}" class="${cls}"[^>]* disabled[ >]`), id);
+  }
 });
 // MSGR-12.13-DESKTOP: with #onboarding on the page, its route decides where the linked signal goes (the regression above
 // is the page without it: the workspace opens on the linked signal alone, as before).
@@ -51,7 +102,7 @@ test('MSGR-12.13: undecided keeps the link screen; onboarding shows only #onboar
   assert.equal(ui.body.dataset.view, 'link'); assert.equal(ob.hidden, true);
   ob.dataset.state = 'onboarding';
   assert.equal(ui.body.dataset.view, 'onboarding'); assert.equal(ob.hidden, false);
-  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer'],
+  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', '<!--update-->', 'update', '<!--idle-footer-->', 'idle-footer'],
     'nothing moved into the chat list');
   ui.by('rail-chats').click(); ui.by('rail-settings').click();
   assert.equal(ui.body.dataset.view, 'onboarding', 'the rail cannot skip onboarding');

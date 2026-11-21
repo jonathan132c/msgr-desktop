@@ -244,11 +244,15 @@ body[data-view="workspace"] #sync-list { display: none; }
 .search-note { margin: 0; padding: 0 var(--space-2); color: var(--color-muted); font-size: var(--ws-meta-size); }
 .list-slot:empty { display: none; }
 .list-footer { margin-top: auto; }
-.chat-list .idle-footer, .chat-list .idle-banner, .chat-list .devices { margin: 0; }
+.chat-list .idle-footer, .chat-list .idle-banner, .chat-list .devices, .chat-list #update { margin: 0; }
 /* The moved Conversations/Messages regions sit under the Chats title: their headings become the reference's small
    uppercase section label instead of a second page title. */
-.chat-list .devices { padding: 0 var(--space-2); border-top: 0; }
-.chat-list .devices h2 { margin: 0; font-family: var(--font-body); font-size: var(--ws-meta-size); font-weight: 600;
+.chat-list .devices, .chat-list #update { padding: 0 var(--space-2); border-top: 0; }
+/* MSGR-11.70-DESKTOP: ui.js moves the Updates region (#update) here too, because the workspace view hides main.link-page.
+   In the chat list it is the update PROMPT only: shown while update.js reports a verified offer (data-state ready /
+   installing); every other status line stays in Settings. No new value: the moved regions' vocabulary above. */
+.chat-list #update:not([data-state="ready"]):not([data-state="installing"]) { display: none; }
+.chat-list .devices h2, .chat-list #update h2 { margin: 0; font-family: var(--font-body); font-size: var(--ws-meta-size); font-weight: 600;
   letter-spacing: var(--ws-label-tracking); text-transform: uppercase; color: var(--color-muted); }
 
 /* Avatars: the reference initials squares with their tint/ink pairs. */
@@ -437,6 +441,11 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .msg-file-action:focus-visible, .msg-gif-play:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-own .msg-file-action:focus-visible, .msg-own .msg-gif-play:focus-visible { outline-color: var(--color-on-accent); }
 button:disabled { cursor: default; }
+/* MSGR-11.70-DESKTOP: a disabled accent or icon button (New message, Search in chat, Add attachment, Send until their scripts
+   enable them) is muted like the existing disabled controls (shell.css #update-install:disabled, .chat-search / .viewer-head
+   .button-icon:disabled). No new value, keyed off :disabled alone, so a script enabling a control lifts it. */
+.button-accent:disabled { background: var(--color-raised); color: var(--color-muted); }
+.button-icon:disabled { color: var(--color-muted); }
 /* MSGR-14.4-DESKTOP quoted replies (no reference artboard, named gap; every value an existing token or --ws- name). The quote
    block sits first in its bubble (search.js appends it after the other parts): the bubble's author line (.msg-author: 13 px
    600 ink blue; the bubble's own ink on an own bubble) over the quoted text in the 13 px meta size, on the surface fill

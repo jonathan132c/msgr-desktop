@@ -17,7 +17,7 @@
 // (onboarding.js writes it from onboarding.status) decides: "onboarding" -> body[data-view] "onboarding" (only #onboarding
 // shows; the rail cannot leave it), "done" -> the workspace, anything else (undecided: the phone's state has not applied yet)
 // -> the link screen stays. #onboarding is hidden in every other view, so a linked account with a username never sees it.
-// The linked-state regions (idle banner, Conversations, Messages, linked footer) are moved into the chat list while the
+// The linked-state regions (idle banner, Conversations, Messages, Updates, linked footer) are moved into the chat list while the
 // workspace shows and put back exactly where they were otherwise, so their scripts keep working unchanged. Selecting a
 // [role="option"] row in #chat-rows renders the conversation header from that row's data-* attributes; text is written
 // with textContent only.
@@ -84,7 +84,10 @@
   label();
 
   // Views. Each moved region leaves a comment marker at home, so it returns to the exact place it came from.
-  const placed = [['idle-banner', 'ws-banner-slot'], ['sync', 'ws-sync-slot'], ['delivery', 'ws-delivery-slot'], ['idle-footer', 'ws-footer-slot']]
+  // MSGR-11.70-DESKTOP: the Updates region too, since the workspace view hides main.link-page (workspace.css shows it there
+  // only as the update prompt).
+  const placed = [['idle-banner', 'ws-banner-slot'], ['sync', 'ws-sync-slot'], ['delivery', 'ws-delivery-slot'], ['update', 'ws-update-slot'],
+    ['idle-footer', 'ws-footer-slot']]
     .map(([id, slot]) => ({ node: by(id), slot: by(slot) })).filter((p) => p.node !== null && p.slot !== null)
     .map((p) => { const mark = document.createComment(p.node.id); p.node.parentNode.insertBefore(mark, p.node); return { ...p, mark }; });
   const onboarding = by('onboarding'), storiesView = by('stories'), storiesEntry = by('rail-stories'), rail = by('rail');
