@@ -225,8 +225,11 @@
       "name": "diagnostics: persisted consent and crash records are authenticated ciphertext",
       "pass": true,
       "observed": {
-        "consentEncrypted": true,
-        "crashEncrypted": true
+        "consentSealed": true,
+        "crashSealed": true,
+        "consentPlaintext": false,
+        "crashPlaintext": false,
+        "crashLinesDecrypted": 1
       }
     },
     {

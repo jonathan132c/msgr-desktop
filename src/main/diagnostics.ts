@@ -131,10 +131,15 @@ export interface PrivateDiagnostics {
  * crashing process): the redacting log on `sink`, the consent handlers, and a crash recorder that appends one
  * crashRecord() line through `appendCrash` only while consent is an explicit opt-in. A main-process uncaught
  * exception is logged, recorded and exits(1); an unhandled rejection is logged and recorded. Recording never throws.
+ * `available` is false when no diagnostics cipher could be opened (unavailable OS encryption, a Linux basic_text
+ * backend, or a store awaiting recovery): consent can then never be saved, so BOTH diagnostics.* handlers refuse and
+ * the renderer shows the setting as unavailable instead of an opted-out toggle whose every change fails.
+ * With `early` (main.ts) the process handlers are guardProcessEarly()'s, already registered, and this composition is
+ * attached to them; with `proc` (test/fixtures/diagnostics/crash-child.mjs) it registers its own.
  */
-export function startPrivateDiagnostics(deps: { proc: DiagnosticsProcess; consent: unknown; extra: unknown;
-  save: (consent: DiagnosticsConsent) => void; sink: (line: string) => void; appendCrash: (line: string) => void;
-  exit: (code: number) => void; clock?: () => Date }): PrivateDiagnostics {
+export function startPrivateDiagnostics(deps: ({ proc: DiagnosticsProcess } | { early: EarlyProcessGuard }) & { consent: unknown;
+  extra: unknown; available: boolean; save: (consent: DiagnosticsConsent) => void; sink: (line: string) => void;
+  appendCrash: (line: string) => void; exit: (code: number) => void; clock?: () => Date }): PrivateDiagnostics {
   const clock = deps.clock ?? (() => new Date());
   const log = createDiagnosticLog(deps.sink, clock);
   let settings = crashCollectionSettings(deps.consent, deps.extra);
@@ -142,11 +147,49 @@ export function startPrivateDiagnostics(deps: { proc: DiagnosticsProcess; consen
     if (settings === null) return;
     try { deps.appendCrash(JSON.stringify(crashRecord(event, details, error, settings.extra, clock()))); } catch { /* never rethrow */ }
   };
-  const handlers = createDiagnosticsHandlers({ initial: { optIn: settings !== null }, save: deps.save, log,
-    onChange: (optIn) => { settings = crashCollectionSettings({ optIn }, deps.extra); } });
-  deps.proc.on('uncaughtException', (error) => {
-    log('main.uncaught-exception', error); recordCrash('main.uncaught-exception', { type: 'main' }, error); deps.exit(1);
+  const unavailable = (): never => { throw new Error('diagnostics unavailable'); };
+  const handlers: ConsentHandlers = deps.available === true
+    ? createDiagnosticsHandlers({ initial: { optIn: settings !== null }, save: deps.save, log,
+      onChange: (optIn) => { settings = crashCollectionSettings({ optIn }, deps.extra); } })
+    : Object.freeze({ 'diagnostics.consent': unavailable, 'diagnostics.setConsent': unavailable });
+  const composed: PrivateDiagnostics = Object.freeze({ log, recordCrash, handlers, collecting: () => settings !== null });
+  if ('early' in deps) deps.early.attach(composed);
+  else {
+    deps.proc.on('uncaughtException', (error) => {
+      log('main.uncaught-exception', error); recordCrash('main.uncaught-exception', { type: 'main' }, error); deps.exit(1);
+    });
+    deps.proc.on('unhandledRejection', (reason) => { log('main.unhandled-rejection', reason); recordCrash('main.unhandled-rejection', { type: 'main' }, reason); });
+  }
+  return composed;
+}
+
+/** The most main-process events seen before composition that are kept for recording once consent is known. */
+export const maxEarlyCrashes = 8;
+export interface EarlyProcessGuard { attach(diagnostics: PrivateDiagnostics): void }
+/**
+ * The main-process uncaughtException / unhandledRejection handlers, registered ONCE and synchronously at the app entry,
+ * before the diagnostics composition (the OS keychain unwrap) settles. Until attach(), each event is logged through the
+ * redacting logger on `sink` (an uncaught exception then exits(1)) and at most maxEarlyCrashes are kept, since consent
+ * is unknown; attach() records the kept ones through the composition's consent-gated recordCrash, and every later event
+ * goes to the composition's log and recordCrash. Nothing here throws into the caller.
+ */
+export function guardProcessEarly(deps: { proc: DiagnosticsProcess; sink: (line: string) => void; exit: (code: number) => void;
+  clock?: () => Date }): EarlyProcessGuard {
+  const early = createDiagnosticLog(deps.sink, deps.clock);
+  let attached: PrivateDiagnostics | null = null;
+  const pending: Array<{ event: DiagnosticEvent; error: unknown }> = [];
+  const seen = (event: DiagnosticEvent, error: unknown): void => {
+    if (attached !== null) { attached.log(event, error); attached.recordCrash(event, { type: 'main' }, error); return; }
+    early(event, error);
+    if (pending.length < maxEarlyCrashes) pending.push({ event, error });
+  };
+  deps.proc.on('uncaughtException', (error) => { seen('main.uncaught-exception', error); deps.exit(1); });
+  deps.proc.on('unhandledRejection', (reason) => { seen('main.unhandled-rejection', reason); });
+  return Object.freeze({
+    attach(diagnostics: PrivateDiagnostics) {
+      if (attached !== null) return;
+      attached = diagnostics;
+      for (const { event, error } of pending.splice(0)) diagnostics.recordCrash(event, { type: 'main' }, error);
+    },
   });
-  deps.proc.on('unhandledRejection', (reason) => { log('main.unhandled-rejection', reason); recordCrash('main.unhandled-rejection', { type: 'main' }, reason); });
-  return Object.freeze({ log, recordCrash, handlers, collecting: () => settings !== null });
 }

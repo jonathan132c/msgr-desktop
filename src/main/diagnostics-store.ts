@@ -18,20 +18,23 @@ export const quarantineFileName = 'crashes.jsonl.quarantine';
 /** The crash store stops growing at this size, so a crash loop cannot fill the disk. */
 export const crashStoreMaxBytes = 256 * 1024;
 
-/** Append one single-line crash record (owner-only permissions); anything else is refused. */
+/**
+ * Append one single-line crash record (owner-only permissions); anything else is refused. A record that would push
+ * the store past crashStoreMaxBytes is dropped BEFORE the store is read, so a full store costs one stat per crash.
+ */
 export function appendCrashRecord(dir: string, line: string, cipher: DiagnosticsCipher): void {
   if (typeof line !== 'string' || line.length === 0 || /[\r\n]/.test(line)) throw new Error('invalid crash record');
   const sealed = cipher.encrypt(line);
   const crashDir = join(dir, crashDirName), file = join(crashDir, crashFileName);
   if (existsSync(join(crashDir, quarantineFileName))) throw new Error('diagnostics recovery required');
+  let size = 0;
+  try { size = statSync(file).size; } catch { /* first record */ }
+  if (size + Buffer.byteLength(sealed) + 1 > crashStoreMaxBytes) return;
   if (existsSync(file)) {
     // A migration must finish before append. Authenticate all existing lines, not just the last.
     for (const record of readFileSync(file, 'utf8').split('\n').filter(Boolean)) cipher.decrypt(record);
   }
   mkdirSync(crashDir, { recursive: true, mode: 0o700 });
-  let size = 0;
-  try { size = statSync(file).size; } catch { /* first record */ }
-  if (size + Buffer.byteLength(sealed) + 1 > crashStoreMaxBytes) return;
   appendFileSync(file, sealed + '\n', { mode: 0o600 });
 }
 
