@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "ca9f26a87be6f83337d331433049157679c068954d750f0ab5c308b89ddaff0c",
-  "startedAt": "2026-11-21T07:33:28.751Z",
+  "sourceDigest": "f801a2a3ce9994b0177a62c636c8af70ce8a8db6ef227f194dbe5ba08947b772",
+  "startedAt": "2026-11-21T08:50:47.416Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -225,8 +225,11 @@
       "name": "diagnostics: persisted consent and crash records are authenticated ciphertext",
       "pass": true,
       "observed": {
-        "consentEncrypted": true,
-        "crashEncrypted": true
+        "consentSealed": true,
+        "crashSealed": true,
+        "consentPlaintext": false,
+        "crashPlaintext": false,
+        "crashLinesDecrypted": 1
       }
     },
     {
@@ -1009,6 +1012,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-21T07:33:38.886Z",
+  "finishedAt": "2026-11-21T08:50:57.703Z",
   "result": "pass"
 }

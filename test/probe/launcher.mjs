@@ -224,12 +224,12 @@ async function probe() {
   const on = await scan();
   const crashLines = (on.files['crash-reports/crashes.jsonl'] ?? '').trim().split('\n').filter(Boolean).map((l) => JSON.parse(cipher.decrypt(l)));
   const fields = crashLines.map((r) => Object.keys(r).join(','));
+  // The observed payload is what was MEASURED in the scanned profile files, never a literal.
+  const consentText = on.files['diagnostics-consent.json'] ?? '', crashText = on.files['crash-reports/crashes.jsonl'] ?? '';
+  const sealedOn = { consentSealed: consentText.startsWith('msgr-diagnostics-v1:'), crashSealed: crashText.startsWith('msgr-diagnostics-v1:'),
+    consentPlaintext: consentText.includes('optIn'), crashPlaintext: crashText.includes('renderer.gone'), crashLinesDecrypted: crashLines.length };
   check('diagnostics: persisted consent and crash records are authenticated ciphertext',
-    on.files['diagnostics-consent.json'].startsWith('msgr-diagnostics-v1:')
-    && on.files['crash-reports/crashes.jsonl'].startsWith('msgr-diagnostics-v1:')
-    && !on.files['diagnostics-consent.json'].includes('optIn')
-    && !on.files['crash-reports/crashes.jsonl'].includes('renderer.gone'),
-    { consentEncrypted: true, crashEncrypted: true });
+    sealedOn.consentSealed && sealedOn.crashSealed && !sealedOn.consentPlaintext && !sealedOn.crashPlaintext, sealedOn);
   check('diagnostics: opted in, a real renderer crash holding canaries leaves one redacted record, no canary and no minidump',
     reIn.checked === true && onCrash.held === markers.length && on.leaks.length === 0
     && JSON.stringify(on.names) === JSON.stringify(['crash-reports/crashes.jsonl', 'diagnostics-consent.json', 'diagnostics-key.bin'])
