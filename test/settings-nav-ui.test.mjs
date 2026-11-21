@@ -9,9 +9,9 @@ import { syncBoundary } from '../dist/main/sync-boundary.js';
 import { loadSettingsUi } from './fixtures/settings/settings-ui.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-/** The story's sections, in its order, each with the section (and so the owning feature) its entry must reach. */
-const story = [['Appearance', 'appearance'], ['Privacy', 'privacy'], ['Username', 'username'], ['Disappearing messages', 'timers'], ['Chat folders', 'folders'],
-  ['Notifications', 'notifications'], ['Calls', 'calls'], ['Secure backups', 'backups'], ['Linked devices', 'devices'], ['Help and About', 'about']];
+/** The story's sections, in the page's order (MSGR-11.172-DESKTOP), each with the section (and so the owning feature) its entry must reach. */
+const story = [['Linked devices', 'devices'], ['Chat folders', 'folders'], ['Username', 'username'], ['Disappearing messages', 'timers'], ['Appearance', 'appearance'],
+  ['Privacy', 'privacy'], ['Notifications', 'notifications'], ['Calls', 'calls'], ['Secure backups', 'backups'], ['Help and About', 'about']];
 // MSGR-16.9-DESKTOP: Secure backups stays here: with no backup status (these bridges serve none) it is unavailable with no control;
 // its read-only phone-synced values are test/backups-ui.test.mjs's.
 const unavailable = ['notifications', 'calls', 'backups'];
@@ -84,16 +84,87 @@ test('MSGR-16.12 AC1: a script-made click navigates nowhere; arrows, Home and En
   ui.key(items[items.length - 1], 'Home'); assert.equal(ui.document.activeElement, items[0]);
 });
 
-test('MSGR-16.12 AC1: opening Settings marks exactly one entry current (the first) before any activation, as the design column', async () => {
+test('MSGR-16.12 AC1 / MSGR-11.172 AC1: opening Settings marks exactly one entry current, the section at the top (Linked devices, not Appearance)', async () => {
   const ui = await loadSettingsUi({ view: 'workspace' });
   ui.setView('settings'); await ui.idle('view moved to settings');
-  const items = ui.navItems();
-  assert.deepEqual(items.filter((b) => b.getAttribute('aria-current') === 'true'), [items[0]]);
-  assert.equal(items[0].textContent, 'Appearance');
-  const about = items.find((b) => b.textContent === 'Help and About');
-  ui.click(about);
+  assert.equal(ui.geometry.scrollTop(), 0, 'Settings opens at the top of the page');
+  // Diagnostics, first on the page, has no entry: Linked devices is the first entry section from the top.
+  assert.ok(ui.geometry.offsetOf(ui.by('diagnostics-title')) < ui.geometry.offsetOf(ui.by('devices')));
+  assert.deepEqual(ui.current(), ['devices']);
+  const about = ui.navItems().find((b) => b.textContent === 'Help and About');
+  ui.click(about); await ui.idle('activation scrolled');
+  assert.equal(ui.geometry.scrollTop(), ui.geometry.scrollMax(), 'Help and About, last on the page, cannot reach the top');
+  assert.deepEqual(ui.current(), ['about'], 'the activated entry stays current through its own scroll');
   ui.setView('workspace'); await ui.idle('view moved back'); ui.setView('settings'); await ui.idle('settings reopened');
-  assert.deepEqual(items.filter((b) => b.getAttribute('aria-current') === 'true'), [about], 'an activated entry stays current');
+  assert.deepEqual(ui.current(), ['about'], 'an activated entry stays current while the page has not moved');
+});
+
+test('MSGR-11.172 AC1: after the user scrolls so #appearance is at the top, aria-current moves to its entry (a measured scroll, not presence)', async () => {
+  const ui = await loadSettingsUi({ view: 'workspace' });
+  ui.setView('settings'); await ui.idle('settings opened');
+  assert.deepEqual(ui.current(), ['devices']);
+  const appearance = ui.geometry.offsetOf(ui.by('appearance')), privacy = ui.geometry.offsetOf(ui.by('privacy'));
+  ui.scrollTo(appearance); await ui.idle('scrolled to Appearance');
+  assert.equal(ui.by('appearance').getBoundingClientRect().top, 0, '#appearance is at the top of the viewport');
+  assert.deepEqual(ui.current(), ['appearance']);
+  // Control: a real scroll that keeps Appearance the section at the top moves nothing.
+  ui.scrollTo(appearance + (privacy - appearance) / 2); await ui.idle('scrolled within Appearance');
+  assert.ok(ui.by('privacy').getBoundingClientRect().top > 1, 'Privacy has not reached the top');
+  assert.deepEqual(ui.current(), ['appearance']);
+  ui.scrollTo(privacy); await ui.idle('scrolled to Privacy');
+  assert.deepEqual(ui.current(), ['privacy']);
+  ui.scrollTo(0); await ui.idle('scrolled back to the top');
+  assert.deepEqual(ui.current(), ['devices'], 'back at the top (Diagnostics showing), the first entry section is current again');
+  // Outside Settings the column is hidden: a scroll there marks nothing.
+  ui.setView('workspace'); await ui.idle('left Settings');
+  ui.scrollTo(privacy); await ui.idle('scrolled outside Settings');
+  assert.deepEqual(ui.current(), ['devices']);
+});
+
+test('MSGR-11.172 AC1: a hidden section is never marked by scrolling; the shown section at the top is, and one entry is always current', async () => {
+  const ui = await loadSettingsUi();
+  await ui.idle('settings scripts loaded');
+  ui.by('timers').hidden = false; // as timer.js shows it while linked; #username stays hidden (no username)
+  assert.equal(ui.by('username').hidden, true);
+  ui.scrollTo(ui.geometry.offsetOf(ui.by('timers'))); await ui.idle('scrolled to Disappearing messages');
+  assert.deepEqual(ui.current(), ['timers']);
+  for (let y = 0; y <= ui.geometry.scrollMax(); y += 40) {
+    ui.scrollTo(y); await ui.idle(`scrolled to ${y}`);
+    const current = ui.current();
+    assert.equal(current.length, 1, `exactly one entry current at ${y}`);
+    assert.ok(!['username', 'folders'].includes(current[0]), `a hidden section is never current (${current[0]} at ${y})`);
+    assert.ok(ui.visible(ui.by(current[0])), `the current entry's section is shown at ${y}`);
+  }
+});
+
+test('MSGR-11.172 AC2: the column lists its entries in the order of their sections inside main.link-page', async () => {
+  const ui = await loadSettingsUi();
+  const html = await read('src/renderer/index.html');
+  const start = html.indexOf('<main class="link-page">'), end = html.indexOf('</main>', start);
+  const at = ui.navItems().map((b) => html.indexOf(`<section id="${b.getAttribute('data-target')}"`, start));
+  for (const [i, position] of at.entries()) assert.ok(position > start && position < end, `${ui.navItems()[i].textContent}'s section is inside main.link-page`);
+  assert.deepEqual(at, [...at].sort((a, b) => a - b), 'the entries a user sees are the sections in the order they scroll past them');
+  // And as measured on the page: with every entry section shown, each next entry's section lies further down.
+  for (const id of ['username', 'folders', 'timers']) ui.by(id).hidden = false;
+  const tops = ui.navItems().map((b) => ui.geometry.offsetOf(ui.by(b.getAttribute('data-target'))));
+  assert.deepEqual(tops, [...tops].sort((a, b) => a - b));
+  assert.equal(new Set(tops).size, tops.length);
+});
+
+test('MSGR-11.172 AC1: a trusted activation and stories.js\'s #settings-nav[data-open] still mark their entry; the next scroll re-derives', async () => {
+  const ui = await loadSettingsUi();
+  await ui.idle('settings scripts loaded');
+  const privacy = ui.navItems().find((b) => b.getAttribute('data-target') === 'privacy');
+  ui.click(privacy); await ui.idle('Privacy activated');
+  assert.deepEqual(ui.current(), ['privacy']);
+  ui.scrollTo(ui.geometry.offsetOf(ui.by('appearance'))); await ui.idle('scrolled up to Appearance');
+  assert.deepEqual(ui.current(), ['appearance'], 'a scroll away from where the activation left the page re-derives');
+  ui.by('settings-nav').dataset.open = 'calls'; await ui.idle('data-open Calls');
+  assert.deepEqual(ui.current(), ['calls']);
+  assert.equal(ui.by('calls').getBoundingClientRect().top, 0, 'Calls was scrolled to the top');
+  assert.equal(ui.by('settings-nav').dataset.open, undefined, 'the request was taken');
+  ui.scrollTo(ui.geometry.scrollTop() - 100); await ui.idle('scrolled up 100 px');
+  assert.deepEqual(ui.current(), ['notifications'], 'scrolled up into Notifications, it is the section at the top');
 });
 
 test('MSGR-16.12 AC1: the list and this ticket\'s sections show only in the settings view; the older sections keep their own visibility', async () => {
