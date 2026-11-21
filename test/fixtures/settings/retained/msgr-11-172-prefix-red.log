@@ -1,0 +1,219 @@
+# MSGR-11.172-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 4ee139dc15a82cc9bc4eae4fbe2978fef9f9dd4b (git archive), overlaid with ONLY these test files: test/settings-nav-ui.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs; built with the base sources.
+# Command: node --test test/settings-nav-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/settings/prefix-red-msgr-11-172.mjs.
+✖ MSGR-16.12 AC1: the Settings list names every story section, in order, each controlling the section of its owning feature (8.2475ms)
+✔ MSGR-16.12 AC1: in Settings each entry, activated from the keyboard, moves focus INTO its section (its heading) and marks itself current (3.970292ms)
+✔ MSGR-16.12 AC1: an entry whose section is hidden right now says so in the polite note and moves no focus (Username without a username) (2.268459ms)
+✔ MSGR-16.12 AC1: a script-made click navigates nowhere; arrows, Home and End move between the entries (2.368958ms)
+✖ MSGR-16.12 AC1 / MSGR-11.172 AC1: opening Settings marks exactly one entry current, the section at the top (Linked devices, not Appearance) (2.047416ms)
+✖ MSGR-11.172 AC1: after the user scrolls so #appearance is at the top, aria-current moves to its entry (a measured scroll, not presence) (1.983ms)
+✖ MSGR-11.172 AC1: a hidden section is never marked by scrolling; the shown section at the top is, and one entry is always current (2.952584ms)
+✖ MSGR-11.172 AC2: the column lists its entries in the order of their sections inside main.link-page (3.945458ms)
+✖ MSGR-11.172 AC1: a trusted activation and stories.js's #settings-nav[data-open] still mark their entry; the next scroll re-derives (2.049833ms)
+✔ MSGR-16.12 AC1: the list and this ticket's sections show only in the settings view; the older sections keep their own visibility (1.71925ms)
+✔ MSGR-16.12 AC1: settings.css really hides the list and the sections ([hidden] beats their display), and lays the list out as the design column (0.582834ms)
+✔ MSGR-16.12 AC1: the settings column stays in view (sticky, its 1 px border), wraps above the sections on a narrow window, and uses only named values (0.65825ms)
+✔ MSGR-16.12 AC1: Notifications, Calls and Secure backups are honest unavailable states: no enabled control, a stated status, the named gap recorded (1.770584ms)
+✔ MSGR-16.12 AC1 / MSGR-23.4: Privacy keeps phone settings read-only beside the separate local Stories control (5.693375ms)
+✔ MSGR-16.12 AC1: no false success: every trusted and script-made click or key in the unavailable sections sends nothing and changes nothing (1.691041ms)
+✔ MSGR-16.12 AC1: Appearance is the design's Match system / Light / Dark radiogroup over the rail toggle's html[data-theme]; trusted choices only, nothing sent (2.468125ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 10
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 116.612875
+
+✖ failing tests:
+
+test at test/settings-nav-ui.test.mjs:21:1
+✖ MSGR-16.12 AC1: the Settings list names every story section, in order, each controlling the section of its owning feature (8.2475ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      [
+  +     'Appearance',
+  +     'appearance'
+  -     'Linked devices',
+  -     'devices'
+      ],
+      [
+  +     'Privacy',
+  +     'privacy'
+  -     'Chat folders',
+  -     'folders'
+      ],
+      [
+        'Username',
+        'username'
+      ],
+  ...
+      [
+  +     'Chat folders',
+  +     'folders'
+  -     'Appearance',
+  -     'appearance'
+      ],
+      [
+  -     'Privacy',
+  -     'privacy'
+  -   ],
+  -   [
+        'Notifications',
+        'notifications'
+      ],
+      [
+        'Calls',
+  ...
+      [
+  +     'Linked devices',
+  +     'devices'
+  +   ],
+  +   [
+        'Help and About',
+        'about'
+      ]
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:23:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'Appearance', 'appearance' ], [ 'Privacy', 'privacy' ], [ 'Username', 'username' ], [ 'Disappearing messages', 'timers' ], [ 'Chat folders', 'folders' ], [ 'Notifications', 'notifications' ], [ 'Calls', 'calls' ], [ 'Secure backups', 'backups' ], [ 'Linked devices', 'devices' ], [ 'Help and About', 'about' ] ],
+    expected: [ [ 'Linked devices', 'devices' ], [ 'Chat folders', 'folders' ], [ 'Username', 'username' ], [ 'Disappearing messages', 'timers' ], [ 'Appearance', 'appearance' ], [ 'Privacy', 'privacy' ], [ 'Notifications', 'notifications' ], [ 'Calls', 'calls' ], [ 'Secure backups', 'backups' ], [ 'Help and About', 'about' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/settings-nav-ui.test.mjs:87:1
+✖ MSGR-16.12 AC1 / MSGR-11.172 AC1: opening Settings marks exactly one entry current, the section at the top (Linked devices, not Appearance) (2.047416ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'appearance'
+  -   'devices'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:93:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'appearance' ],
+    expected: [ 'devices' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/settings-nav-ui.test.mjs:102:1
+✖ MSGR-11.172 AC1: after the user scrolls so #appearance is at the top, aria-current moves to its entry (a measured scroll, not presence) (1.983ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'appearance'
+  -   'devices'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:105:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'appearance' ],
+    expected: [ 'devices' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/settings-nav-ui.test.mjs:124:1
+✖ MSGR-11.172 AC1: a hidden section is never marked by scrolling; the shown section at the top is, and one entry is always current (2.952584ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'appearance'
+  -   'timers'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:130:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'appearance' ],
+    expected: [ 'timers' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/settings-nav-ui.test.mjs:140:1
+✖ MSGR-11.172 AC2: the column lists its entries in the order of their sections inside main.link-page (3.945458ms)
+  AssertionError [ERR_ASSERTION]: the entries a user sees are the sections in the order they scroll past them
+  + actual - expected
+  
+    [
+  +   49621,
+  +   51931,
+  -   42105,
+  -   44651,
+      46345,
+      48271,
+  +   44651,
+  -   49621,
+  -   51931,
+      53544,
+      54119,
+      55285,
+  +   42105,
+      58319
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:146:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [
+      49621, 51931, 46345,
+      48271, 44651, 53544,
+      54119, 55285, 42105,
+      58319
+    ],
+    expected: [
+      42105, 44651, 46345,
+      48271, 49621, 51931,
+      53544, 54119, 55285,
+      58319
+    ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/settings-nav-ui.test.mjs:154:1
+✖ MSGR-11.172 AC1: a trusted activation and stories.js's #settings-nav[data-open] still mark their entry; the next scroll re-derives (2.049833ms)
+  AssertionError [ERR_ASSERTION]: a scroll away from where the activation left the page re-derives
+  + actual - expected
+  
+    [
+  +   'privacy'
+  -   'appearance'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/settings-nav-ui.test.mjs:161:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'privacy' ],
+    expected: [ 'appearance' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

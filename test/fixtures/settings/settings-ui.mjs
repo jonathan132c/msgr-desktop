@@ -64,5 +64,9 @@ export async function loadSettingsUi({ bridge = 'none', scripts = ['settings-nav
   const click = (node, { untrusted = false } = {}) => dom.dispatch(node, 'click', { isTrusted: !untrusted });
   const key = (node, name, { untrusted = false } = {}) => dom.dispatch(node, 'keydown', { isTrusted: !untrusted, key: name });
   const navItems = () => by('settings-nav').children.filter((n) => n.attrs['data-target'] !== undefined);
-  return { dom, by, idle, setView, click, key, calls, navItems, visible: dom.visible, all: dom.all, document: dom.document, root: dom.html, rail: by('rail-theme') };
+  // MSGR-11.172-DESKTOP: the user scrolling the page (the document) to `y` px, over fixtures/settings/dom.mjs's measured layout.
+  const scrollTo = (y) => dom.geometry.scrollTo(y);
+  const current = () => navItems().filter((b) => b.getAttribute('aria-current') === 'true').map((b) => b.getAttribute('data-target'));
+  return { dom, by, idle, setView, click, key, calls, navItems, current, scrollTo, geometry: dom.geometry, visible: dom.visible, all: dom.all, document: dom.document,
+    root: dom.html, rail: by('rail-theme') };
 }

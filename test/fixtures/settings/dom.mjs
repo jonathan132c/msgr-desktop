@@ -5,6 +5,13 @@
 // isTrusted the test chooses, keyboard focus (document.activeElement, moved only by focus()), and MutationObserver over
 // attribute writes (delivered in a microtask, as the real one). Visibility is MEASURED as the element and every ancestor not
 // hidden; settings.css's [hidden] rules are pinned separately against the shipped stylesheet.
+// MSGR-11.172-DESKTOP: a minimal MEASURED page layout for main.link-page, the document being the scroll container in the
+// settings view (settings.css): its children stack from the page padding, each `heights[id] ?? defaultHeight` px tall, 0 while
+// hidden (itself or an ancestor), the settings column 0 (it sits in its own grid column beside the sections) and .link-layout 0
+// in the settings view (workspace.css). getBoundingClientRect() is that offset minus the document's scrollTop (a nested node
+// reports its page-level block's box); scrollIntoView() and scrollTo() clamp scrollTop to the page's end and, only when it moved,
+// deliver ONE 'scroll' event to the document's listeners in a microtask (the browser's next frame), as a real scroll does.
+const pagePadding = 48, defaultHeight = 240, viewportHeight = 600;
 const voids = new Set(['input', 'br', 'img', 'meta', 'link', 'hr']);
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const attrsOf = (text) => Object.fromEntries([...text.matchAll(/([a-zA-Z:-]+)(?:="([^"]*)")?/g)].map((m) => [m[1], decode(m[2] ?? '')]));
@@ -38,7 +45,12 @@ export function createDom() {
       appendChild(child) { child.parentNode = this; this.children.push(child); if (child.id) byId.set(child.id, child); return child; },
       contains(other) { for (let at = other; at; at = at.parentNode) if (at === this) return true; return false; },
       focus() { document.activeElement = this; document.focused.push(this); },
-      scrollIntoView() { this.scrolled = (this.scrolled ?? 0) + 1; },
+      scrollIntoView() { this.scrolled = (this.scrolled ?? 0) + 1; const block = blockOf(this); if (block) scrollTo(offsetOf(block)); },
+      getBoundingClientRect() {
+        const block = blockOf(this);
+        const top = this === pageRoot() ? -scroll.top : block ? offsetOf(block) - scroll.top : 0, height = block ? heightOf(block) : 0;
+        return { top, bottom: top + height, height, left: 0, right: 0, width: 0 };
+      },
       // MSGR-23.4-DESKTOP: as HTMLElement.click(), a SCRIPT-made click (isTrusted false) that bubbles.
       click() { dispatch(this, 'click', { isTrusted: false }); },
     };
@@ -76,7 +88,31 @@ export function createDom() {
   class MutationObserver { constructor(fn) { this.fn = fn; } observe(target, options = {}) { observers.push({ fn: this.fn, target, options, observer: this }); } disconnect() {} }
   const html = element('html'), body = element('body');
   html.appendChild(body);
-  Object.assign(document, { documentElement: html, body, getElementById: (id) => byId.get(id) ?? null, createElement: (tag) => element(tag), addEventListener: () => {} });
+  // MSGR-11.172-DESKTOP: only 'scroll' reaches the document's listeners (no other event is routed to the document).
+  const documentListeners = {};
+  Object.assign(document, { documentElement: html, body, getElementById: (id) => byId.get(id) ?? null, createElement: (tag) => element(tag),
+    addEventListener: (type, fn) => { (documentListeners[type] ??= []).push(fn); } });
+  /** MSGR-11.172-DESKTOP: the measured page layout (see the header). */
+  const scroll = { top: 0 }, heights = {};
+  const pageRoot = () => body.children.find((n) => n.localName === 'main' && n.className.split(' ').includes('link-page')) ?? null;
+  const blockOf = (node) => { const main = pageRoot(); for (let at = node; at; at = at.parentNode) if (at.parentNode === main && main) return at; return null; };
+  const heightOf = (block) => {
+    for (let at = block; at; at = at.parentNode) if (at.hidden) return 0;
+    if (block.id === 'settings-nav' || (block.className.split(' ').includes('link-layout') && body.attrs['data-view'] === 'settings')) return 0;
+    return heights[block.id] ?? defaultHeight;
+  };
+  const offsetOf = (block) => {
+    let top = pagePadding;
+    for (const child of pageRoot().children) { if (child === block) return top; top += heightOf(child); }
+    return top;
+  };
+  const scrollMax = () => { const main = pageRoot(); return main ? Math.max(0, main.children.reduce((sum, c) => sum + heightOf(c), 2 * pagePadding) - viewportHeight) : 0; };
+  const scrollTo = (y) => {
+    const next = Math.min(Math.max(0, y), scrollMax());
+    if (next === scroll.top) return;
+    scroll.top = next;
+    queueMicrotask(() => { for (const fn of documentListeners.scroll ?? []) fn({ type: 'scroll', target: document, isTrusted: true }); });
+  };
   /** Dispatches a bubbling event; `isTrusted` false is a script-made event. */
   const dispatch = (node, type, { isTrusted = true, key } = {}) => {
     const event = { type, target: node, isTrusted, key, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
@@ -85,5 +121,7 @@ export function createDom() {
   };
   const visible = (node) => { for (let at = node; at; at = at.parentNode) if (at.hidden) return false; return true; };
   const all = (node) => [node, ...node.children.flatMap(all)];
-  return { document, html, body, parse, element, dispatch, visible, all, MutationObserver, byId };
+  /** MSGR-11.172-DESKTOP: the document's scroll position and each page block's measured offset, for the scroll tests. */
+  const geometry = { scrollTo, scrollTop: () => scroll.top, scrollMax, offsetOf: (node) => offsetOf(blockOf(node)), heights, viewportHeight };
+  return { document, html, body, parse, element, dispatch, visible, all, MutationObserver, byId, geometry };
 }
