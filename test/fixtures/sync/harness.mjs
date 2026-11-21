@@ -93,13 +93,15 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   // The put spy records the size of every value the coordinator persists (namespace, id, JSON length); it forwards to the real store.
   // MSGR-14.22-DESKTOP: `held` (set by holdPut()) holds the NEXT put until its release, then forwards it to the real store.
   const puts = [], spied = new WeakMap();
-  let snapshotReads = 0;
+  let snapshotReads = 0, progressReads = 0;
   let held = null;
   const observed = (s) => {
     const write = (ns, id, value) => { puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); };
     // Forward every read; the listing regression observes only an aggregate count of linked-state reads, never contents.
     if (!spied.has(s)) spied.set(s, Object.freeze({ get: (ns, id) => {
       if (ns === syncNamespace && id === linkedStateRecordId) snapshotReads++;
+      // MSGR-11.75-DESKTOP: the account-sync progress record's reads, counted the same way (no contents).
+      if (ns === syncNamespace && id === 'account-sync') progressReads++;
       return s.get(ns, id);
     }, recordToken: (ns, id) => s.recordToken(ns, id),
       put: (ns, id, value) => {
@@ -157,7 +159,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   };
   const h = {
     linked, ctx, phone: thePhone, session, mailbox, sync, account: accountSync, search, chats, requests, acks, timers, opens, answers, puts,
-    snapshotReads: () => snapshotReads, clock, settled, store: () => store, hooks, http, context,
+    snapshotReads: () => snapshotReads, progressReads: () => progressReads, clock, settled, store: () => store, hooks, http, context,
     /** The server's live own devices besides this computer (mutable: a test links or relinks a device mid-run). */
     live, ownDevice,
     /** The PUT /v1/messages bodies this computer sent, parsed. */

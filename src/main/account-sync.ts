@@ -138,50 +138,73 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       if (held[queue].length > maxRetained) { held[queue].shift()?.fill(0); counts.unavailable++; }
     }
   }
-  /** The oldest retained document of `queue`: the persisted list first, then the held ones. */
-  const oldest = (r: Ready, queue: Queue): { persisted: string | null; doc: Buffer } | null => {
-    let first: string | undefined;
-    try { first = readAccountProgress(r.store)[queue][0]; } catch { first = undefined; }
-    if (first !== undefined) return { persisted: first, doc: Buffer.from(first, 'base64') };
+  /**
+   * The oldest retained document of `queue`: the persisted list first, then the held ones. MSGR-11.75-DESKTOP: `known` is the
+   * record this lane itself just wrote (forget() / send()), reused instead of a fresh read + clone; absent, it is read (fail closed).
+   */
+  type Item = { persisted: string | null; doc: Buffer; progress: Progress | null };
+  const oldest = (r: Ready, queue: Queue, known: Progress | null = null): Item | null => {
+    let progress: Progress | null = known;
+    if (!progress) try { progress = readAccountProgress(r.store); } catch { progress = null; }
+    const first = progress?.[queue][0];
+    if (first !== undefined) return { persisted: first, doc: Buffer.from(first, 'base64'), progress };
     const doc = held[queue][0];
-    return doc ? { persisted: null, doc } : null;
+    return doc ? { persisted: null, doc, progress } : null;
   };
   const retained = (r: Ready, queue: Queue) => oldest(r, queue) !== null;
-  /** Drops a retained inbound document once applied (or no longer decodable); false when the record could not be written. */
-  async function forget(r: Ready, item: { persisted: string | null }): Promise<boolean> {
-    if (item.persisted === null) { held.inbound.shift()?.fill(0); return true; }
+  /**
+   * Drops a retained inbound document once applied (or no longer decodable); false when the record could not be written, else
+   * the record as it now stands (null: a held document, the record not read).
+   */
+  async function forget(r: Ready, item: { persisted: string | null }): Promise<Progress | null | false> {
+    if (item.persisted === null) { held.inbound.shift()?.fill(0); return null; }
     try {
       const progress = readAccountProgress(r.store);
-      if (progress.inbound[0] === item.persisted) await r.store.put(syncNamespace, accountSyncRecordId, { ...progress, inbound: progress.inbound.slice(1) });
-      return true;
+      if (progress.inbound[0] !== item.persisted) return progress;
+      const next = { ...progress, inbound: progress.inbound.slice(1) };
+      await r.store.put(syncNamespace, accountSyncRecordId, next);
+      return next;
     } catch { counts.unavailable++; return false; }
   }
-  /** Re-applies retained inbound documents, then (when `outbound`) re-sends retained outbound ones, oldest first; each list stops at its first that still fails. */
+  /**
+   * Re-applies retained inbound documents, then (when `outbound`) re-sends retained outbound ones, oldest first; each list stops at
+   * its first that still fails. MSGR-11.75-DESKTOP: each step hands the record it wrote to the next, so a drained item costs ONE
+   * read of the record (the fresh fail-closed read before its write), not three.
+   */
   async function drain(r: Ready, outbound: boolean): Promise<void> {
+    let known: Progress | null = null;
     for (let n = 0; n < 2 * maxRetained; n++) {
-      const item = oldest(r, 'inbound');
+      const item = oldest(r, 'inbound', known);
       if (!item) break;
       const event = decodeAccountDocument(item.doc);
-      if ((event && (await reduce(r, event)) === null) || !(await forget(r, item))) break;
+      if (event && (await reduce(r, event)) === null) break;
+      const left = await forget(r, item);
+      if (left === false) break;
+      known = left;
     }
     if (!outbound) return;
+    known = null;
     for (let n = 0; n < 2 * maxRetained; n++) {
-      const item = oldest(r, 'outbound');
-      if (!item || !(await send(r, item.doc, item.persisted))) return;
+      const item = oldest(r, 'outbound', known);
+      const queued = item && (await send(r, item.doc, item.persisted, item.progress));
+      if (!item || !queued) return;
+      known = queued.progress;
       if (item.persisted === null) held.outbound.shift();
       // Queued, but its removal could not be recorded: stop rather than queue it again now (a later drain re-sends it once).
-      else if (oldest(r, 'outbound')?.persisted === item.persisted) return;
+      else if (oldest(r, 'outbound', known)?.persisted === item.persisted) return;
     }
   }
   /**
-   * Seals `doc` to every other own device and queues ONE outbox entry; false when nothing could be queued. `retained` (the
-   * persisted outbound head it came from) leaves the list in the same put that records the send.
+   * Seals `doc` to every other own device and queues ONE outbox entry; false when nothing could be queued, else the record as
+   * written (null when that write failed). `retained` (the persisted outbound head it came from) leaves the list in the same
+   * put that records the send. `known` (MSGR-11.75-DESKTOP) is the record the caller read just now, with no await since.
    */
-  async function send(r: Ready, doc: Buffer, retained: string | null = null): Promise<boolean> {
+  async function send(r: Ready, doc: Buffer, retained: string | null = null, known: Progress | null = null): Promise<false | { progress: Progress | null }> {
     const sessions = ports.sessions(r);
     if (!sessions) { counts['session-failed']++; return false; }
     let before: Progress;
-    try { before = readAccountProgress(r.store); } catch { counts.unavailable++; return false; }
+    if (known) before = known;
+    else try { before = readAccountProgress(r.store); } catch { counts.unavailable++; return false; }
     const peers = before.devices.filter((d) => d !== r.ctx.deviceId);
     for (const peer of peers) {
       if (!before.refresh.includes(peer) && await sessions.hasSession(peer)) continue;
@@ -204,9 +227,11 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
     try {
       const progress = readAccountProgress(r.store);
       const outbound = retained !== null && progress.outbound[0] === retained ? progress.outbound.slice(1) : progress.outbound;
-      await r.store.put(syncNamespace, accountSyncRecordId, { ...progress, sends: progress.sends + 1, refresh: progress.refresh.filter((d) => !peers.includes(d)), outbound });
+      const next = { ...progress, sends: progress.sends + 1, refresh: progress.refresh.filter((d) => !peers.includes(d)), outbound };
+      await r.store.put(syncNamespace, accountSyncRecordId, next);
+      return { progress: next };
     } catch { counts.unavailable++; }
-    return true;
+    return { progress: null };
   }
   /** A 409/410 to one of our entries: correct the persisted own-device set / stale sessions, then re-send that document (bounded). */
   async function correct(entry: Readonly<{ id: string; destinationAci: string }>, answer: SendAnswer): Promise<void> {

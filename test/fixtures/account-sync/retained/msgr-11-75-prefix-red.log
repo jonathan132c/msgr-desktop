@@ -1,0 +1,105 @@
+# MSGR-11.75-DESKTOP pre-fix red run on the BASE (fix-cause rubric: the signal before the diff).
+# Base: a2b6affea7c2b9c44642e90768e8bcfaa29ff77a (git archive), overlaid with ONLY these files: test/account-sync.test.mjs, test/fixtures/sync/harness.mjs; built with the base sources.
+# Command 1 (nits 2 + 3 + 4, expected RED): node --test test/account-sync.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/account-sync/prefix-red-msgr-11-75.mjs.
+✔ MSGR-11.110 N1 validated account snapshots and chat selectors reuse unchanged committed state, own their collections and reject malformed replacements (1558.696375ms)
+✔ AC1 table covers every event family of the closed inventory exactly once (0.18375ms)
+✔ AC1 phone -> desktop: the retained MSGR-7.5-IOS producer bytes apply through the production path, each state once (9528.023875ms)
+✔ AC1 phone -> desktop: every table row applies once and lands in the store it names (history, activity, synced rows, settings) (7781.674708ms)
+✔ AC1 desktop -> phone: every family leaves as one own-aci sync entry the phone decrypts to a schema-valid producer document (8129.898917ms)
+✔ AC1 duplicate delivery: a redelivered envelope guid is stored, decrypted and applied once (5583.845667ms)
+✔ AC1 replay: the same changes again under new guids (and the whole table twice) converge with zero further writes (18663.321875ms)
+✔ AC1 concurrent changes: last writer wins per state key, an equal timestamp is decided by UTF-8 bytes (the producer's documented winner) (13425.449583ms)
+✔ AC1 offline catch-up: a backlog persisted while the app was not processing applies once, in order, on the next launch; a further relaunch re-applies nothing (7333.923958ms)
+✔ AC1 offline catch-up desktop -> phone: a change that could not be sealed offline is retained, survives a quit, and reaches the phone once on reconnect (2098.530167ms)
+✔ AC1 a failed inbound apply is retained, not lost: applied once when the store recovers (relaunch, or the next document) (3428.457166ms)
+✔ AC1 authorization: a foreign aci is refused BEFORE decryption, a foreign identity by the trust check, tampered ciphertext as decrypt; none applies (6419.065917ms)
+✔ AC1 another own device: the 409 corrects the account set (phone kept), the change is re-sent at once to both, and both decrypt it (2951.42625ms)
+✖ MSGR-11.75 N3 at the cap a delete: tombstone outlives older message keys, so a replayed copy of the deleted message stays refused (185.46475ms)
+✔ MSGR-11.75 N3 several new keys at the cap evict that many oldest message keys, equal times in key order (as the stable sort did) (174.539375ms)
+✖ MSGR-11.75 N2 applying k events reads and validates the account-state record once, and the next read equals a fresh one (0.480875ms)
+✖ MSGR-11.75 N4 draining k retained documents reads the progress record about once per item, with the same writes and final record (5339.202291ms)
+✔ AC1 the received hook is wired in the production composition root (main.ts), not only in the harness (1.518792ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 15
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 92750.077959
+
+✖ failing tests:
+
+test at test/account-sync.test.mjs:348:1
+✖ MSGR-11.75 N3 at the cap a delete: tombstone outlives older message keys, so a replayed copy of the deleted message stays refused (185.46475ms)
+  AssertionError [ERR_ASSERTION]: the OLDEST key, but a tombstone: kept while other message keys remain
+  + actual - expected
+  
+  + undefined
+  - [
+  -   1,
+  -   '1'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/account-sync.test.mjs:355:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: [ 1, '1' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/account-sync.test.mjs:381:1
+✖ MSGR-11.75 N2 applying k events reads and validates the account-state record once, and the next read equals a fresh one (0.480875ms)
+  AssertionError [ERR_ASSERTION]: 8 reads of the account-state record for 8 applied events (only the first reads it)
+  
+  8 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/account-sync.test.mjs:392:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 8,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/account-sync.test.mjs:402:1
+✖ MSGR-11.75 N4 draining k retained documents reads the progress record about once per item, with the same writes and final record (5339.202291ms)
+  AssertionError [ERR_ASSERTION]: 50 reads of the record for 16 drained items (one per item + one per list)
+      at TestContext.<anonymous> (file://<base>/test/account-sync.test.mjs:412:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+# Command 2 (nit 1, the BASE contract suite where ../../../boards does not resolve, as in CI; expected a SILENT SKIP, exit 0):
+# node --test test/account-sync-contract.test.mjs   (exit 0, skipped 1)
+✔ AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map (0.972541ms)
+✔ AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling (0.166834ms)
+﹣ AC3: the proposal re-carries every published producer fact unchanged (the published MSGR-7.5-IOS record) (0.039458ms) # MSGR board store not present in this checkout
+✔ AC3 schema: the retained published schema resolves and its required sets, enums and closure equal the decoder's, object by object (2.373375ms)
+✔ AC3 counterpart: every retained MSGR-7.5-IOS producer vector decodes, round-trips byte-for-byte through the production encoder and conforms to the schema (1.5005ms)
+✔ AC3 closed inventory: an unknown kind, unknown/null/mistyped field, wrong enum spelling, v != 1 or a bad folder list refuses the WHOLE document (0.583541ms)
+✔ AC4: every mutation applies exactly once to the record bytes it claims (0.168375ms)
+✔ AC4: the retained contract_gate.py receipts checked these exact records and schema, and every scenario held (1.623333ms)
+✔ AC4 publish: the real contract_gate.py --publish wrote this exact proposal into an isolated store copy, and its read-back matches (0.513375ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 85.863709

@@ -16,6 +16,7 @@
   "producerRecord": {
     "key": "MSGR-7.5-IOS",
     "source": "MSGR board contract store contracts/msgr-7-5-ios.yaml (published, unchanged this round)",
+    "file": "test/fixtures/account-sync/msgr-7-5-ios.yaml",
     "sha256": "c2a9d914431ca6db4d8eadcc983e10cf93dc43b54c709b1c69f79d653a3b4cbe"
   }
 }

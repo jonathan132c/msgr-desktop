@@ -19,7 +19,10 @@ const read = (path) => readFile(new URL(path, root), 'utf8');
 const proposalText = await read(proposalFile);
 const record = parseYamlSubset(proposalText);
 const req = record.dependsOn[0].requires;
-const producerText = await readFile(new URL('../../../boards/MSGR/contracts/msgr-7-5-ios.yaml', root), 'utf8').catch(() => null);
+// MSGR-11.75-DESKTOP: the published MSGR-7.5-IOS record is retained VERBATIM in this repo (sha256-pinned in provenance.json, as
+// the vectors and schema are), so the re-carry and upstream-mutation checks run in every checkout, CI included, and a missing
+// or drifted copy fails instead of silently skipping (the earlier read left the repo for ../../../boards).
+const producerText = await read('test/fixtures/account-sync/msgr-7-5-ios.yaml');
 const decodes = (value) => decodeAccountDocument(Buffer.from(typeof value === 'string' ? value : JSON.stringify(value), 'utf8'));
 
 test('AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map', () => {
@@ -48,9 +51,9 @@ test('AC3: every field/wire fact is the production decoder\'s exported name, nul
   assert.deepEqual([...sentContentKinds], ['text', 'reaction', 'edit', 'pin', 'timerUpdate']);
 });
 
-test('AC3: the proposal re-carries every published producer fact unchanged (the published MSGR-7.5-IOS record)', { skip: producerText === null ? 'MSGR board store not present in this checkout' : false }, () => {
+test('AC3: the proposal re-carries every published producer fact unchanged (the published MSGR-7.5-IOS record)', () => {
+  assert.equal(sha256(producerText), provenance.producerRecord.sha256, 'fixtures/account-sync/msgr-7-5-ios.yaml is the producer record the proposal was transcribed from, unchanged');
   const published = parseYamlSubset(producerText).exposes.find((e) => e.name === 'msgr-linked-account-state-v1');
-  assert.equal(sha256(producerText), provenance.producerRecord.sha256, 'the producer record the proposal was transcribed from');
   assert.deepEqual(req.fields, published.spec.fields);
   assert.deepEqual(req.wire, published.spec.wire);
 });
@@ -137,7 +140,7 @@ test('AC3 closed inventory: an unknown kind, unknown/null/mistyped field, wrong 
 
 test('AC4: every mutation applies exactly once to the record bytes it claims', () => {
   for (const m of consumerMutations) assert.notEqual(mutateEntry(proposalText, m.name, m.from, m.to), proposalText, m.scenario);
-  if (producerText !== null) for (const m of upstreamMutations) assert.notEqual(mutateEntry(producerText, m.name, m.from, m.to), producerText, m.scenario);
+  for (const m of upstreamMutations) assert.notEqual(mutateEntry(producerText, m.name, m.from, m.to), producerText, m.scenario);
 });
 
 test('AC4: the retained contract_gate.py receipts checked these exact records and schema, and every scenario held', async () => {

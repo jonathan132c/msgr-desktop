@@ -33,7 +33,7 @@ import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, typ
  */
 export const accountNamespace = syncNamespace;
 export const accountStateRecordId = 'account-state', accountStateFormat = 'msgr-account-state/1';
-/** How many state keys are kept; past it the oldest message-scoped keys go first (the account-wide keys always stay). */
+/** How many state keys are kept; past it the oldest message-scoped keys go first, delete: tombstones last (MSGR-11.75-DESKTOP; the account-wide keys always stay). */
 export const maxVersions = 50_000;
 export type Version = readonly [timestamp: number, value: string];
 export type AccountState = Readonly<{ format: typeof accountStateFormat; versions: Readonly<Record<string, Version>> }>;
@@ -372,20 +372,66 @@ export const draftKey = (scope: DraftScope, target: string) => `draft:${scope}:$
 
 const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:') || key.startsWith('verify:')
   || key.startsWith('chatpin:');
-/** Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op. */
+/**
+ * MSGR-11.75-DESKTOP: the `count` keys the cap evicts: message-scoped, not just set, oldest timestamp first (equal times in key
+ * order, as the stable sort did), chosen in one linear pass that keeps only the `count` best (normally one), never a sort of
+ * all ~maxVersions keys. A delete: tombstone goes only once no other message-scoped key is left, so a replayed copy of a
+ * deleted message cannot come back while older state remains, and the cap stays bounded.
+ */
+function evictable(keys: readonly string[], versions: Readonly<Record<string, Version>>, keep: Readonly<Record<string, Version>>, count: number): string[] {
+  const picked: string[] = [];
+  for (const tombstones of [false, true]) {
+    const need = count - picked.length, best: string[] = [];
+    if (need <= 0) break;
+    const at = (k: string) => (versions[k] as Version)[0];
+    for (const k of keys) {
+      if (accountWide(k) || Object.hasOwn(keep, k) || k.startsWith('delete:') !== tombstones) continue;
+      const t = at(k);
+      if (best.length === need && t >= at(best[need - 1] as string)) continue;
+      let i = best.length;
+      while (i > 0 && at(best[i - 1] as string) > t) i--;
+      best.splice(i, 0, k);
+      if (best.length > need) best.pop();
+    }
+    picked.push(...best);
+  }
+  return picked;
+}
+/** MSGR-11.75-DESKTOP: per store, how many account-state puts have started (only applyAccountEvent writes the record). */
+const putsStarted = new WeakMap<AccountReader, number>();
+/**
+ * Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op.
+ * MSGR-11.75-DESKTOP: the record this put commits becomes readAccountState's snapshot under the committed record token, so the
+ * next event reads it without re-reading and re-validating every entry. It is seeded only when the record is exactly what a
+ * fresh read would accept (each newly set version re-checked, at most maxVersions keys) and no later put on this store started
+ * meanwhile, so the token read after the put names THIS commit; otherwise the next read validates afresh, as before.
+ * Declined (nit 2's remainder, with reason): the one O(n) copy of the versions map and the whole-record put stay. The record
+ * is ONE msgr-account-state/1 record by format; splitting it into per-key records is a storage-format change with a
+ * migration, beyond a review nit, and the copy is what keeps the cached snapshot immutable for its other readers.
+ */
 export async function applyAccountEvent(ports: ReducerPorts, event: LinkedEvent): Promise<'applied' | 'unchanged'> {
   const state = readAccountState(ports.store);
   const change = accountReducers[familyOf(event)](state, event, ports.ownAci);
   if (!change) return 'unchanged';
   if (change.effect) await change.effect(ports);
-  const versions: Record<string, Version> = { ...state.versions, ...change.set };
+  const versions: Record<string, Version> = { ...state.versions };
+  let valid = true;
+  for (const [key, x] of Object.entries(change.set)) {
+    if (!Array.isArray(x) || x.length !== 2 || !count(x[0]) || typeof x[1] !== 'string') valid = false;
+    versions[key] = Object.freeze([x[0], x[1]] as const);
+  }
   for (const key of change.drop) delete versions[key];
   const keys = Object.keys(versions);
-  if (keys.length > maxVersions) {
-    const evict = keys.filter((k) => !accountWide(k) && !Object.hasOwn(change.set, k)).sort((a, b) => (versions[a] as Version)[0] - (versions[b] as Version)[0]);
-    for (const key of evict.slice(0, keys.length - maxVersions)) delete versions[key];
-  }
+  if (keys.length > maxVersions) for (const key of evictable(keys, versions, change.set, keys.length - maxVersions)) delete versions[key];
+  const mine = (putsStarted.get(ports.store) ?? 0) + 1;
+  putsStarted.set(ports.store, mine);
   await ports.store.put(accountNamespace, accountStateRecordId, { format: accountStateFormat, versions });
+  if (valid && Object.keys(versions).length <= maxVersions && putsStarted.get(ports.store) === mine && ports.store.recordToken) {
+    try {
+      const token = ports.store.recordToken(accountNamespace, accountStateRecordId);
+      snapshots.set(ports.store, { token, state: Object.freeze({ format: accountStateFormat, versions: Object.freeze(versions) }) });
+    } catch { snapshots.delete(ports.store); }
+  }
   return 'applied';
 }
 

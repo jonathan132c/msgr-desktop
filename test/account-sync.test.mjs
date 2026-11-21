@@ -8,8 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accountSyncRecordId, readAccountProgress } from '../dist/main/account-sync.js';
-import { accountFamilies } from '../dist/main/account-sync-codec.js';
-import { acceptedPeers, accountView, blockedPeers, conversationPins, conversationTimers, readAccountState } from '../dist/main/account-sync-reducers.js';
+import { accountFamilies, encodeAccountDocument } from '../dist/main/account-sync-codec.js';
+import { acceptedPeers, accountView, applyAccountEvent, blockedPeers, conversationPins, conversationTimers, maxVersions, readAccountState } from '../dist/main/account-sync-reducers.js';
 import { chatRef } from '../dist/main/chats.js';
 import { readApplied } from '../dist/main/sync.js';
 import { otherAci } from './fixtures/provisioning/phone.mjs';
@@ -333,6 +333,90 @@ test('AC1 another own device: the 409 corrects the account set (phone kept), the
     assert.deepEqual(await h.phoneReads(), [expected], 'the parked 409 entry never reached the phone; the corrected re-send did');
     assert.equal((await h.reads(other)).at(-1), expected, 'the other own device decrypts the same change');
     assert.ok(h.store().get('profile', accountSyncRecordId), 'the corrected set is persisted');
+    quiet(h);
+  } finally { await h.cleanup(); }
+});
+
+/** An in-memory store at exactly maxVersions keys (the chat-requests.test.mjs eviction idiom), for the reducer alone. */
+async function atCap(versions) {
+  const values = new Map(), store = { get: (ns, id) => values.get(`${ns}/${id}`), put: async (ns, id, v) => { values.set(`${ns}/${id}`, structuredClone(v)); } };
+  assert.equal(Object.keys(versions).length, maxVersions);
+  await store.put('profile', 'account-state', { format: 'msgr-account-state/1', versions });
+  return { store, ownAci: bob, history: null, activity: null };
+}
+
+test('MSGR-11.75 N3 at the cap a delete: tombstone outlives older message keys, so a replayed copy of the deleted message stays refused', async () => {
+  const deleted = `delete:${bob}:5`, versions = { [deleted]: [1, '1'] };
+  for (let i = 0; i < maxVersions - 1; i++) versions[`reaction:${alice}:${i + 10}`] = [i + 10, 'x'];
+  const ports = await atCap(versions);
+  assert.equal(await applyAccountEvent(ports, events.reaction(alice, 9e12, alice, 5, '👍')), 'applied');
+  let kept = readAccountState(ports.store).versions;
+  assert.equal(Object.keys(kept).length, maxVersions);
+  assert.deepEqual(kept[deleted], [1, '1'], 'the OLDEST key, but a tombstone: kept while other message keys remain');
+  assert.equal(kept[`reaction:${alice}:10`], undefined, 'the oldest non-tombstone message key went instead');
+  assert.deepEqual(kept[`reaction:${alice}:11`], [11, 'x']);
+  assert.equal(await applyAccountEvent(ports, events.text(alice, 5, 'deleted text')), 'unchanged', 'the phone replaying the deleted message records nothing');
+  kept = readAccountState(ports.store).versions;
+  assert.equal(kept[`sent:${bob}:5`], undefined);
+  // Only tombstones left: the oldest goes (the cap stays bounded).
+  const tombs = Object.fromEntries(Array.from({ length: maxVersions }, (_, i) => [`delete:${alice}:${i}`, [i + 1, '1']]));
+  const only = await atCap(tombs);
+  assert.equal(await applyAccountEvent(only, events.reaction(alice, 9e12, alice, 9e12, '👍')), 'applied');
+  kept = readAccountState(only.store).versions;
+  assert.deepEqual([Object.keys(kept).length, kept[`delete:${alice}:0`], kept[`delete:${alice}:1`]], [maxVersions, undefined, [2, '1']]);
+});
+
+test('MSGR-11.75 N3 several new keys at the cap evict that many oldest message keys, equal times in key order (as the stable sort did)', async () => {
+  const versions = { [`accept:${alice}`]: [0, '1'] };
+  for (let i = 0; i < maxVersions - 1; i++) versions[`reaction:${alice}:${i}`] = [i < 4 ? 10 : i + 10, 'x'];
+  const ports = await atCap(versions);
+  assert.equal(await applyAccountEvent(ports, events.readSync(9e12, 'read', alice, [9e12, 9e12 + 1, 9e12 + 2])), 'applied');
+  const kept = readAccountState(ports.store).versions;
+  assert.equal(Object.keys(kept).length, maxVersions);
+  assert.deepEqual([0, 1, 2, 3].map((i) => kept[`reaction:${alice}:${i}`]), [undefined, undefined, undefined, [10, 'x']], 'the first three of four equal times');
+  assert.deepEqual(kept[`accept:${alice}`], [0, '1'], 'account-wide: never evicted');
+  for (const ts of [9e12, 9e12 + 1, 9e12 + 2]) assert.deepEqual(kept[`receipt:${alice}:${ts}`], [9e12, 'read'], 'the keys just set stay');
+});
+
+test('MSGR-11.75 N2 applying k events reads and validates the account-state record once, and the next read equals a fresh one', async () => {
+  // A token store as device-store.ts: the record's token moves on each commit; get() hands out a copy and is counted.
+  const values = new Map(), tokens = new Map();
+  let gets = 0;
+  const store = {
+    get: (ns, id) => { if (id === 'account-state') gets++; const v = values.get(`${ns}/${id}`); return v === undefined ? undefined : structuredClone(v); },
+    recordToken: (ns, id) => { const k = `${ns}/${id}`; if (!tokens.has(k)) tokens.set(k, Symbol()); return tokens.get(k); },
+    put: async (ns, id, v) => { const k = `${ns}/${id}`, copy = structuredClone(v); await Promise.resolve(); values.set(k, copy); if (tokens.has(k)) tokens.set(k, Symbol()); },
+  };
+  const ports = { store, ownAci: bob, history: null, activity: null }, k = 8;
+  for (let i = 0; i < k; i++) assert.equal(await applyAccountEvent(ports, events.reaction(alice, T + i, alice, T - i, '👍')), 'applied');
+  assert.equal(gets, 1, `${gets} reads of the account-state record for ${k} applied events (only the first reads it)`);
+  const cached = readAccountState(store);
+  assert.equal(gets, 1, 'the committed record is the snapshot');
+  assert.ok(Object.isFrozen(cached.versions) && Object.values(cached.versions).every(Object.isFrozen), 'the seeded snapshot is immutable');
+  assert.deepEqual(cached, readAccountState({ get: store.get }), 'the seeded snapshot equals a fresh validated read of what was put');
+  // Overlapping puts: only the LAST started put may seed, so whatever the snapshot holds is what the store committed last.
+  await Promise.all([applyAccountEvent(ports, events.reaction(alice, T + 100, alice, T, '❤️')), applyAccountEvent(ports, events.reaction(alice, T + 101, alice, T + 1, '❤️'))]);
+  assert.deepEqual(readAccountState(store), readAccountState({ get: store.get }), 'after overlapping puts the snapshot is the committed record');
+});
+
+test('MSGR-11.75 N4 draining k retained documents reads the progress record about once per item, with the same writes and final record', async () => {
+  const h = await pairedHarness();
+  try {
+    const k = 8, inbound = Array.from({ length: k }, (_, i) => events.blockSync(T + i, alice, i % 2 === 0));
+    const outbound = Array.from({ length: k }, (_, i) => events.pin(alice, T + 100 + i, alice, T));
+    h.disconnect(); h.network.down = true;
+    const before = readAccountProgress(h.store()), b64 = (e) => encodeAccountDocument(e).toString('base64');
+    await h.store().put('profile', accountSyncRecordId, { ...before, inbound: inbound.map(b64), outbound: outbound.map(b64) });
+    const reads = h.progressReads(), puts = h.puts.length;
+    await h.account.resume(); await h.settled('retained documents drained');
+    assert.ok(h.progressReads() - reads <= 2 * k + 2, `${h.progressReads() - reads} reads of the record for ${2 * k} drained items (one per item + one per list)`);
+    const written = h.puts.slice(puts).filter((p) => p.ns === 'profile' && (p.id === 'account-state' || p.id === accountSyncRecordId)).map((p) => p.id);
+    assert.deepEqual(written, [...Array.from({ length: k }, () => ['account-state', accountSyncRecordId]).flat(), ...Array(k).fill(accountSyncRecordId)],
+      'each inbound item: its apply, then its removal; each outbound item: one write recording the send');
+    assert.deepEqual(readAccountProgress(h.store()), { ...before, sends: before.sends + k, refresh: [], inbound: [], outbound: [] });
+    assert.deepEqual([applied(h).blockSync, view(h).blocks[alice], h.mailbox.counts().pending], [k, false, k]);
+    h.network.down = false; await h.reconnect();
+    assert.deepEqual(await h.phoneReads(), outbound.map(canonical), 'the phone decrypts every retained change once, oldest first');
     quiet(h);
   } finally { await h.cleanup(); }
 });
