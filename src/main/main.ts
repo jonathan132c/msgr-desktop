@@ -30,7 +30,7 @@ import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-cod
 import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';
 import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';
-import { startPrivateDiagnostics } from './diagnostics.js';
+import { startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';
 import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';
 import { createHistoryImport, type HistoryImport } from './history-import.js';
 import { idleBoundary } from './idle-boundary.js';
@@ -94,7 +94,31 @@ app.enableSandbox();
 // crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,
 // for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory
 // snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.
-let diagnostics: ReturnType<typeof startPrivateDiagnostics>;
+// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the
+// diagnostics.* capabilities await, and a crash seen before it settles is recorded (consent-gated) once it has.
+let diagnostics: Promise<PrivateDiagnostics> | null = null;
+const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };
+/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */
+async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {
+  let cipher: DiagnosticsCipher, available = true;
+  try {
+    cipher = await openDiagnosticsCipher(profileDir, safeStorage);
+    migrateDiagnostics(profileDir, cipher);
+  } catch {
+    const refused = () => { throw new Error('diagnostics encryption unavailable'); };
+    cipher = { encrypt: refused, decrypt: refused }; available = false;
+  }
+  return startPrivateDiagnostics({ proc: process, consent: loadConsent(profileDir, cipher), available,
+    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },
+    save: (next) => saveConsent(profileDir, next, cipher), sink: (line) => { process.stderr.write(line + '\n'); },
+    appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });
+}
+/** The diagnostics.* handlers, each awaiting the composition (a failed composition refuses, like any throwing handler). */
+const diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'diagnostics.setConsent'> = Object.freeze({
+  'diagnostics.consent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.consent'](request)),
+  'diagnostics.setConsent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.setConsent'](request)),
+});
+function diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }
 let mainWindow: BrowserWindow | null = null;
 const entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;
 // The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).
@@ -438,9 +462,10 @@ async function openWindow(): Promise<void> {
     if (!mayNavigate(target, entrypoint)) event.preventDefault();
   });
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
-    diagnostics.log('renderer.gone'); diagnostics.recordCrash('renderer.gone', { type: 'renderer', reason: details.reason, exitCode: details.exitCode });
+    const gone = { type: 'renderer', reason: details.reason, exitCode: details.exitCode };
+    withDiagnostics((d) => { d.log('renderer.gone'); d.recordCrash('renderer.gone', gone); });
   });
-  mainWindow.webContents.on('did-fail-load', () => diagnostics.log('window.load-failed'));
+  mainWindow.webContents.on('did-fail-load', () => withDiagnostics((d) => d.log('window.load-failed')));
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   // MSGR-14.20-DESKTOP: the window's visibility drives the media protection (hidden until it shows).
   bindWindow(mainWindow, protection);
@@ -453,23 +478,13 @@ void app.whenReady().then(async () => {
   // so it reveals no history. If it cannot finish, the store stays closed (linking failed/store), never half-open. No
   // marker means nothing to finish (wipe.ts: key.wrapped goes first, so such a store is unopenable).
   const wipeFinished = await completeWipeAtStartup(profileDir).then(() => true, () => false);
-  let cipher: DiagnosticsCipher;
-  try {
-    cipher = await openDiagnosticsCipher(profileDir, safeStorage);
-    migrateDiagnostics(profileDir, cipher);
-  } catch {
-    const refused = () => { throw new Error('diagnostics encryption unavailable'); };
-    cipher = { encrypt: refused, decrypt: refused };
-  }
-  diagnostics = startPrivateDiagnostics({ proc: process, consent: loadConsent(profileDir, cipher),
-    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },
-    save: (next) => saveConsent(profileDir, next, cipher), sink: (line) => { process.stderr.write(line + '\n'); },
-    appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });
-  app.on('child-process-gone', (_event, details) => { diagnostics.log('child.gone'); diagnostics.recordCrash('child.gone', details); });
+  // Started (not awaited) only after the wipe finished; never before the capabilities below are served.
+  diagnostics = composeDiagnostics(profileDir);
+  app.on('child-process-gone', (_event, details) => { withDiagnostics((d) => { d.log('child.gone'); d.recordCrash('child.gone', details); }); });
   // The one total handler table: the key-adjacent native seam, the update boundary, the link status/new-code pair,
   // the diagnostics consent pair and the Settings > Linked devices pair.
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
-    ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
+    ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,

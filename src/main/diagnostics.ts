@@ -131,8 +131,11 @@ export interface PrivateDiagnostics {
  * crashing process): the redacting log on `sink`, the consent handlers, and a crash recorder that appends one
  * crashRecord() line through `appendCrash` only while consent is an explicit opt-in. A main-process uncaught
  * exception is logged, recorded and exits(1); an unhandled rejection is logged and recorded. Recording never throws.
+ * `available` is false when no diagnostics cipher could be opened (unavailable OS encryption, a Linux basic_text
+ * backend, or a store awaiting recovery): consent can then never be saved, so BOTH diagnostics.* handlers refuse and
+ * the renderer shows the setting as unavailable instead of an opted-out toggle whose every change fails.
  */
-export function startPrivateDiagnostics(deps: { proc: DiagnosticsProcess; consent: unknown; extra: unknown;
+export function startPrivateDiagnostics(deps: { proc: DiagnosticsProcess; consent: unknown; extra: unknown; available: boolean;
   save: (consent: DiagnosticsConsent) => void; sink: (line: string) => void; appendCrash: (line: string) => void;
   exit: (code: number) => void; clock?: () => Date }): PrivateDiagnostics {
   const clock = deps.clock ?? (() => new Date());
@@ -142,8 +145,11 @@ export function startPrivateDiagnostics(deps: { proc: DiagnosticsProcess; consen
     if (settings === null) return;
     try { deps.appendCrash(JSON.stringify(crashRecord(event, details, error, settings.extra, clock()))); } catch { /* never rethrow */ }
   };
-  const handlers = createDiagnosticsHandlers({ initial: { optIn: settings !== null }, save: deps.save, log,
-    onChange: (optIn) => { settings = crashCollectionSettings({ optIn }, deps.extra); } });
+  const unavailable = (): never => { throw new Error('diagnostics unavailable'); };
+  const handlers: ConsentHandlers = deps.available === true
+    ? createDiagnosticsHandlers({ initial: { optIn: settings !== null }, save: deps.save, log,
+      onChange: (optIn) => { settings = crashCollectionSettings({ optIn }, deps.extra); } })
+    : Object.freeze({ 'diagnostics.consent': unavailable, 'diagnostics.setConsent': unavailable });
   deps.proc.on('uncaughtException', (error) => {
     log('main.uncaught-exception', error); recordCrash('main.uncaught-exception', { type: 'main' }, error); deps.exit(1);
   });
