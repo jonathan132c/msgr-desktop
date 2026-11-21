@@ -6,3 +6,5 @@ coverage/
 .DS_Store
 .audit/
 .claude/settings.local.json
+# receipt-collector-proof.mjs scratch() copies; ignored so an interrupted run is never committed
+.receipt-collector-*

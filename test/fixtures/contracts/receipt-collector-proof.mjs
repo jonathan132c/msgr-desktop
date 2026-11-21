@@ -28,7 +28,8 @@ export async function put(root, file, bytes) {
   await writeFile(join(root, file), bytes);
 }
 
-// All scratch files live under the worktree, outside the lint/source scans.
+// All scratch files live under the worktree, outside the lint/source scans. The prefix is gitignored, so
+// copies an interrupted (e.g. SIGKILLed) run leaves behind are never swept up by `git add -A`.
 export const scratch = async () => realpath(await mkdtemp(join(repoRoot, '.receipt-collector-')));
 
 /** Exact recursive file manifest, including nested schemas and non-YAML bytes. */
@@ -86,7 +87,11 @@ export function tracedHelper(source) {
       JSON.stringify({ helper, event, args }) + '\\n');\n` + wrappers.join('\n') + '\n';
 }
 
+/** Per-process staging count; the entrypoint suite pins that it stages one shared checkout. */
+export const counters = { stagings: 0 };
+
 export async function stageCollectors(dir, { baseline, trace = true } = {}) {
+  counters.stagings += 1;
   await mkdir(join(dir, 'scripts'), { recursive: true });
   await cp(join(repoRoot, 'contracts'), join(dir, 'contracts'), { recursive: true });
   const fixtures = 'test/fixtures/contracts';
@@ -129,6 +134,8 @@ export async function launch(staged, info, instance, { kit = staged, preload, ar
   const temp = join(staged, 'tmp');
   await mkdir(temp, { recursive: true });
   const trace = join(staged, 'helper-trace.jsonl');
+  // A staged checkout may be shared across launches; each launch reads only its own helper trace.
+  await rm(trace, { force: true });
   const result = await execute(process.execPath, [...(preload ? ['--import', preload] : []),
     join(staged, 'scripts', info.script), ...(args ?? ['--kit', kit, '--instance', instance])], {
     cwd: staged, env: { ...process.env, TMPDIR: temp, TMP: temp, TEMP: temp, PYTHONDONTWRITEBYTECODE: '1',
