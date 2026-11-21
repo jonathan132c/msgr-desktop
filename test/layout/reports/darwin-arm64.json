@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "7253e5088d1515db97b78a562649048a5219a5b55617428937f63e32ed169eff",
-  "startedAt": "2026-11-21T10:56:11.990Z",
+  "sourceDigest": "c4db4dd957bed0cf6381bd5255fa0053ba65e153d53320bd8d59e34adea90430",
+  "startedAt": "2026-11-21T13:03:08.378Z",
   "result": "pass",
   "checks": [
     {
@@ -3740,38 +3740,38 @@
       "pass": true,
       "observed": [
         {
-          "x": 392,
+          "x": 317,
           "y": 0,
           "w": 320,
           "h": 800,
-          "right": 712,
+          "right": 637,
           "bottom": 800,
           "shown": true
         },
         {
-          "x": 713,
+          "x": 638,
           "y": 0,
           "w": 320,
           "h": 800,
-          "right": 1033,
+          "right": 958,
           "bottom": 800,
           "shown": true
         },
         {
-          "x": 1034,
+          "x": 959,
           "y": 0,
           "w": 320,
           "h": 800,
-          "right": 1354,
+          "right": 1279,
           "bottom": 800,
           "shown": true
         },
         {
-          "x": 1355,
+          "x": 1280,
           "y": 0,
           "w": 320,
           "h": 800,
-          "right": 1675,
+          "right": 1600,
           "bottom": 800,
           "shown": true
         }
@@ -3786,12 +3786,12 @@
           "shadow": "none",
           "slot": {
             "box": {
-              "x": 416,
-              "y": 75,
+              "x": 545,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 442,
-              "bottom": 101,
+              "right": 571,
+              "bottom": 47,
               "shown": true
             },
             "text": "1",
@@ -3804,12 +3804,12 @@
           "shadow": "none",
           "slot": {
             "box": {
-              "x": 737,
-              "y": 75,
+              "x": 866,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 763,
-              "bottom": 101,
+              "right": 892,
+              "bottom": 47,
               "shown": true
             },
             "text": "2",
@@ -3822,12 +3822,12 @@
           "shadow": "none",
           "slot": {
             "box": {
-              "x": 1058,
-              "y": 75,
+              "x": 1187,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1084,
-              "bottom": 101,
+              "right": 1213,
+              "bottom": 47,
               "shown": true
             },
             "text": "3",
@@ -3840,11 +3840,11 @@
           "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1379,
+              "x": 1304,
               "y": 77,
               "w": 26,
               "h": 26,
-              "right": 1405,
+              "right": 1330,
               "bottom": 103,
               "shown": true
             },
@@ -8133,11 +8133,11 @@
       "cols": [
         {
           "box": {
-            "x": 392,
+            "x": 317,
             "y": 0,
             "w": 320,
             "h": 800,
-            "right": 712,
+            "right": 637,
             "bottom": 800,
             "shown": true
           },
@@ -8146,12 +8146,12 @@
           "shadow": "none",
           "slot": {
             "box": {
-              "x": 416,
-              "y": 75,
+              "x": 545,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 442,
-              "bottom": 101,
+              "right": 571,
+              "bottom": 47,
               "shown": true
             },
             "text": "1",
@@ -8161,11 +8161,11 @@
         },
         {
           "box": {
-            "x": 713,
+            "x": 638,
             "y": 0,
             "w": 320,
             "h": 800,
-            "right": 1033,
+            "right": 958,
             "bottom": 800,
             "shown": true
           },
@@ -8174,12 +8174,12 @@
           "shadow": "none",
           "slot": {
             "box": {
-              "x": 737,
-              "y": 75,
+              "x": 866,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 763,
-              "bottom": 101,
+              "right": 892,
+              "bottom": 47,
               "shown": true
             },
             "text": "2",
@@ -8189,11 +8189,11 @@
         },
         {
           "box": {
-            "x": 1034,
+            "x": 959,
             "y": 0,
             "w": 320,
             "h": 800,
-            "right": 1354,
+            "right": 1279,
             "bottom": 800,
             "shown": true
           },
@@ -8202,12 +8202,12 @@
           "shadow": "none",
           "slot": {
             "box": {
-              "x": 1058,
-              "y": 75,
+              "x": 1187,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1084,
-              "bottom": 101,
+              "right": 1213,
+              "bottom": 47,
               "shown": true
             },
             "text": "3",
@@ -8217,11 +8217,11 @@
         },
         {
           "box": {
-            "x": 1355,
+            "x": 1280,
             "y": 0,
             "w": 320,
             "h": 800,
-            "right": 1675,
+            "right": 1600,
             "bottom": 800,
             "shown": true
           },
@@ -8230,11 +8230,11 @@
           "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1379,
+              "x": 1304,
               "y": 77,
               "w": 26,
               "h": 26,
-              "right": 1405,
+              "right": 1330,
               "bottom": 103,
               "shown": true
             },
@@ -8353,11 +8353,11 @@
           "shadow": "none",
           "slot": {
             "box": {
-              "x": 692,
+              "x": 702,
               "y": 21,
               "w": 26,
               "h": 26,
-              "right": 718,
+              "right": 728,
               "bottom": 47,
               "shown": true
             },
@@ -8381,11 +8381,11 @@
           "shadow": "none",
           "slot": {
             "box": {
-              "x": 1094,
+              "x": 1104,
               "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1120,
+              "right": 1130,
               "bottom": 47,
               "shown": true
             },

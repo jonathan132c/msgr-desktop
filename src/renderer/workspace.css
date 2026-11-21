@@ -40,6 +40,8 @@
   --ws-focus-ring: 2px;                  /* MSGR-13.3: search field focus ring and the found-message highlight (no reference artboard) */
   --ws-column-min: 320px;                /* MSGR-13.8: every open chat column keeps at least 320 px */
   --ws-active-line: 3px;                 /* reference active window: inset 0 3px 0 accent */
+  --ws-active-ring: 2px;                 /* reference active chat row in Multi: inset 0 0 0 2px accent */
+  --ws-pane-head-end: 14px;              /* reference pane header: padding 12px 14px 12px 16px, never wrapping */
   --ws-slot: 26px;                       /* reference window number (26 px, radius 9) */
   --ws-slot-radius: 9px;
   --ws-row-slot: 30px;                   /* reference row +N / number badge (30 px, radius 10, 6 px inset) */
@@ -584,6 +586,8 @@ button:disabled { cursor: default; }
 .chat-row-slot { background: var(--color-accent); color: var(--color-on-accent); }
 .workspace[data-multi] .chat-row { padding-right: calc(var(--ws-row-slot) + 2 * var(--ws-row-slot-inset)); }
 .workspace[data-multi] .chat-row[data-open-slot]:not([aria-selected="true"]) { background: var(--color-surface-2); }
+/* MSGR-11.74-DESKTOP: the active chat's row carries the design's accent ring: the row a click replaces (the active window). */
+.workspace[data-multi] .chat-row[aria-selected="true"] { box-shadow: inset 0 0 0 var(--ws-active-ring) var(--color-accent); }
 .workspace[data-multi] .columns { gap: var(--ws-line); background: var(--color-line); overflow-x: auto; }
 .workspace[data-multi] .column { flex: 1 1 0; min-width: var(--ws-column-min); background: var(--color-bg); }
 .workspace[data-multi] .column[data-active] { box-shadow: inset 0 var(--ws-active-line) 0 var(--color-accent); }
@@ -595,6 +599,9 @@ button:disabled { cursor: default; }
   padding: 0; background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .column-preview { cursor: pointer; }
 .column-preview .conversation-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* MSGR-11.74-DESKTOP: a 320 px preview keeps its header on one row, as the design's pane header (the name ellipsizes). */
+.column-preview .conversation-head { flex-wrap: nowrap; padding: var(--space-3) var(--ws-pane-head-end) var(--space-3) var(--space-4); }
+.column-preview .conversation-title { flex: 1 1 0; }
 .column-preview .composer-field { color: var(--color-muted); }
 /* MSGR-14.15-DESKTOP: a link kept in a preview is inert (multichat.js): a click there activates the column, so it shows the column's cursor and no link hover. */
 .column-preview .msg-link { cursor: inherit; }

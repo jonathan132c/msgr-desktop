@@ -278,6 +278,31 @@ test('AC2: a 4-to-3 resize closes the rightmost non-active column only; the acti
   } finally { await f.cleanup(); }
 });
 
+// A call-recording proof, not measured geometry: the vm DOM has no layout engine, so the fixture records each
+// scrollIntoView() (view.scrolls); the strip's sideways scroll itself is workspace.css's (columns keep --ws-column-min).
+test('MSGR-11.74 N2: at 1600 px the 4th (active) column is scrolled into view; a single column or an unchanged repaint scrolls nothing', async () => {
+  const f = await multichatFixture();
+  try {
+    await f.seed();
+    const view = await ready(f, { max4: true });
+    const strip = () => view.scrolls.filter((s) => s.node === view.conversation).map((s) => ({ ...s.options }));
+    await loading(view, () => view.rowOf(MARA).click());
+    view.toggle();
+    assert.deepEqual(strip(), [], 'one column shows: nothing to scroll');
+    await loading(view, () => view.add(JONAS));
+    await loading(view, () => view.add(PRIYA));
+    await loading(view, () => view.add(SELF));
+    const s = view.show();
+    assert.equal(s.columns.length, 4); assert.deepEqual(activeOf(s), [SELF]);
+    assert.deepEqual(strip().at(-1), { inline: 'nearest', block: 'nearest' }, 'the active 4th column was scrolled into view');
+    const calls = strip().length;
+    view.resize(true);
+    assert.equal(strip().length, calls, 'a repaint with the same columns leaves the strip where the user scrolled it');
+    await loading(view, () => view.column(MARA).children[0].click());
+    assert.equal(strip().length, calls + 1, 'activating another column scrolls it into view');
+  } finally { await f.cleanup(); }
+});
+
 test('AC3: column order, open chats and the active column restore on the next launch', async () => {
   const f = await multichatFixture();
   try {
@@ -370,4 +395,21 @@ test('the markup holds the design\'s Multi toggle, hint and column strip; multic
   assert.match(css, /\.column-slot\[data-filled\] \{ background: var\(--color-accent\); color: var\(--color-on-accent\); \}/);
   assert.match(css, /\.chat-row-add \{[^}]*border: var\(--ws-line\) dashed var\(--color-accent\);/);
   assert.match(css, /\.workspace\[data-multi\] \.chat-row\[data-open-slot\]:not\(\[aria-selected="true"\]\) \{ background: var\(--color-surface-2\); \}/);
+});
+
+// Rule-text pins (the vm DOM has no layout engine); the visual reference is design/exports/DesktopMultiChat.dc.html.
+test('MSGR-11.74 N3: a 320 px preview header never wraps: the design pane header\'s padding, the title shrinking first', async () => {
+  const css = await read('src/renderer/workspace.css');
+  assert.match(css, /--ws-pane-head-end: 14px;/, 'the named reference value of the pane header end padding');
+  assert.match(css, /\n\.column-preview \.conversation-head \{ flex-wrap: nowrap; padding: var\(--space-3\) var\(--ws-pane-head-end\) var\(--space-3\) var\(--space-4\); \}/,
+    'a preview header never wraps');
+  assert.match(css, /\n\.column-preview \.conversation-title \{ flex: 1 1 0; \}/, 'a preview title shrinks first');
+});
+
+test('MSGR-11.74 N4: in Multi the active chat\'s row carries the design\'s 2 px accent ring', async () => {
+  const css = await read('src/renderer/workspace.css'), design = await read('design/exports/DesktopMultiChat.dc.html');
+  assert.match(design, /ring: isActive \? 'inset 0 0 0 2px var\(--accent\)'/, 'the reference value');
+  assert.match(css, /--ws-active-ring: 2px;/, 'the named reference value of the active row ring');
+  assert.match(css, /\n\.workspace\[data-multi\] \.chat-row\[aria-selected="true"\] \{ box-shadow: inset 0 0 0 var\(--ws-active-ring\) var\(--color-accent\); \}/,
+    'the active row carries the accent ring');
 });

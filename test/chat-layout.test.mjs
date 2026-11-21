@@ -150,3 +150,11 @@ test('reconcile is pure: order kept, duplicates impossible, active re-pointed', 
   assert.deepEqual(reconcile({ multi: false, refs: [self], activeIndex: 0 }, live), { multi: false, refs: [self], activeIndex: 0 });
   assert.deepEqual(reconcile({ multi: true, refs: [priya], activeIndex: 0 }, live), defaultLayout);
 });
+
+test('MSGR-11.74 N1: the contract record names the namespace chat-layout.ts writes the layout record to', async () => {
+  const contract = await readFile(new URL('../contracts/msgr-13-8-desktop.yaml', import.meta.url), 'utf8');
+  const line = contract.split('\n').find((l) => l.startsWith('  layout: ')) ?? '';
+  assert.equal(layoutNamespace, 'inbox');
+  assert.ok(line.includes(`(per-record namespace ${layoutNamespace}, id ${layoutRecordId})`), `localState.layout names the namespace the code writes: ${line.slice(0, 80)}`);
+  assert.doesNotMatch(contract, /namespace session/);
+});

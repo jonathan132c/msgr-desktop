@@ -56,7 +56,7 @@
   };
   const button = (cls, label) => { const b = el('button', cls); b.type = 'button'; if (label) b.setAttribute('aria-label', label); return b; };
 
-  let multi = false, open = [], current = 0, routing = false, touched = false, restored = bridge === null, saves = 0, sent = '';
+  let multi = false, open = [], current = 0, routing = false, touched = false, restored = bridge === null, saves = 0, sent = '', scrolled = '';
   /** Preview columns, by ref: every open chat except the active one. */
   const previews = new Map();
   const preview = (ref) => {
@@ -70,6 +70,11 @@
     attach.disabled = true; attach.append(icon('22', 'M12 5v14M5 12h14')); send.disabled = true; send.textContent = 'Send';
     close.dataset.column = 'close'; close.append(icon('16', 'M6 6l12 12M18 6L6 18'));
     avatar.setAttribute('aria-hidden', 'true'); log.setAttribute('role', 'log'); field.setAttribute('role', 'textbox'); field.setAttribute('aria-disabled', 'true');
+    // MSGR-11.74-DESKTOP, nit 5 DECLINED: the design's muted second line under the name ({{p.sub}}: "248 members ·
+    // disappears after 4 weeks", "Verified · ...") is left out of a preview header. Its facts are not on the row this
+    // script reads (no member count reaches the renderer at all; verified and the timer come only from safety.status /
+    // chats.timer for the ACTIVE chat, via safety.js / timer.js), so showing it would mean new per-preview polling of
+    // those channels: behaviour beyond the nits (AC 2). The active column's header keeps its own verified badge and timer line.
     title.append(name); head.append(avatar, title, num, close); composer.append(attach, field, send); node.append(head, log, composer);
     const p = { node, avatar, name, num, close, log, field, top: undefined, live: 'false' };
     // A preview scrolls on its own; its position is remembered for the hand-back and for any later move of the column.
@@ -181,6 +186,11 @@
       p.close.setAttribute('aria-label', `Close window ${i + 1}`); write(p.field, `Message ${title}`); p.field.setAttribute('aria-label', `Message ${title}`);
     });
     if (n === 0) { delete active.dataset.ref; delete active.dataset.slot; delete active.dataset.active; active.setAttribute('aria-label', 'Conversation'); }
+    // MSGR-11.74-DESKTOP: columns never shrink below --ws-column-min, so the strip scrolls sideways (workspace.css); once
+    // the active column or the open set changes, the active column is scrolled into view (a later repaint leaves the
+    // user's own sideways scroll alone).
+    const shown = many ? `${current} ${open.join(' ')}` : '';
+    if (shown !== scrolled) { scrolled = shown; if (many) active.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); }
     write(slot, String(current + 1)); slot.hidden = !many; slot.dataset.filled = 'true';
     slot.title = 'Active window: clicking a chat on the left replaces this one';
     closer.hidden = !many; closer.setAttribute('aria-label', `Close window ${current + 1}`);

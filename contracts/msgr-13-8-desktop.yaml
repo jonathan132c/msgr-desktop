@@ -18,7 +18,7 @@ exposedSurface:
   recoveryKeyApi: false
 
 localState:
-  layout: 'encrypted device store (namespace session, id chat-layout): exactly {format: msgr-chat-layout/1, multi, refs, activeIndex}; refs are distinct opaque row refs (chats.ts chatRef, a digest of the conversation id), at most 4 (1 when multi is false); written only through chat-layout.ts save()'
+  layout: 'encrypted device store (per-record namespace inbox, id chat-layout): exactly {format: msgr-chat-layout/1, multi, refs, activeIndex}; refs are distinct opaque row refs (chats.ts chatRef, a digest of the conversation id), at most 4 (1 when multi is false); written only through chat-layout.ts save()'
   restore: 'refs with no listed row now are dropped, the rest keep their order and the active column moves to the nearest survivor on its left (else the first); none left, unlinked, a closed store or an off-schema record -> {multi: false, refs: [], activeIndex: 0}'
   offSchemaRecord: 'fails closed: the default layout is restored and the record is never overwritten'
   unlink: 'the record is deleted with the store by the one unlink / idle-expiry wipe (wipe.ts); a relinked computer restores the default layout'
