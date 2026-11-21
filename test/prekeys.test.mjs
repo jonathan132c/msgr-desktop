@@ -144,6 +144,14 @@ test('MSGR-11.144 N3 a backing without putMany keeps the marker-first order; mai
   assert.deepEqual(protocolWrites, [usedPrekeysRecordId, prekeyStateId], 'reuse protection first, then the deletion');
   assert.equal(d.store.get('protocol', usedPrekeysRecordId).oneTime.includes(id), true, 'the marker landed');
   assert.equal(d.state().oneTime.some((k) => k.id === id), true, 'the private record stays until maintenance');
+  // A second sender (a fresh base key) sealing to the same one-time prekey: the marker alone must refuse the reuse.
+  const second = signalDevice({ aci, deviceId: 7, identity: d.gen.identity });
+  await second.installFromUpload({ aci, deviceId: 2 }, upload, 4244);
+  const content = await second.seal(2, 'second sender, same one-time prekey');
+  const reuse = ownDeviceSessions({ aci, deviceId: 2, registrationId: 4244, identityKeyPair: d.gen.identity, store: d.store });
+  assert.deepEqual(await reuse.open(7, content), { ok: false, reason: 'decrypt' }, 'the marker blocks a second decrypt while the record is still stored');
+  assert.equal(d.state().oneTime.some((k) => k.id === id), true, 'the refused decrypt left the record for maintenance');
+  assert.equal(d.store.get('protocol', usedPrekeysRecordId).oneTime.includes(id), true);
   assert.equal((await d.run(T0 + 1)).ok, true);
   assert.equal(d.state().oneTime.some((k) => k.id === id), false, 'maintenance repaired the deletion from the marker');
 });
