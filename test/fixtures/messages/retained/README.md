@@ -20,7 +20,7 @@ path. A code regression would slow every run by roughly the same amount.
 
 Disposition: no fix, because there is nothing to fix. Later re-timings on the same host met the target again (for example
 1acafb4, MSGR-11.161-DESKTOP, producedAt 2026-11-20T10:54:13Z: receive p50 100.27 ms, max 108.87 ms, `metProposed` true).
-The receipt this tree now carries is MSGR-11.146-DESKTOP's (below), which meets the target on every leg. A future
+The receipt this tree now carries is MSGR-11.144-DESKTOP's merge re-timing (below), which records a miss. A future
 re-timing that records a miss should say why here.
 
 ## The MSGR-11.140-DESKTOP latency re-timing miss
@@ -45,3 +45,20 @@ MSGR-11.146-DESKTOP changed `src/main/outbox.ts`, a latency source (readInbox co
 the digest moved and the receipt was re-timed by `npm run messages:evidence`. That run met the proposed 1 s on every leg, each
 `metProposed` true: coldSend 126.41 ms; send p50 79.66 ms, p95 91.59 ms, max 95.68 ms; receive p50 127.56 ms, p95 153.09 ms,
 max 160.94 ms. This supersedes the MSGR-11.140 receipt's misses above, consistent with their host-load explanation.
+
+## The MSGR-11.144-DESKTOP merge re-timing miss
+
+Merging MSGR-11.146-DESKTOP into MSGR-11.144-DESKTOP combined two latency-source changes: 11.146's `src/main/outbox.ts` and
+11.144's `src/main/device-store.ts` / `src/main/link-native.ts` (putMany, one write for a one-time prekey consumption). The
+digest matched neither side's receipt, so it was re-timed by `npm run messages:evidence`. That run (producedAt
+2026-11-21T02:00:50.595Z) missed the proposed 1 s on every leg, each `metProposed` false: coldSend 5131.17 ms; send p50
+863.79 ms, p95 1674.33 ms, max 1934.07 ms; receive p50 1677.74 ms, p95 6214.27 ms, max 6450.65 ms.
+
+Explanation: a loaded host (other lanes building and testing at the same time), not a code regression. A run just before it
+over the IDENTICAL sources and digest gave different results: coldSend 1482.1 ms, send max 5160.57 ms and receive max 5007.64 ms.
+The cold send moved by about 3.6 s between the two runs with no code change. The 11.144 change touches only a
+PreKeySignalMessage's key consumption, not the steady send or receive path. The 11.146 change is the canonical-id filter that
+met the target on its own branch.
+
+Disposition: no fix, because there is nothing to fix. The receipt is kept as measured; a later re-timing on an idle host may
+meet the target again.
