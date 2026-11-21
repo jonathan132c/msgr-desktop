@@ -17,7 +17,8 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     nothing (no search query or lookup leaves the machine).
  * Each chats.status derives the list ONCE (one store read, one sort) and keeps it as the snapshot that the following
  * chats.list / chats.contact calls index into, so reading N rows costs one derivation, not N, and the indices are those
- * of the revision the renderer just saw. A start drops the snapshot (the next read derives a fresh one).
+ * of the revision the renderer just saw. A start drops the snapshot (the next read derives a fresh one), and so does an unlink
+ * or wipe (MSGR-11.71-DESKTOP: a linked snapshot is never served once this computer is no longer linked).
  */
 export const maxListedChats = 500, maxPickerContacts = 1000;
 const maxPreview = 80;
@@ -73,7 +74,14 @@ export function chatsBoundary(chats: () => Chats, now: () => number): Capability
     snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts])) };
     return snapshot;
   };
-  const current = () => snapshot ?? derive();
+  // MSGR-11.71-DESKTOP: a linked snapshot no longer holds once this computer is unlinked (an unlink or wipe resets the link):
+  // it is dropped at once, so chats.list / chats.contact answer found: false without waiting for the next chats.status. The
+  // check is the cheap link-state read only (no store read, no derive), so reading N rows still costs one derivation.
+  const stillLinked = () => { try { return chats().linked(); } catch { return false; } };
+  const current = () => {
+    if (snapshot !== null && snapshot.linked && !stillLinked()) snapshot = null;
+    return snapshot ?? derive();
+  };
   return Object.freeze({
     'chats.status': () => {
       const s = derive();

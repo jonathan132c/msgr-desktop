@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "558f9c90fc4c074759b7817dd27c993edc03f12419bace99de334e6a60d30f3e",
-  "startedAt": "2026-11-21T12:40:44.686Z",
+  "sourceDigest": "0915d29e6e6994d09c3b98a96fa30d535afe6723781bcc4bcb26457aa784a773",
+  "startedAt": "2026-11-21T14:26:38.864Z",
   "result": "pass",
   "checks": [
     {
@@ -5858,25 +5858,25 @@
             ".chat-row-preview": {
               "x": 148,
               "y": 268,
-              "w": 173,
+              "w": 169,
               "h": 17,
-              "right": 321,
+              "right": 317,
               "bottom": 284,
               "shown": true
             },
             ".chat-row-mention": {
-              "x": 325,
+              "x": 321,
               "y": 266,
               "w": 20,
               "h": 20,
-              "right": 345,
+              "right": 341,
               "bottom": 286,
               "shown": true
             },
             ".chat-row-badge": {
-              "x": 349,
+              "x": 345,
               "y": 266,
-              "w": 22,
+              "w": 26,
               "h": 20,
               "right": 371,
               "bottom": 286,

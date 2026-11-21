@@ -13,8 +13,10 @@
 // already-synced contacts locally, Enter (or a click) starts the conversation by the contact's opaque ref (the existing
 // thread or exactly one new one, resolved in the main process) and selects its row; Escape, the Close button or New
 // message again closes it and returns focus to New message. #picker-note says why the list is empty or a start failed
-// (loading, unavailable, not started). Rows and contacts are each fetched in one parallel batch per revision / opening.
-// A failed poll changes nothing (only an unlinked answer disables New message). Text is written with textContent only.
+// (loading, unavailable, no contacts on this device, not started). Rows and contacts are each fetched in one parallel batch
+// per revision / opening. chats.status is polled every second while the page is visible, every five seconds while it is
+// hidden (MSGR-11.71-DESKTOP). A failed poll changes nothing (only an unlinked answer disables New message). Text is written
+// with textContent only.
 // Signals: #chat-rows data-state once per poll answer, #picker data-state once per picker step.
 (() => {
   const by = (id) => document.getElementById(id);
@@ -81,7 +83,11 @@
   const showRequests = (n) => { requests.hidden = n === 0; write(requests, n === 0 ? '' : `${n} message ${n === 1 ? 'request' : 'requests'}`); };
 
   let linked = false, revision = null, picked = null, snapshots = 0, asks = 0, polls = Promise.resolve();
-  /** Indices 0..n-1 of `channel`, requested together (the main process serves them from one snapshot). */
+  /** Indices 0..n-1 of `channel`, requested together (the main process serves them from one snapshot). MSGR-11.71-DESKTOP
+   *  N3 (one IPC per index) is declined, reasons in docs/evidence/chats-nits-msgr-11.71-desktop.md: each index is an O(1)
+   *  read of the snapshot chats.status already derived (no re-derivation), the fan-out runs only when the revision moves or
+   *  the picker opens, and a collection channel is a new reviewed capability with its own contract record (as
+   *  sync.conversations was, MSGR-11.126-DESKTOP), outside this nit ticket. */
   const batch = (channel, n) => Promise.all(Array.from({ length: n }, (_, index) => bridge.invoke(channel, { index }).catch(() => null)));
   const fetchRows = async (n) => {
     const list = await batch('chats.list', n);
@@ -111,12 +117,20 @@
   };
   // search.js asks for a snapshot at once when focus or visibility changes (the arrival catch-up reads it).
   rows.addEventListener('msgr:chats-refresh', () => { void refresh(); });
-  // The main process does not push: one timer at a time, re-armed after each answer.
+  // The main process does not push: one timer at a time, re-armed after each answer: every second while the page is visible
+  // (arrival detection keys off these polls), every five seconds while it is hidden (MSGR-11.71-DESKTOP, as sync.js backs
+  // off). Becoming visible re-arms a pending hidden-cadence timer at the visible one, so the list is never more than a
+  // second stale once shown (toasts.js's catch-up still asks for its numbered snapshot at once).
+  const visibleMs = 1000, hiddenMs = 5000;
   let timer = null;
   const schedule = () => {
     if (timer !== null) return;
-    timer = setTimeout(() => { timer = null; void refresh().then(schedule, schedule); }, 1000);
+    timer = setTimeout(() => { timer = null; void refresh().then(schedule, schedule); }, document.hidden ? hiddenMs : visibleMs);
   };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || timer === null) return;
+    clearTimeout(timer); timer = null; schedule();
+  });
 
   // The recipient picker.
   let contacts = [], shown = [], active = -1, starting = false, loading = false, unavailable = false;
@@ -131,8 +145,9 @@
     const q = String(filter.value).trim().toLowerCase();
     shown = contacts.filter((c) => q === '' || c.name.toLowerCase().includes(q));
     options.replaceChildren(...shown.map((c) => c.option));
-    // While the contacts load (or after they failed to) the note speaks; "No matching contact" means a real empty match.
-    empty.hidden = loading || unavailable || shown.length > 0;
+    // While the contacts load (or after they failed to) the note speaks; "No matching contact" means a real empty match, so
+    // with no contact at all it never shows (MSGR-11.71-DESKTOP: the note says there are none, typed or not).
+    empty.hidden = loading || unavailable || contacts.length === 0 || shown.length > 0;
     activate(0);
   };
   function close(restore, signal) {
@@ -160,7 +175,8 @@
       return { ...c, option };
     });
     unavailable = failed && list.length === 0;
-    say(failed ? (list.length === 0 ? 'Contacts are unavailable right now. Close and try again.' : 'Some contacts could not be loaded.') : '');
+    say(failed ? (list.length === 0 ? 'Contacts are unavailable right now. Close and try again.' : 'Some contacts could not be loaded.')
+      : list.length === 0 ? 'No contacts on this device yet.' : '');
     show();
     picker.dataset.state = failed ? 'unavailable' : 'ready';
   };

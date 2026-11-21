@@ -1,0 +1,151 @@
+# MSGR-11.71-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: a2b6aff (git archive), overlaid with ONLY these test files: test/chats-nits.test.mjs, test/workspace-ui.test.mjs; built with the base sources.
+# Command: node --test test/chats-nits.test.mjs test/workspace-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/chats/prefix-red-msgr-11-71.mjs.
+✖ MSGR-11.71 N1: after an unlink, chats.list / chats.contact answer found: false without waiting for the next chats.status (224.595458ms)
+✖ MSGR-11.71 N2: chats.status polls every second while visible, every five seconds while hidden, and is re-armed at one second on showing (119.095709ms)
+✖ MSGR-11.71 N5: with no offerable contact the picker says so and never shows "No matching contact", typed or not (68.617291ms)
+✔ MSGR-11.71 N5 controls: a typed filter that matches nothing still says "No matching contact"; a failed load keeps the unavailable note (136.031459ms)
+✔ the workspace stays on the link screen until this computer is linked (the Conversations region shows) (4.054167ms)
+✔ once linked the workspace shows and the linked-state regions move into the chat list; Settings puts them back in place (0.807834ms)
+✔ the workspace view is sticky: a hidden Conversations region (a failed poll) does not throw the user back to the link screen (0.53475ms)
+✔ MSGR-11.70-DESKTOP N1: the Updates region leaves the hidden link page for the chat list in the workspace view, and returns in Settings (12.381959ms)
+✔ MSGR-11.70-DESKTOP N2: disabled accent and icon buttons are muted, from tokens only and keyed off :disabled alone (1.056125ms)
+✖ MSGR-11.71-DESKTOP N4: in the workspace view the applied sync status line is hidden (the request count shows once), not while syncing or in Settings (12.199167ms)
+✔ MSGR-12.13: undecided keeps the link screen; onboarding shows only #onboarding and the rail cannot leave it; done opens the workspace (1.0265ms)
+✔ MSGR-12.13: a done route goes straight to the workspace and never shows #onboarding; not before the linked signal (0.545708ms)
+✔ selecting a chat opens its conversation and renders the header from the row (name, avatar, verified, timer, call, pinned) (1.09075ms)
+✔ Back returns to the list without losing the selection, and re-entering shows the same conversation (0.612667ms)
+✔ a click outside a row, or on a row that is not in the chat list, selects nothing (0.389958ms)
+✔ details start open where they are a column (>= 900 px) and closed where they would cover the conversation (1.154459ms)
+✔ the details toggle collapses and restores the details; the slide-over close button closes them (1.169834ms)
+✔ below 640 px, Back closes an open details slide-over, so it never covers the returned list (0.538667ms)
+✔ the details default follows a resize across 900 px: closed when they would become a slide-over, open when they become a column (0.9105ms)
+✔ below 640 px, opening a chat moves focus into the conversation (Back), since the focused row is hidden (1.248208ms)
+✔ before a chat is selected the details are not rendered and the conversation shows a prompt instead of a blank area (0.631125ms)
+✔ the theme toggle starts from the OS mode, then switches html[data-theme] and its own label (0.984375ms)
+✔ ui.js has no authority: no bridge, network, storage or HTML injection, and adds no global (0.357875ms)
+✔ the rail carries Chats, Calls, conditional Stories, the theme toggle, Settings and the profile, each with an accessible label (0.561ms)
+✔ the conversation header exposes avatar, name, verified state, timer, call, search and the details toggle; details controls are labelled (0.4305ms)
+✔ the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields and the folder names (0.316292ms)
+✔ workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story's 72/320/300 px (1.692333ms)
+✔ MSGR-16.5 AC2: fonts scale with the OS text size: no screen theme file sizes type in px (planted canaries prove the scan) (1.09175ms)
+✔ MSGR-16.5 AC2: no component overrides a shared token with a raw colour: a literal appears only as a named theme value (--name: ...) of its one theme file (1.121417ms)
+✔ MSGR-16.5 AC2: the shell, workspace and settings theme files hold no colour literal at all; the Appearance previews read the shared tokens' mode-fixed names (0.426291ms)
+✔ MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the artboard's durations and curves, var() colours and radii, #transcript-only rules and the reduced-motion mapping (5.762459ms)
+✔ the generated tokens.css lets html[data-theme] override the OS mode in both directions, as the design's theme root does (0.527625ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 28
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1412.791417
+
+✖ failing tests:
+
+test at test/chats-nits.test.mjs:17:1
+✖ MSGR-11.71 N1: after an unlink, chats.list / chats.contact answer found: false without waiting for the next chats.status (224.595458ms)
+  AssertionError [ERR_ASSERTION]: no stale row after the unlink
+  + actual - expected
+  
+    {
+  +   activity: 1,
+  -   activity: 0,
+      draftPreview: '',
+  +   found: true,
+  +   kind: 'direct',
+  -   found: false,
+  -   kind: '',
+      mentioned: false,
+  +   onTop: true,
+  +   ref: '8c7e98c319bb32aca38d2c017733ba0d',
+  -   onTop: false,
+  -   ref: '',
+      schemaVersion: 1,
+  +   timeLabel: 'Tue',
+  +   title: 'Mara Okafor',
+  +   unreadCount: 1
+  -   timeLabel: '',
+  -   title: '',
+  -   unreadCount: 0
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/chats-nits.test.mjs:28:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, found: true, ref: '8c7e98c319bb32aca38d2c017733ba0d', title: 'Mara Okafor', kind: 'direct', onTop: true, timeLabel: 'Tue', unreadCount: 1, mentioned: false, draftPreview: '', activity: 1 },
+    expected: { schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '', unreadCount: 0, mentioned: false, draftPreview: '', activity: 0 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chats-nits.test.mjs:38:1
+✖ MSGR-11.71 N2: chats.status polls every second while visible, every five seconds while hidden, and is re-armed at one second on showing (119.095709ms)
+  AssertionError [ERR_ASSERTION]: hidden: re-armed at five seconds
+  + actual - expected
+  
+    [
+  +   1000
+  -   5000
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/chats-nits.test.mjs:47:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1000 ],
+    expected: [ 5000 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chats-nits.test.mjs:63:1
+✖ MSGR-11.71 N5: with no offerable contact the picker says so and never shows "No matching contact", typed or not (68.617291ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'ready',
+      [],
+  +   true,
+  +   null
+  -   false,
+  -   'No contacts on this device yet.'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/chats-nits.test.mjs:71:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'ready', [], true, null ],
+    expected: [ 'ready', [], false, 'No contacts on this device yet.' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-ui.test.mjs:98:1
+✖ MSGR-11.71-DESKTOP N4: in the workspace view the applied sync status line is hidden (the request count shows once), not while syncing or in Settings (12.199167ms)
+  AssertionError [ERR_ASSERTION]: hidden only in the workspace view and only once applied (the "Getting your chats" progress line still shows)
+  + actual - expected
+  
+  + []
+  - [
+  -   'body[data-view="workspace"] #sync[data-state="applied"] #sync-status'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:105:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'body[data-view="workspace"] #sync[data-state="applied"] #sync-status' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

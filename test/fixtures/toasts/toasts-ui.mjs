@@ -70,7 +70,8 @@ export async function toastFixture() {
       view.card = (who) => view.cards().find((c) => c.children[0].getAttribute('aria-label') === `Open ${names[who]}`) ?? null;
       view.poll = async () => {
         const before = Number(region.dataset.scans ?? 0);
-        await view.advance(1000); await view.idle();
+        // One chat-list poll period: chats.js polls every second while visible, every five seconds while hidden (MSGR-11.71-DESKTOP).
+        await view.advance(view.document.hidden ? 5000 : 1000); await view.idle();
         if (view.toastsLoaded) await view.until(() => Number(region.dataset.scans) > before, 'completed relevant arrival scan');
       };
       view.open = async (who) => { const before = view.signals.transcript.length; view.row(names[who]).click();

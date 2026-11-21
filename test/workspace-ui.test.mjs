@@ -91,6 +91,49 @@ test('MSGR-11.70-DESKTOP N2: disabled accent and icon buttons are muted, from to
     assert.match(html, new RegExp(`<button id="${id}" class="${cls}"[^>]* disabled[ >]`), id);
   }
 });
+// MSGR-11.71-DESKTOP N4 (MSGR-13.2-DESKTOP review nit): the workspace showed the message-request count twice, once on
+// #chat-requests (chats.js) and once in the Conversations region's applied status line (sync.js: "Your chats from your phone.
+// N message requests."). Element-hidden, NOT measured layout: the fixture has no layout engine, so this pins the view ui.js
+// sets and the shipped CSS text that hides the line in it; no geometry is claimed.
+test('MSGR-11.71-DESKTOP N4: in the workspace view the applied sync status line is hidden (the request count shows once), not while syncing or in Settings', async () => {
+  const ui = await loadWorkspaceUi();
+  ui.by('sync').hidden = false;
+  assert.equal(ui.body.dataset.view, 'workspace', 'ui.js sets the view the rule keys off');
+  assert.equal(within(ui.by('sync'), ui.list), true, 'the Conversations region (holding #sync-status) is in the chat list');
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const hidden = [...css.matchAll(/([^{}]*)\{\s*display: none;\s*\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  assert.deepEqual(hidden.filter((s) => /#sync-status\b/.test(s)), ['body[data-view="workspace"] #sync[data-state="applied"] #sync-status'],
+    'hidden only in the workspace view and only once applied (the "Getting your chats" progress line still shows)');
+  assert.ok(hidden.includes('body[data-view="workspace"] #sync-list'), 'the plain list stays hidden too');
+  assert.equal(hidden.some((s) => /#sync-settings\b|#sync\b(?!-|\[)|#chat-requests\b/.test(s)), false, 'the privacy switches and #chat-requests stay shown');
+  // The duplicated count lives only in the applied copy, and sync.js marks the region applied with it.
+  const html = await read('src/renderer/index.html'), sync = await read('src/renderer/sync.js');
+  assert.match(html, /<section id="sync" [^>]*><h2 id="sync-title">Conversations<\/h2>\n<p id="sync-status" role="status" aria-live="polite"><\/p>/);
+  assert.match(sync, /s\.state === 'applied' && requests > 0\n\s+\? `\$\{copy\.applied\} \$\{requests\} message/);
+  assert.match(sync, /region\.dataset\.state = s\.state;/);
+  ui.by('rail-settings').click();
+  assert.equal(ui.body.dataset.view, 'settings', 'Settings is not the workspace view: the full status line shows there');
+});
+// MSGR-11.71-DESKTOP N6 (MSGR-13.2-DESKTOP review nit): --ws-badge and --ws-picker-max were invented values. Each is now the
+// literal of a retained board export (design/exports), read from the export itself so a drifted value or source goes red.
+test('MSGR-11.71-DESKTOP N6: the badge and picker sizes are the board exports\' values, not invented ones', async () => {
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const value = (name) => css.match(new RegExp(`\\n\\s*${name}: ([^;]+);`))?.[1] ?? null;
+  // DesktopInAppNotification.dc.html's chat-row unread badge.
+  const toast = await read('design/exports/DesktopInAppNotification.dc.html');
+  const badge = /<span style="(min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var\(--accent\); color: var\(--on-accent\); font-size: 12px; font-weight: 600;[^"]*)">\{\{r\.badge\}\}/.exec(toast);
+  assert.ok(badge, 'the export carries the unread badge');
+  assert.deepEqual([value('--ws-badge'), value('--ws-badge-pad')], ['20px', '6px']);
+  const rule = css.match(/\n\.chat-row-badge \{([^}]*)\}/)?.[1] ?? '';
+  for (const decl of ['min-width: var(--ws-badge);', 'height: var(--ws-badge);', 'padding: 0 var(--ws-badge-pad);', 'border-radius: calc(var(--ws-badge) / 2);',
+    'background: var(--color-accent);', 'color: var(--color-on-accent);', 'font-size: var(--ws-time-size);', 'font-weight: 600;']) assert.ok(rule.includes(decl), decl);
+  assert.equal(value('--ws-time-size'), '0.75rem', 'the 12 px badge text');
+  // DesktopAddMembers.dc.html's contact picker list.
+  const members = await read('design/exports/DesktopAddMembers.dc.html');
+  assert.match(members, /max-height: 440px; overflow-y: auto;/);
+  assert.equal(value('--ws-picker-max'), '440px');
+  assert.match(css, /\n\.picker-list \{[^}]*max-height: var\(--ws-picker-max\); overflow-y: auto; \}/);
+});
 // MSGR-12.13-DESKTOP: with #onboarding on the page, its route decides where the linked signal goes (the regression above
 // is the page without it: the workspace opens on the linked signal alone, as before).
 test('MSGR-12.13: undecided keeps the link screen; onboarding shows only #onboarding and the rail cannot leave it; done opens the workspace', async () => {
