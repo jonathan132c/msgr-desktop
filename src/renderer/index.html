@@ -148,17 +148,17 @@
 </div>
 </section>
 <main class="link-page">
-<!-- MSGR-16.12-DESKTOP: the Settings section list, as design/exports/DesktopSettings.dc.html's settings column (the 28 px "Settings" title over 48 px section buttons; settings.css). settings-nav.js shows it only in body[data-view="settings"]; each button moves keyboard focus to its section's heading (buttons, never in-page links: navigation never leaves the exact entrypoint), and a section that is hidden right now is said in #settings-nav-note instead. Named gap: the artboard's per-section value column (Light, rowan.42, 2 of 5) is not rendered. -->
+<!-- MSGR-16.12-DESKTOP: the Settings section list, as design/exports/DesktopSettings.dc.html's settings column (the 28 px "Settings" title over 48 px section buttons; settings.css). settings-nav.js shows it only in body[data-view="settings"]; each button moves keyboard focus to its section's heading (buttons, never in-page links: navigation never leaves the exact entrypoint), and a section that is hidden right now is said in #settings-nav-note instead. MSGR-11.172-DESKTOP: the buttons are in the order of their sections below (the order a user scrolls past them), and aria-current marks the entry of the section at the top of the page, re-derived on opening and on scroll. Named gap: the artboard's per-section value column (Light, rowan.42, 2 of 5) is not rendered. -->
 <nav id="settings-nav" class="settings-nav" aria-labelledby="settings-title" hidden><h1 id="settings-title" class="settings-title">Settings</h1>
-<button class="settings-nav-item" type="button" data-target="appearance" aria-controls="appearance">Appearance</button>
-<button class="settings-nav-item" type="button" data-target="privacy" aria-controls="privacy">Privacy</button>
+<button class="settings-nav-item" type="button" data-target="devices" aria-controls="devices">Linked devices</button>
+<button class="settings-nav-item" type="button" data-target="folders" aria-controls="folders">Chat folders</button>
 <button class="settings-nav-item" type="button" data-target="username" aria-controls="username">Username</button>
 <button class="settings-nav-item" type="button" data-target="timers" aria-controls="timers">Disappearing messages</button>
-<button class="settings-nav-item" type="button" data-target="folders" aria-controls="folders">Chat folders</button>
+<button class="settings-nav-item" type="button" data-target="appearance" aria-controls="appearance">Appearance</button>
+<button class="settings-nav-item" type="button" data-target="privacy" aria-controls="privacy">Privacy</button>
 <button class="settings-nav-item" type="button" data-target="notifications" aria-controls="notifications">Notifications</button>
 <button class="settings-nav-item" type="button" data-target="calls" aria-controls="calls">Calls</button>
 <button class="settings-nav-item" type="button" data-target="backups" aria-controls="backups">Secure backups</button>
-<button class="settings-nav-item" type="button" data-target="devices" aria-controls="devices">Linked devices</button>
 <button class="settings-nav-item" type="button" data-target="about" aria-controls="about">Help and About</button>
 <p id="settings-nav-note" class="settings-nav-note" role="status" aria-live="polite"></p></nav>
 <div id="idle-banner" class="idle-banner" role="alert" hidden><svg class="idle-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg><span id="idle-banner-text"></span></div>
