@@ -12,6 +12,8 @@ p { color: var(--color-muted); }
 #update { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
 #update-version { color: var(--color-text); }
 #update-notes { white-space: pre-line; }
+/* MSGR-11.67-DESKTOP: the MSGR-16.13-DESKTOP delivery update prompt's notes keep their line breaks as #update-notes do. */
+#delivery-update-notes { white-space: pre-line; }
 #update-install { min-height: var(--hit-target-desktop); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-1);
   font: inherit; background: var(--color-accent); color: var(--color-on-accent); }
 /* The author colours above override the UA button:disabled ones, so hover and disabled (update.js disables Install while

@@ -13,14 +13,13 @@
     checking: 'Checking for updates.', current: 'Messenger Desktop is up to date.', downloading: 'Downloading an update.',
     ready: 'An update is ready to install.', installing: 'The installer has been opened.',
     failed: 'The update did not complete. The current version is unchanged.', unavailable: 'Update status is unavailable.' };
-  const reasons = { download: 'The download failed.', verification: 'The update failed signature verification.',
-    rollback: 'The offered version is older than the installed version.', install: 'The installer could not be opened.' };
+  // The reasons, the verified offer and the Install rule are update-offer.js's, shared with delivery.js (MSGR-11.67-DESKTOP).
+  const offer = window.msgrUpdateOffer;
   const render = (s) => {
-    const offered = (s.state === 'ready' || s.state === 'installing') && s.offeredVersion !== '';
-    status.textContent = [messages[s.state] ?? messages.unavailable, reasons[s.reason] ?? ''].filter(Boolean).join(' ');
-    version.textContent = offered ? `Version ${s.offeredVersion}` : '';
-    notes.textContent = offered ? s.notes : '';
-    install.hidden = s.state !== 'ready';
+    status.textContent = offer.line(messages, s);
+    version.textContent = offer.version(s);
+    notes.textContent = offer.notes(s);
+    install.hidden = !offer.installable(s);
     region.dataset.state = s.state;
   };
   const unavailable = () => render({ state: 'unavailable', reason: '', offeredVersion: '', notes: '' });
