@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { storeRecords, isolate, run } from '../scripts/contract-receipt-helpers.mjs';
 import { collectors, digest, execute, manifest, put, repoRoot, scratch, syntheticInstance }
@@ -12,6 +12,15 @@ async function fixture(t) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
+
+test('scratch directories under the worktree are gitignored, so an interrupted run is never committed', async () => {
+  const dir = await scratch();
+  await rm(dir, { recursive: true, force: true });
+  const name = basename(dir), prefix = name.slice(0, name.lastIndexOf('-') + 1);
+  assert.equal(prefix, '.receipt-collector-');
+  const lines = (await readFile(join(repoRoot, '.gitignore'), 'utf8')).split('\n').map((line) => line.trim());
+  assert.ok(lines.includes(`${prefix}*`), '.gitignore lists the scratch() prefix');
+});
 
 test('all ten direct collectors import the sole helper owner; reaction and pin delegate through quote', async () => {
   const implementations = [];

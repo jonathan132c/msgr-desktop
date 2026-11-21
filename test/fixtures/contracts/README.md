@@ -46,7 +46,8 @@ scenario order, expected exits, no-op non-evidence labels and isolated publicati
 read-back. Matching unexpected failures produce `complete: false` and exit 1. Missing
 prerequisites also produce incomplete evidence. All scratch files, including subprocess
 temporary stores, live under the worktree outside source scans and are cleaned in
-`finally`; Python bytecode writes are disabled. Run this through the lane's lifecycle
+`finally`; their `.receipt-collector-*` prefix is gitignored, so copies an interrupted
+run leaves behind are never committed. Python bytecode writes are disabled. Run this through the lane's lifecycle
 wrapper when required by the workflow.
 
 Before running the existing affected contract regressions, the controller must build
