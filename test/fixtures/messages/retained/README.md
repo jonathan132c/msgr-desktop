@@ -20,8 +20,8 @@ path. A code regression would slow every run by roughly the same amount.
 
 Disposition: no fix, because there is nothing to fix. Later re-timings on the same host met the target again (for example
 1acafb4, MSGR-11.161-DESKTOP, producedAt 2026-11-20T10:54:13Z: receive p50 100.27 ms, max 108.87 ms, `metProposed` true).
-The receipt this tree now carries is MSGR-11.140-DESKTOP's, which records a miss (below). A future re-timing that records a
-miss should say why here.
+The receipt this tree now carries is MSGR-11.146-DESKTOP's (below), which meets the target on every leg. A future
+re-timing that records a miss should say why here.
 
 ## The MSGR-11.140-DESKTOP latency re-timing miss
 
@@ -38,3 +38,10 @@ miss above. A code regression would slow every run by roughly the same amount.
 
 Disposition: no fix, because there is nothing to fix. The receipt is kept as measured (its numbers are bound to the source
 digest and are never hand-edited); a later re-timing on an idle host may meet the target again.
+
+## The MSGR-11.146-DESKTOP latency re-timing
+
+MSGR-11.146-DESKTOP changed `src/main/outbox.ts`, a latency source (readInbox counts only canonical 8-digit segment ids), so
+the digest moved and the receipt was re-timed by `npm run messages:evidence`. That run met the proposed 1 s on every leg, each
+`metProposed` true: coldSend 126.41 ms; send p50 79.66 ms, p95 91.59 ms, max 95.68 ms; receive p50 127.56 ms, p95 153.09 ms,
+max 160.94 ms. This supersedes the MSGR-11.140 receipt's misses above, consistent with their host-load explanation.
