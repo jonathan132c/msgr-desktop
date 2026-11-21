@@ -92,7 +92,9 @@ test('the renderer update UI (a consumer) handles exactly the published state an
   const ui = await read('src/renderer/update.js');
   const keys = (block) => [...block.matchAll(/(?:^|[{,])\s*'?([a-z]+)'?:/g)].map((m) => m[1]);
   const messages = keys(/const messages = \{([\s\S]*?)\};/.exec(ui)[1]);
-  const reasons = keys(/const reasons = \{([\s\S]*?)\};/.exec(ui)[1]);
+  // MSGR-11.67-DESKTOP: the reasons are update-offer.js's, shared with delivery.js.
+  const offer = await read('src/renderer/update-offer.js');
+  const reasons = keys(/const reasons = Object\.freeze\(\{([\s\S]*?)\}\);/.exec(offer)[1]);
   assert.deepEqual(messages.filter((k) => k !== 'unavailable'), [...updateStates]);
   assert.deepEqual(reasons, updateReasons.filter((r) => r !== ''));
 });

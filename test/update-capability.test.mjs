@@ -99,14 +99,17 @@ const within = (promise, name) => Promise.race([promise,
 const drain = () => new Promise((r) => setImmediate(r));
 async function loadUpdateUi(snapshots) {
   const source = await readFile(new URL('../src/renderer/update.js', import.meta.url), 'utf8');
+  // MSGR-11.67-DESKTOP: the shared offer rules load first, as index.html orders them.
+  const offer = await readFile(new URL('../src/renderer/update-offer.js', import.meta.url), 'utf8');
   const states = []; let onRender = () => {};
   const node = () => ({ textContent: '', hidden: false, disabled: false, addEventListener() {} });
   const dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; if (k === 'state') { states.push(v); onRender(); } return true; } });
   const nodes = { update: { ...node(), dataset }, 'update-status': node(), 'update-version': node(), 'update-notes': node(), 'update-install': node() };
   const calls = []; const timers = [];
   const invoke = async (channel) => { calls.push(channel); return { schemaVersion: 1, ...snapshots[Math.min(calls.length, snapshots.length) - 1] }; };
-  vm.runInNewContext(source, { window: { msgr: Object.freeze({ invoke }), addEventListener() {} },
+  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }), addEventListener() {} },
     document: { getElementById: (id) => nodes[id] ?? null }, setTimeout: (fn, ms) => timers.push({ fn, ms }), clearTimeout() {} });
+  vm.runInContext(offer, context); vm.runInContext(source, context);
   const rendered = (n) => within(new Promise((resolve) => { onRender = () => { if (states.length >= n) resolve(); }; onRender(); }), `update UI render ${n}`);
   return { nodes, states, calls, timers, rendered };
 }

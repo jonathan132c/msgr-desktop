@@ -31,8 +31,9 @@
     installing: 'The installer has been opened. Messaging resumes after the update.',
     failed: 'The update did not complete. The current version is unchanged.', unavailable: 'Update status is unavailable.',
   };
-  const reasons = { download: 'The download failed.', verification: 'The update failed signature verification.',
-    rollback: 'The offered version is older than the installed version.', install: 'The installer could not be opened.' };
+  // The failure reasons, the verified-offer predicate and the Install rule are update-offer.js's, the ones update.js
+  // uses (MSGR-11.67-DESKTOP); only the prompt copy above is this region's own.
+  const offer = window.msgrUpdateOffer;
   const count = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : 0);
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   let shownPending = -1, shownParked = -1;
@@ -50,12 +51,11 @@
   };
   // `u` is the update.status answer while incompatible, else null (no prompt).
   const renderPrompt = (u) => {
-    const offered = u !== null && (u.state === 'ready' || u.state === 'installing') && typeof u.offeredVersion === 'string' && u.offeredVersion !== '';
     prompt.hidden = u === null;
-    write(promptText, u === null ? '' : [prompts[u.state] ?? prompts.unavailable, reasons[u.reason] ?? ''].filter(Boolean).join(' '));
-    write(promptVersion, offered ? `Version ${u.offeredVersion}` : '');
-    write(promptNotes, offered && typeof u.notes === 'string' ? u.notes : '');
-    install.hidden = u === null || u.state !== 'ready';
+    write(promptText, u === null ? '' : offer.line(prompts, u));
+    write(promptVersion, offer.version(u));
+    write(promptNotes, offer.notes(u));
+    install.hidden = !offer.installable(u);
   };
   const render = (s, u) => {
     const shown = s.state === 'online' || s.state === 'offline' || s.state === 'incompatible';

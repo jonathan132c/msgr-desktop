@@ -63,7 +63,8 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
   // (MSGR-14.11-DESKTOP), the inline GIF player gif.js (MSGR-14.12-DESKTOP) and diagnostics.js (MSGR-16.15-DESKTOP), all external
   // and empty-bodied, nothing else.
   assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]),
-    [['src="./update.js" defer', ''], ['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
+    // MSGR-11.67-DESKTOP: update-offer.js, the authority-free offer rules update.js and delivery.js share, before both.
+    [['src="./update-offer.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       // MSGR-12.13-DESKTOP: onboarding.js right after sync.js (ui.js observes the #onboarding route it writes, whatever the order).
       ['src="./delivery.js" defer', ''], ['src="./sync.js" defer', ''], ['src="./onboarding.js" defer', ''], ['src="./chats.js" defer', ''], ['src="./ui.js" defer', ''],
       ['src="./search.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],
@@ -106,6 +107,21 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);
+  }
+  // MSGR-11.67-DESKTOP: update-offer.js adds exactly ONE frozen, non-writable global and holds no authority.
+  const offerSource = await readFile(new URL('../src/renderer/update-offer.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(offerSource, /innerHTML|outerHTML|insertAdjacentHTML|document\.|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|msgr\.invoke|Storage/);
+  const vm = await import('node:vm');
+  const sandbox = { window: {} };
+  vm.runInNewContext(offerSource, sandbox);
+  assert.deepEqual(Object.getOwnPropertyNames(sandbox.window), ['msgrUpdateOffer']);
+  const offerProp = Object.getOwnPropertyDescriptor(sandbox.window, 'msgrUpdateOffer');
+  assert.equal(offerProp.writable, false); assert.equal(offerProp.configurable, false); assert.ok(Object.isFrozen(offerProp.value));
+  // Both update surfaces read the shared rules instead of carrying their own copy of the reasons, offer and Install rule.
+  for (const script of ['update.js', 'delivery.js']) {
+    const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
+    assert.match(ui, /const offer = window\.msgrUpdateOffer;/, script);
+    assert.doesNotMatch(ui, /const reasons =|signature verification|state === 'installing'|state !== 'ready'/, `${script} keeps no copy of the offer rules`);
   }
 });
 test('the link capabilities (MSGR-12.6-DESKTOP) take no input and return no secret through the dispatcher', async () => {
