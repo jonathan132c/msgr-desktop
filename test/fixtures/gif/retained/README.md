@@ -61,9 +61,20 @@ Coverage added for this slice (targeted suites run in the implementation phase; 
   base refuses whole (`capability refused`), so their red is the missing request form, recorded as such. Retained once.
 - `exif-cases.json` / `viewer-cases.json` / `gif-cases.json` were regenerated through their producers after the decoder
   change (`npm run attachments:evidence`, `viewer:evidence`, `gif:evidence`); never hand-edited.
-- INCOMPLETE: `test/layout/reports/darwin-arm64.json` (its digest covers `security.ts` and `gif.js`) is not regenerated.
-  `npm run layout` timed out twice in the MSGR-11.132 injected-pointer step (`msg-own: pointer outside rows`) on this
-  host; gif.js is inert in that probe (no bridge). It needs a fresh `npm run layout` on an attended graphical session.
+- `test/layout/reports/darwin-arm64.json` (its digest covers `security.ts` and `gif.js`) was regenerated through its
+  producer (`npm run layout`, 55/55 on darwin-arm64, as `contracts/msgr-11-130-desktop.yaml` records); an earlier note
+  here said otherwise after two timeouts in the MSGR-11.132 injected-pointer step and is withdrawn (MSGR-11.151-DESKTOP).
+
+MSGR-11.151-DESKTOP drops gif.js's `scroll` listener: admission ignores the viewport, so a scroll re-ran a full transcript
+walk and changed nothing. Refills still come from ask()'s finally, the `#transcript` MutationObserver and visibilitychange.
+The test named `MSGR-11.151` in `test/gif-ui.test.mjs` counts the file blocks' `children` reads over fifty scroll events
+(zero), then shows a transcript mutation still re-scans and re-admits a returned canvas.
+
+- `msgr-11-151-prefix-red.log`: that test against the UNMODIFIED base (`7f9e8827`) with only `test/gif-ui.test.mjs`
+  overlaid (`../prefix-red-msgr-11-151.mjs <base>`): red on the measured walk count (50 walks for 50 scrolls instead of 0).
+  The assertion stops the test there, so the refill control is not reached on the base. Retained once.
+- Because `gif.js` is in both host digests, `npm run layout` and `npm run probe` regenerate
+  `test/layout/reports/darwin-arm64.json` and `test/probe/reports/darwin-arm64.json` for this change.
 
 - `prefix-red-controls.log` (MSGR-11.101-DESKTOP): the tests named `MSGR-11.101 R1`..`R4` in `test/gif-ui.test.mjs` run
   against the UNMODIFIED base production code (`56018057`) with only that suite overlaid (`../prefix-red-controls.mjs <base>`):
