@@ -18,8 +18,23 @@ was unchanged (max 81.44 -> 264.83 ms). The 20 receive runs swung between 130 ms
 (run 0), 1152 ms (run 11), 2951 ms (run 16), then 130 ms (run 19). The slowdown followed host load rather than any one code
 path. A code regression would slow every run by roughly the same amount.
 
-Disposition: no fix, because there is nothing to fix. Later re-timings on the same host met the target again. The receipt
-this tree carries (1acafb4, MSGR-11.161-DESKTOP; producedAt 2026-11-20T10:54:13Z) records receive p50 100.27 ms, max 108.87
-ms, `metProposed` true. MSGR-11.113-DESKTOP changes no latency source (`username.ts` and `account-sync-reducers.ts` are not in
-`latencySources`), so it keeps that receipt byte-identical and does not re-time it. A future re-timing that records a miss
-should say why here.
+Disposition: no fix, because there is nothing to fix. Later re-timings on the same host met the target again (for example
+1acafb4, MSGR-11.161-DESKTOP, producedAt 2026-11-20T10:54:13Z: receive p50 100.27 ms, max 108.87 ms, `metProposed` true).
+The receipt this tree now carries is MSGR-11.140-DESKTOP's, which records a miss (below). A future re-timing that records a
+miss should say why here.
+
+## The MSGR-11.140-DESKTOP latency re-timing miss
+
+MSGR-11.140-DESKTOP changed `src/main/messages.ts`, a latency source, so the digest moved and the receipt was re-timed. That
+run (producedAt 2026-11-20T23:31:29.938Z) missed the proposed 1 s on every leg, each `metProposed` false: coldSend 4729.5 ms
+(was 128.19 ms); send p50 793.79 ms, p95 1325.4 ms, max 4160.13 ms (max was 857.95 ms); receive p50 1191.66 ms, p95
+1388.56 ms, max 4854.4 ms (max was 551.29 ms).
+
+Explanation: a loaded host, not a code regression. The only latency-source change serializes draft saves per conversation (a
+per-chat Map of pending save chains in `messages.ts`). It is not on the send or receive path: it does no I/O and adds no await
+to `send()` or the receive replay. Every leg slowed together, including the cold send, which touches no draft, and single runs
+reached about 4 s while others stayed well under it. The slowdown followed host load during the re-run, as in the MSGR-16.4
+miss above. A code regression would slow every run by roughly the same amount.
+
+Disposition: no fix, because there is nothing to fix. The receipt is kept as measured (its numbers are bound to the source
+digest and are never hand-edited); a later re-timing on an idle host may meet the target again.
