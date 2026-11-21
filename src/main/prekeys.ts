@@ -32,7 +32,12 @@ export const maintenanceIntervalMs = 60 * 60 * 1000;
 export const prekeyStateId = 'prekey-state';
 export const prekeyStateVersion = 2;
 export const usedPrekeysRecordId = 'prekeys-used', usedPrekeysFormat = 'msgr-prekeys-used/1';
-type PrekeyStore = { get(namespace: 'protocol', id: string): unknown; put(namespace: 'protocol', id: string, value: unknown): Promise<void> };
+type PrekeyStore = { get(namespace: 'protocol', id: string): unknown; put(namespace: 'protocol', id: string, value: unknown): Promise<void>;
+  /** device-store.ts putMany: one sealed write of several protocol records (MSGR-11.144-DESKTOP). */
+  putMany?(namespace: 'protocol', records: readonly (readonly [string, unknown])[]): Promise<void> };
+/** The session queue a tick's store work runs on (main.ts: initialSync.exclusive); by default the work runs at once. */
+export type Exclusive = <T>(work: () => Promise<T>) => Promise<T>;
+const runNow: Exclusive = (work) => work();
 /**
  * msgr-prekey-upload-v1 wire formats, fixed by the governing MSGR-1.10-SERVER decision (contracts/msgr-1-10-server.yaml):
  * Curve25519 keys travel serialized (0x05 + 32 = 33 bytes); Kyber-1024 keys travel RAW, libsignal's 1569-byte
@@ -68,7 +73,7 @@ export interface KeyCounts { oneTime: number; pqOneTime: number }
 /** The authenticated device API. Only `{ ok: true }` (a 204) confirms; anything else, or a throw, leaves the upload pending. */
 export interface PrekeyPublisher { counts(): Promise<KeyCounts>; publish(body: KeyUploadBody): Promise<{ ok: boolean }> }
 export interface PrekeyMaintenance { store: Pick<DeviceStore, 'get' | 'put'>; now: number; generator?: PrekeyGenerator; publisher?: PrekeyPublisher;
-  signal?: AbortSignal }
+  signal?: AbortSignal; exclusive?: Exclusive }
 export type PrekeyFailure = 'not-provisioned' | 'invalid-clock' | 'state-unreadable' | 'counts-failed' | 'generator-failed'
   | 'invalid-key-material' | 'persist-failed' | 'publish-failed' | 'stopped';
 export type PrekeyMaintenanceResult =
@@ -106,7 +111,8 @@ export interface PrekeyScheduler { kick(): Promise<void>; stop(): Promise<void> 
  * The production scheduler main.ts runs: ticks are serialized (never two at once); after each tick one timer is armed
  * for nextMaintenanceDelay(). `timer(fn, ms)` returns its own cancel; kick() runs a tick now (launch, a fresh link) and
  * resolves when that tick has finished. stop() synchronously aborts that worker's signal and disarms it for good,
- * then resolves once any in-flight tick has finished, before a wipe closes and deletes the store it is using.
+ * then resolves once any in-flight tick has finished, before a wipe closes and deletes the store it is using. A tick only
+ * waiting for the session queue has nothing in flight: it ends at once (maintainPrekeys, MSGR-11.144-DESKTOP).
  */
 export function schedulePrekeys({ run, now, timer }: { run: (signal: AbortSignal) => Promise<PrekeyMaintenanceResult | null>; now: () => number;
   timer: (fn: () => void, ms: number) => () => void }): PrekeyScheduler {
@@ -199,15 +205,23 @@ function dropConsumed(state: PrekeyState, pool: 'oneTime' | 'pq', used: Readonly
 }
 const dropConsumedEc = (state: PrekeyState, used: ReadonlySet<number>) => dropConsumed(state, 'oneTime', used);
 /**
- * Called on the session queue AFTER the used marker landed. Reread the encrypted snapshot, validate it, then await
- * deletion before reporting a successful native open. Maintenance repairs an interrupted deletion using that marker.
+ * Called on the session queue when libsignal consumes one-time EC prekey `id` (link-native.ts removePreKey); awaited
+ * before a successful native open is reported. MSGR-11.144-DESKTOP: the reuse marker (protocol/prekeys-used) and the
+ * pruned snapshot land in ONE putMany, one sealed write of the protocol namespace, so either both land or neither does
+ * (and the decrypt fails). A backing without putMany, or a snapshot with nothing to prune, keeps the marker-first order:
+ * the marker lands alone, then the deletion, which maintenance repairs from that marker when it was interrupted.
  */
-export async function removeConsumedOneTimePrekey(store: PrekeyStore, id: number): Promise<void> {
+export async function consumeOneTimePrekey(store: PrekeyStore, id: number): Promise<void> {
+  if (!isId(id)) throw new Error('prekey consumption refused');
   const used = readUsedPrekeys(store);
-  if (!isId(id) || !used.oneTime.has(id)) throw new Error('prekey consumption refused');
+  used.oneTime.add(id);
+  const marker = { format: usedPrekeysFormat, oneTime: [...used.oneTime], pq: [...used.pq] };
   const state = parseState(store.get('protocol', prekeyStateId));
+  const pruned = state !== null && dropConsumedEc(state, new Set([id]));
+  if (state && pruned && store.putMany) return store.putMany('protocol', [[usedPrekeysRecordId, marker], [prekeyStateId, state]]);
+  await store.put('protocol', usedPrekeysRecordId, marker);
   if (!state) throw new Error('prekey state unreadable');
-  if (dropConsumedEc(state, new Set([id]))) await store.put('protocol', prekeyStateId, state);
+  if (pruned) await store.put('protocol', prekeyStateId, state);
 }
 const hasPending = (s: PrekeyState) => s.unpublished.signed || s.unpublished.lastResort || s.unpublished.oneTime.length > 0 || s.unpublished.pq.length > 0;
 /** A stored Kyber public key (serialized, base64) as the wire carries it: the raw key without libsignal's 0x08 type byte. */
@@ -224,39 +238,96 @@ function uploadBody(state: PrekeyState, identityKey: Uint8Array): KeyUploadBody 
 }
 
 /**
- * One maintenance tick, on the same queue as session use. Never throws; failures carry no material. Cancellation is
- * cooperative: already-started operations settle before the worker drains.
+ * protocol/prekey-state as stored now (null when absent) with every consumed one-time record dropped (`repaired`: some
+ * were), plus the reuse protection. Both pools are pruned (no short-circuit), so refill never appends beside consumed
+ * records (MSGR-11.63-DESKTOP). Never mint keys over state this code cannot read: that would discard the private keys
+ * peers still use.
  */
-export async function maintainPrekeys({ store, now, generator, publisher, signal }: PrekeyMaintenance): Promise<PrekeyMaintenanceResult> {
+function readState(store: Pick<PrekeyStore, 'get'>): { previous: PrekeyState | null; used: ReturnType<typeof readUsedPrekeys>; repaired: boolean } {
+  let stored: unknown;
+  try { stored = store.get('protocol', prekeyStateId); } catch { throw new Refused('persist-failed', true); }
+  const previous = stored === undefined ? null : parseState(stored);
+  if (stored !== undefined && previous === null) throw new Refused('state-unreadable', false);
+  let used: ReturnType<typeof readUsedPrekeys>;
+  try { used = readUsedPrekeys(store); } catch { throw new Refused('state-unreadable', false); }
+  const droppedEc = previous !== null && dropConsumedEc(previous, used.oneTime), droppedPq = previous !== null && dropConsumed(previous, 'pq', used.pq);
+  return { previous, used, repaired: droppedEc || droppedPq };
+}
+
+/**
+ * One maintenance tick. Never throws; failures carry no material. MSGR-11.144-DESKTOP: only its store work runs on the
+ * session queue (`exclusive`; main.ts: initialSync.exclusive, the queue message decrypt and seal use). The
+ * repair/generation/persistence step and the confirmation write each take the queue once and re-read the record there,
+ * so the GET /v1/keys/count and PUT /v1/keys requests never hold a decrypt or a seal, and a one-time key consumed during
+ * either request is never restored from an older snapshot (MSGR-11.122-DESKTOP). A step still WAITING for the queue
+ * when the signal aborts settles at once as `stopped` and later touches nothing, so stop() never waits for session jobs
+ * queued ahead of it; a step that already entered finishes its started write first (MSGR-11.118-DESKTOP). Otherwise
+ * cancellation is cooperative: the signal is checked after every awaited step.
+ */
+export async function maintainPrekeys({ store, now, generator, publisher, signal, exclusive = runNow }: PrekeyMaintenance): Promise<PrekeyMaintenanceResult> {
   if (signal?.aborted) return failed('stopped', false);
   if (!generator || !publisher) return failed('not-provisioned', true);
   if (!Number.isFinite(now)) return failed('invalid-clock', true);
-  let stored: unknown;
-  try { stored = store.get('protocol', prekeyStateId); } catch { return failed('persist-failed', true); }
-  const previous = stored === undefined ? null : parseState(stored);
-  // Never mint keys over state this code cannot read: that would discard the private keys peers still use.
-  if (stored !== undefined && previous === null) return failed('state-unreadable', false);
-  let used: ReturnType<typeof readUsedPrekeys>;
-  try { used = readUsedPrekeys(store); } catch { return failed('state-unreadable', false); }
-  // Repair marker-before-deletion failures before counts, generation or pending publication can see the record.
-  // Both pools are pruned (no short-circuit), so refill never appends beside consumed records (MSGR-11.63-DESKTOP).
-  const droppedEc = previous !== null && dropConsumedEc(previous, used.oneTime), droppedPq = previous !== null && dropConsumed(previous, 'pq', used.pq);
-  if (previous && (droppedEc || droppedPq)) {
-    try { await store.put('protocol', prekeyStateId, previous); } catch { return failed('persist-failed', true); }
-    if (signal?.aborted) return failed('stopped', false);
+  const checkpoint = () => { if (signal?.aborted) throw new Refused('stopped', false); };
+  const lane = <T>(work: () => Promise<T>) => new Promise<T>((resolve, reject) => {
+    let entered = false;
+    const abandon = () => { if (!entered) reject(new Refused('stopped', false)); };
+    if (signal?.aborted) { abandon(); return; }
+    signal?.addEventListener('abort', abandon, { once: true });
+    exclusive(async () => { entered = true; checkpoint(); return work(); })
+      .then(resolve, reject).finally(() => signal?.removeEventListener('abort', abandon));
+  });
+  try {
+    // Read outside the queue only to decide whether counts are needed; every write below re-reads under the queue.
+    const { previous } = readState(store);
+    let identityKey: Uint8Array;
+    try { identityKey = generator.identityKey(); } catch { return failed('generator-failed', true); }
+    if (!(identityKey instanceof Uint8Array) || identityKey.length !== prekeyWire.ecBytes || identityKey[0] !== prekeyWire.ecType) {
+      return failed('invalid-key-material', false);
+    }
+    const pending = previous !== null && hasPending(previous);
+    // Pending retries keep their original material except consumed one-time keys; no counts or generation until confirmation.
+    let counts: KeyCounts = { oneTime: poolTarget, pqOneTime: poolTarget };
+    if (!pending) {
+      try { counts = await publisher.counts(); } catch { return failed('counts-failed', true); }
+      checkpoint();
+      if (!isObject(counts) || !isCount(counts.oneTime) || !isCount(counts.pqOneTime)) return failed('counts-failed', true);
+    }
+    const refilled = pending ? { oneTime: 0, pq: 0 } : { oneTime: refillCount(counts.oneTime), pq: refillCount(counts.pqOneTime) };
+    const { state, rotate } = await lane(() => prepare({ store, now, generator, pending, refilled, checkpoint }));
+    const done: PrekeyMaintenanceResult = { ok: true, rotated: rotate, refilled, published: hasPending(state),
+      rotationDueAt: state.signed.current.createdAt + rotationIntervalMs };
+    if (!hasPending(state)) return done;
+    checkpoint();
+    let confirmed = false;
+    try { confirmed = (await publisher.publish(uploadBody(state, identityKey)))?.ok === true; } catch { confirmed = false; }
+    // A request already dispatched cannot be retracted here. Leave its keys pending if shutdown began meanwhile.
+    checkpoint();
+    if (!confirmed) return failed('publish-failed', true);
+    // Confirmed on the record as it is NOW: a one-time key consumed during the request stays removed.
+    await lane(async () => {
+      const { previous: current } = readState(store);
+      if (!current) throw new Refused('state-unreadable', false);
+      try {
+        await store.put('protocol', prekeyStateId, { ...current, unpublished: { signed: false, lastResort: false, oneTime: [], pq: [] } });
+      } catch { throw new Refused('persist-failed', true); }
+      checkpoint();
+    });
+    return done;
+  } catch (error) {
+    // A queue that refuses work once stopped (sync.ts exclusive) gives no reason: the tick ends as stopped.
+    return error instanceof Refused ? failed(error.reason, error.recoverable) : failed('stopped', false);
   }
-  let identityKey: Uint8Array;
-  try { identityKey = generator.identityKey(); } catch { return failed('generator-failed', true); }
-  if (!(identityKey instanceof Uint8Array) || identityKey.length !== prekeyWire.ecBytes || identityKey[0] !== prekeyWire.ecType) {
-    return failed('invalid-key-material', false);
-  }
-  const pending = previous !== null && hasPending(previous);
-  // Pending retries keep their original material except consumed one-time keys; no counts or generation until confirmation.
-  let counts: KeyCounts = { oneTime: poolTarget, pqOneTime: poolTarget };
-  if (!pending) {
-    try { counts = await publisher.counts(); } catch { return failed('counts-failed', true); }
-    if (signal?.aborted) return failed('stopped', false);
-    if (!isObject(counts) || !isCount(counts.oneTime) || !isCount(counts.pqOneTime)) return failed('counts-failed', true);
+}
+
+/** A tick's queued step: the repair, then rotation and refill, every new private half persisted before any publication. */
+async function prepare({ store, now, generator, pending, refilled, checkpoint }: { store: Pick<DeviceStore, 'get' | 'put'>; now: number;
+  generator: PrekeyGenerator; pending: boolean; refilled: { oneTime: number; pq: number }; checkpoint: () => void }): Promise<{ state: PrekeyState; rotate: boolean }> {
+  const { previous, used, repaired } = readState(store);
+  // Repair marker-before-deletion failures before generation or pending publication can see the record.
+  if (previous && repaired) {
+    try { await store.put('protocol', prekeyStateId, previous); } catch { throw new Refused('persist-failed', true); }
+    checkpoint();
   }
   const seed = () => randomInt(1, prekeyWire.maxKeyId + 1);
   const state: PrekeyState = previous ? structuredClone(previous) : { version: prekeyStateVersion, signed: null as never,
@@ -264,18 +335,17 @@ export async function maintainPrekeys({ store, now, generator, publisher, signal
     unpublished: { signed: false, lastResort: false, oneTime: [], pq: [] } };
   // Rotate only once the current pair is confirmed, so the key the server holds is never the one discarded.
   const rotate = previous === null || (!pending && shouldRotateSignedPrekey(previous.signed.current.createdAt, now));
-  const refilled = pending ? { oneTime: 0, pq: 0 } : { oneTime: refillCount(counts.oneTime), pq: refillCount(counts.pqOneTime) };
   try {
     if (rotate) {
       const signedIds = new Set([state.signed?.current.id, state.signed?.previous?.id].filter(isId));
       const spkId = allocate(state.nextId.signed, 1, signedIds);
       const signed = await generated(() => generator.generateSignedPrekey(spkId.ids[0] as number, now));
-      if (signal?.aborted) return failed('stopped', false);
+      checkpoint();
       const spk = checked(generator, 'signed', signed, spkId.ids[0] as number, signedIds) as StoredSignedPrekey;
       const pqIds = new Set([...state.pq.map((k) => k.id), ...used.pq, state.lastResort?.current.id, state.lastResort?.previous?.id].filter(isId));
       const lr = allocate(state.nextId.pq, 1, pqIds);
       const lrKeys = await generated(() => generator.generatePqPrekeys(lr.ids, now));
-      if (signal?.aborted) return failed('stopped', false);
+      checkpoint();
       if (!Array.isArray(lrKeys) || lrKeys.length !== 1) throw new Refused('invalid-key-material', false);
       const lastResort = checked(generator, 'lastResort', lrKeys[0], lr.ids[0] as number, pqIds) as StoredSignedPrekey;
       state.signed = { current: { ...spk, createdAt: now }, previous: previous?.signed.current ?? null };
@@ -289,7 +359,7 @@ export async function maintainPrekeys({ store, now, generator, publisher, signal
         ...(pool === 'pq' ? [state.lastResort.current.id, state.lastResort.previous?.id, ...used.pq] : used.oneTime)].filter(isId));
       const { ids, next } = allocate(state.nextId[pool], refilled[pool], taken);
       const keys = await generated(() => pool === 'oneTime' ? generator.generateOneTimePrekeys(ids) : generator.generatePqPrekeys(ids, now));
-      if (signal?.aborted) return failed('stopped', false);
+      checkpoint();
       if (!Array.isArray(keys) || keys.length !== ids.length) throw new Refused('invalid-key-material', false);
       const fresh = keys.map((key, i) => checked(generator, pool, key, ids[i] as number, taken));
       if (pool === 'oneTime') state.oneTime = [...state.oneTime, ...fresh];
@@ -298,25 +368,12 @@ export async function maintainPrekeys({ store, now, generator, publisher, signal
       state.unpublished = { ...state.unpublished, [pool]: [...state.unpublished[pool], ...ids] };
     }
   } catch (error) {
-    return error instanceof Refused ? failed(error.reason, error.recoverable) : failed('invalid-key-material', false);
+    throw error instanceof Refused ? error : new Refused('invalid-key-material', false);
   }
   // Private halves land encrypted before any public half leaves the process.
   if (rotate || refilled.oneTime > 0 || refilled.pq > 0) {
-    try { await store.put('protocol', prekeyStateId, state); } catch { return failed('persist-failed', true); }
-    if (signal?.aborted) return failed('stopped', false);
+    try { await store.put('protocol', prekeyStateId, state); } catch { throw new Refused('persist-failed', true); }
+    checkpoint();
   }
-  const done: PrekeyMaintenanceResult = { ok: true, rotated: rotate, refilled, published: hasPending(state),
-    rotationDueAt: state.signed.current.createdAt + rotationIntervalMs };
-  if (!hasPending(state)) return done;
-  if (signal?.aborted) return failed('stopped', false);
-  let confirmed = false;
-  try { confirmed = (await publisher.publish(uploadBody(state, identityKey)))?.ok === true; } catch { confirmed = false; }
-  // A request already dispatched cannot be retracted here. Leave its keys pending if shutdown began meanwhile.
-  if (signal?.aborted) return failed('stopped', false);
-  if (!confirmed) return failed('publish-failed', true);
-  try {
-    await store.put('protocol', prekeyStateId, { ...state, unpublished: { signed: false, lastResort: false, oneTime: [], pq: [] } });
-  } catch { return failed('persist-failed', true); }
-  if (signal?.aborted) return failed('stopped', false);
-  return done;
+  return { state, rotate };
 }

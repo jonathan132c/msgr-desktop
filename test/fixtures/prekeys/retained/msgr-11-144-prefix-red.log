@@ -1,0 +1,78 @@
+# MSGR-11.144-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 4136df2 (git archive), overlaid with ONLY these test files: test/prekey-composition.test.mjs, test/session-writes.test.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=^MSGR-11\.144 N[123] test/prekey-composition.test.mjs test/session-writes.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/prekeys/prefix-red-msgr-11-144.mjs.
+TAP version 13
+# Subtest: MSGR-11.144 N1: a session job runs while a prekey tick's counts request is held
+not ok 1 - MSGR-11.144 N1: a session job runs while a prekey tick's counts request is held
+  ---
+  duration_ms: 10067.841292
+  type: 'test'
+  location: '<base>/test/prekey-composition.test.mjs:321:3'
+  failureType: 'testCodeFailure'
+  error: 'timed out waiting for: MSGR-11.144 N1 session job beside the held counts request'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+    listOnTimeout (node:internal/timers:685:17)
+    process.processTimers (node:internal/timers:618:7)
+  ...
+# Subtest: MSGR-11.144 N1: a session job runs while a prekey tick's upload request is held
+not ok 2 - MSGR-11.144 N1: a session job runs while a prekey tick's upload request is held
+  ---
+  duration_ms: 10085.493833
+  type: 'test'
+  location: '<base>/test/prekey-composition.test.mjs:321:3'
+  failureType: 'testCodeFailure'
+  error: 'timed out waiting for: MSGR-11.144 N1 session job beside the held upload request'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+    listOnTimeout (node:internal/timers:685:17)
+    process.processTimers (node:internal/timers:618:7)
+  ...
+# Subtest: MSGR-11.144 N2: stop() resolves while session jobs queued ahead of a tick step still run; the step then touches nothing
+not ok 3 - MSGR-11.144 N2: stop() resolves while session jobs queued ahead of a tick step still run; the step then touches nothing
+  ---
+  duration_ms: 10042.862833
+  type: 'test'
+  location: '<base>/test/prekey-composition.test.mjs:342:1'
+  failureType: 'testCodeFailure'
+  error: 'timed out waiting for: MSGR-11.144 N2 stop() resolved with the unrelated job still holding the queue'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+    listOnTimeout (node:internal/timers:685:17)
+    process.processTimers (node:internal/timers:618:7)
+  ...
+# Subtest: MSGR-11.144 N3: a one-time EC consumption re-seals the protocol namespace ONCE, marker and pruned record together
+not ok 4 - MSGR-11.144 N3: a one-time EC consumption re-seals the protocol namespace ONCE, marker and pruned record together
+  ---
+  duration_ms: 171.952167
+  type: 'test'
+  location: '<base>/test/session-writes.test.mjs:110:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    one sealed protocol write per consumption (two before: the marker, then the deletion)
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/session-writes.test.mjs:119:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 0
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 30335.952

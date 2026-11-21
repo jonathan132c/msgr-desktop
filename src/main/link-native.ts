@@ -6,7 +6,7 @@ import { CiphertextMessageType, Direction, Fingerprint, groupDecrypt, groupEncry
   from '@signalapp/libsignal-client';
 import { historyTransferInfo } from './history-codec.js';
 import { nonceLength, publicKeyLength, registrationIdRange, tagLength, type ProvisioningEnvelope } from './link-codec.js';
-import { prekeyStateId, readUsedPrekeys, removeConsumedOneTimePrekey, usedPrekeysFormat, usedPrekeysRecordId,
+import { consumeOneTimePrekey, prekeyStateId, readUsedPrekeys, usedPrekeysFormat, usedPrekeysRecordId,
   type GeneratedPrekey, type PrekeyGenerator, type PrekeyKind } from './prekeys.js';
 import { strictBase64, type WireBundle } from './sync-codec.js';
 
@@ -225,13 +225,19 @@ export const linkNative: LinkNative = Object.freeze({
  *     earlier build kept in the single protocol/signal-sessions map are still READ (a missing record falls back to it;
  *     a null one never does), and the save that moves a device per record removes its entry from that map once (the
  *     map a null tombstone once empty); an off-schema record fails closed and is never overwritten;
- *   - this device's prekeys live in protocol/prekey-state. EC consumption first persists protocol/prekeys-used
- *     protection, then deletes the private EC record and its pending upload id (last-resort Kyber is reusable by
- *     design): key consumption, the one protocol write a PreKeySignalMessage decrypt still makes.
+ *   - this device's prekeys live in protocol/prekey-state. EC consumption persists protocol/prekeys-used protection
+ *     and deletes the private EC record and its pending upload id in ONE sealed protocol write (MSGR-11.144-DESKTOP,
+ *     prekeys.ts consumeOneTimePrekey; last-resort Kyber is reusable by design): key consumption, the one protocol
+ *     write a PreKeySignalMessage decrypt still makes.
  * Nothing is logged or thrown with content; every failure is a typed result.
  */
-/** The encrypted store as the protocol layer sees it: `protocol` (one sealed namespace) and the per-record `inbox` (peer + own session state). */
-export interface ProtocolBacking { get(namespace: 'protocol' | 'inbox', id: string): unknown; put(namespace: 'protocol' | 'inbox', id: string, value: unknown): Promise<void> }
+/**
+ * The encrypted store as the protocol layer sees it: `protocol` (one sealed namespace) and the per-record `inbox` (peer +
+ * own session state). `putMany` (device-store.ts) seals several protocol records in one write; a backing without it
+ * writes them one by one, protection first.
+ */
+export interface ProtocolBacking { get(namespace: 'protocol' | 'inbox', id: string): unknown; put(namespace: 'protocol' | 'inbox', id: string, value: unknown): Promise<void>;
+  putMany?(namespace: 'protocol', records: readonly (readonly [string, unknown])[]): Promise<void> }
 export const ownSessionNamespace = 'inbox', ownSessionFormat = 'msgr-own-session/1';
 export const ownSessionRecordId = (deviceId: number) => `own-session/${deviceId}`;
 /** The earlier single-record layout of own-device sessions (read as a fallback; written only to remove a migrated device). */
@@ -315,10 +321,8 @@ function devicePrekeyStores(store: ProtocolBacking) {
   const prekeyStore = new (class extends PreKeyStore {
     async savePreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }
     async getPreKey(id: number): Promise<PreKeyRecord> { return PreKeyRecord.deserialize(recordBytes(prekeyRecords(store).oneTime, id)); }
-    async removePreKey(id: number): Promise<void> {
-      await markUsed('oneTime', id);
-      await removeConsumedOneTimePrekey(store, id);
-    }
+    // MSGR-11.144-DESKTOP: reuse protection and the private record's removal in ONE sealed protocol write (prekeys.ts).
+    async removePreKey(id: number): Promise<void> { await consumeOneTimePrekey(store, id); }
   })();
   const signedStore = new (class extends SignedPreKeyStore {
     async saveSignedPreKey(): Promise<void> { throw new Error('prekeys are owned by prekeys.ts'); }

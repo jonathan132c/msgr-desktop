@@ -395,6 +395,8 @@ function composeUnlink(): UnlinkService {
     stopLink: () => { link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate
     // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
+    // MSGR-11.144-DESKTOP: a tick step still waiting behind queued session jobs ends at once, so the drain never waits
+    // for those jobs; initialSync.stop() then drops them.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     closeStore: async () => { stories.stop(); openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
@@ -415,12 +417,14 @@ let unlink: UnlinkService = composeUnlink();
 export const unlinkService = (): UnlinkService => unlink;
 // Prekey maintenance (MSGR-12.5-DESKTOP) runs in the main process on the store composeLink() opened: once that store is
 // open (launch, relink), right after a fresh link, then on an unref'd timer that waits at most an hour and wakes exactly
-// when the 48-hour rotation falls due. Entire ticks share the session queue so an awaited generation/publication cannot
-// restore a consumed EC record from an older snapshot. Each tick composes from the linked-device context: the
+// when the 48-hour rotation falls due. A tick's store steps share the session queue and re-read the record there, so an
+// awaited generation/publication cannot restore a consumed EC record from an older snapshot; its counts and upload
+// requests run beside that queue, never holding message decrypt or seal (MSGR-11.144-DESKTOP), and a step still queued
+// when the wipe stops the worker ends at once. Each tick composes from the linked-device context: the
 // native libsignal generator signing with the linked identity and PUT /v1/keys with this device's auth. An unconfigured
 // build, an unlinked or unreadable store composes nothing ('not-provisioned'): no keys, no network. A tick never opens
-// the store itself (it resolves openStore inside the queued work: during an unlink/idle wipe it finds none and does
-// nothing). Shutdown cancels an already-running tick as well as preventing new ones.
+// the store itself (it resolves openStore when it starts: during an unlink/idle wipe it finds none and does nothing).
+// Shutdown cancels an already-running tick as well as preventing new ones.
 function composePrekeys() {
   const origin = server.state === 'configured' ? server.origin : '';
   return createPrekeyWorker({ store: () => openStore, native: linkNative, origin, send: httpsAuthed(origin, 30000), now: Date.now,

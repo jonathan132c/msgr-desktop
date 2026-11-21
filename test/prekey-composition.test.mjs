@@ -55,7 +55,8 @@ for (const path of ['own', 'peer']) for (const stage of ['counts', 'generation',
       const run = () => h.maintainPrekeys({ generator: { ...native, generateOneTimePrekeys: async (ids) => {
         await paused('generation'); return native.generateOneTimePrekeys(ids);
       } }, publisher: {
-        counts: async () => { if (first === 'consumption') absent(); await paused('counts'); return { oneTime: 9, pqOneTime: 100 }; },
+        // MSGR-11.144-DESKTOP: counts run beside the session queue, so they no longer wait for a queued consumption.
+        counts: async () => { await paused('counts'); return { oneTime: 9, pqOneTime: 100 }; },
         publish: async (body) => {
           await paused('publication');
           assert.equal(body.oneTimePreKeys.some((k) => k.keyId === id), false, 'maintenance never republishes the consumed/previously confirmed EC key');
@@ -68,7 +69,14 @@ for (const path of ['own', 'peer']) for (const stage of ['counts', 'generation',
         const opens = f ? f.decrypts.length : h.opens.length;
         h.push(frames);
         await wait(h.session.settled(), `${path} inbox persisted and receive queued`);
-        assert.equal(f ? f.decrypts.length : h.opens.length, opens, 'native receive cannot enter while maintenance holds the queue');
+        if (stage === 'generation') {
+          assert.equal(f ? f.decrypts.length : h.opens.length, opens, 'native receive cannot enter while maintenance holds the queue');
+        } else {
+          // MSGR-11.144-DESKTOP: a held count/upload request holds no session queue; the consumption lands meanwhile.
+          await wait(f ? f.settled(`consumed during held ${stage}`) : h.settled(`consumed during held ${stage}`), `${path} consumed during held ${stage}`);
+          assert.equal((f ? f.decrypts.length : h.opens.length) > opens, true, `native receive runs while ${stage} is held`);
+          absent();
+        }
         gate.release();
       } else {
         // Queue the actual receive before maintenance, while a named lane barrier prevents either from starting.
@@ -78,6 +86,7 @@ for (const path of ['own', 'peer']) for (const stage of ['counts', 'generation',
         await wait(h.session.settled(), `${path} inbox persisted before maintenance queues`);
         job = run(); hold.release();
         await wait(gate.entered, `${path} consumed before ${stage}`);
+        if (stage === 'counts') await wait(f ? f.settled('consumed during held counts') : h.settled('consumed during held counts'), `${path} consumed during held counts`);
         absent(); gate.release();
       }
       await wait(job, `${path} maintenance finished`);
@@ -287,15 +296,66 @@ test('main.ts wires the shared worker and drain into the wipe and constructs a f
   const tick = ports.match(/function createPrekeyWorker\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.notEqual(tick, '', 'shared production worker found');
   assert.doesNotMatch(tick, /deviceStore\(|deviceStoreOpen/, 'a tick only uses the store composeLink opened, never opens one');
-  assert.match(tick, /run: \(signal\) => exclusive\(async \(\) => \{\s*const store = currentStore\(\);\s*if \(!store\)\s*return null;/,
-    'the active store is resolved inside the session queue');
-  assert.match(tick, /return maintainPrekeys\(\{ store, now: now\(\), signal, [\s\S]*?prekeyProvisioning\([\s\S]*?\}\);\s*\}\) \}\);/,
-    'generation, persistence and publication all finish before the session queue is released');
+  // MSGR-11.144-DESKTOP (deliberate pin update): the queue goes to maintainPrekeys for its store steps only (the MSGR-11.122
+  // matrix proves no consumed record is restored; MSGR-11.144 N1/N2 that requests and stop() never wait on it).
+  assert.match(tick, /run: async \(signal\) => \{\s*const store = currentStore\(\);\s*if \(!store\)\s*return null;/,
+    'the active store is resolved when the tick starts');
+  assert.match(tick, /return maintainPrekeys\(\{ store, now: now\(\), signal, exclusive, [\s\S]*?prekeyProvisioning\([\s\S]*?\}\);\s*\} \}\);/,
+    'maintenance gets the session queue for its store steps');
   assert.match(main, /function composePrekeys\(\) \{[\s\S]*?exclusive: \(work\) => initialSync\.exclusive\(work\) \}\);/,
-    'main.ts runs every tick on the session queue');
+    'main.ts gives every tick the session queue');
   assert.match(main, /closeStore: async \(\) => \{ stories\.stop\(\); openStore = null; await prekeys\.stop\(\);/,
     'the wipe stops maintenance and waits out an in-flight tick before closing and deleting the store');
   assert.match(main, /relink: async \(\) => \{ prekeys = composePrekeys\(\); await composeLink\(\);/);
+});
+
+// MSGR-11.144-DESKTOP: the production worker over the real linked store, native generator and session queue (bounded, named waits; 10 s = the regression's own signal).
+const wait144 = (promise, name, ms = 60000) => within(promise, `MSGR-11.144 ${name}`, ms), cleared = { signed: false, lastResort: false, oneTime: [], pq: [] };
+const productionWorker = (h, send, exclusive = (work) => h.sync.exclusive(work)) => createPrekeyWorker({ store: () => h.store(),
+  native: linkNative, origin, send, now: () => h.clock.now, timer: () => () => {}, exclusive });
+for (const [request, method] of [['counts', 'GET'], ['upload', 'PUT']]) {
+  test(`MSGR-11.144 N1: a session job runs while a prekey tick's ${request} request is held`, async () => {
+    const h = await syncHarness(), server = serverPort(), held = barrier();
+    let armed = true, tick = null, job = null;
+    const send = async (m, path, auth, body) => { if (armed && m === method) { armed = false; await held.pause(); } return server.send(m, path, auth, body); };
+    const worker = productionWorker(h, send);
+    try {
+      tick = worker.kick();
+      await wait144(held.entered, `N1 ${request} request held`);
+      job = h.sync.exclusive(async () => 'ran');
+      assert.equal(await wait144(job, `N1 session job beside the held ${request} request`, 10000), 'ran', 'the session queue is free during the request');
+      held.release();
+      await wait144(tick, 'N1 tick finished');
+      assert.deepEqual(server.requests.map((r) => `${r.method} ${r.path}`), ['GET /v1/keys/count', 'PUT /v1/keys']);
+      assert.deepEqual(h.store().get('protocol', prekeyStateId).unpublished, cleared, 'the tick still persisted and confirmed its upload');
+    } finally {
+      held.release();
+      await wait144(Promise.allSettled([tick, job, worker.stop()].filter(Boolean)), 'N1 owned work settled');
+      await h.cleanup();
+    }
+  });
+}
+test('MSGR-11.144 N2: stop() resolves while session jobs queued ahead of a tick step still run; the step then touches nothing', async () => {
+  const h = await syncHarness(), server = serverPort(), lane = barrier();
+  let queued, held = null, tick = null;
+  const stepQueued = new Promise((resolve) => { queued = resolve; });
+  const worker = productionWorker(h, server.send, (work) => { const done = h.sync.exclusive(work); queued(); return done; });
+  try {
+    held = h.sync.exclusive(() => lane.pause());
+    await wait144(lane.entered, 'N2 an unrelated session job holds the queue');
+    tick = worker.kick();
+    await wait144(stepQueued, 'N2 a tick step queued behind it');
+    await wait144(worker.stop(), 'N2 stop() resolved with the unrelated job still holding the queue', 10000);
+    lane.release();
+    await wait144(Promise.all([held, tick]), 'N2 queue drained');
+    await wait144(h.sync.exclusive(async () => {}), 'N2 the abandoned step ran its turn');
+    assert.deepEqual(server.requests.map((r) => `${r.method} ${r.path}`).filter((r) => r !== 'GET /v1/keys/count'), [], 'no upload after stop');
+    assert.equal(h.store().get('protocol', prekeyStateId), undefined, 'the abandoned step generated and persisted nothing');
+  } finally {
+    lane.release();
+    await wait144(Promise.allSettled([held, tick, worker.stop()].filter(Boolean)), 'N2 owned work settled');
+    await h.cleanup();
+  }
 });
 
 for (const [boundary, expected] of [

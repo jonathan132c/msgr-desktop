@@ -144,6 +144,26 @@ test('the per-record inbox namespace seals one file per record: a put rewrites o
   assert.deepEqual(await openDeviceStore(dataDir, secretStore), { ok: false, reason: 'store-unreadable', recoverable: false },
     'a record file copied under another record\'s name is refused, not decrypted');
 });
+test('MSGR-11.144 N3 putMany seals several records of a single-file namespace in ONE write; a per-record namespace refuses it', async (t) => {
+  const { dataDir, secretStore } = await seeded(t);
+  const dir = join(dataDir, storeDirName), opened = await openDeviceStore(dataDir, secretStore);
+  assert.equal(opened.ok, true);
+  const before = await snapshotTree(dir);
+  await opened.store.putMany('protocol', [['prekeys-used', { oneTime: [7] }], ['prekey-state', { oneTime: [] }]]);
+  const after = await snapshotTree(dir), changed = Object.keys(after).filter((p) => before[p] !== after[p]);
+  assert.deepEqual(changed.map((p) => p.split(/[\\/]/).pop()), ['protocol.rec'], 'one sealed namespace file rewritten, nothing else');
+  assert.deepEqual(opened.store.get('protocol', 'prekeys-used'), { oneTime: [7] });
+  const unchanged = await snapshotTree(dir);
+  await assert.rejects(opened.store.putMany('inbox', [['a', 1], ['b', 2]]), /device store refused/, 'per-record records are separate files');
+  await assert.rejects(opened.store.putMany('protocol', [[1, 'not an id']]), /device store refused/);
+  assert.deepEqual(await snapshotTree(dir), unchanged, 'a refused putMany writes nothing');
+  opened.store.close();
+  const reopened = await openDeviceStore(dataDir, secretStore);
+  assert.deepEqual(reopened.store.get('protocol', 'prekeys-used'), { oneTime: [7] });
+  assert.deepEqual(reopened.store.get('protocol', 'prekey-state'), { oneTime: [] });
+  assert.deepEqual(reopened.store.get('protocol', fixture().protocol[0]), fixture().protocol[1], 'the namespace\'s other records kept');
+  reopened.store.close();
+});
 test('restart restores the linked-device protocol/session/profile state and attachment from encrypted storage', async (t) => {
   const { dataDir, secretStore } = await seeded(t);
   const reopened = await openDeviceStore(dataDir, secretStore);

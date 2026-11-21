@@ -33,6 +33,11 @@ export interface DeviceStore {
   recordToken(namespace: Namespace, id: string): symbol;
   /** Persists a JSON-serializable value, encrypted, before resolving. */
   put(namespace: Namespace, id: string, value: unknown): Promise<void>;
+  /**
+   * MSGR-11.144-DESKTOP: persists several records of ONE single-file namespace in ONE sealed write, so either all of
+   * them land or none does. Refused for a per-record namespace, whose records are separate files.
+   */
+  putMany(namespace: Namespace, records: readonly (readonly [string, unknown])[]): Promise<void>;
   putAttachment(id: string, bytes: Uint8Array): Promise<void>;
   getAttachment(id: string): Promise<Buffer | undefined>;
   /** Zeroes the in-memory keys; every later call is refused. */
@@ -189,6 +194,18 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
         entries.set(id, copy);
         const watched = tokens.get(ns);
         if (watched?.has(id)) watched.set(id, Symbol());
+      });
+    },
+    async putMany(ns: Namespace, records: readonly (readonly [string, unknown])[]): Promise<void> {
+      const entries = table(ns);
+      if (perRecord.has(ns) || !Array.isArray(records) || !records.every((r) => Array.isArray(r) && typeof r[0] === 'string')) throw refused();
+      const copies = records.map(([id, value]): [string, unknown] => [id, JSON.parse(JSON.stringify(value) ?? 'null')]);
+      await serial(async () => {
+        const next = new Map(entries);
+        for (const [id, copy] of copies) next.set(id, copy);
+        await writeAtomic(join(dir, `${ns}.rec`), seal(recordKey, `record/${ns}`, Buffer.from(JSON.stringify(Object.fromEntries(next)), 'utf8')));
+        const watched = tokens.get(ns);
+        for (const [id, copy] of copies) { entries.set(id, copy); if (watched?.has(id)) watched.set(id, Symbol()); }
       });
     },
     async putAttachment(id: string, bytes: Uint8Array): Promise<void> {

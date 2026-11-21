@@ -98,10 +98,29 @@ test('MSGR-11.123 positive control: a PreKeySignalMessage decrypt still consumes
     await h.deliver(frames);
     assert.ok(readApplied(h.store()), 'decrypted and applied');
     const written = h.puts.slice(before);
-    assert.deepEqual([...new Set(written.filter((p) => p.ns === 'protocol').map((p) => p.id))].sort(), [prekeyStateId, usedPrekeysRecordId].sort(),
-      'key consumption (MSGR-11.122: reuse protection, then the private record removed) is the only protocol write');
+    // MSGR-11.144-DESKTOP (deliberate pin update): both records now land in ONE putMany, which the harness records as one
+    // entry naming both ids; the session-only half above still pins NO protocol write at all.
+    assert.deepEqual(written.filter((p) => p.ns === 'protocol').map((p) => p.id), [`${usedPrekeysRecordId},${prekeyStateId}`],
+      'key consumption (MSGR-11.122: reuse protection + the private record removed) is the only protocol write');
     assert.ok(written.some((p) => p.ns === 'inbox' && p.id === ownSessionId(1)), 'the new session is its own record');
     assert.equal(h.store().get('protocol', signalSessionsRecordId), undefined, 'the earlier map is never written');
+  } finally { await h.cleanup(); }
+});
+
+test('MSGR-11.144 N3: a one-time EC consumption re-seals the protocol namespace ONCE, marker and pruned record together', async () => {
+  let h = await syncHarness();
+  try {
+    const upload = await h.publishPrekeys(), id = upload.oneTimePreKeys[0].keyId;
+    await h.phone.installFromUpload({ aci: h.ctx.aci, deviceId: h.ctx.deviceId }, upload, h.ctx.registrationId);
+    const frames = await h.frames(vector.chunks), before = h.puts.length;
+    await h.deliver(frames);
+    assert.ok(readApplied(h.store()), 'decrypted and applied');
+    const protocol = h.puts.slice(before).filter((p) => p.ns === 'protocol');
+    assert.equal(protocol.length, 1, 'one sealed protocol write per consumption (two before: the marker, then the deletion)');
+    assert.deepEqual(protocol[0].id.split(',').sort(), [prekeyStateId, usedPrekeysRecordId].sort(), 'it carries the reuse marker and the pruned record');
+    h = await h.restart();
+    assert.equal(h.store().get('protocol', usedPrekeysRecordId).oneTime.includes(id), true, 'reuse protection durable');
+    assert.equal(h.store().get('protocol', prekeyStateId).oneTime.some((k) => k.id === id), false, 'the consumed private record is gone at rest');
   } finally { await h.cleanup(); }
 });
 

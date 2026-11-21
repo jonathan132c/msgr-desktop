@@ -126,6 +126,28 @@ test('MSGR-11.122 interrupted EC deletion is repaired before pending publication
   assert.equal(JSON.stringify(d.state().oneTime) === JSON.stringify(before.oneTime.filter((k) => k.id !== id)), true);
 });
 
+test('MSGR-11.144 N3 a backing without putMany keeps the marker-first order; maintenance repairs the interrupted deletion', async (t) => {
+  const d = await device(t);
+  assert.equal((await d.run(T0)).ok, true);
+  const upload = d.server.spy.uploads[0], id = upload.oneTimePreKeys[0].keyId;
+  const aci = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const phone = signalDevice({ aci, deviceId: 1, identity: d.gen.identity });
+  await phone.installFromUpload({ aci, deviceId: 2 }, upload, 4244);
+  const protocolWrites = [];
+  const structural = { get: (ns, key) => d.store.get(ns, key), put: async (ns, key, value) => {
+    if (ns === 'protocol') protocolWrites.push(key);
+    if (key === prekeyStateId) throw new Error('disk full');
+    return d.store.put(ns, key, value);
+  } };
+  const sessions = ownDeviceSessions({ aci, deviceId: 2, registrationId: 4244, identityKeyPair: d.gen.identity, store: structural });
+  assert.equal((await sessions.open(1, await phone.seal(2, 'interrupted deletion'))).ok, false, 'a failed deletion fails the decrypt');
+  assert.deepEqual(protocolWrites, [usedPrekeysRecordId, prekeyStateId], 'reuse protection first, then the deletion');
+  assert.equal(d.store.get('protocol', usedPrekeysRecordId).oneTime.includes(id), true, 'the marker landed');
+  assert.equal(d.state().oneTime.some((k) => k.id === id), true, 'the private record stays until maintenance');
+  assert.equal((await d.run(T0 + 1)).ok, true);
+  assert.equal(d.state().oneTime.some((k) => k.id === id), false, 'maintenance repaired the deletion from the marker');
+});
+
 test('MSGR-11.122 unreadable used-key protection refuses maintenance without overwriting private state', async (t) => {
   const d = await device(t);
   await d.run(T0);

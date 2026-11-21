@@ -1,7 +1,7 @@
 import { readLinkedDevice, type LinkedDeviceStore } from './identity-adapter.js';
 import type { LinkNative } from './link-native.js';
 import { httpsOrigin } from './link-ports.js';
-import { maintainPrekeys, schedulePrekeys, type KeyCounts, type KeyUploadBody, type PrekeyMaintenance,
+import { maintainPrekeys, schedulePrekeys, type Exclusive, type KeyCounts, type KeyUploadBody, type PrekeyMaintenance,
   type PrekeyPublisher, type PrekeyScheduler } from './prekeys.js';
 import type { DeviceAuth } from './unlink.js';
 
@@ -60,17 +60,20 @@ export function prekeyProvisioning({ store, native, origin, send }: { store: Pic
 
 /**
  * One worker per store lifecycle. A tick captures its store and its worker's signal, never a replacement worker.
- * MSGR-11.122-DESKTOP: the entire tick runs inside `exclusive` (main.ts: the session queue, initialSync.exclusive) and
- * resolves its store there, so counts, generation and publication never retain a snapshot across EC consumption.
+ * MSGR-11.144-DESKTOP: maintainPrekeys runs only its store steps inside `exclusive` (main.ts: the session queue,
+ * initialSync.exclusive), re-reading the record in each (MSGR-11.122-DESKTOP: no snapshot survives EC consumption), so
+ * the counts and upload requests never hold message decrypt or seal, and stop() never waits for queued session jobs.
+ * The store is resolved when the tick starts; a wipe aborts the signal before it closes that store, and every queued
+ * step checks the signal before touching it.
  */
-export function createPrekeyWorker({ store: currentStore, native, origin, send, now, timer, exclusive = (work) => work() }: {
+export function createPrekeyWorker({ store: currentStore, native, origin, send, now, timer, exclusive }: {
   store: () => PrekeyMaintenance['store'] | null; native: Pick<LinkNative, 'identity' | 'prekeys'>;
   origin: string; send: AuthedSend; now: () => number; timer: (fn: () => void, ms: number) => () => void;
-  exclusive?: <T>(work: () => Promise<T>) => Promise<T>;
+  exclusive?: Exclusive;
 }): PrekeyScheduler {
-  return schedulePrekeys({ now, timer, run: (signal) => exclusive(async () => {
+  return schedulePrekeys({ now, timer, run: async (signal) => {
     const store = currentStore();
     if (!store) return null;
-    return maintainPrekeys({ store, now: now(), signal, ...prekeyProvisioning({ store, native, origin, send }) });
-  }) });
+    return maintainPrekeys({ store, now: now(), signal, exclusive, ...prekeyProvisioning({ store, native, origin, send }) });
+  } });
 }

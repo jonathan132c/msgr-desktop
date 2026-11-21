@@ -95,19 +95,25 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   const puts = [], spied = new WeakMap();
   let snapshotReads = 0;
   let held = null;
+  // MSGR-11.144-DESKTOP: a putMany (one sealed write of several records) is ONE entry, its `id` the record ids joined by ','.
   const observed = (s) => {
-    const write = (ns, id, value) => { puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); };
+    const record = (ns, id, value) => puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' });
+    const write = (ns, id, value) => { record(ns, id, value); return s.put(ns, id, value); };
+    const writeMany = (ns, records) => { record(ns, records.map(([id]) => id).join(','), records); return s.putMany(ns, records); };
+    // A fault on any record of a putMany fails the whole write (nothing of it lands, as on disk).
+    const gated = (ns, ids, land) => {
+      if (ids.some((id) => faults.put?.(ns, id))) return Promise.reject(new Error('injected store write failure'));
+      if (!held) return land();
+      const gate = held; held = null; gate.enter({ ns, id: ids.join(',') });
+      const landed = gate.released.then(land); gate.track(landed); return landed;
+    };
     // Forward every read; the listing regression observes only an aggregate count of linked-state reads, never contents.
     if (!spied.has(s)) spied.set(s, Object.freeze({ get: (ns, id) => {
       if (ns === syncNamespace && id === linkedStateRecordId) snapshotReads++;
       return s.get(ns, id);
     }, recordToken: (ns, id) => s.recordToken(ns, id),
-      put: (ns, id, value) => {
-        if (faults.put?.(ns, id)) return Promise.reject(new Error('injected store write failure'));
-        if (!held) return write(ns, id, value);
-        const gate = held; held = null; gate.enter({ ns, id });
-        const landed = gate.released.then(() => write(ns, id, value)); gate.track(landed); return landed;
-      } }));
+      put: (ns, id, value) => gated(ns, [id], () => write(ns, id, value)),
+      putMany: (ns, records) => gated(ns, records.map(([id]) => id), () => writeMany(ns, records)) }));
     return spied.get(s);
   };
   sync = createInitialSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
@@ -191,14 +197,15 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     async deliver(frames) { for (const f of frames) sink.frame(f); await settled(`delivered ${frames.length} frame(s)`); },
     /** The live re-request timers (armed, not fired, not cancelled). */
     armed: () => timers.filter((t) => !t.cancelled && !t.fired),
-    /** Entire maintenance jobs share the production session queue, including their count/generation/publication awaits. */
-    maintainPrekeys(options = {}) {
-      return sync.exclusive(async () => {
-        const pair = ctx.identityKeyPair();
-        try {
-          return await maintainPrekeys({ store: observed(store), now: clock.now, generator: prekeyNative(pair), ...options });
-        } finally { pair.fill(0); }
-      });
+    /**
+     * A maintenance tick over the production session queue as main.ts composes it (MSGR-11.144-DESKTOP): its store steps
+     * on sync.exclusive, its count/publication requests beside it.
+     */
+    async maintainPrekeys(options = {}) {
+      const pair = ctx.identityKeyPair();
+      try {
+        return await maintainPrekeys({ store: observed(store), now: clock.now, generator: prekeyNative(pair), exclusive: (work) => sync.exclusive(work), ...options });
+      } finally { pair.fill(0); }
     },
     /** Publishes this computer's MSGR-12.5-DESKTOP prekeys (real generator, real store) and returns the upload body. */
     async publishPrekeys() {

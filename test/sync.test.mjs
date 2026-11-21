@@ -148,20 +148,15 @@ for (const failingId of [usedPrekeysRecordId, prekeyStateId]) {
       assert.equal(readApplied(h.store()), null, 'no plaintext is applied after a consumption write fails');
       assert.equal(h.store().get('protocol', prekeyStateId).oneTime.some((k) => k.id === id), true, 'failed deletion retains the private record');
       h = await h.restart();
-      const used = h.store().get('protocol', usedPrekeysRecordId);
-      assert.equal(used?.oneTime.includes(id) ?? false, failingId === prekeyStateId, 'marker survives only when its write landed');
-      if (failingId === prekeyStateId) {
-        const fresh = h.ownDevice(7);
-        await fresh.installFromUpload({ aci: h.ctx.aci, deviceId: h.ctx.deviceId }, upload, h.ctx.registrationId);
-        const content = await fresh.seal(h.ctx.deviceId, vector.chunks[0]);
-        assert.deepEqual(await h.sync.exclusive(() => syncSessions({ ctx: h.context(), store: h.store() }).open(7, content)), { ok: false, reason: 'decrypt' });
-        const repaired = await h.maintainPrekeys({ publisher: {
-          counts: async () => { consumedEcAbsent(h.store(), id); return { oneTime: 100, pqOneTime: 100 }; },
-          publish: async () => { assert.fail('nothing pending after repair'); },
-        } });
-        assert.equal(repaired.ok, true);
-        h = await h.restart(); consumedEcAbsent(h.store(), id);
-      }
+      // MSGR-11.144-DESKTOP (deliberate update): the marker and the deletion are ONE sealed write, so a failure of either
+      // record lands neither; the key was never successfully used, and its one later use consumes it whole. The
+      // marker-first fallback and maintenance's repair of an interrupted deletion stay pinned in prekeys.test.mjs.
+      assert.equal(h.store().get('protocol', usedPrekeysRecordId)?.oneTime.includes(id) ?? false, false, 'a failed consumption write lands no marker');
+      const fresh = h.ownDevice(7);
+      await fresh.installFromUpload({ aci: h.ctx.aci, deviceId: h.ctx.deviceId }, upload, h.ctx.registrationId);
+      const content = await fresh.seal(h.ctx.deviceId, vector.chunks[0]);
+      assert.equal((await h.sync.exclusive(() => syncSessions({ ctx: h.context(), store: h.store() }).open(7, content))).ok, true, 'the unconsumed key decrypts once');
+      h = await h.restart(); consumedEcAbsent(h.store(), id);
       const after = h.store().get('protocol', prekeyStateId);
       for (const field of ['signed', 'lastResort', 'pq']) unchanged(after[field], before[field], `${field} survives failure`);
       unchanged(after.oneTime.filter((k) => k.id !== id), before.oneTime.filter((k) => k.id !== id), 'unrelated EC keys survive failure');
