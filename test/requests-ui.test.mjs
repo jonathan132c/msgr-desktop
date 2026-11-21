@@ -352,6 +352,33 @@ test('MSGR-11.78 N2 production UI: a failed Accept re-enables the Accept buttons
   } finally { await f.cleanup(); }
 });
 
+// N3: requests.js no longer keeps its own copy of chats.js's avatar rule (the tint table, initials() and the ref tint); a
+// request row's avatar is the one chats.js derives, asked over a synchronous msgr:avatar event (no global), so the accepted
+// request's chat row shows exactly the avatar its request row showed.
+test('MSGR-11.78 N3 production UI: a request row\'s avatar is chats.js\'s own rule (no duplicate table), equal to its chat row once accepted', async () => {
+  const source = await read('src/renderer/requests.js');
+  assert.doesNotMatch(source, /\btints\b|\binitials\s*=|'orange'|parseInt\(/, 'no duplicated tint table, initials() or tint derivation');
+  assert.match(source, /new CustomEvent\('msgr:avatar'/, 'asks chats.js for the avatar');
+  assert.match(await read('src/renderer/chats.js'), /addEventListener\('msgr:avatar'/, 'chats.js answers it with its own rule');
+  const f = await requestsFixture();
+  try {
+    const view = await ui(f);
+    await view.rendered(1);
+    view.by('chat-requests').click();
+    await view.requestStep(1);
+    const avatars = view.by('request-rows').children.map((n) => [n.dataset.title, n.children[0].textContent, n.children[0].className]);
+    assert.deepEqual(avatars.map(([title, initials]) => [title, initials]), [['Unknown', 'U'], ['Hiking crew', 'HC'], ['Dora Quinn', 'DQ']]);
+    assert.ok(avatars.every(([, , cls]) => /^avatar( tint-(orange|green|blue|purple))?$/.test(cls)), 'the shared avatar classes');
+    view.by('request-rows').children[0].children[2].click();
+    assert.equal((await view.requestStep(2)).state, 'accepted');
+    await f.settled();
+    view.tick();
+    const repainted = await view.rendered(2);
+    const chatRow = repainted.rows.find((r) => r.title === 'Unknown');
+    assert.deepEqual([chatRow.initials, chatRow.avatar], [avatars[0][1], avatars[0][2]], 'the chat row shows the avatar the request row showed');
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-15.8 the markup: the Report confirm is the folder confirm vocabulary, named-gap documented, Cancel first', async () => {
   const html = await read('src/renderer/index.html');
   assert.match(html, /<div id="report-confirm" class="folder-confirm" role="alertdialog" aria-modal="true" aria-labelledby="report-title" aria-describedby="report-copy" hidden><div class="folder-confirm-panel">\n<h2 id="report-title" class="folder-confirm-title">Report <span id="report-name"><\/span>\?<\/h2>/);

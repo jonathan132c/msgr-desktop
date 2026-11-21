@@ -33,6 +33,12 @@
     return words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0]);
   };
   const tint = (ref) => tints[parseInt(ref.slice(-2), 16) % tints.length] || '';
+  // MSGR-11.78-DESKTOP: requests.js's rows show this same avatar, asked over a synchronous msgr:avatar event on the summary row
+  // (no global); its detail {ref, title} gets initials and tint written in place.
+  requests.addEventListener('msgr:avatar', (event) => {
+    const d = event.detail;
+    if (d && typeof d.ref === 'string' && typeof d.title === 'string') { d.initials = initials(d.title); d.tint = tint(d.ref); }
+  });
 
   // Rows, kept by ref: built once, then re-painted and moved only where the order changed.
   const made = new Map();

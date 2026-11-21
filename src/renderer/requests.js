@@ -33,26 +33,24 @@
   // MSGR-15.7-DESKTOP: block.js's confirm; a direct request's Block opens it, and an answered block reloads this list.
   const blockBox = by('block-confirm'), blockable = Boolean(blockBox);
   const reportedText = 'Blocked and removed. Reports stay on this device for now.', failedText = 'Could not complete that. Try again.';
-  // MSGR-11.78-DESKTOP nit 3 (this tint table, initials() and the row tint duplicate chats.js's tints / initials() / tint())
-  // DECLINED, kept as is: each renderer script is a self-contained wrapper that adds no global, so sharing them would need a new
-  // shared-global script (as update-offer.js) wired into index.html, security.test.mjs's reviewed script list and the lint list,
-  // a second thesis beyond this fast-follow's fixes; the duplicated rule is a few lines and the avatar must match chats.js's.
-  const tints = ['', 'orange', 'green', 'blue', 'purple'];
   const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
   const count = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : 0);
-  const initials = (title) => {
-    const words = title.split(/\s+/).filter((w) => w !== ''), first = (w) => (w === undefined ? '' : Array.from(w)[0].toUpperCase());
-    return words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0]);
+  // MSGR-11.78-DESKTOP nit 3: the avatar (initials, ref tint) is chats.js's ONE rule, asked over a synchronous msgr:avatar
+  // event on the summary row (no global): chats.js writes initials and tint into the detail in place.
+  const avatarOf = (ref, title) => {
+    const detail = { ref, title, initials: '', tint: '' };
+    entry.dispatchEvent(new CustomEvent('msgr:avatar', { detail }));
+    return detail;
   };
   const say = (text) => { note.hidden = text === ''; note.textContent = text; };
   let session = null, accepting = false;
   const asking = { ref: null, title: '', opener: null };
 
   const row = (r) => {
-    const title = typeof r.title === 'string' && r.title !== '' ? r.title : 'Unknown', tint = tints[parseInt(r.ref.slice(-2), 16) % tints.length] || '';
-    const item = el('div', 'request-row'), avatar = el('span', tint ? `avatar tint-${tint}` : 'avatar'), name = el('span', 'request-row-name');
+    const title = typeof r.title === 'string' && r.title !== '' ? r.title : 'Unknown', look = avatarOf(r.ref, title);
+    const item = el('div', 'request-row'), avatar = el('span', look.tint ? `avatar tint-${look.tint}` : 'avatar'), name = el('span', 'request-row-name');
     item.setAttribute('role', 'listitem'); item.dataset.ref = r.ref; item.dataset.title = title;
-    avatar.setAttribute('aria-hidden', 'true'); avatar.textContent = initials(title); name.textContent = title;
+    avatar.setAttribute('aria-hidden', 'true'); avatar.textContent = look.initials; name.textContent = title;
     item.append(avatar, name);
     if (r.acceptable === true) {
       const accept = el('button', 'button-accent request-accept'); accept.type = 'button'; accept.textContent = 'Accept';
