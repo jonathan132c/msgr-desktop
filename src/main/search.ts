@@ -157,6 +157,9 @@ export interface MessageSearch {
   sweepExpired(beforeWrite?: (messages: readonly PrunedMessage[]) => Promise<void>, limit?: number): Promise<readonly PrunedMessage[]>;
   /** Resolves when every queued write has finished. */
   settled(): Promise<void>;
+  /** MSGR-11.76-DESKTOP: forgets every cached derive (a chat's whole decrypted live history), window, manifest lookup and
+   * pending-text location, and with them the store they were read from; main.ts's wipe calls it as it closes the store. */
+  release(): void;
 }
 
 type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; editedAt?: number;
@@ -643,5 +646,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       return removed;
     }),
     settled: async () => { await queue.catch(() => undefined); },
+    // MSGR-11.76-DESKTOP: derive() purges only when it runs unreadable, and after an unlink nothing runs it until a chat is
+    // opened again, so the wipe purges explicitly; expiry and write invalidation are unchanged.
+    release: () => { derived.clear(); located = null; framed = null; sendingLocations = null; },
   });
 }

@@ -10,7 +10,7 @@
   },
   "build": {
     "node": "26.13.0",
-    "sourceDigest": "decd99b6b8c437e80be53b3575038689a93c0fd420636c5f0fb0a8fbfbd0b2e6"
+    "sourceDigest": "7c4de629129ac17827cd6a5028583d5415dba031a70b7c1152a5e3d9483175f6"
   },
   "network": "controlled: fixtures/sync/harness.mjs in-process relay fake answering as msgr-server (no network delay, no loss); real-network latency is not measured here",
   "metrics": {
@@ -23,238 +23,238 @@
     "coldSend": [
       {
         "run": 0,
-        "start": 288.81,
-        "end": 415.22
+        "start": 444.86,
+        "end": 678.27
       }
     ],
     "send": [
       {
         "run": 1,
-        "start": 502.21,
-        "end": 583.8
+        "start": 845.39,
+        "end": 996.83
       },
       {
         "run": 2,
-        "start": 667.35,
-        "end": 742.89
+        "start": 1140.64,
+        "end": 1291.02
       },
       {
         "run": 3,
-        "start": 832.23,
-        "end": 909.32
+        "start": 1464.88,
+        "end": 1622.81
       },
       {
         "run": 4,
-        "start": 990.81,
-        "end": 1072.85
+        "start": 1781.87,
+        "end": 1925.95
       },
       {
         "run": 5,
-        "start": 1160.92,
-        "end": 1251.29
+        "start": 2085.18,
+        "end": 2245.64
       },
       {
         "run": 6,
-        "start": 1336.08,
-        "end": 1415.51
+        "start": 2411.14,
+        "end": 2577.26
       },
       {
         "run": 7,
-        "start": 1494.62,
-        "end": 1570.96
+        "start": 2731.04,
+        "end": 2878.26
       },
       {
         "run": 8,
-        "start": 1652.66,
-        "end": 1732.32
+        "start": 3044.07,
+        "end": 3204.44
       },
       {
         "run": 9,
-        "start": 1815.64,
-        "end": 1892.32
+        "start": 3369.25,
+        "end": 3539.96
       },
       {
         "run": 10,
-        "start": 1971.3,
-        "end": 2042.95
+        "start": 3708.94,
+        "end": 3874.14
       },
       {
         "run": 11,
-        "start": 2130.27,
-        "end": 2218.5
+        "start": 4029.2,
+        "end": 4183.3
       },
       {
         "run": 12,
-        "start": 2302.8,
-        "end": 2383.58
+        "start": 4358.24,
+        "end": 4506.15
       },
       {
         "run": 13,
-        "start": 2461.09,
-        "end": 2539.06
+        "start": 4658.33,
+        "end": 4805.46
       },
       {
         "run": 14,
-        "start": 2624.84,
-        "end": 2700.56
+        "start": 4973.64,
+        "end": 5120.56
       },
       {
         "run": 15,
-        "start": 2784.68,
-        "end": 2876.04
+        "start": 5293.06,
+        "end": 5458.32
       },
       {
         "run": 16,
-        "start": 2967.41,
-        "end": 3044.97
+        "start": 5606.68,
+        "end": 5753.7
       },
       {
         "run": 17,
-        "start": 3129.27,
-        "end": 3220.86
+        "start": 5917.43,
+        "end": 6074.4
       },
       {
         "run": 18,
-        "start": 3309.11,
-        "end": 3404.79
+        "start": 6225.93,
+        "end": 6378.21
       },
       {
         "run": 19,
-        "start": 3494.32,
-        "end": 3582.24
+        "start": 6564.18,
+        "end": 6728.38
       },
       {
         "run": 20,
-        "start": 3674.8,
-        "end": 3766.33
+        "start": 6870.16,
+        "end": 7027.34
       }
     ],
     "receive": [
       {
         "run": 0,
-        "start": 3872.25,
-        "end": 4001.27
+        "start": 7203.29,
+        "end": 7415.92
       },
       {
         "run": 1,
-        "start": 4001.94,
-        "end": 4127.89
+        "start": 7416.24,
+        "end": 7626.44
       },
       {
         "run": 2,
-        "start": 4128.22,
-        "end": 4265.62
+        "start": 7626.94,
+        "end": 7831.03
       },
       {
         "run": 3,
-        "start": 4266.15,
-        "end": 4393.71
+        "start": 7831.45,
+        "end": 8036.03
       },
       {
         "run": 4,
-        "start": 4394.42,
-        "end": 4518.18
+        "start": 8036.56,
+        "end": 8242.57
       },
       {
         "run": 5,
-        "start": 4518.67,
-        "end": 4645.9
+        "start": 8243.14,
+        "end": 8477.77
       },
       {
         "run": 6,
-        "start": 4646.52,
-        "end": 4787.5
+        "start": 8478.02,
+        "end": 8686.2
       },
       {
         "run": 7,
-        "start": 4788.2,
-        "end": 4922
+        "start": 8686.58,
+        "end": 8885.27
       },
       {
         "run": 8,
-        "start": 4922.64,
-        "end": 5056.58
+        "start": 8885.7,
+        "end": 9078.7
       },
       {
         "run": 9,
-        "start": 5057.23,
-        "end": 5210.32
+        "start": 9079.07,
+        "end": 9296
       },
       {
         "run": 10,
-        "start": 5210.52,
-        "end": 5326.66
+        "start": 9296.43,
+        "end": 9535.8
       },
       {
         "run": 11,
-        "start": 5326.84,
-        "end": 5432.2
+        "start": 9535.97,
+        "end": 9771.49
       },
       {
         "run": 12,
-        "start": 5432.8,
-        "end": 5540.84
+        "start": 9772.28,
+        "end": 10004.68
       },
       {
         "run": 13,
-        "start": 5541.13,
-        "end": 5656.46
+        "start": 10005.12,
+        "end": 10251.95
       },
       {
         "run": 14,
-        "start": 5656.98,
-        "end": 5798.85
+        "start": 10252.38,
+        "end": 10481.69
       },
       {
         "run": 15,
-        "start": 5799.47,
-        "end": 5934.76
+        "start": 10481.87,
+        "end": 10706.77
       },
       {
         "run": 16,
-        "start": 5935.57,
-        "end": 6078.48
+        "start": 10706.96,
+        "end": 10938.39
       },
       {
         "run": 17,
-        "start": 6079.21,
-        "end": 6240.15
+        "start": 10938.72,
+        "end": 11167.19
       },
       {
         "run": 18,
-        "start": 6240.55,
-        "end": 6356.9
+        "start": 11167.71,
+        "end": 11399.55
       },
       {
         "run": 19,
-        "start": 6357.59,
-        "end": 6484.69
+        "start": 11399.85,
+        "end": 11684
       }
     ]
   },
   "summary": {
     "coldSend": {
       "count": 1,
-      "p50Ms": 126.41,
-      "p95Ms": 126.41,
-      "maxMs": 126.41,
+      "p50Ms": 233.41,
+      "p95Ms": 233.41,
+      "maxMs": 233.41,
       "metProposed": true
     },
     "send": {
       "count": 20,
-      "p50Ms": 79.66,
-      "p95Ms": 91.59,
-      "maxMs": 95.68,
+      "p50Ms": 154.1,
+      "p95Ms": 166.12,
+      "maxMs": 170.71,
       "metProposed": true
     },
     "receive": {
       "count": 20,
-      "p50Ms": 127.56,
-      "p95Ms": 153.09,
-      "maxMs": 160.94,
+      "p50Ms": 224.9,
+      "p95Ms": 246.83,
+      "maxMs": 284.15,
       "metProposed": true
     }
   },
   "status": "measured against the proposed target over a controlled network; not a verified pass; real-network latency pending",
-  "producedAt": "2026-11-21T00:54:08.128Z"
+  "producedAt": "2026-11-21T16:50:21.236Z"
 }
