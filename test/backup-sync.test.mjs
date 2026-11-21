@@ -6,7 +6,10 @@
 // only; never Date.now). A live phone EMITTING backupStatusSync is a deferred observation: MSGR-9.7-IOS is not built.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backupCopy, staleAfterMs, timeLabel } from '../dist/main/backups.js';
+import * as backups from '../dist/main/backups.js';
+const { backupCopy, staleAfterMs, timeLabel } = backups;
+// MSGR-11.149: read through the namespace so the pre-fix base (no export) still loads and goes red on the assertion, not the import.
+const maxReportSkewMs = backups.maxReportSkewMs ?? 5 * 60 * 1000;
 import { backupsFixture, compose, status } from './fixtures/backups/state.mjs';
 
 const unavailable = { schemaVersion: 1, state: 'unavailable', backup: '', status: 'Unavailable', plan: 'Unavailable', lastBackup: 'Unavailable', note: backupCopy.missing };
@@ -93,6 +96,26 @@ test('MSGR-16.9 AC1 stale: ready at staleAfterMs - 1 ms, stale at exactly staleA
     await f.h.phoneSends([status(f.h.clock.now, 'on', 'free', f.h.clock.now - 1000)]);
     assert.equal((await f.call()).state, 'ready', 'a fresh report from the phone makes it current again');
   } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.149: a report dated beyond maxReportSkewMs in the future is stale, never ready; exactly at the allowance stays ready; the same report reads ready once the clock catches up', async () => {
+  const f = await backupsFixture();
+  try {
+    const future = status(f.h.clock.now + maxReportSkewMs + 1, 'on', 'free', f.h.clock.now - 1000);
+    await f.h.phoneSends([future]);
+    const stale = await f.call();
+    assert.deepEqual(stale, ready(future, { state: 'stale', note: backupCopy.stale(timeLabel(future.timestamp)) }), 'one ms past the allowance: stale, values still shown');
+    assert.notEqual(stale.note, backupCopy.ready, 'a future-dated report never reads as a current success');
+    f.advance(2);
+    assert.deepEqual(await f.call(), ready(future), 'the clock caught up to within the allowance: the same stored report is ready');
+  } finally { await f.cleanup(); }
+  const g = await backupsFixture();
+  try {
+    const edge = status(g.h.clock.now + maxReportSkewMs, 'on', 'free', g.h.clock.now - 1000);
+    await g.h.phoneSends([edge]);
+    assert.deepEqual(await g.call(), ready(edge), 'exactly maxReportSkewMs ahead: within the allowance, ready');
+  } finally { await g.cleanup(); }
+  assert.equal(backups.maxReportSkewMs, maxReportSkewMs, 'the allowance is the production constant');
 });
 
 test('MSGR-16.9 AC1 stale vs missing are SEPARATE: clock expiry keeps the synced values (stale); no status at all is unavailable however far the clock moves', async () => {
