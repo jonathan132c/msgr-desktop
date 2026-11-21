@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { accountEventKinds, accountFamilies, accountStateWire, backupPlans, backupStates, backupStatusEnums, backupStatusKinds, backupStatusNullable,
   backupStatusOptional, backupStatusWire, decodeAccountDocument, encodeAccountDocument, refusalOf } from '../dist/main/account-sync-codec.js';
-import { staleAfterMs } from '../dist/main/backups.js';
+import { maxReportSkewMs, staleAfterMs } from '../dist/main/backups.js';
 import { pad, paddingBlock } from '../dist/main/sync-codec.js';
 import { canonical } from './fixtures/account-sync/phone.mjs';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
@@ -50,6 +50,8 @@ test('MSGR-16.9 AC2: every field/wire fact is the production decoder\'s exported
     'msgr-ios BackupState / BackupTier raw values');
   assert.deepEqual([...backupStatusNullable], ['backupStatusSync.plan', 'backupStatusSync.lastSuccessAt'], 'required AND nullable, never optional');
   assert.equal(record.display.staleAfterMs, staleAfterMs, 'the stated threshold is the production one');
+  assert.equal(record.display.maxReportSkewMs, maxReportSkewMs, 'MSGR-11.149: the stated future-skew allowance is the production one');
+  assert.match(record.display.staleRule, /timestamp > now \+ maxReportSkewMs/, 'MSGR-11.149: the rule names the future-dated case');
 });
 
 test('MSGR-16.9 AC2: the published MSGR-7.5-IOS inventory is unchanged: no backup kind or field joins it', () => {
