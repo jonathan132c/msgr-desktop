@@ -14,8 +14,8 @@
 //   - MSGR-11.172-DESKTOP: one button is always aria-current while Settings shows: the entry of the section actually at the top of
 //     main.link-page (the last shown entry section whose top is at or above the viewport's top, else the first shown one below
 //     it: Diagnostics, first on the page, has no entry), re-derived each time Settings opens and on every scroll. A trusted
-//     activation marks its own entry and keeps it current until the page scrolls on from where the activation left it (a bottom
-//     section such as Help and About never reaches the top). The column lists the entries in the page's section order.
+//     activation marks its own entry and keeps it current until the page scrolls on from where the activation left it or Settings
+//     closes (a bottom section such as Help and About never reaches the top). The column lists the entries in the page's section order.
 //   - ArrowDown / ArrowUp (and Home / End) move focus between the buttons; Tab moves on as usual.
 //   - MSGR-23.4-DESKTOP: another script that ALREADY took a trusted activation (stories.js's Story settings) asks for a section by
 //     writing its id to #settings-nav[data-open] once Settings shows; it is taken exactly as that section's own activation and
@@ -55,7 +55,8 @@
     const on = body.dataset.view === 'settings';
     nav.hidden = !on;
     for (const section of own) section.hidden = !on;
-    if (!on) say('');
+    // An activation is current only while Settings stays open: leaving drops it, so reopening re-derives the section at the top.
+    if (!on) { say(''); held = null; }
     // As the design's column, one entry is always current while Settings shows: the section at the top, re-derived on opening.
     if (on && entries.length > 0) current();
   };

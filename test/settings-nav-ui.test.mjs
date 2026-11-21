@@ -96,7 +96,23 @@ test('MSGR-16.12 AC1 / MSGR-11.172 AC1: opening Settings marks exactly one entry
   assert.equal(ui.geometry.scrollTop(), ui.geometry.scrollMax(), 'Help and About, last on the page, cannot reach the top');
   assert.deepEqual(ui.current(), ['about'], 'the activated entry stays current through its own scroll');
   ui.setView('workspace'); await ui.idle('view moved back'); ui.setView('settings'); await ui.idle('settings reopened');
-  assert.deepEqual(ui.current(), ['about'], 'an activated entry stays current while the page has not moved');
+  const top = ui.navItems().map((b) => b.getAttribute('data-target'))
+    .filter((id) => ui.visible(ui.by(id)) && ui.by(id).getBoundingClientRect().top <= 1).at(-1);
+  assert.notEqual(top, 'about');
+  assert.deepEqual(ui.current(), [top], 'reopening re-derives the section at the top; the activation did not survive leaving Settings');
+});
+
+test('MSGR-11.172 AC1: an activation does not survive leaving Settings; reopening at the same position re-derives the section at the top', async () => {
+  const ui = await loadSettingsUi({ view: 'workspace' });
+  ui.setView('settings'); await ui.idle('settings opened');
+  assert.equal(ui.geometry.scrollTop(), 0);
+  assert.equal(ui.by('username').hidden, true, '#username hidden (no username)');
+  const username = ui.navItems().find((b) => b.getAttribute('data-target') === 'username');
+  ui.click(username); await ui.idle('hidden Username activated');
+  assert.deepEqual(ui.current(), ['username'], 'the activation marks its own entry while Settings shows');
+  ui.setView('workspace'); await ui.idle('left Settings'); ui.setView('settings'); await ui.idle('settings reopened');
+  assert.equal(ui.geometry.scrollTop(), 0, 'reopened at the same position the activation left');
+  assert.deepEqual(ui.current(), ['devices'], 'Linked devices, the section actually at the top, is current on reopening');
 });
 
 test('MSGR-11.172 AC1: after the user scrolls so #appearance is at the top, aria-current moves to its entry (a measured scroll, not presence)', async () => {
