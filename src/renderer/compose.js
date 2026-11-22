@@ -96,9 +96,10 @@
   const kindOf = (to) => Array.from(rows.children).find((r) => r.dataset.ref === to)?.dataset.kind ?? '';
   const chip = by('composer-quote');
   const quoteFor = (to) => (chip && !chip.hidden && chip.dataset.quoteChat === to ? String(chip.dataset.quoteRef ?? '') : '');
-  /** The taken send used its quote: the chip is CLEARED (not the user's Cancel), and focus stays wherever the user moved it. */
+  /** The taken send used its quote: the chip is CLEARED (not the user's Cancel), and focus stays wherever the user moved it.
+   * MSGR-11.89-DESKTOP: quote.js's #quote-live is emptied silently too, so replying to the same message again is said again. */
   const clearQuote = () => {
-    for (const id of ['composer-quote-author', 'composer-quote-text']) { const n = by(id); if (n) n.textContent = ''; }
+    for (const id of ['composer-quote-author', 'composer-quote-text', 'quote-live']) { const n = by(id); if (n) n.textContent = ''; }
     chip.hidden = true; chip.dataset.quoteRef = ''; chip.dataset.quoteChat = ''; chip.dataset.state = 'cleared';
   };
   // `sending`: an EDIT is in flight (a text send never blocks the field, MSGR-14.25-DESKTOP); `sendIds` numbers text sends.
@@ -312,8 +313,8 @@
     if (!editable(row) || ref === '' || sending) return false;
     if (editing === null) { void save(); reportTyping(ref, false); editing = { chat: ref, messageRef: row.dataset.messageRef, draft: field.value }; }
     else editing.messageRef = row.dataset.messageRef;
-    // The bubble's text, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP).
-    field.value = Array.from(row.children).find((c) => c.className !== 'msg-preview')?.textContent ?? ''; grow();
+    // The bubble's text, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP) and quote block (MSGR-11.89-DESKTOP).
+    field.value = Array.from(row.children).find((c) => c.className !== 'msg-preview' && c.className !== 'msg-quote')?.textContent ?? ''; grow();
     composer.dataset.mode = 'edit'; sendButton.textContent = 'Save'; if (cancelButton) cancelButton.hidden = false;
     say(toldEdit.editing); field.focus(); update();
     return true;

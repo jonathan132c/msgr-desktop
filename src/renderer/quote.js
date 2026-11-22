@@ -22,9 +22,15 @@
 // MSGR-14.7-DESKTOP: the menu's second item, Delete for me (#quote-menu-delete), hands the row to its Delete action (delete.js).
 // Signals (attributes only): #composer-quote data-state quoting | cancelled | cleared, data-quotes (quotes picked),
 // data-via (menu | action | swipe | keyboard), data-quote-ref / data-quote-chat (what compose.js sends).
+// MSGR-11.89-DESKTOP: the chip is no live region, so ONE always-present polite region (#quote-live) says "Replying to <author>:
+// <text>" (the quote block's own label words) when a reply attaches and "Reply cancelled" on a Cancel / Escape, its text written only when it changes (data-says counts the
+// writes); a taken send or a chat switch empties it silently, so the next reply is said again.
 (() => {
   const by = (id) => document.getElementById(id);
   const transcript = by('transcript'), rows = by('chat-rows'), chip = by('composer-quote'), author = by('composer-quote-author'), said = by('composer-quote-text');
+  const live = by('quote-live');
+  let says = 0;
+  const say = (text) => { if (!live || live.textContent === text) return; live.textContent = text; if (text !== '') live.dataset.says = String(++says); };
   const cancel = by('composer-quote-cancel'), menu = by('quote-menu'), menuReply = by('quote-menu-reply'), field = by('composer-field');
   if (!transcript || !rows || !chip || !author || !said || !cancel) return;
   const swipePx = 64, swipeGapMs = 300;
@@ -35,8 +41,10 @@
     for (let n = node; n && n !== transcript; n = n.parentNode) if (n.parentNode === transcript) return n.dataset?.messageRef ? n : null;
     return null;
   };
-  // The bubble's text: its first child, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP).
-  const textOf = (row) => Array.from((row.className === 'msg-own' ? row : row.children[0])?.children ?? []).find((c) => c.className !== 'msg-preview')?.textContent ?? '';
+  // The bubble's text: its first child, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP) and a leading quote
+  // block (search.js, MSGR-11.89-DESKTOP).
+  const textOf = (row) => Array.from((row.className === 'msg-own' ? row : row.children[0])?.children ?? [])
+    .find((c) => c.className !== 'msg-preview' && c.className !== 'msg-quote')?.textContent ?? '';
   const quotable = (row) => row !== null && row.parentNode === transcript && row.dataset.quotable !== 'false' && textOf(row).trim() !== '';
   /** The chip's author: the row's sender exactly as messages.list attributes it (search.js data-sender), so a group member is
    * named as the sent quote will name them; only a row without that name falls back (You / the direct chat's title / Someone). */
@@ -56,6 +64,7 @@
   const drop = (state) => {
     chip.hidden = true; author.textContent = ''; said.textContent = '';
     chip.dataset.quoteRef = ''; chip.dataset.quoteChat = ''; chip.dataset.state = state;
+    say(state === 'cancelled' ? 'Reply cancelled' : '');
   };
   /** Shows `row` as the quote of the next send in the open chat; false when it cannot be quoted. */
   const quote = (row, via) => {
@@ -66,6 +75,7 @@
     said.textContent = textOf(row);
     chip.dataset.quoteRef = row.dataset.messageRef; chip.dataset.quoteChat = chat.dataset.ref; chip.dataset.via = via;
     chip.hidden = false; chip.dataset.state = 'quoting'; chip.dataset.quotes = String(++picked);
+    say(`Replying to ${author.textContent}: ${said.textContent}`);
     field?.focus();
     return true;
   };
@@ -130,7 +140,12 @@
     if (last) quote(last, 'keyboard');
   });
   cancel.addEventListener('click', () => { drop('cancelled'); field?.focus(); });
-  if (field) field.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !chip.hidden) { event.preventDefault(); drop('cancelled'); } });
+  // MSGR-11.89-DESKTOP: an Escape that ends an IME composition (isComposing / keyCode 229) or that an earlier handler already
+  // used (defaultPrevented: compose.js, loaded first, cancelling its edit mode) keeps the quote; only the next Escape drops it.
+  if (field) field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || chip.hidden || event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+    event.preventDefault(); drop('cancelled');
+  });
   // Another chat opened (after ui.js selected it): the quote belonged to the previous one.
   rows.addEventListener('click', () => { if (!chip.hidden && selected()?.dataset.ref !== chip.dataset.quoteChat) drop('cleared'); });
 })();

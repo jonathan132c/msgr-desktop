@@ -18,6 +18,7 @@ import { alice, bob, extraMemberAcis, groupId, messagesFixture } from './fixture
 import { messageFrame, textDoc } from './fixtures/messages/peers.mjs';
 import { createQuoteAuthors, parseMessageId, quoteOf } from '../dist/main/quotes.js';
 import { historyRecordId, manifestRecordId, searchNamespace } from '../dist/main/search.js';
+import { searchBoundary } from '../dist/main/search-boundary.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { consumedNames, consumerMutations, upstreamMutations } from '../scripts/quote-contract-receipts.mjs';
 
@@ -254,6 +255,37 @@ test('AC1 a group reply carries the quote inside the one sender-key text', async
     assert.equal(sent.state, 'queued');
     const { texts } = await f.groupReads(b);
     assert.deepEqual(texts.map((t) => JSON.parse(t).quote), [{ timestamp: T0, authorAci: bob, text: 'group question' }]);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.89 N2 one messages.open builds the chat list ONCE (its row, the quote views and the senders together), answering exactly as before', async () => {
+  const f = await messagesFixture();
+  try {
+    const b = f.device(bob), T0 = f.h.clock.now - 60_000;
+    await f.pairWith(b); await f.deliver([await f.frame(b, await b.distribution(groupId))]);
+    await f.deliver([messageFrame({ type: 'ciphertext', sourceAci: bob, sourceDeviceId: 1, timestamp: T0, groupId, content: await b.groupSeal(groupId, textDoc(T0, 'group question')) })]);
+    const [question] = await f.transcript(GROUP);
+    await send(f, await f.ref(GROUP), 'group answer', question.messageRef); await f.settled('group reply');
+    await fromAlice(f, textDoc(T0 + 1, 'a direct text, quoting nothing'));
+    // Every chat-list build is counted: chats.ts rows() and members() (each a full readApplied + row rebuild) and the quote
+    // attribution's own members() port (quotes.ts readTitles), all over the production search-boundary.ts handler.
+    let builds = 0;
+    const counted = (read) => () => { builds += 1; return read(); };
+    const chats = Object.freeze({ ...f.h.chats, rows: counted(() => f.h.chats.rows()), members: counted(() => f.h.chats.members()) });
+    const quotes = createQuoteAuthors({ own: () => f.h.ctx.aci, store: () => f.h.store(), members: counted(() => f.h.chats.members()) });
+    const spied = searchBoundary(() => f.h.search, () => chats, () => f.h.clock.now, () => f.receipts, () => null, () => quotes, () => f.h.ctx.aci);
+    for (const name of [GROUP, ALICE, SELF]) {
+      const chatRef = await f.ref(name), expected = await f.call('messages.open', { chatRef, messageRef: '' });
+      const rows = []; for (let index = 0; index < expected.count; index++) rows.push(await f.call('messages.list', { index }));
+      builds = 0;
+      const answer = spied['messages.open']({ chatRef, messageRef: '' });
+      assert.equal(builds, 1, `${name}: one messages.open built the chat list ${builds} times`);
+      assert.deepEqual(answer, expected, `${name}: same found / count / focus / revision`);
+      assert.deepEqual(rows.map((_, index) => spied['messages.list']({ index })), rows, `${name}: same rows (quote views, senders, reactable)`);
+    }
+    const groupRef = await f.ref(GROUP);
+    const group = Array.from({ length: spied['messages.open']({ chatRef: groupRef, messageRef: '' }).count }, (_, index) => spied['messages.list']({ index }));
+    assert.deepEqual(group.filter((r) => r.quoteState !== '').map((r) => [r.text, r.quoteState, r.quoteText]), [['group answer', 'available', 'group question']], 'the group window does quote');
   } finally { await f.cleanup(); }
 });
 

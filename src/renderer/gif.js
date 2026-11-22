@@ -56,7 +56,9 @@
   const attempted = new WeakSet();
   let passes = 0, pending = 0, heldBytes = 0;
   const signal = () => { transcript.dataset.gifs = String(++passes); };
-  const fileBox = (n) => (n.dataset.kind === 'attachment' ? (n.className === 'msg-own' ? n : n.children[0])?.children[2] ?? null : null);
+  // MSGR-11.89-DESKTOP: the file block found by class, since a quoting row's quote block now leads the bubble.
+  const fileBox = (n) => (n.dataset.kind === 'attachment'
+    ? Array.from((n.className === 'msg-own' ? n : n.children[0])?.children ?? []).find((c) => c.className === 'msg-file') ?? null : null);
 
   /** The answer's frames re-derived (sizes, count, delays, exact RGBA length), or null. */
   const decode = (a) => {

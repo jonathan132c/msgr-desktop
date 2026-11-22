@@ -260,8 +260,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-14.3-DESKTOP: index.html's typing live region and row (aria-hidden, the text and three dots), after the pill.
   ...(withTyping ? typingRow() : []),
   // MSGR-14.4-DESKTOP: index.html's quote chip (author, text, Cancel) and the right-click menu (Reply), before the note.
+  // MSGR-11.89-DESKTOP: the chip's always-present polite live region (#quote-live) right after it, as index.html has it.
   ...(withQuotes ? [tree(element('div', 'composer-quote'), tree(element('div'), element('span', 'composer-quote-author'), element('span', 'composer-quote-text')),
-    element('button', 'composer-quote-cancel')), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'), ...(withPins ? [menuItem('quote-menu-pin', 'Pin')] : []), ...(withDeletes ? [menuItem('quote-menu-delete', 'Delete for me')] : []))] : []),
+    element('button', 'composer-quote-cancel')), element('p', 'quote-live'), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'), ...(withPins ? [menuItem('quote-menu-pin', 'Pin')] : []), ...(withDeletes ? [menuItem('quote-menu-delete', 'Delete for me')] : []))] : []),
   // MSGR-14.16-DESKTOP: index.html's link preview chip (Generate preview, the card's title / description, Remove), before the menu.
   ...(withPreview ? [tree(element('div', 'composer-preview'), element('button', 'composer-preview-generate'),
     tree(element('div'), element('span', 'composer-preview-title'), element('span', 'composer-preview-text')), element('button', 'composer-preview-remove'))] : []),
@@ -554,6 +555,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     const chip = byId.get('composer-quote'), plain = chip.dataset;
     chip._hidden = true; byId.get('quote-menu')._hidden = true;
     chip.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+    const live = byId.get('quote-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
     if (quoteSource !== '') vm.runInContext(quoteSource, context);
   }
   // MSGR-14.11-DESKTOP: with `viewer: true` the production viewer script runs last, as in index.html.

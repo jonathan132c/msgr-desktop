@@ -51,7 +51,7 @@
 // which transcript.js reads as "a fresh load") and data-live ("true" while the newest window shows); data-refreshed once per
 // re-derive that changed what shows (an unchanged one writes nothing). The steady cost of an idle open chat is therefore ONE
 // messages.open a second while the page is visible (none while hidden); its window comes from the cached derive (search.ts
-// transcript()), but its listed-chat check still reads the store (search-boundary.ts chats().rows()); the messages.list
+// transcript()), but its listed-chat check still reads the store (search-boundary.ts: ONE chat-list build); the messages.list
 // fan-out (up to 200 calls) runs only for a load and a re-derive whose revision moved (a write, a passed timer, a new label day).
 (() => {
   const by = (id) => document.getElementById(id);
@@ -168,10 +168,10 @@
   // MSGR-14.6-DESKTOP: an own text message the main process says is still editable (under 24 h) carries data-editable and a
   // trailing button.msg-actions, the menu trigger (compose.js opens the menu from it and asks for the edit; the main process
   // re-checks everything then). The bubble itself stays plain content (its text, links and meta line are read as they are,
-  // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta (after a leading card: lead()).
+  // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta (after a leading quote / card: lead()).
   const actionsOf = (node) => Array.from(node.children).find((c) => c.className === 'msg-actions') ?? null;
-  // MSGR-11.103-DESKTOP: preview.js puts a stored link-preview card FIRST in the bubble; text / meta / file follow it.
-  const lead = (box) => (box.children[0]?.className === 'msg-preview' ? 1 : 0);
+  // MSGR-11.103 / 11.89-DESKTOP: a quote block (search.js), then a stored link-preview card (preview.js) lead the bubble; text / meta / file follow.
+  const lead = (box) => { let o = 0; while (box.children[o]?.className === 'msg-quote' || box.children[o]?.className === 'msg-preview') o += 1; return o; };
   const markEditable = (node, m) => {
     const on = m.outgoing === true && m.editable === true && m.kind !== 'attachment', button = actionsOf(node);
     if (!on) { delete node.dataset.editable; if (button !== null) button.remove(); return; }
@@ -182,8 +182,8 @@
     node.appendChild(b);
   };
   const newestOwn = (answers) => { for (let i = answers.length - 1; i >= 0; i--) if (answers[i]?.outgoing === true) return i; return -1; };
-  // MSGR-14.4-DESKTOP quoted replies: a quoting row's bubble carries the quote block (after its other parts; workspace.css
-  // orders it first) with the QUOTED author and the live original's text as the main process resolved them, or the
+  // MSGR-14.4-DESKTOP quoted replies: a quoting row's bubble carries the quote block (MSGR-11.89-DESKTOP: its FIRST child, so
+  // DOM, Tab and reading order put it before the reply's text, as it shows; no CSS order) with the QUOTED author and the live original's text as the main process resolved them, or the
   // "not available" line when the original is gone (deleted, disappeared) or its author is not in the chat; nothing is
   // cached here. Every row also carries the hover Reply action (an icon button outside the text, quote.js handles it).
   const quoteGone = 'Original message not available';
@@ -259,7 +259,7 @@
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
     const parts = m.kind === 'attachment' ? [text, meta, fileBlock(m)] : [text, meta];
-    if (str(m.quoteState) !== '') parts.push(quoteBlock(m));
+    if (str(m.quoteState) !== '') parts.unshift(quoteBlock(m));
     let node;
     if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); node.dataset.state = ownState(m); } else {
       node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(...parts); node.append(b);
@@ -364,7 +364,7 @@
     const del = Array.from(node.children).find((c) => c.className === 'msg-delete') ?? null;
     node.dataset.messageRef = str(m.messageRef); delete node.dataset.pending;
     if (del) del.disabled = false;
-    if (str(m.quoteState) !== '') { node.insertBefore(quoteBlock(m), del); node.dataset.quote = str(m.quoteState); }
+    if (str(m.quoteState) !== '') { node.insertBefore(quoteBlock(m), node.children[0] ?? null); node.dataset.quote = str(m.quoteState); }
     if (replyable(m)) { node.insertBefore(replyAction(), del); delete node.dataset.quotable; }
     if (m.reactable === true) { node.insertBefore(reactAction(), del); node.dataset.reactable = 'true'; }
   };
@@ -395,7 +395,7 @@
       if (m.kind === 'attachment') { const file = box.children[2 + o], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
       // Quotes reconcile in place, including a taken send's first authoritative quote, so its entrance keeps running.
       const q = Array.from(box.children).find((c) => c.className === 'msg-quote');
-      if (str(m.quoteState) === '' || !q) { if (q) { q.remove(); changed = true; } else if (str(m.quoteState) !== '') { box.insertBefore(quoteBlock(m), actionsOf(box)); changed = true; } }
+      if (str(m.quoteState) === '' || !q) { if (q) { q.remove(); changed = true; } else if (str(m.quoteState) !== '') { box.insertBefore(quoteBlock(m), box.children[0] ?? null); changed = true; } }
       else { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }
       if (n.dataset.quote !== str(m.quoteState)) n.dataset.quote = str(m.quoteState);
       if (n.dataset.sender !== str(m.sender)) n.dataset.sender = str(m.sender);

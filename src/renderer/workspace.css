@@ -452,7 +452,8 @@ button:disabled { cursor: default; }
 .button-accent:disabled { background: var(--color-raised); color: var(--color-muted); }
 .button-icon:disabled { color: var(--color-muted); }
 /* MSGR-14.4-DESKTOP quoted replies (no reference artboard, named gap; every value an existing token or --ws- name). The quote
-   block sits first in its bubble (search.js appends it after the other parts): the bubble's author line (.msg-author: 13 px
+   block sits first in its bubble, in the DOM too (MSGR-11.89-DESKTOP: search.js puts it before the other parts, so screen
+   readers and Tab reach it before the reply; its `order: -2` only keeps it above the file block's `order: -1`): the bubble's author line (.msg-author: 13 px
    600 ink blue; the bubble's own ink on an own bubble) over the quoted text in the 13 px meta size, on the surface fill
    inside an incoming bubble and behind the accent line inside an own one (no on-accent fill token exists), at the pinned
    banner's 14 px radius. Clickable only while its original is available (it then shows the pointer and the focus ring).
@@ -528,8 +529,8 @@ button:disabled { cursor: default; }
    the surface fill inside an incoming bubble, the on-accent edge inside an own one, the meta size, the pinned banner's 14 px
    radius) placed above the text, after a quote; its description is clamped to three lines like a quote's text. MSGR-11.103-DESKTOP:
    the card is the bubble's first child in the DOM (preview.js), so it carries no `order`: card and text show in DOM, focus and
-   reading order. On a reply the quote (`order: -2`, appended last by search.js) still SHOWS above the card while it comes after
-   the card, text and meta in DOM / focus order; that card/quote mismatch predates this ticket and is not resolved here. */
+   reading order. MSGR-11.89-DESKTOP: on a reply the quote block comes first in the DOM (search.js) and the card right after it
+   (preview.js), the order they show in. */
 .composer-preview { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;
   padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
 .composer-preview-generate { flex-shrink: 0; min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
@@ -668,8 +669,9 @@ button:disabled { cursor: default; }
 .block { display: flex; flex-direction: column; gap: var(--space-2); }
 .block-action { align-self: flex-start; }
 .block-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-/* MSGR-16.5-DESKTOP: #appearance-note reuses the same card for an unsaved theme choice outside Settings; #appearance-live is clipped. */
-.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live, .pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+/* MSGR-16.5-DESKTOP: #appearance-note reuses the same card for an unsaved theme choice outside Settings; #appearance-live is clipped.
+   MSGR-11.89-DESKTOP: so is #quote-live (quote.js: the reply attached / cancelled). */
+.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live, .quote-live, .pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
    The hover React action is the Reply action's quiet 44 px icon button, level with it one control further out (in the first

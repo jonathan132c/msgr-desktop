@@ -108,7 +108,10 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
     'messages.open': ({ chatRef, messageRef }: { chatRef: string; messageRef: string }) => {
       if (!isRef(chatRef) || (messageRef !== '' && !isRef(messageRef))) throw refused();
       transcript = [];
-      const row = chats().rows().find((r) => r.ref === chatRef), listed = row !== undefined, reactable = row?.kind === 'direct' || row?.kind === 'noteToSelf';
+      // MSGR-11.89-DESKTOP: the chat list is built ONCE per call (this runs every second): with quote attribution on, the one
+      // members() build gives the row and is handed to quotes.ts views() / authors(); without it, rows() alone.
+      const q = quotes(), members = q ? chats().members() : null, member = members?.find((m) => m.row.ref === chatRef);
+      const row = members ? member?.row : chats().rows().find((r) => r.ref === chatRef), listed = row !== undefined, reactable = row?.kind === 'direct' || row?.kind === 'noteToSelf';
       const t = listed ? search().transcript(chatRef, messageRef === '' ? null : messageRef) : null;
       if (!t) return { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '', sequence: 0 };
       // MSGR-14.10-DESKTOP: an attachment state change (downloaded, failed, retried) of a message in THIS window moves the
@@ -127,10 +130,9 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       // MSGR-14.4-DESKTOP: the window's quote views (only rows that quote); their attribution digest joins the revision.
       // Each row's `sender` (its SENDER, named by the same rule as a quote of it: the composer chip's attribution) too; in a
       // group the members' names can change with a sync, so their digest joins the revision as well.
-      const q = quotes(), quoted = t.messages.some((m) => !!m.quote);
-      const member = q ? chats().members().find((m) => m.row.ref === chatRef) : undefined;
-      const views = !quoted ? null : q && member ? q.views(member, t.messages.map((m) => m.quote ?? null)) : t.messages.map((m) => (m.quote ? unavailable : noQuote));
-      const authors = q && member ? q.authors(member, t.messages.map((m) => m.id)) : null, group = member?.row.kind === 'group';
+      const quoted = t.messages.some((m) => !!m.quote);
+      const views = !quoted ? null : q && member && members ? q.views(member, t.messages.map((m) => m.quote ?? null), members) : t.messages.map((m) => (m.quote ? unavailable : noQuote));
+      const authors = q && member && members ? q.authors(member, t.messages.map((m) => m.id), members) : null, group = member?.row.kind === 'group';
       const said = views || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteSender}`),
         ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
       // MSGR-11.82-DESKTOP: only this window's own messages' receipt revision, so another chat's receipt rebuilds nothing here.
