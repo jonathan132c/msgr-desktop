@@ -242,6 +242,11 @@ test('MSGR-11.80 N2: a re-derive that rebuilds a focused link keeps keyboard foc
     assert.ok(rebuilt[1] !== old, 'the link node was rebuilt (the condition under which focus used to drop)');
     assert.ok(u.view.focused() === rebuilt[1], 'focus is on the NEW link with the same data-link index, not the detached one');
     assert.ok(node.contains(u.view.focused()), 'inside the same bubble');
+    // The re-derive is a background tick, not a user action: the refocus must not scroll the transcript (as toasts.js / stories.js).
+    const refocus = u.view.focusCalls.filter((c) => c.node === rebuilt[1]);
+    assert.equal(refocus.length, 1, 'one refocus of the rebuilt link');
+    // The options object comes from the script's vm realm, so its field is compared, not its prototype.
+    assert.equal(refocus[0].options?.preventScroll, true, 'the background refocus passes preventScroll');
     const opening = u.nextOpen('Enter on the re-focused link');
     u.view.focused().dispatch('keydown', { key: 'Enter', isTrusted: true });
     assert.equal(await opening, 'https://new.example/two', 'Enter opens the link the rebuilt text holds now');
