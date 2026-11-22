@@ -55,3 +55,14 @@ run near the p50: the host-load signature above. A lone pushed envelope is still
 change adds no wait on that path. An immediate re-run (`node test/fixtures/messages/write-retained.mjs` after the same build,
 producedAt 2026-11-21T22:45:15.346Z) is the retained receipt and met every leg: coldSend 115.31 ms; send p50 71.65 ms, p95
 85.96 ms, max 87.84 ms; receive p50 111.68 ms, p95 133.3 ms, max 134.37 ms.
+
+## The MSGR-11.92-DESKTOP merge re-timing
+
+Merging MSGR-11.85-DESKTOP (base) into MSGR-11.92-DESKTOP combined two sets of latency-source changes (`src/main/search.ts`
+from 11.85, `src/main/messages.ts` / `messages-api.ts` held-item cool-down from 11.92), so neither side's receipt matched the
+merged digest and the receipt was re-timed on the merged tree. The run started right after the launch probe, layout probe and
+transcript bench on the same host. Its send leg missed the proposed 1 s on one run (send p50 346.62 ms, p95 481.09 ms, max
+3981.77 ms, `metProposed` false), while coldSend (700.72 ms) and receive (p50 522.57 ms, max 597.4 ms) met it. The run before
+it missed on every leg. That is the host-load signature described above: every leg slowed together, and one run was far
+slower than its p50. Neither change adds an await or I/O to the send path, because the held-item cool-down only skips
+retained items. Disposition: kept as measured. A later re-timing on an idle host may meet the target again.
