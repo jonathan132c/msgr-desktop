@@ -6,7 +6,7 @@ import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaResult } from './media-decoder.js';
 import { maxImageBytes, readThumb, thumbRecordId, writeThumb, type ImageRefusal, type ThumbRecord } from './attachment-thumbs.js';
-import { viewImage, type ViewImage } from './attachment-viewer.js';
+import { createImageViewer, type ViewImage } from './attachment-viewer.js';
 import { createAnimationLoader, type Animation } from './attachment-animation.js';
 import type { AttachmentSink, Messages, SendState } from './messages.js';
 import type { DeviceAuth } from './unlink.js';
@@ -429,6 +429,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     signal?.throwIfAborted();
     return sealed ? openWhole(sealed, f, signal) : null;
   };
+  const viewer = createImageViewer({ live: ports.live, media: ports.media, record: firstFile, open: openFile });
   const animations = createAnimationLoader({ live: (ref) => !stopped && ports.live(ref), media: ports.media, record: firstFile, open: openFile });
   const self: Attachments = Object.freeze({
     begin(file: Readonly<{ name: string; type: string; size: number }>) {
@@ -513,7 +514,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (!isRef(messageRef) || !store || !ports.live(messageRef)) throw new Error('attachment refused');
       return readThumb(store, messageRef);
     },
-    image: (messageRef: string) => viewImage(messageRef, { live: ports.live, media: ports.media, record: firstFile, open: openFile }),
+    image: (messageRef: string) => viewer.view(messageRef),
     animation: (messageRef: string, requestRef: string) => track(animations.load(messageRef, requestRef)),
     cancelAnimation: (requestRef: string) => animations.cancel(requestRef),
     revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
