@@ -49,3 +49,22 @@ export async function viewImage(messageRef: string, ports: ViewerPorts): Promise
     return v.ok && v.view ? answer('ready', v.view) : answer('none');
   } finally { plain.fill(0); }
 }
+
+/**
+ * MSGR-11.84: single-flight admission BEFORE any record read, ciphertext read or whole-file decryption. One viewImage() runs
+ * at a time; later asks wait in FIFO order holding only their message ref, so a whole plaintext (up to maxImageBytes) is
+ * opened only once the previous view has settled (decoded, its plaintext zeroed), and concurrent asks never pile up
+ * plaintext buffers ahead of the decoder's one-request queue. No new state: the answers are viewImage()'s, unchanged; a
+ * malformed or non-live ref is still refused at once (and again when its turn comes, should the message have gone).
+ */
+export function createImageViewer(ports: ViewerPorts) {
+  let tail: Promise<unknown> = Promise.resolve();
+  return Object.freeze({
+    view(messageRef: string): Promise<ViewImage> {
+      if (typeof messageRef !== 'string' || !/^[0-9a-f]{32}$/.test(messageRef) || !ports.live(messageRef)) return Promise.reject(new Error('attachment refused'));
+      const run = tail.then(() => viewImage(messageRef, ports));
+      tail = run.catch(() => undefined);
+      return run;
+    },
+  });
+}
