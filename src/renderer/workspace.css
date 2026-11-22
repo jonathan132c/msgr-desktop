@@ -358,12 +358,12 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
    value: every one below is an existing var(). */
 .message-menu { margin: var(--space-2) var(--space-6) 0; }
 /* MSGR-11.85-DESKTOP: the trigger is out of the bubble's column flow (.msg-own is position: relative), in its bottom-right
-   corner on the meta line, inset so the ring stays inside the accent; the meta line leaves it room, so an editable bubble
-   gains no 44 px row. */
+   corner on the meta line, inset so the ring stays inside the accent; the bubble's right padding clears its inset and width,
+   so no text, link, meta line or reaction chip lies under it, and an editable bubble gains no 44 px row. */
 .msg-actions { position: absolute; right: calc(2 * var(--ws-focus-ring)); bottom: calc(2 * var(--ws-focus-ring));
   min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: 0;
   border-radius: var(--ws-control-radius); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
-.msg-own:has(> .msg-actions) > .msg-meta { margin-right: calc(var(--size-control) - var(--space-4)); }
+.msg-own:has(> .msg-actions) { padding-right: calc(var(--size-control) + 2 * var(--ws-focus-ring)); }
 .msg-actions::before { content: "\22EF"; }
 .msg-actions:focus-visible { outline: var(--ws-focus-ring) solid var(--color-on-accent); outline-offset: var(--ws-focus-ring); }
 .column-preview .msg-actions { cursor: inherit; }

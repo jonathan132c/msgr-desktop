@@ -273,8 +273,11 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   // A full acknowledgement scan also locates the remaining pending texts. After restart the outbox has no document
   // kinds: every absent receipt target must not scan the same history again. Keep only pending ids, never content.
   let sendingLocations: { store: SearchStore; chats: Map<string, Map<string, number>> } | null = null;
-  // MSGR-11.85-DESKTOP: one chat's ids -> history segment, from editMessage's last complete miss (see there); ids only, never content.
-  let editIds: { store: SearchStore; id: string; tokens: (symbol | undefined)[]; ids: Map<string, number> } | null = null;
+  // MSGR-11.85-DESKTOP: the last few chats' ids -> history segment, each from editMessage's complete walk of that chat (see there),
+  // keyed by its segment count and last segment's record token; ids only, never content.
+  type EditIds = { segments: number; token: symbol; ids: Map<string, number> };
+  let editIds: { store: SearchStore; chats: Map<string, EditIds> } | null = null;
+  const maxEditChats = 4;
   // `generation` moves once each write (successful or not) has finished, so a derive cached before or during it is dropped.
   let generation = 0;
   // MSGR-11.161-DESKTOP: a write forgets only the chats it names (`touches`), so another chat's receive between post-restart
@@ -568,20 +571,28 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       if (!c) return false;
       // MSGR-11.85-DESKTOP: segments hold arrival order, not `at` order (a history-archive or late message lands after newer ones), so no
       // age bound can end the walk early. Instead a walk that missed remembers the chat's ids -> segment; ids are only ever
-      // appended to the last segment (tombstones keep theirs), so while the manifest and that segment are unchanged a forged id
-      // reads nothing and a known one reads only its own segment.
-      const tokens = [store.recordToken?.(searchNamespace, manifestRecordId), store.recordToken?.(searchNamespace, historyRecordId(n, c.segments - 1))];
-      const known = editIds?.store === store && editIds.id === c.id && editIds.tokens.every((t, i) => t !== undefined && t === tokens[i]) ? editIds.ids : null;
+      // appended to the last segment (tombstones keep theirs), so while the chat's segment count and last segment are unchanged a
+      // forged id reads nothing and a known one reads only its own segment. Other chats' writes (and the manifest) never touch them.
+      const token = store.recordToken?.(searchNamespace, historyRecordId(n, c.segments - 1));
+      if (editIds?.store !== store) editIds = { store, chats: new Map() };
+      const entry = editIds.chats.get(c.id);
+      const known = entry !== undefined && token !== undefined && entry.segments === c.segments && entry.token === token ? entry.ids : null;
+      if (known) { editIds.chats.delete(c.id); editIds.chats.set(c.id, entry as EditIds); }
       const order = known ? (known.has(id) ? [known.get(id) as number] : []) : Array.from({ length: c.segments }, (_, i) => c.segments - 1 - i), seen = new Map<string, number>();
+      let refused = false;
       // Newest segment first: every edit path is bounded to a target under 24 h old, so it is almost always in the last one or two.
       for (const s of order) {
-        const segment = readSegment(store, n, s, c.id), slot = segment.messages.findIndex((m) => m.id === id), m = segment.messages[slot];
+        const segment = readSegment(store, n, s, c.id), slot = refused ? -1 : segment.messages.findIndex((m) => m.id === id), m = segment.messages[slot];
         if (!known) segment.messages.forEach((x) => seen.set(x.id, s));
         if (m === undefined) continue;
-        // A tombstoned, expired, other-direction or not-newer target changes nothing (a replayed or older edit converges).
-        if (!isLive(m) || expired(m, now) || m.system !== undefined || m.outgoing !== outgoing || m.text === text) return false;
-        if (m.editedAt !== undefined && !(editedAt > m.editedAt
-          || (editedAt === m.editedAt && Buffer.compare(Buffer.from(text, 'utf8'), Buffer.from(m.text, 'utf8')) > 0))) return false;
+        // A tombstoned, expired, other-direction or not-newer target changes nothing (a replayed or older edit converges). A first
+        // walk still completes, so the refused id (and every other) is remembered rather than walked to again on each call.
+        if (!isLive(m) || expired(m, now) || m.system !== undefined || m.outgoing !== outgoing || m.text === text
+          || (m.editedAt !== undefined && !(editedAt > m.editedAt
+          || (editedAt === m.editedAt && Buffer.compare(Buffer.from(text, 'utf8'), Buffer.from(m.text, 'utf8')) > 0)))) {
+          if (known) return false;
+          refused = true; continue;
+        }
         const changes = new Map<number, Map<string, { add: string[]; drop: Set<string> }>>(), loc = locator(m.at, n, s, slot);
         for (const token of tokenize(m.text)) change(changes, token).drop.add(loc);
         for (const token of tokenize(text)) change(changes, token).add.push(loc);
@@ -592,10 +603,14 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         // The segment lands before the index: a query re-verifies the slot's text, so a failed index write never surfaces the old text.
         await writeAll(store, new Map([[historyRecordId(n, s), segment]]), reindex(store, changes), null);
         // An in-place edit moves no id: a remembered chat stays valid across its own write.
-        if (known && editIds) editIds.tokens[1] = store.recordToken?.(searchNamespace, historyRecordId(n, c.segments - 1));
+        const moved = store.recordToken?.(searchNamespace, historyRecordId(n, c.segments - 1));
+        if (known && entry && moved !== undefined) entry.token = moved;
         return true;
       }
-      if (!known && tokens.every((t) => t !== undefined)) editIds = { store, id: c.id, tokens, ids: seen };
+      if (!known && token !== undefined) {
+        editIds.chats.delete(c.id); editIds.chats.set(c.id, { segments: c.segments, token, ids: seen });
+        for (const key of editIds.chats.keys()) { if (editIds.chats.size <= maxEditChats) break; editIds.chats.delete(key); }
+      }
       return false;
     }, [conversationId]),
     reactToMessage: (conversationId: string, id: string, reactor: string, emoji: string | null, at: number) => serial(async () => {

@@ -21,8 +21,31 @@ async function editScope(f) {
   assert.equal(segments.length, 3, 'three history segments');
   const historyReads = () => reads.filter((id) => id.startsWith('search-history-')).sort();
   const edit = async (id, text) => { reads.length = 0; const done = await search.editMessage(conversationId, id, text, at, false); return { done, reads: historyReads() }; };
-  return { search, segments, edit, row, at, conversationId, n };
+  return { search, segments, edit, row, at, conversationId, n, store, historyReads, reads };
 }
+
+test('MSGR-11.85 N4 the remembered ids survive another chat\'s message and two chats alternating; a refused target found by the first walk still fills them', async () => {
+  const f = await searchFixture();
+  try {
+    const s = await editScope(f), other = 'conv-edit-other';
+    const editIn = async (conversationId, id) => { s.reads.length = 0; const done = await s.search.editMessage(conversationId, id, 'forged', s.at, false); return { done, reads: s.historyReads() }; };
+    assert.deepEqual(await s.edit('forged-1', 'forged'), { done: false, reads: [...s.segments].sort() });
+    // Another chat's message rewrites the manifest, never this chat's ids.
+    await s.search.recordMessageHistory([{ ...s.row('elsewhere', s.at), conversationId: other }]);
+    assert.deepEqual(await s.edit('forged-2', 'forged'), { done: false, reads: [] }, 'another chat\'s message keeps this chat\'s remembered ids');
+    const manifest = s.store.get(searchNamespace, manifestRecordId), o = manifest.conversations.findIndex((c) => c.id === other);
+    assert.deepEqual(await editIn(other, 'forged-3'), { done: false, reads: [historyRecordId(o, 0)] }, 'the other chat scans once');
+    assert.deepEqual(await s.edit('forged-4', 'forged'), { done: false, reads: [] }, 'alternating chats: the first one is still remembered');
+    assert.deepEqual(await editIn(other, 'forged-5'), { done: false, reads: [] }, 'and so is the second');
+    // A target that exists but is refused (here tombstoned, in the newest segment) completes the first walk, so it is remembered.
+    const last = `scope-${segmentSize * 3 - 1}`;
+    await s.search.deleteMessage(s.conversationId, last);
+    s.search.release();
+    assert.deepEqual(await s.edit(last, 'edited after delete'), { done: false, reads: [...s.segments].sort() }, 'the refused target\'s walk completes once');
+    assert.deepEqual(await s.edit('forged-6', 'forged'), { done: false, reads: [] }, 'then a forged id reads nothing');
+    assert.deepEqual(await s.edit(last, 'edited after delete'), { done: false, reads: [s.segments[2]] }, 'the refused id reads only its own segment');
+  } finally { await f.cleanup(); }
+});
 
 test('MSGR-11.85 N1 a forged edit target id costs one complete scan, then no history read while the chat\'s ids cannot change; a known id reads only its own segment', async () => {
   const f = await searchFixture();

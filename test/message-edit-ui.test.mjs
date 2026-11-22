@@ -227,7 +227,12 @@ test('MSGR-11.85 N2 the 44 px message actions trigger sits out of the own bubble
   assert.doesNotMatch(rule, /align-self/, 'no longer a flex item of the bubble');
   assert.match(rule, /min-width: var\(--size-control\); height: var\(--size-control\);/, 'the 44 px target kept');
   assert.match(css, /\n\.msg-own \{ position: relative; \}/, 'the own bubble is its containing block');
-  assert.match(css, /\n\.msg-own:has\(> \.msg-actions\) > \.msg-meta \{ margin-right: calc\(var\(--size-control\) - var\(--space-4\)\); \}/, 'the meta line leaves it the corner');
+  // The button spans its inset plus its width from the bubble's right edge; the whole content column (text, links, meta line,
+  // reaction chips, whichever row is last) ends there, so nothing in flow lies under its hit area.
+  assert.match(rule, /right: calc\(2 \* var\(--ws-focus-ring\)\);/, 'inset by two focus rings');
+  assert.match(css, /\n\.msg-own:has\(> \.msg-actions\) \{ padding-right: calc\(var\(--size-control\) \+ 2 \* var\(--ws-focus-ring\)\); \}/,
+    'the bubble\'s content column clears the button\'s inset and width');
+  assert.doesNotMatch(css, /> \.msg-meta \{ margin-right/, 'room is not reserved on one row only');
   assert.doesNotMatch(rule, /#[0-9a-f]{3,8}\b|\d+px/i, 'no literal value');
 });
 
