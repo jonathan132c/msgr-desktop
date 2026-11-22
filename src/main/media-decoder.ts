@@ -101,18 +101,32 @@ const has = (b: Uint8Array, sig: readonly number[], at = 0) => b.length >= at + 
 const text = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
 /** MSGR-14.12-DESKTOP: GIF87a / GIF89a. */
 const isGifSig = (b: Uint8Array) => b.length >= 6 && text(b, 0, 4) === 'GIF8' && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61;
-/** ISO-BMFF major brands of HEIF / AVIF / JPEG XL (MSGR-11.83-DESKTOP: heif, mif2, avio, jxl). */
+/** ISO-BMFF brands of HEIF / AVIF / JPEG XL (MSGR-11.83-DESKTOP: heif, mif2, avio, jxl). */
 const heifBrands = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis', 'heif', 'mif2', 'avio', 'jxl '];
+/**
+ * MSGR-11.83-DESKTOP: an ftyp box whose major brand (byte 8) or any compatible brand (from byte 16 to the box's declared
+ * size, never past the bytes given) is a HEIF / AVIF / JPEG XL brand.
+ */
+function heifFtyp(b: Uint8Array): boolean {
+  if (b.length < 12 || text(b, 4, 4) !== 'ftyp') return false;
+  if (heifBrands.includes(text(b, 8, 4))) return true;
+  const size = (((b[0] as number) << 24) >>> 0) + ((b[1] as number) << 16) + ((b[2] as number) << 8) + (b[3] as number);
+  for (let at = 16, end = Math.min(size, b.length); at + 4 <= end; at += 4) if (heifBrands.includes(text(b, at, 4))) return true;
+  return false;
+}
 /** MSGR-11.83-DESKTOP: a bare JPEG XL codestream, and the 12-byte JPEG XL container signature box. */
 const jxlCodestream = [0xff, 0x0a], jxlContainer = [0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a];
-/** Bytes needed to tell: imageKind() of fewer is only final when the whole file is that short. */
-export const kindPrefix = 16;
+/**
+ * Bytes needed to tell: imageKind() of fewer is only final when the whole file is that short. MSGR-11.83-DESKTOP: 64, so an
+ * ftyp box's first 12 compatible brands are read too (16 reached only the major brand).
+ */
+export const kindPrefix = 64;
 /**
  * The attachment's kind by its signature only: `jpeg` / `png` / (MSGR-14.12-DESKTOP) `gif` go through the worker; `other` is
  * an image container that can carry Exif/XMP with no sanitizer in this build (TIFF, WebP, HEIF/AVIF, MSGR-11.83-DESKTOP JPEG
  * XL: refused, never sent unchanged); null is not an image. Kept identical to image-metadata.ts imageFormat (the worker's
- * list; test/image-metadata.test.mjs MSGR-11.83 N3 pins the two together). Only the ISO-BMFF MAJOR brand is read: compatible
- * brands start at byte 16, past kindPrefix.
+ * list; test/image-metadata.test.mjs MSGR-11.83 N3 / N6 pin the two together). An ISO-BMFF file is HEIF/AVIF/JPEG XL by its
+ * major OR a compatible brand; a compatible brand past kindPrefix (an ftyp box listing more than 12) is a named gap.
  */
 export function imageKind(prefix: Uint8Array): MediaFormat | 'other' | null {
   if (has(prefix, jpegSig)) return 'jpeg';
@@ -120,7 +134,7 @@ export function imageKind(prefix: Uint8Array): MediaFormat | 'other' | null {
   if (isGifSig(prefix)) return 'gif';
   if (has(prefix, [0x49, 0x49, 0x2a, 0x00]) || has(prefix, [0x4d, 0x4d, 0x00, 0x2a])) return 'other';
   if (prefix.length >= 12 && text(prefix, 0, 4) === 'RIFF' && text(prefix, 8, 4) === 'WEBP') return 'other';
-  if (prefix.length >= 12 && text(prefix, 4, 4) === 'ftyp' && heifBrands.includes(text(prefix, 8, 4))) return 'other';
+  if (heifFtyp(prefix)) return 'other';
   if (has(prefix, jxlCodestream) || has(prefix, jxlContainer)) return 'other';
   return null;
 }

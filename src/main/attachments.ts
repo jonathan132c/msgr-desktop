@@ -201,13 +201,21 @@ async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
  * A stored file's whole plaintext, opened chunk by chunk, yielding between chunks (a 100 MiB Save never holds the main
  * process for the whole file); each opened chunk is copied into ONE buffer of the declared size and zeroed at once, so the
  * plaintext is held once, not twice. Throws (that buffer zeroed) unless it opens to exactly `file.size` bytes.
+ * MSGR-11.83-DESKTOP: `admit` sees the FIRST opened chunk before the buffer is allocated; false = null, nothing more opened
+ * (the thumbnail's signature check reads the very chunk this open uses, so no chunk is opened twice).
  */
-async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer> {
+async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer>;
+async function openWhole(sealed: Buffer, file: StoredFile, signal: AbortSignal | undefined, admit: (first: Buffer) => boolean): Promise<Buffer | null>;
+async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal, admit?: (first: Buffer) => boolean): Promise<Buffer | null> {
   signal?.throwIfAborted();
-  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64'), plain = Buffer.alloc(file.size);
-  let at = 0;
+  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
+  let at = 0, plain: Buffer | null = null;
   try {
     for (const part of openChunks(key, nonce, sealed)) {
+      if (plain === null) {
+        if (admit && !admit(part)) { part.fill(0); return null; }
+        plain = Buffer.alloc(file.size);
+      }
       const fits = at + part.length <= plain.length;
       if (fits) part.copy(plain, at);
       at += part.length; part.fill(0);
@@ -215,17 +223,9 @@ async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal)
       await yieldTurn();
       signal?.throwIfAborted();
     }
-    if (at !== plain.length) throw new Error('attachment unreadable');
-  } catch (error) { plain.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); }
+    if (plain === null || at !== plain.length) throw new Error('attachment unreadable');
+  } catch (error) { plain?.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); }
   return plain;
-}
-/** MSGR-11.83-DESKTOP: the signature bytes only (at most kindPrefix), from the FIRST chunk alone (zeroed); throws unless it opens. */
-function openPrefix(sealed: Buffer, file: StoredFile): Buffer {
-  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
-  try {
-    for (const part of openChunks(key, nonce, sealed)) { try { return Buffer.from(part.subarray(0, kindPrefix)); } finally { part.fill(0); } }
-    return Buffer.alloc(0);
-  } finally { key.fill(0); nonce.fill(0); }
 }
 
 export function createAttachments(ports: AttachmentPorts): Attachments {
@@ -249,16 +249,14 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
    * plaintext opened in memory, handed to the isolated worker, and only the thumbnail of the SANITIZED copy kept (the
    * sanitized bytes and the plaintext are zeroed). Not a JPEG/PNG/GIF, past maxImageBytes, a worker refusal or failure: no
    * thumbnail, and the attachment's own state is unaffected. MSGR-11.83-DESKTOP: the signature is read from the first chunk
-   * alone, so any other file is never decrypted whole here.
+   * alone, so any other file is never decrypted whole here; an image's first chunk is opened once (the whole open reuses it).
    */
   async function deriveThumb(store: Pick<DeviceStore, 'get' | 'put' | 'getAttachment'>, messageRef: string, file: StoredFile) {
     if (!file.stored || file.size > maxImageBytes || readThumb(store, messageRef) !== null) return;
     const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
     if (!sealed) return;
-    const head = openPrefix(sealed, file), kind = imageKind(head);
-    head.fill(0);
-    if (!sanitizable(kind)) return;
-    const plain = await openWhole(sealed, file);
+    const plain = await openWhole(sealed, file, undefined, (first) => sanitizable(imageKind(first.subarray(0, kindPrefix))));
+    if (!plain) return;
     try {
       const r = await ports.media.prepare(plain);
       if (!r.ok) return;

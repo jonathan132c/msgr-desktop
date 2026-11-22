@@ -19,8 +19,19 @@ export type Sanitized = Readonly<{ ok: true; format: ImageFormat; bytes: Uint8Ar
 const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const startsWith = (b: Uint8Array, sig: readonly number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v);
 const ascii = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
-/** ISO-BMFF major brands of HEIF / AVIF / JPEG XL (MSGR-11.83-DESKTOP: heif, mif2, avio, jxl). */
+/** ISO-BMFF brands of HEIF / AVIF / JPEG XL (MSGR-11.83-DESKTOP: heif, mif2, avio, jxl). */
 const heifBrands = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis', 'heif', 'mif2', 'avio', 'jxl '];
+/**
+ * MSGR-11.83-DESKTOP: an ftyp box whose major brand (byte 8) or any compatible brand (from byte 16 to the box's declared
+ * size, never past the bytes given) is a HEIF / AVIF / JPEG XL brand.
+ */
+function heifFtyp(b: Uint8Array): boolean {
+  if (b.length < 12 || ascii(b, 4, 4) !== 'ftyp') return false;
+  if (heifBrands.includes(ascii(b, 8, 4))) return true;
+  const size = (((b[0] as number) << 24) >>> 0) + ((b[1] as number) << 16) + ((b[2] as number) << 8) + (b[3] as number);
+  for (let at = 16, end = Math.min(size, b.length); at + 4 <= end; at += 4) if (heifBrands.includes(ascii(b, at, 4))) return true;
+  return false;
+}
 /** MSGR-11.83-DESKTOP: a bare JPEG XL codestream, and the 12-byte JPEG XL container signature box. */
 const jxlCodestream = [0xff, 0x0a], jxlContainer = [0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a];
 /**
@@ -33,7 +44,7 @@ export function imageFormat(b: Uint8Array): ImageFormat | 'other' | null {
   if (startsWith(b, png)) return 'png';
   if (startsWith(b, [0x49, 0x49, 0x2a, 0x00]) || startsWith(b, [0x4d, 0x4d, 0x00, 0x2a])) return 'other';
   if (b.length >= 12 && ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') return 'other';
-  if (b.length >= 12 && ascii(b, 4, 4) === 'ftyp' && heifBrands.includes(ascii(b, 8, 4))) return 'other';
+  if (heifFtyp(b)) return 'other';
   if (startsWith(b, jxlCodestream) || startsWith(b, jxlContainer)) return 'other';
   return null;
 }

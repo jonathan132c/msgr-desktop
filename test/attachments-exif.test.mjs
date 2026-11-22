@@ -225,7 +225,9 @@ test('MSGR-11.83 N4 a received NON-image is never decrypted whole for the thumbn
     const jpeg = a.peerUpload(jpegFixture(), { fileName: 'in.jpg', contentType: 'image/jpeg', timestamp: a.h.clock.now - 50 });
     const jpegOpens = await countingOpens(Buffer.from(jpeg.attachments[0].key, 'base64'), async () => { await a.f.deliver([await a.f.frame(a1, jpeg)]); await a.settled('jpeg'); });
     const image = (await a.transcript(ALICE)).find((r) => r.fileLabel === 'in.jpg');
-    assert.deepEqual([jpegOpens, a.mediaWorker.requests.length, (await thumbOf(a, image.messageRef)).state], [3, 1, 'ready'], 'verify, signature, whole: then the worker');
+    // Review round 1 nit 2: the signature is read from the whole-file open's own first chunk, so a JPEG's one chunk opens
+    // once for the download's verify and once for the thumbnail (pre-fix: 3, the first chunk opened twice).
+    assert.deepEqual([jpegOpens, a.mediaWorker.requests.length, (await thumbOf(a, image.messageRef)).state], [2, 1, 'ready'], 'verify, whole (its first chunk the signature): then the worker');
   } finally { await a.cleanup(); }
 });
 

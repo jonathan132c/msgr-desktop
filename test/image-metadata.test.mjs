@@ -7,7 +7,7 @@ import { deflateSync } from 'node:zlib';
 import { getEventListeners } from 'node:events';
 import { decodeThumbnail, thumbEdge as workerEdge } from '../dist/main/image-decode.js';
 import { imageFormat, sanitizeImage } from '../dist/main/image-metadata.js';
-import { checkReply, createMediaDecoder, imageKind, mediaProtocol, thumbEdge } from '../dist/main/media-decoder.js';
+import { checkReply, createMediaDecoder, imageKind, kindPrefix, mediaProtocol, thumbEdge } from '../dist/main/media-decoder.js';
 import { prepareMedia } from '../dist/main/media-worker.js';
 import { readFile } from 'node:fs/promises';
 import { heldBoundary, inProcessMedia } from './fixtures/attachments/harness.mjs';
@@ -261,14 +261,14 @@ test('MSGR-11.83 N1 a real APP14 Adobe segment (length 14) survives sanitizing v
 
 // N3: Exif-capable containers the 16-byte signature can decide. Every vector is classified by BOTH duplicated lists (the
 // main-process gate media-decoder.ts imageKind and the worker's image-metadata.ts imageFormat), so the two cannot drift.
-const ftyp = (brand, compatible = 'mif1') => Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from(`ftyp${brand}`, 'latin1'), Buffer.alloc(4), Buffer.from(`${compatible}heic`, 'latin1')]);
+const ftyp = (brand, compatible = 'mif1heic') => Buffer.concat([Buffer.from([0, 0, 0, 16 + compatible.length]), Buffer.from(`ftyp${brand}`, 'latin1'), Buffer.alloc(4), Buffer.from(compatible, 'latin1')]);
 const msgr1183Vectors = Object.freeze([
   ...['heif', 'mif2', 'avio', 'jxl '].map((brand) => [`ftyp ${brand}`, ftyp(brand), 'other', true]),
   ['JPEG XL codestream', Buffer.from([0xff, 0x0a, 0xfa, 0x7f, 0x01, 0x90, 0x08, 0x06, 0x01, 0x00, 0x48, 0x00, 0x4b, 0x00, 0x2a, 0x00]), 'other', true],
   ['JPEG XL container', Buffer.from([0, 0, 0, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a, 0, 0, 0, 0x14]), 'other', true],
   // Controls: classifications that must not move.
   ...['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis'].map((brand) => [`ftyp ${brand}`, ftyp(brand), 'other', false]),
-  ['ftyp mp42 (video)', ftyp('mp42', 'isom'), null, false], ['ftyp isom', ftyp('isom', 'mp41'), null, false],
+  ['ftyp mp42 (video)', ftyp('mp42', 'isommp42'), null, false], ['ftyp isom', ftyp('isom', 'mp41avc1'), null, false],
   ['TIFF', Buffer.from([0x49, 0x49, 0x2a, 0x00, 8, 0, 0, 0]), 'other', false], ['WebP', Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 ', 'latin1'), 'other', false],
   ['PDF', Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n', 'latin1'), null, false], ['FF 0B', Buffer.from([0xff, 0x0b, 0, 0]), null, false],
 ]);
@@ -276,13 +276,35 @@ const msgr1183Vectors = Object.freeze([
 test('MSGR-11.83 N3 HEIF brands heif / mif2 / avio, JPEG XL (codestream and container) are Exif-capable `other` in BOTH signature lists', () => {
   for (const [name, bytes, kind, added] of msgr1183Vectors) {
     const label = `${name}${added ? ' (added)' : ''}`;
-    assert.equal(imageKind(bytes.subarray(0, 16)), kind, `media-decoder imageKind: ${label}`);
+    assert.equal(imageKind(bytes.subarray(0, kindPrefix)), kind, `media-decoder imageKind: ${label}`);
     assert.equal(imageFormat(bytes), kind, `image-metadata imageFormat: ${label}`);
     if (kind === 'other') assert.deepEqual(sanitizeImage(bytes), { ok: false, reason: 'unsupported' }, `${label}: the worker refuses it too`);
   }
   // The two lists agree on every vector and on the existing image fixtures (no behavior change for those).
   for (const bytes of [jpegFixture(), pngFixture(), animatedGif(), tiffImage(), ...msgr1183Vectors.map((v) => v[1])]) {
-    const main = imageKind(bytes.subarray(0, 16));
+    const main = imageKind(bytes.subarray(0, kindPrefix));
     assert.equal(main === 'gif' ? null : main, imageFormat(bytes), 'imageKind and imageFormat agree (GIF is image-gif.ts\'s, not this list\'s)');
+  }
+});
+
+// N6 (review round 1, nit 1): an ISO-BMFF file that only its COMPATIBLE brands name as HEIF / AVIF / JPEG XL is still an
+// Exif-capable image: both lists read the ftyp box's compatible brands (bounded by the box size and, in the main process,
+// kindPrefix), not only the major brand. A brand past the box's declared size is never read; a video's brands stay a plain file.
+test('MSGR-11.83 N6 an ftyp box whose compatible brands alone name HEIF / AVIF / JPEG XL is `other` in BOTH signature lists', () => {
+  const tail = Buffer.alloc(64, 5);
+  const cases = [
+    ['compatible mif1', Buffer.concat([ftyp('isom', 'mp41mif1'), tail]), 'other'],
+    ['compatible avif', Buffer.concat([ftyp('mp42', 'isomavif'), tail]), 'other'],
+    ['compatible heic, 6th brand', Buffer.concat([ftyp('qt  ', 'isommp41mp42avc1iso2heic'), tail]), 'other'],
+    ['compatible jxl', Buffer.concat([ftyp('isom', 'jxl '), tail]), 'other'],
+    // Controls: a video's brands; a HEIF brand just PAST the box's declared size is not a compatible brand.
+    ['video brands', Buffer.concat([ftyp('mp42', 'isommp42avc1'), tail]), null],
+    ['brand past the box', Buffer.concat([ftyp('isom', 'mp41'), Buffer.from('mif1', 'latin1'), tail]), null],
+  ];
+  assert.ok(kindPrefix >= 16 + 24, 'kindPrefix reaches past the first compatible brands');
+  for (const [name, bytes, kind] of cases) {
+    assert.equal(imageKind(bytes.subarray(0, kindPrefix)), kind, `media-decoder imageKind: ${name}`);
+    assert.equal(imageFormat(bytes), kind, `image-metadata imageFormat: ${name}`);
+    if (kind === 'other') assert.deepEqual(sanitizeImage(bytes), { ok: false, reason: 'unsupported' }, `${name}: the worker refuses it too`);
   }
 });
