@@ -13,7 +13,7 @@ import { viewEdge as workerEdge } from '../dist/main/image-decode.js';
 import { createMediaProtection } from '../dist/main/media-protection.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { alice, entrypoint } from './fixtures/messages/harness.mjs';
-import { attachmentsFixture } from './fixtures/attachments/harness.mjs';
+import { attachmentsFixture, heldBoundary } from './fixtures/attachments/harness.mjs';
 import { jpegFixture, jpegLevels, jpegRgb, pngFixture, pngPixel, pngSize } from './fixtures/attachments/exif-fixtures.mjs';
 import { interlacedPng, widePixel, widePng } from './fixtures/viewer/images.mjs';
 import { evidenceDigest, retainedFile, viewerCases } from './fixtures/viewer/write-retained.mjs';
@@ -199,6 +199,41 @@ test('the main process refuses an off-shape viewer reply: over the edge, a wrong
   assert.equal(checkViewReply({ ...good, view: undefined }, 4), null);
   assert.deepEqual(checkViewReply({ ...good, view: null }, 4), { ok: true, view: null });
   assert.deepEqual(prepareMedia({ v: 'msgr-media-decode/1', id: 4, bytes: pngFixture(), purpose: 'other' }), { v: 'msgr-media-decode/1', id: 4, ok: false, reason: 'malformed' });
+});
+
+test('MSGR-11.84 N1: single-flight in main: while one view is in the decoder, a second ask opens NO ciphertext (no record blob read, no whole-file decrypt) until the first settled; both then answer ready and every plaintext is zeroed', async () => {
+  const hold = heldBoundary('first view held at the decoder'), handed = [];
+  let views = 0;
+  const a = await attachmentsFixture({ wrapMedia: (media) => ({ ...media, async view(bytes) {
+    handed.push(bytes);
+    if (views++ === 0) await hold.enter(bytes.length);
+    return media.view(bytes);
+  } }) });
+  try {
+    const first = await received(a, pngFixture(), 'first.png'), second = await received(a, pngFixture(), 'second.png');
+    // The production boundary over the production service; the wrapper only records the ciphertext reads made by the time
+    // attachments.image(second) has returned its promise (the pre-fix path reads the blob synchronously on that call).
+    const entered = heldBoundary('second ask entered attachments.image');
+    const service = { image: (ref) => { const p = a.attachments.image(ref); if (ref === second) void entered.enter(a.reads.entries.length); return p; } };
+    const handlers = { ...a.handlers, ...attachmentsBoundary(() => service, () => a.protection) };
+    const call = (messageRef) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel: 'attachments.image', payload: { messageRef } });
+    const before = a.reads.entries.length;
+    const one = call(first);
+    await hold.reached(1);
+    assert.equal(a.reads.entries.length, before + 1, 'the first ask opened its ciphertext and is now in the decoder');
+    const two = call(second);
+    await entered.reached(1);
+    assert.equal(entered.entries[0], before + 1, 'the second ask opened nothing while the first view was in flight');
+    assert.equal(handed.length, 1, 'and handed nothing to the decoder');
+    hold.release();
+    const [t1, t2] = await Promise.all([one, two]);
+    for (const t of [t1, t2]) {
+      assert.deepEqual([t.state, t.width, t.height], ['ready', pngSize.width, pngSize.height]);
+      assert.deepEqual(at(t, 3, 2), pngPixel(3, 2));
+    }
+    assert.equal(a.reads.entries.length, before + 2, 'one ciphertext read per ask, the second only after the first settled');
+    assert.ok(handed.length === 2 && handed.every((b) => b.every((v) => v === 0)), 'each whole plaintext was zeroed once its view settled');
+  } finally { await a.cleanup(); }
 });
 
 test('refused whole: a malformed ref, an unknown (not a live listed) message and an extra field never reach the store or the worker', async () => {

@@ -131,6 +131,37 @@ test('AC1: scroll and pinch zoom MEASURABLY scale the picture (the canvas layout
   } finally { await teardown(a); }
 });
 
+test('MSGR-11.84 N2a: a horizontal-only wheel scroll keeps its default (the page may scroll) and zooms nothing', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await viewer(a), [png] = u.thumbs();
+    await open(u, png);
+    const stage = u.view.by('viewer-stage');
+    stage.dispatch('wheel', { deltaY: -100 });
+    assert.equal(zoomOf(u.canvas), 1.25);
+    const width = u.canvas.style.width;
+    assert.equal(u.canvas.dispatch('wheel', { deltaX: 120, deltaY: 0 }).defaultPrevented, false, 'deltaX only: not swallowed');
+    assert.equal(stage.dispatch('wheel', { deltaX: -40, deltaY: 0, ctrlKey: true }).defaultPrevented, false);
+    assert.deepEqual([zoomOf(u.canvas), u.canvas.style.width], [1.25, width], 'the measured layout size is unchanged');
+    assert.equal(stage.dispatch('wheel', { deltaX: 30, deltaY: -100 }).defaultPrevented, true, 'a vertical component still zooms');
+    assert.ok(Math.abs(zoomOf(u.canvas) - 1.5625) < 1e-9);
+  } finally { await teardown(a); }
+});
+
+test('MSGR-11.84 N2b: a plain wheel zooms in proportion to deltaY: ten trackpad events of 10 px scale like one 100 px notch (x1.25), not x1.25 each', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const u = await viewer(a), [png] = u.thumbs();
+    await open(u, png);
+    const stage = u.view.by('viewer-stage');
+    for (let i = 0; i < 10; i++) assert.equal(stage.dispatch('wheel', { deltaY: -10 }).defaultPrevented, true);
+    assert.ok(Math.abs(zoomOf(u.canvas) - 1.25) < 1e-9, `ten 10 px events: ${zoomOf(u.canvas)}`);
+    for (let i = 0; i < 4; i++) stage.dispatch('wheel', { deltaY: 25 });
+    assert.ok(Math.abs(zoomOf(u.canvas) - 1) < 1e-9, 'and back out by the same total distance');
+    assert.equal(u.asks().length, 1, 'zoom never re-asks');
+  } finally { await teardown(a); }
+});
+
 test('AC1: a zoomed picture is reachable to every edge: zoom grows the fitted LAYOUT size (no transform) and the stage centres by auto margins, not flex alignment', async () => {
   const a = await attachmentsFixture();
   try {
