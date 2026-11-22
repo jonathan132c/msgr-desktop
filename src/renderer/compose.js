@@ -345,8 +345,16 @@
   const cancelHold = () => { if (hold !== null) { clearTimeout(hold); hold = null; } };
   /** The bubble's menu trigger (search.js's trailing button.msg-actions), or null. */
   const actionsOf = (row) => (row ? Array.from(row.children).find((c) => c.className === 'msg-actions') ?? null : null);
+  // MSGR-11.85-DESKTOP: search.js's re-derive can end the open menu's row editability (24 h passed: data-editable deleted, the
+  // trigger removed) or drop the row; the menu then closes and focus, which sat in it, goes to the composer field (the trigger
+  // it would return to is gone), so Edit never silently does nothing with focus lost.
+  const lapsed = typeof MutationObserver === 'function' ? new MutationObserver(() => {
+    if (menuRow === null || (editable(menuRow) && menuRow.parentNode === transcript)) return;
+    const at = document.activeElement, had = menuItems.includes(at) || menu.contains(at); closeMenu(false); if (had) field.focus();
+  }) : null;
   const closeMenu = (restore) => {
     if (!menu || menu.hidden) return;
+    lapsed?.disconnect();
     menu.hidden = true; menu.dataset.state = 'closed';
     const trigger = actionsOf(menuRow); menuRow = null;
     if (trigger) { trigger.setAttribute('aria-expanded', 'false'); if (restore) trigger.focus(); }
@@ -355,6 +363,7 @@
     if (!menu || !menuEdit || !editable(row) || ref === '') return;
     if (menuRow && menuRow !== row) actionsOf(menuRow)?.setAttribute('aria-expanded', 'false');
     menuRow = row; menu.hidden = false; menu.dataset.state = `open-${how}`; actionsOf(row)?.setAttribute('aria-expanded', 'true'); focusItem(0);
+    if (lapsed) { lapsed.disconnect(); lapsed.observe(row, { childList: true, attributes: true, attributeFilter: ['data-editable'] }); lapsed.observe(transcript, { childList: true }); }
   };
   /** The own bubble whose menu trigger `node` is, or null. */
   const triggerRow = (node) => { const row = ownBubble(node); return row !== null && actionsOf(row) === node ? row : null; };
@@ -392,7 +401,14 @@
         event.preventDefault(); focusItem(event.key === 'Home' ? 0 : event.key === 'End' ? -1 : menuAt + (event.key === 'ArrowDown' ? 1 : -1));
       }
     });
-    menuEdit.addEventListener('click', () => { const row = menuRow; closeMenu(false); if (row && row.parentNode === transcript) beginEdit(row); });
+    menuEdit.addEventListener('click', () => {
+      const row = menuRow; closeMenu(false);
+      if (!row) return;
+      if (row.parentNode === transcript && editable(row)) { beginEdit(row); return; }
+      // MSGR-11.85-DESKTOP: the row stopped being editable before the observer above closed the menu: told, focus kept.
+      if (row.parentNode === transcript) say(toldEdit.expired);
+      field.focus();
+    });
     if (menuDelete) menuDelete.addEventListener('click', (event) => {
       if (event.isTrusted !== true) return;
       const row = menuRow; closeMenu(false);

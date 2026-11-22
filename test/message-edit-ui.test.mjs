@@ -219,6 +219,51 @@ test('a refused edit is SAID in the composer note (too old / can\'t edit here / 
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-11.85 N2 the 44 px message actions trigger sits out of the own bubble\'s column flow, so an editable bubble gains no extra row; target, ring and DOM order kept', async () => {
+  // Rule level: the node:test DOM does no CSS layout (and the repo does not pixel-diff); DOM order is pinned by the tests above.
+  const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+  const rule = css.match(/\n\.msg-actions \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /position: absolute;/, 'out of the flex column flow');
+  assert.doesNotMatch(rule, /align-self/, 'no longer a flex item of the bubble');
+  assert.match(rule, /min-width: var\(--size-control\); height: var\(--size-control\);/, 'the 44 px target kept');
+  assert.match(css, /\n\.msg-own \{ position: relative; \}/, 'the own bubble is its containing block');
+  // The button spans its inset plus its width from the bubble's right edge; the whole content column (text, links, meta line,
+  // reaction chips, whichever row is last) ends there, so nothing in flow lies under its hit area.
+  assert.match(rule, /right: calc\(2 \* var\(--ws-focus-ring\)\);/, 'inset by two focus rings');
+  assert.match(css, /\n\.msg-own:has\(> \.msg-actions\) \{ padding-right: calc\(var\(--size-control\) \+ 2 \* var\(--ws-focus-ring\)\); \}/,
+    'the bubble\'s content column clears the button\'s inset and width');
+  assert.doesNotMatch(css, /> \.msg-meta \{ margin-right/, 'room is not reserved on one row only');
+  assert.doesNotMatch(rule, /#[0-9a-f]{3,8}\b|\d+px/i, 'no literal value');
+});
+
+test('MSGR-11.85 N3 the message menu closes once its row stops being editable while open (24 h passed): focus moves to the composer field and Edit sends nothing', async () => {
+  const f = await messagesFixture();
+  try {
+    // The chat's disappearing timer off, so the message outlives its 24 h edit window (else both end at the same instant).
+    const c = await composer(f);
+    const note = c.view.by('composer-note'), edit = c.view.by('message-menu-edit');
+    await c.open('Note to Self');
+    c.type('about to lapse'); c.enter(); await c.sent(1); await f.settled('sent');
+    await c.rederive(() => c.own().some((n) => n.dataset.editable === 'true'), 'editable');
+    const bubble = c.own()[0], actions = actionsOf(bubble);
+    // Control: Edit from the open menu still enters edit mode while the row is editable.
+    actions.focus(); actions.dispatch('keydown', { key: 'Enter', isTrusted: true });
+    edit.click();
+    assert.deepEqual([c.node.dataset.mode, c.field.value], ['edit', 'about to lapse'], 'a normal Edit still edits');
+    c.cancel.click();
+    actions.focus(); actions.dispatch('keydown', { key: 'Enter', isTrusted: true });
+    assert.deepEqual([c.menu.hidden, c.view.focused() === edit], [false, true], 'the menu is open with focus on Edit');
+    f.h.clock.now += 24 * 60 * 60 * 1000;
+    await c.rederive(() => bubble.dataset.editable === undefined && actionsOf(bubble) === null, 'the re-derive ended editability at 24 h');
+    assert.equal(bubble.parentNode, c.t, 'the message itself stays (Note to Self has no disappearing timer): only its editability lapsed');
+    await c.view.idle();
+    assert.deepEqual([c.menu.hidden, c.menu.dataset.state, c.view.focused() === c.field], [true, 'closed', true], 'closed, focus on the field, never left in the hidden menu');
+    edit.click();
+    assert.deepEqual([c.node.dataset.mode, c.calls('messages.edit')], ['compose', []], 'Edit then does nothing it could not do');
+    assert.notEqual(note.textContent, 'Editing your message. Press Escape to cancel.');
+  } finally { await f.cleanup(); }
+});
+
 test('index.html: the message menu (Edit) and the composer\'s hidden Cancel; workspace.css styles them with existing vars only', async () => {
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   assert.match(html, /<div id="message-menu" class="folder-menu message-menu" role="menu" aria-label="Message" hidden><button id="message-menu-edit" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Edit<\/button><button id="message-menu-pin" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Pin<\/button><button id="message-menu-delete" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Delete for me<\/button><\/div>/);
