@@ -18,7 +18,9 @@ export async function composer(f, bridge = f, options = {}) {
 }
 
 /** The own bubbles in #transcript showing exactly `text`. */
-export const ownWith = (t, text) => t.children.filter((n) => n.className === 'msg-own' && n.children[0].textContent === text);
+// The bubble's text: its first part after a leading quote block (MSGR-11.89-DESKTOP) or link-preview card.
+export const ownWith = (t, text) => t.children.filter((n) => n.className === 'msg-own'
+  && n.children.find((p) => p.className !== 'msg-quote' && p.className !== 'msg-preview')?.textContent === text);
 /** Holds each messages.send before it reaches main. This proves optimism before IPC; the harness's holdNextPut separately proves
  * the interval AFTER the IPC answer and BEFORE the relay ack (enqueue does not await the relay). */
 export const holding = (f) => {
