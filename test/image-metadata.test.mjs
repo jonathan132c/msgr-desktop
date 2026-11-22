@@ -236,3 +236,53 @@ test('MSGR-11.130 R5 throwing post settles its request, detaches cancellation an
     const next = media.frames(animatedGif()); await posted.reached(); assert.equal((await next).ok, true);
   } finally { media.stop(); }
 });
+
+// MSGR-11.83-DESKTOP (review nits of MSGR-14.20-DESKTOP). N1: the one kept APPn, a real 14-byte APP14 "Adobe" segment.
+const app14 = (payload) => Buffer.concat([Buffer.from([0xff, 0xee, 0x00, payload.length + 2]), payload]);
+/** "Adobe", version 100, flags0 0, flags1 0, transform 1 (YCbCr): the segment Adobe encoders write. */
+const adobePayload = Buffer.from([0x41, 0x64, 0x6f, 0x62, 0x65, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x01]);
+const withSegment = (segment) => { const clean = jpegFixture({ metadata: false }); return Buffer.concat([clean.subarray(0, 2), segment, clean.subarray(2)]); };
+
+test('MSGR-11.83 N1 a real APP14 Adobe segment (length 14) survives sanitizing verbatim; any other APP14 is still dropped', () => {
+  const adobe = app14(adobePayload), r = sanitizeImage(withSegment(adobe));
+  assert.equal(r.ok, true);
+  assert.ok(Buffer.from(r.bytes).includes(adobe), 'the Adobe colour-transform segment is kept byte for byte');
+  // Only the JFIF APP0 (marker 2 + length 2 + 14) went: SOI, the Adobe segment, then the clean fixture's tables, scan and EOI.
+  const expected = Buffer.concat([Buffer.from([0xff, 0xd8]), adobe, jpegFixture({ metadata: false }).subarray(2 + 18)]);
+  assert.ok(Buffer.from(r.bytes).equals(expected), 'nothing else moved');
+  // Controls: a 15-byte APP14 (one byte too long), a 13-byte one and a non-Adobe identifier are still dropped.
+  for (const [name, payload] of [['long', Buffer.concat([adobePayload, Buffer.from([0])])], ['short', adobePayload.subarray(0, 11)],
+    ['other id', Buffer.from([0x41, 0x64, 0x6f, 0x62, 0x66, ...adobePayload.subarray(5)])]]) {
+    const seg = app14(payload), out = sanitizeImage(withSegment(seg));
+    assert.equal(out.ok, true, name);
+    assert.ok(!Buffer.from(out.bytes).includes(seg), `${name}: dropped`);
+  }
+});
+
+// N3: Exif-capable containers the 16-byte signature can decide. Every vector is classified by BOTH duplicated lists (the
+// main-process gate media-decoder.ts imageKind and the worker's image-metadata.ts imageFormat), so the two cannot drift.
+const ftyp = (brand, compatible = 'mif1') => Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from(`ftyp${brand}`, 'latin1'), Buffer.alloc(4), Buffer.from(`${compatible}heic`, 'latin1')]);
+const msgr1183Vectors = Object.freeze([
+  ...['heif', 'mif2', 'avio', 'jxl '].map((brand) => [`ftyp ${brand}`, ftyp(brand), 'other', true]),
+  ['JPEG XL codestream', Buffer.from([0xff, 0x0a, 0xfa, 0x7f, 0x01, 0x90, 0x08, 0x06, 0x01, 0x00, 0x48, 0x00, 0x4b, 0x00, 0x2a, 0x00]), 'other', true],
+  ['JPEG XL container', Buffer.from([0, 0, 0, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a, 0, 0, 0, 0x14]), 'other', true],
+  // Controls: classifications that must not move.
+  ...['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis'].map((brand) => [`ftyp ${brand}`, ftyp(brand), 'other', false]),
+  ['ftyp mp42 (video)', ftyp('mp42', 'isom'), null, false], ['ftyp isom', ftyp('isom', 'mp41'), null, false],
+  ['TIFF', Buffer.from([0x49, 0x49, 0x2a, 0x00, 8, 0, 0, 0]), 'other', false], ['WebP', Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 ', 'latin1'), 'other', false],
+  ['PDF', Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n', 'latin1'), null, false], ['FF 0B', Buffer.from([0xff, 0x0b, 0, 0]), null, false],
+]);
+
+test('MSGR-11.83 N3 HEIF brands heif / mif2 / avio, JPEG XL (codestream and container) are Exif-capable `other` in BOTH signature lists', () => {
+  for (const [name, bytes, kind, added] of msgr1183Vectors) {
+    const label = `${name}${added ? ' (added)' : ''}`;
+    assert.equal(imageKind(bytes.subarray(0, 16)), kind, `media-decoder imageKind: ${label}`);
+    assert.equal(imageFormat(bytes), kind, `image-metadata imageFormat: ${label}`);
+    if (kind === 'other') assert.deepEqual(sanitizeImage(bytes), { ok: false, reason: 'unsupported' }, `${label}: the worker refuses it too`);
+  }
+  // The two lists agree on every vector and on the existing image fixtures (no behavior change for those).
+  for (const bytes of [jpegFixture(), pngFixture(), animatedGif(), tiffImage(), ...msgr1183Vectors.map((v) => v[1])]) {
+    const main = imageKind(bytes.subarray(0, 16));
+    assert.equal(main === 'gif' ? null : main, imageFormat(bytes), 'imageKind and imageFormat agree (GIF is image-gif.ts\'s, not this list\'s)');
+  }
+});

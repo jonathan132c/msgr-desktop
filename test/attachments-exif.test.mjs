@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 // A namespace import, so this suite also LOADS against the pre-fix build (its red run is retained, see
 // fixtures/attachments/retained/README.md); there maxImageBytes is undefined and only that test errors.
+import crypto from 'node:crypto';
+import { syncBuiltinESMExports } from 'node:module';
 import * as attachmentsModule from '../dist/main/attachments.js';
+import { chunkPlaintextBytes, createChunkSealer } from '../dist/main/attachments-codec.js';
 import { prepareMedia } from '../dist/main/media-worker.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { alice } from './fixtures/messages/harness.mjs';
@@ -179,4 +182,81 @@ test('at rest: after sending and receiving images (incl. an interrupted image in
     assert.deepEqual(await scanForSecrets(dataDir(a), needles), [], 'nothing readable at rest');
     assert.ok(!a.egress().includes(Buffer.from(gps.comment)), 'and nothing readable left this computer');
   } finally { await a.cleanup(); }
+});
+
+// MSGR-11.83-DESKTOP (review nits of MSGR-14.20-DESKTOP), over the same production path.
+const ftypHead = (brand) => Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from(`ftyp${brand}\0\0\0\0mif1heic`, 'latin1'), Buffer.alloc(64, 7)]);
+test('MSGR-11.83 N3 HEIF (heif / mif2 / avio) and JPEG XL files are refused image-unsupported before any request or write, never sent unchanged', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const ref = await a.f.ref(ALICE);
+    const files = [['a.heif', ftypHead('heif')], ['b.heif', ftypHead('mif2')], ['c.avif', ftypHead('avio')], ['d.jxl', Buffer.concat([Buffer.from([0xff, 0x0a]), Buffer.alloc(64, 9)])],
+      ['e.jxl', Buffer.concat([Buffer.from([0, 0, 0, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a]), Buffer.alloc(64, 9)])]];
+    for (const [name, bytes] of files) {
+      const answer = await a.relay(ref, name, 'application/octet-stream', bytes);
+      assert.deepEqual([answer.sent, answer.state, answer.messageRef], [false, 'image-unsupported', ''], name);
+    }
+    assert.deepEqual([a.routeCalls.length, a.store.calls.length, a.writes.length, a.mediaWorker.requests.length], [0, 0, 0, 0], 'no slot asked, no PUT, no store write, no worker');
+  } finally { await a.cleanup(); }
+});
+
+/** Counts AES-GCM chunk opens under `key` (the codec's createDecipheriv, one per chunk) while `body` runs. */
+async function countingOpens(key, body) {
+  const original = crypto.createDecipheriv, counted = { opens: 0 };
+  crypto.createDecipheriv = function (algorithm, k, ...rest) { if (Buffer.from(k).equals(key)) counted.opens++; return original.call(this, algorithm, k, ...rest); };
+  syncBuiltinESMExports();
+  try { await body(); } finally { crypto.createDecipheriv = original; syncBuiltinESMExports(); }
+  return counted.opens;
+}
+test('MSGR-11.83 N4 a received NON-image is never decrypted whole for the thumbnail check: only its first chunk is opened after the download verified', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const a1 = a.f.device(alice, 1), chunks = 4, size = 3 * chunkPlaintextBytes + 4096;
+    await a.f.pairWith(a1);
+    const doc = a.peerUpload(Buffer.alloc(size, 0x25), { fileName: 'notes.pdf', contentType: 'application/pdf', timestamp: a.h.clock.now - 100 });
+    const opens = await countingOpens(Buffer.from(doc.attachments[0].key, 'base64'), async () => { await a.f.deliver([await a.f.frame(a1, doc)]); await a.settled('received'); });
+    const [row] = await a.transcript(ALICE);
+    assert.equal(row.attachmentState, 'ready', 'the download itself is unchanged: verified, opened, stored');
+    assert.equal(a.reads.entries.length, 1, 'the stored ciphertext was read once for the signature check');
+    // The download's verify opens every chunk once; the thumbnail check then opens ONE (pre-fix: every chunk again).
+    assert.equal(opens, chunks + 1, `chunk opens: ${opens}`);
+    assert.deepEqual([a.mediaWorker.requests.length, (await thumbOf(a, row.messageRef)).state], [0, 'none'], 'no worker, no thumbnail');
+    // Control: a received JPEG still derives its thumbnail through the whole-file open and the worker.
+    const jpeg = a.peerUpload(jpegFixture(), { fileName: 'in.jpg', contentType: 'image/jpeg', timestamp: a.h.clock.now - 50 });
+    const jpegOpens = await countingOpens(Buffer.from(jpeg.attachments[0].key, 'base64'), async () => { await a.f.deliver([await a.f.frame(a1, jpeg)]); await a.settled('jpeg'); });
+    const image = (await a.transcript(ALICE)).find((r) => r.fileLabel === 'in.jpg');
+    assert.deepEqual([jpegOpens, a.mediaWorker.requests.length, (await thumbOf(a, image.messageRef)).state], [3, 1, 'ready'], 'verify, signature, whole: then the worker');
+  } finally { await a.cleanup(); }
+});
+
+test('MSGR-11.83 N5 a large sanitized image is sealed in bounded slices with event-loop turns between them; the ciphertext is byte-identical to one push', async () => {
+  const sealers = [];
+  let turns = 0, ticking = true;
+  const tick = () => { turns++; if (ticking) setImmediate(tick); };
+  const a = await attachmentsFixture({ wrapSealer: (base) => (key, nonce, size) => {
+    const inner = base(key, nonce, size), rec = { key: Buffer.from(key), nonce: Buffer.from(nonce), size, pushes: [], plain: [], out: [] };
+    sealers.push(rec);
+    const kept = (chunks) => { rec.out.push(...chunks.map((c) => Buffer.from(c))); return chunks; };
+    return { push(bytes) { rec.pushes.push({ size: bytes.length, turn: turns }); rec.plain.push(Buffer.from(bytes)); return kept(inner.push(bytes)); },
+      finish: () => kept(inner.finish()), dispose: () => inner.dispose(), get received() { return inner.received; } };
+  } });
+  try {
+    // A baseline JPEG whose entropy-coded segment carries 8 MiB more scan bytes (no 0xFF: the sanitizer keeps them all).
+    const clean = jpegFixture({ metadata: false }), big = Buffer.concat([clean.subarray(0, -2), Buffer.alloc(8 * 1_048_576, 0x11), Buffer.from([0xff, 0xd9])]);
+    setImmediate(tick);
+    const answer = await a.relay(await a.f.ref(ALICE), 'big.jpg', 'image/jpeg', big);
+    await a.settled('big sent');
+    ticking = false;
+    assert.deepEqual([answer.sent, answer.state], [true, 'queued']);
+    assert.equal(sealers.length, 1, 'one sealer: the image is sealed once, after the worker');
+    const [rec] = sealers, slice = 3 * 1_048_576;
+    assert.ok(rec.size > 8 * 1_048_576, 'fixture: the sanitized image is past 8 MiB');
+    assert.ok(rec.pushes.length >= 3 && rec.pushes.every((p) => p.size <= slice), `bounded slices: ${rec.pushes.map((p) => p.size).join(', ')}`);
+    assert.ok(rec.pushes.slice(1).every((p, i) => p.turn > rec.pushes[i].turn), 'an event-loop turn ran between every two slices');
+    // No behavior change beyond scheduling: the same plaintext under the same key seals to the same bytes in one push.
+    const plain = Buffer.concat(rec.plain), single = createChunkSealer(rec.key, rec.nonce, rec.size);
+    assert.ok(Buffer.concat([...single.push(plain), ...single.finish()]).equals(Buffer.concat(rec.out)), 'ciphertext byte-identical to a single-push seal');
+    const [got] = await a.peerReceives(a.f.device(alice, 1));
+    assert.ok(got.plaintext.equals(plain), 'Alice opens exactly the sanitized bytes');
+  } finally { ticking = false; await a.cleanup(); }
 });

@@ -19,21 +19,30 @@ export type Sanitized = Readonly<{ ok: true; format: ImageFormat; bytes: Uint8Ar
 const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const startsWith = (b: Uint8Array, sig: readonly number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v);
 const ascii = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
+/** ISO-BMFF major brands of HEIF / AVIF / JPEG XL (MSGR-11.83-DESKTOP: heif, mif2, avio, jxl). */
+const heifBrands = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis', 'heif', 'mif2', 'avio', 'jxl '];
+/** MSGR-11.83-DESKTOP: a bare JPEG XL codestream, and the 12-byte JPEG XL container signature box. */
+const jxlCodestream = [0xff, 0x0a], jxlContainer = [0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a];
 /**
  * What the bytes are by their signature: a JPEG or PNG this module rewrites, `other` for an image container that can carry
- * Exif/XMP but has no sanitizer here (TIFF, WebP, HEIF/AVIF), else null (not an image: sent as a plain file).
+ * Exif/XMP but has no sanitizer here (TIFF, WebP, HEIF/AVIF, MSGR-11.83-DESKTOP JPEG XL), else null (not an image: sent as a
+ * plain file). Kept identical to media-decoder.ts imageKind (test/image-metadata.test.mjs MSGR-11.83 N3 pins the two together).
  */
 export function imageFormat(b: Uint8Array): ImageFormat | 'other' | null {
   if (startsWith(b, [0xff, 0xd8, 0xff])) return 'jpeg';
   if (startsWith(b, png)) return 'png';
   if (startsWith(b, [0x49, 0x49, 0x2a, 0x00]) || startsWith(b, [0x4d, 0x4d, 0x00, 0x2a])) return 'other';
   if (b.length >= 12 && ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') return 'other';
-  if (b.length >= 12 && ascii(b, 4, 4) === 'ftyp' && ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis'].includes(ascii(b, 8, 4))) return 'other';
+  if (b.length >= 12 && ascii(b, 4, 4) === 'ftyp' && heifBrands.includes(ascii(b, 8, 4))) return 'other';
+  if (startsWith(b, jxlCodestream) || startsWith(b, jxlContainer)) return 'other';
   return null;
 }
 
-/** The kept APP14: exactly an "Adobe" segment (identifier + version, flags, transform). */
-const isAdobe = (b: Uint8Array, at: number, len: number) => len === 14 && ascii(b, at + 4, 5) === 'Adobe';
+/**
+ * The kept APP14: exactly an "Adobe" segment (identifier + version, flags, transform). `at` is the segment's 2-byte length
+ * field, so the identifier starts at at + 2 (MSGR-11.83-DESKTOP).
+ */
+const isAdobe = (b: Uint8Array, at: number, len: number) => len === 14 && ascii(b, at + 2, 5) === 'Adobe';
 const sofMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
 const keptJpeg = new Set([0xdb, 0xc4, 0xdd, 0xcc, ...sofMarkers]);
 function sanitizeJpeg(b: Uint8Array): Sanitized {

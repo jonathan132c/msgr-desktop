@@ -1,0 +1,127 @@
+# MSGR-11.83-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff), on the unfixed src/main/image-metadata.ts, media-decoder.ts and attachments.ts.
+# Command: node --test --test-name-pattern=MSGR-11\.83 test/image-metadata.test.mjs test/attachments-zeroing.test.mjs test/attachments-exif.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/attachments/prefix-red-msgr-11-83.mjs.
+✖ MSGR-11.83 N3 HEIF (heif / mif2 / avio) and JPEG XL files are refused image-unsupported before any request or write, never sent unchanged (685.830167ms)
+✖ MSGR-11.83 N4 a received NON-image is never decrypted whole for the thumbnail check: only its first chunk is opened after the download verified (744.972167ms)
+✖ MSGR-11.83 N5 a large sanitized image is sealed in bounded slices with event-loop turns between them; the ciphertext is byte-identical to one push (503.954583ms)
+✖ MSGR-11.83 N2 the worker's sanitized bytes are zeroed when the slot was dropped while the worker ran (unavailable) (430.83175ms)
+✔ MSGR-11.83 N2 the worker's sanitized bytes are zeroed when the slot survives (control: sealed and sent) (730.873708ms)
+✖ MSGR-11.83 N1 a real APP14 Adobe segment (length 14) survives sanitizing verbatim; any other APP14 is still dropped (1.233041ms)
+✖ MSGR-11.83 N3 HEIF brands heif / mif2 / avio, JPEG XL (codestream and container) are Exif-capable `other` in BOTH signature lists (0.330417ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 1
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2678.257917
+
+✖ failing tests:
+
+test at test/attachments-exif.test.mjs:189:1
+✖ MSGR-11.83 N3 HEIF (heif / mif2 / avio) and JPEG XL files are refused image-unsupported before any request or write, never sent unchanged (685.830167ms)
+  AssertionError [ERR_ASSERTION]: a.heif
+  + actual - expected
+  
+    [
+  +   true,
+  +   'queued',
+  +   'a697dc2374bac7a66682115e264cba06'
+  -   false,
+  -   'image-unsupported',
+  -   ''
+    ]
+  
+      at TestContext.<anonymous> (file://<repo>/test/attachments-exif.test.mjs:197:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ true, 'queued', 'a697dc2374bac7a66682115e264cba06' ],
+    expected: [ false, 'image-unsupported', '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/attachments-exif.test.mjs:211:1
+✖ MSGR-11.83 N4 a received NON-image is never decrypted whole for the thumbnail check: only its first chunk is opened after the download verified (744.972167ms)
+  AssertionError [ERR_ASSERTION]: chunk opens: 8
+  
+  8 !== 5
+  
+      at TestContext.<anonymous> (file://<repo>/test/attachments-exif.test.mjs:222:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 8,
+    expected: 5,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/attachments-exif.test.mjs:232:1
+✖ MSGR-11.83 N5 a large sanitized image is sealed in bounded slices with event-loop turns between them; the ciphertext is byte-identical to one push (503.954583ms)
+  AssertionError [ERR_ASSERTION]: bounded slices: 8388779
+      at TestContext.<anonymous> (file://<repo>/test/attachments-exif.test.mjs:254:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/attachments-zeroing.test.mjs:182:3
+✖ MSGR-11.83 N2 the worker's sanitized bytes are zeroed when the slot was dropped while the worker ran (unavailable) (430.83175ms)
+  AssertionError [ERR_ASSERTION]: the reply's sanitized plaintext allocation is zero
+      at TestContext.<anonymous> (file://<repo>/test/attachments-zeroing.test.mjs:196:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/image-metadata.test.mjs:246:1
+✖ MSGR-11.83 N1 a real APP14 Adobe segment (length 14) survives sanitizing verbatim; any other APP14 is still dropped (1.233041ms)
+  AssertionError [ERR_ASSERTION]: the Adobe colour-transform segment is kept byte for byte
+      at TestContext.<anonymous> (file://<repo>/test/image-metadata.test.mjs:249:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/image-metadata.test.mjs:276:1
+✖ MSGR-11.83 N3 HEIF brands heif / mif2 / avio, JPEG XL (codestream and container) are Exif-capable `other` in BOTH signature lists (0.330417ms)
+  AssertionError [ERR_ASSERTION]: media-decoder imageKind: ftyp heif (added)
+  
+  null !== 'other'
+  
+      at TestContext.<anonymous> (file://<repo>/test/image-metadata.test.mjs:279:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'other',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
