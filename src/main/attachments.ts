@@ -201,13 +201,21 @@ async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
  * A stored file's whole plaintext, opened chunk by chunk, yielding between chunks (a 100 MiB Save never holds the main
  * process for the whole file); each opened chunk is copied into ONE buffer of the declared size and zeroed at once, so the
  * plaintext is held once, not twice. Throws (that buffer zeroed) unless it opens to exactly `file.size` bytes.
+ * MSGR-11.83-DESKTOP: `admit` sees the FIRST opened chunk before the buffer is allocated; false = null, nothing more opened
+ * (the thumbnail's signature check reads the very chunk this open uses, so no chunk is opened twice).
  */
-async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer> {
+async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer>;
+async function openWhole(sealed: Buffer, file: StoredFile, signal: AbortSignal | undefined, admit: (first: Buffer) => boolean): Promise<Buffer | null>;
+async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal, admit?: (first: Buffer) => boolean): Promise<Buffer | null> {
   signal?.throwIfAborted();
-  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64'), plain = Buffer.alloc(file.size);
-  let at = 0;
+  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
+  let at = 0, plain: Buffer | null = null;
   try {
     for (const part of openChunks(key, nonce, sealed)) {
+      if (plain === null) {
+        if (admit && !admit(part)) { part.fill(0); return null; }
+        plain = Buffer.alloc(file.size);
+      }
       const fits = at + part.length <= plain.length;
       if (fits) part.copy(plain, at);
       at += part.length; part.fill(0);
@@ -215,8 +223,8 @@ async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal)
       await yieldTurn();
       signal?.throwIfAborted();
     }
-    if (at !== plain.length) throw new Error('attachment unreadable');
-  } catch (error) { plain.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); }
+    if (plain === null || at !== plain.length) throw new Error('attachment unreadable');
+  } catch (error) { plain?.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); }
   return plain;
 }
 
@@ -239,16 +247,17 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
   /**
    * MSGR-14.20-DESKTOP: a received image's thumbnail, only once its first file is stored (digest verified AND opened): its
    * plaintext opened in memory, handed to the isolated worker, and only the thumbnail of the SANITIZED copy kept (the
-   * sanitized bytes and the plaintext are zeroed). Not a JPEG/PNG, past maxImageBytes, a worker refusal or failure: no
-   * thumbnail, and the attachment's own state is unaffected.
+   * sanitized bytes and the plaintext are zeroed). Not a JPEG/PNG/GIF, past maxImageBytes, a worker refusal or failure: no
+   * thumbnail, and the attachment's own state is unaffected. MSGR-11.83-DESKTOP: the signature is read from the first chunk
+   * alone, so any other file is never decrypted whole here; an image's first chunk is opened once (the whole open reuses it).
    */
   async function deriveThumb(store: Pick<DeviceStore, 'get' | 'put' | 'getAttachment'>, messageRef: string, file: StoredFile) {
     if (!file.stored || file.size > maxImageBytes || readThumb(store, messageRef) !== null) return;
     const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
     if (!sealed) return;
-    const plain = await openWhole(sealed, file);
+    const plain = await openWhole(sealed, file, undefined, (first) => sanitizable(imageKind(first.subarray(0, kindPrefix))));
+    if (!plain) return;
     try {
-      if (!sanitizable(imageKind(plain.subarray(0, kindPrefix)))) return;
       const r = await ports.media.prepare(plain);
       if (!r.ok) return;
       r.bytes.fill(0);
@@ -270,16 +279,27 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (s.mode === 'stream') keep(s, (s.sealer as ChunkSealer).push(bytes));
     else if (s.mode === 'image') (s.image as Buffer).set(bytes, at);
   };
-  /** Sanitizes a fully buffered image in the worker and seals ONLY the result; a refusal/failure state, or null once sealed. */
+  /**
+   * Sanitizes a fully buffered image in the worker and seals ONLY the result; a refusal/failure state, or null once sealed.
+   * MSGR-11.83-DESKTOP: sealed in maxAppendBytes slices with an event-loop turn between them (as append() seals relayed
+   * slices), so a 32 MiB image never holds the main process; a slot dropped meanwhile is `unavailable`, and the worker's
+   * sanitized bytes are zeroed on every path.
+   */
   async function sealImage(ref: string, s: Staged): Promise<AttachmentSendState | null> {
     let r: MediaResult;
     try { r = await ports.media.prepare(s.image as Buffer); } catch { return 'failed'; }
     if (!r.ok) { drop(ref); return r.reason === 'malformed' ? 'image-malformed' : 'image-unsupported'; }
-    if (!staged.has(ref)) return 'unavailable';
     const plain = Buffer.from(r.bytes.buffer, r.bytes.byteOffset, r.bytes.length);
     try {
+      if (!staged.has(ref)) return 'unavailable';
       const sealer = createSealer(s.key, s.nonce, plain.length);
-      try { keep(s, [...sealer.push(plain), ...sealer.finish()]); } finally { sealer.dispose(); }
+      try {
+        for (let at = 0; at < plain.length; at += maxAppendBytes) {
+          if (at > 0) { await yieldTurn(); if (!staged.has(ref)) return 'unavailable'; }
+          keep(s, sealer.push(plain.subarray(at, at + maxAppendBytes)));
+        }
+        keep(s, sealer.finish());
+      } finally { sealer.dispose(); }
     } finally { plain.fill(0); s.image?.fill(0); s.image = null; }
     s.size = plain.length; s.type = `image/${r.format}`; s.thumb = r.thumb ? { width: r.width, height: r.height, thumb: r.thumb } : null;
     s.digest = s.hash.digest(); s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
