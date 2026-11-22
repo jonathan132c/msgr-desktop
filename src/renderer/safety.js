@@ -9,7 +9,8 @@
 //   - Mark as verified (#safety-verify, shown only while unverified) and Accept new safety number (#safety-accept, in the
 //     changed warning, role=alert) act ONLY on a trusted activation (event.isTrusted: never a scripted click), each sending
 //     the digits it SHOWS, so the main process verifies / accepts exactly the number on screen; a refused one is said in
-//     #safety-note. While a call is in flight its button is disabled.
+//     #safety-note. While a call is in flight its button is disabled. MSGR-11.92-DESKTOP: an action whose re-render hides
+//     its own button moves focus to #safety (tabindex=-1); a failed periodic re-read of the same chat keeps what is shown.
 //   - The conversation header's verified badge (#conversation-verified) shows only while the state is verified.
 //   - Re-read on a chat switch, when the page becomes visible, after each answered action, and every refreshMs while a
 //     direct chat is open and the page is visible (a change arriving on a send shows without a switch).
@@ -63,7 +64,9 @@
     if (to === '') return;
     const s = await bridge.invoke('safety.status', { ref: to }).catch(() => null);
     if (to !== ref) return;
-    if (s) render(s); else clear();
+    // MSGR-11.92-DESKTOP: a rejected / empty read of the SAME chat keeps what is shown (the changed warning included);
+    // only a chat switch (follow) clears.
+    if (s) render(s);
     section.dataset.loads = String(++loads);
   };
   const schedule = () => {
@@ -83,17 +86,23 @@
   rows.addEventListener('click', () => follow());
   rows.addEventListener('keydown', () => follow());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
-  const act = (channel, failed) => async (event) => {
+  // MSGR-11.92-DESKTOP: `button` is the activated control and `gone` says whether the re-render hid it (Mark as verified once
+  // verified, the changed warning holding Accept once accepted); focus then moves to the #safety section (tabindex=-1, which
+  // now says the new state) instead of staying on a hidden button. A refused action keeps its button, and focus with it.
+  const act = (channel, failed, button, gone) => async (event) => {
     if (!event || event.isTrusted !== true || busy || ref === '' || shown === '') return;
-    const to = ref, digits = shown;
+    const to = ref, digits = shown, had = document.activeElement === button;
     busy = true; verify.disabled = true; accept.disabled = true; say('');
     const answer = await bridge.invoke(channel, { ref: to, digits }).catch(() => null);
     busy = false;
     if (to !== ref) return;
     if (!answer || answer.done !== true) say(failed);
     await load();
+    // Only while focus is still on the button (or already dropped to the body by its hiding): never taken from elsewhere.
+    const now = document.activeElement;
+    if (had && to === ref && gone() && (now === button || now === null || now === document.body)) section.focus();
   };
-  verify.addEventListener('click', act('safety.verify', told.verify));
-  accept.addEventListener('click', act('safety.accept', told.accept));
+  verify.addEventListener('click', act('safety.verify', told.verify, verify, () => verify.hidden));
+  accept.addEventListener('click', act('safety.accept', told.accept, accept, () => changed.hidden || accept.hidden));
   follow();
 })();

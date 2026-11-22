@@ -107,6 +107,8 @@ export type EditResult = Readonly<{ state: SendState | 'expired' }>;
 export const bundleConcurrency = 8;
 /** A retained text that last failed offline is not re-tried by a 200-triggered drain for this long (doubling to the cap); a reconnect retries it once. */
 export const offlineRetryMs = 30_000, maxOfflineRetryMs = 600_000;
+/** MSGR-11.92-DESKTOP: a retained item `held` by an unaccepted safety-number change (not offline) is not re-tried by a 200-triggered drain for this long (fixed); Accept and every reconnect (resume) retry it at once. */
+export const heldRetryMs = 30_000;
 /** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
 export const draftSyncIdleMs = 3000, typingSendDeadlineMs = 10_000; // MSGR-11.134-DESKTOP: one typing round trip's own deadline (sendStaged)
 export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {

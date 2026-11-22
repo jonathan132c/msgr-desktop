@@ -1,0 +1,90 @@
+# MSGR-11.92-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff), on the unfixed messages.ts / safety.js / index.html / workspace.css.
+# Command: node --test --test-name-pattern=MSGR-11\.92 test/safety-hold.test.mjs test/safety-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/safety/prefix-red-msgr-11-92.mjs.
+✖ MSGR-11.92 N2 a held send cools down: relay-200 drains inside heldRetryMs re-try it zero times, past it once; a reconnect and Accept at once (3512.4045ms)
+✖ MSGR-11.92 N4 a failed periodic re-read keeps the shown number and the changed warning; a later answer re-renders; a chat switch still clears (1947.275833ms)
+✖ MSGR-11.92 N3 a trusted Mark as verified / Accept that hides its own button moves focus to the safety section; a refused one keeps it on the button (1554.465ms)
+✖ MSGR-11.92 N5 the safety digits size references --ws-name-size instead of repeating its literal (0.85425ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3657.309625
+
+✖ failing tests:
+
+test at test/safety-hold.test.mjs:276:1
+✖ MSGR-11.92 N2 a held send cools down: relay-200 drains inside heldRetryMs re-try it zero times, past it once; a reconnect and Accept at once (3512.4045ms)
+  AssertionError [ERR_ASSERTION]: inside the cool-down neither drain re-tries the two held items (discovering + held)
+  
+  4 !== 0
+  
+      at TestContext.<anonymous> (file://<repo>/test/safety-hold.test.mjs:291:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/safety-ui.test.mjs:251:1
+✖ MSGR-11.92 N4 a failed periodic re-read keeps the shown number and the changed warning; a later answer re-renders; a chat switch still clears (1947.275833ms)
+  AssertionError [ERR_ASSERTION]: the section stays shown
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<repo>/test/safety-ui.test.mjs:262:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/safety-ui.test.mjs:279:1
+✖ MSGR-11.92 N3 a trusted Mark as verified / Accept that hides its own button moves focus to the safety section; a refused one keeps it on the button (1554.465ms)
+  AssertionError [ERR_ASSERTION]: focus on the section that now says Verified
+  + actual - expected
+  
+  + 'safety-verify'
+  - 'safety'
+           ^
+  
+      at TestContext.<anonymous> (file://<repo>/test/safety-ui.test.mjs:298:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'safety-verify',
+    expected: 'safety',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/safety-ui.test.mjs:314:1
+✖ MSGR-11.92 N5 the safety digits size references --ws-name-size instead of repeating its literal (0.85425ms)
+  AssertionError [ERR_ASSERTION]: a reference, never the repeated literal
+  + actual - expected
+  
+  + '1.0625rem'
+  - 'var(--ws-name-size)'
+  
+      at TestContext.<anonymous> (file://<repo>/test/safety-ui.test.mjs:316:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '1.0625rem',
+    expected: 'var(--ws-name-size)',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import { IdentityKeyPair } from '@signalapp/libsignal-client';
 import { linkNative, safetyFingerprint } from '../dist/main/link-native.js';
 import { changeNamespace, changeRecordId } from '../dist/main/safety-numbers.js';
+// MSGR-11.92-DESKTOP: read through the namespace, so this suite still loads on the pre-fix build (no such export there).
+import * as messagesApi from '../dist/main/messages-api.js';
 import { permissionDecision } from '../dist/main/security.js';
 import { alice, bob, messagesFixture } from './fixtures/messages/harness.mjs';
 import { peerDevice, textDoc } from './fixtures/messages/peers.mjs';
@@ -268,6 +270,39 @@ test('AC2 a candidate-less change whose bundle the relay cannot serve stops the 
     await f.messages.resume(); await f.settled('reachable again');
     assert.equal(changeOf(f, alice)?.candidate, b64(fresh[0].identityKey));
     assert.deepEqual(putsSince(f, since), [], 'nothing left for Alice while the change is unaccepted');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.92 N2 a held send cools down: relay-200 drains inside heldRetryMs re-try it zero times, past it once; a reconnect and Accept at once', async () => {
+  const { f, ref, fresh } = await changedAlice();
+  const heldRetryMs = messagesApi.heldRetryMs ?? 30_000;
+  try {
+    const held = await f.call('messages.send', { ref, text: 'quartz-safety-held', quoteRef: '' });
+    assert.equal(held.state, 'held');
+    const group = await f.ref('Book club');
+    const groupSend = async (text) => { f.h.clock.now += 1; await f.call('messages.send', { ref: group, text, quoteRef: '' }); await f.settled(text); };
+    await groupSend('quartz-n2-warm');
+    // One attempt of a held item is one `identity` refusal at its seal (safety-numbers.ts held()), before any progress write.
+    const attempts = () => f.messages.refusals().identity;
+    let at = attempts();
+    const groups = f.groupPuts().length;
+    await groupSend('quartz-n2-a'); await groupSend('quartz-n2-b');
+    assert.deepEqual(f.groupPuts().slice(groups).map((p) => p.status), [200, 200], 'two relay 200s, each of which drains');
+    assert.equal(attempts() - at, 0, 'inside the cool-down neither drain re-tries the two held items (discovering + held)');
+    f.h.clock.now += heldRetryMs;
+    at = attempts();
+    await groupSend('quartz-n2-c');
+    assert.equal(attempts() - at, 2, 'past the cool-down: each held item once');
+    at = attempts();
+    await f.messages.resume(); await f.settled('a reconnect');
+    assert.equal(attempts() - at, 2, 'a reconnect re-tries each held item at once, cooling down or not');
+    const shown = await f.call('safety.status', { ref });
+    assert.equal((await f.call('safety.accept', { ref, digits: shown.digits })).done, true);
+    await f.settled('accepted inside the cool-down');
+    for (const device of fresh) {
+      const bodies = (await texts(device, f)).filter((d) => d.kind === 'text').map((d) => d.body);
+      assert.equal(bodies.filter((b) => b === 'quartz-safety-held').length, 1, `released at once to device ${device.deviceId}`);
+    }
   } finally { await f.cleanup(); }
 });
 

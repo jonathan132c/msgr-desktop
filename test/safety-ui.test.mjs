@@ -215,3 +215,105 @@ test('the section is for direct chats only: a group shows none and asks nothing;
     assert.match(css, /\.safety-digits \{[^}]*font-family: var\(--font-mono\)/, 'the digits in the mono token font');
   } finally { await f.cleanup(); }
 });
+
+// MSGR-11.92-DESKTOP fast-follow regressions (review nits of MSGR-15.2-DESKTOP). Pre-fix red run retained as
+// fixtures/safety/retained/msgr-11-92-prefix-red.log (fixtures/safety/prefix-red-msgr-11-92.mjs).
+/** The UI over the production dispatcher, with a switch that makes the named channels reject (the bridge's failure shape). */
+async function failingUi(f) {
+  const failing = new Set();
+  const c = await loadChatsUi((channel, payload) => (failing.has(channel) ? Promise.reject(new Error('unavailable'))
+    : f.call(channel, JSON.parse(JSON.stringify(payload)))), { safety: true, composer: true });
+  await c.rendered(1);
+  await c.until(() => c.row(ALICE) !== null, 'Alice listed');
+  c.row(ALICE).click();
+  await c.until(() => loads(c) >= 1, 'first safety.status answered');
+  return { c, failing };
+}
+/** document.activeElement's id (an id, never the node: a failed assertion must not diff the whole fake DOM graph). */
+const focusedId = (c) => c.document.activeElement?.id ?? null;
+/** Fires the periodic re-read and waits until it was answered (and the next one armed). */
+async function reread(c, name) {
+  await c.idle();
+  const before = loads(c);
+  c.tick();
+  await c.until(() => loads(c) > before, name);
+  await c.idle();
+}
+/** Verified, then Alice re-registers and a send discovers it: the change is recorded. */
+async function changeAlice(f, ref) {
+  const s = await f.call('safety.status', { ref });
+  if (s.state !== 'verified') { await f.call('safety.verify', { ref, digits: s.digits }); await f.settled('verified'); }
+  const identity = Buffer.from(IdentityKeyPair.generate().serialize());
+  f.accounts.set(alice, [1, 2].map((d) => peerDevice({ aci: alice, deviceId: d, identity, registrationId: 8000 + d })));
+  await f.call('messages.send', { ref, text: 'discovers the change', quoteRef: '' }); await f.settled('change discovered');
+}
+
+test('MSGR-11.92 N4 a failed periodic re-read keeps the shown number and the changed warning; a later answer re-renders; a chat switch still clears', async () => {
+  const f = await pinnedFixture();
+  try {
+    const ref = await f.ref(ALICE);
+    const { c, failing } = await failingUi(f);
+    await changeAlice(f, ref);
+    await reread(c, 'the re-read that shows the change');
+    const view = shown(c);
+    assert.deepEqual([view.state, view.changed, view.groups.length], ['Changed', true, 12]);
+    failing.add('safety.status');
+    await reread(c, 'the failed re-read');
+    assert.equal(c.by('safety').hidden, false, 'the section stays shown');
+    assert.equal(c.by('safety-changed').hidden, false, 'the changed-identity warning stays shown');
+    assert.equal(c.by('safety').dataset.state, 'changed', 'the last rendered state is unchanged');
+    assert.deepEqual(shown(c), view, 'the same digits, state and actions');
+    // Accepted in the main process while the reads failed: the next answered read renders it.
+    failing.delete('safety.status');
+    const s = await f.call('safety.status', { ref });
+    assert.equal((await f.call('safety.accept', { ref, digits: s.digits })).done, true); await f.settled('accepted');
+    await reread(c, 'the answered re-read');
+    assert.deepEqual([shown(c).state, shown(c).changed, c.by('safety').dataset.state], ['Not verified', false, 'unverified']);
+    // The control: a switch to a chat without a safety number still clears the section.
+    c.row('Book club').click();
+    await c.idle();
+    assert.deepEqual([c.by('safety').hidden, c.by('safety').dataset.state], [true, 'none']);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.92 N3 a trusted Mark as verified / Accept that hides its own button moves focus to the safety section; a refused one keeps it on the button', async () => {
+  const f = await pinnedFixture();
+  try {
+    const ref = await f.ref(ALICE);
+    const { c, failing } = await failingUi(f);
+    const verify = c.by('safety-verify'), accept = c.by('safety-accept');
+    // Refused: the button stays shown, so focus stays on it.
+    failing.add('safety.verify');
+    verify.focus();
+    let at = loads(c);
+    verify.dispatch('click', { isTrusted: true });
+    await c.until(() => loads(c) > at, 'reloaded after the refused verify');
+    assert.deepEqual([verify.hidden, focusedId(c)], [false, 'safety-verify'], 'a refused verify keeps focus on its shown button');
+    // Done: the re-render hides Mark as verified; focus moves to the section, never left on the hidden button.
+    failing.delete('safety.verify');
+    at = loads(c);
+    verify.dispatch('click', { isTrusted: true });
+    await c.until(() => loads(c) > at, 'reloaded after verify');
+    assert.equal(verify.hidden, true);
+    assert.equal(focusedId(c), 'safety', 'focus on the section that now says Verified');
+    // Accept hides the changed warning (and the Accept in it): focus moves to the section too.
+    await changeAlice(f, ref);
+    await reread(c, 'the re-read that shows the change');
+    assert.equal(shown(c).changed, true);
+    accept.focus();
+    at = loads(c);
+    accept.dispatch('click', { isTrusted: true });
+    await c.until(() => loads(c) > at, 'reloaded after accept');
+    assert.equal(c.by('safety-changed').hidden, true);
+    assert.equal(focusedId(c), 'safety', 'focus on the section, not the hidden Accept');
+    const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+    assert.match(html, /<section id="safety" [^>]*tabindex="-1"/, 'the section takes programmatic focus only (not in the Tab order)');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.92 N5 the safety digits size references --ws-name-size instead of repeating its literal', async () => {
+  const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+  assert.equal(/--ws-safety-digits-size:\s*([^;]+);/.exec(css)?.[1], 'var(--ws-name-size)', 'a reference, never the repeated literal');
+  assert.equal(css.match(/--ws-name-size:/g)?.length, 1, '--ws-name-size is declared once');
+  assert.match(css, /\.safety-digits \{[^}]*font-size: var\(--ws-safety-digits-size\)/);
+});

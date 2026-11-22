@@ -25,7 +25,7 @@ import { readApplied, syncNamespace, type Ready } from './sync.js';
  * interface live in messages-api.ts (split out unchanged for the size gate) and are re-exported here, so callers are unchanged.
  */
 export * from './messages-api.js';
-import { bundleConcurrency, draftSyncIdleMs, maxImmediateResends, maxOfflineRetryMs, messageIdPrefix, messageRefusals, offlineRetryMs, rememberedEnvelopes,
+import { bundleConcurrency, draftSyncIdleMs, heldRetryMs, maxImmediateResends, maxOfflineRetryMs, messageIdPrefix, messageRefusals, offlineRetryMs, rememberedEnvelopes,
   rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState } from './messages-api.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -232,15 +232,17 @@ export function createMessages(ports: MessagePorts): Messages {
     await save(r, progress);
   }
   // In memory: an item that last failed offline waits until `at` (backoff doubling to maxOfflineRetryMs) before a
-  // 200-triggered drain tries it again, so one unreachable device never turns every 200 into a refetch burst.
+  // 200-triggered drain tries it again, so one unreachable device never turns every 200 into a refetch burst; a held one
+  // (MSGR-11.92-DESKTOP) waits heldRetryMs, so no 200 re-runs it and its progress clone. resume() (Accept, reconnect) clears it.
   const retryAfter = new Map<string, { at: number; wait: number }>();
   const itemKey = (o: Outbound) => (isGroupItem(o) ? `g:${o.groupId}:${o.timestamp}` : `p:${o.peerAci}:${o.timestamp}`);
   async function deliverAny(r: Ready, item: Outbound): Promise<boolean> {
     failure = 'other' as typeof failure;
     const ok = await (isGroupItem(item) ? deliverGroup(r, item) : deliver(r, item)), key = itemKey(item);
-    if (ok || !offline()) { retryAfter.delete(key); return ok; }
-    const wait = Math.min(retryAfter.has(key) ? (retryAfter.get(key) as { wait: number }).wait * 2 : offlineRetryMs, maxOfflineRetryMs);
-    retryAfter.delete(key); retryAfter.set(key, { at: ports.now() + wait, wait });
+    if (ok || !offline()) { retryAfter.delete(key); if (ok || failure !== 'held') return ok; }
+    // MSGR-11.92-DESKTOP: a held item cools down heldRetryMs (wait 0: a later offline failure starts at offlineRetryMs).
+    const prev = retryAfter.get(key)?.wait ?? 0, wait = failure === 'held' ? 0 : Math.min(prev > 0 ? prev * 2 : offlineRetryMs, maxOfflineRetryMs);
+    retryAfter.delete(key); retryAfter.set(key, { at: ports.now() + (wait || heldRetryMs), wait });
     for (const old of [...retryAfter.keys()].slice(0, Math.max(0, retryAfter.size - maxRetained))) retryAfter.delete(old);
     return false;
   }

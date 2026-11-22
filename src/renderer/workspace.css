@@ -65,7 +65,7 @@
   --ws-typing-still: 0.8;                /* reference reduced-motion dot opacity */
   --ws-clip: 1px;                        /* MSGR-14.3: the visually hidden live phrase's box (not a visual value) */
   --ws-safety-columns: 4;                /* MSGR-15.2: 3 lines of 4 groups (msgr-ios docs/safety-numbers.md: 12 groups of 5) */
-  --ws-safety-digits-size: 1.0625rem;         /* MSGR-15.2: the digits at the header name size, in the mono token font (no reference artboard) */
+  --ws-safety-digits-size: var(--ws-name-size); /* MSGR-15.2: the digits at the header name size, in the mono token font (no reference artboard) */
   --ws-safety-digits-tracking: 1px;
   --ws-reaction-columns: 6;              /* MSGR-14.5: the picker's rows of six, the phone's quick row width (no reference artboard) */
   --ws-safety-qr-max: 200px;            /* MSGR-15.2: the QR fits the details column's card (no reference artboard); painted in link.css's QR pair */
