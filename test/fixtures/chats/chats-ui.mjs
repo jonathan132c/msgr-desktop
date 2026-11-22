@@ -92,7 +92,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
   const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
-  const scrollWrites = [], resizers = [];
+  const scrollWrites = [], resizers = [], focusCalls = [];
   let focused = null;
   const notify = () => { for (const w of [...waiters]) w(); };
   /** A child-list change on `parent`: each observer of it gets one callback per microtask. */
@@ -155,7 +155,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
         if (selector !== '[role="option"]' && !data) throw new Error(`unsupported selector ${selector}`);
         for (let e = this; e; e = e.parentNode) if (data ? e.dataset?.[key] !== undefined : e.attrs?.role === 'option') return e; return null; },
       contains(node) { for (let e = node; e; e = e.parentNode) if (e === this) return true; return false; },
-      focus() { if (focused === this) return; const old = focused; focused = this;
+      // MSGR-11.80-DESKTOP: every focus() call's options in `focusCalls` (a plain focus() scrolls the node into view).
+      focus(options) { focusCalls.push({ node: this, options }); if (focused === this) return; const old = focused; focused = this;
         if (withToasts) { old?.dispatch('blur'); this.dispatch('focus'); } }, scrollIntoView(options) { scrolls.push({ node: this, options }); notify(); },
       dispatchEvent(event) { return !this.dispatch(event.type, event).defaultPrevented; },
       dispatch(type, init = {}) { const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
@@ -651,7 +652,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
-    showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
+    showRows, showPicker, focused: () => focused, focusCalls, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, rgbaAllocations, gifResourceEvents, setFocus, advance, now: () => clock, toastsLoaded: toastSource !== '', transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
     viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
