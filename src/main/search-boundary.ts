@@ -27,7 +27,8 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     dependence on now: HH:MM today, Yesterday, a weekday, a date), so an equal revision means equal rows and the renderer's
  *     once-a-second re-derive skips messages.list; an unchanged revision re-points the rows built for it, building nothing;
  *     MSGR-14.2-DESKTOP: the revision also carries receipts.ts revision(), which moves only when a peer's receipt changed a
- *     state, so a delivered/read change (and only a change) repaints; MSGR-14.10-DESKTOP: and the attachment revision of the
+ *     state, so a delivered/read change (and only a change) repaints (MSGR-11.82-DESKTOP: revision(ids) of the window's own
+ *     messages, so a receipt for another chat's message leaves this revision as it was); MSGR-14.10-DESKTOP: and the attachment revision of the
  *     window's messages, so an attachment state change in THIS window (and only there) repaints;
  *   - messages.list {index}: one transcript row of that snapshot, found: false outside it; `state` is an outgoing row's
  *     state (sending before a local text's relay ack, then sent | delivered | read), '' for an incoming one. MSGR-14.10-DESKTOP: `kind` text |
@@ -132,7 +133,9 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const authors = q && member ? q.authors(member, t.messages.map((m) => m.id)) : null, group = member?.row.kind === 'group';
       const said = views || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteSender}`),
         ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
-      const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${r ? `.${r.revision()}` : ''}${filesRevision}${said}`;
+      // MSGR-11.82-DESKTOP: only this window's own messages' receipt revision, so another chat's receipt rebuilds nothing here.
+      const receiptsRevision = r ? `.${r.revision(t.messages.filter((m) => m.outgoing).map((m) => m.id))}` : '';
+      const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${receiptsRevision}${filesRevision}${said}`;
       const me = own() ?? '', key = `${chatRef} ${messageRef} ${revision} ${me}`;
       if (built === null || built.key !== key) {
         // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.
