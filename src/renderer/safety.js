@@ -10,7 +10,8 @@
 //     changed warning, role=alert) act ONLY on a trusted activation (event.isTrusted: never a scripted click), each sending
 //     the digits it SHOWS, so the main process verifies / accepts exactly the number on screen; a refused one is said in
 //     #safety-note. While a call is in flight its button is disabled. MSGR-11.92-DESKTOP: an action whose re-render hides
-//     its own button moves focus to #safety (tabindex=-1); a failed periodic re-read of the same chat keeps what is shown.
+//     its own button moves focus to #safety (tabindex=-1); a failed periodic re-read of the same chat keeps what is shown,
+//     except the verified badge (hidden) and a Verified state row (shown as not available yet).
 //   - The conversation header's verified badge (#conversation-verified) shows only while the state is verified.
 //   - Re-read on a chat switch, when the page becomes visible, after each answered action, and every refreshMs while a
 //     direct chat is open and the page is visible (a change arriving on a send shows without a switch).
@@ -65,8 +66,10 @@
     const s = await bridge.invoke('safety.status', { ref: to }).catch(() => null);
     if (to !== ref) return;
     // MSGR-11.92-DESKTOP: a rejected / empty read of the SAME chat keeps what is shown (the changed warning included);
-    // only a chat switch (follow) clears.
+    // only a chat switch (follow) clears. The positive trust signal is NOT kept: the badge hides and a shown Verified
+    // state row reads as unknown until an answered read renders again (a trust indicator never fails open).
     if (s) render(s);
+    else { if (badge) badge.hidden = true; if (section.dataset.state === 'verified') stateNode.textContent = words.unavailable; }
     section.dataset.loads = String(++loads);
   };
   const schedule = () => {

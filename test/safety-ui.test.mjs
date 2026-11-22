@@ -276,6 +276,29 @@ test('MSGR-11.92 N4 a failed periodic re-read keeps the shown number and the cha
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-11.92 N4 a failed re-read never keeps claiming Verified: the badge hides and the state row says unknown, the digits stay', async () => {
+  const f = await pinnedFixture();
+  try {
+    const ref = await f.ref(ALICE);
+    const { c, failing } = await failingUi(f);
+    const s = await f.call('safety.status', { ref });
+    assert.equal((await f.call('safety.verify', { ref, digits: s.digits })).done, true); await f.settled('verified');
+    await reread(c, 'the re-read that shows Verified');
+    const view = shown(c);
+    assert.deepEqual([view.state, view.badge, view.groups.length], ['Verified', true, 12]);
+    failing.add('safety.status');
+    await reread(c, 'the failed re-read');
+    assert.equal(c.by('conversation-verified').hidden, true, 'the verified badge is not kept through a failed read');
+    assert.equal(c.by('safety-state').textContent, 'Not available yet', 'the state row no longer says Verified');
+    assert.deepEqual(shown(c).groups, view.groups, 'the digits shown stay');
+    assert.equal(c.by('safety').hidden, false, 'the section stays shown');
+    // The next answered read renders Verified again.
+    failing.delete('safety.status');
+    await reread(c, 'the answered re-read');
+    assert.deepEqual([shown(c).state, shown(c).badge], ['Verified', true]);
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-11.92 N3 a trusted Mark as verified / Accept that hides its own button moves focus to the safety section; a refused one keeps it on the button', async () => {
   const f = await pinnedFixture();
   try {

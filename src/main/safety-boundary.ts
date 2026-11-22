@@ -11,7 +11,7 @@ import type { CapabilityHandlersFor } from './security.js';
  *   - safety.accept {ref, digits} -> {done}: accept the changed safety number shown now (re-derived from the stored candidate in
  *     the main process); held messages to the peer are then sent. done false when unlinked or nothing is to be accepted.
  * No aci, identity key, conversation id or fingerprint bytes cross: the digits and the QR matrix are what the screen shows.
- * MSGR-11.92-DESKTOP: "only on a trusted activation" (event.isTrusted) is a renderer rule (safety.js): the main process
+ * MSGR-11.92-DESKTOP nit 1 (main-side trusted-activation check for Accept) is DECLINED, reason below: "only on a trusted activation" (event.isTrusted) is a renderer rule (safety.js): the main process
  * cannot observe it, and a renderer-asserted flag would be an authorization it cannot re-derive. The main-side guarantee
  * is the re-derived one above: verify / accept act only for the digits derived NOW from the stored pinned key / candidate.
  */
