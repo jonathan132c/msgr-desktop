@@ -251,6 +251,20 @@ test('MSGR-11.89 N5 a reply attaching is said ONCE in the always-present polite 
   } finally { await finish(f); }
 });
 
+test('MSGR-11.89 N5b a long multi-line original is said as its one-line preview (whitespace collapsed, capped with an ellipsis); the chip keeps the full text', async () => {
+  const f = await seeded();
+  try {
+    const long = `${'word '.repeat(40)}\n\nsecond paragraph`;
+    await f.deliver([await f.frame(f.device(alice, 1), textDoc(f.h.clock.now - 30_000, long))]);
+    const c = await quoting(f);
+    await c.open(ALICE);
+    const said = () => c.view.announced.filter((a) => a.region === 'quote-live').map((a) => a.text);
+    c.row(long).children.find((n) => n.className === 'msg-reply').click(); await c.picked(1);
+    assert.equal(c.shown().text, long, 'the chip holds the whole quoted text (CSS clips it to one line)');
+    assert.deepEqual(said(), [`Replying to ${ALICE}: ${'word '.repeat(20).trimEnd()}…`], 'the polite region says a capped one-line preview, never the whole message');
+  } finally { await finish(f); }
+});
+
 test('AC1 Cancel while the send is in flight never strips the quote from the send already taken', async () => {
   const f = await seeded();
   try {

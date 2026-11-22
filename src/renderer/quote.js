@@ -23,7 +23,7 @@
 // Signals (attributes only): #composer-quote data-state quoting | cancelled | cleared, data-quotes (quotes picked),
 // data-via (menu | action | swipe | keyboard), data-quote-ref / data-quote-chat (what compose.js sends).
 // MSGR-11.89-DESKTOP: the chip is no live region, so ONE always-present polite region (#quote-live) says "Replying to <author>:
-// <text>" (the quote block's own label words) when a reply attaches and "Reply cancelled" on a Cancel / Escape, its text written only when it changes (data-says counts the
+// <text>" (the quote block's own label words; the text as a one-line preview capped at 100 code points) when a reply attaches and "Reply cancelled" on a Cancel / Escape, its text written only when it changes (data-says counts the
 // writes); a taken send or a chat switch empties it silently, so the next reply is said again.
 (() => {
   const by = (id) => document.getElementById(id);
@@ -31,6 +31,9 @@
   const live = by('quote-live');
   let says = 0;
   const say = (text) => { if (!live || live.textContent === text) return; live.textContent = text; if (text !== '') live.dataset.says = String(++says); };
+  // The chip shows one clipped line, so the region says a one-line preview too: whitespace collapsed, at most sayMax code points.
+  const sayMax = 100;
+  const preview = (text) => { const cps = Array.from(text.replace(/\s+/g, ' ').trim()); return cps.length <= sayMax ? cps.join('') : `${cps.slice(0, sayMax).join('').trimEnd()}…`; };
   const cancel = by('composer-quote-cancel'), menu = by('quote-menu'), menuReply = by('quote-menu-reply'), field = by('composer-field');
   if (!transcript || !rows || !chip || !author || !said || !cancel) return;
   const swipePx = 64, swipeGapMs = 300;
@@ -75,7 +78,7 @@
     said.textContent = textOf(row);
     chip.dataset.quoteRef = row.dataset.messageRef; chip.dataset.quoteChat = chat.dataset.ref; chip.dataset.via = via;
     chip.hidden = false; chip.dataset.state = 'quoting'; chip.dataset.quotes = String(++picked);
-    say(`Replying to ${author.textContent}: ${said.textContent}`);
+    say(`Replying to ${author.textContent}: ${preview(said.textContent)}`);
     field?.focus();
     return true;
   };
