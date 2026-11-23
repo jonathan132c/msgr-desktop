@@ -24,7 +24,7 @@
   },
   "consumerProposal": {
     "record": "contracts/msgr-14-4-desktop.yaml",
-    "sha256": "69a03de1d846427e2ad175eec4f3bef9f1c7ccd535db223dc84ea88d98d78374"
+    "sha256": "71423c344cb66d5949daf09d4759e4d2489d6532396aea3f8919c232b89f55d1"
   },
   "upstreamProducers": [
     {
@@ -69,6 +69,16 @@
         "sha256": "6fedbea3332f8b2d82e5a087c843749a2cfccf71ae7fdf1cf4db1a25990ceff8"
       },
       {
+        "file": "contracts/msgr-11-126-desktop.yaml",
+        "key": "MSGR-11.126-DESKTOP",
+        "sha256": "a1bfa7dd2f3edaac2e54b69346ba1abc28048c399a3e5593f9d21b3d4214b0ee"
+      },
+      {
+        "file": "contracts/msgr-11-130-desktop.yaml",
+        "key": "MSGR-11.130-DESKTOP",
+        "sha256": "73737989edc51cabca528dbe1ce512cbd3b8f03c1c78f356fadfc6d3bec0079b"
+      },
+      {
         "file": "contracts/msgr-12-1-desktop.yaml",
         "key": "MSGR-12.1-DESKTOP",
         "sha256": "c21d461685d66a846e4f33f12b69d2b7ebacda0085d8382f9ffa8b3ae9cb0018"
@@ -87,6 +97,11 @@
         "file": "contracts/msgr-12-12-desktop.yaml",
         "key": "MSGR-12.12-DESKTOP",
         "sha256": "c6e53b968d34ffb6d7598422e324a6735bf8fb9d7f4ad83e556be17f4c877e41"
+      },
+      {
+        "file": "contracts/msgr-12-13-desktop.yaml",
+        "key": "MSGR-12.13-DESKTOP",
+        "sha256": "5af77359c1b102708970a537ca2477a1fd3c55565ac47120d9b1bbe9d540257c"
       },
       {
         "file": "contracts/msgr-12-3-desktop.yaml",
@@ -109,6 +124,11 @@
         "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
       },
       {
+        "file": "contracts/msgr-12-8-desktop.yaml",
+        "key": "MSGR-12.8-DESKTOP",
+        "sha256": "9446ec9c1aeae116915089b2ef78fa63893d39ba2b5a61eec5202c2915458532"
+      },
+      {
         "file": "contracts/msgr-12-9-desktop.yaml",
         "key": "MSGR-12.9-DESKTOP",
         "sha256": "826cef48624d51c0d3ad7b7325179b29173eae1ecf7b9223653223c7e105fcee"
@@ -129,9 +149,19 @@
         "sha256": "7a99d62d9d21932199eeb142ebd8ef911dbda579f143ec7000a5f5acba38cb76"
       },
       {
+        "file": "contracts/msgr-13-5-desktop.yaml",
+        "key": "MSGR-13.5-DESKTOP",
+        "sha256": "9264317a06f84dd62d4f349faff169a97eb09f3d195e6978b9bf08e5ac42e918"
+      },
+      {
         "file": "contracts/msgr-13-6-desktop.yaml",
         "key": "MSGR-13.6-DESKTOP",
         "sha256": "b530403b028ea976a84d2b6eeed98b6bb744b40495c68c225e69e52990d5edf9"
+      },
+      {
+        "file": "contracts/msgr-13-7-desktop.yaml",
+        "key": "MSGR-13.7-DESKTOP",
+        "sha256": "599c2623a74130d6642d2bdcc4051fe2d8564bcd225a17760a23ab6876b39867"
       },
       {
         "file": "contracts/msgr-13-8-desktop.yaml",
@@ -149,9 +179,24 @@
         "sha256": "7abb113177cee9b2ca57b6ccbb79838345385636537eb39ca51e326892ab79f2"
       },
       {
+        "file": "contracts/msgr-14-11-desktop.yaml",
+        "key": "MSGR-14.11-DESKTOP",
+        "sha256": "cb8d78b1f8149ff54b53698a6da416ef204ec1b7108e03a10faf4ac95e863661"
+      },
+      {
+        "file": "contracts/msgr-14-12-desktop.yaml",
+        "key": "MSGR-14.12-DESKTOP",
+        "sha256": "867b93559c53797cae9ef1c604ec4a4903f2126291a4dd765ba92c2625a29a3c"
+      },
+      {
         "file": "contracts/msgr-14-15-desktop.yaml",
         "key": "MSGR-14.15-DESKTOP",
         "sha256": "33c6b72638dee48d5037c7dd567c3f9ebd2a9d6586a7205e370f9927601a9cad"
+      },
+      {
+        "file": "contracts/msgr-14-16-desktop.yaml",
+        "key": "MSGR-14.16-DESKTOP",
+        "sha256": "bce703042c5897bcfd49efbf9d391d1a8f459125124792070c931d2ae033e561"
       },
       {
         "file": "contracts/msgr-14-2-desktop.yaml",
@@ -159,14 +204,79 @@
         "sha256": "15d3b222d0c00f6705da708d0e0de3c135f9c1c118566df4200b02b21968e4a2"
       },
       {
+        "file": "contracts/msgr-14-20-desktop.yaml",
+        "key": "MSGR-14.20-DESKTOP",
+        "sha256": "1217ddbed370130c883bfe7ee3088d5f0c9bd0d03aa39b4f79754fc01870b577"
+      },
+      {
+        "file": "contracts/msgr-14-23-desktop.yaml",
+        "key": "MSGR-14.23-DESKTOP",
+        "sha256": "718a9f0f2801ce85deaa74d2344376278416785e8db91b6a22a3e61174821406"
+      },
+      {
+        "file": "contracts/msgr-14-24-desktop.yaml",
+        "key": "MSGR-14.24-DESKTOP",
+        "sha256": "228f543158278457c599487bb3378f77e26e7114d64c3ea17fc7889c6e6273fa"
+      },
+      {
         "file": "contracts/msgr-14-3-desktop.yaml",
         "key": "MSGR-14.3-DESKTOP",
         "sha256": "90f213eb604b40b88b1fa3d2277a2b55949b196c19fcf95b9c52df1d2c59f87c"
       },
       {
+        "file": "contracts/msgr-14-5-desktop.yaml",
+        "key": "MSGR-14.5-DESKTOP",
+        "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+      },
+      {
+        "file": "contracts/msgr-14-6-desktop.yaml",
+        "key": "MSGR-14.6-DESKTOP",
+        "sha256": "01c19019329b6e8a324d54313a79fa994daf165c4345666f19db02a9a6d8d559"
+      },
+      {
+        "file": "contracts/msgr-14-7-desktop.yaml",
+        "key": "MSGR-14.7-DESKTOP",
+        "sha256": "74bc4ae33822a7784dd9ef2918ed125c60c0008ad1d365a6218f247361480127"
+      },
+      {
+        "file": "contracts/msgr-14-8-desktop.yaml",
+        "key": "MSGR-14.8-DESKTOP",
+        "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+      },
+      {
+        "file": "contracts/msgr-14-9-desktop.yaml",
+        "key": "MSGR-14.9-DESKTOP",
+        "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+      },
+      {
+        "file": "contracts/msgr-15-18-desktop.yaml",
+        "key": "MSGR-15.18-DESKTOP",
+        "sha256": "f17f2a7f9f7456d80827712490cab26de4d0ed2fa323892e77511699dc206b20"
+      },
+      {
+        "file": "contracts/msgr-15-2-desktop.yaml",
+        "key": "MSGR-15.2-DESKTOP",
+        "sha256": "18bbd67fd4b8539733f91e4a55c127db72ef3c556b036ea6cf17fcd63e04e8c3"
+      },
+      {
+        "file": "contracts/msgr-15-7-desktop.yaml",
+        "key": "MSGR-15.7-DESKTOP",
+        "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+      },
+      {
+        "file": "contracts/msgr-15-8-desktop.yaml",
+        "key": "MSGR-15.8-DESKTOP",
+        "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+      },
+      {
         "file": "contracts/msgr-15-9-desktop.yaml",
         "key": "MSGR-15.9-DESKTOP",
         "sha256": "58de2de69188aeacdeb2ba4f4e7fc89c8e317d75d0c5404718665bc0a43dd0ab"
+      },
+      {
+        "file": "contracts/msgr-16-12-desktop.yaml",
+        "key": "MSGR-16.12-DESKTOP",
+        "sha256": "a4787bb188d11030df49e41487bdb60d91091c60a7ba4e04144304bd44672566"
       },
       {
         "file": "contracts/msgr-16-13-desktop.yaml",
@@ -182,6 +292,31 @@
         "file": "contracts/msgr-16-17-desktop.yaml",
         "key": "MSGR-16.17-DESKTOP",
         "sha256": "da82ca00f21de08fc29dad99beb6058898429f00910b8873f1633c1dbe431ece"
+      },
+      {
+        "file": "contracts/msgr-16-4-desktop.yaml",
+        "key": "MSGR-16.4-DESKTOP",
+        "sha256": "2e3c25695adf4e0b5ba511a3cc81e5f6c15ad803d688dd2fae0792ad32d045c2"
+      },
+      {
+        "file": "contracts/msgr-16-5-desktop.yaml",
+        "key": "MSGR-16.5-DESKTOP",
+        "sha256": "5875d9e19fe49b3b20b98a515cbd965a0a9251547ada68e5e0f306e60c2d428c"
+      },
+      {
+        "file": "contracts/msgr-16-9-desktop.yaml",
+        "key": "MSGR-16.9-DESKTOP",
+        "sha256": "acf366805f634993d94b64b35277a23963534807e5cc2ee6f08ee641fe411d53"
+      },
+      {
+        "file": "contracts/msgr-18-4-android.yaml",
+        "key": "MSGR-18.4-ANDROID",
+        "sha256": "0b06acbb6abfb806f82ec25a749f614ef35242f1fe5cc02a69c017f28bdca419"
+      },
+      {
+        "file": "contracts/msgr-18-5-ios.yaml",
+        "key": "MSGR-18.5-IOS",
+        "sha256": "f4d6475145f3b53ca5d6c555e112060dd1a3bdf58150655df7a13c9690c7a399"
       },
       {
         "file": "contracts/msgr-2-12-ios.yaml",
@@ -204,6 +339,66 @@
         "sha256": "bd102798197ba01f7b87e5486ca0bb0606136dab4bfa2ae11511cf30a1f170d4"
       },
       {
+        "file": "contracts/msgr-22-1-android.yaml",
+        "key": "MSGR-22.1-ANDROID",
+        "sha256": "ae485065c0e8bbfa2c4056a6026f249536a6bbe4587d1c0c3b61ee83d675345e"
+      },
+      {
+        "file": "contracts/msgr-22-4-ios.yaml",
+        "key": "MSGR-22.4-IOS",
+        "sha256": "47dca249ef4e8d2f5837ba3461ab90a55a95aa406958485c38e2738ef73f2c16"
+      },
+      {
+        "file": "contracts/msgr-23-1-server.yaml",
+        "key": "MSGR-23.1-SERVER",
+        "sha256": "9a054e32197fa0f11fa848b1bee7f1962cb6db5e78339520aa07bddd827a1f46"
+      },
+      {
+        "file": "contracts/msgr-23-11-android.yaml",
+        "key": "MSGR-23.11-ANDROID",
+        "sha256": "95f831b992b77482f22570df7e9059ad01367c48bfa0b0cab9f90bf75d7450bd"
+      },
+      {
+        "file": "contracts/msgr-23-14-ios.yaml",
+        "key": "MSGR-23.14-IOS",
+        "sha256": "acf352a4fb35d749ea77132929e8d264c6750444f046bec8ba0aaa832370a5b6"
+      },
+      {
+        "file": "contracts/msgr-23-16-ios.yaml",
+        "key": "MSGR-23.16-IOS",
+        "sha256": "e5b6a640a66dc59d79127e8a3bde603fb6252e12a884159ab81c8670e3c47ec6"
+      },
+      {
+        "file": "contracts/msgr-23-2-android.yaml",
+        "key": "MSGR-23.2-ANDROID",
+        "sha256": "69faf3f94260049cb378139752c25599ea11a7283e20a4a63e2bccf9e8b66acd"
+      },
+      {
+        "file": "contracts/msgr-23-3-ios.yaml",
+        "key": "MSGR-23.3-IOS",
+        "sha256": "747d860e496599692741662d4207d6570fe20dd74efa9f551d14097a61f9eeb1"
+      },
+      {
+        "file": "contracts/msgr-23-4-desktop.yaml",
+        "key": "MSGR-23.4-DESKTOP",
+        "sha256": "dcd99ac129cb2b6975ec21b2f44d428d2f6156aaa1c327cbfdf207b751d85a88"
+      },
+      {
+        "file": "contracts/msgr-23-6-ios.yaml",
+        "key": "MSGR-23.6-IOS",
+        "sha256": "914fd46da0af2b9c09ee84160ba036317959ac7878260f880689dcfd26e4c880"
+      },
+      {
+        "file": "contracts/msgr-23-9-ios.yaml",
+        "key": "MSGR-23.9-IOS",
+        "sha256": "e6e6c5d432a04cb972a36035343d69e43d72fdccc5ece99c263c923d7318024c"
+      },
+      {
+        "file": "contracts/msgr-3-19-android.yaml",
+        "key": "MSGR-3.19-ANDROID",
+        "sha256": "912f8a6ed3cd5ee0f5e9e311bd69f1c14d48e1c0f9877b4c1a87330672a1358b"
+      },
+      {
         "file": "contracts/msgr-3-4-android.yaml",
         "key": "MSGR-3.4-ANDROID",
         "sha256": "e1a2cbdffc21a0673adb64d9f2c99286239aefeaacffe09eddef5d1aa49b612d"
@@ -217,6 +412,11 @@
         "file": "contracts/msgr-3-7-android.yaml",
         "key": "MSGR-3.7-ANDROID",
         "sha256": "86d4109f8fa098a754a876555f0770339c8af9956897738b159a10152da0fa87"
+      },
+      {
+        "file": "contracts/msgr-4-22-ios.yaml",
+        "key": "MSGR-4.22-IOS",
+        "sha256": "468f88a1e31a0b74589310c734e97ddcfb90233c9c125514b2e142c2545fb897"
       },
       {
         "file": "contracts/msgr-5-12-android.yaml",
@@ -292,6 +492,26 @@
         "file": "contracts/msgr-9-2-android.yaml",
         "key": "MSGR-9.2-ANDROID",
         "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      },
+      {
+        "file": "contracts/msgr-9-4-ios.yaml",
+        "key": "MSGR-9.4-IOS",
+        "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+      },
+      {
+        "file": "contracts/msgr-9-5-ios.yaml",
+        "key": "MSGR-9.5-IOS",
+        "sha256": "5c936c4e7bf0d634f28a762320c01ad5d8f258d5a6afad9a92977bb9c7816ade"
+      },
+      {
+        "file": "contracts/msgr-9-6-ios.yaml",
+        "key": "MSGR-9.6-IOS",
+        "sha256": "f23574194ee7a1b03335051cf8d7cb649f05371a2c5a514683fc930d2973f05f"
+      },
+      {
+        "file": "contracts/msgr-9-7-ios.yaml",
+        "key": "MSGR-9.7-IOS",
+        "sha256": "12be82fa4c7bd0c364ad5d53fcd701befd6ae0a8ac610f2f8f898a38b5ee1c84"
       }
     ],
     "candidates": [
@@ -675,6 +895,605 @@
                 }
               }
             }
+          },
+          {
+            "key": "MSGR-14.5-DESKTOP",
+            "requires": {
+              "fields": [
+                "sentSync.kind",
+                "sentSync.destinationAci",
+                "sentSync.timestamp",
+                "sentSync.content",
+                "reaction.timestamp",
+                "reaction.targetTimestamp",
+                "reaction.targetAuthorAci",
+                "reaction.emoji",
+                "reaction.remove"
+              ],
+              "wire": {
+                "reaction.emoji": {
+                  "name": "emoji",
+                  "nullable": false,
+                  "optional": false
+                },
+                "reaction.remove": {
+                  "name": "remove",
+                  "nullable": false,
+                  "optional": false
+                },
+                "reaction.targetAuthorAci": {
+                  "name": "targetAuthorAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "reaction.targetTimestamp": {
+                  "name": "targetTimestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "reaction.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.content": {
+                  "name": "content",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.destinationAci": {
+                  "name": "destinationAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.kind": {
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          },
+          {
+            "key": "MSGR-14.8-DESKTOP",
+            "requires": {
+              "fields": [
+                "sentSync.kind",
+                "sentSync.destinationAci",
+                "sentSync.timestamp",
+                "sentSync.content",
+                "pin.timestamp",
+                "pin.targetTimestamp",
+                "pin.targetAuthorAci",
+                "pin.unpin"
+              ],
+              "wire": {
+                "pin.targetAuthorAci": {
+                  "name": "targetAuthorAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "pin.targetTimestamp": {
+                  "name": "targetTimestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "pin.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "pin.unpin": {
+                  "name": "unpin",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.content": {
+                  "name": "content",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.destinationAci": {
+                  "name": "destinationAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.kind": {
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          },
+          {
+            "key": "MSGR-14.9-DESKTOP",
+            "requires": {
+              "fields": [
+                "sentSync.kind",
+                "sentSync.destinationAci",
+                "sentSync.timestamp",
+                "sentSync.content",
+                "timerUpdate.timestamp",
+                "timerUpdate.expireTimerSeconds",
+                "privacySync.kind",
+                "privacySync.timestamp",
+                "privacySync.readReceipts",
+                "privacySync.typingIndicators",
+                "privacySync.linkPreviews",
+                "privacySync.defaultTimerSeconds"
+              ],
+              "wire": {
+                "privacySync.defaultTimerSeconds": {
+                  "name": "defaultTimerSeconds",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.kind": {
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.linkPreviews": {
+                  "name": "linkPreviews",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.readReceipts": {
+                  "name": "readReceipts",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.typingIndicators": {
+                  "name": "typingIndicators",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.content": {
+                  "name": "content",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.destinationAci": {
+                  "name": "destinationAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.kind": {
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "timerUpdate.expireTimerSeconds": {
+                  "name": "expireTimerSeconds",
+                  "nullable": false,
+                  "optional": false
+                },
+                "timerUpdate.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          },
+          {
+            "key": "MSGR-15.7-DESKTOP",
+            "requires": {
+              "fields": [
+                "blockSync.kind",
+                "blockSync.timestamp",
+                "blockSync.peerAci",
+                "blockSync.blocked"
+              ],
+              "wire": {
+                "blockSync.blocked": {
+                  "name": "blocked",
+                  "nullable": false,
+                  "optional": false
+                },
+                "blockSync.kind": {
+                  "enum": [
+                    "blockSync"
+                  ],
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "blockSync.peerAci": {
+                  "name": "peerAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "blockSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          },
+          {
+            "key": "MSGR-15.8-DESKTOP",
+            "requires": {
+              "fields": [
+                "blockSync.kind",
+                "blockSync.timestamp",
+                "blockSync.peerAci",
+                "blockSync.blocked"
+              ],
+              "wire": {
+                "blockSync.blocked": {
+                  "name": "blocked",
+                  "nullable": false,
+                  "optional": false
+                },
+                "blockSync.kind": {
+                  "enum": [
+                    "blockSync"
+                  ],
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "blockSync.peerAci": {
+                  "name": "peerAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "blockSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
+          },
+          {
+            "key": "MSGR-18.5-IOS",
+            "requires": {
+              "fields": [
+                "v",
+                "sentSync.kind",
+                "sentSync.destinationAci",
+                "sentSync.timestamp",
+                "sentSync.content",
+                "sentSync.content.kind",
+                "text.body",
+                "text.timestamp",
+                "reaction.timestamp",
+                "reaction.targetTimestamp",
+                "reaction.targetAuthorAci",
+                "reaction.emoji",
+                "reaction.remove",
+                "edit.timestamp",
+                "edit.targetTimestamp",
+                "edit.body",
+                "pin.timestamp",
+                "pin.targetTimestamp",
+                "pin.targetAuthorAci",
+                "pin.unpin",
+                "timerUpdate.timestamp",
+                "timerUpdate.expireTimerSeconds",
+                "readSync.kind",
+                "readSync.timestamp",
+                "readSync.type",
+                "readSync.targetAuthorAci",
+                "readSync.timestamps",
+                "deleteSync.kind",
+                "deleteSync.timestamp",
+                "deleteSync.targetAuthorAci",
+                "deleteSync.targetTimestamp",
+                "blockSync.kind",
+                "blockSync.timestamp",
+                "blockSync.peerAci",
+                "blockSync.blocked",
+                "folderSync.kind",
+                "folderSync.timestamp",
+                "folderSync.folders",
+                "folderSync.folders.id",
+                "folderSync.folders.name",
+                "folderSync.folders.memberAcis",
+                "folderSync.folders.memberGroupIds",
+                "privacySync.kind",
+                "privacySync.timestamp",
+                "privacySync.readReceipts",
+                "privacySync.typingIndicators",
+                "privacySync.linkPreviews",
+                "privacySync.defaultTimerSeconds"
+              ],
+              "wire": {
+                "blockSync.blocked": {
+                  "name": "blocked",
+                  "nullable": false,
+                  "optional": false
+                },
+                "blockSync.kind": {
+                  "enum": [
+                    "blockSync"
+                  ],
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "blockSync.peerAci": {
+                  "name": "peerAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "blockSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "deleteSync.kind": {
+                  "enum": [
+                    "deleteSync"
+                  ],
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "deleteSync.targetAuthorAci": {
+                  "name": "targetAuthorAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "deleteSync.targetTimestamp": {
+                  "name": "targetTimestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "deleteSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "edit.body": {
+                  "name": "body",
+                  "nullable": false,
+                  "optional": false
+                },
+                "edit.targetTimestamp": {
+                  "name": "targetTimestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "edit.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "folderSync.folders": {
+                  "name": "folders",
+                  "nullable": false,
+                  "optional": false
+                },
+                "folderSync.folders.id": {
+                  "name": "id",
+                  "nullable": false,
+                  "optional": false
+                },
+                "folderSync.folders.memberAcis": {
+                  "name": "memberAcis",
+                  "nullable": false,
+                  "optional": false
+                },
+                "folderSync.folders.memberGroupIds": {
+                  "name": "memberGroupIds",
+                  "nullable": false,
+                  "optional": false
+                },
+                "folderSync.folders.name": {
+                  "name": "name",
+                  "nullable": false,
+                  "optional": false
+                },
+                "folderSync.kind": {
+                  "enum": [
+                    "folderSync"
+                  ],
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "folderSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "pin.targetAuthorAci": {
+                  "name": "targetAuthorAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "pin.targetTimestamp": {
+                  "name": "targetTimestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "pin.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "pin.unpin": {
+                  "name": "unpin",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.defaultTimerSeconds": {
+                  "name": "defaultTimerSeconds",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.kind": {
+                  "enum": [
+                    "privacySync"
+                  ],
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.linkPreviews": {
+                  "name": "linkPreviews",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.readReceipts": {
+                  "name": "readReceipts",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "privacySync.typingIndicators": {
+                  "name": "typingIndicators",
+                  "nullable": false,
+                  "optional": false
+                },
+                "reaction.emoji": {
+                  "name": "emoji",
+                  "nullable": false,
+                  "optional": false
+                },
+                "reaction.remove": {
+                  "name": "remove",
+                  "nullable": false,
+                  "optional": false
+                },
+                "reaction.targetAuthorAci": {
+                  "name": "targetAuthorAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "reaction.targetTimestamp": {
+                  "name": "targetTimestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "reaction.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "readSync.kind": {
+                  "enum": [
+                    "readSync"
+                  ],
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "readSync.targetAuthorAci": {
+                  "name": "targetAuthorAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "readSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "readSync.timestamps": {
+                  "name": "timestamps",
+                  "nullable": false,
+                  "optional": false
+                },
+                "readSync.type": {
+                  "enum": [
+                    "delivery",
+                    "read"
+                  ],
+                  "name": "type",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.content": {
+                  "name": "content",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.content.kind": {
+                  "enum": [
+                    "text",
+                    "reaction",
+                    "edit",
+                    "pin",
+                    "timerUpdate"
+                  ],
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.destinationAci": {
+                  "name": "destinationAci",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.kind": {
+                  "enum": [
+                    "sentSync"
+                  ],
+                  "name": "kind",
+                  "nullable": false,
+                  "optional": false
+                },
+                "sentSync.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "text.body": {
+                  "name": "body",
+                  "nullable": false,
+                  "optional": false
+                },
+                "text.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "timerUpdate.expireTimerSeconds": {
+                  "name": "expireTimerSeconds",
+                  "nullable": false,
+                  "optional": false
+                },
+                "timerUpdate.timestamp": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "optional": false
+                },
+                "v": {
+                  "name": "v",
+                  "nullable": false,
+                  "optional": false
+                }
+              }
+            }
           }
         ],
         "producers": [
@@ -709,7 +1528,43 @@
             "key": "MSGR-14.4-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-14-4-desktop.yaml",
-            "sha256": "69a03de1d846427e2ad175eec4f3bef9f1c7ccd535db223dc84ea88d98d78374"
+            "sha256": "71423c344cb66d5949daf09d4759e4d2489d6532396aea3f8919c232b89f55d1"
+          },
+          {
+            "key": "MSGR-14.5-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-5-desktop.yaml",
+            "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+          },
+          {
+            "key": "MSGR-14.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-8-desktop.yaml",
+            "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+          },
+          {
+            "key": "MSGR-14.9-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-9-desktop.yaml",
+            "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+          },
+          {
+            "key": "MSGR-15.7-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-7-desktop.yaml",
+            "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+          },
+          {
+            "key": "MSGR-15.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-8-desktop.yaml",
+            "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+          },
+          {
+            "key": "MSGR-18.5-IOS",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-18-5-ios.yaml",
+            "sha256": "f4d6475145f3b53ca5d6c555e112060dd1a3bdf58150655df7a13c9690c7a399"
           }
         ]
       },
@@ -761,7 +1616,43 @@
             "key": "MSGR-14.4-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-14-4-desktop.yaml",
-            "sha256": "69a03de1d846427e2ad175eec4f3bef9f1c7ccd535db223dc84ea88d98d78374"
+            "sha256": "71423c344cb66d5949daf09d4759e4d2489d6532396aea3f8919c232b89f55d1"
+          },
+          {
+            "key": "MSGR-14.5-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-5-desktop.yaml",
+            "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+          },
+          {
+            "key": "MSGR-14.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-8-desktop.yaml",
+            "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+          },
+          {
+            "key": "MSGR-14.9-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-9-desktop.yaml",
+            "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+          },
+          {
+            "key": "MSGR-15.7-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-7-desktop.yaml",
+            "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+          },
+          {
+            "key": "MSGR-15.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-8-desktop.yaml",
+            "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+          },
+          {
+            "key": "MSGR-18.5-IOS",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-18-5-ios.yaml",
+            "sha256": "f4d6475145f3b53ca5d6c555e112060dd1a3bdf58150655df7a13c9690c7a399"
           }
         ]
       },
@@ -777,11 +1668,19 @@
         "breaking": true,
         "breaking_consumers": [
           "MSGR-12.11-DESKTOP",
-          "MSGR-14.4-DESKTOP"
+          "MSGR-14.4-DESKTOP",
+          "MSGR-14.5-DESKTOP",
+          "MSGR-14.8-DESKTOP",
+          "MSGR-14.9-DESKTOP",
+          "MSGR-18.5-IOS"
         ],
         "details": [
           "MSGR-12.11-DESKTOP requires field(s) ['sentSync.content'] absent from the proposed contract",
-          "MSGR-14.4-DESKTOP requires field(s) ['sentSync.content'] absent from the proposed contract"
+          "MSGR-14.4-DESKTOP requires field(s) ['sentSync.content'] absent from the proposed contract",
+          "MSGR-14.5-DESKTOP requires field(s) ['sentSync.content'] absent from the proposed contract",
+          "MSGR-14.8-DESKTOP requires field(s) ['sentSync.content'] absent from the proposed contract",
+          "MSGR-14.9-DESKTOP requires field(s) ['sentSync.content'] absent from the proposed contract",
+          "MSGR-18.5-IOS requires field(s) ['sentSync.content'] absent from the proposed contract"
         ],
         "severity": "breaking",
         "error": false,
@@ -819,7 +1718,43 @@
             "key": "MSGR-14.4-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-14-4-desktop.yaml",
-            "sha256": "69a03de1d846427e2ad175eec4f3bef9f1c7ccd535db223dc84ea88d98d78374"
+            "sha256": "71423c344cb66d5949daf09d4759e4d2489d6532396aea3f8919c232b89f55d1"
+          },
+          {
+            "key": "MSGR-14.5-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-5-desktop.yaml",
+            "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+          },
+          {
+            "key": "MSGR-14.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-8-desktop.yaml",
+            "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+          },
+          {
+            "key": "MSGR-14.9-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-9-desktop.yaml",
+            "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+          },
+          {
+            "key": "MSGR-15.7-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-7-desktop.yaml",
+            "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+          },
+          {
+            "key": "MSGR-15.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-8-desktop.yaml",
+            "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+          },
+          {
+            "key": "MSGR-18.5-IOS",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-18-5-ios.yaml",
+            "sha256": "f4d6475145f3b53ca5d6c555e112060dd1a3bdf58150655df7a13c9690c7a399"
           }
         ]
       },
@@ -835,11 +1770,13 @@
         "breaking": true,
         "breaking_consumers": [
           "MSGR-12.11-DESKTOP",
-          "MSGR-14.4-DESKTOP"
+          "MSGR-14.4-DESKTOP",
+          "MSGR-18.5-IOS"
         ],
         "details": [
           "MSGR-12.11-DESKTOP: field 'text.body': producer serializes it as 'text' but the consumer decodes 'body'",
-          "MSGR-14.4-DESKTOP: field 'text.body': producer serializes it as 'text' but the consumer decodes 'body'"
+          "MSGR-14.4-DESKTOP: field 'text.body': producer serializes it as 'text' but the consumer decodes 'body'",
+          "MSGR-18.5-IOS: field 'text.body': producer serializes it as 'text' but the consumer decodes 'body'"
         ],
         "severity": "breaking",
         "error": false,
@@ -877,7 +1814,43 @@
             "key": "MSGR-14.4-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-14-4-desktop.yaml",
-            "sha256": "69a03de1d846427e2ad175eec4f3bef9f1c7ccd535db223dc84ea88d98d78374"
+            "sha256": "71423c344cb66d5949daf09d4759e4d2489d6532396aea3f8919c232b89f55d1"
+          },
+          {
+            "key": "MSGR-14.5-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-5-desktop.yaml",
+            "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+          },
+          {
+            "key": "MSGR-14.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-8-desktop.yaml",
+            "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+          },
+          {
+            "key": "MSGR-14.9-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-9-desktop.yaml",
+            "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+          },
+          {
+            "key": "MSGR-15.7-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-7-desktop.yaml",
+            "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+          },
+          {
+            "key": "MSGR-15.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-8-desktop.yaml",
+            "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+          },
+          {
+            "key": "MSGR-18.5-IOS",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-18-5-ios.yaml",
+            "sha256": "f4d6475145f3b53ca5d6c555e112060dd1a3bdf58150655df7a13c9690c7a399"
           }
         ]
       },
@@ -893,11 +1866,19 @@
         "breaking": true,
         "breaking_consumers": [
           "MSGR-12.11-DESKTOP",
-          "MSGR-14.4-DESKTOP"
+          "MSGR-14.4-DESKTOP",
+          "MSGR-14.5-DESKTOP",
+          "MSGR-14.8-DESKTOP",
+          "MSGR-14.9-DESKTOP",
+          "MSGR-18.5-IOS"
         ],
         "details": [
           "MSGR-12.11-DESKTOP: field 'sentSync.content': producer may emit null but the consumer cannot decode null",
-          "MSGR-14.4-DESKTOP: field 'sentSync.content': producer may emit null but the consumer cannot decode null"
+          "MSGR-14.4-DESKTOP: field 'sentSync.content': producer may emit null but the consumer cannot decode null",
+          "MSGR-14.5-DESKTOP: field 'sentSync.content': producer may emit null but the consumer cannot decode null",
+          "MSGR-14.8-DESKTOP: field 'sentSync.content': producer may emit null but the consumer cannot decode null",
+          "MSGR-14.9-DESKTOP: field 'sentSync.content': producer may emit null but the consumer cannot decode null",
+          "MSGR-18.5-IOS: field 'sentSync.content': producer may emit null but the consumer cannot decode null"
         ],
         "severity": "breaking",
         "error": false,
@@ -935,7 +1916,43 @@
             "key": "MSGR-14.4-DESKTOP",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-14-4-desktop.yaml",
-            "sha256": "69a03de1d846427e2ad175eec4f3bef9f1c7ccd535db223dc84ea88d98d78374"
+            "sha256": "71423c344cb66d5949daf09d4759e4d2489d6532396aea3f8919c232b89f55d1"
+          },
+          {
+            "key": "MSGR-14.5-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-5-desktop.yaml",
+            "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+          },
+          {
+            "key": "MSGR-14.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-8-desktop.yaml",
+            "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+          },
+          {
+            "key": "MSGR-14.9-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-9-desktop.yaml",
+            "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+          },
+          {
+            "key": "MSGR-15.7-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-7-desktop.yaml",
+            "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+          },
+          {
+            "key": "MSGR-15.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-8-desktop.yaml",
+            "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+          },
+          {
+            "key": "MSGR-18.5-IOS",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-18-5-ios.yaml",
+            "sha256": "f4d6475145f3b53ca5d6c555e112060dd1a3bdf58150655df7a13c9690c7a399"
           }
         ]
       },
@@ -951,11 +1968,13 @@
         "breaking": true,
         "breaking_consumers": [
           "MSGR-12.11-DESKTOP",
-          "MSGR-14.4-DESKTOP"
+          "MSGR-14.4-DESKTOP",
+          "MSGR-18.5-IOS"
         ],
         "details": [
           "MSGR-12.11-DESKTOP: field 'text.timestamp': producer may omit it but the consumer requires it present",
-          "MSGR-14.4-DESKTOP: field 'text.timestamp': producer may omit it but the consumer requires it present"
+          "MSGR-14.4-DESKTOP: field 'text.timestamp': producer may omit it but the consumer requires it present",
+          "MSGR-18.5-IOS: field 'text.timestamp': producer may omit it but the consumer requires it present"
         ],
         "severity": "breaking",
         "error": false,
@@ -988,7 +2007,7 @@
               "from": "      text.body:\n        name: body\n",
               "to": "      text.body:\n        name: message\n"
             },
-            "sha256": "7e22aa39322cc644b524b40caee006f14be5f582d592be7f9349874e17ab84b3"
+            "sha256": "dccb4504615dd7537434fe1067a8ff9abaa8e70f1e65580adb6aa26241f90274"
           }
         ]
       },
@@ -1039,7 +2058,7 @@
               "from": "      text.timestamp:\n        name: timestamp\n        nullable: false\n        optional: false",
               "to": "      text.timestamp:\n        name: timestamp\n        nullable: false\n        optional: false\n      text.quote:\n        name: quote\n        nullable: false\n        optional: false"
             },
-            "sha256": "803ed76277eea1f5d1ca1fce07adc692dfcd97f8a3159776a4ca6933e5ab2b81"
+            "sha256": "fbb00c09b484fdc72555648997f9fdb14af307f12c4a4da96ecb9fbd6c694622"
           }
         ]
       },
@@ -1086,6 +2105,42 @@
             "coverage": "registered-store",
             "record": "contracts/msgr-12-11-desktop.yaml",
             "sha256": "4ba20ff2fba74b69a8d73032d42d05b1a8bd995de28d4df54f3ca56cdf29a16d"
+          },
+          {
+            "key": "MSGR-14.5-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-5-desktop.yaml",
+            "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+          },
+          {
+            "key": "MSGR-14.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-8-desktop.yaml",
+            "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+          },
+          {
+            "key": "MSGR-14.9-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-9-desktop.yaml",
+            "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+          },
+          {
+            "key": "MSGR-15.7-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-7-desktop.yaml",
+            "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+          },
+          {
+            "key": "MSGR-15.8-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-15-8-desktop.yaml",
+            "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+          },
+          {
+            "key": "MSGR-18.5-IOS",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-18-5-ios.yaml",
+            "sha256": "f4d6475145f3b53ca5d6c555e112060dd1a3bdf58150655df7a13c9690c7a399"
           }
         ]
       },

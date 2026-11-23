@@ -47,7 +47,8 @@
   /** A message's inline thumbnail (search.js puts canvas.msg-thumb in the attachment block), or null. */
   const thumbOf = (m) => {
     if (m.dataset.kind !== 'attachment') return null;
-    const box = (m.className === 'msg-own' ? m : m.children[0])?.children[2];
+    // MSGR-11.89-DESKTOP: found by class, since a quoting row's quote block now leads the bubble.
+    const box = Array.from((m.className === 'msg-own' ? m : m.children[0])?.children ?? []).find((c) => c.className === 'msg-file');
     return box ? Array.from(box.children).find((c) => c.className === 'msg-thumb') ?? null : null;
   };
   /** The transcript's images in order: every message whose thumbnail shows. */

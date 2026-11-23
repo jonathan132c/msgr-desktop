@@ -59,14 +59,16 @@ export interface QuotePorts {
 export interface QuoteAuthors {
   /** The display name of `aci` as an author in the listed chat `m`, or null when it is not a participant there. */
   author(m: ChatMember, aci: string): string | null;
-  /** The quote views of one window's rows (resolved at read time; the synced state and the chat list each read at most once). */
-  views(m: ChatMember, quotes: readonly (TranscriptQuote | null)[]): QuoteView[];
+  /** The quote views of one window's rows (resolved at read time; the synced state and the chat list each read at most once).
+   * MSGR-11.89-DESKTOP: `listed`, when given, is the chat list (members()) the caller already built, used instead of a fresh read. */
+  views(m: ChatMember, quotes: readonly (TranscriptQuote | null)[], listed?: readonly ChatMember[]): QuoteView[];
   /**
    * The SENDER names of one window's rows by message id (<author aci>:<timestamp>), by the same rule a quote of that row is
    * attributed with (so the composer's quote chip names exactly who the sent quote will name); '' when the sender is not a
-   * participant of the chat (or the id is no message id). The synced state and the chat list are each read at most once.
+   * participant of the chat (or the id is no message id). The synced state and the chat list are each read at most once
+   * (MSGR-11.89-DESKTOP: the chat list not at all when the caller hands over the `listed` one it already built).
    */
-  authors(m: ChatMember, ids: readonly string[]): string[];
+  authors(m: ChatMember, ids: readonly string[], listed?: readonly ChatMember[]): string[];
 }
 
 type Applied = ReturnType<typeof readApplied>;
@@ -76,13 +78,13 @@ export function createQuoteAuthors(ports: QuotePorts): QuoteAuthors {
   const readState = (): Applied => { try { const store = ports.store(); return store ? readApplied(store) : null; } catch { return null; } };
   // members() rebuilds the whole chat list (chats.ts view() -> readApplied), and messages.open runs authors() every second:
   // it is read once per call, never once per row.
-  const readTitles = (): ReadonlyMap<string, string> => {
+  const readTitles = (listed?: readonly ChatMember[]): ReadonlyMap<string, string> => {
     const titles = new Map<string, string>();
-    for (const x of ports.members()) if (x.row.kind === 'direct' && x.aci && !titles.has(x.aci)) titles.set(x.aci, x.row.title);
+    for (const x of listed ?? ports.members()) if (x.row.kind === 'direct' && x.aci && !titles.has(x.aci)) titles.set(x.aci, x.row.title);
     return titles;
   };
   const lazy = <T>(read: () => T): (() => T) => { let memo: { v: T } | null = null; return () => (memo ??= { v: read() }).v; };
-  const reads = (): Reads => Object.freeze({ state: lazy(readState), titles: lazy(readTitles) });
+  const reads = (listed?: readonly ChatMember[]): Reads => Object.freeze({ state: lazy(readState), titles: lazy(() => readTitles(listed)) });
   const nameOf = (m: ChatMember, aci: string, r: Reads): string | null => {
     if (!isLowerUuid(aci)) return null;
     if (aci === ports.own()) return youLabel;
@@ -94,12 +96,12 @@ export function createQuoteAuthors(ports: QuotePorts): QuoteAuthors {
   };
   return Object.freeze({
     author: (m: ChatMember, aci: string) => nameOf(m, aci, reads()),
-    authors: (m: ChatMember, ids: readonly string[]): string[] => {
-      const r = reads();
+    authors: (m: ChatMember, ids: readonly string[], listed?: readonly ChatMember[]): string[] => {
+      const r = reads(listed);
       return ids.map((id) => { const p = parseMessageId(id); return (p ? nameOf(m, p.authorAci, r) : null) ?? ''; });
     },
-    views: (m: ChatMember, quotes: readonly (TranscriptQuote | null)[]): QuoteView[] => {
-      const r = reads();
+    views: (m: ChatMember, quotes: readonly (TranscriptQuote | null)[], listed?: readonly ChatMember[]): QuoteView[] => {
+      const r = reads(listed);
       return quotes.map((quote) => {
         if (quote === null) return noQuote;
         const id = parseMessageId(quote.id), name = id ? nameOf(m, id.authorAci, r) : null;
