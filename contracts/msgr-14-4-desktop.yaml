@@ -10,9 +10,9 @@ key: MSGR-14.4-DESKTOP
 #   messages.send (MSGR-14.1-DESKTOP) gains quoteRef: '' = no quote, else the opaque message ref of a LIVE message of the same
 #     listed chat; re-derived from the encrypted history (search.ts quotable, quotes.ts quoteOf); the quoted text is taken
 #     there, never from the renderer; an unknown, foreign-chat, deleted or disappeared ref refuses the call before any write.
-#   messages.list (MSGR-13.3-DESKTOP) rows gain quoteState ('' | available | unavailable), quoteAuthor (the QUOTED author's
-#     display name), quoteText (the live original's text) and quoteRef (its opaque message ref), resolved at read time, plus
-#     author (the row's SENDER named by the same attribution rule: the composer chip's author) and quotable (false for a
+#   messages.list (MSGR-13.3-DESKTOP) rows gain quoteState ('' | available | unavailable), quoteSender (the QUOTED message's
+#     sender's display name), quoteText (the live original's text) and quoteRef (its opaque message ref), resolved at read
+#     time, plus sender (the row's SENDER named by the same attribution rule: the composer chip's name) and quotable (false for a
 #     view-once message).
 # No aci, message id, conversation id or key is accepted or returned.
 exposedSurface:
@@ -96,7 +96,7 @@ consumes:
 
 localState:
   reference: 'a quote is stored as the quoted message id <author aci>:<timestamp> only (search.ts msgr-message-history/1 optional `quote` key, never indexed), never its text: no plaintext snapshot or cache exists, so a deleted (deleteMessage / deleteSync) or disappeared (expiresAt passed: excluded at once, pruned by the sweep) original resolves to unavailable and its text cannot reappear; the reference lives in the quoting message slot and goes with that message tombstone'
-  resolution: 'messages.list resolves each quote at read time against the chat live history (search.ts transcript); the quoted author is named from THAT chat participants (You, the direct peer title, a synced group member by direct title or username, else Someone) and never from the replying sender; an author who is no participant is unavailable; each row also carries its sender name by the same rule (author), so the composer chip attributes a group member exactly as the sent quote does'
+  resolution: 'messages.list resolves each quote at read time against the chat live history (search.ts transcript); the quoted author is named from THAT chat participants (You, the direct peer title, a synced group member by direct title or username, else Someone) and never from the replying sender; an author who is no participant is unavailable; each row also carries its sender name by the same rule (sender), so the composer chip attributes a group member exactly as the sent quote does'
   viewOnce: 'a received attachment document with a viewOnce file is recorded with the history slot marker viewOnce (true only): search.ts quotable() refuses it (messages.send with it as quoteRef is refused whole, nothing written or sent) and a quote naming it resolves unavailable whether the original is still live or consumed (deleted); the quote keeps only the id, so the view-once text never surfaces through a quote; messages.list quotable is false and the renderer offers no Reply on it'
   noLog: 'quote text is content: nothing in quotes.ts, messages.ts, search.ts, search-boundary.ts, compose.js, search.js or quote.js logs'
 

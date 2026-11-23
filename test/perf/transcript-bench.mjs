@@ -27,7 +27,7 @@ import { searchBoundary } from '../../dist/main/search-boundary.js';
 import { createMessageSearch } from '../../dist/main/search.js';
 import { capabilities, dispatchCapability, windowPreferences } from '../../dist/main/security.js';
 import { fakeSecretStore, filesUnder } from '../fixtures/fake-secret-store.mjs';
-import { benchDigest, comparison, dataset, medianRun, openMetric, openRuns, percentile, reportName, repoRoot, retainedDir, round, schema, scrollFrames, scrollMetric,
+import { benchDigest, comparison, dataset, medianRun, openPaintTarget, openRuns, percentile, reportName, repoRoot, retainedDir, round, schema, scrollFrames, scrollMetric,
   scrollRuns, scrollSummary, targets, ticket } from '../fixtures/transcript/bench-evidence.mjs';
 
 const within = (promise, ms, name) => Promise.race([promise,
@@ -120,13 +120,14 @@ async function main() {
       open: { runs: openRuns, perOpen, firstPaintMs: perOpen[0].paintMs, warmP50Ms: round(percentile(warm, 50)), warmP95Ms: p95, warmMaxMs: round(Math.max(...warm)) },
       scroll: { scrollRangePx: scrolled.max, viewportPx: scrolled.client, ...summary, trace, reportedRun: chosen, runs: passes.map((p) => p.summary) },
       comparison: comparison({ ...summary, runs: passes.map((p) => p.summary) }),
-      targets: { openPaint: { proposedMs: targets.openPaintMs, metric: openMetric, measuredMs: p95, met: p95 <= targets.openPaintMs },
+      // MSGR-11.76-DESKTOP: the cold first open is judged beside the warm (cached-derive) p95; openPaint.met needs both.
+      targets: { openPaint: openPaintTarget(perOpen),
         scrolling: { proposedFps: targets.fps, floorFps: targets.fpsFloor, metric: scrollMetric, measuredFps: summary.meanFps, met: summary.meanFps >= targets.fpsFloor } } };
     await mkdir(retainedDir, { recursive: true });
     await writeFile(new URL(reportName(process.platform, process.arch), retainedDir), JSON.stringify(report, null, 2) + '\n');
     store.close();
     process.stdout.write(`chat open (10,000 messages, ${report.dataset.rendered} rendered): first ${report.open.firstPaintMs} ms, warm p50 ${report.open.warmP50Ms} ms, p95 ${p95} ms`
-      + ` -> ${report.targets.openPaint.met ? 'met' : 'NOT met'} (proposed ${targets.openPaintMs} ms)\n`);
+      + ` -> warm ${report.targets.openPaint.warmMet ? 'met' : 'NOT met'}, cold ${report.targets.openPaint.coldMet ? 'met' : 'NOT met'} (proposed ${targets.openPaintMs} ms)\n`);
     process.stdout.write(`scroll: ${summary.frames} frames, mean ${summary.meanFps} fps, p95 frame ${summary.p95FrameMs} ms, ${summary.longFrames} long`
       + ` -> ${report.targets.scrolling.met ? 'met' : 'NOT met'} (proposed ${targets.fps} fps, display ${display.displayFrequency} Hz)\n`);
     process.stdout.write(`scroll p95 by pass: ${passes.map((p) => p.summary.p95FrameMs).join(' ')} ms (pass ${chosen + 1} reported)`

@@ -244,6 +244,32 @@ test('steady cost: an unchanged open chat of 200+ messages re-derives with ONE m
   } finally { await f.cleanup(); }
 });
 
+// MSGR-11.76-DESKTOP nit 5: in a chat past 200 messages, a reader anchored on the oldest shown message saw the content jump
+// when a receive evicted that message from the newest window (the keeper re-anchored on whatever showed after the shift).
+test('MSGR-11.76 N5 scrolled up at the window\'s oldest row: a receive that evicts the anchored message keeps the next shown message at its offset', async () => {
+  const f = await transcriptFixture();
+  try {
+    await f.search.recordMessageHistory(Array.from({ length: 190 }, (_, i) => ({ conversationId: ids.mara, id: `older${i}`, at: T - 2 * day - (i + 1) * 1000,
+      outgoing: i % 2 === 0, text: `Older line ${i + 1}`, expiresAt: null })));
+    const view = await loadTranscriptUi(f);
+    const loaded = await view.open(MARA);
+    assert.equal(loaded.messages.length, 200, 'precondition: the newest window is full');
+    // 60 px down: the oldest shown message (24..64 px) is the anchor, 4 px of it still showing; the second shows below it.
+    await view.scrollTo(60);
+    const oldest = view.t.children[0].dataset.messageRef, second = view.t.children[1].dataset.messageRef;
+    assert.equal(view.anchorOf().ref, oldest, 'precondition: anchored on the oldest shown message');
+    const kept = view.offset(second);
+    const ref = await f.receive('Evicts the oldest shown line');
+    await view.poll();
+    assert.equal(view.t.children.some((n) => n.dataset.messageRef === oldest), false, 'the anchored message left the newest window');
+    assert.deepEqual([view.t.children.length, view.geometry().newest], [200, ref]);
+    assert.equal(view.offset(second), kept, 'the next shown message did not move (measured offset)');
+    const g = view.geometry();
+    assert.deepEqual([g.atNewest, g.pill, view.t.dataset.position], [false, 'New messages', 'anchored'], 'still reading, the pill names what arrived');
+    assert.equal(view.anchorOf().ref, second, 'the surviving message is the anchor now');
+  } finally { await f.cleanup(); }
+});
+
 test('steady cost: a hidden page polls nothing; becoming visible re-derives once at once', async () => {
   const f = await transcriptFixture();
   try {

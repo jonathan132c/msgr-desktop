@@ -1,7 +1,7 @@
 {
   "schema": "msgr-viewer-cases/1",
   "ticket": "MSGR-14.11-DESKTOP",
-  "sourceDigest": "8b0540d20feedfd9c0a60c10dc9b08e27324a160f98592dd8e081faf74f49221",
+  "sourceDigest": "69bf99c9da130019d03bb112ea72ed9c1513ecf6fb0be22ae1beb94e64522b5a",
   "generated": "npm run viewer:evidence (plain node, the production worker code and reply check over the controlled fixtures)",
   "cases": [
     {

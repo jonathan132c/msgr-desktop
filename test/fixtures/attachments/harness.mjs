@@ -187,9 +187,11 @@ export async function attachmentsFixture(options) {
   const reads = { entries: [], active: 0, peak: 0, beforeRead: null };
   // Original sealer allocations, never copies; captured only inside this main-process test composition.
   const sealerBuffers = [];
-  const createSealer = (key, nonce, size) => createChunkSealer(key, nonce, size, (bytes) => {
+  const baseSealer = (key, nonce, size) => createChunkSealer(key, nonce, size, (bytes) => {
     const buffer = Buffer.alloc(bytes); sealerBuffers.push(buffer); return buffer;
   });
+  // MSGR-11.83-DESKTOP: `options.wrapSealer(base)` / `options.wrapMedia(media)` observe the two injected ports (the service unchanged).
+  const createSealer = options?.wrapSealer?.(baseSealer) ?? baseSealer;
   const raw = () => h.store();
   // MSGR-14.20-DESKTOP: the production decoder client over the in-process worker; the protection as main.ts composes it
   // (linked = the harness's link context with its store open), shown and unlocked unless a test says otherwise.
@@ -210,7 +212,7 @@ export async function attachmentsFixture(options) {
     routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), messages: () => f.messages, chats: () => h.chats, live: (ref) => liveMessage(h.search, h.chats, ref),
     dialogs: { pick: async () => { dialogs.picks++; return dialogs.pickPath; }, saveTo: async (name) => { dialogs.saves.push(name); await dialogs.onSave?.(); return dialogs.savePath; } },
     readPicked: (path) => readPicked(path, options?.pickedDeps), createSealer,
-    writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)), media: observedMedia });
+    writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)), media: options?.wrapMedia?.(observedMedia) ?? observedMedia });
   h.hooks.attachments = () => attachments.sink();
   h.hooks.settled.push(() => attachments.settled());
   const handlers = Object.freeze({ ...f.handlers, ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => f.receipts, () => attachments, () => f.quotes),

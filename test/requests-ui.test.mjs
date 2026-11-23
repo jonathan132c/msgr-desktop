@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
 import { blockDoc, reportFixture } from './fixtures/report/state.mjs';
-import { acceptDoc, cara, dora, refs, requestsFixture } from './fixtures/requests/state.mjs';
+import { acceptDoc, cara, dora, refs, requestsFixture, requestsSnapshot } from './fixtures/requests/state.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 /** The UI over the fixture: the bridge answers through the production dispatcher (payloads JSON-cloned as IPC does). */
@@ -260,6 +260,122 @@ test('MSGR-11.111 production UI: a failed Report whose row was rebuilt meanwhile
     await view.until(() => box.dataset.answer === 'failed', 'the failure answered');
     assert.equal(view.by('request-rows').contains(reportButton), false, 'canary: the opening row is gone');
     focusedIs(view, view.by('request-rows').children[0].children[2], 'the first remaining request\'s Accept');
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-11.78-DESKTOP (review nits of MSGR-13.6-DESKTOP), through the same production UI.
+// N1: accepting the LAST request lets chats.js hide the summary row on its next poll (workspace.css [hidden] = display:none,
+// where focus() is lost); Close / Escape must then put the keyboard on a visible control, the chat list's New message.
+test('MSGR-11.78 N1 production UI: closing the list after the last request was accepted focuses New message, not the hidden summary row', async () => {
+  const f = await requestsFixture();
+  try {
+    // A newer phone snapshot over the production initial-sync path leaves Cara's request the only one (Dora and the group blocked).
+    await f.snapshot(requestsSnapshot({ 'conv-dora': { blocked: true }, 'conv-club': { blocked: true } }));
+    const view = await ui(f);
+    assert.equal((await view.rendered(1)).requests, '1 message request');
+    const entry = view.by('chat-requests');
+    entry.click();
+    assert.deepEqual((await view.requestStep(1)).requests.map((r) => r.name), ['Unknown']);
+    view.by('request-rows').children[0].children[2].click();
+    const accepted = await view.requestStep(2);
+    assert.deepEqual([accepted.state, accepted.requests], ['accepted', []]);
+    await f.settled();
+    view.tick();
+    await view.until(() => entry.hidden === true, 'chats.js hid the summary row (no request left)');
+    view.key(view.by('request-rows'), 'Escape');
+    const closed = await view.requestStep(3);
+    assert.deepEqual([closed.state, closed.open], ['closed', false]);
+    assert.equal(view.by('new-message').disabled, false, 'canary: New message is enabled (linked)');
+    focusedIs(view, view.by('new-message'), 'focus on the chat list\'s New message, never the hidden summary row');
+  } finally { await f.cleanup(); }
+});
+
+// N2: while one Accept is in flight the other rows' Accept buttons are disabled (the muted :disabled look) and the list is
+// aria-busy, instead of silently dropping their clicks; both the answered (rebuilt list) and the failed path re-enable them.
+const deferred = () => { let release; const promise = new Promise((resolve, reject) => { release = { resolve, reject }; }); return { promise, ...release }; };
+const acceptButtons = (view) => view.by('request-rows').children.flatMap((n) => n.children.filter((c) => /\brequest-accept\b/.test(c.className)));
+/** The UI over the fixture with chats.accept held at the bridge until the test releases it (then answered by the dispatcher, or failed). */
+const heldUi = (f) => {
+  const held = [];
+  const view = loadChatsUi((channel, payload) => {
+    const answer = () => f.call(channel, JSON.parse(JSON.stringify(payload)));
+    if (channel !== 'chats.accept') return answer();
+    const gate = deferred(); held.push(gate);
+    return gate.promise.then(answer);
+  }, { requests: true });
+  return { view, held };
+};
+test('MSGR-11.78 N2 production UI: Accept buttons are disabled and the list aria-busy while an Accept is in flight; re-enabled after the answer', async () => {
+  const f = await requestsFixture();
+  try {
+    const { view: loading, held } = heldUi(f), view = await loading;
+    await view.rendered(1);
+    view.by('chat-requests').click();
+    await view.requestStep(1);
+    const [first, second] = acceptButtons(view);
+    assert.deepEqual([first.disabled, second.disabled], [false, false]);
+    first.click();
+    await view.until(() => held.length === 1, 'chats.accept is in flight (held)');
+    assert.deepEqual(acceptButtons(view).map((b) => b.disabled), [true, true], 'every Accept disabled while one is in flight');
+    assert.equal(view.by('request-rows').getAttribute('aria-busy'), 'true');
+    // acceptOne() invokes chats.accept synchronously (before its first await), so the count is final right after the click;
+    // view.idle() would wait on the held call itself.
+    second.dispatch('click', { isTrusted: true });
+    assert.equal(view.calls.filter((c) => c.channel === 'chats.accept').length, 1, 'no second chats.accept');
+    held[0].resolve();
+    const accepted = await view.requestStep(2);
+    assert.equal(accepted.state, 'accepted');
+    assert.deepEqual(acceptButtons(view).map((b) => b.disabled), [false], 'the rebuilt list\'s Accept is enabled');
+    assert.equal(view.by('request-rows').getAttribute('aria-busy'), null);
+    focusedIs(view, acceptButtons(view)[0], 'the keyboard on the next Accept (unchanged)');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.78 N2 production UI: a failed Accept re-enables the Accept buttons and gives the clicked one its focus back', async () => {
+  const f = await requestsFixture();
+  try {
+    const { view: loading, held } = heldUi(f), view = await loading;
+    await view.rendered(1);
+    view.by('chat-requests').click();
+    await view.requestStep(1);
+    const [first] = acceptButtons(view);
+    first.focus(); first.click();
+    await view.until(() => held.length === 1, 'chats.accept is in flight (held)');
+    assert.deepEqual(acceptButtons(view).map((b) => b.disabled), [true, true]);
+    held[0].reject(new Error('capability refused'));
+    const failed = await view.requestStep(2);
+    assert.deepEqual([failed.state, failed.note], ['failed', 'Couldn\'t accept Unknown. Try again.']);
+    assert.ok(view.by('request-rows').contains(first), 'canary: the row was kept (no reload)');
+    assert.deepEqual(acceptButtons(view).map((b) => b.disabled), [false, false], 're-enabled on the failure path');
+    assert.equal(view.by('request-rows').getAttribute('aria-busy'), null);
+    focusedIs(view, first, 'focus back on the clicked Accept');
+  } finally { await f.cleanup(); }
+});
+
+// N3: requests.js no longer keeps its own copy of chats.js's avatar rule (the tint table, initials() and the ref tint); a
+// request row's avatar is the one chats.js derives, asked over a synchronous msgr:avatar event (no global), so the accepted
+// request's chat row shows exactly the avatar its request row showed.
+test('MSGR-11.78 N3 production UI: a request row\'s avatar is chats.js\'s own rule (no duplicate table), equal to its chat row once accepted', async () => {
+  const source = await read('src/renderer/requests.js');
+  assert.doesNotMatch(source, /\btints\b|\binitials\s*=|'orange'|parseInt\(/, 'no duplicated tint table, initials() or tint derivation');
+  assert.match(source, /new CustomEvent\('msgr:avatar'/, 'asks chats.js for the avatar');
+  assert.match(await read('src/renderer/chats.js'), /addEventListener\('msgr:avatar'/, 'chats.js answers it with its own rule');
+  const f = await requestsFixture();
+  try {
+    const view = await ui(f);
+    await view.rendered(1);
+    view.by('chat-requests').click();
+    await view.requestStep(1);
+    const avatars = view.by('request-rows').children.map((n) => [n.dataset.title, n.children[0].textContent, n.children[0].className]);
+    assert.deepEqual(avatars.map(([title, initials]) => [title, initials]), [['Unknown', 'U'], ['Hiking crew', 'HC'], ['Dora Quinn', 'DQ']]);
+    assert.ok(avatars.every(([, , cls]) => /^avatar( tint-(orange|green|blue|purple))?$/.test(cls)), 'the shared avatar classes');
+    view.by('request-rows').children[0].children[2].click();
+    assert.equal((await view.requestStep(2)).state, 'accepted');
+    await f.settled();
+    view.tick();
+    const repainted = await view.rendered(2);
+    const chatRow = repainted.rows.find((r) => r.title === 'Unknown');
+    assert.deepEqual([chatRow.initials, chatRow.avatar], [avatars[0][1], avatars[0][2]], 'the chat row shows the avatar the request row showed');
   } finally { await f.cleanup(); }
 });
 

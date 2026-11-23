@@ -1,0 +1,165 @@
+# MSGR-11.70-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 936655d26b8a5bc35ef8f847b79ae285e7a91003 (git archive), overlaid with ONLY these test files: test/workspace-ui.test.mjs, test/fixtures/workspace/workspace-ui.mjs; built with the base sources.
+# Command: node --test test/workspace-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/workspace/prefix-red-msgr-11-70.mjs.
+✖ the workspace stays on the link screen until this computer is linked (the Conversations region shows) (5.840541ms)
+✖ once linked the workspace shows and the linked-state regions move into the chat list; Settings puts them back in place (1.623209ms)
+✔ the workspace view is sticky: a hidden Conversations region (a failed poll) does not throw the user back to the link screen (1.052542ms)
+✖ MSGR-11.70-DESKTOP N1: the Updates region leaves the hidden link page for the chat list in the workspace view, and returns in Settings (0.750167ms)
+✖ MSGR-11.70-DESKTOP N2: disabled accent and icon buttons are muted, from tokens only and keyed off :disabled alone (0.891125ms)
+✖ MSGR-12.13: undecided keeps the link screen; onboarding shows only #onboarding and the rail cannot leave it; done opens the workspace (1.366667ms)
+✔ MSGR-12.13: a done route goes straight to the workspace and never shows #onboarding; not before the linked signal (0.736875ms)
+✔ selecting a chat opens its conversation and renders the header from the row (name, avatar, verified, timer, call, pinned) (0.758875ms)
+✔ Back returns to the list without losing the selection, and re-entering shows the same conversation (0.621ms)
+✔ a click outside a row, or on a row that is not in the chat list, selects nothing (0.848166ms)
+✔ details start open where they are a column (>= 900 px) and closed where they would cover the conversation (0.816833ms)
+✔ the details toggle collapses and restores the details; the slide-over close button closes them (0.425584ms)
+✔ below 640 px, Back closes an open details slide-over, so it never covers the returned list (0.418375ms)
+✔ the details default follows a resize across 900 px: closed when they would become a slide-over, open when they become a column (1.539083ms)
+✔ below 640 px, opening a chat moves focus into the conversation (Back), since the focused row is hidden (0.917ms)
+✔ before a chat is selected the details are not rendered and the conversation shows a prompt instead of a blank area (0.520875ms)
+✔ the theme toggle starts from the OS mode, then switches html[data-theme] and its own label (0.966042ms)
+✔ ui.js has no authority: no bridge, network, storage or HTML injection, and adds no global (0.358625ms)
+✔ the rail carries Chats, Calls, conditional Stories, the theme toggle, Settings and the profile, each with an accessible label (0.520666ms)
+✔ the conversation header exposes avatar, name, verified state, timer, call, search and the details toggle; details controls are labelled (0.34425ms)
+✔ the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields and the folder names (0.293375ms)
+✔ workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story's 72/320/300 px (1.819708ms)
+✔ MSGR-16.5 AC2: fonts scale with the OS text size: no screen theme file sizes type in px (planted canaries prove the scan) (1.023208ms)
+✔ MSGR-16.5 AC2: no component overrides a shared token with a raw colour: a literal appears only as a named theme value (--name: ...) of its one theme file (1.273333ms)
+✔ MSGR-16.5 AC2: the shell, workspace and settings theme files hold no colour literal at all; the Appearance previews read the shared tokens' mode-fixed names (0.57775ms)
+✔ MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the artboard's durations and curves, var() colours and radii, #transcript-only rules and the reduced-motion mapping (5.472ms)
+✔ the generated tokens.css lets html[data-theme] override the OS mode in both directions, as the design's theme root does (0.399416ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 22
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 121.703083
+
+✖ failing tests:
+
+test at test/workspace-ui.test.mjs:16:1
+✖ the workspace stays on the link screen until this computer is linked (the Conversations region shows) (5.840541ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      '<!--idle-banner-->',
+      'idle-banner',
+      'link-layout',
+      '<!--delivery-->',
+  ...
+      'sync',
+  -   '<!--update-->',
+      'update',
+      '<!--idle-footer-->',
+      'idle-footer'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:21:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer' ],
+    expected: [ '<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', '<!--update-->', 'update', '<!--idle-footer-->', 'idle-footer' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-ui.test.mjs:23:1
+✖ once linked the workspace shows and the linked-state regions move into the chat list; Settings puts them back in place (1.623209ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      [
+        'idle-banner'
+      ],
+      [
+  ...
+      ],
+  +   [],
+      [
+  -     'update'
+  -   ],
+  -   [
+        'idle-footer'
+      ]
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:28:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'idle-banner' ], [ 'sync' ], [ 'delivery' ], [], [ 'idle-footer' ] ],
+    expected: [ [ 'idle-banner' ], [ 'sync' ], [ 'delivery' ], [ 'update' ], [ 'idle-footer' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-ui.test.mjs:46:1
+✖ MSGR-11.70-DESKTOP N1: the Updates region leaves the hidden link page for the chat list in the workspace view, and returns in Settings (0.750167ms)
+  AssertionError [ERR_ASSERTION]: #update is moved into #ws-update-slot
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:52:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-ui.test.mjs:70:1
+✖ MSGR-11.70-DESKTOP N2: disabled accent and icon buttons are muted, from tokens only and keyed off :disabled alone (0.891125ms)
+  AssertionError [ERR_ASSERTION]: both rules exist
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:74:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-ui.test.mjs:96:1
+✖ MSGR-12.13: undecided keeps the link screen; onboarding shows only #onboarding and the rail cannot leave it; done opens the workspace (1.366667ms)
+  AssertionError [ERR_ASSERTION]: nothing moved into the chat list
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      '<!--idle-banner-->',
+      'idle-banner',
+      'link-layout',
+      '<!--delivery-->',
+  ...
+      'sync',
+  -   '<!--update-->',
+      'update',
+      '<!--idle-footer-->',
+      'idle-footer'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:105:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ '<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer' ],
+    expected: [ '<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', '<!--update-->', 'update', '<!--idle-footer-->', 'idle-footer' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
