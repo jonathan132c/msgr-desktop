@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { baseline, benchDigest, comparison, dataset, medianRun, openMetric, openRuns, percentile, reportName, retainedDir, round, schema, scrollFrames, scrollMetric,
+import { baseline, benchDigest, coldOpenMetric, comparison, dataset, medianRun, openMetric, openRuns, percentile, reportName, retainedDir, round, schema, scrollFrames, scrollMetric,
   scrollRuns, scrollSummary, targets, ticket }
   from './fixtures/transcript/bench-evidence.mjs';
 
@@ -45,7 +45,11 @@ for (const { name, text } of reports) {
     for (const o of report.open.perOpen) assert.ok(ms(o.loadedMs) && ms(o.firstFrameMs) && ms(o.paintMs) && o.loadedMs < o.firstFrameMs && o.firstFrameMs < o.paintMs, JSON.stringify(o));
     const warm = report.open.perOpen.slice(1).map((o) => o.paintMs), p95 = round(percentile(warm, 95));
     assert.equal(report.open.firstPaintMs, report.open.perOpen[0].paintMs); assert.equal(report.open.warmP95Ms, p95);
-    assert.deepEqual(report.targets.openPaint, { proposedMs: targets.openPaintMs, metric: openMetric, measuredMs: p95, met: p95 <= targets.openPaintMs });
+    // MSGR-11.76-DESKTOP: the warm opens are all served from the cached derive, so the cold first open is judged too and
+    // `met` holds only when both are; an artifact judging the warm opens alone (no coldMs) is refused.
+    const cold = report.open.perOpen[0].paintMs, warmMet = p95 <= targets.openPaintMs, coldMet = cold <= targets.openPaintMs;
+    assert.deepEqual(report.targets.openPaint, { proposedMs: targets.openPaintMs, metric: openMetric, measuredMs: p95, warmMet,
+      coldMetric: coldOpenMetric, coldMs: cold, coldMet, met: warmMet && coldMet });
   });
   test(`${name}: the scroll run carries its raw frame trace and the ${targets.fps} fps target is re-derived from that trace`, () => {
     const s = report.scroll;

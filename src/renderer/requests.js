@@ -8,8 +8,10 @@
 // answers from the encrypted store); only Accept and Report write, both applied locally and synced to this account's other
 // devices, never sent to the requester. An accepted request leaves the list (chats.js shows it among the chats on its next
 // poll); one that is no longer a request (accepted elsewhere, gone) is dropped with a note, and a failed Accept keeps the row
-// with the reason. Escape or Close returns focus to the summary row; one Accept or Report runs at a time. Text is written
-// with textContent only. Signal: #requests data-state once per list step.
+// with the reason. Escape or Close returns focus to the summary row (MSGR-11.78-DESKTOP: to New message once chats.js hid that
+// row, the last request accepted); one Accept or Report runs at a time (MSGR-11.78-DESKTOP: while an Accept is in flight every
+// Accept is disabled and #request-rows aria-busy, re-enabled once it is answered or failed). Text is written with textContent
+// only. Signal: #requests data-state once per list step.
 // MSGR-15.8-DESKTOP Report (the iOS request panel's "Report", msgr-ios ConversationPresenter): only a TRUSTED click on a row's
 // Report opens the modal #report-confirm (naming the sender; its copy discloses what happens; focus on Cancel, Tab stays
 // inside). Cancel or Escape closes it, sends NOTHING and returns focus to that Report button; only a trusted click on its
@@ -31,26 +33,28 @@
   // MSGR-15.7-DESKTOP: block.js's confirm; a direct request's Block opens it, and an answered block reloads this list.
   const blockBox = by('block-confirm'), blockable = Boolean(blockBox);
   const reportedText = 'Blocked and removed. Reports stay on this device for now.', failedText = 'Could not complete that. Try again.';
-  const tints = ['', 'orange', 'green', 'blue', 'purple'];
   const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
   const count = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : 0);
-  const initials = (title) => {
-    const words = title.split(/\s+/).filter((w) => w !== ''), first = (w) => (w === undefined ? '' : Array.from(w)[0].toUpperCase());
-    return words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0]);
+  // MSGR-11.78-DESKTOP nit 3: the avatar (initials, ref tint) is chats.js's ONE rule, asked over a synchronous msgr:avatar
+  // event on the summary row (no global): chats.js writes initials and tint into the detail in place.
+  const avatarOf = (ref, title) => {
+    const detail = { ref, title, initials: '', tint: '' };
+    entry.dispatchEvent(new CustomEvent('msgr:avatar', { detail }));
+    return detail;
   };
   const say = (text) => { note.hidden = text === ''; note.textContent = text; };
   let session = null, accepting = false;
   const asking = { ref: null, title: '', opener: null };
 
   const row = (r) => {
-    const title = typeof r.title === 'string' && r.title !== '' ? r.title : 'Unknown', tint = tints[parseInt(r.ref.slice(-2), 16) % tints.length] || '';
-    const item = el('div', 'request-row'), avatar = el('span', tint ? `avatar tint-${tint}` : 'avatar'), name = el('span', 'request-row-name');
+    const title = typeof r.title === 'string' && r.title !== '' ? r.title : 'Unknown', look = avatarOf(r.ref, title);
+    const item = el('div', 'request-row'), avatar = el('span', look.tint ? `avatar tint-${look.tint}` : 'avatar'), name = el('span', 'request-row-name');
     item.setAttribute('role', 'listitem'); item.dataset.ref = r.ref; item.dataset.title = title;
-    avatar.setAttribute('aria-hidden', 'true'); avatar.textContent = initials(title); name.textContent = title;
+    avatar.setAttribute('aria-hidden', 'true'); avatar.textContent = look.initials; name.textContent = title;
     item.append(avatar, name);
     if (r.acceptable === true) {
       const accept = el('button', 'button-accent request-accept'); accept.type = 'button'; accept.textContent = 'Accept';
-      accept.setAttribute('aria-label', `Accept ${title}`); accept.addEventListener('click', () => { void acceptOne(item); });
+      accept.setAttribute('aria-label', `Accept ${title}`); accept.addEventListener('click', () => { void acceptOne(item, accept); });
       item.append(accept);
       // Report applies to the same direct requests Accept does (a group request has neither here).
       if (reportable) {
@@ -93,7 +97,10 @@
     if (panel.hidden) return;
     closeConfirm(false);
     session = null; panel.hidden = true; entry.setAttribute('aria-expanded', 'false'); rows.replaceChildren(); say('');
-    entry.focus();
+    // MSGR-11.78-DESKTOP: once the last request was accepted chats.js hides the summary row (display: none drops focus()), so
+    // the keyboard goes to the chat list's New message instead.
+    const compose = by('new-message');
+    (entry.hidden && compose && !compose.disabled ? compose : entry).focus();
     panel.dataset.state = 'closed';
   };
   /** Keep the keyboard in the list: the first remaining request's Accept, else Close. */
@@ -101,16 +108,26 @@
     const accepts = [...rows.children].map((n) => [...n.children].find((c) => c.tagName === 'BUTTON')).filter(Boolean);
     (accepts[0] ?? dismiss).focus();
   };
-  async function acceptOne(item) {
+  /** MSGR-11.78-DESKTOP: while an Accept is in flight every Accept is disabled (the muted :disabled look) and the list aria-busy. */
+  const busy = (on) => {
+    for (const n of [...rows.children]) for (const c of [...n.children]) if (/\brequest-accept\b/.test(c.className)) c.disabled = on;
+    if (on) rows.setAttribute('aria-busy', 'true'); else rows.removeAttribute('aria-busy');
+  };
+  async function acceptOne(item, button) {
     if (accepting || session === null) return;
-    accepting = true;
+    accepting = true; busy(true);
     try {
       const r = await bridge.invoke('chats.accept', { ref: item.dataset.ref }).catch(() => null);
       if (session === null) return;
-      if (r === null) { say(`Couldn't accept ${item.dataset.title}. Try again.`); panel.dataset.state = 'failed'; return; }
+      if (r === null) {
+        say(`Couldn't accept ${item.dataset.title}. Try again.`); panel.dataset.state = 'failed';
+        // The row is kept (no reload): disabling the focused Accept dropped its focus, so it gets it back.
+        busy(false); if (rows.contains(button)) button.focus();
+        return;
+      }
       await load(r.done === true ? 'accepted' : 'stale', r.done === true ? `${item.dataset.title} moved to your chats.` : `${item.dataset.title} is no longer a request.`);
       refocus();
-    } finally { accepting = false; }
+    } finally { accepting = false; busy(false); }
   }
   // Report's confirm: nothing is sent until a trusted click on its Report button; Cancel / Escape send nothing.
   function askReport(item, opener) {

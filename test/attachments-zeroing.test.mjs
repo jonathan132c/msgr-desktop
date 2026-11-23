@@ -11,6 +11,7 @@ import { maxStaged } from '../dist/main/attachments.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { alice } from './fixtures/messages/harness.mjs';
 import { attachmentsFixture, marker, pickedReadSpy, plaintextOf } from './fixtures/attachments/harness.mjs';
+import { jpegFixture } from './fixtures/attachments/exif-fixtures.mjs';
 import { within } from './fixtures/unlink/harness.mjs';
 
 const ALICE = 'Alice Liddell';
@@ -172,5 +173,28 @@ for (const cancellation of ['return', 'consumer failure']) {
       assert.ok(allZero(spy.entries[0].buffer), 'the entire allocation, including its unread suffix, is zero');
       assert.deepEqual(spy.state, { opens: 1, closes: 1 });
     } finally { await iterator?.return(); await rm(dir, { recursive: true, force: true }); }
+  });
+}
+
+// MSGR-11.83-DESKTOP N2: the worker's SANITIZED plaintext (the reply's own bytes) is zeroed when the staged slot is gone by
+// the time the worker answers (dropped meanwhile: stop(), the wipe's first step), not only on the sealed path.
+for (const dropped of [true, false]) {
+  test(`MSGR-11.83 N2 the worker's sanitized bytes are zeroed when the slot ${dropped ? 'was dropped while the worker ran (unavailable)' : 'survives (control: sealed and sent)'}`, async () => {
+    const replies = [];
+    let a;
+    a = await attachmentsFixture({ wrapMedia: (media) => ({ ...media, async prepare(bytes) {
+      const r = await media.prepare(bytes);
+      if (r.ok) replies.push({ bytes: r.bytes, copy: Buffer.from(r.bytes) });
+      if (dropped) a.attachments.stop();
+      return r;
+    } }) });
+    try {
+      const answer = await a.relay(await a.f.ref(ALICE), 'p.jpg', 'image/jpeg', jpegFixture());
+      assert.equal(answer.state, dropped ? 'unavailable' : 'queued');
+      assert.equal(replies.length, 1, 'one worker reply');
+      assert.ok(replies[0].copy.length > 100 && !allZero(replies[0].copy), 'fixture: the reply held the sanitized JPEG');
+      assert.ok(allZero(replies[0].bytes), 'the reply\'s sanitized plaintext allocation is zero');
+      if (dropped) assert.deepEqual([posts(a), a.store.calls.length], [0, 0], 'nothing requested or uploaded for a dropped slot');
+    } finally { await a.cleanup(); }
   });
 }

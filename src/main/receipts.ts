@@ -3,9 +3,9 @@ import { maxReadTimestamps, type LinkedEvent } from './account-sync-codec.js';
 import { applyAccountEvent, messageKey, rankOf, readAccountState, receiptRank, type ActivityPort, type HistoryPort } from './account-sync-reducers.js';
 import type { ChatMember, Chats } from './chats.js';
 import type { PeerReceipt, ReceiptType } from './messages-codec.js';
-import { blockedDirect } from './messages-policy.js';
+import { blockedDirect, readReceiptsOn } from './messages-policy.js';
 import type { MessageSearch } from './search.js';
-import { readApplied, type Ready, type SyncPorts } from './sync.js';
+import type { Ready, SyncPorts } from './sync.js';
 
 /**
  * Delivery and read receipts (MSGR-14.2-DESKTOP), main process only, following the iOS contracts of record: the published
@@ -17,7 +17,9 @@ import { readApplied, type Ready, type SyncPorts } from './sync.js';
  *   - applyPeer: a peer's receipt (already authorized before decryption and decrypted by messages.ts) names OUR messages.
  *     Only timestamps this account sent TO THAT PEER count (the `sent:<own aci>:<ts>` key, whose value is the destination,
  *     written by every sentSync: this computer's own sends and the phone's), so a peer can never mark another chat's message;
- *     they apply through the same readSync reducer (author = this account), and an applied change moves revision() once.
+ *     they apply through the same readSync reducer (author = this account), and an applied change moves revision() once;
+ *     MSGR-11.82-DESKTOP: revision(ids) moves only for the own messages whose state it changed, so messages.open folds in
+ *     only its window's (another open chat's revision stays put).
  *   - markRead: the user read the ACTIVE chat (search.js calls messages.read for the visible, selected chat only; a preview
  *     column never does). The candidates are the incoming messages of the chat's live transcript window (expired / deleted
  *     ones are not in it) whose receipt rank is below read. They are ALWAYS recorded read through ONE own-device readSync
@@ -49,15 +51,22 @@ export interface Receipts {
   markRead(chatRef: string): Promise<boolean>;
   /** The display state of each of this account's own message ids (<own aci>:<timestamp>); 'sent' when none is recorded. */
   states(ids: readonly string[]): readonly ReceiptState[];
-  /** Moves exactly when an applied peer receipt changed a state (in memory; messages.open folds it into its revision). */
-  revision(): number;
+  /**
+   * Moves exactly when an applied peer receipt changed a state (in memory). MSGR-11.82-DESKTOP: with `ids` (own message ids,
+   * <own aci>:<timestamp>) only when the state of one of THEM changed (messages.open folds in only its window's): the newest
+   * change among them (bounded: maxRevisionIds ids remembered, oldest forgotten; a forgotten one can only cause a repaint).
+   */
+  revision(ids?: readonly string[]): number;
 }
 
 const refused = () => new Error('receipt refused');
 const shown: Readonly<Record<string, ReceiptState>> = Object.freeze({ delivery: 'delivered', read: 'read' });
+/** MSGR-11.82-DESKTOP: how many own message ids keep the revision their state last changed at (revision(ids)). */
+export const maxRevisionIds = 10_000;
 
 export function createReceipts(ports: ReceiptPorts): Receipts {
   let revision = 0;
+  const changed = new Map<string, number>(); // MSGR-11.82-DESKTOP: own message id -> the revision its state last changed at
   const ready = (): Ready | null => {
     const ctx = ports.context(), store = ports.store();
     return ctx.state === 'ready-for-initial-sync' && store ? { ctx, store } : null;
@@ -66,8 +75,6 @@ export function createReceipts(ports: ReceiptPorts): Receipts {
     if (typeof chatRef !== 'string' || !/^[0-9a-f]{32}$/.test(chatRef)) return null;
     try { return ports.chats()?.members().find((m) => m.row.ref === chatRef) ?? null; } catch { return null; }
   };
-  /** The synced readReceipts switch; anything unreadable is OFF (no read signal leaves on doubt). */
-  const readReceiptsOn = (r: Ready) => { try { return readApplied(r.store)?.settings.readReceipts === true; } catch { return false; } };
   /** Blocked by THE block rule (MSGR-15.7-DESKTOP messages-policy.ts blockedDirect: the block:<aci> key decides when present, else the synced flag; fails closed). */
   const blocked = (r: Ready, aci: string) => blockedDirect(r, aci);
   return Object.freeze({
@@ -79,7 +86,15 @@ export function createReceipts(ports: ReceiptPorts): Receipts {
       if (timestamps.length === 0) return 'unchanged' as const;
       const outcome = await applyAccountEvent({ store: r.store, ownAci: own, history: ports.history(), activity: ports.chats() as ActivityPort | null },
         { v: 1, kind: 'readSync', timestamp: ports.now(), type: receipt.type, targetAuthorAci: own, timestamps });
-      if (outcome === 'applied') revision++;
+      if (outcome !== 'applied') return outcome;
+      revision++;
+      let after: typeof versions | null = null;
+      try { after = readAccountState(r.store).versions; } catch { /* unreadable: every named message counts as changed */ }
+      for (const id of timestamps.map((ts) => messageKey(own, ts))) {
+        if (after && after[`receipt:${id}`]?.[1] === versions[`receipt:${id}`]?.[1]) continue;
+        changed.delete(id); changed.set(id, revision);
+        if (changed.size > maxRevisionIds) changed.delete(changed.keys().next().value as string);
+      }
       return outcome;
     },
     async markRead(chatRef: string) {
@@ -110,6 +125,6 @@ export function createReceipts(ports: ReceiptPorts): Receipts {
       try { if (r) versions = readAccountState(r.store).versions; } catch { versions = {}; }
       return Object.freeze(ids.map((id) => shown[versions[`receipt:${id}`]?.[1] ?? ''] ?? 'sent'));
     },
-    revision: () => revision,
+    revision: (ids?: readonly string[]) => (ids === undefined ? revision : ids.reduce((n, id) => Math.max(n, changed.get(id) ?? 0), 0)),
   });
 }

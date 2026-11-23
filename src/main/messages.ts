@@ -9,7 +9,7 @@ import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
 import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, windowed } from './messages-group.js';
-import { accountVersions, blockDecides, blockedDirect, type AccountVersions } from './messages-policy.js';
+import { accountVersions, blockDecides, blockedDirect, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
 import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, processedEnvelope, readMessagesProgress, sameItem, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
@@ -34,7 +34,7 @@ const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type ===
 const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
 
 export function createMessages(ports: MessagePorts): Messages {
-  let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null;
+  let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null, pushed = 0;
   const inFlight = new Set<Promise<unknown>>();
   const draftSaves = new Map<string, Promise<unknown>>(); // MSGR-11.140-DESKTOP: one draft-save queue per conversation id
   const counts = Object.fromEntries(messageRefusals.map((r) => [r, 0])) as Record<MessageRefusal, number>;
@@ -248,14 +248,17 @@ export function createMessages(ports: MessagePorts): Messages {
    * Re-sends retained texts oldest first. One that can never go (its peer's bundle is refused: a changed identity or an
    * uninstallable bundle) is retired, so it neither blocks the texts behind it nor costs a fetch on every 200 / reconnect;
    * one that failed for another reason is skipped; one still cooling down after an offline failure is skipped; offline
-   * stops the pass. Runs on the lane.
+   * stops the pass. MSGR-11.82-DESKTOP: a retained receipt re-checks its gates NOW (messages-policy.ts retainedReceiptGated:
+   * blocked, or a read one with read receipts off) and is retired unsent when one fails. Runs on the lane.
    */
   async function drain(r: Ready) {
     for (const item of readMessagesProgress(r.store).outbound) {
-      if ((retryAfter.get(itemKey(item))?.at ?? 0) > ports.now()) continue;
-      if (await deliverAny(r, item)) continue;
-      if (offline()) return;
-      if (failure === 'retire') { const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); }
+      const gated = !isGroupItem(item) && retainedReceiptGated(r, item);
+      if (gated) counts.unsupported++;
+      else if ((retryAfter.get(itemKey(item))?.at ?? 0) > ports.now()) continue;
+      else if (await deliverAny(r, item)) continue;
+      else if (offline()) return;
+      if (gated || failure === 'retire') { const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); }
     }
   }
   /** The bounded immediate re-send of a refused entry's item (it reached no device), else it is retained (a typing item never is). */
@@ -373,12 +376,11 @@ export function createMessages(ports: MessagePorts): Messages {
     try { if (r && state) await replayOwnReaction(state, history, conversationId, msg, r.ctx.aci); } catch { /* fail closed: none */ }
     const before = chats.activity(conversationId);
     await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false });
-    // MSGR-14.2-DESKTOP: acknowledged only to a peer whose direct chat is listed (accepted): nothing reaches a pending requester.
-    if (members().some((m) => m.row.kind === 'direct' && m.aci === author && m.id === conversationId)) {
-      const list = deliveries.get(author) ?? []; if (list.length < maxReceiptTimestamps) deliveries.set(author, [...list, timestamp]); }
+    // MSGR-14.2-DESKTOP: owed a delivery receipt, acknowledged at the batch's flush only if its direct chat is listed (accepted).
+    deliveries.set(author, [...(deliveries.get(author) ?? []), [conversationId, timestamp]]);
   }
-  // Delivery receipts owed for the texts this handled batch recorded, per peer (sent once the batch is through, on the lane).
-  const deliveries = new Map<string, number[]>();
+  // The texts this handled batch recorded, per author, as [conversation id, timestamp] (acknowledged once the batch is through, on the lane).
+  const deliveries = new Map<string, [string, number][]>();
   /** One unique stamp per outgoing document (a text and a receipt in the same millisecond never share an outbox identity). */
   const stamp = () => { const t = Math.max(ports.now(), lastSent + 1); lastSent = t; return t; };
   /** Seals one receipt to `peerAci` and queues it (else retains it). Runs on the lane. */
@@ -390,9 +392,18 @@ export function createMessages(ports: MessagePorts): Messages {
     await retain(r, item);
     return false;
   }
+  /**
+   * One delivery receipt per peer for the batch's texts whose direct chat is listed (nothing reaches a pending requester).
+   * MSGR-11.82-DESKTOP: the chat list is read ONCE per flushed batch, not once per recorded text.
+   */
   async function flushDeliveries(): Promise<void> {
     const r = ready(), owed = [...deliveries]; deliveries.clear();
-    if (r) for (const [aci, timestamps] of owed) await receipt(r, aci, 'delivery', timestamps).catch(() => false);
+    if (!r || owed.length === 0) return;
+    const listed = new Set(members().filter((m) => m.row.kind === 'direct').map((m) => `${m.aci} ${m.id}`));
+    for (const [aci, texts] of owed) {
+      const stamps = texts.filter(([c]) => listed.has(`${aci} ${c}`)).map(([, t]) => t).slice(0, maxReceiptTimestamps);
+      if (stamps.length > 0) await receipt(r, aci, 'delivery', stamps).catch(() => false);
+    }
   }
   async function process(e: DeliveredEnvelope): Promise<void> {
     const r = ready(); if (!r || !peerEnvelope(e)) { gap = true; return; }
@@ -631,8 +642,12 @@ export function createMessages(ports: MessagePorts): Messages {
       if (handled !== null && handled !== cursor) { const latest = readMessagesProgress(r.store); if (latest.cursor !== handled) await save(r, { ...latest, cursor: handled }); }
       await flushDeliveries();
     }).catch(() => undefined),
+    // MSGR-11.82-DESKTOP: a burst of pushed envelopes is ONE batch, as start()'s replay: its delivery receipts are flushed once,
+    // after the last envelope queued on the lane (one receipt per peer), never one sealed outbox entry per envelope.
     received: (e: DeliveredEnvelope) => {
-      if (peerEnvelope(e)) void lane(async () => { try { await process(e); } finally { await flushDeliveries(); } }).catch(() => undefined);
+      if (!peerEnvelope(e) || stopped) return;
+      pushed++;
+      void lane(async () => { try { await process(e); } finally { if (--pushed === 0) await flushDeliveries(); } }).catch(() => undefined);
     },
     answered: (entry: Readonly<{ id: string; destinationAci: string; group?: true }>, answer: SendAnswer) => {
       if (typeof entry?.id === 'string' && entry.id.startsWith(messageIdPrefix)) void lane(() => correct(entry, answer)).catch(() => undefined);

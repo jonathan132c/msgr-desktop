@@ -47,16 +47,22 @@
       log.dataset.position = bottom ? 'newest' : 'anchored';
       log.dataset.settled = `${log.dataset.load ?? ''}:${log.dataset.refreshed ?? ''}`;
     };
-    /** Bottom-ness and the anchor (the first message whose bottom edge is below the top edge) from the geometry as it is. */
+    /** Bottom-ness and the anchor (the first message whose bottom edge is below the top edge) from the geometry as it is.
+     * MSGR-11.76-DESKTOP: the anchor also keeps the messages showing below it (`next`, ref + offset), so when a re-derive
+     * evicts the anchor from the newest window the first of them still shown holds its offset instead of the content jumping. */
     const measure = () => {
       bottom = log.scrollHeight - log.clientHeight - log.scrollTop <= slack;
       anchor = null;
       const kids = Array.from(log.children);
       let node = bottom ? kids[kids.length - 1] ?? null : null;
       if (!bottom) {
-        for (const n of kids) {
-          const at = rel(n);
-          if (at + n.getBoundingClientRect().height > 0) { anchor = { ref: n.dataset.messageRef ?? '', at }; node = n; break; }
+        for (let i = 0; i < kids.length; i++) {
+          const n = kids[i], at = rel(n);
+          if (at + n.getBoundingClientRect().height > 0) {
+            const next = [];
+            for (let j = i + 1; j < kids.length; j++) { const below = rel(kids[j]); if (below >= log.clientHeight) break; next.push({ ref: kids[j].dataset.messageRef ?? '', at: below }); }
+            anchor = { ref: n.dataset.messageRef ?? '', at, next }; node = n; break;
+          }
         }
       }
       if (node !== null) marks.set(node, { seq: ++seq, owner: log, bottom, at: anchor === null ? 0 : anchor.at });
@@ -73,10 +79,16 @@
       measure();
     };
     /** Moves the anchored message back to its offset; a gone anchor takes the newest mark the content carries (nodes
-     * handed in from another column), else re-anchors on what shows now. */
+     * handed in from another column), else (MSGR-11.76-DESKTOP: evicted from the newest window) the first message that
+     * showed below it and is still shown, at that message's offset, else re-anchors on what shows now. */
     const restore = () => {
-      const n = anchor === null ? null : find(anchor.ref);
-      if (n === null) { if (!adopt(true)) measure(); return; }
+      let n = anchor === null ? null : find(anchor.ref);
+      if (n === null) {
+        if (adopt(true)) return;
+        const next = anchor?.next ?? [];
+        for (let i = 0; i < next.length && n === null; i++) { n = find(next[i].ref); if (n !== null) anchor = { ref: next[i].ref, at: next[i].at, next: next.slice(i + 1) }; }
+        if (n === null) { measure(); return; }
+      }
       const drift = rel(n) - anchor.at;
       if (drift !== 0) log.scrollTop += drift;
     };

@@ -1,0 +1,65 @@
+# MSGR-11.84-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 5152c752f33e34816d22ff46a5ea2f0c5bc68864 (git archive), overlaid with ONLY these test files: test/media-viewer-ui.test.mjs, test/attachments-image.test.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11\.84 test/media-viewer-ui.test.mjs test/attachments-image.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/viewer/prefix-red-msgr-11-84.mjs.
+✖ MSGR-11.84 N1: single-flight in main: while one view is in the decoder, a second ask opens NO ciphertext (no record blob read, no whole-file decrypt) until the first settled; both then answer ready and every plaintext is zeroed (3287.930208ms)
+✖ MSGR-11.84 N2a: a horizontal-only wheel scroll keeps its default (the page may scroll) and zooms nothing (8017.001708ms)
+✖ MSGR-11.84 N2b: a plain wheel zooms in proportion to deltaY: ten trackpad events of 10 px scale like one 100 px notch (x1.25), not x1.25 each (3834.198875ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11989.580458
+
+✖ failing tests:
+
+test at test/attachments-image.test.mjs:204:1
+✖ MSGR-11.84 N1: single-flight in main: while one view is in the decoder, a second ask opens NO ciphertext (no record blob read, no whole-file decrypt) until the first settled; both then answer ready and every plaintext is zeroed (3287.930208ms)
+  AssertionError [ERR_ASSERTION]: the second ask opened nothing while the first view was in flight
+  
+  4 !== 3
+  
+      at TestContext.<anonymous> (file://<base>/test/attachments-image.test.mjs:226:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/media-viewer-ui.test.mjs:134:1
+✖ MSGR-11.84 N2a: a horizontal-only wheel scroll keeps its default (the page may scroll) and zooms nothing (8017.001708ms)
+  AssertionError [ERR_ASSERTION]: deltaX only: not swallowed
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/media-viewer-ui.test.mjs:143:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/media-viewer-ui.test.mjs:151:1
+✖ MSGR-11.84 N2b: a plain wheel zooms in proportion to deltaY: ten trackpad events of 10 px scale like one 100 px notch (x1.25), not x1.25 each (3834.198875ms)
+  AssertionError [ERR_ASSERTION]: ten 10 px events: 8
+      at TestContext.<anonymous> (file://<base>/test/media-viewer-ui.test.mjs:158:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
