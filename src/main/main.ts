@@ -173,7 +173,7 @@ export async function composeLink(): Promise<LinkFlow> {
   if (server.state !== 'configured') return link;
   const opened = await deviceStore();
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
-  openStore = opened.store;
+  openStore = opened.store; storeOpened();
   await disappearing.sweepNow().catch(() => 0); await stories.start();
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
     store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
@@ -311,11 +311,14 @@ const appearance = createAppearance({ store: () => openStore }); // MSGR-16.5-DE
 const paintTheme = (mode: AppearanceMode): void => { nativeTheme.themeSource = mode; };
 const appearanceRestoreWaitMs = 1500;
 let launchLink: Promise<unknown> | null = null;
+// MSGR-11.162-DESKTOP: composeLink resolves launchStore as soon as openStore is set (before the disappearing sweep / stories start);
+// launchLink settling covers its early returns (unconfigured, failed open). Neither before the timer = restore() answers what it can.
+let launchStore: Promise<void> | null = null, storeOpened: () => void = () => {};
 /** The stored mode once the launch's store open settled; past appearanceRestoreWaitMs whatever restore() answers then. */
 async function restoredAppearance(): Promise<AppearanceMode> {
   if (launchLink !== null) {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([launchLink.then(() => null, () => null), new Promise((resolve) => { timer = setTimeout(() => resolve(null), appearanceRestoreWaitMs); })]);
+    await Promise.race([launchStore, launchLink.then(() => null, () => null), new Promise((resolve) => { timer = setTimeout(() => resolve(null), appearanceRestoreWaitMs); })]);
     clearTimeout(timer);
   }
   return appearance.restore();
@@ -458,9 +461,10 @@ function composePrekeys() {
     exclusive: (work) => initialSync.exclusive(work) });
 }
 let prekeys = composePrekeys();
-async function openWindow(): Promise<void> {
+async function openWindow(pending?: Promise<number>): Promise<void> {
   // MSGR-16.5-DESKTOP AC2: the OS text size, read for each window opened, is its rem base (text-size.ts), so all type scales.
-  const scale = await osTextScale(process.platform, execTextSize);
+  // MSGR-11.162-DESKTOP: the launch window takes the read whenReady started beside the appearance wait (no serial stacking).
+  const scale = await (pending ?? osTextScale(process.platform, execTextSize));
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
     minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload, defaultFontSize: defaultFontSizeFor(scale) } });
   mainWindow.webContents.setWindowOpenHandler(() => windowOpenAction());
@@ -532,14 +536,16 @@ void app.whenReady().then(async () => {
     void deviceStore();
     // MSGR-12.10-DESKTOP: the launch idle check runs before the watcher starts; an expired computer wipes and relinks
     // (wipeOnce makes the old service's start() inert), and the hourly check keeps the clock while it runs.
+    launchStore = new Promise((resolve) => { storeOpened = resolve; });
     launchLink = composeLink();
     void launchLink.then(() => idle.check()).then(() => unlink.start(), () => unlink.start());
     idleTimer = setInterval(() => { void idle.check(); }, checkIntervalMs);
     idleTimer.unref();
     disappearing.start((fn, ms) => { const t = setInterval(fn, ms); t.unref(); return () => clearInterval(t); });
   } else link = staticLinkFlow('failed', 'store');
+  const firstScale = osTextScale(process.platform, execTextSize);
   paintTheme(await restoredAppearance());
-  void openWindow();
+  void openWindow(firstScale);
   updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
 });

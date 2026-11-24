@@ -77,7 +77,7 @@ test('MSGR-11.57 main.ts: the guard is installed before the startup wipe, capabi
   const source = await readFile(new URL('src/main/main.ts', root), 'utf8');
   const at = (needle) => { const i = source.indexOf(needle); assert.notEqual(i, -1, needle); return i; };
   const guard = at('guardProcessEarly({ proc: process');
-  for (const later of ['await completeWipeAtStartup(', 'serveCapabilities(Object.freeze(', 'void openWindow();', 'composeDiagnostics(profileDir);']) {
+  for (const later of ['await completeWipeAtStartup(', 'serveCapabilities(Object.freeze(', 'void openWindow(firstScale);', 'composeDiagnostics(profileDir);']) {
     assert.ok(guard < at(later), `the guard precedes ${later}`);
   }
   assert.match(source, /startPrivateDiagnostics\(\{ early: earlyGuard,/, 'the composition attaches to the guard');
