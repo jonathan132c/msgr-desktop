@@ -23,7 +23,8 @@ The controller must capture the pre-fix evidence with:
 node test/fixtures/attachments/prefix-red-cross-chat.mjs 6d828c75bc5320718ed1c91a9d0492e55a50c4ea
 ```
 
-The runner archives that revision into a fresh temporary directory **inside this worktree**, overlays only the new UI
+The runner archives that revision into a fresh temporary directory **inside this worktree** (its `.prefix-red-cross-chat-*`
+prefix is git-ignored, MSGR-11.168, so an interrupted run leaves nothing untracked), overlays only the new UI
 suite, builds the unmodified base sources and runs only the three `MSGR-14.21` tests. It uses the archived renderer even if
 `MSGR_RENDERER_SRC` was set by its caller. It writes `prefix-red-cross-chat.log` here only when all three cases fail on the
 intended other-chat note assertion; a build error, module load error, timeout or different assertion does not qualify.

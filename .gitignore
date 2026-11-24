@@ -8,3 +8,5 @@ coverage/
 .claude/settings.local.json
 # receipt-collector-proof.mjs scratch() copies; ignored so an interrupted run is never committed
 .receipt-collector-*
+# prefix-red-cross-chat.mjs scratch dir (removed in its finally; ignored so a crashed run is never committed)
+.prefix-red-cross-chat-*

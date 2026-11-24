@@ -16,6 +16,9 @@ const revision = execFileSync('git', ['rev-parse', `${base}^{commit}`], { cwd: r
 const suite = 'test/attachments-ui.test.mjs';
 const args = ['--test', '--test-reporter=tap', '--test-timeout=120000', '--test-name-pattern=MSGR-14\\.21 ', suite];
 const expected = ['drop', 'paste', 'picker'].map((input) => `MSGR-14.21 ${input}: other-chat refusal and retry recovery`);
+// Inside the worktree on purpose (retained/README.md): the base `npm run build` and the symlinked work/node_modules
+// resolve modules from this repo, so an os.tmpdir() location is declined; removed in the finally below, and (MSGR-11.168)
+// git-ignored as .prefix-red-cross-chat-* so a crashed run never shows as untracked.
 const work = await mkdtemp(join(root, '.prefix-red-cross-chat-'));
 const redact = (s) => (s ?? '').split(work).join('<base>').split(root).join('<repo>/');
 try {
