@@ -361,3 +361,49 @@ test('MSGR-11.98 R1 positive control: with 4000 ms of send latency an Undo at on
     assert.deepEqual(view(f), before, 'restored exactly');
   } finally { await f.cleanup(); }
 });
+
+// MSGR-11.77-DESKTOP (tests named MSGR-11.77, the MSGR-13.4 review nits; red on the pre-fix base: fixtures/folders/prefix-red.mjs
+// <base> MSGR-11.77). The observation seams are test-side only: a JSON.parse / Array.prototype.includes spy installed around the
+// call under test and removed in finally; nothing in production counts.
+/** Runs `work` with `target[name]` wrapped so `seen(this, args)` decides which calls count; restores it before returning. */
+async function counting(target, name, seen, work) {
+  const original = target[name];
+  let n = 0;
+  target[name] = function (...args) { if (seen(this, args)) n++; return original.apply(this, args); };
+  try { await work(); } finally { target[name] = original; }
+  return n;
+}
+
+test('MSGR-11.77 N1 chats.folders polls over an unchanged account state build no folder list; any folder write does', async () => {
+  const f = await foldersFixture();
+  try {
+    await threeFolders(f);
+    const first = f.folders.folders(), stored = readAccountState(f.h.store()).versions.folders[1], revisions = [];
+    const parses = await counting(JSON, 'parse', (_self, [text]) => text === stored, async () => {
+      for (let poll = 0; poll < 5; poll++) revisions.push((await f.call('chats.folders')).revision);
+    });
+    assert.equal(parses, 0, 'five polls of the same account state parse the stored folder list no more (pre-fix: once per poll)');
+    assert.deepEqual([f.folders.folders() === first, new Set(revisions).size], [true, 1], 'the same list, the same revision');
+    assert.equal(Object.isFrozen(first[1].memberAcis), true, 'a shared list nobody can change');
+    await f.call('chats.folderRename', { ref: (await f.tabs())[2].ref, name: 'Bee' });
+    const renamed = f.folders.folders();
+    assert.deepEqual([renamed === first, renamed.map((x) => x.name)], [false, ['A', 'Bee', 'C']], 'a write is seen at once');
+    assert.notEqual((await f.call('chats.folders')).revision, revisions[0]);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.77 N2 tabs() tests folder membership against one Set per folder: no member-array scan per row, the same tabs', async () => {
+  const f = await foldersFixture();
+  try {
+    await threeFolders(f);
+    const rows = f.h.chats.members(); // the members port answered once, so only chat-folders.ts runs inside tabs()
+    const service = createChatFolders({ store: () => f.h.store(), linked: () => true, ownAci: () => f.h.ctx.aci, members: () => rows,
+      emit: (event) => f.h.account.emit(event), now: () => f.h.clock.now });
+    const held = new Set([alice, groupId]);
+    let tabs = null;
+    const scans = await counting(Array.prototype, 'includes', (self) => Array.isArray(self) && self.some((x) => held.has(x)), () => { tabs = service.tabs(); });
+    assert.equal(scans, 0, 'no linear scan of a folder\'s members (pre-fix: one per listed row per folder)');
+    assert.deepEqual(tabs.map((t) => [t.kind, t.name, [...t.rows].sort()]), [['all', '', [refs.alice, refs.group, refs.self].sort()], ['user', 'A', []],
+      ['user', 'B', [refs.alice, refs.group].sort()], ['user', 'C', []], ['unread', '', []]]);
+  } finally { await f.cleanup(); }
+});

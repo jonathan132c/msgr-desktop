@@ -1,0 +1,222 @@
+# MSGR-11.77-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 5883168 (git archive), overlaid with ONLY these test files: test/chat-folders.test.mjs, test/chat-folders-capability.test.mjs, test/folders-ui.test.mjs, test/fixtures/folders/folders-ui.mjs, test/fixtures/folders/state.mjs, test/fixtures/chats/chats-ui.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11.77 test/chat-folders.test.mjs test/chat-folders-capability.test.mjs test/folders-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/folders/prefix-red.mjs.
+✖ MSGR-11.77 N3 a write resolves every relayed folder ref against ONE live-folder read; an unknown ref still refuses the whole call (942.940709ms)
+✖ MSGR-11.77 N1 chats.folders polls over an unchanged account state build no folder list; any folder write does (1042.335542ms)
+✖ MSGR-11.77 N2 tabs() tests folder membership against one Set per folder: no member-array scan per row, the same tabs (680.203958ms)
+✖ MSGR-11.77 N1 no chats.folders poll while the window is hidden; shown again it re-derives once at once, then polls every 1 s (368.931209ms)
+✔ MSGR-11.77 N4 positive control (declined: holds since MSGR-13.7): with no folders the row menu still takes focus and closes by keyboard, and its placeholder sends nothing (347.798541ms)
+✖ MSGR-11.77 N5 move: a refused chats.folderMove is said once in #folder-undo-live and shown in #folder-note; a later move that lands clears it (3750.8875ms)
+✖ MSGR-11.77 N5 reorder: a refused chats.folderReorder is said in #folders-status, as a refused rename or create is (484.65125ms)
+✔ MSGR-11.77 N5 delete positive control (declined: holds since MSGR-11.98 R6, above): a refused delete is already said and shown (2.045333ms)
+✖ MSGR-11.77 N6 a 256-character folder name: the pill is cut to one line by the stylesheet and still carries the whole name (3016.823ms)
+✖ MSGR-11.77 N7 the row menu shares the rows' grid cell above them, so opening it pushes no row down; the folder menu is unchanged (0.8045ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 2
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8169.767916
+
+✖ failing tests:
+
+test at test/chat-folders-capability.test.mjs:139:1
+✖ MSGR-11.77 N3 a write resolves every relayed folder ref against ONE live-folder read; an unknown ref still refuses the whole call (942.940709ms)
+  AssertionError [ERR_ASSERTION]: three refs, one read (pre-fix: one per ref)
+  + actual - expected
+  
+    [
+  +   3,
+  -   1,
+      [
+        'C',
+        'B',
+        'A'
+      ]
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-folders-capability.test.mjs:153:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 3, [ 'C', 'B', 'A' ] ],
+    expected: [ 1, [ 'C', 'B', 'A' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-folders.test.mjs:377:1
+✖ MSGR-11.77 N1 chats.folders polls over an unchanged account state build no folder list; any folder write does (1042.335542ms)
+  AssertionError [ERR_ASSERTION]: five polls of the same account state parse the stored folder list no more (pre-fix: once per poll)
+  
+  5 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-folders.test.mjs:385:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 5,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-folders.test.mjs:395:1
+✖ MSGR-11.77 N2 tabs() tests folder membership against one Set per folder: no member-array scan per row, the same tabs (680.203958ms)
+  AssertionError [ERR_ASSERTION]: no linear scan of a folder's members (pre-fix: one per listed row per folder)
+  
+  3 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-folders.test.mjs:405:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/folders-ui.test.mjs:524:1
+✖ MSGR-11.77 N1 no chats.folders poll while the window is hidden; shown again it re-derives once at once, then polls every 1 s (368.931209ms)
+  AssertionError [ERR_ASSERTION]: 10 s hidden: no folder poll (pre-fix: one per second)
+  
+  11 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/folders-ui.test.mjs:532:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 11,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/folders-ui.test.mjs:559:1
+✖ MSGR-11.77 N5 move: a refused chats.folderMove is said once in #folder-undo-live and shown in #folder-note; a later move that lands clears it (3750.8875ms)
+  AssertionError [ERR_ASSERTION]: said and shown; focus back on the row
+  + actual - expected
+  
+    [
+  +   0,
+  -   1,
+      {
+  +     shown: false,
+  +     text: ''
+  -     shown: true,
+  -     text: "Couldn't move Note to Self."
+      },
+      <ref *1> {
+        _client: null,
+        _hidden: false,
+        _id: null,
+  
+      at TestContext.<anonymous> (file://<base>/test/folders-ui.test.mjs:569:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [Array],
+    expected: [Array],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/folders-ui.test.mjs:580:1
+✖ MSGR-11.77 N5 reorder: a refused chats.folderReorder is said in #folders-status, as a refused rename or create is (484.65125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - "Couldn't reorder the folders."
+  
+      at TestContext.<anonymous> (file://<base>/test/folders-ui.test.mjs:587:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: "Couldn't reorder the folders.",
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/folders-ui.test.mjs:597:1
+✖ MSGR-11.77 N6 a 256-character folder name: the pill is cut to one line by the stylesheet and still carries the whole name (3016.823ms)
+  AssertionError [ERR_ASSERTION]: the accessible name and the hover title are the whole name
+  + actual - expected
+  
+    [
+      'Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name L',
+  +   ''
+  -   'Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name L'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/folders-ui.test.mjs:605:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name L', '' ],
+    expected: [ 'Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name L', 'Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name Long folder name L' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/folders-ui.test.mjs:613:1
+✖ MSGR-11.77 N7 the row menu shares the rows' grid cell above them, so opening it pushes no row down; the folder menu is unchanged (0.8045ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /<div class="chat-rows-wrap"><div id="row-menu" class="folder-menu" role="menu" aria-label="Chat" hidden>/. Input:
+  
+  '<!doctype html>\n' +
+    '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n' +
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">\n` +
+    '<title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css"><link rel="stylesheet" href="./workspace.css"><link rel="stylesheet" href="./onboarding.css"><link rel="stylesheet" href="./username.css"><link rel="stylesheet" href="./settings.css"><link rel="stylesheet" href="./toasts.css">\n' +
+    '<script src="./update-offer.js" defer></script><script src="./update.js" defer></script><script src="./link.js" defer></script><script src="./settings.js" defer></script><script src="./footer.js" defer></script><script src="./delivery.js" defer></script><script src="./sync.js" defer></script><script src="./onboarding.js" defer></script><script src="./chats.js" defer></script><script src="./ui.js" defer></script><script src="./search.js" defer></script><script src="./multichat.js" defer></script><script src="./folders.js" defer></script><script src="./transcript.js" defer></script><script src="./requests.js" defer></script><script src="./compose.js" defer></script><script src="./typing.js" defer></script><script src="./quote.js" defer></script><script src="./viewer.js" defer></script><script src="./gif.js" defer></script><script src="./preview.js" defer></script><script src="./reactions.js" defer></script><script src="./pins.js" defer></script><script src="./delete.js" defer></script><script src="./toasts.js" defer></script></head>\n' +
+    '<body data-view="link"><div id="toasts" role="region" aria-label="Notifications"></div><div class="app">\n' +
+    '<nav id="rail" class="rail" data-region="rail" aria-label="App" data-stories="disabled">\n' +
+    '<button id="rail-chats" class="rail-item" type="button" aria-label="Chats" aria-current="page"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg></button>\n' +
+    '<button id="rail-calls" class="rail-item" type="button" aria-label="Calls" disabled><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></button>\n' +
+    '<button id="rail-stories" class="rail-item rail-stories" type="button" aria-label="Stories"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="4 3"/><circle cx="12" cy="12" r="3.5"/></svg></button>\n' +
+    '<button id="rail-theme" class="rail-item rail-theme" type="button" aria-label="Switch to light mode"><svg class="icon theme-moon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="icon theme-sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>\n' +
+    '<button id="rail-settings" class="rail-item" type="button" aria-label="Settings"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>\n' +
+    "<!-- Named gap (MSGR-13.1-DESKTOP): the profile initials need the user's profile name, which no capability carries yet; the square is laid out for them (workspace.css .rail-profile) and stays empty until then. -->\n" +
+    '<span id="rail-profile" class="rail-item rail-profile" role="img" aria-label="Your profile"></span>\n' +
+    '</nav>\n' +
+    '<div id="workspace" class="workspace" data-region="workspace" data-pane="list" data-details="open">\n' +
+    '<aside id="chat-list" class="chat-list" data-region="list" aria-labelledby="chats-title">\n' +
+    '<div class="list-head"><h1 id="chats-title">Chats</h1><button id="multi-toggle" class="multi-toggle" type="button" aria-pressed="false" aria-label="Multi-chat" title="Multi-chat: open up to 3 chats side by side" aria-controls="columns"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/></svg>Multi</button><button id="new-message" class="button-accent button-icon" type="button" aria-label="New message" aria-haspopup="dialog" aria-expanded="false" aria-controls="picker" disabled><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/></svg></button></div>\n' +
+    "<!-- Named gap (MSGR-13.2-DESKTOP): the design of record has no recipient-picker artboard; this panel reuses the list's search-field and row vocabulary (workspace.css .picker) until one exists. -->\n" +
+    '<div id="picker" class="picker" role="dialog" aria-labelledby="picker-title" hidden><div class="picker-head"><h2 id="picker-title" class="picker-title">New message</h2><button id="picker-close" class="button-icon picker-close" type="button" aria-label="Close New message"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>\n' +
+    '<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">\n' +
+    '<div id="picker-list" class="picker-list" role="listbox" aria-label="Contacts"></div><p id="picker-empty" class="picker-empty" hidden>No matching contact on this device</p><p id="picker-note" class="picker-empty" role="status" aria-live="polite" hidden></p></div>\n' +
+    '<label class="list-search" role="search"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="search-field" class="list-search-field" type="search" placeholder="Search on this device" aria-label="Search on this device" autocomplete="off" spellcheck="false" aria-controls="search-results"><kbd>Ctrl K</kbd></label>\n' +
+    '<p id="multi-hint" class="multi-hint" role="status" aria-live="polite" hidden></p>\n' +
+    '<!-- Named gap (MSGR-13.3-DESKTOP): the design of record has no search-results artboard; results reuse the chat-row vocabulary (workspace.css .search-result) in place of the rows until one exists. -->\n' +
+    '<div id="search-results" class="search-results" role="listbox" aria-label="Search results" hidden></div><p id="search-note" class="search-note" role="status" aria-live="polite" hidden></p>\n' +
+    "<!-- MSGR-13.4-DESKTOP: the folder tabs (Desktop.dc.html pills): fixed All first, the user folders folders.js adds in order, fixed Unread last. Named gap: the design of record has no artboard for the folder menu or the row's Move to folder menu; both reuse the picker's surface panel (workspace.css .folder-menu). -->\n" +
+    '<div id="folder-tabs" class="chips" role="tablist" aria-label="Chat folders"><button class="chip" type="button" role="tab" aria-selected="true" aria-controls="chat-rows" data-ref="all" data-kind="all" tabindex="0">All</button><button class="chip" type="button" role="tab" aria-selected="false" aria-controls="chat-rows" data-ref="unread" data-kind="unread" tabindex="-1">Unread</button></div>\n' +
+    '<div id="folder-menu" class="folder-menu" role="menu" aria-label="Folder" hidden><button id="folder-menu-edit" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Edit</button><button id="folder-menu-reorder" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Reorder</button><button id="folder-menu-delete" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Delete</button></div>\n' +
+    '<!-- MSGR-20.3-DESKTOP: a window-local sound mute in the existing chat menu; no new artboard or notification preference. sounds.js reveals it; folders.js owns trusted activation and data-muted. -->\n' +
+    '<div id="row-menu" class="folder-menu" role="menu" aria-label="Chat" hidden><div id="row-menu-actions" class="folder-menu-items" role="group" aria-label="Chat"><button id="row-menu-pin" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Pin</button><button id="row-menu-mute" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Mute sounds until window closes</button><button id="row-menu-read" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Mark as read</button><button id="row-menu-window" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Open in new window</button><button id="row-menu-block" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" hidden>Block</button><button id="row-menu-delete" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Delete (this device only)</button></div><p id="row-menu-label" class="folder-menu-label">Move to folder</p><div id="row-menu-items" class="folder-menu-items" role="group" aria-labelledby="row-menu-label"></div></div>\n' +
+    '<div id="ws-banner-slot" class="list-slot"></div><div id="ws-sync-slot" class="list-slot"></div>\n' +
+    '<button id="chat-requests" class="chat-requests" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="requests" hidden></button>\n' +
+    `<!-- MSGR-13.6-DESKTOP: the separate message requests list the summary row opens. Named gap: the design of record has no requests artboard (only the phone's Main.dc.html summary row, "Accept, block or report before they see anything"); the panel reuses the New message picker's surface panel and the chat row's avatar and name (workspace.css .requests). MSGR-15.8-DESKTOP adds Report on a direct request (its confirm is #report-confirm below); MSGR-15.7-DESKTOP adds Block (block.js, its confirm is #block-confirm below). -->\n` +
+    '<div'... 59738 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/folders-ui.test.mjs:615:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">\n<title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css"><link rel="stylesheet" href="./workspace.css"><link rel="stylesheet" href="./onboarding.css"><link rel="stylesheet" href="./username.css"><link rel="stylesheet" href="./settings.css"><link rel="stylesheet" href="./toasts.css">\n<script src="./update-offer.js" defer></script><script src="./update.js" defer></script><script src="./link.js" defer></script><script src="./settings.js" defer></script><script src="./footer.js" defer></script><script src="./delivery.js" defer></script><script src="./sync.js" defer></script><script src="./onboarding.js" defer></script><script src="./chats.js" defer></script><script src="./ui.js" defer></script><script src="./search.js" defer></script><script src="./multichat.js" defer></script><script src="./folders.js" defer></script><script src="./transcript.js" defer></script><script src="./requests.js" defer></script><script src="./compose.js" defer></script><script src="./typing.js" defer></script><script src="./quote.js" defer></script><script src="./viewer.js" defer></script><script src="./gif.js" defer></script><script src="./preview.js" defer></script><script src="./reactions.js" defer></script><script src="./pins.js" defer></script><script src="./delete.js" defer></script><script src="./toasts.js" defer></script></head>\n<body data-view="link"><div id="toasts" role="region" aria-label="Notifications"></div><div class="app">\n<nav id="rail" class="rail" data-region="rail" aria-label="App" data-stories="disabled">\n<button id="rail-chats" class="rail-item" type="button" aria-label="Chats" aria-current="page"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg></button>\n<button id="rail-calls" class="rail-item" type="button" aria-label="Calls" disabled><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></button>\n<button id="rail-stories" class="rail-item rail-stories" type="button" aria-label="Stories"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="4 3"/><circle cx="12" cy="12" r="3.5"/></svg></button>\n<button id="rail-theme" class="rail-item rail-theme" type="button" aria-label="Switch to light mode"><svg class="icon theme-moon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="icon theme-sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>\n<button id="rail-settings" class="rail-item" type="button" aria-label="Settings"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>\n<!-- Named gap (MSGR-13.1-DESKTOP): the profile initials need the user's profile name, which no capability carries yet; the square is laid out for them (workspace.css .rail-profile) and stays empty until then. -->\n<span id="rail-profile" class="rail-item rail-profile" role="img" aria-label="Your profile"></span>\n</nav>\n<div id="workspace" class="workspace" data-region="workspace" data-pane="list" data-details="open">\n<aside id="chat-list" class="chat-list" data-region="list" aria-labelledby="chats-title">\n<div class="list-head"><h1 id="chats-title">Chats</h1><button id="multi-toggle" class="multi-toggle" type="button" aria-pressed="false" aria-label="Multi-chat" title="Multi-chat: open up to 3 chats side by side" aria-controls="columns"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/></svg>Multi</button><button id="new-message" class="button-accent button-icon" type="button" aria-label="New message" aria-haspopup="dialog" aria-expanded="false" aria-controls="picker" disabled><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/></svg></button></div>\n<!-- Named gap (MSGR-13.2-DESKTOP): the design of record has no recipient-picker artboard; this panel reuses the list's search-field and row vocabulary (workspace.css .picker) until one exists. -->\n<div id="picker" class="picker" role="dialog" aria-labelledby="picker-title" hidden><div class="picker-head"><h2 id="picker-title" class="picker-title">New message</h2><button id="picker-close" class="button-icon picker-close" type="button" aria-label="Close New message"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>\n<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">\n<div id="picker-list" class="picker-list" role="listbox" aria-label="Contacts"></div><p id="picker-empty" class="picker-empty" hidden>No matching contact on this device</p><p id="picker-note" class="picker-empty" role="status" aria-live="polite" hidden></p></div>\n<label class="list-search" role="search"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="search-field" class="list-search-field" type="search" placeholder="Search on this device" aria-label="Search on this device" autocomplete="off" spellcheck="false" aria-controls="search-results"><kbd>Ctrl K</kbd></label>\n<p id="multi-hint" class="multi-hint" role="status" aria-live="polite" hidden></p>\n<!-- Named gap (MSGR-13.3-DESKTOP): the design of record has no search-results artboard; results reuse the chat-row vocabulary (workspace.css .search-result) in place of the rows until one exists. -->\n<div id="search-results" class="search-results" role="listbox" aria-label="Search results" hidden></div><p id="search-note" class="search-note" role="status" aria-live="polite" hidden></p>\n<!-- MSGR-13.4-DESKTOP: the folder tabs (Desktop.dc.html pills): fixed All first, the user folders folders.js adds in order, fixed Unread last. Named gap: the design of record has no artboard for the folder menu or the row's Move to folder menu; both reuse the picker's surface panel (workspace.css .folder-menu). -->\n<div id="folder-tabs" class="chips" role="tablist" aria-label="Chat folders"><button class="chip" type="button" role="tab" aria-selected="true" aria-controls="chat-rows" data-ref="all" data-kind="all" tabindex="0">All</button><button class="chip" type="button" role="tab" aria-selected="false" aria-controls="chat-rows" data-ref="unread" data-kind="unread" tabindex="-1">Unread</button></div>\n<div id="folder-menu" class="folder-menu" role="menu" aria-label="Folder" hidden><button id="folder-menu-edit" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Edit</button><button id="folder-menu-reorder" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Reorder</button><button id="folder-menu-delete" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Delete</button></div>\n<!-- MSGR-20.3-DESKTOP: a window-local sound mute in the existing chat menu; no new artboard or notification preference. sounds.js reveals it; folders.js owns trusted activation and data-muted. -->\n<div id="row-menu" class="folder-menu" role="menu" aria-label="Chat" hidden><div id="row-menu-actions" class="folder-menu-items" role="group" aria-label="Chat"><button id="row-menu-pin" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Pin</button><button id="row-menu-mute" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Mute sounds until window closes</button><button id="row-menu-read" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Mark as read</button><button id="row-menu-window" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Open in new window</button><button id="row-menu-block" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" hidden>Block</button><button id="row-menu-delete" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Delete (this device only)</button></div><p id="row-menu-label" class="folder-menu-label">Move to folder</p><div id="row-menu-items" class="folder-menu-items" role="group" aria-labelledby="row-menu-label"></div></div>\n<div id="ws-banner-slot" class="list-slot"></div><div id="ws-sync-slot" class="list-slot"></div>\n<button id="chat-requests" class="chat-requests" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="requests" hidden></button>\n<!-- MSGR-13.6-DESKTOP: the separate message requests list the summary row opens. Named gap: the design of record has no requests artboard (only the phone's Main.dc.html summary row, "Accept, block or report before they see anything"); the panel reuses the New message picker's surface panel and the chat row's avatar and name (workspace.css .requests). MSGR-15.8-DESKTOP adds Report on a direct request (its confirm is #report-confirm below); MSGR-15.7-DESKTOP adds Block (block.js, its confirm is #block-confirm below). -->\n<div`... 59738 more characters,
+    expected: /<div class="chat-rows-wrap"><div id="row-menu" class="folder-menu" role="menu" aria-label="Chat" hidden>/,
+    operator: 'match',
+    diff: 'simple'
+  }

@@ -356,7 +356,8 @@ test('the markup holds the design\'s Multi toggle, hint and column strip; multic
   assert.match(html, /<span id="conversation-timer"><\/span><\/span><\/div>\n<span id="column-slot" class="column-slot" hidden><\/span><div class="conversation-actions">/);
   assert.match(html, /aria-label="Details" aria-controls="details" aria-expanded="true">[^\n]*?<\/button><\/div>\n<button id="column-close" class="column-close" type="button" data-column="close" aria-label="Close window" hidden>/);
   // The "+N" buttons sit beside the rows, outside the Chats listbox (no control nested in a row button).
-  assert.match(html, /<div class="chat-rows-wrap"><div id="chat-rows" class="chat-rows" role="listbox" aria-label="Chats"><\/div><div id="chat-row-adds" class="chat-row-adds" role="group" aria-label="Open in a new window" hidden><\/div><\/div>/);
+  // MSGR-11.77-DESKTOP: the row menu shares the wrapper's cell, first (folders-ui.test.mjs pins it).
+  assert.match(html, /<div class="chat-rows-wrap"><div id="row-menu" [^\n]*?<\/div><\/div><div id="chat-rows" class="chat-rows" role="listbox" aria-label="Chats"><\/div><div id="chat-row-adds" class="chat-row-adds" role="group" aria-label="Open in a new window" hidden><\/div><\/div>/);
   assert.match(html, /<script src="\.\/search\.js" defer><\/script><script src="\.\/multichat\.js" defer><\/script>/);
   const source = await read('src/renderer/multichat.js');
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');

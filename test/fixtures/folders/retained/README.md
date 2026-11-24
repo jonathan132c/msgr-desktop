@@ -23,6 +23,15 @@
   GREEN on the base, as positive controls claiming no red: R1's 4 s-latency control, R5's main-clock control and the
   capability suite (no MSGR-11.98 test). Retained once; not regenerated.
 
+- `prefix-red-msgr-11-77.log` (MSGR-11.77-DESKTOP, the MSGR-13.4 review nits): written by
+  `../prefix-red.mjs 5883168 MSGR-11.77` (origin/main, this ticket's base), the same overlay, running the tests named
+  `MSGR-11.77`. Exit 1, 8 of 10 red, each on its own assertion: N1 main (5 polls parsed the stored folder list 5 times), N1
+  renderer (11 chats.folders polls across 10 s hidden), N2 (3 linear member scans in one tabs()), N3 (3 live-folder reads for
+  a 3-ref reorder), N5 move (nothing said or shown), N5 reorder (#folders-status empty), N6 (no title on the 256-character
+  pill, no truncation rule), N7 (#row-menu in flow above the rows). GREEN on the base, as positive controls claiming no red:
+  N4 (the row menu's MSGR-13.7 actions already take focus, so it closes by keyboard; declined) and the N5 delete control
+  (MSGR-11.98 R6 already says and shows a refused delete; declined). Retained once; not regenerated.
+
 Not evidence of (recorded incomplete, never passed):
 - live phone convergence of the delete's and the Undo's folderSync with a real MSGR-7.5-IOS phone (the real-libsignal phone
   fixture's decryption is the ceiling of the local proof);

@@ -16,7 +16,8 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-14.1-DESKTOP with the real multi-line composer field (compose.js) measured at one line and grown;
 // MSGR-11.132-DESKTOP with short Reply/React rows, hover-bridge pointer delivery and unaffected single-slot controls;
 // MSGR-23.4-DESKTOP with the Stories column (360 px beside the rail, the 44 px Story settings button) opened through ui.js;
-// MSGR-21.3-DESKTOP with a sent and a received row's entrance (the message-motion keyframes) in the anchor section.
+// MSGR-21.3-DESKTOP with a sent and a received row's entrance (the message-motion keyframes) in the anchor section;
+// MSGR-11.77-DESKTOP with a 256-character folder pill and the open chat-row menu over the rows (two checks after the strip's).
 export const ticket = 'MSGR-21.3-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
@@ -69,6 +70,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
+/** MSGR-11.77-DESKTOP: a user folder name at chat-folders.ts maxFolderName (256 characters), for the one-line pill check. */
+export const longFolderName = 'Long folder name '.repeat(16).slice(0, 256);
 
 export async function layoutDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -125,6 +128,8 @@ export const requiredChecks = Object.freeze([
   '1280: every chat row keeps its 64 px height and its badges, time and preview inside the row and the list',
   '1280: the chat-list search field is the 44 px, 14 px-radius field inside the list, above the rows',
   '1280: the folder tabs are 36 px, 18 px-radius pills 8 px apart above the rows: All first and selected on the accent, Unread last, the others outlined',
+  '1280: MSGR-11.77 a 256-character folder pill is one 36 px line inside the strip, its name cut by an ellipsis',
+  '1280: MSGR-11.77 the open chat-row menu covers the top rows and moves none of them',
   '1280: the details toggle collapses the details and returns their width to the conversation',
   '1280: the details toggle restores the details column',
   '1280: the chat header exposes avatar, name, verified state, timer, call and search',

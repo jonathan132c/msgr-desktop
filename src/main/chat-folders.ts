@@ -55,7 +55,8 @@ export interface ChatFolders {
   linked(): boolean;
   /** The converged user folders in order; [] when there are none, unlinked or the account state is unreadable. */
   folders(): readonly Folder[];
-  /** All, the user folders in order, Unread; each with the row refs it shows (chat list order). */
+  /** All, the user folders in order, Unread; each with the row refs it shows (chat list order). MSGR-11.77-DESKTOP: membership
+   * is one Set per folder per call, and the folder list is the snapshot's cached one (convergedFolders). */
   tabs(): readonly FolderTab[];
   /** The new folder's id; null when unlinked or the store is closed. Throws on a refused name or the folder limit. */
   create(name: string): Promise<string | null>;
@@ -82,6 +83,21 @@ const uniqueNames = (list: readonly Folder[]) => new Set(list.map((f) => f.name.
 const identity = (m: ChatMember, own: string | null) => (m.groupId !== null ? `g:${m.groupId}` : m.aci !== null ? `a:${m.aci}`
   : m.row.kind === 'noteToSelf' && own !== null ? `a:${own}` : null);
 const holds = (f: Folder, key: string) => (key.startsWith('g:') ? f.memberGroupIds.includes(key.slice(2)) : f.memberAcis.includes(key.slice(2)));
+/** MSGR-11.77-DESKTOP: a folder's members as ONE identity Set (`a:` / `g:` keys, as identity() writes them), for tabs(). */
+const memberKeys = (f: Folder): ReadonlySet<string> => new Set([...f.memberAcis.map((x) => `a:${x}`), ...f.memberGroupIds.map((x) => `g:${x}`)]);
+/**
+ * MSGR-11.77-DESKTOP: the converged folder list of ONE account-state snapshot, built once. readAccountState hands back the
+ * same frozen snapshot until the account-state record changes (any write, ours or the phone's, or another store), so the
+ * renderer's 1 s chats.folders poll reads this instead of rebuilding the whole accountView. Deep-frozen: every read shares it.
+ */
+const snapshotFolders = new WeakMap<object, readonly Folder[]>();
+const freezeFolder = (f: Folder): Folder => Object.freeze({ ...f, memberAcis: Object.freeze([...f.memberAcis]), memberGroupIds: Object.freeze([...f.memberGroupIds]) });
+function convergedFolders(s: Pick<SyncStore, 'get'>): readonly Folder[] {
+  const state = readAccountState(s);
+  let list = snapshotFolders.get(state);
+  if (list === undefined) { list = Object.freeze((accountView(s).folders ?? []).map(freezeFolder)); snapshotFolders.set(state, list); }
+  return list;
+}
 
 export function createChatFolders(ports: ChatFoldersPorts): ChatFolders {
   let queue: Promise<unknown> = Promise.resolve();
@@ -89,7 +105,7 @@ export function createChatFolders(ports: ChatFoldersPorts): ChatFolders {
   const store = () => (ports.linked() ? ports.store() : null);
   const members = (): readonly ChatMember[] => { try { return ports.members(); } catch { return []; } };
   const own = () => { try { const aci = ports.ownAci(); return isLowerUuid(aci) ? aci : null; } catch { return null; } };
-  const list = (): readonly Folder[] => { try { const s = store(); return s ? accountView(s).folders ?? [] : []; } catch { return []; } };
+  const list = (): readonly Folder[] => { try { const s = store(); return s ? convergedFolders(s) : []; } catch { return []; } };
   /** The converged list and its timestamp for a write; null when unlinked/closed; throws on an unreadable account state. */
   const current = (): { folders: readonly Folder[]; at: number } | null => {
     const s = store();
@@ -122,8 +138,8 @@ export function createChatFolders(ports: ChatFoldersPorts): ChatFolders {
       const keyed = rows.map((m) => ({ ref: m.row.ref, key: identity(m, me), unread: m.row.unreadCount > 0 || m.row.mentioned }));
       return Object.freeze([
         Object.freeze({ kind: 'all' as const, id: '', name: '', rows: Object.freeze(keyed.map((r) => r.ref)) }),
-        ...list().map((f) => Object.freeze({ kind: 'user' as const, id: f.id, name: f.name,
-          rows: Object.freeze(keyed.filter((r) => r.key !== null && holds(f, r.key)).map((r) => r.ref)) })),
+        ...list().map((f) => { const held = memberKeys(f); return Object.freeze({ kind: 'user' as const, id: f.id, name: f.name,
+          rows: Object.freeze(keyed.filter((r) => r.key !== null && held.has(r.key)).map((r) => r.ref)) }); }),
         Object.freeze({ kind: 'unread' as const, id: '', name: '', rows: Object.freeze(keyed.filter((r) => r.unread).map((r) => r.ref)) }),
       ]);
     },
