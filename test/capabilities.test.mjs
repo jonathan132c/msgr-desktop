@@ -67,7 +67,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-16.5-DESKTOP: this computer's System / Light / Dark appearance (a mode word only, never synced).
       'appearance.status', 'appearance.set',
       // MSGR-23.4-DESKTOP: the Stories rail entry's list and the local Settings > Privacy Stories switch, newest last.
-      'stories.status', 'stories.list', 'stories.setEnabled']);
+      'stories.status', 'stories.list', 'stories.setEnabled',
+      // MSGR-23.13-DESKTOP: the story viewer, newest last.
+      'stories.open', 'stories.story', 'stories.view', 'stories.media', 'stories.openLink', 'stories.chat']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

@@ -51,8 +51,11 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
-  // MSGR-20.3-DESKTOP: media-src 'self' (the bundled message sounds) and nothing wider.
-  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+  // MSGR-20.3-DESKTOP: media-src 'self' (the bundled message sounds); MSGR-23.13-DESKTOP: plus blob: (a story video the renderer
+  // already holds, relayed by stories.media and played from a same-renderer blob: URL), and nothing wider: no remote origin, no
+  // data:, no file:. The request filter is NOT widened (blob: stays refused above): a blob: load never reaches it, as the launch
+  // probe measures in the production window.
+  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'");
   // update.js (MSGR-16.17-DESKTOP), link.js (MSGR-12.6-DESKTOP), settings.js (MSGR-12.9-DESKTOP), footer.js
   // (MSGR-12.10-DESKTOP), delivery.js (MSGR-12.12-DESKTOP), sync.js (MSGR-12.7-DESKTOP), the authority-free workspace
   // UI state ui.js (MSGR-13.1-DESKTOP), the chat list chats.js (MSGR-13.2-DESKTOP), on-device search search.js
@@ -96,14 +99,16 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       // and withdraws notes for another version).
       ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''],
       // MSGR-23.4-DESKTOP: the Stories list and the Privacy Stories switch, after the Settings list (it hands Story settings to it).
-      ['src="./stories.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
+      ['src="./stories.js" defer', ''],
+      // MSGR-23.13-DESKTOP: the story viewer, right after stories.js (it answers the row stories.js asks it to open).
+      ['src="./stories-viewer.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
       ['src="./about.js" defer', ''],
       // MSGR-16.5-DESKTOP: the per-device appearance (the one appearance bridge holder), deferred last (it only listens on <html>).
       ['src="./appearance.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'sounds.js', 'sounds-settings.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'sounds.js', 'sounds-settings.js', 'stories-viewer.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

@@ -118,8 +118,12 @@ test('isolation: the sanitizers and the decoders are imported ONLY by the media 
     "import { animBudget, animEdge, gifFrames, gifRendition, isGif, sanitizeGif } from './image-gif.js';", "import { sanitizeImage } from './image-metadata.js';",
     // MSGR-14.16-DESKTOP: the link preview page parser (text only, imported nowhere else: test/link-preview-fetch.test.mjs).
     "import { parsePreviewHtml } from './link-preview-html.js';",
-    "import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type MediaReply, type MediaViewReply } from './media-decoder.js';"]);
+    "import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type MediaReply, type MediaVideoReply, type MediaViewReply } from './media-decoder.js';",
+    // MSGR-23.13-DESKTOP: the story video container sanitizer (imports nothing; imported nowhere else).
+    "import { sanitizeVideo } from './video-metadata.js';"]);
   assert.deepEqual(importing('link-preview-html'), ['main/media-worker.ts']);
+  assert.deepEqual(importing('video-metadata'), ['main/media-worker.ts']);
+  assert.equal(((await read('main/video-metadata.ts')).match(/^import [^\n]+$/gm) ?? []).length, 0, 'the video sanitizer imports nothing');
   assert.equal(((await read('main/link-preview-html.ts')).match(/^import [^\n]+$/gm) ?? []).length, 0, 'the page parser imports nothing');
   // MSGR-14.11-DESKTOP: the viewer's main-process side opens and hands bytes on, but never parses or decodes an image itself.
   const viewer = await read('main/attachment-viewer.ts');

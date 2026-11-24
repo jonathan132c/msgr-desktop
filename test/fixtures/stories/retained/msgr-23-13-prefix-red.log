@@ -1,0 +1,181 @@
+# MSGR-23.13-DESKTOP pre-fix red run.
+# Base: c6ed356 (git archive); overlaid tests and fixtures only: test/stories-viewer-ui.test.mjs, test/fixtures/stories/state.mjs, test/fixtures/stories/stories-ui.mjs, test/fixtures/stories/photo.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/viewer/images.mjs, test/fixtures/attachments/exif-fixtures.mjs.
+# Command: node --test test/stories-viewer-ui.test.mjs (exit 1); every named AC test failed on its own assertion.
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted.
+✖ MSGR-23.13 AC1: Mara Okafor, "2 h ago · 2 of 3", the text and three bars; 5 s later "3 of 3"; ← shows "2 of 3" (8.875792ms)
+✖ MSGR-23.13 AC5: Space stops the progress until Space again (explicit stop, not the timer's expiry) (3.414625ms)
+✖ MSGR-23.13 AC5: with prefers-reduced-motion: reduce nothing advances over 10 s, and .ds-run resolves to animation: none, scaleX(.5) (3.23275ms)
+✖ MSGR-23.13 AC2: → after Mara's last story shows Tenants Union and the list selection moves there (through the New -> Viewed reorder); Esc shows Chats (2.321625ms)
+✖ MSGR-23.13 AC3: → on the last story of the last row shows the list with nothing selected (3.340875ms)
+✖ MSGR-23.13 AC3: a click in the stage's left third goes back, in its right two thirds forward; the 48 px buttons are ← and → (4.091292ms)
+✖ MSGR-23.13 AC4 (renderer): every story shown is asked marked viewed once; nothing else is asked (2.452041ms)
+✖ MSGR-23.13 AC6: a photo whose digest does not match shows "Couldn't load this story", paints nothing, and 5 s later the next story shows (3.553209ms)
+✖ MSGR-23.13 AC8: a photo is painted as RGBA fit to the stage with its caption; its accessible name is "Photo" plus the caption (3.158584ms)
+✖ MSGR-23.13 AC8: a video plays from a blob: URL of the stripped file, its bar fills over ITS duration, M toggles its audio, Space pauses it (2.979125ms)
+✖ MSGR-23.13 AC8: a video the media element cannot play shows "Couldn't load this story" and moves on after 5 s (2.051542ms)
+✖ MSGR-23.13 AC8: a text story renders in its font with its background; M changes nothing for text; the link chip opens the stored link (2.230084ms)
+✖ MSGR-23.13 AC7: the hint row, the labelled controls and "Go to chat" opening that person's conversation (2.265917ms)
+✖ MSGR-23.13 AC7: the 44 px Close stories button returns to Chats (3.8575ms)
+✖ MSGR-23.13 AC7: the theme file pins the artboard's stage, buttons, gaps, avatar, header controls, bars and hint row (0.595875ms)
+✖ MSGR-23.13 AC9: the stage is named by the story text, the bars are aria-hidden, every control is a Tab-reachable button with a focus ring (2.206708ms)
+✖ MSGR-23.13: a trusted list row click opens that row; stories-viewer.js holds no other authority (2.34775ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 0
+ℹ fail 17
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 146.58825
+
+✖ failing tests:
+
+test at test/stories-viewer-ui.test.mjs:39:1
+✖ MSGR-23.13 AC1: Mara Okafor, "2 h ago · 2 of 3", the text and three bars; 5 s later "3 of 3"; ← shows "2 of 3" (8.875792ms)
+  TypeError [Error]: Cannot read properties of null (reading 'textContent')
+      at stage (file://<base>/test/stories-viewer-ui.test.mjs:34:48)
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:42:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/stories-viewer-ui.test.mjs:54:1
+✖ MSGR-23.13 AC5: Space stops the progress until Space again (explicit stop, not the timer's expiry) (3.414625ms)
+  TypeError [Error]: Cannot read properties of null (reading 'dataset')
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:57:33)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:70:1
+✖ MSGR-23.13 AC5: with prefers-reduced-motion: reduce nothing advances over 10 s, and .ds-run resolves to animation: none, scaleX(.5) (3.23275ms)
+  TypeError [Error]: Cannot read properties of null (reading 'textContent')
+      at stage (file://<base>/test/stories-viewer-ui.test.mjs:34:48)
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:72:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:85:1
+✖ MSGR-23.13 AC2: → after Mara's last story shows Tenants Union and the list selection moves there (through the New -> Viewed reorder); Esc shows Chats (2.321625ms)
+  TypeError [Error]: Cannot read properties of null (reading 'textContent')
+      at stage (file://<base>/test/stories-viewer-ui.test.mjs:34:48)
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:90:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:106:1
+✖ MSGR-23.13 AC3: → on the last story of the last row shows the list with nothing selected (3.340875ms)
+  TypeError [Error]: Cannot read properties of null (reading 'textContent')
+      at stage (file://<base>/test/stories-viewer-ui.test.mjs:34:48)
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:109:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:120:1
+✖ MSGR-23.13 AC3: a click in the stage's left third goes back, in its right two thirds forward; the 48 px buttons are ← and → (4.091292ms)
+  TypeError [Error]: Cannot read properties of null (reading 'textContent')
+      at stage (file://<base>/test/stories-viewer-ui.test.mjs:34:48)
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:124:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:140:1
+✖ MSGR-23.13 AC4 (renderer): every story shown is asked marked viewed once; nothing else is asked (2.452041ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   1,
+  -   2
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:144:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 1, 2 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-viewer-ui.test.mjs:149:1
+✖ MSGR-23.13 AC6: a photo whose digest does not match shows "Couldn't load this story", paints nothing, and 5 s later the next story shows (3.553209ms)
+  TypeError [Error]: Cannot read properties of null (reading 'textContent')
+      at stage (file://<base>/test/stories-viewer-ui.test.mjs:34:48)
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:154:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:166:1
+✖ MSGR-23.13 AC8: a photo is painted as RGBA fit to the stage with its caption; its accessible name is "Photo" plus the caption (3.158584ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'width')
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:172:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:184:1
+✖ MSGR-23.13 AC8: a video plays from a blob: URL of the stripped file, its bar fills over ITS duration, M toggles its audio, Space pauses it (2.979125ms)
+  TypeError [Error]: Cannot read properties of null (reading 'src')
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:189:50)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:226:1
+✖ MSGR-23.13 AC8: a video the media element cannot play shows "Couldn't load this story" and moves on after 5 s (2.051542ms)
+  TypeError [Error]: Cannot read properties of null (reading 'src')
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:231:50)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:240:1
+✖ MSGR-23.13 AC8: a text story renders in its font with its background; M changes nothing for text; the link chip opens the stored link (2.230084ms)
+  TypeError [Error]: Cannot read properties of null (reading 'dataset')
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:242:38)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:263:1
+✖ MSGR-23.13 AC7: the hint row, the labelled controls and "Go to chat" opening that person's conversation (2.265917ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:268:37)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:290:1
+✖ MSGR-23.13 AC7: the 44 px Close stories button returns to Chats (3.8575ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'stories'
+  - 'workspace'
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:295:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'stories',
+    expected: 'workspace',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-viewer-ui.test.mjs:299:1
+✖ MSGR-23.13 AC7: the theme file pins the artboard's stage, buttons, gaps, avatar, header controls, bars and hint row (0.595875ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/stories-viewer.css'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/stories-viewer.css' }
+
+test at test/stories-viewer-ui.test.mjs:322:1
+✖ MSGR-23.13 AC9: the stage is named by the story text, the bars are aria-hidden, every control is a Tab-reachable button with a focus ring (2.206708ms)
+  TypeError [Error]: Cannot read properties of null (reading 'getAttribute')
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:324:33)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-viewer-ui.test.mjs:335:1
+✖ MSGR-23.13: a trusted list row click opens that row; stories-viewer.js holds no other authority (2.34775ms)
+  TypeError [Error]: Cannot read properties of null (reading 'textContent')
+      at stage (file://<base>/test/stories-viewer-ui.test.mjs:34:48)
+      at TestContext.<anonymous> (file://<base>/test/stories-viewer-ui.test.mjs:338:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

@@ -74,6 +74,8 @@ import { createDisappearing } from './disappearing.js';
 import { disappearingBoundary } from './disappearing-boundary.js';
 import { createStories } from './stories.js';
 import { storiesBoundary } from './stories-boundary.js';
+import { chatOfMembers } from './stories-viewer.js';
+import { storiesViewerBoundary } from './stories-viewer-boundary.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
@@ -521,7 +523,14 @@ void app.whenReady().then(async () => {
     ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }),
     ...appearanceBoundary(() => appearance, paintTheme), // MSGR-16.5-DESKTOP: System / Light / Dark per device.
     // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
-    ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)) }));
+    ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)),
+    // MSGR-23.13-DESKTOP: the story viewer: the frozen order, a story's stage, viewed LOCALLY, a photo over the attachment path +
+    // the isolated worker under the one media protection, the STORED link through shell.openExternal, and the story's chat row.
+    ...storiesViewerBoundary({ stories: () => (link.context().state === 'ready-for-initial-sync' ? stories : null), now: Date.now, monotonic: () => performance.now(),
+      media: { store: () => openStore, auth: deviceAuth, transfer: signedTransfer(), media,
+        routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))) },
+      protection: () => protection, open: (url) => shell.openExternal(url),
+      chatOf: (aci, groupId) => chatOfMembers(chats.members(), aci, groupId) }) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

@@ -2,7 +2,8 @@ import { decodeRendition, decodeThumbnail, thumbEdge, viewEdge } from './image-d
 import { animBudget, animEdge, gifFrames, gifRendition, isGif, sanitizeGif } from './image-gif.js';
 import { sanitizeImage } from './image-metadata.js';
 import { parsePreviewHtml } from './link-preview-html.js';
-import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type MediaReply, type MediaViewReply } from './media-decoder.js';
+import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type MediaReply, type MediaVideoReply, type MediaViewReply } from './media-decoder.js';
+import { sanitizeVideo } from './video-metadata.js';
 
 /**
  * The isolated media decoder (MSGR-14.20-DESKTOP): the entry main.ts forks as an Electron utilityProcess (a separate OS
@@ -24,15 +25,22 @@ import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type Medi
  * MSGR-14.16-DESKTOP: a request with purpose 'preview' carries a fetched web page (not an image): it is read as TEXT by
  * link-preview-html.ts (no script, no DOM, at most 1 MiB) and answered with ONLY its title and description ({preview}); the
  * page bytes are never returned. A hostile page costs this process, never the main one.
+ * MSGR-23.13-DESKTOP: a request with purpose 'video' carries a story's decrypted video: video-metadata.ts walks its box
+ * structure (refused whole on any doubt) and answers ONLY {video: {bytes, durationMs}}: the same-length file with every
+ * metadata box overwritten as a zeroed `free` box, and the movie's duration. No sample is decoded here.
  */
-export function prepareMedia(request: unknown): MediaReply | MediaViewReply | MediaFramesReply | MediaPreviewReply {
+export function prepareMedia(request: unknown): MediaReply | MediaViewReply | MediaFramesReply | MediaPreviewReply | MediaVideoReply {
   const id = typeof request === 'object' && request !== null && Number.isSafeInteger((request as { id?: unknown }).id) ? (request as { id: number }).id : 0;
   const bytes = (request as { bytes?: unknown } | null)?.bytes, purpose = (request as { purpose?: unknown } | null)?.purpose;
   if ((request as { v?: unknown } | null)?.v !== mediaProtocol || !(bytes instanceof Uint8Array)
-    || (purpose !== undefined && purpose !== 'view' && purpose !== 'frames' && purpose !== 'preview')) {
+    || (purpose !== undefined && purpose !== 'view' && purpose !== 'frames' && purpose !== 'preview' && purpose !== 'video')) {
     return { v: mediaProtocol, id, ok: false, reason: 'malformed' };
   }
   if (purpose === 'preview') return { v: mediaProtocol, id, ok: true, preview: parsePreviewHtml(bytes) };
+  if (purpose === 'video') {
+    const s = sanitizeVideo(bytes);
+    return s.ok ? { v: mediaProtocol, id, ok: true, video: { bytes: s.bytes, durationMs: s.durationMs } } : { v: mediaProtocol, id, ok: false, reason: s.reason };
+  }
   if (isGif(bytes)) {
     const g = sanitizeGif(bytes);
     if (!g.ok) return { v: mediaProtocol, id, ok: false, reason: g.reason };

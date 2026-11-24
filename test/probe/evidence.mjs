@@ -118,7 +118,11 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-19.3-DESKTOP: the in-app toast script and its theme file.
   'src/renderer/toasts.js', 'src/renderer/toasts.css',
   // MSGR-23.4-DESKTOP: the store-backed Stories service, its typed boundary and the renderer's new capability caller.
-  'src/main/stories.ts', 'src/main/stories-boundary.ts', 'src/renderer/stories.js']);
+  'src/main/stories.ts', 'src/main/stories-boundary.ts', 'src/renderer/stories.js',
+  // MSGR-23.13-DESKTOP: the story viewer's main-process side, its typed boundary, its renderer caller and its theme file, and
+  // the worker-only video container sanitizer the forked worker loads.
+  'src/main/stories-viewer.ts', 'src/main/stories-viewer-boundary.ts', 'src/renderer/stories-viewer.js', 'src/renderer/stories-viewer.css',
+  'src/main/video-metadata.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -143,6 +147,7 @@ export const requiredChecks = Object.freeze([
   'renderer fetch of the compiled main process is unavailable',
   'renderer XMLHttpRequest of the compiled main process is unavailable',
   'renderer WebSocket to a remote origin is unavailable',
+  'MSGR-23.13: a story video plays from a blob: URL under the production CSP and request filter; a remote media URL stays refused',
   'bridge surface is exactly window.msgr.invoke',
   'canary: baseline global scan saw Chromium globals',
   'the preload adds exactly one global, msgr (no registration or recovery-key surface)',

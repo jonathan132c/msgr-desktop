@@ -12,7 +12,7 @@ import { readApplied } from './sync.js';
 import { isLowerUuid } from './sync-codec.js';
 
 /**
- * The Stories list's main-process side (MSGR-23.4-DESKTOP; receive only: posting is MSGR-23.10-DESKTOP, the viewer MSGR-23.7-DESKTOP).
+ * The Stories list's main-process side (MSGR-23.4-DESKTOP; receive only: posting is MSGR-23.10-DESKTOP, the viewer MSGR-23.13-DESKTOP).
  * The producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, read by messages-codec.ts; this module owns what happens next.
  *   - accept(): messages.ts hands over every decrypted story (an envelope tagged `story`, authorized before decryption like any
  *     other: a blocked or unknown sender never reaches here). It is kept ONLY while the local Stories switch is on, from an aci
@@ -30,7 +30,8 @@ import { isLowerUuid } from './sync-codec.js';
  *     before the link flow exists) and arms ONE timer for the next expiresAt on the injected timer port, re-armed after every
  *     change; an expired story is also excluded at read time, so it never renders between sweeps. The stable storyMediaRef
  *     names any attachment/thumb secondary records; both are nulled BEFORE the story so a failed cleanup remains retryable.
- *     This ticket downloads no media (the viewer, MSGR-23.7-DESKTOP, owns that).
+ *     This module downloads no media: the viewer (MSGR-23.13-DESKTOP, stories-viewer.ts) fetches a shown story's media and keeps
+ *     its ciphertext under exactly those secondary records.
  *   - the switch: the local-only inbox/stories-settings {format msgr-stories-settings/1, enabled} (absent = on; off-schema = off,
  *     fail closed). setEnabled(false) deletes every stored story in the same call; while off every story is dropped after its ack.
  *   - change signal: `revision` moves by exactly ONE per effective change (a story stored, expiry, the switch, a story marked
@@ -53,6 +54,8 @@ export const maxStories = 500;
 export type StoredStory = Readonly<{ authorAci: string; timestamp: number; groupId: string | null; text: StoryText | null; attachment: Record<string, unknown> | null;
   caption: string | null; link: string | null; receivedAt: number; expiresAt: number; viewed: boolean }>;
 export type StoryRow = Readonly<{ ref: string; name: string; meta: string; section: 'new' | 'viewed'; group: boolean }>;
+/** Main-process-only: one list row (its opaque ref, as stories.list answers it) with its stories, for the viewer. */
+export type ViewerRow = Readonly<{ ref: string; name: string; group: boolean; stories: readonly StoredStory[] }>;
 /** Main-process-only snapshot; validity costs no story reads, title resolution, sorting or HMACs. */
 export type StorySnapshot = Readonly<{ rows: readonly StoryRow[]; current(): boolean }>;
 /** messages.ts counts these as its refusals; null = stored, or a duplicate dropped. */
@@ -74,10 +77,12 @@ export interface Stories {
   accept(senderAci: string, story: PeerStory, groupTag: string | null): Promise<StoryRefusal>;
   enabled(): boolean;
   setEnabled(on: boolean): Promise<boolean>;
-  /** The viewer's seam (MSGR-23.7-DESKTOP): marks one story viewed. */
+  /** The viewer's seam (MSGR-23.13-DESKTOP): marks one story viewed, locally only (a write and a revision; nothing is sent). */
   markViewed(authorAci: string, timestamp: number): Promise<boolean>;
   list(): readonly StoryRow[];
   snapshot(): StorySnapshot | null;
+  /** MSGR-23.13-DESKTOP (main process only): the list's rows in order, each with its unexpired stories oldest first; null when off / no store. */
+  viewerRows(): readonly ViewerRow[] | null;
   revision(): number;
   /** The stories stored now (expired ones included until the sweep); null when no store or off-schema. */
   stored(): readonly StoredStory[] | null;
@@ -214,24 +219,32 @@ export function createStories(ports: StoriesPorts): Stories {
     let failed = true;
     try { await purge(s, gone, changed); failed = false; return gone.length; } finally { arm(failed); }
   };
-  const snapshot = (): StorySnapshot | null => {
+  /** The rows as the list shows them NOW (New then Viewed, newest first), each with its unexpired stories oldest first. */
+  const grouped = () => {
     const s = ports.store(), list = s && on(s) ? read(s) : null;
     if (!s || !list) return null;
     noteExpiry(list); // status must signal an expired contribution even when the aggregate row count stays the same
-    const now = ports.now(), atRevision = revision;
+    const now = ports.now();
     let expiresAt = Infinity, titles: StoryTitles;
     try { titles = ports.titles ? ports.titles(s) : syncedTitles(s); } catch { return null; }
-    const rows = new Map<string, { key: string; name: string; group: boolean; count: number; newest: number; unviewed: boolean }>();
+    const rows = new Map<string, { key: string; name: string; group: boolean; count: number; newest: number; unviewed: boolean; stories: StoredStory[] }>();
     for (const e of list) {
       if (e.expiresAt <= now) continue; // an expired story never renders, swept or not
       expiresAt = Math.min(expiresAt, e.expiresAt);
       const key = e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`, at = Math.min(e.timestamp, e.receivedAt);
-      const row = rows.get(key) ?? { key, group: e.groupId !== null, count: 0, newest: 0, unviewed: false,
+      const row = rows.get(key) ?? { key, group: e.groupId !== null, count: 0, newest: 0, unviewed: false, stories: [],
         name: (e.groupId !== null ? titles.groups.get(e.groupId) : titles.direct.get(e.authorAci)) ?? 'Unknown' };
-      row.count++; row.newest = Math.max(row.newest, at); row.unviewed ||= !e.viewed;
+      row.count++; row.newest = Math.max(row.newest, at); row.unviewed ||= !e.viewed; row.stories.push(e);
       rows.set(key, row);
     }
     const ordered = [...rows.values()].sort((a, b) => Number(b.unviewed) - Number(a.unviewed) || b.newest - a.newest || (a.key < b.key ? -1 : 1));
+    for (const r of ordered) r.stories.sort((a, b) => Math.min(a.timestamp, a.receivedAt) - Math.min(b.timestamp, b.receivedAt) || a.timestamp - b.timestamp);
+    return { s, now, expiresAt, ordered };
+  };
+  const snapshot = (): StorySnapshot | null => {
+    const g = grouped(), atRevision = revision;
+    if (!g) return null;
+    const { s, now, expiresAt, ordered } = g;
     return Object.freeze({
       rows: Object.freeze(ordered.map((r) => Object.freeze({ ref: ref(r.key), name: r.name, group: r.group, section: r.unviewed ? 'new' as const : 'viewed' as const,
         meta: `${r.group ? 'Group story' : `${r.count} ${r.count === 1 ? 'update' : 'updates'}`} · ${storyAge(now - r.newest)}` }))),
@@ -290,6 +303,7 @@ export function createStories(ports: StoriesPorts): Stories {
     }),
     list: () => snapshot()?.rows ?? [],
     snapshot,
+    viewerRows: () => grouped()?.ordered.map((r) => Object.freeze({ ref: ref(r.key), name: r.name, group: r.group, stories: Object.freeze([...r.stories]) })) ?? null,
     revision: () => revision,
     stored: () => { const s = ports.store(); return s ? read(s) : null; },
     sweep: () => serial(sweep),

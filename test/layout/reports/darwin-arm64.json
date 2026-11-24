@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-21.3-DESKTOP",
+  "ticket": "MSGR-23.13-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "cc5e58247fe4ffa9880bfbb5a8cafd187ba4f2dbc046b058ee58c66ca5dcf696",
-  "startedAt": "2026-11-23T22:11:22.677Z",
+  "sourceDigest": "461800103222551d79bfb50d1befc7448e54643cd568cd7510b7cf5dedd936b6",
+  "startedAt": "2026-11-24T02:21:12.741Z",
   "result": "pass",
   "checks": [
     {
@@ -2148,6 +2148,236 @@
           }
         }
       ]
+    },
+    {
+      "name": "MSGR-23.13: the story viewer's 400 x 700, 24 px-radius stage is centred in the main area, flanked 28 px away by the 48 px round Previous / Next story buttons; the 44 px, 15 px-radius Close stories sits top right",
+      "pass": true,
+      "observed": {
+        "main": {
+          "x": 432,
+          "y": 0,
+          "w": 848,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        },
+        "stage": {
+          "x": 656,
+          "y": 33,
+          "w": 400,
+          "h": 700,
+          "right": 1056,
+          "bottom": 733,
+          "shown": true
+        },
+        "radius": "24px",
+        "shadow": "rgba(0, 0, 0, 0.35) 0px 24px 60px 0px",
+        "prev": {
+          "x": 580,
+          "y": 359,
+          "w": 48,
+          "h": 48,
+          "right": 628,
+          "bottom": 407,
+          "shown": true
+        },
+        "next": {
+          "x": 1084,
+          "y": 359,
+          "w": 48,
+          "h": 48,
+          "right": 1132,
+          "bottom": 407,
+          "shown": true
+        },
+        "navRadius": "24px",
+        "close": {
+          "x": 1216,
+          "y": 20,
+          "w": 44,
+          "h": 44,
+          "right": 1260,
+          "bottom": 64,
+          "shown": true
+        },
+        "closeRadius": "15px",
+        "avatar": {
+          "x": 668,
+          "y": 64,
+          "w": 34,
+          "h": 34,
+          "right": 702,
+          "bottom": 98,
+          "shown": true
+        },
+        "avatarRadius": "12px",
+        "controls": [
+          {
+            "name": "Pause",
+            "box": {
+              "x": 910,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 950,
+              "bottom": 101,
+              "shown": true
+            }
+          },
+          {
+            "name": "Mute",
+            "box": {
+              "x": 960,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 1000,
+              "bottom": 101,
+              "shown": true
+            }
+          },
+          {
+            "name": "More options",
+            "box": {
+              "x": 1010,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 1050,
+              "bottom": 101,
+              "shown": true
+            }
+          }
+        ],
+        "hints": [
+          "← → previous / next",
+          "Space pause",
+          "M mute",
+          "Esc close"
+        ],
+        "hintSize": "13px",
+        "names": [
+          "Previous story",
+          "Next story",
+          "Close stories"
+        ]
+      }
+    },
+    {
+      "name": "MSGR-23.13: the story header has the 34 px, 12 px-radius avatar and the 40 px Pause, Mute and More options buttons; the 13 px hint row shows the four chips and no R reply",
+      "pass": true,
+      "observed": {
+        "main": {
+          "x": 432,
+          "y": 0,
+          "w": 848,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        },
+        "stage": {
+          "x": 656,
+          "y": 33,
+          "w": 400,
+          "h": 700,
+          "right": 1056,
+          "bottom": 733,
+          "shown": true
+        },
+        "radius": "24px",
+        "shadow": "rgba(0, 0, 0, 0.35) 0px 24px 60px 0px",
+        "prev": {
+          "x": 580,
+          "y": 359,
+          "w": 48,
+          "h": 48,
+          "right": 628,
+          "bottom": 407,
+          "shown": true
+        },
+        "next": {
+          "x": 1084,
+          "y": 359,
+          "w": 48,
+          "h": 48,
+          "right": 1132,
+          "bottom": 407,
+          "shown": true
+        },
+        "navRadius": "24px",
+        "close": {
+          "x": 1216,
+          "y": 20,
+          "w": 44,
+          "h": 44,
+          "right": 1260,
+          "bottom": 64,
+          "shown": true
+        },
+        "closeRadius": "15px",
+        "avatar": {
+          "x": 668,
+          "y": 64,
+          "w": 34,
+          "h": 34,
+          "right": 702,
+          "bottom": 98,
+          "shown": true
+        },
+        "avatarRadius": "12px",
+        "controls": [
+          {
+            "name": "Pause",
+            "box": {
+              "x": 910,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 950,
+              "bottom": 101,
+              "shown": true
+            }
+          },
+          {
+            "name": "Mute",
+            "box": {
+              "x": 960,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 1000,
+              "bottom": 101,
+              "shown": true
+            }
+          },
+          {
+            "name": "More options",
+            "box": {
+              "x": 1010,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 1050,
+              "bottom": 101,
+              "shown": true
+            }
+          }
+        ],
+        "hints": [
+          "← → previous / next",
+          "Space pause",
+          "M mute",
+          "Esc close"
+        ],
+        "hintSize": "13px",
+        "names": [
+          "Previous story",
+          "Next story",
+          "Close stories"
+        ]
+      }
     },
     {
       "name": "the theme toggle switches the shared tokens to light and back",
@@ -5147,13 +5377,13 @@
           16,
           24
         ],
-        "elements": 659,
-        "textElements": 219,
+        "elements": 711,
+        "textElements": 230,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
         "textlessControlFont": {
-          "count": 85,
+          "count": 107,
           "elements": [
             "button#rail-chats.rail-item: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
@@ -5238,6 +5468,28 @@
             "path: 13.3333 -> 21.3333",
             "circle: 13.3333 -> 21.3333",
             "circle: 13.3333 -> 21.3333",
+            "button#sv-prev.sv-nav: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#sv-pause.sv-control: 13.3333 -> 21.3333",
+            "svg.icon.icon-solid: 13.3333 -> 21.3333",
+            "rect: 13.3333 -> 21.3333",
+            "rect: 13.3333 -> 21.3333",
+            "button#sv-mute.sv-control: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#sv-more.sv-control: 13.3333 -> 21.3333",
+            "svg.icon.icon-solid: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "button#sv-next.sv-nav: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#sv-close.sv-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
             "input#diagnostics-opt-in: 13.3333 -> 21.3333",
             "input#sounds-toggle: 13.3333 -> 21.3333"
           ]
@@ -7005,6 +7257,117 @@
           "rgb(200, 241, 105)"
         ]
       }
+    },
+    "storyViewer": {
+      "main": {
+        "x": 432,
+        "y": 0,
+        "w": 848,
+        "h": 800,
+        "right": 1280,
+        "bottom": 800,
+        "shown": true
+      },
+      "stage": {
+        "x": 656,
+        "y": 33,
+        "w": 400,
+        "h": 700,
+        "right": 1056,
+        "bottom": 733,
+        "shown": true
+      },
+      "radius": "24px",
+      "shadow": "rgba(0, 0, 0, 0.35) 0px 24px 60px 0px",
+      "prev": {
+        "x": 580,
+        "y": 359,
+        "w": 48,
+        "h": 48,
+        "right": 628,
+        "bottom": 407,
+        "shown": true
+      },
+      "next": {
+        "x": 1084,
+        "y": 359,
+        "w": 48,
+        "h": 48,
+        "right": 1132,
+        "bottom": 407,
+        "shown": true
+      },
+      "navRadius": "24px",
+      "close": {
+        "x": 1216,
+        "y": 20,
+        "w": 44,
+        "h": 44,
+        "right": 1260,
+        "bottom": 64,
+        "shown": true
+      },
+      "closeRadius": "15px",
+      "avatar": {
+        "x": 668,
+        "y": 64,
+        "w": 34,
+        "h": 34,
+        "right": 702,
+        "bottom": 98,
+        "shown": true
+      },
+      "avatarRadius": "12px",
+      "controls": [
+        {
+          "name": "Pause",
+          "box": {
+            "x": 910,
+            "y": 61,
+            "w": 40,
+            "h": 40,
+            "right": 950,
+            "bottom": 101,
+            "shown": true
+          }
+        },
+        {
+          "name": "Mute",
+          "box": {
+            "x": 960,
+            "y": 61,
+            "w": 40,
+            "h": 40,
+            "right": 1000,
+            "bottom": 101,
+            "shown": true
+          }
+        },
+        {
+          "name": "More options",
+          "box": {
+            "x": 1010,
+            "y": 61,
+            "w": 40,
+            "h": 40,
+            "right": 1050,
+            "bottom": 101,
+            "shown": true
+          }
+        }
+      ],
+      "hints": [
+        "← → previous / next",
+        "Space pause",
+        "M mute",
+        "Esc close"
+      ],
+      "hintSize": "13px",
+      "names": [
+        "Previous story",
+        "Next story",
+        "Close stories"
+      ]
     },
     "reactionActions": {
       "scenes": [
@@ -9478,13 +9841,13 @@
         16,
         24
       ],
-      "elements": 659,
-      "textElements": 219,
+      "elements": 711,
+      "textElements": 230,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
       "textlessControlFont": {
-        "count": 85,
+        "count": 107,
         "elements": [
           "button#rail-chats.rail-item: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
@@ -9569,6 +9932,28 @@
           "path: 13.3333 -> 21.3333",
           "circle: 13.3333 -> 21.3333",
           "circle: 13.3333 -> 21.3333",
+          "button#sv-prev.sv-nav: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#sv-pause.sv-control: 13.3333 -> 21.3333",
+          "svg.icon.icon-solid: 13.3333 -> 21.3333",
+          "rect: 13.3333 -> 21.3333",
+          "rect: 13.3333 -> 21.3333",
+          "button#sv-mute.sv-control: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#sv-more.sv-control: 13.3333 -> 21.3333",
+          "svg.icon.icon-solid: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "button#sv-next.sv-nav: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#sv-close.sv-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
           "input#diagnostics-opt-in: 13.3333 -> 21.3333",
           "input#sounds-toggle: 13.3333 -> 21.3333"
         ]

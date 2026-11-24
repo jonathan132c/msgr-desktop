@@ -213,6 +213,13 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * stories.status, stories.list and stories.setEnabled (MSGR-23.4-DESKTOP, stories-boundary.ts, newest last): the Stories rail
  * entry's switch state and change revision, one list row by index (name, meta line, New / Viewed, an opaque per-launch ref) and
  * the local Settings > Privacy Stories switch (off deletes every stored story). No aci, group id, content or key crosses.
+ * stories.open, stories.story, stories.view, stories.media, stories.openLink and stories.chat (MSGR-23.13-DESKTOP,
+ * stories-viewer-boundary.ts, newest last): the story viewer. Open freezes the viewing order at a list row's opaque ref; the
+ * rest name a story only by its index in that order: what the stage shows (name, meta line, kind, text, caption, link host),
+ * marking it viewed LOCALLY (nothing is sent), a photo's protected RGBA or a video's protected file and duration (fetched,
+ * digest-verified and decrypted in the main process; decoded / container-checked and metadata-stripped in the isolated media
+ * worker), opening its STORED link in the OS browser and its chat's current row ref.
+ * No aci, group id, timestamp, attachment pointer, key or URL crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -223,6 +230,9 @@ const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string',
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
 /** MSGR-11.109-DESKTOP: a timer set's answer carries the sentence disappearing.ts owns ('' when not done). */
 const timerSet = Object.freeze({ schemaVersion: 'number', done: 'boolean', announcement: 'string' }) as FieldSpec;
+/** MSGR-23.13-DESKTOP: a story named by its index in the viewer's frozen order; its media: a photo's pixels or a video's stripped file. */
+const storyIndex = Object.freeze({ index: 'number' }) as FieldSpec;
+const storyMedia = Object.freeze({ ...imagePixels, durationMs: 'number', video: 'string' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -371,6 +381,14 @@ export const capabilities = Object.freeze({
   'stories.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' }) as FieldSpec }),
   'stories.setEnabled': Object.freeze({ request: Object.freeze({ on: 'boolean' }) as FieldSpec, response: folderDone }),
+  'stories.open': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', opened: 'boolean', count: 'number', index: 'number' }) as FieldSpec }),
+  'stories.story': Object.freeze({ request: storyIndex, response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string',
+    position: 'number', total: 'number', kind: 'string', body: 'string', background: 'string', font: 'string', caption: 'string', linkHost: 'string' }) as FieldSpec }),
+  'stories.view': Object.freeze({ request: storyIndex, response: folderDone }),
+  'stories.media': Object.freeze({ request: storyIndex, response: storyMedia }),
+  'stories.openLink': Object.freeze({ request: storyIndex, response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
+  'stories.chat': Object.freeze({ request: storyIndex, response: Object.freeze({ schemaVersion: 'number', found: 'boolean', chatRef: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -484,6 +502,14 @@ export interface CapabilityContract {
   'stories.status': { request: Record<string, never>; response: { schemaVersion: number; enabled: boolean; rows: number; revision: number } };
   'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
   'stories.setEnabled': { request: { on: boolean }; response: FolderDone };
+  'stories.open': { request: { ref: string }; response: { schemaVersion: number; opened: boolean; count: number; index: number } };
+  'stories.story': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; position: number; total: number;
+    kind: string; body: string;
+    background: string; font: string; caption: string; linkHost: string } };
+  'stories.view': { request: { index: number }; response: FolderDone };
+  'stories.media': { request: { index: number }; response: ImagePixels & { durationMs: number; video: string } };
+  'stories.openLink': { request: { index: number }; response: { schemaVersion: number; opened: boolean } };
+  'stories.chat': { request: { index: number }; response: { schemaVersion: number; found: boolean; chatRef: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

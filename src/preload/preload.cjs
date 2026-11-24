@@ -45,7 +45,9 @@
 // backups.status is Settings > Secure backups: the phone-synced backup status, read-only (MSGR-16.9-DESKTOP);
 // appearance.status and appearance.set read and persist this computer's System / Light / Dark choice, a mode word only,
 // never synced (MSGR-16.5-DESKTOP); stories.status, stories.list and stories.setEnabled are the Stories rail entry's list
-// rows by index and the local Settings > Privacy Stories switch (MSGR-23.4-DESKTOP).
+// rows by index and the local Settings > Privacy Stories switch (MSGR-23.4-DESKTOP); stories.open, stories.story, stories.view,
+// stories.media, stories.openLink and stories.chat are the story viewer, by a list row's opaque ref and then an index in the
+// order it froze: no aci, timestamp, pointer, key or URL (MSGR-23.13-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -63,6 +65,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',
   'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status',
   'appearance.status', 'appearance.set',
-  'stories.status', 'stories.list', 'stories.setEnabled']);
+  'stories.status', 'stories.list', 'stories.setEnabled',
+  'stories.open', 'stories.story', 'stories.view', 'stories.media', 'stories.openLink', 'stories.chat']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

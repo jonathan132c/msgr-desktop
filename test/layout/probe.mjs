@@ -307,6 +307,28 @@ async function probe(win) {
   check('MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
     column.avatarTints.length === 2 && column.avatarTints.every((m) => m.avatars.length === 5
       && [...m.avatars, m.mine].every((a) => a.bg[0] === a.bg[1] && a.ink[0] === a.ink[1])), column.avatarTints);
+  // MSGR-23.13-DESKTOP: the story viewer's main area. No bridge here, so the probe shows the viewer markup as controlled state
+  // (stories-viewer.js unhides it once stories.open answers in the app) and measures the shipped stories-viewer.css.
+  const viewer = await run(`(() => { const L = window.__layout, q = (s) => document.querySelector(s), cs = (el) => getComputedStyle(el);
+    q('#sv-viewer').hidden = false;
+    const stage = q('#sv-stage'), prev = q('#sv-prev'), next = q('#sv-next'), close = q('#sv-close'), main = q('#stories-main');
+    const out = { main: L.box(main), stage: L.box(stage), radius: cs(stage).borderTopLeftRadius, shadow: cs(stage).boxShadow, prev: L.box(prev), next: L.box(next),
+      navRadius: cs(prev).borderTopLeftRadius, close: L.box(close), closeRadius: cs(close).borderTopLeftRadius, avatar: L.box(q('#sv-avatar')),
+      avatarRadius: cs(q('#sv-avatar')).borderTopLeftRadius, controls: ['#sv-pause', '#sv-mute', '#sv-more'].map((s) => ({ name: L.name(q(s)), box: L.box(q(s)) })),
+      hints: [...q('#sv-hints').children].map((c) => c.textContent.replace(/\\s+/g, ' ').trim()), hintSize: cs(q('#sv-hints')).fontSize,
+      names: [prev, next, close].map(L.name) };
+    q('#sv-viewer').hidden = true; return out; })()`, 'story viewer');
+  report.measurements.storyViewer = viewer;
+  check('MSGR-23.13: the story viewer\'s 400 x 700, 24 px-radius stage is centred in the main area, flanked 28 px away by the 48 px round Previous / Next story buttons; the 44 px, 15 px-radius Close stories sits top right',
+    viewer.stage.shown && viewer.stage.w === 400 && viewer.stage.h === 700 && viewer.radius === '24px' && viewer.shadow !== 'none'
+    && viewer.prev.w === 48 && viewer.prev.h === 48 && viewer.next.w === 48 && viewer.next.h === 48 && viewer.navRadius === '24px'
+    && viewer.stage.x - viewer.prev.right === 28 && viewer.next.x - viewer.stage.right === 28 && near((viewer.stage.x + viewer.stage.right) / 2, (viewer.main.x + viewer.main.right) / 2, tolerance.edge)
+    && viewer.close.w === 44 && viewer.close.h === 44 && viewer.closeRadius === '15px' && viewer.main.right - viewer.close.right === 20 && viewer.close.y - viewer.main.y === 20
+    && JSON.stringify(viewer.names) === JSON.stringify(['Previous story', 'Next story', 'Close stories']), viewer);
+  check('MSGR-23.13: the story header has the 34 px, 12 px-radius avatar and the 40 px Pause, Mute and More options buttons; the 13 px hint row shows the four chips and no R reply',
+    viewer.avatar.w === 34 && viewer.avatar.h === 34 && viewer.avatarRadius === '12px'
+    && JSON.stringify(viewer.controls.map((c) => [c.name, c.box.w, c.box.h])) === JSON.stringify([['Pause', 40, 40], ['Mute', 40, 40], ['More options', 40, 40]])
+    && viewer.hintSize === '13px' && JSON.stringify(viewer.hints) === JSON.stringify(['← → previous / next', 'Space pause', 'M mute', 'Esc close']), viewer);
   await run("document.getElementById('rail-chats').click(); document.getElementById('rail').dataset.stories = 'disabled'; true", 'back to chats');
   await until("document.body.dataset.view === 'workspace'", 'workspace view again');
   // The toggle starts from the host's OS mode, so the probe flips from whichever it is and back; the page background is

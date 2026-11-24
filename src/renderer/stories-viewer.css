@@ -1,0 +1,131 @@
+/* Story viewer (MSGR-23.13-DESKTOP): the main area of the board's design/msgr/DesktopStories.dc.html, the viewer's ONE theme file.
+   tokens.css var()s plus the artboard's inline values as the named --sv- reference values below (the tokens carry none of them),
+   so they can be swapped for design-system tokens later. Type is sized in rem (16 px base). Kept apart from workspace.css, whose
+   Stories list section pins tokens-only colours: the stage's gradient, white chrome and bar alphas are the artboard's own. The
+   artboard's reply field, React buttons and "R reply" chip are NOT here (the reply/react piece adds them with the R key).
+   Named gaps (no artboard): the link chip (the artboard's reply-field pill vocabulary), the More options menu, the error line,
+   a photo's or video's fit (contain) and its caption's place (the reply field's 14 px bottom inset). A video's bar fills over its
+   own duration: stories-viewer.js sets --sv-fill on that one .ds-run (the reduced-motion rule below still stops it). Fonts fall
+   back to system-ui (the renderer CSP forbids remote font sheets). */
+:root {
+  --sv-stage-width: 400px;
+  --sv-stage-height: 700px;
+  --sv-stage-radius: 24px;
+  --sv-stage-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+  --sv-stage-ground: linear-gradient(160deg, #2E4A12 0%, #162A1E 55%, #0B1512 100%);
+  --sv-chrome: #FFFFFF;
+  --sv-main-gap: 18px;
+  --sv-gap: 28px;
+  --sv-line: 1px;
+  --sv-nav: 48px;
+  --sv-nav-radius: 24px;
+  --sv-nav-icon: 20px;
+  --sv-close: 44px;
+  --sv-close-radius: 15px;
+  --sv-close-inset: 20px;
+  --sv-bar: 3px;
+  --sv-bar-radius: 2px;
+  --sv-bar-gap: 4px;
+  --sv-bar-inset: 12px;
+  --sv-bar-watched: rgba(255, 255, 255, .95);
+  --sv-bar-upcoming: rgba(255, 255, 255, .3);
+  --sv-fill: 5s;
+  --sv-head-top: 24px;
+  --sv-head-height: 48px;
+  --sv-head-left: 12px;
+  --sv-head-right: 6px;
+  --sv-head-gap: 10px;
+  --sv-avatar: 34px;
+  --sv-avatar-radius: 12px;
+  --sv-avatar-size: 0.8125rem;
+  --sv-name-size: 0.875rem;
+  --sv-meta-size: 0.75rem;
+  --sv-meta-opacity: .75;
+  --sv-control: 40px;
+  --sv-icon: 18px;
+  --sv-text-top: 230px;
+  --sv-text-inset: 32px;
+  --sv-story-size: 2.125rem;
+  --sv-story-leading: 1.12;
+  --sv-story-tracking: -0.4px;
+  --sv-caption-gap: 18px;
+  --sv-caption-size: 0.875rem;
+  --sv-caption-opacity: .7;
+  --sv-bottom-inset: 14px;
+  --sv-chip-height: 44px;
+  --sv-chip-radius: 22px;
+  --sv-chip-pad: 16px;
+  --sv-chip-border: rgba(255, 255, 255, .35);
+  --sv-hint-size: 0.8125rem;
+  --sv-hint-gap: 16px;
+  --sv-kbd-size: 0.75rem;
+  --sv-kbd-pad: 2px 6px;
+  --sv-kbd-radius: 6px;
+  /* The producer's closed text-story backgrounds (MSGR-23.2-ANDROID content-schema `story`, messages-codec.ts storyBackgrounds). */
+  --sv-bg-3e6b14: #3E6B14;
+  --sv-bg-1f5f8b: #1F5F8B;
+  --sv-bg-6b3fa0: #6B3FA0;
+  --sv-bg-b4532a: #B4532A;
+  --sv-bg-1c2226: #1C2226;
+  --sv-bg-a8325e: #A8325E;
+}
+.stories-stage.sv-main { display: flex; align-items: center; justify-content: center; position: relative; }
+.sv-viewer { display: flex; flex-direction: column; align-items: center; gap: var(--sv-main-gap); }
+.sv-viewer[hidden], .sv-menu[hidden], .sv-text[hidden], .sv-picture[hidden], .sv-video[hidden], .sv-error[hidden], .sv-caption[hidden], .sv-link[hidden] { display: none; }
+.sv-row { display: flex; align-items: center; gap: var(--sv-gap); }
+.sv-nav { width: var(--sv-nav); height: var(--sv-nav); box-sizing: border-box; padding: 0; border-radius: var(--sv-nav-radius); background: var(--color-surface);
+  border: var(--sv-line) solid var(--color-line); color: var(--color-text); display: flex; align-items: center; justify-content: center; flex: none; }
+.sv-nav .icon, .sv-close .icon { width: var(--sv-nav-icon); height: var(--sv-nav-icon); stroke-width: 2; }
+.sv-close { position: absolute; top: var(--sv-close-inset); right: var(--sv-close-inset); width: var(--sv-close); height: var(--sv-close); box-sizing: border-box; padding: 0;
+  border-radius: var(--sv-close-radius); background: var(--color-surface); border: var(--sv-line) solid var(--color-line); color: var(--color-text);
+  display: flex; align-items: center; justify-content: center; }
+.sv-stage { width: var(--sv-stage-width); height: var(--sv-stage-height); border-radius: var(--sv-stage-radius); position: relative; overflow: hidden; flex: none;
+  color: var(--sv-chrome); box-shadow: var(--sv-stage-shadow); background: var(--sv-stage-ground); font-family: var(--font-body); }
+.sv-stage[data-background="3E6B14"] { background: var(--sv-bg-3e6b14); }
+.sv-stage[data-background="1F5F8B"] { background: var(--sv-bg-1f5f8b); }
+.sv-stage[data-background="6B3FA0"] { background: var(--sv-bg-6b3fa0); }
+.sv-stage[data-background="B4532A"] { background: var(--sv-bg-b4532a); }
+.sv-stage[data-background="1C2226"] { background: var(--sv-bg-1c2226); }
+.sv-stage[data-background="A8325E"] { background: var(--sv-bg-a8325e); }
+/* Progress: one 3 px bar per story, 4 px apart, 12 px from the stage's edges; watched 95 %, upcoming 30 %, the current filling. */
+.sv-bars { position: absolute; left: var(--sv-bar-inset); right: var(--sv-bar-inset); top: var(--sv-bar-inset); display: flex; gap: var(--sv-bar-gap); z-index: 1; }
+.sv-bar { flex: 1 1 0; height: var(--sv-bar); border-radius: var(--sv-bar-radius); background: var(--sv-bar-upcoming); overflow: hidden; }
+.sv-bar-watched { background: var(--sv-bar-watched); }
+@keyframes ds-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ds-run { display: block; height: 100%; background: var(--sv-chrome); transform-origin: left; animation: ds-fill var(--sv-fill) linear forwards; }
+.sv-stage[data-paused="true"] .ds-run { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .ds-run { animation: none; transform: scaleX(.5); } }
+.sv-head { position: absolute; left: var(--sv-head-left); right: var(--sv-head-right); top: var(--sv-head-top); height: var(--sv-head-height);
+  display: flex; align-items: center; gap: var(--sv-head-gap); z-index: 1; }
+.sv-avatar { width: var(--sv-avatar); height: var(--sv-avatar); border-radius: var(--sv-avatar-radius); background: var(--color-tint-green); color: var(--color-accent);
+  font-weight: 600; font-size: var(--sv-avatar-size); display: flex; align-items: center; justify-content: center; flex: none; }
+.sv-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sv-name { font-weight: 600; font-size: var(--sv-name-size); }
+.sv-meta { font-size: var(--sv-meta-size); opacity: var(--sv-meta-opacity); }
+.sv-control { width: var(--sv-control); height: var(--sv-control); border: 0; padding: 0; background: transparent; color: var(--sv-chrome);
+  display: flex; align-items: center; justify-content: center; flex: none; }
+.sv-control .icon { width: var(--sv-icon); height: var(--sv-icon); stroke-width: 2; }
+.sv-control .icon-solid { fill: currentColor; stroke: none; }
+.sv-menu { position: absolute; right: var(--sv-head-right); top: calc(var(--sv-head-top) + var(--sv-head-height)); z-index: 2; display: flex; flex-direction: column;
+  padding: var(--sv-bar-gap); border-radius: var(--radius-2); background: var(--color-surface); border: var(--sv-line) solid var(--color-line); }
+.sv-menu-item { min-height: var(--sv-close); padding: 0 var(--sv-chip-pad); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--color-text);
+  font: inherit; font-size: var(--sv-name-size); text-align: left; }
+.sv-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sv-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sv-content { position: absolute; left: var(--sv-text-inset); right: var(--sv-text-inset); top: var(--sv-text-top); text-align: center; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; }
+.sv-stage[data-kind="photo"] .sv-content, .sv-stage[data-kind="video"] .sv-content { top: auto; bottom: var(--sv-bottom-inset); }
+.sv-text { margin: 0; font-size: var(--sv-story-size); line-height: var(--sv-story-leading); letter-spacing: var(--sv-story-tracking); overflow-wrap: anywhere; }
+.sv-stage[data-font="display"] .sv-text { font-family: var(--font-display); font-weight: 700; }
+.sv-stage[data-font="body"] .sv-text { font-family: var(--font-body); font-weight: 600; }
+.sv-stage[data-font="mono"] .sv-text { font-family: var(--font-mono); font-weight: 500; }
+.sv-error { margin: 0; font-size: var(--sv-name-size); font-weight: 600; }
+.sv-caption { margin: var(--sv-caption-gap) 0 0 0; font-size: var(--sv-caption-size); opacity: var(--sv-caption-opacity); }
+.sv-link { margin-top: var(--sv-caption-gap); height: var(--sv-chip-height); padding: 0 var(--sv-chip-pad); border-radius: var(--sv-chip-radius); border: var(--sv-line) solid var(--sv-chip-border);
+  background: transparent; color: var(--sv-chrome); font: inherit; font-size: var(--sv-caption-size); }
+.sv-hints { display: flex; gap: var(--sv-hint-gap); font-size: var(--sv-hint-size); color: var(--color-muted); }
+.sv-hints kbd { padding: var(--sv-kbd-pad); border-radius: var(--sv-kbd-radius); border: var(--sv-line) solid var(--color-line); font-family: var(--font-mono);
+  font-size: var(--sv-kbd-size); color: var(--color-text); }
+/* Every control is Tab-reachable with a visible ring: the accent outside the stage, the white chrome on it. */
+.sv-nav:focus-visible, .sv-close:focus-visible, .sv-menu-item:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.sv-control:focus-visible, .sv-link:focus-visible { outline: var(--ws-focus-ring) solid var(--sv-chrome); outline-offset: calc(-1 * var(--ws-focus-ring)); }

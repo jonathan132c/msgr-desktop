@@ -53,6 +53,8 @@ export function createDom() {
       },
       // MSGR-23.4-DESKTOP: as HTMLElement.click(), a SCRIPT-made click (isTrusted false) that bubbles.
       click() { dispatch(this, 'click', { isTrusted: false }); },
+      // MSGR-23.13-DESKTOP: the CSSOM custom-property writes a script makes (style.setProperty), recorded per element.
+      style: { props: {}, setProperty(name, value) { this.props[name] = String(value); }, getPropertyValue(name) { return this.props[name] ?? ''; } },
     };
     node.dataset = new Proxy({}, {
       get: (_t, key) => (typeof key === 'string' ? node.attrs[kebab(key)] : undefined),
@@ -114,8 +116,9 @@ export function createDom() {
     queueMicrotask(() => { for (const fn of documentListeners.scroll ?? []) fn({ type: 'scroll', target: document, isTrusted: true }); });
   };
   /** Dispatches a bubbling event; `isTrusted` false is a script-made event. */
-  const dispatch = (node, type, { isTrusted = true, key } = {}) => {
-    const event = { type, target: node, isTrusted, key, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  // MSGR-23.13-DESKTOP: `extra` carries further event fields a test chooses (a click's clientX).
+  const dispatch = (node, type, { isTrusted = true, key, ...extra } = {}) => {
+    const event = { ...extra, type, target: node, isTrusted, key, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
     for (let at = node; at; at = at.parentNode) for (const fn of at.listeners[type] ?? []) fn(event);
     return event;
   };

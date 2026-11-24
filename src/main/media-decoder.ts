@@ -26,6 +26,11 @@
  * text (link-preview-html.ts); preview() answers only {title, description} (each a string of at most maxPreviewField code units,
  * or null) and checkPreviewReply() re-derives that (no bytes, nothing else). A crash, hang or off-shape reply rejects like
  * every request: the main process never parses the page itself.
+ * MSGR-23.13-DESKTOP: a request with purpose 'video' hands the worker a story's decrypted video: video-metadata.ts walks the
+ * ISO BMFF (MP4 / QuickTime) box structure there, refuses it whole on any doubt and answers {video: {bytes, durationMs}}: the
+ * SAME-LENGTH file with every metadata box (udta / meta / uuid) overwritten as zeroed `free` boxes, and the movie's duration.
+ * checkVideoReply() re-derives that (bytes exactly the input's length beginning with an ftyp box, a duration within
+ * 1..videoMaxMs); the main process never parses the container itself.
  */
 export const mediaProtocol = 'msgr-media-decode/1';
 /** The thumbnail long edge (mirrors image-decode.ts thumbEdge, which the worker owns; a test pins the two equal). */
@@ -41,7 +46,11 @@ export const maxFrameJobs = 2, maxFrameInput = 32 * 1_048_576, maxFrameInputs = 
 /** Admission pressure is distinct from a worker failure; only the main service translates it to an IPC state. */
 export class MediaFramesBusy extends Error { constructor() { super('media frames busy'); } }
 export type MediaFormat = 'jpeg' | 'png' | 'gif';
-export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' | 'preview' }>;
+export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' | 'preview' | 'video' }>;
+/** MSGR-23.13-DESKTOP: a story video's longest admitted duration (mirrors video-metadata.ts videoMaxMs, pinned equal by a test). */
+export const videoMaxMs = 600_000;
+/** MSGR-23.13-DESKTOP: a story video as the worker answers it: the metadata-stripped, same-length file and its duration (ms). */
+export type MediaVideo = Readonly<{ bytes: Uint8Array; durationMs: number }>;
 /** MSGR-14.16-DESKTOP: a preview field's bound in a worker reply (mirrors link-preview-html.ts maxPreviewField, pinned equal by a test). */
 export const maxPreviewField = 1000;
 export type MediaPreview = Readonly<{ title: string | null; description: string | null }>;
@@ -57,6 +66,9 @@ export type MediaViewReply = Readonly<{ v: typeof mediaProtocol; id: number; ok:
 export type MediaFramesReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; frames: MediaFrames | null }> | Refusal;
 /** The worker's answer to a purpose 'preview' request (MSGR-14.16-DESKTOP): the page's title / description only, never its bytes. */
 export type MediaPreviewReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; preview: MediaPreview }> | Refusal;
+/** The worker's answer to a purpose 'video' request (MSGR-23.13-DESKTOP): the stripped file and its duration only. */
+export type MediaVideoReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; video: MediaVideo }> | Refusal;
+export type MediaVideoResult = Readonly<{ ok: true; video: MediaVideo }> | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
 export type MediaResult = Readonly<{ ok: true; format: MediaFormat; bytes: Uint8Array; width: number; height: number; thumb: MediaThumb | null }>
   | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
 export type MediaViewResult = Readonly<{ ok: true; view: MediaThumb | null }> | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
@@ -93,6 +105,8 @@ export interface MediaDecoder {
   frames(bytes: Uint8Array, signal?: AbortSignal): Promise<MediaFramesResult>;
   /** MSGR-14.16-DESKTOP: the title / description of a fetched page, read as text in the worker; rejects on any failure (a refusal too). */
   preview(page: Uint8Array): Promise<MediaPreview>;
+  /** MSGR-23.13-DESKTOP: a story video's metadata-stripped file and duration, or why the worker refused it; rejects like prepare(). */
+  video(bytes: Uint8Array): Promise<MediaVideoResult>;
   stop(): void;
 }
 
@@ -193,6 +207,18 @@ export function checkPreviewReply(reply: unknown, id: number): MediaPreview | nu
   if (!isObject(p) || Object.keys(p).sort().join() !== 'description,title' || !previewField(p.title) || !previewField(p.description)) return null;
   return Object.freeze({ title: p.title as string | null, description: p.description as string | null });
 }
+/**
+ * MSGR-23.13-DESKTOP: a purpose 'video' reply re-derived: the right id/protocol, no top-level bytes, exactly {bytes, durationMs}
+ * with bytes the input's length starting with an ftyp box (size >= 8, type `ftyp`) and a whole duration within 1..videoMaxMs.
+ */
+export function checkVideoReply(reply: unknown, id: number, input: Uint8Array): MediaVideoResult | null {
+  if (!isObject(reply) || reply.v !== mediaProtocol || reply.id !== id || typeof reply.ok !== 'boolean') return null;
+  if (!reply.ok) return reply.reason === 'not-image' || reply.reason === 'unsupported' || reply.reason === 'malformed' ? { ok: false, reason: reply.reason } : null;
+  const v = reply.video;
+  if ('bytes' in reply || !isObject(v) || Object.keys(v).sort().join() !== 'bytes,durationMs' || !(v.bytes instanceof Uint8Array) || v.bytes.length !== input.length
+    || v.bytes.length < 8 || text(v.bytes, 4, 4) !== 'ftyp' || !inRange(v.durationMs, 1, videoMaxMs)) return null;
+  return { ok: true, video: Object.freeze({ bytes: v.bytes, durationMs: v.durationMs as number }) };
+}
 
 /**
  * The decoder over `spawn` (a fresh channel to a new worker process, called lazily and again after an exit). Requests are
@@ -201,14 +227,15 @@ export function checkPreviewReply(reply: unknown, id: number): MediaPreview | nu
 export function createMediaDecoder(spawn: () => MediaChannel, options: { timeoutMs?: number; timer?: (fn: () => void, ms: number) => () => void } = {}): MediaDecoder {
   const timeoutMs = options.timeoutMs ?? mediaTimeoutMs;
   const timer = options.timer ?? ((fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); });
-  type Purpose = 'prepare' | 'view' | 'frames' | 'preview';
+  type Purpose = 'prepare' | 'view' | 'frames' | 'preview' | 'video';
   type Job = { bytes: Uint8Array | null; size: number; purpose: Purpose; signal?: AbortSignal; detach: () => void;
     resolve: (r: unknown) => void; reject: (e: Error) => void };
   const queue: Job[] = [];
   let channel: MediaChannel | null = null, next = 1, stopped = false, frameJobs = 0, frameBytes = 0;
   let pending: { id: number; job: Job; cancel: () => void } | null = null;
   const checks: Record<Purpose, (reply: unknown, id: number, input: Uint8Array) => unknown> = { prepare: checkReply,
-    view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id), preview: (reply, id) => checkPreviewReply(reply, id) };
+    view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id), preview: (reply, id) => checkPreviewReply(reply, id),
+    video: checkVideoReply };
   const finish = (job: Job, error: Error | null, result?: unknown) => {
     job.detach(); job.detach = () => undefined; job.signal = undefined; job.bytes = null;
     if (job.purpose === 'frames') { frameJobs--; frameBytes -= job.size; }
@@ -216,9 +243,11 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
     queueMicrotask(pump);
   };
   const fail = (error: Error) => { const p = pending; pending = null; if (p) { p.cancel(); finish(p.job, error); } };
-  // Only worker-owned returned pixels are erased here. Input belongs to the caller, which zeroes it after settlement.
+  // Only worker-owned returned pixels (MSGR-23.13-DESKTOP: and a refused or stale video's bytes) are erased here. Input belongs to
+  // the caller, which zeroes it after settlement.
   const eraseFrames = (message: unknown) => {
     if (isObject(message) && isObject(message.frames) && message.frames.rgba instanceof Uint8Array) message.frames.rgba.fill(0);
+    if (isObject(message) && isObject(message.video) && message.video.bytes instanceof Uint8Array) message.video.bytes.fill(0);
   };
   const discardChannel = (c: MediaChannel) => { if (channel === c) channel = null; c.kill(); };
   const open = (): MediaChannel => {
@@ -280,6 +309,7 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
     view: (bytes: Uint8Array) => enqueue(bytes, 'view') as Promise<MediaViewResult>,
     frames: (bytes: Uint8Array, signal?: AbortSignal) => enqueue(bytes, 'frames', signal) as Promise<MediaFramesResult>,
     preview: (page: Uint8Array) => enqueue(page, 'preview') as Promise<MediaPreview>,
+    video: (bytes: Uint8Array) => enqueue(bytes, 'video') as Promise<MediaVideoResult>,
     stop() {
       stopped = true;
       const c = channel; channel = null;

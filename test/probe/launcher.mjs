@@ -103,6 +103,32 @@ async function probe() {
   const ws = await run(settle(`new Promise((ok, no) => { const s = new WebSocket('wss://example.com/');
     s.onopen = () => { s.close(); ok('open'); }; s.onerror = () => no(new Error('ws-error')); })`), 'websocket to a remote origin');
   check('renderer WebSocket to a remote origin is unavailable', ws.startsWith('rejected:'), ws);
+  // MSGR-23.13-DESKTOP: the story viewer plays a video from a blob: URL of bytes the renderer already holds (CSP media-src 'self'
+  // blob:; blob: loads never reach the network). A WebM recorded HERE from a canvas (Chromium's own MediaRecorder: no device,
+  // no permission) must load and play under the production CSP and request filter with no CSP violation, while a remote media
+  // URL is still refused (a media-src violation, no metadata).
+  const blobVideo = await run(`(async () => {
+    const violations = []; document.addEventListener('securitypolicyviolation', (e) => violations.push(e.effectiveDirective));
+    const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64; const g = canvas.getContext('2d');
+    const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' }), parts = [];
+    rec.ondataavailable = (e) => { if (e.data.size > 0) parts.push(e.data); };
+    const stopped = new Promise((r) => { rec.onstop = r; });
+    let n = 0; const paint = () => { g.fillStyle = n++ % 2 ? '#3E6B14' : '#1F5F8B'; g.fillRect(0, 0, 64, 64); };
+    paint(); rec.start(); const frames = setInterval(paint, 30);
+    await new Promise((r) => setTimeout(r, 700)); rec.stop(); await stopped; clearInterval(frames);
+    const url = URL.createObjectURL(new Blob(parts, { type: 'video/webm' })), v = document.createElement('video'); v.muted = true;
+    const outcome = await new Promise((r) => { v.onloadedmetadata = () => r('metadata'); v.onerror = () => r('error:' + (v.error && v.error.code)); v.src = url; });
+    const played = outcome === 'metadata' ? await v.play().then(() => 'playing', (e) => 'rejected:' + e.name) : 'not played';
+    v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url);
+    const blobViolations = violations.splice(0);
+    const remoteMedia = await new Promise((r) => { const w = document.createElement('video'); w.onloadedmetadata = () => r('metadata');
+      w.onerror = () => r('error:' + (w.error && w.error.code)); w.src = ${JSON.stringify(remote + 'story.mp4')}; });
+    await new Promise((r) => setTimeout(r, 50));
+    return { recorded: parts.reduce((s, p) => s + p.size, 0), outcome, played, blobViolations, remoteMedia, remoteViolations: violations };
+  })()`, 'blob: story video');
+  check('MSGR-23.13: a story video plays from a blob: URL under the production CSP and request filter; a remote media URL stays refused',
+    blobVideo.recorded > 0 && blobVideo.outcome === 'metadata' && blobVideo.played === 'playing' && blobVideo.blobViolations.length === 0
+    && blobVideo.remoteMedia.startsWith('error:') && blobVideo.remoteViolations.includes('media-src'), blobVideo);
 
   const surface = await run("JSON.stringify({ keys: Object.keys(window.msgr), frozen: Object.isFrozen(window.msgr), " +
     "ipc: typeof window.ipcRenderer })", 'bridge surface');
