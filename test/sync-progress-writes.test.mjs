@@ -334,6 +334,18 @@ test('MSGR-11.138 bounds: a multi-guid save fills and opens ring slots exactly a
   for (const [key, v] of batched.records) if (key.includes(segmentPrefix)) assert.ok(v && v.guids.length <= segmentSize, `${key} within the segment bound`);
   assert.deepEqual(at(batched, 0).guids, guids.slice(0, segmentSize));
   assert.deepEqual(at(batched, 1).guids, guids.slice(segmentSize));
+  // Review nit: a tail longer than the window writes each ring slot at most once (the guids that would leave the window
+  // within this same save are never written), and still leaves exactly what single-guid saves leave.
+  const long = Array.from({ length: (ring + 3) * segmentSize + 5 }, () => randomUUID());
+  const longBatched = memory(), longSingle = memory();
+  await seed(longBatched); await seed(longSingle);
+  for (const g of long) await saveProgress(longSingle, readProgress(longSingle), g);
+  await saveProgress(longBatched, readProgress(longBatched), long);
+  const slotPuts = longBatched.puts.filter((id) => id.startsWith(segmentPrefix));
+  assert.deepEqual(slotPuts, [...new Set(slotPuts)], `each ring slot put at most once (${slotPuts.length} puts, ${new Set(slotPuts).size} slots)`);
+  assert.ok(slotPuts.length <= ring, 'at most processedSegments segment puts');
+  assert.equal(longBatched.get('inbox', scalarId).head, longSingle.get('inbox', scalarId).head, 'the same logical head');
+  for (let n = 0; n < ring; n++) assert.deepEqual(at(longBatched, n), at(longSingle, n), `long tail: slot ${n} equals the single-guid result`);
 });
 
 test('MSGR-11.125 restart: a relaunch resumes the pending response from the cursor and re-processes nothing', async () => {

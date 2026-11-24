@@ -125,7 +125,8 @@ export function seen(store: Pick<ProgressStore, 'get'>, progress: Progress, guid
  * Persists `progress` (read by readProgress in this same job), remembering `guid` when given: one segment write per
  * processedSegmentSize guids remembered (a single guid: at most one segment) and the scalar record when it changed.
  * MSGR-11.138-DESKTOP: several guids (start()'s one replay checkpoint) fill the newest segment, then open new ring slots
- * exactly as single guids would (each reused slot read first, no eviction null). Unmigrated, it migrates first (see above).
+ * exactly as single guids would (each reused slot read first, no eviction null), skipping guids whose segment would leave the
+ * window within the same call, so each slot is put at most once. Unmigrated, it migrates first (see above).
  * `progress` is updated in place (head, legacy, absolute) so it stays coherent with what was written.
  */
 export async function saveProgress(store: ProgressStore, progress: Progress, guid?: string | readonly string[]): Promise<void> {
@@ -152,7 +153,14 @@ export async function saveProgress(store: ProgressStore, progress: Progress, gui
     progress.head = head; progress.legacy = null;
   } else if (remembered.length > 0) {
     let current = progress.head >= 0 ? segment(store, progress, progress.head) : null, dirty = false;
-    for (const g of remembered) {
+    // Guids landing in a segment that leaves the window within this same save are skipped (as the legacy branch trims), so
+    // no ring slot is put twice in one call; the first kept guid always starts a segment, so only the slots written are read.
+    const room = current ? Math.max(0, processedSegmentSize - current.length) : 0;
+    const segmentOf = (i: number) => (i < room ? progress.head : progress.head + 1 + Math.floor((i - room) / processedSegmentSize));
+    const oldest = segmentOf(remembered.length - 1) - processedSegments + 1;
+    const first = remembered.findIndex((_g, i) => segmentOf(i) >= oldest);
+    if (first > 0) { progress.head = segmentOf(first) - 1; current = null; }
+    for (const g of remembered.slice(first)) {
       if (!current || current.length >= processedSegmentSize) {
         if (dirty && current) await put(progress.head, current);
         // The reused slot holds the segment leaving the window: read first, so an off-schema occupant is never overwritten.
