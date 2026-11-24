@@ -88,7 +88,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const deleteSource = withDeletes ? await read('delete.js').catch(() => '') : '';
   // MSGR-15.7-DESKTOP: the Block / Unblock script and the confirm's two disclosures, read from the shipped markup ('' before it).
   const blockSource = withBlock ? await read('block.js').catch(() => '') : '';
-  const blockHtml = withBlock || folders ? await read('index.html').catch(() => '') : '';
+  const blockHtml = withBlock || folders || withDeletes ? await read('index.html').catch(() => '') : '';
   const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
   const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
@@ -369,8 +369,14 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // its data-* writes wake until().
   if (withDeletes) {
     const button = (id, text) => { const b = element('button', id); b.type = 'button'; b.textContent = text; return b; };
-    const dialog = tree(element('div', 'message-delete-confirm'), tree(element('div'), element('h2', 'message-delete-title'), element('p', 'message-delete-copy'),
+    // MSGR-11.112-DESKTOP: the copies read from the shipped markup; the Note to Self copy is modeled only when the markup carries it.
+    const copies = [element('p', 'message-delete-copy')];
+    copies[0].textContent = blockCopy('message-delete-copy');
+    const self = /<p id="message-delete-copy-self"([^>]*)>/.exec(blockHtml);
+    if (self) { const p = element('p', 'message-delete-copy-self'); p.textContent = blockCopy('message-delete-copy-self'); p._hidden = /\shidden(\s|$)/.test(self[1]); copies.push(p); }
+    const dialog = tree(element('div', 'message-delete-confirm'), tree(element('div'), element('h2', 'message-delete-title'), ...copies,
       tree(element('div'), button('message-delete-cancel', 'Cancel'), button('message-delete-ok', 'Delete'))));
+    dialog.setAttribute('aria-describedby', 'message-delete-copy');
     dialog.setAttribute('role', 'alertdialog'); dialog.setAttribute('aria-modal', 'true'); dialog._hidden = true;
     const plain = dialog.dataset; dialog.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
     overlayNodes.push(dialog);

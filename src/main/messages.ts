@@ -366,7 +366,12 @@ export function createMessages(ports: MessagePorts): Messages {
     preview: StoredPreview | null = null, versions: AccountVersions | null = null) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
-    const r = ready(), msg = messageKey(author, timestamp), state = versions ?? accountVersions(r); // ONE read: the delete check + the reaction replay
+    const r = ready(), msg = messageKey(author, timestamp);
+    // ONE read: the delete check + the reaction replay. MSGR-11.112-DESKTOP: an unreadable state refuses the store (fail closed).
+    // Nit 4 declined: on a duplicate this read is no new work: readAccountState is memoized on the store's record token
+    // (account-sync-reducers.ts) and authorize() already read it for this envelope, so it is a token compare, not a re-validation.
+    let state: AccountVersions | null;
+    try { state = versions ?? accountVersions(r); } catch { counts.unavailable++; return; }
     // MSGR-14.7-DESKTOP: a message this account deleted (here or on the phone, even before it arrived) is never stored again.
     if (state?.[`delete:${msg}`] !== undefined) return;
     const fresh = await history.recordMessageHistory([{ conversationId, id: msg, at: timestamp, outgoing: false,
@@ -439,6 +444,7 @@ export function createMessages(ports: MessagePorts): Messages {
         } else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
         else if (doc?.kind === 'attachment' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
+          // MSGR-11.112-DESKTOP: an unreadable account state throws here: `unavailable`, no pointer and no row (fails closed).
           const sink = ports.attachments?.() ?? null, versions = sink ? accountVersions(r) : null;
           if (!sink) refusal = 'unavailable';
           else if (versions?.[`delete:${messageKey(aci, doc.timestamp)}`] !== undefined) { /* MSGR-14.7-DESKTOP: deleted for this account: no pointer, no row */ }

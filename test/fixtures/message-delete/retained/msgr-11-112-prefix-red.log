@@ -1,0 +1,148 @@
+# MSGR-11.112-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: dbe64f73d3b891db29479ffcc5beb20ce56768c4 (git archive), overlaid with ONLY these test files: test/message-delete-sync.test.mjs, test/message-delete-ui.test.mjs, test/fixtures/chats/chats-ui.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=^MSGR-11\.112 N test/message-delete-sync.test.mjs test/message-delete-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/message-delete/prefix-red-msgr-11-112.mjs.
+TAP version 13
+# Subtest: MSGR-11.112 N1 a message deleted before it arrived is NOT stored when the account state turns unreadable after authorization (fail closed)
+not ok 1 - MSGR-11.112 N1 a message deleted before it arrived is NOT stored when the account state turns unreadable after authorization (fail closed)
+  ---
+  duration_ms: 767.962917
+  type: 'test'
+  location: '<base>/test/message-delete-sync.test.mjs:129:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the deleted message was not stored on an unreadable state
+    + actual - expected
+    
+    + [
+    +   'quartz-n1-deleted'
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0: 'quartz-n1-deleted'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/message-delete-sync.test.mjs:141:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.112 N1 a history import with an unreadable account state imports nothing and stays importing; once readable it skips the deleted one
+not ok 2 - MSGR-11.112 N1 a history import with an unreadable account state imports nothing and stays importing; once readable it skips the deleted one
+  ---
+  duration_ms: 306.152375
+  type: 'test'
+  location: '<base>/test/message-delete-sync.test.mjs:146:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    nothing imported while the delete set is unreadable
+    + actual - expected
+    
+    + [
+    +   'garnet-n1-deleted',
+    +   'garnet-n1-kept'
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0: 'garnet-n1-deleted'
+    1: 'garnet-n1-kept'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/message-delete-sync.test.mjs:156:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.112 N2 a phone deleteSync of a peer's <author>:<ts> held in TWO chats purges neither (never the wrong one); held in one, it goes
+not ok 3 - MSGR-11.112 N2 a phone deleteSync of a peer's <author>:<ts> held in TWO chats purges neither (never the wrong one); held in one, it goes
+  ---
+  duration_ms: 932.670208
+  type: 'test'
+  location: '<base>/test/message-delete-sync.test.mjs:165:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the direct message is not taken for the group one; the unambiguous one went
+    + actual - expected
+    
+    + []
+    - [
+    -   'quartz-n2-direct'
+    - ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'quartz-n2-direct'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/message-delete-sync.test.mjs:176:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.112 N4 (pin, nit declined) a redelivered duplicate text reads the account-state record no more: the token-memoized read is a cache hit
+ok 4 - MSGR-11.112 N4 (pin, nit declined) a redelivered duplicate text reads the account-state record no more: the token-memoized read is a cache hit
+  ---
+  duration_ms: 569.156166
+  type: 'test'
+  ...
+# Subtest: MSGR-11.112 N5 the hovered row's ::before bridge is one slot tall, two only when Delete sits under a Reply or React action
+not ok 5 - MSGR-11.112 N5 the hovered row's ::before bridge is one slot tall, two only when Delete sits under a Reply or React action
+  ---
+  duration_ms: 2.600459
+  type: 'test'
+  location: '<base>/test/message-delete-ui.test.mjs:181:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    .msg: one slot (a lone Delete, or Reply / React level)
+    + actual - expected
+    
+      [
+    +   'calc(3 * var(--size-control) + 2 * var(--ws-gap-xs))'
+    -   'var(--size-control)'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'var(--size-control)'
+  actual:
+    0: 'calc(3 * var(--size-control) + 2 * var(--ws-gap-xs))'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/message-delete-ui.test.mjs:187:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.112 N6 the Delete for me confirm in Note to Self does not say other people keep their copy; a direct chat's still does
+not ok 6 - MSGR-11.112 N6 the Delete for me confirm in Note to Self does not say other people keep their copy; a direct chat's still does
+  ---
+  duration_ms: 1481.55175
+  type: 'test'
+  location: '<base>/test/message-delete-ui.test.mjs:194:1'
+  failureType: 'testCodeFailure'
+  error: 'the markup carries a Note to Self copy'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/message-delete-ui.test.mjs:212:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 1
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2748.004625
