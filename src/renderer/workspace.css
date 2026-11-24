@@ -202,6 +202,11 @@ body[data-view="settings"] .link-layout { display: none; }
    has no artboard (named gap for design review): both reuse the accent pair and the time size. */
 .chat-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-row-time { flex-shrink: 0; }
+/* MSGR-11.164-DESKTOP: a chat muted from its row menu (folders.js data-muted="true") says so in its time column, in the time's
+   own --ws-meta-size / --color-muted; folders.js adds the same to the row's accessible name. Named gap: no muted-indicator
+   artboard (renderer copy, like the time column's "Pinned"). */
+.chat-row[data-muted="true"] .chat-row-time::after { content: " · Muted"; }
+.chat-row[data-muted="true"] .chat-row-time:empty::after { content: "Muted"; }
 .chat-row-bottom { display: flex; align-items: center; gap: var(--space-1); min-width: 0; min-height: var(--ws-badge); }
 .chat-row-bottom .chat-row-preview { flex: 1; min-width: 0; }
 .chat-row-badge { flex-shrink: 0; min-width: var(--ws-badge); height: var(--ws-badge); box-sizing: border-box; padding: 0 var(--ws-badge-pad);

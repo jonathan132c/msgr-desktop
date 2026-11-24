@@ -1,0 +1,50 @@
+# MSGR-11.164-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: e816ed8f0c00 (git archive), overlaid with ONLY these test files: test/sounds-ui.test.mjs, test/fixtures/sounds/sounds-ui.mjs; built with the base sources.
+# Command: node --test --test-name-pattern='MSGR-11.164|MSGR-20.3 AC2' test/sounds-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/sounds/prefix-red-msgr-11-164.mjs.
+✔ MSGR-20.3 AC2 Mark as read then a new text before the next poll plays once unfocused, even at the same unread total (10331.974041ms)
+✔ MSGR-20.3 AC2 restoring a hidden window does not replay the arrival already announced by its badge (5819.104333ms)
+✔ MSGR-20.3 AC2 window not focused: notification exactly once and message_incoming never; focus changes pick the sound (5911.384458ms)
+✔ MSGR-20.3 AC2 a chat muted through its production menu stays silent focused, unfocused and open; Unmute restores the next arrival (14067.35275ms)
+✔ MSGR-20.3 AC2 mute requires a trusted action, targets the opened ref after reorder and leaves other chats audible (4675.238875ms)
+✔ MSGR-20.3 AC2 sound mutes last for this window only and invoke no write capability (3764.075209ms)
+✖ MSGR-11.164 N1 workspace.css shows a muted row in its time column with existing vars only (structural CSS pin, no layout) (8.510208ms)
+✖ MSGR-11.164 N1 a muted row carries the indicator state and its accessible name says so; Unmute, repaint and a new window (1955.193209ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 6
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 47829.498167
+
+✖ failing tests:
+
+test at test/sounds-ui.test.mjs:564:1
+✖ MSGR-11.164 N1 workspace.css shows a muted row in its time column with existing vars only (structural CSS pin, no layout) (8.510208ms)
+  AssertionError [ERR_ASSERTION]: a rule keyed on the production data-muted="true" string
+      at TestContext.<anonymous> (file://<base>/test/sounds-ui.test.mjs:567:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/sounds-ui.test.mjs:576:1
+✖ MSGR-11.164 N1 a muted row carries the indicator state and its accessible name says so; Unmute, repaint and a new window (1955.193209ms)
+  AssertionError [ERR_ASSERTION]: the accessible name says muted: Alice Liddell
+      at TestContext.<anonymous> (file://<base>/test/sounds-ui.test.mjs:594:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
