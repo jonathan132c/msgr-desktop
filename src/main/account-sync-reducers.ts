@@ -38,7 +38,7 @@ export const maxVersions = 50_000;
 export type Version = readonly [timestamp: number, value: string];
 export type AccountState = Readonly<{ format: typeof accountStateFormat; versions: Readonly<Record<string, Version>> }>;
 /** MSGR-14.6-DESKTOP: `editMessage` (when given) lets a synced edit replace the text shown. */
-export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage'> & Partial<Pick<MessageSearch, 'editMessage' | 'reactToMessage'>>;
+export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage' | 'holders'> & Partial<Pick<MessageSearch, 'editMessage' | 'reactToMessage'>>;
 /** MSGR-14.2-DESKTOP: `activity` (when given) lets a readSync clear the read chat's unread count without moving its time. */
 export type ActivityPort = Pick<Chats, 'recordConversationActivity'> & Partial<Pick<Chats, 'activity'>>;
 /** MSGR-14.1-DESKTOP: where a draftSync lands: the listed chat it names (chats.ts members(), local starts included) and outbox.ts drafts. */
@@ -141,8 +141,9 @@ const conversationField = (aci: string, field: 'blocked' | 'timerSeconds' | 'req
  * sent: key, written only by a 1:1 sentSync text) is in that ONE chat: Note to Self when sent to this account, else the direct
  * chat with that peer (synced, or listed: a locally started chat). Otherwise: the direct chat with the peer that wrote it, Note
  * to Self for this account's own, then every listed synced group, and for this account's own message (an attachment or group
- * message has no sent: key) every listed chat and synced direct chat. The deleteSync names no chat; purgeDeleted() stops at the
- * one that holds it, so each candidate not holding it costs a scan of its history: the list is kept to where it can be.
+ * message has no sent: key) every listed chat and synced direct chat. The deleteSync names no chat; purgeDeleted() purges the
+ * candidate holding it only when exactly ONE does (MSGR-11.112-DESKTOP nit 2: an <author>:<ts> held in two chats is ambiguous,
+ * and neither is touched), so each candidate costs a read-only scan of its history: the list is kept to where it can be.
  */
 function deleteCandidates(ports: ReducerPorts, author: string, sentTo: string | null, own: string): string[] {
   const applied = appliedOrNull(ports.store), d = ports.drafts ?? null, peer = sentTo ?? (author === own ? null : author);
@@ -153,9 +154,12 @@ function deleteCandidates(ports: ReducerPorts, author: string, sentTo: string | 
         ...(author === own ? [...(d?.listed?.() ?? []), ...(applied?.conversations ?? []).map((c) => c.id)] : [])])];
   return [...new Set(ids.filter((id): id is string => id !== null))];
 }
-/** MSGR-14.7-DESKTOP: every message id this account deleted (history-import.ts skips them); none when unreadable. */
+/**
+ * MSGR-14.7-DESKTOP: every message id this account deleted (history-import.ts skips them). MSGR-11.112-DESKTOP: throws when the
+ * account state is unreadable (fails closed): the import's apply then stops before writing anything and is retried later.
+ */
 export function deletedIds(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
-  try { return new Set(Object.keys(readAccountState(store).versions).filter((k) => k.startsWith('delete:')).map((k) => k.slice(7))); } catch { return new Set(); }
+  return new Set(Object.keys(readAccountState(store).versions).filter((k) => k.startsWith('delete:')).map((k) => k.slice(7)));
 }
 /** MSGR-13.6-DESKTOP: the account-state key of an accepted message request (one per peer, account-wide, never evicted). */
 export const acceptKey = (peerAci: string) => `accept:${peerAci}`;
@@ -256,8 +260,9 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     return { set, drop: [], effect };
   },
   // MSGR-14.7-DESKTOP: the same effect for the phone's delete and this computer's own (message-delete.ts emits it): the message
-  // is purged from whichever chat holds it (a direct chat, synced or locally started, Note to Self or a group), with its
+  // is purged from the chat that holds it (a direct chat, synced or locally started, Note to Self or a group), with its
   // attachment records and, for an unread incoming one, its unread count; the key stops every writer from storing it again.
+  // MSGR-11.112-DESKTOP: only when exactly one candidate holds it (nit 2); nit 3 (a scan per candidate) declined, see purgeDeleted().
   deleteSync: (state, e, own) => {
     if (e.kind !== 'deleteSync') return null;
     const msg = messageKey(e.targetAuthorAci, e.targetTimestamp);

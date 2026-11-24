@@ -6,8 +6,12 @@ import { readApplied, type Ready } from './sync.js';
 // closed (an unreadable state = blocked / may not leave).
 
 export type AccountVersions = AccountState['versions'];
-/** The account state's versions, or null when unlinked or unreadable (then nothing counts as deleted and no reaction replays). */
-export const accountVersions = (r: Ready | null): AccountVersions | null => { try { return r ? readAccountState(r.store).versions : null; } catch { return null; } };
+/**
+ * The account state's versions, or null when unlinked (no store). MSGR-11.112-DESKTOP: an UNREADABLE (off-schema) state throws
+ * instead of reading as null: the caller cannot tell which messages were deleted, so it refuses to store (fails closed),
+ * never treating "unknown" as "none deleted".
+ */
+export const accountVersions = (r: Ready | null): AccountVersions | null => (r ? readAccountState(r.store).versions : null);
 
 type Conversations = NonNullable<ReturnType<typeof readApplied>>['conversations'];
 /**
