@@ -1,7 +1,8 @@
 // MSGR-16.5-DESKTOP capabilities through the production dispatcher (security.ts dispatchCapability) over appearance-boundary.ts
 // and appearance.ts on a REAL encrypted device store: the registry entries (newest last), the exact schemas, the preload and
 // main.ts wiring, whole-call refusals (malformed payload, a mode outside the closed set, extra fields, a foreign sender) with
-// nothing written, and no identifier or key in any answer.
+// nothing written, and no identifier or key in any answer. MSGR-11.162-DESKTOP N1: the launch restore waits for the store open,
+// not the whole composeLink (source pins: main.ts imports electron).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -52,9 +53,23 @@ test('AC1 first paint: main.ts sets nativeTheme.themeSource from the restored re
   assert.ok(ready.indexOf('launchLink = composeLink();') >= 0 && ready.indexOf('launchLink = composeLink();') < ready.indexOf('paintTheme(await restoredAppearance());'),
     'the restore waits on the launch\'s store open');
   assert.ok(ready.indexOf('paintTheme(await restoredAppearance());') >= 0, 'the stored mode paints the OS colour scheme');
-  assert.ok(ready.indexOf('paintTheme(await restoredAppearance());') < ready.indexOf('void openWindow();'), 'before the window exists, so its first paint is right');
+  assert.ok(ready.indexOf('paintTheme(await restoredAppearance());') < ready.indexOf('void openWindow(firstScale);'), 'before the window exists, so its first paint is right');
   assert.match(main, /resetWindows: \(\) => \{ paintTheme\('system'\);/, 'a wipe removes the record, so the session goes back to Match system');
   assert.match(main, /setTimeout\(\(\) => resolve\(null\), appearanceRestoreWaitMs\)/, 'the wait for the store is bounded');
+});
+
+test('MSGR-11.162 N1: the launch restore waits for the store open only, not the rest of composeLink (disappearing sweep, stories start); the 1500 ms cap stays', async () => {
+  const main = await read('src/main/main.ts');
+  const link = main.slice(main.indexOf('export async function composeLink()'));
+  const opened = link.indexOf('openStore = opened.store; storeOpened();');
+  assert.ok(opened >= 0 && opened < link.indexOf('await disappearing.sweepNow()'), 'composeLink signals the open store BEFORE the sweep and the stories start');
+  const restore = main.slice(main.indexOf('async function restoredAppearance()'));
+  assert.match(restore.slice(0, restore.indexOf('return appearance.restore();')),
+    /await Promise\.race\(\[launchStore, launchLink\.then\(\(\) => null, \(\) => null\), new Promise\(\(resolve\) => \{ timer = setTimeout\(\(\) => resolve\(null\), appearanceRestoreWaitMs\); \}\)\]\);/,
+    'the race: store opened (the awaited signal), composeLink settled (an early return: unconfigured / failed open) or the timer');
+  const ready = main.slice(main.indexOf('void app.whenReady()'));
+  const armed = ready.indexOf('launchStore = new Promise((resolve) => { storeOpened = resolve; });');
+  assert.ok(armed >= 0 && armed < ready.indexOf('launchLink = composeLink();'), 'the signal exists before composeLink can resolve it');
 });
 
 test('AC1: appearance.set hands every closed-set mode to the session theme (main\'s nativeTheme), saved or not; a refused mode touches nothing', async (t) => {
