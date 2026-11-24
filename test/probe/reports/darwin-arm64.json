@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "14b3953ca88bf0ba270d1c1830fcecbfd04e9ff47e2d4ec73c57eb9fcf0b2036",
-  "startedAt": "2026-11-22T08:49:17.050Z",
+  "sourceDigest": "da56ff6731c1cbd096e59edfb7e3db8a88b8d97d4f6bf752a6a7be94d5d8095d",
+  "startedAt": "2026-11-23T22:10:45.117Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -890,11 +890,11 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "5ead05a7b1de9a77a1064527a06f085fcf19f9eeb4f5537a2f837d79e40c04af"
+            "sha256": "a665de4e9332f3bce9cfd546f7e48b02b4dfdf0502e246eb68eb2e6e78be6a11"
           },
           {
             "file": "darwin-arm64-preview-loading.png",
-            "sha256": "0b0cd77980d1333c0f757866bfc6d61841891b93f80017439e8238b67960421f"
+            "sha256": "52d1e1a7bb1438d3660d8d010843b1f0cce4b4912442a1ad4d468e5e4af96315"
           }
         ]
       }
@@ -1012,6 +1012,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-22T08:49:27.512Z",
+  "finishedAt": "2026-11-23T22:11:11.534Z",
   "result": "pass"
 }

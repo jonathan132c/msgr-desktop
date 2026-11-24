@@ -296,7 +296,7 @@ test('the markup holds the picker, the request row and chats.js; the script adds
   assert.equal([...source.matchAll(/invoke\(/g)].length, 4, 'no other invoke call site (batch forwards only its literal channel)');
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   const css = await read('src/renderer/workspace.css');
-  assert.match(css, /body\[data-view="workspace"\] #sync-list \{ display: none; \}/, 'the 12.7 plain list is not shown twice in the workspace');
+  assert.match(css, /body\[data-view="workspace"\] #sync-list, [^{]*\{ display: none; \}/, 'the 12.7 plain list is not shown twice in the workspace');
   assert.match(css, /\.chat-row-badge \{[^}]*background: var\(--color-accent\);[^}]*color: var\(--color-on-accent\);/);
   assert.match(css, /\.picker-option \{[^}]*min-height: var\(--size-control\);/, 'picker targets are 44 px');
 });
