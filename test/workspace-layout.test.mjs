@@ -53,6 +53,12 @@ for (const { name, report } of reports) {
       assert.deepEqual(m.mine, { bg: green.bg, ink: green.ink });
     }
   });
+  // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
+  test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {
+    const m = report.measurements.linkWidth;
+    assert.equal(m.view, 'link'); assert.ok(m.width >= 980 + 48);
+    assert.deepEqual([m.clientWidth, m.layout.w, m.layout.x - m.page.x, m.page.right - m.layout.right], [980, 980, 24, 24]);
+  });
   test(`${name}: the report proves the current layout sources (re-run \`npm run layout\` after changing them)`, () => {
     assert.equal(report.sourceDigest, digest);
   });

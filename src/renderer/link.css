@@ -4,7 +4,8 @@
    values the token export does not carry are named once below, so they can be swapped for tokens later. Fonts fall back
    to system-ui: the renderer CSP forbids the reference's remote font stylesheet. */
 :root {
-  --link-page-padding: 48px 24px;        /* reference page padding */
+  --link-page-padding-inline: 24px;
+  --link-page-padding: 48px var(--link-page-padding-inline); /* reference page padding */
   --link-layout-max: 980px;              /* reference content width */
   --link-layout-gap: 48px;
   --link-intro-gap: 24px;                /* = --space-6 */
@@ -23,7 +24,10 @@
   --link-qr-dark: #111A00;
   --link-qr-placeholder: #3A4546;
 }
-main.link-page { max-width: var(--link-layout-max); width: 100%; box-sizing: border-box; padding: var(--link-page-padding); }
+/* MSGR-11.59-DESKTOP: as in DesktopLink.dc.html the padding is OUTSIDE the 980 px content (the reference pads its outer
+   container and caps the inner layout), so the border-box cap adds both inline paddings back. */
+main.link-page { max-width: calc(var(--link-layout-max) + 2 * var(--link-page-padding-inline)); width: 100%; box-sizing: border-box;
+  padding: var(--link-page-padding); }
 .link-layout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--link-layout-gap); }
 .link-intro { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: var(--link-intro-gap); }
 .link-intro h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--link-title-size);

@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-21.3-DESKTOP",
+  "ticket": "MSGR-11.59-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "ffd4380fa08fe8d728ee5e8db24235ff38121d21614bfdbb52991a1bab694c6e",
-  "startedAt": "2026-11-24T15:39:28.311Z",
+  "sourceDigest": "4847f13701e9c5beb1d8bafbde7a5892983a64d7d953ffc3dd6348ec278414f7",
+  "startedAt": "2026-11-24T18:30:59.594Z",
   "result": "pass",
   "checks": [
     {
@@ -93,6 +93,39 @@
           "bottom": 0,
           "shown": false
         }
+      }
+    },
+    {
+      "name": "MSGR-11.59: at 1280 px the link screen's layout is the design's 980 px wide, inside the 48 px / 24 px page padding, centred",
+      "pass": true,
+      "observed": {
+        "view": "link",
+        "width": 1280,
+        "page": {
+          "x": 126,
+          "y": 0,
+          "w": 1028,
+          "h": 1094,
+          "right": 1154,
+          "bottom": 1094,
+          "shown": true
+        },
+        "layout": {
+          "x": 150,
+          "y": 48,
+          "w": 980,
+          "h": 448,
+          "right": 1130,
+          "bottom": 496,
+          "shown": true
+        },
+        "clientWidth": 980,
+        "padding": [
+          "48px",
+          "24px",
+          "48px",
+          "24px"
+        ]
       }
     },
     {
@@ -5790,6 +5823,35 @@
         "bottom": 800,
         "shown": true
       }
+    },
+    "linkWidth": {
+      "view": "link",
+      "width": 1280,
+      "page": {
+        "x": 126,
+        "y": 0,
+        "w": 1028,
+        "h": 1094,
+        "right": 1154,
+        "bottom": 1094,
+        "shown": true
+      },
+      "layout": {
+        "x": 150,
+        "y": 48,
+        "w": 980,
+        "h": 448,
+        "right": 1130,
+        "bottom": 496,
+        "shown": true
+      },
+      "clientWidth": 980,
+      "padding": [
+        "48px",
+        "24px",
+        "48px",
+        "24px"
+      ]
     },
     "onboarding": {
       "onboarding": {

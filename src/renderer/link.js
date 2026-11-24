@@ -32,7 +32,10 @@
   const render = (s) => {
     status.textContent = s.state === 'failed' ? (reasons[s.reason] ?? messages.unavailable) : (messages[s.state] ?? messages.unavailable);
     paint(s.state === 'waiting' ? s.qr : '');
-    button.hidden = !(s.state === 'waiting' || s.state === 'failed' || s.state === 'connecting');
+    // MSGR-11.59-DESKTOP: not for failed/store. A store that refused to open (main.ts staticLinkFlow) makes link.newCode a
+    // no-op, so the button would be visible yet inert; the rarer failed record commit reports the same reason and its copy
+    // offers no new code either, so neither shows the button.
+    button.hidden = !(s.state === 'waiting' || (s.state === 'failed' && s.reason !== 'store') || s.state === 'connecting');
     button.disabled = s.state === 'connecting';
     region.dataset.state = s.state; region.dataset.reason = s.reason ?? '';
   };

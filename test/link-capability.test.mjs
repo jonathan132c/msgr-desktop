@@ -154,6 +154,28 @@ test('AC1: the production link screen paints the QR while waiting and Show a new
     assert.equal(other.nodes['link-status'].textContent, text, state); assert.equal(other.nodes['link-qr-code'].hidden, true, state);
   }
 });
+// MSGR-11.59-DESKTOP N3 / N4: red before the fix; the run is retained in test/fixtures/provisioning/retained/
+// msgr-11-59-prefix-red.log (fixtures/provisioning/prefix-red-msgr-11-59.mjs <base>).
+test('MSGR-11.59 N3: secure storage failing hides Show a new code (a no-op there); any other failure keeps it usable', async () => {
+  const store = await loadLinkUi([{ state: 'failed', reason: 'store', qr: '' }]);
+  await store.rendered(1); await drain();
+  assert.equal(store.nodes['link-status'].textContent, 'Secure storage on this computer is unavailable.');
+  assert.equal(store.nodes['link-new-code'].hidden, true, 'no inert button');
+  assert.equal(store.nodes.link.dataset.state, 'failed'); assert.equal(store.nodes.link.dataset.reason, 'store');
+  for (const reason of ['expired', 'network', 'replayed']) {
+    const other = await loadLinkUi([{ state: 'failed', reason, qr: '' }]);
+    await other.rendered(1); await drain();
+    assert.equal(other.nodes['link-new-code'].hidden, false, reason); assert.equal(other.nodes['link-new-code'].disabled, false, reason);
+  }
+});
+test('MSGR-11.59 N4: the link page pads OUTSIDE the 980 px content, as DesktopLink.dc.html (shipped CSS; measured by the layout probe)', async () => {
+  const css = await readFile(new URL('../src/renderer/link.css', import.meta.url), 'utf8');
+  const rule = css.match(/\nmain\.link-page \{([^}]*)\}/)[1];
+  assert.match(rule, /box-sizing: border-box/);
+  assert.match(rule, /max-width: calc\(var\(--link-layout-max\) \+ 2 \* var\(--link-page-padding-inline\)\)/, 'the cap adds both inline paddings back');
+  assert.match(css, /--link-page-padding: 48px var\(--link-page-padding-inline\);/); assert.match(css, /--link-page-padding-inline: 24px;/);
+  assert.match(css, /--link-layout-max: 980px;/);
+});
 
 // An independent reader for the version-6 / level-M QR the link URI needs, written from ISO/IEC 18004 tables (not from
 // src/main/qr.ts): function-module layout, format bits, unmasking, zigzag order, block de-interleave, a Reed-Solomon

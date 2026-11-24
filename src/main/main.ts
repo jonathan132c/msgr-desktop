@@ -163,6 +163,8 @@ export function deviceStore(): Promise<DeviceStoreOpenResult> {
     : openDeviceStore(app.getPath('userData'), electronSecretStore(safeStorage)));
   return deviceStoreOpen;
 }
+/** MSGR-11.59-DESKTOP: the link flow's one-shot code-lifetime timer (real time; never keeps the process alive). */
+const linkTimer = (ms: number, fire: () => void): (() => void) => { const t = setTimeout(fire, ms); t.unref(); return () => clearTimeout(t); };
 /**
  * Composes the production link flow over the encrypted store: the native libsignal adapter, the main-process
  * provisioning socket and PUT /v1/devices/link. An already-linked store resumes as ready-for-initial-sync; otherwise
@@ -178,7 +180,7 @@ export async function composeLink(): Promise<LinkFlow> {
   openStore = opened.store; storeOpened();
   await disappearing.sweepNow().catch(() => 0); await stories.start();
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
-    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
+    store: opened.store, now: Date.now, timer: linkTimer, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
     history: (handoff) => historyImport.accept(handoff) });
   void initialSync.start(); void messages.start(); void historyImport.resume();
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
