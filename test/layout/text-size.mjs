@@ -40,13 +40,25 @@ const typeScan = `(() => { const els = [...document.querySelectorAll('*')];
     headings: [...document.querySelectorAll('.settings-title, .settings-section h2, .settings-choice-label')].filter(shown)
       .map((el) => [id(el), el.getBoundingClientRect().height, parseFloat(getComputedStyle(el).fontSize)]) }; })()`;
 
-/** The Appearance previews' painted backgrounds and the shared tokens' mode-fixed colours, resolved in the page. */
+/** The Appearance previews' painted backgrounds and the shared tokens' mode-fixed colours, resolved in the page. MSGR-11.148-DESKTOP:
+ *  a preview is the artboard's mockup (panel, bubbles, Match system halves), so its paint is its own and its parts' background colours. */
 const previewScan = `(() => { const probe = document.createElement('span'); document.body.append(probe);
   const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
-  const bg = (cls) => getComputedStyle(document.querySelector('.' + cls)).backgroundImage;
+  const bg = (cls) => { const el = document.querySelector('.' + cls); return [el, ...el.querySelectorAll('*')].map((e) => getComputedStyle(e).backgroundColor).join(' '); };
+  // MSGR-11.148-DESKTOP: each card's MEASURED preview-to-group and label-to-hint gaps, each preview's painted border colour, the
+  // outgoing (accent) bubble's colour, and the settings column's right border against the active --color-raised.
+  const box = (el) => el.getBoundingClientRect();
+  const cards = [...document.querySelectorAll('#appearance-options .settings-choice')].map((card) => {
+    const preview = card.querySelector('.settings-preview'), group = card.querySelector('.settings-choice-group');
+    const label = card.querySelector('.settings-choice-label'), hint = card.querySelector('.settings-choice-hint');
+    return { choice: card.dataset.themeChoice, previewToGroup: group ? box(group).top - box(preview).bottom : null,
+      labelToHint: box(hint).top - box(label).bottom, border: getComputedStyle(preview).borderTopColor,
+      outgoing: [...preview.querySelectorAll('.settings-preview-bubble-out, .settings-preview-half .settings-preview-bubble')].map((b) => getComputedStyle(b).backgroundColor) }; });
+  const nav = document.getElementById('settings-nav');
   const out = { theme: document.documentElement.dataset.theme || 'system', light: bg('settings-preview-light'), dark: bg('settings-preview-dark'),
     system: bg('settings-preview-system'), tokens: Object.fromEntries(['light-color-bg', 'light-color-accent', 'dark-color-bg', 'dark-color-accent']
-      .map((n) => [n, resolve('--' + n)])) };
+      .map((n) => [n, resolve('--' + n)])), lines: Object.fromEntries(['light-color-line', 'dark-color-line', 'light-color-line-strong', 'color-raised', 'color-line']
+      .map((n) => [n, resolve('--' + n)])), cards, navBorder: { width: getComputedStyle(nav).borderRightWidth, color: getComputedStyle(nav).borderRightColor } };
   probe.remove(); return out; })()`;
 
 export async function probeTextSize({ check, report, within }) {

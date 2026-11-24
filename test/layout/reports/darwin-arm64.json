@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "1232299e036505e0c5f3f2b3c1c90ac01c3232778d259adf0b9d893de3a3c214",
-  "startedAt": "2026-11-24T03:39:58.803Z",
+  "sourceDigest": "a852ecdb91f2738f086ef8ab7d41c45001e9475c23aba29e68520292947fe71b",
+  "startedAt": "2026-11-24T06:41:26.393Z",
   "result": "pass",
   "checks": [
     {
@@ -5147,7 +5147,7 @@
           16,
           24
         ],
-        "elements": 659,
+        "elements": 674,
         "textElements": 219,
         "unscaled": [],
         "unscaledCount": 0,
@@ -5373,26 +5373,108 @@
       "observed": [
         {
           "theme": "light",
-          "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
-          "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
-          "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+          "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
+          "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
+          "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
           "tokens": {
             "light-color-bg": "rgb(247, 248, 244)",
             "light-color-accent": "rgb(74, 106, 0)",
             "dark-color-bg": "rgb(15, 19, 21)",
             "dark-color-accent": "rgb(200, 241, 105)"
+          },
+          "lines": {
+            "light-color-line": "rgb(213, 218, 211)",
+            "dark-color-line": "rgb(42, 51, 56)",
+            "light-color-line-strong": "rgb(169, 178, 172)",
+            "color-raised": "rgb(233, 236, 230)",
+            "color-line": "rgb(213, 218, 211)"
+          },
+          "cards": [
+            {
+              "choice": "system",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(169, 178, 172)",
+              "outgoing": [
+                "rgb(74, 106, 0)",
+                "rgb(200, 241, 105)"
+              ]
+            },
+            {
+              "choice": "light",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(213, 218, 211)",
+              "outgoing": [
+                "rgb(74, 106, 0)"
+              ]
+            },
+            {
+              "choice": "dark",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(42, 51, 56)",
+              "outgoing": [
+                "rgb(200, 241, 105)"
+              ]
+            }
+          ],
+          "navBorder": {
+            "width": "1px",
+            "color": "rgb(233, 236, 230)"
           }
         },
         {
           "theme": "dark",
-          "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
-          "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
-          "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+          "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
+          "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
+          "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
           "tokens": {
             "light-color-bg": "rgb(247, 248, 244)",
             "light-color-accent": "rgb(74, 106, 0)",
             "dark-color-bg": "rgb(15, 19, 21)",
             "dark-color-accent": "rgb(200, 241, 105)"
+          },
+          "lines": {
+            "light-color-line": "rgb(213, 218, 211)",
+            "dark-color-line": "rgb(42, 51, 56)",
+            "light-color-line-strong": "rgb(169, 178, 172)",
+            "color-raised": "rgb(31, 38, 42)",
+            "color-line": "rgb(42, 51, 56)"
+          },
+          "cards": [
+            {
+              "choice": "system",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(169, 178, 172)",
+              "outgoing": [
+                "rgb(74, 106, 0)",
+                "rgb(200, 241, 105)"
+              ]
+            },
+            {
+              "choice": "light",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(213, 218, 211)",
+              "outgoing": [
+                "rgb(74, 106, 0)"
+              ]
+            },
+            {
+              "choice": "dark",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(42, 51, 56)",
+              "outgoing": [
+                "rgb(200, 241, 105)"
+              ]
+            }
+          ],
+          "navBorder": {
+            "width": "1px",
+            "color": "rgb(31, 38, 42)"
           }
         }
       ]
@@ -9445,26 +9527,108 @@
     "appearancePreviews": [
       {
         "theme": "light",
-        "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
-        "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
-        "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+        "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
+        "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
+        "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
         "tokens": {
           "light-color-bg": "rgb(247, 248, 244)",
           "light-color-accent": "rgb(74, 106, 0)",
           "dark-color-bg": "rgb(15, 19, 21)",
           "dark-color-accent": "rgb(200, 241, 105)"
+        },
+        "lines": {
+          "light-color-line": "rgb(213, 218, 211)",
+          "dark-color-line": "rgb(42, 51, 56)",
+          "light-color-line-strong": "rgb(169, 178, 172)",
+          "color-raised": "rgb(233, 236, 230)",
+          "color-line": "rgb(213, 218, 211)"
+        },
+        "cards": [
+          {
+            "choice": "system",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(169, 178, 172)",
+            "outgoing": [
+              "rgb(74, 106, 0)",
+              "rgb(200, 241, 105)"
+            ]
+          },
+          {
+            "choice": "light",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(213, 218, 211)",
+            "outgoing": [
+              "rgb(74, 106, 0)"
+            ]
+          },
+          {
+            "choice": "dark",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(42, 51, 56)",
+            "outgoing": [
+              "rgb(200, 241, 105)"
+            ]
+          }
+        ],
+        "navBorder": {
+          "width": "1px",
+          "color": "rgb(233, 236, 230)"
         }
       },
       {
         "theme": "dark",
-        "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
-        "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
-        "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+        "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
+        "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
+        "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
         "tokens": {
           "light-color-bg": "rgb(247, 248, 244)",
           "light-color-accent": "rgb(74, 106, 0)",
           "dark-color-bg": "rgb(15, 19, 21)",
           "dark-color-accent": "rgb(200, 241, 105)"
+        },
+        "lines": {
+          "light-color-line": "rgb(213, 218, 211)",
+          "dark-color-line": "rgb(42, 51, 56)",
+          "light-color-line-strong": "rgb(169, 178, 172)",
+          "color-raised": "rgb(31, 38, 42)",
+          "color-line": "rgb(42, 51, 56)"
+        },
+        "cards": [
+          {
+            "choice": "system",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(169, 178, 172)",
+            "outgoing": [
+              "rgb(74, 106, 0)",
+              "rgb(200, 241, 105)"
+            ]
+          },
+          {
+            "choice": "light",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(213, 218, 211)",
+            "outgoing": [
+              "rgb(74, 106, 0)"
+            ]
+          },
+          {
+            "choice": "dark",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(42, 51, 56)",
+            "outgoing": [
+              "rgb(200, 241, 105)"
+            ]
+          }
+        ],
+        "navBorder": {
+          "width": "1px",
+          "color": "rgb(31, 38, 42)"
         }
       }
     ],
@@ -9478,7 +9642,7 @@
         16,
         24
       ],
-      "elements": 659,
+      "elements": 674,
       "textElements": 219,
       "unscaled": [],
       "unscaledCount": 0,

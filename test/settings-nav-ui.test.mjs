@@ -219,7 +219,8 @@ test('MSGR-16.12 AC1: the settings column stays in view (sticky, its 1 px border
   const top = css.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
   const nav = top.match(/(?:^|\})\s*\.settings-nav\s*\{([^}]*)\}/)?.[1] ?? '';
   assert.match(nav, /position:\s*sticky/, 'the column is sticky, not absolute');
-  assert.match(nav, /top:\s*0/); assert.match(nav, /border-right:\s*1px solid var\(--color-line\)/, 'the design column\'s 1 px right border');
+  // MSGR-11.148-DESKTOP: the reference aside's 1px solid var(--raised) (DesktopSettings.dc.html:29), not --color-line.
+  assert.match(nav, /top:\s*0/); assert.match(nav, /border-right:\s*1px solid var\(--color-raised\)/, 'the design column\'s 1 px right border');
   assert.match(top, /main\.link-page\s*>\s*\.settings-nav\s*\{[^}]*grid-row:\s*1 \/ span var\(--settings-nav-span\)/, 'the column spans the stacked sections');
   const media = css.match(/@media\s*\(max-width:\s*(\d+)px\)\s*\{((?:[^{}]*\{[^}]*\})*)\s*\}/);
   assert.ok(media, 'a narrow-window rule exists');
