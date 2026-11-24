@@ -1,0 +1,26 @@
+{
+  "ticket": "MSGR-16.1-DESKTOP",
+  "run": "base",
+  "results": [
+    {
+      "id": "R1 the privacy capabilities exist in the registry and the preload",
+      "passed": false,
+      "detail": "privacy.status, privacy.set"
+    },
+    {
+      "id": "R2 the codec decodes and encodes numberPrivacySync",
+      "passed": false,
+      "detail": "no numberPrivacySync kind"
+    },
+    {
+      "id": "R3 the Privacy section and its script ship",
+      "passed": false,
+      "detail": "section true, script tag false, script false"
+    },
+    {
+      "id": "R4 turned off here, then read: no read receipt leaves",
+      "passed": false,
+      "detail": "privacy.set refused; read receipts at the peer: 1"
+    }
+  ]
+}

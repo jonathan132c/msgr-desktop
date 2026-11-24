@@ -74,6 +74,8 @@ import { createDisappearing } from './disappearing.js';
 import { disappearingBoundary } from './disappearing-boundary.js';
 import { createStories } from './stories.js';
 import { storiesBoundary } from './stories-boundary.js';
+import { createPrivacy } from './privacy.js';
+import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
@@ -347,6 +349,10 @@ const disappearing = createDisappearing({ store: () => openStore, linked: () => 
 // Stories (MSGR-23.4-DESKTOP): received stories (messages.ts hands each decrypted one over) each kept in a sealed inbox/story/ record
 // of the same store, swept at launch (composeLink, before the link flow) and by ONE unref'd timer for the next expiresAt.
 const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
+// The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
+// ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
+const privacy = createPrivacy({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
+  emit: (event) => accountSync.emit(event) });
 // The chat row menu (MSGR-13.7-DESKTOP): Pin / Unpin applies one convPinSync locally and seals it to this account's other devices
 // (emit); Delete (this device only) purges this computer's copy behind a local tombstone and is given no sender at all.
 const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
@@ -525,7 +531,9 @@ void app.whenReady().then(async () => {
     ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }),
     ...appearanceBoundary(() => appearance, paintTheme), // MSGR-16.5-DESKTOP: System / Light / Dark per device.
     // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
-    ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)) }));
+    ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)),
+    // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
+    ...privacyBoundary(() => privacy) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

@@ -1,0 +1,13 @@
+{
+  "source": "Independent desktop proposal fixture; no iOS-produced vector or live phone implementation is claimed.",
+  "document": {
+    "v": 1,
+    "kind": "numberPrivacySync",
+    "timestamp": 1800000900000,
+    "numberVisibility": "nobody",
+    "findByNumber": "nobody"
+  },
+  "canonicalJson": "{\"findByNumber\":\"nobody\",\"kind\":\"numberPrivacySync\",\"numberVisibility\":\"nobody\",\"timestamp\":1800000900000,\"v\":1}",
+  "paddingBlock": 160,
+  "paddedBytes": 160
+}

@@ -1,5 +1,6 @@
 import { readAccountState, type AccountState } from './account-sync-reducers.js';
 import { decodePeerDocument } from './messages-codec.js';
+import { readPrivacySettings } from './privacy-state.js';
 import { readApplied, type Ready } from './sync.js';
 
 // messages.ts's pure send-policy reads (blockedDirect split out unchanged; MSGR-11.82-DESKTOP the retained-receipt gate), over the store as it is NOW; every one fails
@@ -29,8 +30,12 @@ export function blockDecides(versions: AccountVersions, conversations: Conversat
 export function blockedDirect(r: Ready, aci: string): boolean {
   try { return blockDecides(readAccountState(r.store).versions, readApplied(r.store)?.conversations ?? [], aci); } catch { return true; }
 }
-/** MSGR-14.2-DESKTOP: the synced readReceipts switch (receipts.ts markRead, retainedReceiptGated); anything unreadable is OFF (no read signal leaves on doubt). */
-export const readReceiptsOn = (r: Ready): boolean => { try { return readApplied(r.store)?.settings.readReceipts === true; } catch { return false; } };
+/**
+ * MSGR-14.2-DESKTOP: the synced readReceipts switch (receipts.ts markRead, retainedReceiptGated); anything unreadable is OFF (no
+ * read signal leaves on doubt). MSGR-16.1-DESKTOP: the EFFECTIVE value (privacy-state.ts readPrivacySettings: converged privacySync
+ * over the snapshot, pending restrictive intent applied), the same reading Settings > Privacy shows.
+ */
+export const readReceiptsOn = (r: Ready): boolean => readPrivacySettings(r.store)?.readReceipts === true;
 /**
  * MSGR-11.82-DESKTOP: whether a retained 1:1 item is a receipt that may no longer leave NOW: its peer blocked (blockedDirect), or
  * a `read` one while the synced readReceipts switch is off (a `delivery` receipt is never preference gated, receipts.ts). The

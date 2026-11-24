@@ -164,7 +164,7 @@ export function deletedIds(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
 /** MSGR-13.6-DESKTOP: the account-state key of an accepted message request (one per peer, account-wide, never evicted). */
 export const acceptKey = (peerAci: string) => `accept:${peerAci}`;
 
-/** The registry: exactly one reducer per event family of the closed inventory (plus the MSGR-13.6-DESKTOP acceptSync extension). */
+/** The registry: exactly one reducer per event family of the closed inventory (plus the desktop-proposed extensions). */
 export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.freeze({
   text: (state, e, own) => {
     if (e.kind !== 'sentSync' || e.content.kind !== 'text') return null;
@@ -314,7 +314,17 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
   // this computer holds nothing of a backup, so the status is only ever shown.
   backupStatusSync: (state, e) => (e.kind !== 'backupStatusSync' ? null
     : lww(state, backupStatusKey, [e.timestamp, canonicalJson({ state: e.state, plan: e.plan, lastSuccessAt: e.lastSuccessAt })])),
+  // MSGR-16.1-DESKTOP: who can see / find this account by number, last-writer-wins as ONE value (numberPrivacy, canonical JSON of
+  // both settings, account-wide), written into the synced settings in the same one-put shape as privacySync's effect.
+  numberPrivacySync: (state, e) => {
+    if (e.kind !== 'numberPrivacySync') return null;
+    const { numberVisibility, findByNumber } = e;
+    return lww(state, numberPrivacyKey, [e.timestamp, canonicalJson({ findByNumber, numberVisibility })], (ports) =>
+      updateApplied(ports.store, (a) => ({ ...a, settings: { ...a.settings, numberVisibility, findByNumber } })));
+  },
 });
+/** MSGR-16.1-DESKTOP: the account-state key of the converged number privacy (account-wide: no ':' so never evicted). */
+export const numberPrivacyKey = 'numberPrivacy';
 /** MSGR-16.9-DESKTOP: the account-state key of the phone's backup status (account-wide: no ':', never evicted). */
 export const backupStatusKey = 'backupStatus';
 export type SyncedBackupStatus = Readonly<{ timestamp: number; state: BackupState; plan: BackupPlan | null; lastSuccessAt: number | null }>;
@@ -399,7 +409,9 @@ export type AccountView = Readonly<{ sent: Record<string, string>; reactions: Re
   pins: readonly string[]; receipts: Record<string, string>; deleted: readonly string[]; timers: Record<string, number>;
   blocks: Record<string, boolean>; folders: readonly Folder[] | null; privacy: Readonly<Record<string, unknown>> | null;
   /** MSGR-13.6-DESKTOP: the peers whose message request this account accepted, sorted. */
-  accepts: readonly string[] }>;
+  accepts: readonly string[];
+  /** MSGR-16.1-DESKTOP: the converged {findByNumber, numberVisibility}, or null. */
+  numberPrivacy: Readonly<Record<string, unknown>> | null }>;
 export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
   const v = readAccountState(store).versions;
   const of = (prefix: string) => Object.entries(v).filter(([k]) => k.startsWith(`${prefix}:`)).map(([k, x]) => [k.slice(prefix.length + 1), x] as const).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -415,6 +427,7 @@ export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
     folders: v.folders ? (JSON.parse(v.folders[1]) as Folder[]) : null,
     privacy: v.privacy ? (JSON.parse(v.privacy[1]) as Record<string, unknown>) : null,
     accepts: of('accept').map(([k]) => k),
+    numberPrivacy: v[numberPrivacyKey] ? (JSON.parse(v[numberPrivacyKey][1]) as Record<string, unknown>) : null,
   });
 }
 /** MSGR-13.6-DESKTOP: the accepted peers; an unreadable account state accepts nobody (fail closed: a request stays a request). */
