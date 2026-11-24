@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { aboutBoundary } from '../dist/main/about-boundary.js';
 import { updateBoundary } from '../dist/main/update-boundary.js';
+import { renderScript } from '../scripts/release-notes.mjs';
 import { loadSettingsUi } from './fixtures/settings/settings-ui.mjs';
 
 const about = ['about.js'], withLicenses = ['licenses.js', 'about.js'], withNotes = ['licenses.js', 'release-notes.js', 'about.js'];
@@ -70,6 +71,32 @@ test('MSGR-16.12 AC2: release notes for another version than the running one are
   assert.equal(ui.by('about-release-notes').textContent, 'The release notes for this version are unavailable in this build.');
   assert.equal(ui.by('about-release-notes').getAttribute('data-state'), 'unavailable');
   assert.equal(ui.by('about-release-version').hidden, true);
+});
+
+test('MSGR-11.171 AC2: a hyphenated pre-release build (1.2.0-rc-1) shows its version and keeps the installed notes the build step stamped', async () => {
+  const stamped = renderScript({ version: '1.2.0-rc-1', notes: 'Release candidate notes.' });
+  const ui = await loadSettingsUi({ bridge: handlers({ version: '1.2.0-rc-1' }).table, scripts: withNotes, generated: { 'release-notes.js': stamped } });
+  await ui.idle('about read (1.2.0-rc-1)');
+  assert.equal(ui.by('about-version').textContent, '1.2.0-rc-1', 'Version: 1.2.0-rc-1, not Unavailable');
+  assert.equal(ui.by('about').getAttribute('data-state'), 'ready');
+  const notes = ui.by('about-release-notes');
+  assert.equal(notes.getAttribute('data-state'), 'ready', 'the installed notes are not withdrawn');
+  assert.equal(notes.getAttribute('data-version'), '1.2.0-rc-1');
+  assert.equal(notes.textContent, 'Release candidate notes.');
+  assert.equal(ui.by('about-release-version').textContent, 'Version 1.2.0-rc-1');
+  assert.equal(ui.by('about-release-version').hidden, false);
+});
+
+test('MSGR-11.171 AC2: a version outside the shared grammar is still refused: Unavailable, and the stamped notes are withdrawn', async () => {
+  const stamped = renderScript({ version: '1.2.0-rc-1', notes: 'Release candidate notes.' });
+  for (const version of ['1.2.0-rc_1', '1.2.0-rc 1', 'v1.2.0-rc-1']) {
+    const ui = await loadSettingsUi({ bridge: handlers({ version }).table, scripts: withNotes, generated: { 'release-notes.js': stamped } });
+    await ui.idle(`about read (${version})`);
+    assert.equal(ui.by('about-version').textContent, 'Unavailable', version);
+    assert.equal(ui.by('about').getAttribute('data-state'), 'unavailable', version);
+    assert.equal(ui.by('about-release-notes').getAttribute('data-state'), 'unavailable', version);
+    assert.equal(ui.by('about-release-version').hidden, true, version);
+  }
 });
 
 test('MSGR-16.12 AC2: without the generated release notes the section says they are unavailable, never an empty success', async () => {

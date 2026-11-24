@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { aboutBoundary, aboutLinks, minOpenIntervalMs } from '../dist/main/about-boundary.js';
+import { aboutBoundary, aboutLinks, minOpenIntervalMs, versionGrammar } from '../dist/main/about-boundary.js';
 import { allowedLinkUrl } from '../dist/main/links.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 
@@ -33,6 +33,20 @@ test('MSGR-16.12 AC2: about.status answers the main process\'s own version, exac
     await assert.rejects(harness({ version }).call('about.status', {}), /capability refused/, JSON.stringify(version));
   }
   await assert.rejects(harness().call('about.status', { verbose: true }), /capability refused/, 'an extra field refuses whole');
+});
+
+test('MSGR-11.171 AC1: about.status accepts a hyphenated pre-release version (1.2.0-rc-1), the grammar the release-notes build step shares', async () => {
+  for (const version of ['1.2.0-rc-1', '1.2.0-rc.1-hotfix', '10.0.0-alpha-beta.2']) {
+    assert.deepEqual(await harness({ version }).call('about.status', {}), { schemaVersion: 1, version }, version);
+    assert.equal(versionGrammar.test(version), true, version);
+  }
+});
+
+test('MSGR-11.171 AC2: a version outside the shared grammar is still refused: "about refused" at the boundary, refused whole by the dispatcher', async () => {
+  for (const version of ['1.2.0-rc_1', '1.2.0-rc 1', '1.2.0-rc~1', '1.2.0-', 'v1.2.0-rc-1', '1.2.0-rc-1\n', `1.2.0-${'a-'.repeat(33)}`]) {
+    assert.throws(() => harness({ version }).handlers['about.status']({}), /^Error: about refused$/, JSON.stringify(version));
+    await assert.rejects(harness({ version }).call('about.status', {}), /capability refused/, JSON.stringify(version));
+  }
 });
 
 test('MSGR-16.12 AC2: about.openLink opens ONLY the fixed license URL, through allowedLinkUrl, in the injected external opener', async () => {

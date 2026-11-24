@@ -27,9 +27,11 @@ export async function within(promise, name, ms = 5000) {
 /**
  * bridge: a handler table (production dispatcher over it) | 'reject' (every call rejects) | 'none' (no window.msgr).
  * scripts: which shipped scripts run, in the index.html order.
+ * generated: MSGR-11.171-DESKTOP: a build-generated script's text in place of the built file (e.g. release-notes.js rendered by
+ *   scripts/release-notes.mjs renderScript() for another package version); shipped src/ scripts are never replaced.
  */
 export async function loadSettingsUi({ bridge = 'none', scripts = ['settings-nav.js', 'settings-sections.js', 'licenses.js', 'release-notes.js', 'about.js'], view = 'settings',
-  prefersLight = false, storage = null } = {}) {
+  prefersLight = false, storage = null, generated = {} } = {}) {
   const html = await read('src/renderer/index.html');
   const dom = createDom();
   const rail = dom.parse(html, '<nav id="rail"', 'nav'), main = dom.parse(html, '<main class="link-page">', 'main');
@@ -49,7 +51,10 @@ export async function loadSettingsUi({ bridge = 'none', scripts = ['settings-nav
   // MSGR-20.6-DESKTOP: the window's localStorage, when the test passes one (the same object again = a window reload).
   if (storage !== null) window.localStorage = storage;
   const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, setTimeout, clearTimeout, Promise });
-  for (const script of scripts) vm.runInContext(await read(sources[script]), context, { filename: script });
+  for (const script of scripts) {
+    if (Object.hasOwn(generated, script) && !sources[script].startsWith('dist/')) throw new Error(`${script} is a shipped source, not generated`);
+    vm.runInContext(Object.hasOwn(generated, script) ? generated[script] : await read(sources[script]), context, { filename: script });
+  }
 
   const by = (id) => dom.byId.get(id) ?? null;
   /** Every bridge call answered, every observer delivered and the scripts' reactions run. Bounded and named. */
