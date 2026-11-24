@@ -37,3 +37,11 @@ export async function needInstall(peers: PeerSessions, progress: Progress, aci: 
   for (const d of progress.devices[aci] ?? [1]) if (refresh.includes(d) || !(await peers.hasSession(aci, d))) out.push(d);
   return out;
 }
+/**
+ * MSGR-11.79-DESKTOP: `work`'s result, or `late` once `ms` passed first on the injected `timer` (cancelled when `work` settles
+ * first). `work` itself keeps running: a send's first bundle fetch answers the IPC and frees the lane without abandoning it.
+ */
+export function settledWithin<T, L>(work: Promise<T>, ms: number, timer: (fn: () => void, ms: number) => () => void, late: L): Promise<T | L> {
+  let cancel = (): void => undefined;
+  return Promise.race([work, new Promise<L>((resolve) => { cancel = timer(() => resolve(late), ms); })]).finally(() => cancel());
+}

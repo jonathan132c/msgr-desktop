@@ -8,9 +8,9 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
 import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
-import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, windowed } from './messages-group.js';
+import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
 import { accountVersions, blockDecides, blockedDirect, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
-import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, messagesRecordId, processedEnvelope, readMessagesProgress, sameItem, type Outbound,
+import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
 import { quoteOf } from './quotes.js';
@@ -18,14 +18,14 @@ import { applyPeerReaction, replayOwnReaction, sendReaction, type ReactLane } fr
 import { applyPeerPin } from './pins.js';
 import { messageRef, type MessageSearch, type StoredPreview } from './search.js';
 import type { WireBundle } from './sync-codec.js';
-import { readApplied, syncNamespace, type Ready } from './sync.js';
+import { readApplied, type Ready } from './sync.js';
 
 /**
  * Encrypted 1:1 and group text (MSGR-14.1-DESKTOP), main process only. The module's contract, constants, ports and the Messages
  * interface live in messages-api.ts (split out unchanged for the size gate) and are re-exported here, so callers are unchanged.
  */
 export * from './messages-api.js';
-import { bundleConcurrency, draftSyncIdleMs, maxImmediateResends, maxOfflineRetryMs, messageIdPrefix, messageRefusals, offlineRetryMs, rememberedEnvelopes,
+import { bundleConcurrency, draftSyncIdleMs, failedRetryMs, firstFetchWaitMs, maxFailedRetryMs, maxImmediateResends, maxOfflineRetryMs, messageIdPrefix, messageRefusals, offlineRetryMs, rememberedEnvelopes,
   rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState } from './messages-api.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -51,7 +51,7 @@ export function createMessages(ports: MessagePorts): Messages {
   const member = (rowRef: string) => (typeof rowRef === 'string' && /^[0-9a-f]{32}$/.test(rowRef) ? members().find((m) => m.row.ref === rowRef) ?? null : null);
   const scopeOf = (m: ChatMember, own: string): [DraftScope, string] | null => (m.row.kind === 'group' ? (m.groupId ? ['group', m.groupId] : null)
     : m.row.kind === 'noteToSelf' ? ['noteToSelf', own] : m.aci ? ['direct', m.aci] : null);
-  const save = (r: Ready, progress: Progress) => r.store.put(syncNamespace, messagesRecordId, progress);
+  const save = (r: Ready, progress: Progress) => writeMessagesProgress(r.store, progress); // MSGR-11.79-DESKTOP: inbox/messages-progress
 
   // Why the last deliver/deliverGroup returned false: a refused install never succeeds later (retired), offline stops a drain.
   // MSGR-15.2-DESKTOP `held-offline`: held (said `held`) because a candidate-less change's bundle could not be fetched: offline to a drain.
@@ -59,15 +59,31 @@ export function createMessages(ports: MessagePorts): Messages {
   const offline = () => failure === 'offline' || failure === 'held-offline';
   const fail = (reason: MessageRefusal, kind: typeof failure = 'other') => { counts[reason]++; failure = kind; return false; };
   type Bundles = Map<string, Promise<WireBundle | null>>;
+  // MSGR-11.79-DESKTOP: a send's first-attempt fetch that outlived firstFetchWaitMs, kept (by <aci>.<device>) for the next seal.
+  const lateBundles: Bundles = new Map();
   const fetchOnce = (r: Ready, bundles: Bundles, aci: string, d: number) => {
-    const key = `${aci}.${d}`;
-    if (!bundles.has(key)) bundles.set(key, ports.fetchBundle(r.ctx.deviceAuth(), aci, d).catch(() => null));
+    const key = `${aci}.${d}`, late = lateBundles.get(key);
+    if (late) lateBundles.delete(key);
+    if (!bundles.has(key)) bundles.set(key, late ?? ports.fetchBundle(r.ctx.deviceAuth(), aci, d).catch(() => null));
     return bundles.get(key) as Promise<WireBundle | null>;
   };
+  /** MSGR-11.79-DESKTOP: once the late fetch brings a bundle, the retained `item` is re-tried on the lane with it (no second request). */
+  function whenFetched(item: Retained, key: string, fetching: Promise<WireBundle | null>) {
+    lateBundles.set(key, fetching);
+    void fetching.then((bundle) => {
+      if (lateBundles.get(key) !== fetching) return; // already taken by another seal
+      if (!bundle || stopped) { lateBundles.delete(key); return; }
+      void lane(async () => {
+        const r = ready();
+        if (!r || !readMessagesProgress(r.store).outbound.some((o) => sameItem(o, item))) { if (lateBundles.get(key) === fetching) lateBundles.delete(key); return; }
+        retryAfter.delete(itemKey(item)); await deliverAny(r, item);
+      }).catch(() => undefined);
+    });
+  }
   type Sealed = { devices: readonly number[]; messages: OutgoingMessage[]; sends: number };
   const none = (reason: MessageRefusal, kind: typeof failure = 'other'): null => { fail(reason, kind); return null; };
   /** Seals `item` to every device of its peer (installing sessions first); null (with `failure` set) when it cannot. Runs on the lane. */
-  async function seal(r: Ready, item: Retained, bundles: Bundles): Promise<Sealed | null> {
+  async function seal(r: Ready, item: Retained, bundles: Bundles, first = false): Promise<Sealed | null> {
     // MSGR-14.18-DESKTOP: a typing item (first send or 409/410 re-send) re-checks the switch, the listed row and the block NOW,
     // on the lane: a change applied since the request drops it silently (never retained, so nothing about it leaves later).
     if (transient.has(item) && !ports.chats()?.typingMayLeave(item.peerAci)) { failure = 'other'; return null; }
@@ -79,7 +95,9 @@ export function createMessages(ports: MessagePorts): Messages {
     const hold = gate ? await gate.held(aci) : false;
     if (hold) return none('identity', hold === 'offline' ? 'held-offline' : 'held');
     for (const d of await needInstall(peers, before, aci)) {
-      const bundle = await fetchOnce(r, bundles, aci, d);
+      // MSGR-11.79-DESKTOP: a send's first attempt waits at most firstFetchWaitMs, then answers `waiting` (retained) and frees the lane.
+      const fetching = fetchOnce(r, bundles, aci, d), bundle = first ? await settledWithin(fetching, firstFetchWaitMs, ports.timer, 'late' as const) : await fetching;
+      if (bundle === 'late') { whenFetched(item, `${aci}.${d}`, fetching); return none('network', 'offline'); }
       if (!bundle) return none('network', 'offline');
       const installed = await peers.install(aci, bundle);
       if (installed === 'foreign-identity' && gate && await gate.changed(aci, bundle.identityKey)) return none('identity', 'held');
@@ -96,8 +114,8 @@ export function createMessages(ports: MessagePorts): Messages {
     return { devices, messages, sends: before.sends };
   }
   /** Seals `item` to every device of its peer and queues ONE outbox entry; false when nothing could be queued. Runs on the lane. */
-  async function deliver(r: Ready, item: Retained, bundles: Bundles = new Map()): Promise<boolean> {
-    const s = await seal(r, item, bundles);
+  async function deliver(r: Ready, item: Retained, bundles: Bundles = new Map(), first = false): Promise<boolean> {
+    const s = await seal(r, item, bundles, first);
     if (!s) return false;
     const aci = item.peerAci, { devices, messages } = s;
     // A typing item's 409/410 re-send (resend, on the lane): staged here, its network wait never holds the lane.
@@ -220,8 +238,8 @@ export function createMessages(ports: MessagePorts): Messages {
     return true;
   }
   /** Seals and queues `item` on the lane, else retains it (re-sent on reconnect / 200): queued or waiting. */
-  const queue = (r: Ready, item: Outbound): Promise<SendState> => lane(async () => {
-    if (await deliverAny(r, item)) return 'queued' as const;
+  const queue = (r: Ready, item: Outbound, first = false): Promise<SendState> => lane(async () => {
+    if (await deliverAny(r, item, first)) return 'queued' as const;
     await retain(r, item); return failure === 'held' || failure === 'held-offline' ? 'held' as const : 'waiting' as const;
   }).catch(() => 'waiting' as const);
   async function retain(r: Ready, item: Outbound) {
@@ -233,13 +251,15 @@ export function createMessages(ports: MessagePorts): Messages {
   }
   // In memory: an item that last failed offline waits until `at` (backoff doubling to maxOfflineRetryMs) before a
   // 200-triggered drain tries it again, so one unreachable device never turns every 200 into a refetch burst.
+  // MSGR-11.79-DESKTOP: one that failed for another reason (`other`) waits likewise (failedRetryMs doubling to maxFailedRetryMs).
   const retryAfter = new Map<string, { at: number; wait: number }>();
   const itemKey = (o: Outbound) => (isGroupItem(o) ? `g:${o.groupId}:${o.timestamp}` : `p:${o.peerAci}:${o.timestamp}`);
-  async function deliverAny(r: Ready, item: Outbound): Promise<boolean> {
+  async function deliverAny(r: Ready, item: Outbound, first = false): Promise<boolean> {
     failure = 'other' as typeof failure;
-    const ok = await (isGroupItem(item) ? deliverGroup(r, item) : deliver(r, item)), key = itemKey(item);
-    if (ok || !offline()) { retryAfter.delete(key); return ok; }
-    const wait = Math.min(retryAfter.has(key) ? (retryAfter.get(key) as { wait: number }).wait * 2 : offlineRetryMs, maxOfflineRetryMs);
+    const ok = await (isGroupItem(item) ? deliverGroup(r, item) : deliver(r, item, new Map(), first)), key = itemKey(item);
+    if (ok || !(offline() || failure === 'other') || transient.has(item)) { retryAfter.delete(key); return ok; }
+    const [start, cap] = offline() ? [offlineRetryMs, maxOfflineRetryMs] : [failedRetryMs, maxFailedRetryMs];
+    const wait = Math.min(retryAfter.has(key) ? (retryAfter.get(key) as { wait: number }).wait * 2 : start, cap);
     retryAfter.delete(key); retryAfter.set(key, { at: ports.now() + wait, wait });
     for (const old of [...retryAfter.keys()].slice(0, Math.max(0, retryAfter.size - maxRetained))) retryAfter.delete(old);
     return false;
@@ -247,9 +267,10 @@ export function createMessages(ports: MessagePorts): Messages {
   /**
    * Re-sends retained texts oldest first. One that can never go (its peer's bundle is refused: a changed identity or an
    * uninstallable bundle) is retired, so it neither blocks the texts behind it nor costs a fetch on every 200 / reconnect;
-   * one that failed for another reason is skipped; one still cooling down after an offline failure is skipped; offline
-   * stops the pass. MSGR-11.82-DESKTOP: a retained receipt re-checks its gates NOW (messages-policy.ts retainedReceiptGated:
-   * blocked, or a read one with read receipts off) and is retired unsent when one fails. Runs on the lane.
+   * one that failed for another reason is skipped; one still cooling down after an offline (or, MSGR-11.79-DESKTOP, an
+   * `other`) failure is skipped; offline stops the pass. MSGR-11.82-DESKTOP: a retained receipt re-checks its gates NOW
+   * (messages-policy.ts retainedReceiptGated: blocked, or a read one with read receipts off) and is retired unsent when one
+   * fails. Runs on the lane.
    */
   async function drain(r: Ready) {
     for (const item of readMessagesProgress(r.store).outbound) {
@@ -531,7 +552,7 @@ export function createMessages(ports: MessagePorts): Messages {
       const mailbox = ports.mailbox();
       if (mailbox?.drafts().some((d) => d.conversationId === m.id)) { await mailbox.saveDraft(m.id, '', timestamp); queueDraft(m, own, ''); }
       let state: SendState = 'queued';
-      if (m.row.kind === 'direct' && m.aci) state = await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') });
+      if (m.row.kind === 'direct' && m.aci) state = await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') }, true);
       else if (m.row.kind === 'group' && m.groupId) state = await queue(r, { groupId: m.groupId, timestamp, doc: doc.toString('base64') });
       doc.fill(0);
       // Named gap: the published sentSync has no group destination, so a group send leaves no own copy for the phone.
@@ -666,6 +687,6 @@ export function createMessages(ports: MessagePorts): Messages {
     }).catch(() => false),
     refusals: () => Object.freeze({ ...counts }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
-    stop: () => { stopped = true; cancelIdle?.(); cancelIdle = null; typing = null; sent.clear(); draftEmits.clear(); retryAfter.clear(); deliveries.clear(); typingTail.clear(); },
+    stop: () => { stopped = true; cancelIdle?.(); cancelIdle = null; typing = null; sent.clear(); draftEmits.clear(); retryAfter.clear(); deliveries.clear(); typingTail.clear(); lateBundles.clear(); },
   });
 }

@@ -10,7 +10,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { editWindowMs } from '../dist/main/message-edit.js';
-import { messagesRecordId } from '../dist/main/messages.js';
+import { readMessagesProgress } from '../dist/main/messages.js';
 import { indexRecordId, searchNamespace, shardOf } from '../dist/main/search.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
@@ -140,7 +140,7 @@ test('AC2 offline retry does not duplicate: an edit made offline shows at once, 
     assert.deepEqual((await f.reads(f.device(alice, 1))).map((d) => d.text), [canonical(editDoc(E, T, 'quartz-lantern-after'))], 'Alice decrypts it once');
     const sync = (await f.h.phoneReads()).filter((d) => d.includes('"kind":"edit"'));
     assert.equal(sync.length, 1, 'the phone gets one sentSync edit');
-    assert.deepEqual(f.h.store().get('profile', messagesRecordId).outbound, [], 'nothing left retained');
+    assert.deepEqual(readMessagesProgress(f.h.store()).outbound, [], 'nothing left retained');
     g = await f.relaunch();
     const afterRelaunch = g.puts(alice).filter((p) => p.status === 200).length;
     await g.h.reconnect(); await g.settled('relaunched and reconnected');

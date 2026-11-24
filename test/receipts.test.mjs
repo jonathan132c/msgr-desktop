@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { accountView } from '../dist/main/account-sync-reducers.js';
 import { chatRef } from '../dist/main/chats.js';
 import { encodeReceipt, encodeText } from '../dist/main/messages-codec.js';
-import { messagesRecordId, readMessagesProgress } from '../dist/main/messages-progress.js';
+import { messagesNamespace, messagesRecordId, readMessagesProgress } from '../dist/main/messages-progress.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { alice, bob, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
@@ -318,7 +318,7 @@ test('at rest and in egress: no receipt or readSync plaintext reaches the disk, 
 // MSGR-11.82-DESKTOP fast-follow (review nits of MSGR-14.2-DESKTOP), tests named MSGR-11.82 N1..N4. Each goes red on the base
 // (fixtures/messages/prefix-red-msgr-11-82.mjs, retained/msgr-11-82-prefix-red.log).
 /** Seeds the sealed msgr-messages/1 progress record's retained items, exactly the shape messages.ts retain() leaves for an item it could not seal. */
-const retainAll = async (f, items) => { const store = f.h.store(); await store.put(syncNamespace, messagesRecordId, { ...readMessagesProgress(store), outbound: items }); };
+const retainAll = async (f, items) => { const store = f.h.store(); await store.put(messagesNamespace, messagesRecordId, { ...readMessagesProgress(store), outbound: items }); };
 const retainedItem = (peerAci, timestamp, doc) => { const item = { peerAci, timestamp, doc: doc.toString('base64') }; doc.fill(0); return item; };
 const block = (timestamp, peerAci, blocked) => ({ v: 1, kind: 'blockSync', timestamp, peerAci, blocked });
 const settleMs = 60_000;
