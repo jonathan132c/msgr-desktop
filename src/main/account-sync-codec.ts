@@ -215,10 +215,33 @@ export function backupStatusConsistent(state: unknown, plan: unknown, lastSucces
   if (plan === null && state !== 'off') return false;
   return state === 'on' ? lastSuccessAt !== null : state === 'pendingFirstBackup' ? lastSuccessAt === null : true;
 }
+/**
+ * MSGR-16.1-DESKTOP: msgr-linked-number-privacy-v1, an eighth desktop-PROPOSED extension on the same own-device channel
+ * (contracts/msgr-16-1-desktop.yaml), kept apart exactly like the seven above. The published privacySync carries read receipts,
+ * typing indicators, link previews and the default timer only; "who can see my number" and "who can find me by number" exist
+ * in the closed initial-state snapshot's settings (msgr-linked-initial-state-v1, the same enum spellings) but no published kind
+ * syncs a later change. Until an iOS ticket transcribes this kind a phone refuses it as an unknown kind (ignored), so it
+ * converges this account's OTHER linked computers only. One document, both settings always carried:
+ *   numberPrivacySync {v, kind, timestamp, numberVisibility nobody | myContacts | everyone, findByNumber everyone | nobody}.
+ *   Last-writer-wins as one value (account-sync-reducers.ts numberPrivacy, UTF-8 tie-break).
+ */
+export const numberPrivacyKinds = Object.freeze(['numberPrivacySync'] as const);
+export const numberVisibilities = Object.freeze(['nobody', 'myContacts', 'everyone'] as const);
+export const findByNumberValues = Object.freeze(['everyone', 'nobody'] as const);
+export const numberPrivacyWire = Object.freeze({ v: 'v', 'numberPrivacySync.kind': 'kind', 'numberPrivacySync.timestamp': 'timestamp',
+  'numberPrivacySync.numberVisibility': 'numberVisibility', 'numberPrivacySync.findByNumber': 'findByNumber' } as const);
+export const numberPrivacyOptional = Object.freeze([] as const);
+export const numberPrivacyNullable = Object.freeze([] as const);
+export const numberPrivacyEnums = Object.freeze({ 'numberPrivacySync.kind': numberPrivacyKinds, 'numberPrivacySync.numberVisibility': numberVisibilities,
+  'numberPrivacySync.findByNumber': findByNumberValues } as const);
+export type NumberVisibility = (typeof numberVisibilities)[number];
+export type FindByNumber = (typeof findByNumberValues)[number];
+export type NumberPrivacySync = Readonly<{ v: 1; kind: 'numberPrivacySync'; timestamp: number; numberVisibility: NumberVisibility; findByNumber: FindByNumber }>;
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
-export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync | UsernameLinkSync | BackupStatusSync;
+export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync | UsernameLinkSync | BackupStatusSync
+  | NumberPrivacySync;
 export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind']
-  | UsernameLinkSync['kind'] | BackupStatusSync['kind'];
+  | UsernameLinkSync['kind'] | BackupStatusSync['kind'] | NumberPrivacySync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -278,9 +301,11 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
   usernameLinkSync: (v) => head(v, 'usernameLinkSync', ['username', 'linkId', 'key']) && typeof v.username === 'string' && syncedUsernamePattern.test(v.username)
     && typeof v.linkId === 'string' && syncedLinkIdPattern.test(v.linkId) && typeof v.key === 'string' && syncedLinkKeyPattern.test(v.key),
   backupStatusSync: (v) => head(v, 'backupStatusSync', ['state', 'plan', 'lastSuccessAt']) && backupStatusConsistent(v.state, v.plan, v.lastSuccessAt, v.timestamp as number),
+  numberPrivacySync: (v) => head(v, 'numberPrivacySync', ['numberVisibility', 'findByNumber']) && (numberVisibilities as readonly unknown[]).includes(v.numberVisibility)
+    && (findByNumberValues as readonly unknown[]).includes(v.findByNumber),
 };
 const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds,
-  ...usernameStateKinds, ...usernameLinkStateKinds, ...backupStatusKinds];
+  ...usernameStateKinds, ...usernameLinkStateKinds, ...backupStatusKinds, ...numberPrivacyKinds];
 function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {

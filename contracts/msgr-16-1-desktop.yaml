@@ -1,0 +1,96 @@
+# Blackboard contract record for MSGR-16.1-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/privacy-contract.test.mjs pins the schema and the exposes entry to the production
+# codec (src/main/account-sync-codec.ts numberPrivacyWire / numberPrivacyEnums / numberPrivacyOptional / numberPrivacyNullable).
+key: MSGR-16.1-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   privacy.status {} -> {synced, readReceipts, indicators, numberVisibility, findByNumber}: the EFFECTIVE settings the
+#     send paths enforce; fail closed (false, false, nobody, nobody; synced false) while unlinked, not synced or unreadable.
+#   privacy.set {setting, value} -> {done}: one change; setting readReceipts | typingIndicators (value on | off),
+#     numberVisibility (nobody | myContacts | everyone) or findByNumber (everyone | nobody); anything else refuses whole.
+# No aci, number, hash or key crosses either way.
+exposedSurface:
+  capabilities:
+    - privacy.status
+    - privacy.set
+  registrationApi: false
+  recoveryKeyApi: false
+
+# PROPOSED producer fact (desktop is the first producer and consumer). The published msgr-linked-account-state-v1 privacySync
+# (MSGR-7.5-IOS) carries readReceipts, typingIndicators, linkPreviews and defaultTimerSeconds only; this ticket emits it
+# UNCHANGED for the two switches (the other three fields carried as converged). "Who can see my number" and "who can find me
+# by number" exist in the closed msgr-linked-initial-state-v1 snapshot settings (MSGR-7.4-IOS, the same enum spellings) but
+# no published kind syncs a later change, so a change travels as its own closed v1 content document on the same own-device
+# channel: canonical JSON, 160-byte zero padding, own-device Signal ciphertext inside an own-aci `sync` envelope, applied only
+# after the sync.ts authorize-before-decrypt checks. Ordering: last-writer-wins as ONE value (profile/account-state key
+# numberPrivacy, UTF-8 tie-break over the canonical {findByNumber, numberVisibility}); the winner rewrites the synced
+# settings. Until an iOS ticket transcribes this kind a phone refuses it as an unknown kind (ignored), so it converges this
+# account's other linked computers only. OUT OF SCOPE (AC1): two-way sync of the two number settings with the phone apps
+# is tracked in MSGR-483 (Android) and MSGR-484 (iOS). The fixture uses desktop reducers and establishes no phone
+# compatibility.
+exposes:
+- name: msgr-linked-number-privacy-v1
+  type: mock
+  spec:
+    owner: src/main/account-sync-codec.ts
+    channel: own-device sync envelope (msgr-linked-account-state-v1 transport, MSGR-12.11-DESKTOP account-sync.ts)
+    producerPaths: privacy.ts set() -> account-sync.ts emit()
+    consumerPaths: sync.ts -> account-sync.ts apply() -> account-sync-reducers.ts numberPrivacySync -> profile/linked-state settings
+    rendererCapability: privacy.set
+    fields:
+    - v
+    - numberPrivacySync.kind
+    - numberPrivacySync.timestamp
+    - numberPrivacySync.numberVisibility
+    - numberPrivacySync.findByNumber
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      numberPrivacySync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - numberPrivacySync
+      numberPrivacySync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      numberPrivacySync.numberVisibility:
+        name: numberVisibility
+        nullable: false
+        optional: false
+        enum:
+        - nobody
+        - myContacts
+        - everyone
+      numberPrivacySync.findByNumber:
+        name: findByNumber
+        nullable: false
+        optional: false
+        enum:
+        - everyone
+        - nobody
+
+localState:
+  switches: 'one published privacySync at max(now, stored privacy + 1) through account-sync.ts emit: applied locally first (the privacy key of profile/account-state, then the synced settings of profile/linked-state), then one sealed own-aci sync outbox entry to every other own device; the value already in force sends nothing; offline it waits and is sent once on the next authenticated connect'
+  numbers: 'one numberPrivacySync (both settings) at max(now, stored numberPrivacy + 1), the same path'
+  ordering: 'every privacySync writer on this computer (privacy.ts and the default timer, disappearing.ts) builds its document inside account-sync.ts emit on the shared sync lane after earlier changes; each change applies locally before sealing or sending, so a send queued after a change never uses the old value'
+  effectiveState: 'privacy-state.ts readPrivacySettings overlays validated privacy and numberPrivacy LWW values over the initial snapshot for the screen, setters and receipt/typing gates; an unreadable account record or privacy value fails closed; a stale snapshot cannot re-enable a disabled setting'
+  pendingChanges: 'restrictPrivacy applies only restrictive intent synchronously until the durable write settles, including to a typing job already waiting on the lane; permissive changes wait for local apply; setters build from converged state, never from their own pending intent'
+  failedApply: 'while a privacy document is retained for re-apply, persisted OR held in memory after a retry-record failure, the effective state fails closed; only successful re-application releases the memory gate; an evicted or stopped unapplied memory retry keeps its store closed until discarded; a failed local ordering write reports done false; account-sync does not drain outbound records until pending inbound applies settle; resume retries before sending'
+  enforcement: 'read receipts: receipts.ts markRead sends a read receipt only while the synced readReceipts is true (fail closed), in an accepted, unblocked direct chat; typing: typing.ts at request time AND messages-policy.ts typingMayLeave at seal time; delivery receipts are deliberately not preference gated (iOS rule)'
+  numberEnforcement: 'this computer has no number discovery or lookup path (it never registers, never reads an address book, New message resolves already-synced contacts locally, no capability answer carries a number): the two number settings are persisted and shown here and sync between linked computers; two-way sync with the phone apps is out of scope here (AC1: MSGR-483 Android, MSGR-484 iOS)'
+  wipe: 'every record above lives in the encrypted device store and goes with the one wipe (unlink, revocation, idle expiry)'
+  noLog: 'nothing in privacy.ts, privacy-boundary.ts or privacy.js logs'
+
+prerequisites:
+  accountSync: 'MSGR-12.11-DESKTOP (blocked-by): the own-device account-state transport both documents ride'
+  receipts: 'MSGR-14.2-DESKTOP (blocked-by): the read path that enforces read receipts'
+  typing: 'MSGR-14.3-DESKTOP (blocked-by): the typing path that enforces typing indicators (seal-time re-check MSGR-14.18-DESKTOP)'
+  phoneTranscription: 'OUT OF SCOPE per AC1: two-way sync of who can see / find me by number with the phone apps is tracked in MSGR-483 (Android) and MSGR-484 (iOS), which must transcribe msgr-linked-number-privacy-v1; until then a phone ignores the kind; desktop-reducer fixture convergence is not phone compatibility evidence'
+  designArtboard: 'DesktopSettings.dc.html (design/exports) has the Privacy section: the two number rows as label + value and the switches; Desktop.dc.html has no privacy content. No chooser artboard exists for the number rows: the choices reuse the default timer option buttons (named gap); the artboard''s Block screen capture, Always relay calls and Lock after idle switches belong to other tickets and are not shown'
+  deferredObservations: 'NOT passed here: live phone convergence of the privacySync and the numberPrivacySync, a real OS screen reader reading the switches and rows, OS / device / signing proofs and the operator-attended release checks'

@@ -1,6 +1,7 @@
 import type { ChatMember } from './chats.js';
 import type { TypingAction } from './messages-codec.js';
-import { readApplied, type SyncStore } from './sync.js';
+import type { SyncStore } from './sync.js';
+import { readPrivacySettings } from './privacy-state.js';
 
 /**
  * Typing indicators (MSGR-14.3-DESKTOP), main process only, following the phone of record (msgr-ios docs/content-schema.md
@@ -60,8 +61,7 @@ export interface Typing {
 
 /** The synced Typing indicators switch of `store`; false when nothing is synced or the state is unreadable (fail closed). */
 export function typingIndicatorsOn(store: Pick<SyncStore, 'get'> | null): boolean {
-  if (!store) return false;
-  try { return readApplied(store)?.settings.typingIndicators === true; } catch { return false; }
+  return readPrivacySettings(store)?.typingIndicators === true;
 }
 
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);

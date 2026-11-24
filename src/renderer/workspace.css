@@ -86,6 +86,14 @@
   --ws-typing-out-lift: -6px;            /* reference typing-out: translateY(-6px) */
   --ws-fade-only-time: 150ms;            /* reference reduced motion: "A 150 ms fade only" */
   --ws-arrive-stagger: 70ms;             /* reference bursts: "Several at once arrive 70 ms apart" (search.js staggerMs) */
+  --ws-privacy-row: 52px;                /* MSGR-16.1: DesktopSettings.dc.html Privacy: value rows min-height 52px, switch rows 56px */
+  --ws-privacy-switch-row: 56px;
+  --ws-privacy-head-pad: 14px 16px 6px;  /* reference section heading padding */
+  --ws-privacy-track-w: 48px;            /* reference switch: 48 x 28 track, 3 px padding, 14 px radius, 22 px knob */
+  --ws-privacy-track-h: 28px;
+  --ws-privacy-track-pad: 3px;
+  --ws-privacy-track-radius: 14px;
+  --ws-privacy-knob: 22px;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -740,6 +748,33 @@ button:disabled { cursor: default; }
 .timer-option { min-height: var(--ws-timer-option-height); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line); border-radius: var(--ws-timer-option-radius);
   background: var(--color-surface); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
 .timer-option[aria-checked="true"] { border: var(--ws-timer-checked-line) solid var(--color-accent); background: var(--color-accent-soft); font-weight: 600; }
+
+/* MSGR-16.1-DESKTOP Settings > Privacy (privacy.js), DesktopSettings.dc.html's Privacy section: two 18 px surface cards, each an
+   uppercase 13 px muted heading over rows split by a 1 px line in the window background; "How people reach you" rows are the
+   label + muted value, "Messages and this computer" rows the label + 13 px muted hint beside a 48 x 44 role=switch (the 48 x 28
+   track in the accent when on, the line colour when off). Named gap: no chooser artboard for the two number rows; the choices
+   reuse the default timer's option buttons (.timer-option) under the row. */
+.privacy-card { display: flex; flex-direction: column; border-radius: var(--radius-4); background: var(--color-surface); }
+.privacy-heading { margin: 0; padding: var(--ws-privacy-head-pad); font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking);
+  text-transform: uppercase; color: var(--color-muted); }
+.privacy-row { min-height: var(--ws-privacy-row); padding: 0 var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  border: 0; border-top: var(--ws-line) solid var(--color-bg); background: none; color: var(--color-text); font: inherit; text-align: left; }
+button.privacy-row { width: 100%; cursor: pointer; }
+.privacy-row-switch { min-height: var(--ws-privacy-switch-row); }
+.privacy-value, .privacy-hint { color: var(--color-muted); }
+.privacy-text { display: flex; flex-direction: column; gap: var(--ws-gap-xs); }
+.privacy-hint { font-size: var(--ws-meta-size); }
+.privacy-options { padding: 0 var(--space-4) var(--space-3); }
+.privacy-options[hidden] { display: none !important; }
+.privacy-switch { font: inherit; flex-shrink: 0; width: var(--ws-privacy-track-w); height: var(--size-control); padding: 0; border: 0; background: none; display: flex; align-items: center; cursor: pointer; }
+.privacy-track { width: var(--ws-privacy-track-w); height: var(--ws-privacy-track-h); box-sizing: border-box; padding: var(--ws-privacy-track-pad);
+  border-radius: var(--ws-privacy-track-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }
+.privacy-knob { width: var(--ws-privacy-knob); height: var(--ws-privacy-knob); border-radius: calc(var(--ws-privacy-knob) / 2); background: var(--color-muted); }
+.privacy-switch[aria-checked="true"] .privacy-track { background: var(--color-accent); justify-content: flex-end; }
+.privacy-switch[aria-checked="true"] .privacy-knob { background: var(--color-on-accent); }
+.privacy-row:focus-visible, .privacy-switch:focus-visible, .privacy-options .timer-option:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }
+.privacy-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Below 900 px the details column becomes a slide-over: it overlays the conversation and never reflows it. */
 @media (max-width: 899.98px) {

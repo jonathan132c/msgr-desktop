@@ -5,10 +5,11 @@
 //     html[data-theme] override the rail's theme toggle (ui.js) writes; this script holds no capability and stores nothing
 //     (MSGR-16.5-DESKTOP: appearance.js saves a trusted choice on this computer and restores it); Match system removes the override. A rail toggle moves the checked card too (an observer on html[data-theme]); ui.js relabels the rail
 //     toggle on the change (the label's one owner). Arrow keys move and choose within the group (one tab stop, roving tabindex).
-//   - #privacy: the phone's READ-ONLY synced Read receipts / link previews switches from the existing sync.status, shown once
-//     the initial state applied (data-state="ready"); without the bridge, a refused call or before the state applied it says
-//     unavailable (data-state="unavailable"). Read at load and each time Settings opens. The separate local Stories switch is
-//     owned by stories.js (MSGR-23.4-DESKTOP); it never changes these phone-synced settings.
+//   - #privacy-previews: READ-ONLY. The phone's synced Generate link previews switch from the existing sync.status, On / Off
+//     once the initial state applied; without the bridge, a refused call or before the state applied it says Unavailable. No
+//     capability changes it from this computer. Read at load and each time Settings opens. The rest of #privacy (read receipts,
+//     typing indicators, who can see / find my number) is MSGR-16.1-DESKTOP's privacy.js.
+//     The separate local Stories switch in #privacy is owned by stories.js (MSGR-23.4-DESKTOP).
 //   - #backups (MSGR-16.9-DESKTOP): READ-ONLY. The phone-synced Status, Plan and Last backup from backups.status, every word the
 //     main process's (backups.ts); the section's data-state is the answer's ready | stale | unavailable and #backups-state carries
 //     data-backup (the phone's state) so only a ready On is drawn in the accent. Without the bridge or on a refused call it says
@@ -69,21 +70,19 @@
     paint();
   }
 
-  const privacy = by('privacy');
-  if (privacy) {
-    const receipts = by('privacy-receipts'), previews = by('privacy-previews'), status = by('privacy-status');
-    const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
-    const render = (state, values) => {
-      privacy.dataset.state = state;
-      write(receipts, values ? (values.readReceipts ? 'On' : 'Off') : 'Unavailable');
-      write(previews, values ? (values.linkPreviews ? 'On' : 'Off') : 'Unavailable');
-      receipts.dataset.on = String(Boolean(values && values.readReceipts)); previews.dataset.on = String(Boolean(values && values.linkPreviews));
-      write(status, values ? 'Synced from your phone. Change them there.' : 'Privacy settings are unavailable on this computer right now.');
+  // MSGR-16.1-DESKTOP: privacy.js owns #privacy (its visibility, data-state and the four changeable settings); this script
+  // writes only the read-only #privacy-previews value.
+  const previews = by('privacy-previews');
+  if (previews) {
+    const render = (values) => {
+      const text = values ? (values.linkPreviews ? 'On' : 'Off') : 'Unavailable';
+      if (previews.textContent !== text) previews.textContent = text;
+      previews.dataset.on = String(Boolean(values && values.linkPreviews));
     };
     const bridge = window.msgr;
-    if (!bridge) { render('unavailable', null); return; }
+    if (!bridge) { render(null); return; }
     const read = () => bridge.invoke('sync.status', {})
-      .then((s) => (s.state === 'applied' ? render('ready', s) : render('unavailable', null)), () => render('unavailable', null));
+      .then((s) => render(s.state === 'applied' ? s : null), () => render(null));
     new MutationObserver(() => { if (body.dataset.view === 'settings') void read(); }).observe(body, { attributes: true, attributeFilter: ['data-view'] });
     void read();
   }

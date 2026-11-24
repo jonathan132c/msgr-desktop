@@ -17,6 +17,29 @@ const T = 1_800_000_200_000;
 const appearance = { v: 1, kind: 'appearanceSync', timestamp: T, theme: 'dark', textSize: 'large', chatColor: 'ultramarine' };
 const localDelete = { v: 1, kind: 'deleteConversation', timestamp: T, conversationId: aliceConversation, scope: 'local' };
 
+test('MSGR-16.1 number privacy: foreign/self senders are refused BEFORE decrypt; off-schema and discovery payloads are refused whole', async () => {
+  const h = await pairedHarness();
+  try {
+    const doc = { v: 1, kind: 'numberPrivacySync', timestamp: T, numberVisibility: 'nobody', findByNumber: 'nobody' };
+    const opens = h.opens.length, sends = h.sends().length;
+    await h.phoneSends([doc], { sourceAci: alice });
+    await h.phoneSends([doc], { sourceDeviceId: h.ctx.deviceId });
+    assert.equal(h.opens.length, opens, 'unauthorized documents never reach native decrypt');
+    assert.equal(h.sync.refusals()['foreign-sender'], 2);
+    for (const extra of [{ number: '+15555550100' }, { theme: 'dark' }, { aci: alice }, { findByNumber: 'myContacts' }]) {
+      const invalid = { ...doc, ...extra };
+      await h.phoneSends([invalid]);
+      assert.equal(await h.account.emit(invalid), 'refused');
+    }
+    await h.settled('number privacy refusals');
+    assert.equal(h.account.refusals().malformed, 4);
+    assert.equal(h.store().get('profile', accountStateRecordId), undefined);
+    assert.equal(h.sends().length, sends, 'no invalid payload is echoed or sent');
+    await h.phoneSends([doc]);
+    assert.equal(h.account.stats().extensions.numberPrivacySync, 1, 'positive control: the authorized valid document applies');
+  } finally { await h.cleanup(); }
+});
+
 test('AC2 appearance: a per-device appearance document from the phone is refused whole and counted, and changes no stored state', async () => {
   const h = await pairedHarness();
   try {
