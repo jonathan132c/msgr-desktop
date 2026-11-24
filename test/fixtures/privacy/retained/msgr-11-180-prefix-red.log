@@ -1,0 +1,107 @@
+# MSGR-11.180-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 723f4716103b52aac16064aca96217eac538bb3a (git archive), overlaid with ONLY these test files: test/privacy-ui.test.mjs, test/fixtures/privacy/privacy-dom.mjs, test/fixtures/chats/chats-ui.mjs; built with the base sources.
+# Command: node --test test/privacy-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/privacy/prefix-red-msgr-11-180.mjs.
+✔ MSGR-16.1 AC2 the screen shows the EFFECTIVE synced state once synced, and announces nothing on the first paint or an unchanged re-read (1713.034625ms)
+✔ MSGR-16.1 AC2 a switch: a synthetic click sends nothing; a trusted activation sends ONE privacy.set, aria-checked follows the answer, said ONCE (5967.304542ms)
+✔ MSGR-16.1 AC2 native switch keyboard activation ("Enter") makes exactly one write; synthetic keys make none (2483.688875ms)
+✔ MSGR-16.1 AC2 native switch keyboard activation (" ") makes exactly one write; synthetic keys make none (2566.78375ms)
+✔ MSGR-16.1 AC2 becoming visible refreshes immediately and unchanged polls do not rewrite the live region (2182.834459ms)
+✔ MSGR-16.1 AC2 a change made on the phone flips aria-checked and the shown value here on the next re-read, said once (2857.943833ms)
+✔ MSGR-16.1 AC2 a number row by keyboard: opens on a trusted activation with focus on the current choice, arrows rove, Escape returns focus sending nothing, a trusted choice sends ONE privacy.set (2131.633542ms)
+✔ MSGR-16.1 AC2 both number choosers: shipped CSS hides collapsed choices outside workspace, including after Escape and switching rows (1820.915042ms)
+✖ MSGR-11.180 N2 privacy.status is polled only while Settings is the view: outside it no armed timer or visibility change asks; entering Settings asks at once and polls again (1917.972667ms)
+✖ MSGR-11.180 N3a a failed change is SHOWN in the non-live #privacy-note (the clipped live region only announces), and a successful change clears it (1800.676583ms)
+✖ MSGR-11.180 N3b a second failure in a row is announced again (2006.349042ms)
+✖ MSGR-11.180 N4 the two synced switches are the shared .settings-switch (settings.css), and workspace.css carries no copy of it (1.815708ms)
+✖ MSGR-11.180 N5 the privacy cards and the Stories card are spaced (shipped-CSS rule level: this DOM does no layout) (1.244041ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 8
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28224.040625
+
+✖ failing tests:
+
+test at test/privacy-ui.test.mjs:173:1
+✖ MSGR-11.180 N2 privacy.status is polled only while Settings is the view: outside it no armed timer or visibility change asks; entering Settings asks at once and polls again (1917.972667ms)
+  AssertionError [ERR_ASSERTION]: outside Settings no armed timer asks privacy.status
+  
+  7 !== 4
+  
+      at TestContext.<anonymous> (file://<base>/test/privacy-ui.test.mjs:186:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 7,
+    expected: 4,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/privacy-ui.test.mjs:196:1
+✖ MSGR-11.180 N3a a failed change is SHOWN in the non-live #privacy-note (the clipped live region only announces), and a successful change clears it (1800.676583ms)
+  AssertionError [ERR_ASSERTION]: index.html carries the note
+      at TestContext.<anonymous> (file://<base>/test/privacy-ui.test.mjs:202:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /class="privacy-note"/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/privacy-ui.test.mjs:222:1
+✖ MSGR-11.180 N3b a second failure in a row is announced again (2006.349042ms)
+  AssertionError [ERR_ASSERTION]: each failure is said
+  + actual - expected
+  
+    [
+      'That setting could not be changed',
+  -   'That setting could not be changed'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/privacy-ui.test.mjs:229:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'That setting could not be changed' ],
+    expected: [ 'That setting could not be changed', 'That setting could not be changed' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/privacy-ui.test.mjs:234:1
+✖ MSGR-11.180 N4 the two synced switches are the shared .settings-switch (settings.css), and workspace.css carries no copy of it (1.815708ms)
+  AssertionError [ERR_ASSERTION]: privacy-rr is the shared switch
+      at TestContext.<anonymous> (file://<base>/test/privacy-ui.test.mjs:238:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '<button id="privacy-rr" class="privacy-switch" type="button" role="switch" aria-checked="false" aria-label="Read receipts" aria-describedby="privacy-rr-hint"><span class="privacy-track"><span class="privacy-knob"></span></span></button>',
+    expected: /class="settings-switch"/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/privacy-ui.test.mjs:248:1
+✖ MSGR-11.180 N5 the privacy cards and the Stories card are spaced (shipped-CSS rule level: this DOM does no layout) (1.244041ms)
+  AssertionError [ERR_ASSERTION]: space between the two privacy cards
+      at TestContext.<anonymous> (file://<base>/test/privacy-ui.test.mjs:255:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

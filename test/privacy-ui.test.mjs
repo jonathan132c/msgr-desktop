@@ -10,13 +10,25 @@ import { readFile } from 'node:fs/promises';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
 import { phone, privacyFixture } from './fixtures/privacy/state.mjs';
 
+// MSGR-11.180-DESKTOP (review nits of MSGR-16.1-DESKTOP; tests named MSGR-11.180 N2..N5): the screen polls only while Settings
+// is the view (N2), a failed change is SHOWN in a non-live note and a repeated failure said again (N3a / N3b), the switches are
+// the shared settings.css switch (N4) and the cards are spaced (N5; shipped-CSS rule level: this DOM does no layout).
 const STALL_MS = 20_000;
-async function screen(p) {
-  const view = await loadChatsUi((channel, payload) => p.call(channel, JSON.parse(JSON.stringify(payload))), { privacy: true });
+const FAILED = 'That setting could not be changed';
+const shipped = (name) => readFile(new URL(`../src/renderer/${name}`, import.meta.url), 'utf8');
+const rules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selectors: m[1].split(',').map((s) => s.trim()), body: m[2] }));
+/** `refuse()` true: the bridge answers privacy.set {done: false} at the IPC edge (a controlled failure; the service is not asked). */
+async function screen(p, { refuse = () => false } = {}) {
+  const view = await loadChatsUi((channel, payload) => (channel === 'privacy.set' && refuse() ? Promise.resolve({ done: false })
+    : p.call(channel, JSON.parse(JSON.stringify(payload)))), { privacy: true });
   assert.ok(view.privacyLoaded, 'privacy.js ran');
   const section = view.by('privacy');
   await view.until(() => Number(section.dataset.reads ?? 0) >= 1, 'the first answer painted', STALL_MS);
   await view.idle();
+  // Settings is the view, through ui.js's production path (the linked signal, then the rail's Settings), as the user opens it.
+  view.by('sync').hidden = false; view.by('rail-settings').click();
+  await view.idle();
+  assert.equal(view.body.dataset.view, 'settings');
   const calls = () => view.calls.filter((c) => c.channel === 'privacy.set').map((c) => JSON.parse(c.payload));
   const said = () => view.announced.filter((a) => a.region === 'privacy-live').map((a) => a.text);
   /** One poll: every armed timer fires its own callback (privacy.js's re-read among them), then the bridge settles. */
@@ -156,4 +168,93 @@ test('MSGR-16.1 AC2 both number choosers: shipped CSS hides collapsed choices ou
       [['false', 'none'], ['true', 'grid']], 'opening the second row removes the first grid from layout');
     assert.deepEqual(s.calls(), [], 'opening, switching and Escape never change a setting');
   } finally { await p.cleanup(); }
+});
+
+test('MSGR-11.180 N2 privacy.status is polled only while Settings is the view: outside it no armed timer or visibility change asks; entering Settings asks at once and polls again', async () => {
+  const p = await privacyFixture();
+  try {
+    const s = await screen(p), asked = () => s.view.calls.filter((c) => c.channel === 'privacy.status').length;
+    await s.poll();
+    const settled = asked();
+    await s.poll();
+    assert.equal(asked(), settled + 1, 'positive control: in Settings each poll asks once');
+    s.view.by('rail-chats').click(); await s.view.idle();
+    assert.equal(s.view.body.dataset.view, 'workspace');
+    const before = asked();
+    // Every armed timer fires (chats.js's among them), three times over: none may reach privacy.status.
+    for (let n = 0; n < 3; n++) { s.view.tick(); await s.view.idle(); }
+    assert.equal(asked(), before, 'outside Settings no armed timer asks privacy.status');
+    s.view.setHidden(true); s.view.setHidden(false); await s.view.idle();
+    assert.equal(asked(), before, 'becoming visible outside Settings asks nothing');
+    s.view.by('rail-settings').click(); await s.view.idle();
+    assert.equal(asked(), before + 1, 'entering Settings re-reads at once');
+    await s.poll();
+    assert.equal(asked(), before + 2, 'and the poll runs again while Settings shows');
+  } finally { await p.cleanup(); }
+});
+
+test('MSGR-11.180 N3a a failed change is SHOWN in the non-live #privacy-note (the clipped live region only announces), and a successful change clears it', async () => {
+  const p = await privacyFixture();
+  let refusing = true;
+  try {
+    const html = await shipped('index.html'), css = rules(await shipped('workspace.css'));
+    const markup = html.match(/<p id="privacy-note"[^>]*>/)?.[0] ?? '';
+    assert.match(markup, /class="privacy-note"/, 'index.html carries the note');
+    assert.match(markup, /\bhidden\b/);
+    assert.doesNotMatch(markup, /aria-live|role=/, 'the note is not a live region (the live region already announces)');
+    const clipped = css.filter((r) => /clip-path|clip\s*:/.test(r.body)).flatMap((r) => r.selectors);
+    assert.ok(clipped.some((sel) => sel.includes('.privacy-live')), 'negative control: the live region IS visually clipped');
+    assert.deepEqual(clipped.filter((sel) => /privacy-note/.test(sel)), [], 'no clip rule reaches the note');
+    const s = await screen(p, { refuse: () => refusing }), note = s.view.by('privacy-note'), rr = s.view.by('privacy-rr');
+    assert.equal(note.hidden, true, 'nothing failed yet');
+    rr.dispatch('click', { isTrusted: true }); await s.view.idle();
+    assert.deepEqual([note.hidden, note.textContent, rr.getAttribute('aria-checked')], [false, FAILED, 'false'], 'shown on screen; the switch keeps the effective value');
+    assert.deepEqual(s.said(), [FAILED], 'and said once');
+    assert.deepEqual(s.view.announced.filter((a) => a.region === 'privacy-note'), [], 'the note itself is never announced');
+    await s.poll();
+    assert.equal(note.hidden, false, 'an unchanged re-read keeps the failure shown');
+    refusing = false;
+    rr.dispatch('click', { isTrusted: true }); await s.view.idle(); await p.settled('set after a failure');
+    assert.deepEqual([note.hidden, rr.getAttribute('aria-checked')], [true, 'true'], 'a successful change clears the note');
+  } finally { await p.cleanup(); }
+});
+
+test('MSGR-11.180 N3b a second failure in a row is announced again', async () => {
+  const p = await privacyFixture();
+  try {
+    const s = await screen(p, { refuse: () => true }), rr = s.view.by('privacy-rr');
+    rr.dispatch('click', { isTrusted: true }); await s.view.idle();
+    rr.dispatch('click', { isTrusted: true }); await s.view.idle();
+    assert.equal(s.calls().length, 2, 'two attempts, both refused at the edge');
+    assert.deepEqual(s.said(), [FAILED, FAILED], 'each failure is said');
+    assert.deepEqual([s.view.by('privacy-note').hidden, s.view.by('privacy-note').textContent], [false, FAILED]);
+  } finally { await p.cleanup(); }
+});
+
+test('MSGR-11.180 N4 the two synced switches are the shared .settings-switch (settings.css), and workspace.css carries no copy of it', async () => {
+  const html = await shipped('index.html'), ws = await shipped('workspace.css'), settings = rules(await shipped('settings.css'));
+  for (const id of ['privacy-rr', 'privacy-ti']) {
+    const button = html.match(new RegExp(`<button id="${id}"[^>]*>.*?</button>`))?.[0] ?? '';
+    assert.match(button, /class="settings-switch"/, `${id} is the shared switch`);
+    assert.match(button, /role="switch"/);
+    assert.match(button, /<span class="settings-switch-track" aria-hidden="true"><span class="settings-switch-knob"><\/span><\/span>/);
+  }
+  const live = ws.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(live, /\.privacy-(?:switch|track|knob)\b/, 'no duplicated switch rules');
+  assert.doesNotMatch(live, /--ws-privacy-(?:track|knob)/, 'no duplicated switch tokens');
+  assert.ok(settings.some((r) => r.selectors.includes('.settings-switch[aria-checked="true"] .settings-switch-track')), 'settings.css paints the on state');
+});
+
+test('MSGR-11.180 N5 the privacy cards and the Stories card are spaced (shipped-CSS rule level: this DOM does no layout)', async () => {
+  const html = await shipped('index.html'), css = rules(await shipped('workspace.css'));
+  const synced = html.slice(html.indexOf('<div id="privacy-synced"'), html.indexOf('<div class="settings-card"><div class="settings-row"><span id="privacy-stories-label">'));
+  assert.equal(synced.match(/<div class="privacy-card"/g)?.length, 2, 'two privacy cards inside #privacy-synced');
+  assert.match(synced, /<\/div><\/div>\n<div class="privacy-card"/, 'the second card directly follows the first');
+  assert.match(synced, /<\/div>\n$/, '#privacy-synced closes right before the Stories card');
+  const gap = (selector) => css.find((r) => r.selectors.includes(selector))?.body.match(/margin-top\s*:\s*var\(--space-\d\)/)?.[0];
+  assert.ok(gap('.privacy-card + .privacy-card'), 'space between the two privacy cards');
+  assert.ok(gap('.privacy-synced + .settings-card'), 'space before the Stories card');
+  for (const r of css.filter((x) => x.selectors.some((sel) => sel.includes('.privacy-card +') || sel.includes('.privacy-synced +')))) {
+    assert.doesNotMatch(r.body, /display\s*:/, 'margin only: #privacy-synced[hidden] keeps hiding');
+  }
 });

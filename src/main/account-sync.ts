@@ -202,6 +202,12 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
     }
     // A failed local/inbound apply must settle before any retained document leaves. In particular a privacy change must
     // never be advertised as applied on other devices while this computer still enforces its older state.
+    // MSGR-11.180-DESKTOP nit 1 (any stuck inbound document holds EVERY outbound one, not just its own family): DECLINED, on
+    // purpose. Outbound documents are built from this computer's converged account state, dated max(now, stored + 1); while an
+    // inbound document is retained unapplied that state is missing what the phone already said, so an outbound document of any
+    // family it touches could carry an older value under a NEWER last-writer-wins timestamp and overwrite the phone's state on
+    // every device. Which families an undecodable or failing inbound document touches is not knowable here, so the only safe
+    // order is all inbound before any outbound; the outbound documents stay retained (bounded) and leave on the next drain.
     if (!outbound || retained(r, 'inbound')) return;
     for (let n = 0; n < 2 * maxRetained; n++) {
       const item = oldest(r, 'outbound');

@@ -14,13 +14,19 @@
 //   - "Messages and this computer": Read receipts and Typing indicators as role=switch buttons; a trusted activation sends ONE
 //     privacy.set with the opposite of the value shown.
 //   - #privacy-live (ONE always-present polite status region) is written only when an answer's effective state differs from
-//     the one shown before (a local change, a synced one), never on an unchanged re-read; a failed change says so once.
-// Re-read on becoming visible, on opening Settings and every pollMs while visible. Text is written with textContent only.
+//     the one shown before (a local change, a synced one), never on an unchanged re-read; a failed change says so once per
+//     failure (MSGR-11.180-DESKTOP: the region is cleared first, so a second identical failure in a row is said again).
+//   - MSGR-11.180-DESKTOP: a failed change is also SHOWN in #privacy-note (visible, NOT a live region: #privacy-live is visually
+//     clipped), until a change succeeds, an answer changes the shown state or the settings stop being synced.
+// Read once at load; re-read on opening Settings (body[data-view] becoming "settings", ui.js), on becoming visible and every
+// pollMs, the last two only while Settings is the view and the page is visible (username.js's rule, MSGR-11.180-DESKTOP).
+// Text is written with textContent only.
 // Signals: #privacy data-state (synced | unsynced, per answer), data-reads (answers painted), data-sends (privacy.set calls).
 (() => {
   const by = (id) => document.getElementById(id);
   const section = by('privacy'), live = by('privacy-live'), settingsBox = by('privacy-synced'), unsyncedNote = by('privacy-unsynced');
-  if (!section || !live || !settingsBox || !unsyncedNote) return;
+  const note = by('privacy-note'), body = document.body;
+  if (!section || !live || !settingsBox || !unsyncedNote || !note) return;
   const bridge = window.msgr;
   if (!bridge) return;
   const pollMs = 3000;
@@ -36,6 +42,9 @@
   const labelOf = (row, value) => row.choices.find(([v]) => v === value)?.[1] ?? '';
   const sentence = (k, s) => (switches[k] ? `${switches[k].label} ${s[k] ? 'on' : 'off'}` : `${rows[k].label}: ${labelOf(rows[k], s[k])}`);
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+  const failed = 'That setting could not be changed';
+  const clearNote = () => { if (!note.hidden) { note.hidden = true; write(note, ''); } };
+  const fail = () => { write(note, failed); note.hidden = false; write(live, ''); write(live, failed); };
   let shown = null, timer = null, asks = 0, reads = 0, sends = 0;
 
   for (const [setting, row] of Object.entries(rows)) {
@@ -48,18 +57,20 @@
     const synced = s !== null && s.synced === true;
     section.dataset.state = synced ? 'synced' : 'unsynced';
     settingsBox.hidden = !synced; unsyncedNote.hidden = synced;
-    if (!synced) { shown = null; return; }
+    if (!synced) { shown = null; clearNote(); return; }
     for (const [k, sw] of Object.entries(switches)) sw.node.setAttribute('aria-checked', String(s[k] === true));
     for (const [k, row] of Object.entries(rows)) {
       write(row.value, labelOf(row, s[k])); row.button.dataset.value = String(s[k]);
       for (const o of Array.from(row.options.children)) { const on = o.dataset.value === s[k]; o.setAttribute('aria-checked', String(on)); if (row.options.hidden) o.tabIndex = on ? 0 : -1; }
     }
     const changed = shown === null ? [] : settings.filter((k) => shown[k] !== s[k]);
-    if (changed.length > 0) write(live, changed.map((k) => sentence(k, s)).join('. '));
+    if (changed.length > 0) { clearNote(); write(live, changed.map((k) => sentence(k, s)).join('. ')); }
     shown = s;
     section.dataset.reads = String(++reads);
   };
-  const arm = () => { if (timer === null && !document.hidden) timer = setTimeout(() => { timer = null; void ask(); }, pollMs); };
+  const polling = () => !document.hidden && body.dataset.view === 'settings';
+  const stop = () => { if (timer !== null) { clearTimeout(timer); timer = null; } };
+  const arm = () => { if (timer === null && polling()) timer = setTimeout(() => { timer = null; void ask(); }, pollMs); };
   const ask = async () => {
     const mine = ++asks;
     const a = await bridge.invoke('privacy.status', {}).catch(() => null);
@@ -71,8 +82,8 @@
   const set = async (setting, value) => {
     section.dataset.sends = String(++sends);
     const r = await bridge.invoke('privacy.set', { setting, value }).catch(() => null);
-    if (!(r && r.done === true)) write(live, 'That setting could not be changed');
-    if (timer !== null) { clearTimeout(timer); timer = null; }
+    if (r && r.done === true) clearNote(); else fail();
+    stop();
     await ask();
   };
 
@@ -116,8 +127,9 @@
       void set(setting, shown[setting] ? 'off' : 'on');
     });
   }
-  const refresh = () => { if (timer !== null) { clearTimeout(timer); timer = null; } if (!document.hidden) void ask(); };
-  by('rail-settings')?.addEventListener('click', refresh);
+  // Outside Settings (or while hidden) nothing is asked and no poll stays armed; entering Settings re-reads at once.
+  const refresh = () => { stop(); if (polling()) void ask(); };
+  if (typeof MutationObserver === 'function') new MutationObserver(refresh).observe(body, { attributes: true, attributeFilter: ['data-view'] });
   by('settings-nav')?.addEventListener('click', (event) => { if (event.target.closest('[data-target]')?.dataset.target === 'privacy') refresh(); });
   document.addEventListener('visibilitychange', refresh);
   void ask();

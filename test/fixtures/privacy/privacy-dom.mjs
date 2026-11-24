@@ -16,8 +16,10 @@ export function privacyNodes({ element, tree, notify, html }) {
     g.setAttribute('role', 'radiogroup'); g._hidden = /\bhidden\b/.test(markup); return g;
   };
   const toggle = (id) => { const b = element('button', id); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', 'false'); return b; };
+  // MSGR-11.180-DESKTOP: the visible, NON-live failure note (#privacy-note, hidden until a change fails), after the two cards.
+  const note = element('p', 'privacy-note'); note.className = 'privacy-note'; note._hidden = true;
   const synced = tree(element('div', 'privacy-synced'), row('privacy-number'), group('privacy-number-options'), row('privacy-find'), group('privacy-find-options'),
-    toggle('privacy-rr'), toggle('privacy-ti'));
+    toggle('privacy-rr'), toggle('privacy-ti'), note);
   synced._hidden = true;
   const section = tree(element('section', 'privacy'), element('p', 'privacy-unsynced'), synced);
   const live = element('p', 'privacy-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');

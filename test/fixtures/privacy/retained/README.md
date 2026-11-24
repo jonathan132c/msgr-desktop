@@ -27,6 +27,14 @@ answered the old permissive state, synced true) because the memory-held retry wa
 the gates read the underlying store; account-sync.ts now keys held privacy by `storeIdentity`, and they pass. The chooser
 regressions model the shipped CSS display cascade; that bounded model is not native browser proof.
 
+## MSGR-11.180-DESKTOP (review nits of MSGR-16.1-DESKTOP)
+
+- `msgr-11-180-prefix-red.log`: `node test/fixtures/privacy/prefix-red-msgr-11-180.mjs <base>` (base 723f471, macOS arm64,
+  Node 26.13.0): the base tree overlaid with ONLY test/privacy-ui.test.mjs and its privacy / chats fixtures. The eight MSGR-16.1
+  screen tests pass there; MSGR-11.180 N2, N3a, N3b, N4 and N5 are RED (polled outside Settings, no visible note, a repeated
+  failure not said again, the duplicated .privacy-switch, no card spacing). Nit 1 (a reasoned decline in account-sync.ts) and
+  nit 6 (a comment) owe no red. N5 is a shipped-CSS rule-level pin; no measured layout of the Privacy section is claimed.
+
 ## Deferred observations: NOT passed
 
 These need hosts, devices or a phone build this lane does not have; they stay pending and must not be reported as passed:

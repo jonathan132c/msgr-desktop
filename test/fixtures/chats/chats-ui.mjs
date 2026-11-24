@@ -208,6 +208,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   };
 
   const root = element('#document'), html = element('html'), body = element('body'); body.dataset.view = 'link'; tree(root, html); tree(html, body);
+  // MSGR-11.180-DESKTOP (`privacy`): body[data-view] writes (ui.js) reach attributeFilter observers, as privacy.js observes them.
+  if (withPrivacy) { const plain = body.dataset; body.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); attributed(body, k); notify(); return true; } }); }
   if (withToasts) { const region = element('div', 'toasts'); region.setAttribute('role', 'region'); region.setAttribute('aria-label', 'Notifications'); body.append(region); }
   const rail = tree(element('nav', 'rail'), ...ids('rail-chats', 'rail-calls', 'rail-stories', 'rail-theme', 'rail-settings'));
   const workspace = element('div', 'workspace'); workspace.dataset.pane = 'list'; workspace.dataset.details = 'open';

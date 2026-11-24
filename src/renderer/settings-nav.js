@@ -3,8 +3,9 @@
 // bridge call, storage, network or IPC. #settings-nav (DesktopSettings.dc.html's settings column) lists the story's sections in
 // the page's order (MSGR-11.172-DESKTOP); each button names its section by data-target / aria-controls.
 //   - Shown only while body[data-view] is "settings" (ui.js writes it), together with the sections marked data-settings-only
-//     (this ticket's Appearance, Notifications, Calls, Secure backups and Help and About); the older sections, and Privacy
-//     (MSGR-16.1-DESKTOP: privacy.js shows it once the settings are synced), keep the visibility their own scripts give them.
+//     (this ticket's Appearance, Notifications, Calls, Secure backups and Help and About, and Privacy: this script shows and
+//     hides the #privacy SECTION; privacy.js only swaps #privacy-synced / #privacy-unsynced inside it, MSGR-11.180-DESKTOP);
+//     the older sections keep the visibility their own scripts give them.
 //   - A trusted activation (click, or Enter / Space on the focused button, which the browser turns into a trusted click) marks
 //     the button aria-current and moves keyboard focus to the section's heading (made focusable with tabindex=-1) and scrolls it
 //     into view, so keyboard and screen-reader users land in the section. Buttons, never in-page links: the window never
