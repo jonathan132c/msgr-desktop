@@ -200,11 +200,11 @@ retainedEvidence:
   - file: test/fixtures/delivery/retained/compatible.json
     sha256: 8b7ef9f350f598bc5664fb4dc5338a60a3ea06e93b48ecb00fb366f1682b194c
   - file: test/fixtures/delivery/retained/too-old.json
-    sha256: 4b8ab90c5ffc1e4c38381d414cb9325bf1b6d438cd5c5a2972e156bbc0568422
+    sha256: 648568466e489ac17a7f8fc90a7c9871439bc56674b1674021e000d6bb81bcc6
   - file: test/fixtures/delivery/retained/incompatible-peer-off-schema.json
     sha256: 83fb2b4c5c6b5326d98b50beed0b459bc6eedee3a7c2f05117e972160e1b00cb
   - file: test/fixtures/delivery/retained/attempted-downgrade.json
-    sha256: 4f2e42bd8f5cc3d2953a0bd33969a3ea8e7593898614753519c82d87c8455810
+    sha256: 79b4ff1c12b482e37ab60aa56dfdaa5465ff0f7875461277d94553e42e03dd52
   uiEvidence: each transcript's ui entries are the measured Messages region snapshots (status, rows, prompt text, version, notes, Install shown) through the production renderer script; test/probe/reports/darwin-arm64.json is the launch probe of the production window on darwin-arm64
   receipts: test/fixtures/contracts/update-incompat-receipts.json (npm run contract:update-incompat-receipts)
 
