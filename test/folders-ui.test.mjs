@@ -12,6 +12,7 @@
 process.env.TZ = 'UTC';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { accountView } from '../dist/main/account-sync-reducers.js';
 import { foldersUi } from './fixtures/folders/folders-ui.mjs';
 import { refs } from './fixtures/folders/state.mjs';
@@ -512,4 +513,107 @@ test('AC1 with Multi on, a folder tab also hides the "+N" slots of the rows it f
     u.tab('All').click();
     assert.deepEqual(slots().filter(([, hidden]) => hidden), []);
   } finally { await u.cleanup(); }
+});
+
+// MSGR-11.77-DESKTOP (tests named MSGR-11.77): the MSGR-13.4 review nits on the renderer side, each red on the pre-fix base
+// (fixtures/folders/prefix-red.mjs <base> MSGR-11.77) unless named a positive control. N6 / N7 are also MEASURED in the
+// production window by the layout probe (test/layout/probe.mjs; workspace-layout.test.mjs re-derives them); the fixture DOM
+// computes no CSS, so here they are pinned on the shipped stylesheet and markup text.
+const shipped = (file) => readFile(new URL(`../src/renderer/${file}`, import.meta.url), 'utf8');
+
+test('MSGR-11.77 N1 no chats.folders poll while the window is hidden; shown again it re-derives once at once, then polls every 1 s', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready();
+    const polls = () => u.calls('chats.folders').length, listPolls = () => u.calls('chats.status').length;
+    u.view.setHidden(true);
+    const [hidden, listed] = [polls(), listPolls()];
+    await u.view.advance(10_000);
+    assert.equal(polls(), hidden, '10 s hidden: no folder poll (pre-fix: one per second)');
+    assert.ok(listPolls() >= listed + 2, 'control: the clock ran (chats.js kept its own hidden 5 s poll, MSGR-11.71)');
+    u.view.setHidden(false);
+    assert.equal(polls(), hidden + 1, 'one re-derive the moment the window shows');
+    await u.view.idle();
+    await u.view.advance(1000);
+    assert.equal(polls(), hidden + 2, 'then the 1 s cadence again');
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.77 N4 positive control (declined: holds since MSGR-13.7): with no folders the row menu still takes focus and closes by keyboard, and its placeholder sends nothing', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready();
+    const row = u.view.row('Alice Liddell');
+    row.dispatch('keydown', { key: 'F10', shiftKey: true });
+    const placeholder = u.by('row-menu-items').children;
+    assert.deepEqual([u.rowMenu.hidden, placeholder.map((b) => [b.textContent, b.disabled])], [false, [['No folders yet. Create one in Settings > Chat folders.', true]]]);
+    assert.equal(u.view.focused(), u.by('row-menu-pin'), 'focus is in the menu, on its first action');
+    u.view.key(u.by('row-menu-pin'), 'End');
+    assert.equal(u.view.focused(), u.by('row-menu-delete'), 'the disabled placeholder is never a focus stop');
+    placeholder[0].dispatch('click');
+    u.view.key(u.by('row-menu-delete'), 'Escape');
+    assert.deepEqual([u.rowMenu.hidden, u.view.focused(), u.calls('chats.folderMove')], [true, row, []]);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.77 N5 move: a refused chats.folderMove is said once in #folder-undo-live and shown in #folder-note; a later move that lands clears it', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready(); await withWork(u); await withHome(u);
+    const note = () => ({ shown: !u.by('folder-note').hidden, text: u.by('folder-note').textContent });
+    u.view.row('Note to Self').dispatch('contextmenu');
+    // The phone removes Home while the menu is open, so the relayed folder ref names nothing.
+    await u.f.h.phoneSends([events.folderSync(u.f.h.clock.now + 1000, (accountView(u.f.h.store()).folders ?? []).filter((x) => x.name !== 'Home'))]);
+    u.by('row-menu-items').children.find((b) => b.textContent === 'Home').click();
+    await u.view.until(() => u.rowMenu.dataset.moved === 'refused', 'refused move answered');
+    assert.deepEqual([u.heard().filter((t) => t === 'Couldn\'t move Note to Self.').length, note(), u.view.focused()],
+      [1, { shown: true, text: 'Couldn\'t move Note to Self.' }, u.view.row('Note to Self')], 'said and shown; focus back on the row');
+    assert.deepEqual(u.view.announced.filter((a) => a.region === 'folder-note'), [], 'the note is not a second live region');
+    delete u.rowMenu.dataset.moved;
+    u.view.row('Note to Self').dispatch('contextmenu');
+    u.by('row-menu-items').children.find((b) => b.textContent === 'Work').click();
+    await u.view.until(() => u.rowMenu.dataset.moved === 'done', 'move answered');
+    assert.deepEqual(note(), { shown: false, text: '' });
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.77 N5 reorder: a refused chats.folderReorder is said in #folders-status, as a refused rename or create is', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready(); await withWork(u); await withHome(u);
+    await u.f.h.phoneSends([events.folderSync(u.f.h.clock.now + 1000, (accountView(u.f.h.store()).folders ?? []).filter((x) => x.name !== 'Home'))]);
+    u.item('Work').children[4].click(); // Move down, over the list the phone has since changed
+    await u.view.until(() => u.settings.dataset.state === 'refused', 'refused reorder answered');
+    assert.equal(u.by('folders-status').textContent, 'Couldn\'t reorder the folders.');
+    assert.deepEqual([u.calls('chats.folderReorder').length, folderNames(u)], [1, ['Work']]);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.77 N5 delete positive control (declined: holds since MSGR-11.98 R6, above): a refused delete is already said and shown', async () => {
+  const source = await shipped('folders.js');
+  assert.match(source, /if \(!ok\) \{ announce\(`Couldn't delete \$\{name\}\.`\); showNote\(`Couldn't delete \$\{name\}\.`\); return; \}/);
+});
+
+test('MSGR-11.77 N6 a 256-character folder name: the pill is cut to one line by the stylesheet and still carries the whole name', async () => {
+  const u = await foldersUi();
+  try {
+    await u.ready();
+    const long = `${'Long folder name '.repeat(16)}`.slice(0, 256);
+    assert.equal(long.length, 256);
+    await u.f.call('chats.folderCreate', { name: long });
+    await u.poll(u.showsTabs(['All', long, 'Unread']), 'long tab shown');
+    assert.deepEqual([u.tab(long).textContent, u.tab(long).title], [long, long], 'the accessible name and the hover title are the whole name');
+    assert.deepEqual([u.tab('All').title, u.tab('Unread').title], ['', ''], 'the fixed tabs get no title');
+    const css = await shipped('workspace.css');
+    assert.match(css, /\n {2}--ws-chip-max: [^;]+;/, 'a named --ws-* value, not a literal in the rule');
+    assert.match(css, /\n\.chip \{[^}]*max-width: var\(--ws-chip-max\); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/);
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.77 N7 the row menu shares the rows\' grid cell above them, so opening it pushes no row down; the folder menu is unchanged', async () => {
+  const [html, css] = await Promise.all([shipped('index.html'), shipped('workspace.css')]);
+  assert.match(html, /<div class="chat-rows-wrap"><div id="row-menu" class="folder-menu" role="menu" aria-label="Chat" hidden>/);
+  assert.match(html, /<\/div>\n<div id="folder-menu" class="folder-menu" role="menu" aria-label="Folder" hidden>/, '#folder-menu stays in flow under the tabs');
+  assert.match(css, /\n\.chat-rows-wrap > \.folder-menu \{ grid-area: 1 \/ 1; align-self: start; min-width: 0; position: relative; z-index: 1; \}/);
+  assert.match(css, /\n\.chat-rows-wrap \{ display: grid; \}/);
 });

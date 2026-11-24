@@ -109,6 +109,15 @@ for (const { name, report } of reports) {
     assert.equal(t[0].bg, m.accent); assert.ok(t.slice(1).every((p) => !p.selected && p.border === '1px solid'));
     assert.ok(m.strip.bottom <= m.rows.y);
   });
+  // MSGR-11.77-DESKTOP N6 / N7, re-derived from the MEASURED boxes: the 256-character pill is one 36 px line inside the strip,
+  // its text cut (scrollWidth > clientWidth) by an ellipsis; opening the row menu moves no row and the menu covers the first.
+  test(`MSGR-11.77 ${name}: a 256-character folder pill stays one line in the strip; the open row menu covers the rows without moving them`, () => {
+    const p = report.measurements.longFolderTab, r = report.measurements.rowMenu;
+    assert.deepEqual([p.pill.h, p.chars, p.cut, p.overflow, p.wrap], [36, 256, true, 'ellipsis', 'nowrap']);
+    assert.ok(p.pill.x >= p.strip.x && p.pill.right <= p.strip.right, JSON.stringify(p));
+    assert.deepEqual([r.rows, r.after], [r.before, r.before], 'every row at the same y with the menu open and after it closed');
+    assert.ok(r.menu.shown && r.menu.y <= r.before[0] + 1 && r.menu.bottom > r.before[0], JSON.stringify(r));
+  });
   // MSGR-13.8-DESKTOP AC1/AC2, re-derived from the MEASURED boxes and computed styles, not from element presence.
   test(`${name}: multi-chat: 4 columns at 1600 px and 3 below it, every column at least 320 px, side by side`, () => {
     const wide = report.measurements['1600-multi'], narrow = report.measurements['1599-multi'];

@@ -44,12 +44,22 @@ export function chatFoldersBoundary(folders: () => ChatFolders): CapabilityHandl
     return { schemaVersion: 1, found: true, ref: t.kind === 'user' ? refOf(t.id) : fixedRefs[t.kind], kind: t.kind, name: t.name,
       chats: rows.length, rows: t.kind === 'all' ? '' : rows.join(' ') };
   };
-  /** A relayed USER folder ref -> its live id; a fixed, unknown or malformed ref refuses the write. */
-  const idOf = (ref: unknown) => {
-    const f = isRef(ref) ? folders().folders().find((x) => refOf(x.id) === ref) : undefined;
-    if (!f) throw refused();
-    return f.id;
+  /**
+   * A relayed USER folder ref -> its live id; a fixed, unknown or malformed ref refuses the write. MSGR-11.77-DESKTOP: one
+   * resolver per handler call: its first well-formed ref reads the live folders ONCE and computes each folder's ref ONCE,
+   * and every ref of that call (chats.folderReorder relays all of them) is looked up there.
+   */
+  const resolver = () => {
+    let live: ReadonlyMap<string, string> | null = null;
+    return (ref: unknown) => {
+      if (!isRef(ref)) throw refused();
+      live ??= new Map(folders().folders().map((x) => [refOf(x.id), x.id] as const));
+      const id = live.get(ref);
+      if (id === undefined) throw refused();
+      return id;
+    };
   };
+  const idOf = (ref: unknown) => resolver()(ref);
   const done = async (work: Promise<boolean>) => { const ok = await work; snapshot = []; return { schemaVersion: 1, done: ok }; };
   return Object.freeze({
     'chats.folders': () => {
@@ -64,7 +74,7 @@ export function chatFoldersBoundary(folders: () => ChatFolders): CapabilityHandl
       return { schemaVersion: 1, done: id !== null, ref: id === null ? '' : refOf(id) };
     },
     'chats.folderRename': ({ ref, name }: { ref: string; name: string }) => done(folders().rename(idOf(ref), name)),
-    'chats.folderReorder': ({ refs }: { refs: string }) => done(folders().reorder(refs === '' ? [] : refs.split(' ').map(idOf))),
+    'chats.folderReorder': ({ refs }: { refs: string }) => done(folders().reorder(refs === '' ? [] : refs.split(' ').map(resolver()))),
     'chats.folderDelete': ({ ref }: { ref: string }) => done(folders().remove(idOf(ref))),
     'chats.folderMove': ({ rowRef, folderRef }: { rowRef: string; folderRef: string }) => {
       if (!isRef(rowRef)) throw refused();

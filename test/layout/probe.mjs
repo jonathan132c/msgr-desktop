@@ -17,8 +17,8 @@ import { probeAnchors } from './anchor.mjs';
 import { probeLinkWidth } from './link-width.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
-import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, railLabels, reportName, reportsDir, shotName, ticket,
-  tolerance, widths } from './evidence.mjs';
+import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
+  ticket, tolerance, widths } from './evidence.mjs';
 
 const anchorImageUrl = new URL(`../../dist/renderer/${anchorImage.file}`, import.meta.url);
 
@@ -194,6 +194,24 @@ async function probe(win) {
     pills.map((p) => p.text).join() === ['All', ...fixtureFolders, 'Unread'].join() && pills.every((p) => p.box.shown && p.box.h === 36 && p.radius === '18px' && p.role === 'tab')
     && gaps.every((g) => g === 8) && pills[0].selected && pills[0].bg === strip.accent && pills.slice(1).every((p) => !p.selected && p.border === '1px solid')
     && strip.strip.bottom <= strip.rows.y, { pills, gaps });
+  // MSGR-11.77-DESKTOP: a 256-character user folder pill (folderName's limit) stays one 36 px line inside the strip with its
+  // name cut by an ellipsis; and the chat-row menu, once open, covers the top rows instead of pushing any of them down.
+  const longPill = await run(`(() => { const L = window.__layout, tabs = document.getElementById('folder-tabs'), b = document.createElement('button');
+    b.className = 'chip'; b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.kind = 'user'; b.textContent = ${JSON.stringify(longFolderName)}; b.title = b.textContent;
+    tabs.insertBefore(b, tabs.querySelector('[data-ref="unread"]')); const cs = getComputedStyle(b);
+    const out = { strip: L.box(tabs), pill: L.box(b), overflow: cs.textOverflow, wrap: cs.whiteSpace, cut: b.scrollWidth > b.clientWidth, chars: b.textContent.length };
+    b.remove(); return out; })()`, 'long folder tab scan');
+  report.measurements.longFolderTab = longPill;
+  check('1280: MSGR-11.77 a 256-character folder pill is one 36 px line inside the strip, its name cut by an ellipsis', longPill.pill.shown && longPill.pill.h === 36
+    && longPill.pill.x >= longPill.strip.x && longPill.pill.right <= longPill.strip.right && longPill.overflow === 'ellipsis' && longPill.wrap === 'nowrap'
+    && longPill.cut && longPill.chars === 256, longPill);
+  const rowMenu = await run(`(() => { const L = window.__layout, menu = document.getElementById('row-menu'), rows = () => [...document.querySelectorAll('#chat-rows .chat-row')].map((r) => L.box(r).y);
+    const before = rows(); menu.hidden = false; const open = { menu: L.box(menu), rows: rows() }; menu.hidden = true;
+    return { before, ...open, after: rows() }; })()`, 'row menu overlay scan');
+  report.measurements.rowMenu = rowMenu;
+  check('1280: MSGR-11.77 the open chat-row menu covers the top rows and moves none of them', rowMenu.menu.shown && rowMenu.before.length === fixtureRows.length
+    && rowMenu.rows.join() === rowMenu.before.join() && rowMenu.after.join() === rowMenu.before.join() && rowMenu.menu.y <= rowMenu.before[0] + 1
+    && rowMenu.menu.bottom > rowMenu.before[0], rowMenu);
   await click('#details-toggle', 'details toggle (collapse)');
   await until("document.getElementById('workspace').dataset.details === 'closed'", 'details collapsed');
   const collapsed = await regions('1280 collapsed'); report.measurements['1280-collapsed'] = collapsed;

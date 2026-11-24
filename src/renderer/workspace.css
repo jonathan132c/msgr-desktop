@@ -19,6 +19,7 @@
   --ws-tail-radius: 6px;                 /* reference bubble tail corner */
   --ws-chip-radius: var(--radius-4);     /* reference chips (18 px) */
   --ws-chip-pad: 14px;                   /* reference chips: padding 0 14px (MSGR-13.4: the folder tabs) */
+  --ws-chip-max: 100%;                   /* MSGR-11.77: a pill is never wider than the strip; a longer name ends in an ellipsis (no reference artboard for long names) */
   --ws-row-min: 64px;                    /* reference chat row */
   --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */
   --ws-gap: 10px;
@@ -169,7 +170,8 @@ body[data-view="settings"] .link-layout { display: none; }
   border: var(--ws-line) solid var(--color-line); font-family: var(--font-mono); font-size: var(--ws-time-size); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-2); }
 .chip { height: var(--size-control-sm); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line);
-  border-radius: var(--ws-chip-radius); background: none; color: var(--color-text); font: inherit; cursor: pointer; }
+  border-radius: var(--ws-chip-radius); background: none; color: var(--color-text); font: inherit; cursor: pointer;
+  max-width: var(--ws-chip-max); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip[aria-pressed="true"], .chip[aria-selected="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
 /* MSGR-13.4-DESKTOP: the folder tabs are the reference pills above (All | user folders | Unread). The design of record has no
    artboard for the folder menu, the chat row's Move to folder menu or Settings > Chat folders (named gaps for design review):
@@ -606,6 +608,9 @@ button:disabled { cursor: default; }
 .multi-hint { margin: 0 var(--space-2); font-size: var(--ws-meta-size); color: var(--color-muted); line-height: 1.4; }
 .chat-rows-wrap { display: grid; }
 .chat-rows-wrap > .chat-rows, .chat-rows-wrap > .chat-row-adds { grid-area: 1 / 1; min-width: 0; }
+/* MSGR-11.77-DESKTOP: the chat-row menu (#row-menu, .folder-menu) takes the same cell, above the rows and the +N lane, so
+   opening it covers the top rows instead of pushing every row down. */
+.chat-rows-wrap > .folder-menu { grid-area: 1 / 1; align-self: start; min-width: 0; position: relative; z-index: 1; }
 .chat-row-adds { display: flex; flex-direction: column; gap: var(--ws-gap-xs); pointer-events: none; }
 .chat-list[data-searching] .chat-row-adds { display: none; }
 .chat-row-add-slot { position: relative; flex-shrink: 0; height: var(--ws-row-min); }

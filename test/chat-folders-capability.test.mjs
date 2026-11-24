@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { accountView } from '../dist/main/account-sync-reducers.js';
+import { chatFoldersBoundary } from '../dist/main/chat-folders-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { alice, composeFolders, entrypoint, foldersFixture, groupId, refs } from './fixtures/folders/state.mjs';
 
@@ -130,5 +131,37 @@ test('no boundary answer carries an aci, groupId, conversation id or synced fold
       assert.equal(text.includes(secret), false, `leaked ${secret}`);
     }
     assert.ok(text.includes(refs.alice) && text.includes('Office'), 'canary: the scan read real answers');
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-11.77-DESKTOP N3 (review nit): the boundary composed over the production service with ONE test-side seam, a count of
+// the service's folders() reads (the full converged-list path every relayed ref used to repeat).
+test('MSGR-11.77 N3 a write resolves every relayed folder ref against ONE live-folder read; an unknown ref still refuses the whole call', async () => {
+  const f = await foldersFixture();
+  try {
+    for (const name of ['A', 'B', 'C']) await f.call('chats.folderCreate', { name });
+    await f.settled();
+    let reads = 0;
+    const counted = Object.freeze({ ...f.folders, folders: () => { reads++; return f.folders.folders(); } });
+    const handlers = chatFoldersBoundary(() => counted);
+    const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
+    const { tabs } = await call('chats.folders'), user = [];
+    for (let index = 0; index < tabs; index++) { const t = await call('chats.folder', { index }); if (t.kind === 'user') user.push(t.ref); }
+    const names = () => accountView(f.h.store()).folders.map((x) => x.name);
+    reads = 0;
+    assert.deepEqual(await call('chats.folderReorder', { refs: [...user].reverse().join(' ') }), { schemaVersion: 1, done: true });
+    assert.deepEqual([reads, names()], [1, ['C', 'B', 'A']], 'three refs, one read (pre-fix: one per ref)');
+    reads = 0;
+    await assert.rejects(call('chats.folderReorder', { refs: [user[2], user[1], 'f'.repeat(32)].join(' ') }), /capability refused/, 'an unknown ref');
+    assert.deepEqual([reads, names()], [1, ['C', 'B', 'A']], 'refused whole, nothing reordered');
+    reads = 0;
+    await assert.rejects(call('chats.folderReorder', { refs: [user[2], 'all', user[0]].join(' ') }), /capability refused/, 'a fixed ref');
+    assert.equal(reads, 1);
+    reads = 0;
+    assert.deepEqual(await call('chats.folderRename', { ref: user[0], name: 'Aye' }), { schemaVersion: 1, done: true });
+    assert.deepEqual([reads, names()], [1, ['C', 'B', 'Aye']], 'a single-ref write reads once too');
+    reads = 0;
+    await assert.rejects(call('chats.folderDelete', { ref: 'not-a-ref' }), /capability refused/);
+    assert.equal(reads, 0, 'a malformed ref is refused before any read, as before');
   } finally { await f.cleanup(); }
 });
