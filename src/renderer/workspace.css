@@ -351,6 +351,8 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .msg .msg-link:focus-visible, .msg-own .msg-link:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-own .msg-link:focus-visible { outline-color: var(--color-on-accent); }
 .composer { display: flex; align-items: center; gap: var(--ws-gap); padding: var(--space-2) var(--space-6) var(--space-6); }
+/* MSGR-11.79-DESKTOP N4 (enabled and disabled Send look the same) DECLINED, no change: this rule sets sizing only, so the
+   disabled #composer-send keeps MSGR-11.70-DESKTOP's muted `.button-accent:disabled` look below (test/workspace-ui.test.mjs). */
 .composer .button-icon, .composer .button-accent { width: auto; min-width: var(--size-control-lg); height: var(--size-control-lg); border-radius: var(--radius-3); }
 .composer .button-icon { width: var(--size-control-lg); }
 .composer-field { flex: 1; min-width: 0; height: var(--size-control-lg); padding: 0 var(--space-4); box-sizing: border-box;

@@ -11,7 +11,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chatRef } from '../dist/main/chats.js';
-import { messagesRecordId } from '../dist/main/messages.js';
+import { readMessagesProgress } from '../dist/main/messages.js';
 import { historyRecordId, manifestRecordId, messageRef, searchNamespace } from '../dist/main/search.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
@@ -260,7 +260,7 @@ test('AC1 offline: a reaction made offline shows at once and leaves ONCE on reco
     assert.equal(ok(), sentBefore + 1, 'one reaction batch accepted');
     assert.deepEqual((await f.reads(f.device(alice, 1))).map((d) => d.text), [canonical(reactionDoc(R, T, own, '😢'))], 'Alice decrypts it once');
     assert.equal((await f.h.phoneReads()).filter((d) => d.includes('"kind":"reaction"')).length, 1, 'the phone gets one sentSync reaction');
-    assert.deepEqual(f.h.store().get('profile', messagesRecordId).outbound, [], 'nothing left retained');
+    assert.deepEqual(readMessagesProgress(f.h.store()).outbound, [], 'nothing left retained');
     g = await f.relaunch();
     const after = g.puts(alice).filter((p) => p.status === 200).length;
     await g.h.reconnect(); await g.settled('relaunched and reconnected');
@@ -330,10 +330,10 @@ test('AC2 privacy: a pending message request is never a listed row, so a reactio
     const requestChat = chatRef('conv-cara'), requestMessage = messageRef('conv-cara', `${cara}:${T}`);
     assert.equal(f.h.chats.rows().some((r) => r.ref === requestChat), false, 'the request is not a row');
     assert.equal(f.h.search.transcript(requestChat, requestMessage)?.messages.length, 1, 'its message is held');
-    const before = { state: stateOf(f), requests: f.h.requests.length, outbox: JSON.stringify(f.h.store().get('profile', messagesRecordId)) };
+    const before = { state: stateOf(f), requests: f.h.requests.length, outbox: JSON.stringify(readMessagesProgress(f.h.store())) };
     await assert.rejects(react(f, requestChat, requestMessage, '👍'), /capability refused/);
     await f.settled('refused');
-    assert.deepEqual([stateOf(f), f.h.requests.length, JSON.stringify(f.h.store().get('profile', messagesRecordId))], [before.state, before.requests, before.outbox],
+    assert.deepEqual([stateOf(f), f.h.requests.length, JSON.stringify(readMessagesProgress(f.h.store()))], [before.state, before.requests, before.outbox],
       'no write, no request, no outbox entry');
     assert.deepEqual(f.puts(cara), [], 'nothing ever reached the requester');
     // Positive control: the same call shape on the accepted chat is taken.
