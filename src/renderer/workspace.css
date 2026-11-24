@@ -613,10 +613,15 @@ button:disabled { cursor: default; }
 .column-close { width: var(--ws-column-control); height: var(--ws-column-control); flex-shrink: 0; border: 0; border-radius: var(--ws-column-control-radius);
   padding: 0; background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .column-preview { cursor: pointer; }
-.column-preview .conversation-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* MSGR-11.74-DESKTOP: a 320 px preview keeps its header on one row, as the design's pane header (the name ellipsizes). */
-.column-preview .conversation-head { flex-wrap: nowrap; padding: var(--space-3) var(--ws-pane-head-end) var(--space-3) var(--space-4); }
-.column-preview .conversation-title { flex: 1 1 0; }
+/* MSGR-11.74-DESKTOP: a 320 px preview, and the active column in Multi (also a 320 px column), keep their header on one row,
+   as the design's pane header (the name ellipsizes, the actions never shrink); outside Multi the header keeps its base rule. */
+.column-preview .conversation-name,
+.workspace[data-multi] .column[data-active] .conversation-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.column-preview .conversation-head,
+.workspace[data-multi] .column[data-active] .conversation-head { flex-wrap: nowrap; padding: var(--space-3) var(--ws-pane-head-end) var(--space-3) var(--space-4); }
+.column-preview .conversation-title,
+.workspace[data-multi] .column[data-active] .conversation-title { flex: 1 1 0; }
+.workspace[data-multi] .column[data-active] .conversation-actions { flex-shrink: 0; }
 .column-preview .composer-field { color: var(--color-muted); }
 /* MSGR-14.15-DESKTOP: a link kept in a preview is inert (multichat.js): a click there activates the column, so it shows the column's cursor and no link hover.
    MSGR-11.80-DESKTOP: the hover reset names every property a hover rule sets (.msg-own .msg-link:hover also thickens the underline). */

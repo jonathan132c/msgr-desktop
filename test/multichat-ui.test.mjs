@@ -398,12 +398,21 @@ test('the markup holds the design\'s Multi toggle, hint and column strip; multic
 });
 
 // Rule-text pins (the vm DOM has no layout engine); the visual reference is design/exports/DesktopMultiChat.dc.html.
-test('MSGR-11.74 N3: a 320 px preview header never wraps: the design pane header\'s padding, the title shrinking first', async () => {
+test('MSGR-11.74 N3: a 320 px preview and active header never wrap: the design pane header\'s padding, the title shrinking first', async () => {
   const css = await read('src/renderer/workspace.css');
   assert.match(css, /--ws-pane-head-end: 14px;/, 'the named reference value of the pane header end padding');
-  assert.match(css, /\n\.column-preview \.conversation-head \{ flex-wrap: nowrap; padding: var\(--space-3\) var\(--ws-pane-head-end\) var\(--space-3\) var\(--space-4\); \}/,
-    'a preview header never wraps');
-  assert.match(css, /\n\.column-preview \.conversation-title \{ flex: 1 1 0; \}/, 'a preview title shrinks first');
+  assert.match(css, /\n\.column-preview \.conversation-head,\n\.workspace\[data-multi\] \.column\[data-active\] \.conversation-head \{ flex-wrap: nowrap; padding: var\(--space-3\) var\(--ws-pane-head-end\) var\(--space-3\) var\(--space-4\); \}/,
+    'a preview header and the active column\'s header in Multi never wrap');
+  assert.match(css, /\n\.column-preview \.conversation-title,\n\.workspace\[data-multi\] \.column\[data-active\] \.conversation-title \{ flex: 1 1 0; \}/,
+    'a preview title and the active column\'s title in Multi shrink first');
+  assert.match(css, /\n\.column-preview \.conversation-name,\n\.workspace\[data-multi\] \.column\[data-active\] \.conversation-name \{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/,
+    'the active column\'s name ellipsizes in Multi as a preview\'s does');
+  assert.match(css, /\n\.workspace\[data-multi\] \.column\[data-active\] \.conversation-actions \{ flex-shrink: 0; \}/,
+    'the active column\'s actions never shrink');
+  // Control: the single-column header keeps its wrapping rule and wider padding.
+  assert.match(css, /\n\.conversation-head \{ display: flex; flex-wrap: wrap; align-items: center; gap: var\(--space-3\); padding: var\(--space-3\) var\(--space-6\);/,
+    'outside Multi the header keeps its base rule');
+  assert.match(css, /\n\.conversation-title \{ flex: 1 1 200px; /, 'outside Multi the title keeps its 200 px basis');
 });
 
 test('MSGR-11.74 N4: in Multi the active chat\'s row carries the design\'s 2 px accent ring', async () => {
