@@ -305,6 +305,7 @@
 <div id="message-delete-confirm" class="folder-confirm" role="alertdialog" aria-modal="true" aria-labelledby="message-delete-title" aria-describedby="message-delete-copy" hidden><div class="folder-confirm-panel">
 <h2 id="message-delete-title" class="folder-confirm-title">Delete this message for you?</h2>
 <p id="message-delete-copy" class="folder-confirm-copy">It is removed from this computer and your other linked devices. The other people in the chat keep their copy.</p>
+<p id="message-delete-copy-self" class="folder-confirm-copy" hidden>It is removed from this computer and your other linked devices.</p>
 <div class="unlink-actions"><button id="message-delete-cancel" class="devices-button" type="button">Cancel</button><button id="message-delete-ok" class="devices-button unlink-confirm" type="button">Delete</button></div>
 </div></div>
 <!-- MSGR-15.7-DESKTOP: Block / Unblock (block.js), from #details, the chat row menu or a request's Block, confirms first: the dialog names the person (textContent), Cancel is focused and sends nothing, only a trusted Block / Unblock acts. What happens is disclosed before it does (the copy, as msgr-ios: the server's block list first, then the block on this account's devices; nothing to the person). Each answer is said once in #block-live. Named gap: the design of record has no block or confirm artboard; the dialog reuses this folder confirm (workspace.css .folder-confirm). -->

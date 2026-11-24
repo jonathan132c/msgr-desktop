@@ -58,7 +58,7 @@ export function findDeleteTarget(history: Pick<MessageSearch, 'transcript'>, cha
 export interface PurgeStore { get(namespace: 'inbox', id: string): unknown; put(namespace: 'inbox', id: string, value: unknown): Promise<void> }
 export interface PurgePorts {
   store: PurgeStore;
-  history: Pick<MessageSearch, 'deleteMessage'> | null;
+  history: Pick<MessageSearch, 'deleteMessage' | 'holders'> | null;
   activity: Readonly<{ recordConversationActivity(id: string, a: Activity): Promise<void>; activity?(id: string): Activity | null }> | null;
 }
 /** A history slot: ids are unique only within one conversation (search.ts), so a purge is named by both. */
@@ -68,15 +68,22 @@ const lastPurged = new WeakMap<object, string>();
 /** While deleteForMe() emits, the one slot the user deleted: the reducer's purge of that id is confined to that chat. */
 const placed = new WeakMap<object, Readonly<{ conversationId: string; id: string }>>();
 /**
- * Removes the message `id` from the first of `conversations` that holds it live (history, index, attachment pointer + thumbnail,
+ * Removes the message `id` from the one of `conversations` that holds it live (history, index, attachment pointer + thumbnail,
  * one unread when `unread`); true when one did. Idempotent: an already-removed message changes nothing. During this computer's
  * own Delete for me, only the chat it was deleted from is purged: the same <author>:<ts> live in another chat (a peer
  * controls its timestamps) is another message and stays.
+ * MSGR-11.112-DESKTOP nit 2: without that hint (the phone's deleteSync names no chat), more than one candidate is first asked
+ * which chats hold the id live (search.ts holders(), one read-only pass); when more than one does, the deleted copy cannot
+ * be told apart, so NONE is purged (never the wrong chat's message); the delete: key still keeps every later copy out.
+ * Nit 3 declined: a candidate that does not hold the id still costs one read of its history segments (now in holders(),
+ * which writes nothing); ids are not indexed by chat, and a cheaper check needs a new persistent id index (a second thesis).
  */
 export async function purgeDeleted(ports: PurgePorts, conversations: readonly string[], id: string, unread: boolean): Promise<boolean> {
   if (!ports.history) return false;
   const hint = placed.get(ports.history);
-  for (const conversationId of hint?.id === id ? [hint.conversationId] : conversations) {
+  let targets = hint?.id === id ? [hint.conversationId] : conversations;
+  if (targets.length > 1) { targets = await ports.history.holders(targets, id); if (targets.length !== 1) return false; }
+  for (const conversationId of targets) {
     if (!(await ports.history.deleteMessage(conversationId, id))) continue;
     lastPurged.set(ports.history, slot(conversationId, id));
     const ref = messageRef(conversationId, id), { store } = ports;
@@ -98,7 +105,7 @@ export interface MessageDeletePorts {
   /** chats.ts members(): the chats listed now (the renderer's row refs resolve only against these). */
   members(): readonly ChatMember[];
   /** search.ts: transcript() re-derives the target, deleteMessage() purges it. */
-  history(): Pick<MessageSearch, 'transcript' | 'deleteMessage'> | null;
+  history(): Pick<MessageSearch, 'transcript' | 'deleteMessage' | 'holders'> | null;
   /** chats.ts activity writer. */
   activity(): PurgePorts['activity'];
   /** account-sync.ts emit(): applied locally, then one sealed own-device send. */

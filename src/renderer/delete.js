@@ -15,6 +15,9 @@
   const by = (id) => document.getElementById(id);
   const transcript = by('transcript'), rows = by('chat-rows'), box = by('message-delete-confirm'), cancel = by('message-delete-cancel');
   const ok = by('message-delete-ok'), note = by('composer-note'), field = by('composer-field');
+  // MSGR-11.112-DESKTOP nit 6: Note to Self has no other people, so its confirm shows the markup's second copy (without "The
+  // other people in the chat keep their copy."), chosen by the open chat row's data-kind (chats.js); text stays markup-owned.
+  const copy = by('message-delete-copy'), selfCopy = by('message-delete-copy-self');
   const bridge = window.msgr;
   if (!bridge || !transcript || !rows || !box || !cancel || !ok) return;
   const told = Object.freeze({ deleted: 'Message deleted for you.', unsupported: "This message can't be deleted.", failed: "Couldn't delete the message. Try again." });
@@ -27,6 +30,10 @@
     if (asking !== null || !row || row.parentNode !== transcript || !row.dataset.messageRef || !chat || !chat.dataset.ref) return;
     asking = { chat: chat.dataset.ref, messageRef: row.dataset.messageRef, opener: button };
     button.setAttribute('aria-expanded', 'true');
+    const self = chat.dataset.kind === 'noteToSelf' && selfCopy !== null;
+    if (copy) copy.hidden = self;
+    if (selfCopy) selfCopy.hidden = !self;
+    box.setAttribute('aria-describedby', self ? 'message-delete-copy-self' : 'message-delete-copy');
     box.hidden = false; box.dataset.state = 'open'; cancel.focus();
   };
   const close = (restore) => {

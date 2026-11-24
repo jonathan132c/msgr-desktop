@@ -142,6 +142,8 @@ export interface MessageSearch {
   reactToMessage(conversationId: string, messageId: string, reactorAci: string, emoji: string | null, at: number): Promise<'applied' | 'unchanged' | 'refused'>;
   /** Explicit delete: true when a live message was removed (its text and postings). */
   deleteMessage(conversationId: string, messageId: string): Promise<boolean>;
+  /** MSGR-11.112-DESKTOP: which of `conversationIds` hold `messageId` live (read only, on the write queue; nothing written). */
+  holders(conversationIds: readonly string[], messageId: string): Promise<readonly string[]>;
   /**
    * MSGR-13.7-DESKTOP Delete (this device only): tombstones EVERY live message of `conversationId` and drops their postings (the
    * explicit delete's machinery, so a re-delivered or re-imported id is never stored again); resolves to the removed messages'
@@ -636,6 +638,16 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       if (!c) return false;
       return (await tombstone(store, [{ n, c }], (m) => m.id === id, true)) > 0;
     }, [conversationId]),
+    holders: (conversationIds: readonly string[], id: string) => serial(async () => {
+      if (!Array.isArray(conversationIds) || !conversationIds.every(ident) || !ident(id)) throw new Error('delete refused');
+      const store = writable(), out: string[] = [];
+      // Newest segment first, stopping at the id (a slot is never re-used); a chat without it is still read whole (no id index).
+      for (const [n, c] of readManifest(store).entries()) if (conversationIds.includes(c.id)) for (let s = c.segments - 1; s >= 0; s--) {
+        const m = readSegment(store, n, s, c.id).messages.find((x) => x.id === id);
+        if (m) { if (isLive(m)) out.push(c.id); break; }
+      }
+      return Object.freeze(out);
+    }, []),
     deleteConversation: (conversationId: string) => serial(async () => {
       if (!ident(conversationId)) throw new Error('delete refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], ids: string[] = [];
