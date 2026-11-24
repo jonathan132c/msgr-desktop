@@ -122,12 +122,15 @@ export function seen(store: Pick<ProgressStore, 'get'>, progress: Progress, guid
 }
 
 /**
- * Persists `progress` (read by readProgress in this same job), remembering `guid` when given: at most one segment and the
- * scalar record when it changed. Unmigrated, it migrates first (see above). `progress` is updated in place (head, legacy,
- * absolute) so it stays coherent with what was written.
+ * Persists `progress` (read by readProgress in this same job), remembering `guid` when given: one segment write per
+ * processedSegmentSize guids remembered (a single guid: at most one segment) and the scalar record when it changed.
+ * MSGR-11.138-DESKTOP: several guids (start()'s one replay checkpoint) fill the newest segment, then open new ring slots
+ * exactly as single guids would (each reused slot read first, no eviction null). Unmigrated, it migrates first (see above).
+ * `progress` is updated in place (head, legacy, absolute) so it stays coherent with what was written.
  */
-export async function saveProgress(store: ProgressStore, progress: Progress, guid?: string): Promise<void> {
+export async function saveProgress(store: ProgressStore, progress: Progress, guid?: string | readonly string[]): Promise<void> {
   const put = (n: number, guids: string[]) => store.put(progressNamespace, processedSegmentId(slotOf(n)), { format: processedFormat, guids });
+  const remembered = guid === undefined ? [] : typeof guid === 'string' ? [guid] : [...guid];
   if (progress.absolute) {
     // Every record this touches is read first (fail closed): each moved segment and the evicted slot it goes to.
     const moved: [number, string[]][] = [];
@@ -143,18 +146,22 @@ export async function saveProgress(store: ProgressStore, progress: Progress, gui
     progress.absolute = false;
   }
   if (progress.legacy) {
-    const window = (guid === undefined ? progress.legacy : [...progress.legacy, guid]).slice(-rememberedEnvelopes);
+    const window = [...progress.legacy, ...remembered].slice(-rememberedEnvelopes);
     let head = -1;
     for (let i = 0; i < window.length; i += processedSegmentSize) await put(++head, window.slice(i, i + processedSegmentSize));
     progress.head = head; progress.legacy = null;
-  } else if (guid !== undefined) {
-    const current = progress.head >= 0 ? segment(store, progress, progress.head) : null;
-    if (current && current.length < processedSegmentSize) await put(progress.head, [...current, guid]);
-    else {
-      // The reused slot holds the segment leaving the window: read first, so an off-schema occupant is never overwritten.
-      segment(store, progress, progress.head + 1);
-      await put(++progress.head, [guid]);
+  } else if (remembered.length > 0) {
+    let current = progress.head >= 0 ? segment(store, progress, progress.head) : null, dirty = false;
+    for (const g of remembered) {
+      if (!current || current.length >= processedSegmentSize) {
+        if (dirty && current) await put(progress.head, current);
+        // The reused slot holds the segment leaving the window: read first, so an off-schema occupant is never overwritten.
+        segment(store, progress, progress.head + 1);
+        progress.head++; current = []; dirty = false;
+      }
+      current = [...current, g]; dirty = true;
     }
+    if (dirty && current) await put(progress.head, current);
   }
   const { pending, done, latest, requests, unanswered, devices, refresh, cursor, head } = progress;
   const record = { format: progressFormat, head, pending, done, latest, requests, unanswered, devices, refresh, cursor };
