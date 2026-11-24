@@ -30,9 +30,11 @@ export const storedStory = ({ authorAci, timestamp, groupId = null, viewed = fal
 /**
  * seed: stored stories; snapshot: a closed phone-synced initial state; now: the clock;
  * titles: optional {direct: Map(aci -> name), groups: Map(groupId -> name)} override (absent = production syncedTitles);
- * bridge: true (the production dispatcher) | false (no window.msgr).
+ * bridge: true (the production dispatcher) | false (no window.msgr);
+ * avatar: optional (detail) => void, MSGR-11.165-DESKTOP: a #chat-requests element answering msgr:avatar synchronously, standing
+ * in for chats.js's listener (requests-ui.test.mjs MSGR-11.78 N3 proves chats.js answers that event with its own rule).
  */
-export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_000_000_000, bridge = true, intercept } = {}) {
+export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_000_000_000, bridge = true, intercept, avatar } = {}) {
   const html = await read('src/renderer/index.html');
   const dom = createDom();
   const rail = dom.parse(html, '<nav id="rail"', 'nav'), column = dom.parse(html, '<section id="stories"', 'section'), main = dom.parse(html, '<main class="link-page">', 'main');
@@ -40,6 +42,11 @@ export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_0
   // ui.js needs the workspace's own controls to start; the workspace itself is another suite's (fixtures/workspace/).
   const workspace = dom.element('div', { id: 'workspace' });
   for (const id of ['chat-rows', 'conversation-back', 'details-toggle', 'details-close']) workspace.appendChild(dom.element('div', { id }));
+  if (avatar) {
+    const requests = workspace.appendChild(dom.element('button', { id: 'chat-requests' }));
+    requests.dispatchEvent = (event) => { for (const fn of requests.listeners[event.type] ?? []) fn(event); return true; };
+    requests.addEventListener('msgr:avatar', (event) => avatar(event.detail));
+  }
   for (const node of [rail, workspace, column, live, main]) dom.body.appendChild(node);
   dom.body.dataset.view = 'link';
 
@@ -64,7 +71,7 @@ export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_0
   const clearTimeoutFake = (t) => { if (t) t.cancelled = true; };
   const window = { matchMedia: () => ({ matches: false, addEventListener: () => {} }) };
   if (bridge) window.msgr = Object.freeze({ invoke });
-  const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, setTimeout: setTimeoutFake, clearTimeout: clearTimeoutFake, Promise });
+  const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, setTimeout: setTimeoutFake, clearTimeout: clearTimeoutFake, Promise, CustomEvent });
   for (const script of ['ui.js', 'settings-nav.js', 'stories.js']) vm.runInContext(await read(`src/renderer/${script}`), context, { filename: script });
 
   const by = (id) => dom.byId.get(id) ?? null;

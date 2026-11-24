@@ -1,0 +1,158 @@
+# MSGR-11.165-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: e816ed8f0c0059ca0f993722599b41ce27b086b9 (git archive), overlaid with ONLY these test files: test/stories-nits.test.mjs, test/stories-ui.test.mjs, test/fixtures/stories/state.mjs, test/fixtures/stories/stories-ui.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11\.165 test/stories-nits.test.mjs test/stories-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/stories/prefix-red-msgr-11-165.mjs.
+✖ MSGR-11.165 N1: repeated status polls over unchanged synced state decode the linked state once; a committed sync re-derives the titles (3.64375ms)
+✖ MSGR-11.165 N2: a story whose author is later blocked leaves the list before expiry, moving revision once; it stays stored (0.755042ms)
+✖ MSGR-11.165 N2: a group story leaves the list once its author is no longer an active member, before expiry (0.856417ms)
+✖ MSGR-11.165 N3: at the 500-story cap one sender's flood evicts its own soonest-expiring story, never another sender's (6.402333ms)
+✖ MSGR-11.165 N4: outside the Stories view an unchanged poll never fans out stories.list, even past a minute; entering refreshes at once (20.449875ms)
+✖ MSGR-11.165 N5: a row's initials and tint are chats.js's rule asked over msgr:avatar; stories.js keeps no copy (0.880667ms)
+✖ MSGR-11.165 N6: the fixed 64 px row truncates its name and meta line with an ellipsis (shipped rules) (0.571667ms)
+✖ MSGR-11.165 N7: a disabled Stories switch differs from enabled-off using existing tokens only (shipped rules) (0.620791ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 0
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 114.227666
+
+✖ failing tests:
+
+test at test/stories-nits.test.mjs:33:1
+✖ MSGR-11.165 N1: repeated status polls over unchanged synced state decode the linked state once; a committed sync re-derives the titles (3.64375ms)
+  AssertionError [ERR_ASSERTION]: ten 1 s polls, ONE linked-state decode
+  
+  10 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-nits.test.mjs:39:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 10,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-nits.test.mjs:53:1
+✖ MSGR-11.165 N2: a story whose author is later blocked leaves the list before expiry, moving revision once; it stays stored (0.755042ms)
+  AssertionError [ERR_ASSERTION]: a snapshot taken before the block grants no row after it
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-nits.test.mjs:63:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-nits.test.mjs:74:1
+✖ MSGR-11.165 N2: a group story leaves the list once its author is no longer an active member, before expiry (0.856417ms)
+  AssertionError [ERR_ASSERTION]: the membership change alone moves revision
+  + actual - expected
+  
+    [
+  +   0,
+  +   2
+  -   1,
+  -   1
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-nits.test.mjs:82:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, 2 ],
+    expected: [ 1, 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-nits.test.mjs:88:1
+✖ MSGR-11.165 N3: at the 500-story cap one sender's flood evicts its own soonest-expiring story, never another sender's (6.402333ms)
+  AssertionError [ERR_ASSERTION]: the flooding sender evicted its own story, not Cara's only one
+      at TestContext.<anonymous> (file://<base>/test/stories-nits.test.mjs:97:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/stories-ui.test.mjs:351:1
+✖ MSGR-11.165 N4: outside the Stories view an unchanged poll never fans out stories.list, even past a minute; entering refreshes at once (20.449875ms)
+  AssertionError [ERR_ASSERTION]: no per-row fan-out and no rebuild while another view shows
+  + actual - expected
+  
+    [
+  +   5,
+  +   1
+  -   0,
+  -   0
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-ui.test.mjs:359:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 5, 1 ],
+    expected: [ 0, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-ui.test.mjs:370:1
+✖ MSGR-11.165 N5: a row's initials and tint are chats.js's rule asked over msgr:avatar; stories.js keeps no copy (0.880667ms)
+  AssertionError [ERR_ASSERTION]: no duplicated tint table, initials() or tint derivation
+      at TestContext.<anonymous> (file://<base>/test/stories-ui.test.mjs:372:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '\'use strict\';\n// Stories list (MSGR-23.4-DESKTOP). A classic deferred script wrapped so it adds no global; text is written with textContent\n// only and every action fires only on a trusted event (event.isTrusted). Its only authority is the frozen window.msgr.invoke\n// bridge over stories.status, stories.list and stories.setEnabled (no aci, group id, content or key ever crosses: a row is a\n// name, a meta line, its section and an opaque ref; every word of the meta line is the main process\'s).\n//   - The rail entry: nav#rail[data-stories] is "enabled" only while stories.status answers the local Stories switch on (the\n//     markup starts "disabled"; workspace.css hides the entry then, it is never removed); ui.js owns the view it opens.\n//   - The column (#stories, design/msgr/DesktopStories.dc.html): New and Viewed rows, re-read only when the status revision moves\n//     (the main process moves it once per effective change: a story stored, an expiry sweep, the switch), when the row count\n//     differs, on entering Stories and once a minute (the "N h ago" ages move with the clock); otherwise a poll fetches no rows.\n//     Each row is a keyboard-focusable button named "View <Name>’s story, <meta>", its ring and initials aria-hidden.\n//     Opening Stories selects the first New row (aria-current="true", the only current row); a trusted click selects a row\n//     (the viewer that opens it is MSGR-23.7-DESKTOP). #stories[data-renders] counts the row rebuilds (one per revision move).\n//     A refresh returns keyboard focus to the same opaque row ref if it survives, including a move between sections.\n//     One always-present polite region announces section counts while Stories shows; unchanged counts never rewrite it.\n//   - Story settings (the 44 px button): a trusted activation opens Settings (the rail\'s own Settings entry) and asks\n//     settings-nav.js for Privacy (#settings-nav[data-open]).\n//   - Settings > Privacy\'s Stories switch (#privacy-stories, role=switch): disabled until a status answer, aria-checked from it;\n//     a trusted click sends ONE stories.setEnabled (none while one is in flight), then re-reads the status.\n// Polled every second while the page is visible; a failed status closes the entry; without the bridge Stories stays disabled.\n(() => {\n  const by = (id) => document.getElementById(id);\n  const rail = by(\'rail\'), view = by(\'stories\'), fresh = by(\'stories-new\'), seen = by(\'stories-viewed\');\n  const settingsButton = by(\'stories-settings\'), toggle = by(\'privacy-stories\'), live = by(\'stories-live\'), bridge = window.msgr;\n  if (!rail || !view || !fresh || !seen) return;\n  const setRail = (on) => { const v = on ? \'enabled\' : \'disabled\'; if (rail.dataset.stories !== v) rail.dataset.stories = v; };\n  if (!bridge) { setRail(false); return; }\n  const tints = [\'\', \'orange\', \'green\', \'blue\', \'purple\'];\n  const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };\n  const initials = (title) => {\n    const words = title.split(/\\s+/).filter((w) => w !== \'\'), first = (w) => (w === undefined ? \'\' : Array.from(w)[0].toUpperCase());\n    return words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0]);\n  };\n  const tint = (ref) => tints[parseInt(ref.slice(-2), 16) % tints.length] || \'\';\n  const count = (n) => (typeof n === \'number\' && Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : 0);\n\n  let selected = null, revision = null, shown = [], enabled = false, available = false, renders = 0, polls = 0, busy = false;\n  const announce = (text) => { if (live && live.textContent !== text) live.textContent = text; };\n  const announceRows = () => {\n    if (document.body.dataset.view !== \'stories\') return;\n    const n = shown.filter((r) => r.section === \'new\').length;\n    announce(`New: ${n}. Viewed: ${shown.length - n}.`);\n  };\n  const nodes = () => [...fresh.children, ...seen.children];\n  const paintSelection = () => { for (const n of nodes()) n.setAttribute(\'aria-current\', n.dataset.ref === selected ? \'true\' : \'false\'); };\n  const selectFirstNew = () => { selected = shown.find((r) => r.section === \'new\')?.ref ?? null; paintSelection(); };\n  const row = (r) => {\n    const name = typeof r.name === \'string\' && r.name !== \'\' ? r.name : \'Unknown\', meta = typeof r.meta === \'string\' ? r.meta : \'\';\n    const b = el(\'button\', \'story-row\'), t = tint(r.ref);\n    b.type = \'button\'; b.dataset.ref = r.ref; b.dataset.section = r.section;\n    b.setAttribute(\'aria-label\', `View ${name}’s story, ${meta}`);\n    const avatar = el(\'span\', \'story-avatar\'), ring = el(\'span\', `story-ring story-ring-${r.section === \'new\' ? \'new\' : \'viewed\'}`);\n    const ini = el(\'span\', t ? `story-initials tint-${t}` : \'story-initials\');\n    avatar.setAttribute(\'aria-hidden\', \'true\'); ring.setAttribute(\'aria-hidden\', \'true\'); ini.textContent = initials(name);\n    avatar.appendChild(ring); avatar.appendChild(ini);\n    const text = el(\'span\', \'story-text\'), n = el(\'span\', \'story-name\'), m = el(\'span\', \'story-meta\');\n    n.textContent = name; m.textContent = meta;\n    text.appendChild(n); text.appendChild(m); b.appendChild(avatar); b.appendChild(text);\n    b.addEventListener(\'click\', (event) => { if (event.isTrusted) { selected = r.ref; paintSelection(); } });\n    return b;\n  };\n  const render = (list) => {\n    const focused = nodes().find((n) => n === document.activeElement)?.dataset.ref;\n    shown = list;\n    fresh.textContent = \'\'; seen.textContent = \'\';\n    for (const r of list) (r.section === \'new\' ? fresh : seen).appendChild(row(r));\n    if (!list.some((r) => r.ref === selected)) selected = null;\n    if (selected === null && document.body.dataset.view === \'stories\') selectFirstNew(); else paintSelection();\n    if (focused && document.body.dataset.view === \'stories\') nodes().find((n) => n.dataset.ref === focused)?.focus({ preventScroll: true });\n    view.dataset.renders = String(++renders);\n    announceRows();\n  };\n  const paintSwitch = () => {\n    if (!toggle) return;\n    toggle.disabled = busy || !available;\n    if (toggle.getAttribute(\'aria-checked\') !== String(enabled)) toggle.setAttribute(\'aria-checked\', String(enabled));\n  };\n  const read = async (force) => {\n    const s = await bridge.invoke(\'stories.status\', {}).catch(() => null);\n    available = s !== null;\n    if (s === null) {\n      enabled = false; setRail(false); paintSwitch();\n      if (shown.length) render([]);\n      revision = null;\n      return;\n    }\n    enabled = s.enabled === true; setRail(enabled); paintSwitch();\n    const n = enabled ? count(s.rows) : 0;\n    if (!force && s.revision === revision && n === shown.length && ++polls % 60 !== 0) return;\n    const list = await Promise.all(Array.from({ length: n }, (_, index) => bridge.invoke(\'stories.list\', { index }).catch(() => null)));\n    // A failed or vanished row invalidates the WHOLE list: the cached rows may have expired or been disabled since status.\n    // Clear them now; the next poll takes a fresh snapshot rather than displaying stale data until it succeeds.\n    if (list.every((r) => r && r.found === true && typeof r.ref === \'string\' && r.ref !== \'\')) { render(list); revision = s.revision; }\n    else { if (shown.length) render([]); revision = null; }\n  };\n  // View entry, polling and the switch share ONE read chain. A slow reply cannot restore a list cleared by a later reply.\n  let reading = null, forcePending = false;\n  const refresh = (force = false) => {\n    forcePending ||= force;\n    if (reading !== null) return reading;\n    reading = (async () => {\n      do { const forced = forcePending; forcePending = false; await read(forced); } while (forcePending);\n    })().finally(() => { reading = null; });\n    return reading;\n  };\n  // The main process does not push: one timer at a time, re-armed after each answer; a hidden page polls nothing.\n  let timer = null;\n  const schedule = () => {\n    if (timer !== null) return;\n    timer = setTimeout(() => { timer = null; if (document.hidden) schedule(); else void refresh().then(schedule, schedule); }, 1000);\n  };\n  new MutationObserver(() => {\n    if (document.body.dataset.view !== \'stories\') { announce(\'\'); return; }\n    selectFirstNew();\n    announceRows();\n    void refresh(true).then(() => { if (selected === null) selectFirstNew(); });\n  }).observe(document.body, { attributes: true, attributeFilter: [\'data-view\'] });\n  if (settingsButton) {\n    settingsButton.addEventListener(\'click\', (event) => {\n      if (!event.isTrusted) return;\n      const settings = by(\'rail-settings\'), nav = by(\'settings-nav\');\n      if (settings) settings.click();\n      if (nav && document.body.dataset.view === \'settings\') nav.dataset.open = \'privacy\';\n    });\n  }\n  if (toggle) {\n    toggle.addEventListener(\'click\', (event) => {\n      if (!event.isTrusted || busy || toggle.disabled) return;\n      busy = true; paintSwitch();\n      const on = toggle.getAttribute(\'aria-checked\') !== \'true\';\n      void bridge.invoke(\'stories.setEnabled\', { on }).catch(() => null).then(() => { busy = false; return refresh(true); }).then(paintSwitch, paintSwitch);\n    });\n  }\n  void refresh(true).then(schedule, schedule);\n})();\n',
+    expected: /\btints\b|\binitials\s*=\s*\(|'orange'|parseInt\(/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+
+test at test/stories-ui.test.mjs:385:1
+✖ MSGR-11.165 N6: the fixed 64 px row truncates its name and meta line with an ellipsis (shipped rules) (0.571667ms)
+  AssertionError [ERR_ASSERTION]: story-name
+      at TestContext.<anonymous> (file://<base>/test/stories-ui.test.mjs:388:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '\n:root {\n  --ws-rail-width: 72px;                 \n  --ws-list-width: 320px;                \n  --ws-details-width: 300px;             \n  --ws-rail-item: var(--size-control-lg); \n  --ws-profile: 40px;                    \n  --ws-profile-text: 0.875rem;               \n  --ws-profile-radius: 13px;\n  --ws-control-radius: 15px;             \n  --ws-kbd-radius: 6px;\n  --ws-tail-radius: 6px;                 \n  --ws-chip-radius: var(--radius-4);     \n  --ws-chip-pad: 14px;                   \n  --ws-row-min: 64px;                    \n  --ws-avatar-sm: var(--size-control-sm); \n  --ws-gap: 10px;\n  --ws-gap-xs: 2px;\n  --ws-title-size: 1.75rem;\n  --ws-title-tracking: -0.5px;\n  --ws-name-size: 1.0625rem;\n  --ws-details-title: 1.25rem;\n  --ws-meta-size: 0.8125rem;\n  --ws-time-size: 0.75rem;\n  --ws-preview-size: 0.875rem;\n  --ws-body-size: 0.9375rem;\n  --ws-label-tracking: 0.6px;\n  --ws-bubble-max: 560px;\n  --ws-own-max: 480px;\n  --ws-line: 1px;\n  --ws-badge: 20px;                      \n  --ws-badge-pad: 6px;                   \n  --ws-picker-max: 440px;                \n  --ws-focus-ring: 2px;                  \n  --ws-column-min: 320px;                \n  --ws-active-line: 3px;                 \n  --ws-slot: 26px;                       \n  --ws-slot-radius: 9px;\n  --ws-row-slot: 30px;                   \n  --ws-row-slot-radius: 10px;\n  --ws-row-slot-inset: 6px;\n  --ws-column-control: 40px;             \n  --ws-column-control-radius: 13px;\n  --ws-composer-line: 22px;              \n  --ws-composer-pad: 13px;\n  --ws-composer-max: 144px;              \n  --ws-thumb-edge: 160px;                \n  --ws-typing-height: 18px;              \n  --ws-typing-gap: 3px;\n  --ws-typing-dot: 4px;                  \n  --ws-typing-dot-radius: 2px;\n  --ws-typing-dots-pad: 0 0 4px 1px;     \n  --ws-typing-bounce: -4px;              \n  --ws-typing-shimmer-time: 1.8s;        \n  --ws-typing-bounce-time: 1.2s;         \n  --ws-typing-delay: 0.15s;\n  --ws-typing-shimmer-size: 250% 100%;   \n  --ws-typing-dim: 0.5;                  \n  --ws-typing-still: 0.8;                \n  --ws-clip: 1px;                        \n  --ws-safety-columns: 4;                \n  --ws-safety-digits-size: 1.0625rem;         \n  --ws-safety-digits-tracking: 1px;\n  --ws-reaction-columns: 6;              \n  --ws-safety-qr-max: 200px;            \n  --ws-timer-option-min: 150px;          \n  --ws-timer-option-gap: 8px;\n  --ws-timer-option-height: 48px;        \n  --ws-timer-option-radius: 14px;\n  --ws-timer-checked-line: 2px;\n  --ws-send-in-time: 380ms;              \n  --ws-send-in-ease: cubic-bezier(.2,.9,.25,1.12);\n  --ws-recv-in-time: 340ms;              \n  --ws-recv-in-ease: cubic-bezier(.2,.9,.25,1.1);\n  --ws-row-grow-time: 280ms;             \n  --ws-row-grow-ease: cubic-bezier(.2,.8,.2,1);\n  --ws-row-grow-max: 240px;              \n  --ws-typing-out-time: 140ms;           \n  --ws-typing-out-lift: -6px;            \n  --ws-fade-only-time: 150ms;            \n  --ws-arrive-stagger: 70ms;             \n}\n:root[data-theme="light"] { color-scheme: light; }\n:root[data-theme="dark"] { color-scheme: dark; }\n\n\n.app { display: contents; }\n.rail, .workspace { display: none; }\n\nbody[data-view="workspace"], body[data-view="settings"] { display: block; place-items: normal; font-size: var(--ws-body-size); }\nbody[data-view="workspace"] .app, body[data-view="settings"] .app { display: flex; width: 100%; min-height: 100vh; }\nbody[data-view="workspace"] .rail, body[data-view="settings"] .rail { display: flex; }\nbody[data-view="workspace"] .app { height: 100vh; overflow: hidden; }\nbody[data-view="workspace"] .workspace { display: flex; }\nbody[data-view="workspace"] main.link-page { display: none; }\nbody[data-view="settings"] main.link-page { flex: 1 1 auto; min-width: 0; margin: 0 auto; }\nbody[data-view="settings"] .link-layout { display: none; }\n.rail [hidden], .workspace [hidden] { display: none !important; }\n\n\n.rail { flex: 0 0 var(--ws-rail-width); width: var(--ws-rail-width); box-sizing: border-box; padding: var(--space-5) 0;\n  border-right: var(--ws-line) solid var(--color-raised); flex-direction: column; align-items: center; gap: var(--space-2); }\n.rail-item { width: var(--ws-rail-item); height: var(--ws-rail-item); border: 0; border-radius: var(--radius-3); padding: 0;\n  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }\n.rail-item[aria-current="page"] { background: var(--color-accent-soft); color: var(--color-accent); }\n.rail-item:disabled { cursor: default; }\n.rail[data-stories="disabled"] .rail-stories { display: none; }\n.rail-theme { margin-top: auto; }\n\n.rail-profile { width: var(--ws-profile); height: var(--ws-profile); border-radius: var(--ws-profile-radius);\n  background: var(--color-tint-green); color: var(--color-accent); display: flex; align-items: center; justify-content: center;\n  font-weight: 600; font-size: var(--ws-profile-text); cursor: default; }\n.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }\n\n.theme-moon { display: none; }\n@media (prefers-color-scheme: light) {\n  :root:not([data-theme="dark"]) .theme-sun { display: none; }\n  :root:not([data-theme="dark"]) .theme-moon { display: block; }\n}\n:root[data-theme="light"] .theme-sun { display: none; }\n:root[data-theme="light"] .theme-moon { display: block; }\n\n\n.workspace { flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; }\n.chat-list { flex: 0 0 var(--ws-list-width); width: var(--ws-list-width); min-width: 0; box-sizing: border-box;\n  border-right: var(--ws-line) solid var(--color-raised); padding: var(--space-5) var(--space-3);\n  display: flex; flex-direction: column; gap: var(--space-3); overflow-y: auto; }\n.columns { flex: 1 1 0; min-width: 0; display: flex; }\n.conversation { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }\n.details { flex: 0 0 var(--ws-details-width); width: var(--ws-details-width); box-sizing: border-box;\n  border-left: var(--ws-line) solid var(--color-raised); padding: var(--space-6) var(--space-5);\n  display: flex; flex-direction: column; gap: var(--space-4); background: var(--color-bg); overflow-y: auto; }\n.workspace[data-details="closed"] .details { display: none; }\n.workspace .details-close, .workspace .conversation-back { display: none; }\n\n\n.list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-2); }\n.list-head h1 { flex: 1; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-title-size);\n  letter-spacing: var(--ws-title-tracking); color: var(--color-text); }\n.button-accent { min-width: var(--size-control); height: var(--size-control); border: 0; border-radius: var(--ws-control-radius);\n  padding: 0 var(--space-4); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-weight: 600;\n  display: flex; align-items: center; justify-content: center; gap: var(--space-2); cursor: pointer; }\n.button-icon { width: var(--size-control); height: var(--size-control); border: 0; border-radius: var(--ws-control-radius); padding: 0;\n  background: var(--color-surface); color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }\n.button-accent.button-icon { background: var(--color-accent); color: var(--color-on-accent); padding: 0; }\n.list-search { display: flex; align-items: center; gap: var(--ws-gap); height: var(--size-control); margin: 0 var(--space-2);\n  padding: 0 var(--space-3); border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-muted); }\n.list-search-field { flex: 1; min-width: 0; padding: 0; background: none; border: 0; outline: 0; color: var(--color-text); font: inherit; }\n.list-search-field::placeholder, .chat-search-field::placeholder { color: var(--color-muted); }\n\n.list-search:focus-within, .chat-search:focus-within { box-shadow: 0 0 0 var(--ws-focus-ring) var(--color-accent); }\n.list-search kbd { padding: var(--ws-gap-xs) var(--ws-kbd-radius); border-radius: var(--ws-kbd-radius);\n  border: var(--ws-line) solid var(--color-line); font-family: var(--font-mono); font-size: var(--ws-time-size); }\n.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-2); }\n.chip { height: var(--size-control-sm); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line);\n  border-radius: var(--ws-chip-radius); background: none; color: var(--color-text); font: inherit; cursor: pointer; }\n.chip[aria-pressed="true"], .chip[aria-selected="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }\n\n.chip:focus-visible, .folder-menu-item:focus-visible, .folders-item:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }\n.folder-menu { display: flex; flex-direction: column; gap: var(--ws-gap-xs); margin: 0 var(--space-2); padding: var(--space-2); border-radius: var(--radius-3);\n  background: var(--color-surface); }\n.folder-menu-label { margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking);\n  text-transform: uppercase; color: var(--color-muted); }\n.folder-menu-items { display: flex; flex-direction: column; gap: var(--ws-gap-xs); }\n.folder-menu-item { min-height: var(--size-control); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-2); background: transparent;\n  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }\n.folder-menu-item:hover, .folder-menu-item:focus { background: var(--color-raised); }\n.folder-menu-item[aria-checked="true"] { font-weight: 600; color: var(--color-accent); }\n.folder-menu-item:disabled { color: var(--color-muted); cursor: default; }\n.folders-item { flex-wrap: wrap; }\n.folders-item[draggable="true"] { cursor: grab; }\n.folders-name {'... 45096 more characters,
+    expected: /\.story-name \{[^}]*white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/stories-ui.test.mjs:393:1
+✖ MSGR-11.165 N7: a disabled Stories switch differs from enabled-off using existing tokens only (shipped rules) (0.620791ms)
+  AssertionError [ERR_ASSERTION]: disabled track and knob rules
+      at TestContext.<anonymous> (file://<base>/test/stories-ui.test.mjs:397:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

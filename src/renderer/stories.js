@@ -6,9 +6,12 @@
 //   - The rail entry: nav#rail[data-stories] is "enabled" only while stories.status answers the local Stories switch on (the
 //     markup starts "disabled"; workspace.css hides the entry then, it is never removed); ui.js owns the view it opens.
 //   - The column (#stories, design/msgr/DesktopStories.dc.html): New and Viewed rows, re-read only when the status revision moves
-//     (the main process moves it once per effective change: a story stored, an expiry sweep, the switch), when the row count
-//     differs, on entering Stories and once a minute (the "N h ago" ages move with the clock); otherwise a poll fetches no rows.
-//     Each row is a keyboard-focusable button named "View <Name>’s story, <meta>", its ring and initials aria-hidden.
+//     (the main process moves it once per effective change: a story stored, an expiry sweep, the switch, a block / membership
+//     change), when the row count differs, on entering Stories and, only while Stories is the view, once a minute (the "N h ago"
+//     ages move with the clock; MSGR-11.165-DESKTOP: no per-row fan-out while another view shows); otherwise a poll fetches no
+//     rows. Each row is a keyboard-focusable button named "View <Name>’s story, <meta>", its ring and initials aria-hidden;
+//     the initials and tint are chats.js's ONE avatar rule, asked over the synchronous msgr:avatar event on #chat-requests as
+//     requests.js does (MSGR-11.165-DESKTOP: no third copy; without chats.js's answer the initials stay empty).
 //     Opening Stories selects the first New row (aria-current="true", the only current row); a trusted click selects a row
 //     (the viewer that opens it is MSGR-23.7-DESKTOP). #stories[data-renders] counts the row rebuilds (one per revision move).
 //     A refresh returns keyboard focus to the same opaque row ref if it survives, including a move between sections.
@@ -25,13 +28,13 @@
   if (!rail || !view || !fresh || !seen) return;
   const setRail = (on) => { const v = on ? 'enabled' : 'disabled'; if (rail.dataset.stories !== v) rail.dataset.stories = v; };
   if (!bridge) { setRail(false); return; }
-  const tints = ['', 'orange', 'green', 'blue', 'purple'];
   const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
-  const initials = (title) => {
-    const words = title.split(/\s+/).filter((w) => w !== ''), first = (w) => (w === undefined ? '' : Array.from(w)[0].toUpperCase());
-    return words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0]);
+  // chats.js writes initials and tint into the detail in place (requests.js avatarOf, MSGR-11.78-DESKTOP nit 3).
+  const avatarOf = (ref, title) => {
+    const detail = { ref, title, initials: '', tint: '' }, entry = by('chat-requests');
+    if (entry) entry.dispatchEvent(new CustomEvent('msgr:avatar', { detail }));
+    return { initials: typeof detail.initials === 'string' ? detail.initials : '', tint: typeof detail.tint === 'string' ? detail.tint : '' };
   };
-  const tint = (ref) => tints[parseInt(ref.slice(-2), 16) % tints.length] || '';
   const count = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : 0);
 
   let selected = null, revision = null, shown = [], enabled = false, available = false, renders = 0, polls = 0, busy = false;
@@ -46,12 +49,12 @@
   const selectFirstNew = () => { selected = shown.find((r) => r.section === 'new')?.ref ?? null; paintSelection(); };
   const row = (r) => {
     const name = typeof r.name === 'string' && r.name !== '' ? r.name : 'Unknown', meta = typeof r.meta === 'string' ? r.meta : '';
-    const b = el('button', 'story-row'), t = tint(r.ref);
+    const b = el('button', 'story-row'), look = avatarOf(r.ref, name), t = look.tint;
     b.type = 'button'; b.dataset.ref = r.ref; b.dataset.section = r.section;
     b.setAttribute('aria-label', `View ${name}’s story, ${meta}`);
     const avatar = el('span', 'story-avatar'), ring = el('span', `story-ring story-ring-${r.section === 'new' ? 'new' : 'viewed'}`);
     const ini = el('span', t ? `story-initials tint-${t}` : 'story-initials');
-    avatar.setAttribute('aria-hidden', 'true'); ring.setAttribute('aria-hidden', 'true'); ini.textContent = initials(name);
+    avatar.setAttribute('aria-hidden', 'true'); ring.setAttribute('aria-hidden', 'true'); ini.textContent = look.initials;
     avatar.appendChild(ring); avatar.appendChild(ini);
     const text = el('span', 'story-text'), n = el('span', 'story-name'), m = el('span', 'story-meta');
     n.textContent = name; m.textContent = meta;
@@ -86,7 +89,8 @@
     }
     enabled = s.enabled === true; setRail(enabled); paintSwitch();
     const n = enabled ? count(s.rows) : 0;
-    if (!force && s.revision === revision && n === shown.length && ++polls % 60 !== 0) return;
+    // MSGR-11.165-DESKTOP: the minute's age refresh runs only while Stories shows; entering it refreshes at once (the observer).
+    if (!force && s.revision === revision && n === shown.length && (document.body.dataset.view !== 'stories' || ++polls % 60 !== 0)) return;
     const list = await Promise.all(Array.from({ length: n }, (_, index) => bridge.invoke('stories.list', { index }).catch(() => null)));
     // A failed or vanished row invalidates the WHOLE list: the cached rows may have expired or been disabled since status.
     // Clear them now; the next poll takes a fresh snapshot rather than displaying stale data until it succeeds.

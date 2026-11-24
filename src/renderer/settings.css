@@ -159,3 +159,10 @@ body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid
 .settings-switch-knob { width: var(--settings-switch-knob); height: var(--settings-switch-knob); border-radius: var(--settings-switch-knob-radius); background: var(--color-muted); }
 .settings-switch[aria-checked="true"] .settings-switch-track { background: var(--color-accent); justify-content: flex-end; }
 .settings-switch[aria-checked="true"] .settings-switch-knob { background: var(--color-on-accent); }
+/* MSGR-11.165-DESKTOP: disabled (no status answer yet, a failed answer, a write in flight) reads apart from enabled-off. Named
+   gap: DesktopSettings.dc.html has no disabled switch; no new value: the existing disabled-control ground (shell.css
+   #update-install:disabled, onboarding.css .onboarding-primary:disabled: --color-raised) and the off track's own --color-line
+   as a dimmed knob (enabled-off keeps --color-line track, --color-muted knob). After the checked rules so it holds in either
+   position (the knob's side still says on / off). */
+.settings-switch:disabled .settings-switch-track { background: var(--color-raised); }
+.settings-switch:disabled .settings-switch-knob { background: var(--color-line); }

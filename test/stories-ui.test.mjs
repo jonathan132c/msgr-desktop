@@ -345,3 +345,57 @@ test('MSGR-23.4: a refused status hides the entry and clears old rows until a ne
   assert.equal(ui.by('rail').dataset.stories, 'enabled');
   assert.equal(ui.by('privacy-stories').disabled, false);
 });
+
+// MSGR-11.165-DESKTOP (tests named MSGR-11.165 N4..N7): the renderer / theme nits of MSGR-23.4-DESKTOP. N6 / N7 pin the shipped
+// rules (presence and token-true values); this DOM performs no layout, so measured truncation is not claimed here.
+test('MSGR-11.165 N4: outside the Stories view an unchanged poll never fans out stories.list, even past a minute; entering refreshes at once', async () => {
+  const ui = await opened();
+  const renders = () => Number(ui.by('stories').dataset.renders), lists = () => ui.calls.filter((c) => c.channel === 'stories.list').length;
+  ui.click(ui.by('rail-chats')); await ui.idle('left Stories');
+  assert.equal(ui.body.dataset.view, 'workspace');
+  const r0 = renders(), l0 = lists();
+  ui.clock.now += hour;
+  for (let i = 0; i < 61; i++) await ui.tick('background poll');
+  assert.deepEqual([lists() - l0, renders() - r0], [0, 0], 'no per-row fan-out and no rebuild while another view shows');
+  ui.click(ui.by('rail-stories')); await ui.idle('Stories entered again');
+  assert.equal(renders(), r0 + 1, 'entering Stories rebuilds at once (the view change, not a timer)');
+  assert.deepEqual(rowView(ui, 'stories-new')[0], ['Mara Okafor', '3 updates · 3 h ago']);
+  // While Stories shows, the minute's age refresh still runs (once within 60 polls).
+  ui.clock.now += hour;
+  for (let i = 0; i < 60; i++) await ui.tick('in-view poll');
+  assert.equal(renders(), r0 + 2);
+  assert.deepEqual(rowView(ui, 'stories-new')[0], ['Mara Okafor', '3 updates · 4 h ago']);
+});
+
+test('MSGR-11.165 N5: a row\'s initials and tint are chats.js\'s rule asked over msgr:avatar; stories.js keeps no copy', async () => {
+  const source = await read('src/renderer/stories.js');
+  assert.doesNotMatch(source, /\btints\b|\binitials\s*=\s*\(|'orange'|parseInt\(/, 'no duplicated tint table, initials() or tint derivation');
+  assert.match(source, /by\('chat-requests'\)[\s\S]*new CustomEvent\('msgr:avatar'/, 'asks chats.js on #chat-requests, as requests.js does');
+  assert.match(await read('src/renderer/chats.js'), /requests\.addEventListener\('msgr:avatar'/, 'chats.js answers on that element');
+  const html = await read('src/renderer/index.html');
+  assert.ok(html.indexOf('src="./chats.js"') < html.indexOf('src="./stories.js"'), 'chats.js listens before stories.js paints');
+  const asked = [];
+  const ui = await loadStoriesUi({ seed, snapshot, now: NOW, avatar: (d) => { asked.push({ ref: d.ref, title: d.title }); d.initials = `I:${d.title}`; d.tint = 'green'; } });
+  await ui.link(); ui.click(ui.by('rail-stories')); await ui.idle('Stories opened');
+  const [first] = ui.rows('stories-new'), ini = first.children[0].children[1];
+  assert.deepEqual([ini.textContent, ini.className], ['I:Mara Okafor', 'story-initials tint-green']);
+  assert.ok(asked.some((d) => d.ref === first.dataset.ref && d.title === 'Mara Okafor'), 'asked with the row\'s opaque ref and name only');
+});
+
+test('MSGR-11.165 N6: the fixed 64 px row truncates its name and meta line with an ellipsis (shipped rules)', async () => {
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const cls of ['story-name', 'story-meta']) {
+    assert.match(css, new RegExp(`\\.${cls} \\{[^}]*white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \\}`), cls);
+  }
+  assert.match(css, /\.story-text \{[^}]*min-width: 0;/, 'the text column may shrink below its content');
+});
+
+test('MSGR-11.165 N7: a disabled Stories switch differs from enabled-off using existing tokens only (shipped rules)', async () => {
+  const css = (await read('src/renderer/settings.css')).replace(/\/\*[\s\S]*?\*\//g, ''), tokens = await read('src/renderer/tokens.css');
+  const track = css.match(/\.settings-switch:disabled \.settings-switch-track \{ background: var\((--[a-z-]+)\); \}/);
+  const knob = css.match(/\.settings-switch:disabled \.settings-switch-knob \{ background: var\((--[a-z-]+)\); \}/);
+  assert.ok(track && knob, 'disabled track and knob rules');
+  assert.deepEqual([track[1], knob[1]], ['--color-raised', '--color-line'], 'differs from enabled-off (--color-line track, --color-muted knob)');
+  for (const name of [track[1], knob[1]]) assert.ok(tokens.includes(`${name}: `), `${name} is a tokens.css value`);
+  assert.ok(css.indexOf(track[0]) > css.indexOf('.settings-switch[aria-checked="true"] .settings-switch-knob'), 'after the checked rules: holds in either position');
+});

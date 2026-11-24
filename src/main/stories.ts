@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { acceptedPeers, readAccountState } from './account-sync-reducers.js';
+import { acceptedPeers, accountNamespace, accountStateRecordId, readAccountState } from './account-sync-reducers.js';
 import { decodeFile, encodeFileValue } from './attachments-codec.js';
 import { attachmentNamespace, attachmentRecordId } from './attachments.js';
 import { thumbNamespace, thumbRecordId } from './attachment-thumbs.js';
@@ -8,7 +8,7 @@ import type { DeviceStore } from './device-store.js';
 import { activeIn } from './messages-group.js';
 import { blockDecides } from './messages-policy.js';
 import { isStoryGroupId, storyBackgrounds, storyFonts, type PeerStory, type StoryText } from './messages-codec.js';
-import { readApplied } from './sync.js';
+import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState } from './sync.js';
 import { isLowerUuid } from './sync-codec.js';
 
 /**
@@ -24,7 +24,9 @@ import { isLowerUuid } from './sync-codec.js';
  *   - storage: ONE sealed record inbox/story/<authorAci>.<timestamp> {format msgr-story/1, ...entry}, keyed by (authorAci, timestamp)
  *     with groupId, the text or the attachment pointer (encoded as the attachment document's pointer: its key stays inside the
  *     encrypted store), caption, link, receivedAt, expiresAt = min(timestamp, receivedAt) + 24 h and viewed; at most maxStories
- *     (the soonest-expiring one leaves to make room). An off-schema record fails closed (nothing listed or stored) and is never
+ *     (MSGR-11.165-DESKTOP: at the cap the soonest-expiring story of the author / group holding the MOST stories leaves, the
+ *     newcomer counted in its own, so one sender's flood evicts its own stories, never everyone else's; ties go to the
+ *     soonest-expiring of the tied). An off-schema record fails closed (nothing listed or stored) and is never
  *     overwritten by receive or expiry. It goes with the store on unlink / idle expiry (wipe.ts deletes the whole store).
  *   - expiry: sweep() deletes every story whose expiresAt has passed on the injected clock; start() sweeps once (main.ts awaits it
  *     before the link flow exists) and arms ONE timer for the next expiresAt on the injected timer port, re-armed after every
@@ -34,8 +36,14 @@ import { isLowerUuid } from './sync-codec.js';
  *   - the switch: the local-only inbox/stories-settings {format msgr-stories-settings/1, enabled} (absent = on; off-schema = off,
  *     fail closed). setEnabled(false) deletes every stored story in the same call; while off every story is dropped after its ack.
  *   - change signal: `revision` moves by exactly ONE per effective change (a story stored, expiry, the switch, a story marked
- *     viewed). Expiry signals even when media cleanup fails; its later cleanup never signals the same expiry twice. The
- *     renderer polls it over stories.status (the bridge is invoke-only: no push channel exists).
+ *     viewed, and, MSGR-11.165-DESKTOP, a story hidden or shown again by a block / membership change). Expiry signals even when
+ *     media cleanup fails; its later cleanup never signals the same expiry twice. The renderer polls it over stories.status (the
+ *     bridge is invoke-only: no push channel exists).
+ *   - read-time admission (MSGR-11.165-DESKTOP): a stored story is listed only while its author is still unblocked
+ *     (blockDecides) and, for a group story, still an active member of that synced group (activeIn; no linked-state record at
+ *     all leaves membership unjudged), the same primitives accept() applies; a hidden story stays stored until it expires. The titles and these inputs are derived ONCE per
+ *     committed linked-state / account-state record (the store's record tokens), so a 1 s status poll over unchanged synced
+ *     state decodes nothing; an unreadable synced state lists nothing (fail closed).
  *   - list(): one row per author's direct stories and one per group, New (any unviewed) then Viewed, each newest first; the name
  *     is the synced conversation's title (else the contact's username / the group's name, else Unknown) and the meta line
  *     "N update(s) · <age>" / "Group story · <age>" ("N min ago" under an hour, "N h ago" after) on the injected clock, so the
@@ -58,7 +66,8 @@ export type StorySnapshot = Readonly<{ rows: readonly StoryRow[]; current(): boo
 /** messages.ts counts these as its refusals; null = stored, or a duplicate dropped. */
 export type StoryRefusal = 'blocked' | 'unknown-sender' | 'unsupported' | 'unavailable' | null;
 export type StoryTitles = Readonly<{ direct: ReadonlyMap<string, string>; groups: ReadonlyMap<string, string> }>;
-export type StoriesStore = Pick<DeviceStore, 'get' | 'put' | 'ids'>;
+/** recordToken (DeviceStore's) lets snapshot() reuse its synced-state derivation; without it every snapshot derives afresh. */
+export type StoriesStore = Pick<DeviceStore, 'get' | 'put' | 'ids'> & Partial<Pick<DeviceStore, 'recordToken'>>;
 export interface StoriesPorts {
   /** The open device store while linked, else null. */
   store(): StoriesStore | null;
@@ -119,8 +128,9 @@ export function storiesEnabled(store: Pick<StoriesStore, 'get'>): boolean {
   return isObject(v) && keysAre(v, ['format', 'enabled']) && v.format === storiesSettingsFormat && v.enabled === true;
 }
 /** The synced names: a direct conversation's title (else the contact's username) by aci, a group's title (else its name) by groupId. */
-export function syncedTitles(store: Pick<StoriesStore, 'get'>): StoryTitles {
-  const applied = readApplied(store), direct = new Map<string, string>(), groups = new Map<string, string>();
+export const syncedTitles = (store: Pick<StoriesStore, 'get'>): StoryTitles => titlesOf(readApplied(store));
+function titlesOf(applied: AppliedState | null): StoryTitles {
+  const direct = new Map<string, string>(), groups = new Map<string, string>();
   for (const c of applied?.contacts ?? []) if (c.username) direct.set(c.aci, c.username);
   for (const g of applied?.groups ?? []) if (g.name) groups.set(g.groupId, g.name);
   for (const c of applied?.conversations ?? []) {
@@ -145,6 +155,18 @@ function admits(store: StoriesStore, aci: string, story: PeerStory, groupTag: st
     return members?.().some((m) => m.row.kind === 'direct' && m.aci === aci) ? null : 'unknown-sender';
   } catch { return 'unavailable'; }
 }
+/** A list row's key: one per author's direct stories, one per group. */
+const bucketOf = (e: Pick<StoredStory, 'authorAci' | 'groupId'>) => (e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`);
+/** MSGR-11.165-DESKTOP: at the cap, the soonest-expiring story of the fullest bucket (the newcomer counted in its own). */
+function evictee(list: readonly StoredStory[], newcomer: StoredStory): StoredStory {
+  const counts = new Map<string, number>([[bucketOf(newcomer), 1]]);
+  for (const e of list) counts.set(bucketOf(e), (counts.get(bucketOf(e)) ?? 0) + 1);
+  const most = Math.max(...counts.values());
+  // Never empty at the cap: a newcomer bucket holding the maximum alone would need every other bucket below one story.
+  return list.filter((e) => counts.get(bucketOf(e)) === most).sort((a, b) => a.expiresAt - b.expiresAt)[0]!;
+}
+/** What snapshot() derives from the synced state: the names and who may still be listed (accept()'s primitives). */
+type Policy = Readonly<{ titles: StoryTitles; listed(e: StoredStory): boolean }>;
 
 export function createStories(ports: StoriesPorts): Stories {
   let revision = 0, cancel: (() => void) | null = null, stopped = false, generation = 0, queue: Promise<unknown> = Promise.resolve();
@@ -152,12 +174,15 @@ export function createStories(ports: StoriesPorts): Stories {
   // DeviceStore keeps null tombstones: neither those nor unrelated inbox traffic belong in the one-second status path.
   let indexedStore: StoriesStore | null = null, liveIds: Set<string> | null = null;
   const expired = new Set<string>();
+  // MSGR-11.165-DESKTOP: the synced-state derivation, kept while both committed records' tokens stand; the live stories the
+  // last snapshot hid (null = no snapshot of this store yet), so a block / membership change moves `revision` once.
+  let policy: Readonly<{ store: StoriesStore; linked: symbol; account: symbol; view: Policy }> | null = null, hidden: Set<string> | null = null;
   const refKey = randomBytes(32);
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   const ref = (key: string) => createHmac('sha256', refKey).update(key, 'utf8').digest('hex').slice(0, 32);
   const read = (s: StoriesStore) => {
     try {
-      if (s !== indexedStore) { indexedStore = s; liveIds = null; expired.clear(); }
+      if (s !== indexedStore) { indexedStore = s; liveIds = null; expired.clear(); hidden = null; policy = null; }
       const entries = readStories(s, liveIds === null ? undefined : [...liveIds]);
       // An invalid bootstrap is never cached; it must keep failing closed until its actual records are readable.
       if (entries !== null) liveIds = new Set(entries.map((e) => storyRecordId(e.authorAci, e.timestamp)));
@@ -214,29 +239,55 @@ export function createStories(ports: StoriesPorts): Stories {
     let failed = true;
     try { await purge(s, gone, changed); failed = false; return gone.length; } finally { arm(failed); }
   };
+  /** The committed synced records' tokens; undefined when the store offers none (then nothing is reused). */
+  const marks = (s: StoriesStore) => [s.recordToken?.(syncNamespace, linkedStateRecordId), s.recordToken?.(accountNamespace, accountStateRecordId)] as const;
+  const sameMarks = (s: StoriesStore, was: readonly (symbol | undefined)[]) => {
+    try { const [linked, account] = marks(s); return linked === was[0] && account === was[1]; } catch { return false; }
+  };
+  /** Titles + read-time admission, derived once per committed linked-state / account-state record (MSGR-11.165-DESKTOP). */
+  const policyOf = (s: StoriesStore, [linked, account]: readonly (symbol | undefined)[]): Policy => {
+    if (policy !== null && policy.store === s && linked !== undefined && policy.linked === linked && account !== undefined && policy.account === account) return policy.view;
+    policy = null;
+    const applied = readApplied(s), versions = readAccountState(s).versions, convs = applied?.conversations ?? [];
+    const view: Policy = Object.freeze({ titles: ports.titles ? ports.titles(s) : titlesOf(applied),
+      // No linked-state record at all says nothing about membership (accept() never admits a group story without one).
+      listed: (e: StoredStory) => !blockDecides(versions, convs, e.authorAci) && (e.groupId === null || applied === null || activeIn(applied, e.groupId, e.authorAci)) });
+    if (linked !== undefined && account !== undefined) policy = { store: s, linked, account, view };
+    return view;
+  };
   const snapshot = (): StorySnapshot | null => {
     const s = ports.store(), list = s && on(s) ? read(s) : null;
     if (!s || !list) return null;
     noteExpiry(list); // status must signal an expired contribution even when the aggregate row count stays the same
-    const now = ports.now(), atRevision = revision;
-    let expiresAt = Infinity, titles: StoryTitles;
-    try { titles = ports.titles ? ports.titles(s) : syncedTitles(s); } catch { return null; }
+    const now = ports.now();
+    let expiresAt = Infinity, view: Policy, synced: readonly (symbol | undefined)[];
+    try { synced = marks(s); view = policyOf(s, synced); } catch { return null; } // unreadable synced state: fail closed
     const rows = new Map<string, { key: string; name: string; group: boolean; count: number; newest: number; unviewed: boolean }>();
+    const live = new Set<string>(), hiding = new Set<string>(), titles = view.titles;
     for (const e of list) {
       if (e.expiresAt <= now) continue; // an expired story never renders, swept or not
+      const id = storyRecordId(e.authorAci, e.timestamp);
+      live.add(id);
+      if (!view.listed(e)) { hiding.add(id); continue; } // blocked since, or no longer an active member: hidden, not deleted
       expiresAt = Math.min(expiresAt, e.expiresAt);
-      const key = e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`, at = Math.min(e.timestamp, e.receivedAt);
+      const key = bucketOf(e), at = Math.min(e.timestamp, e.receivedAt);
       const row = rows.get(key) ?? { key, group: e.groupId !== null, count: 0, newest: 0, unviewed: false,
         name: (e.groupId !== null ? titles.groups.get(e.groupId) : titles.direct.get(e.authorAci)) ?? 'Unknown' };
       row.count++; row.newest = Math.max(row.newest, at); row.unviewed ||= !e.viewed;
       rows.set(key, row);
     }
+    // A live story newly hidden, or hidden before and listed again, is an effective change; one that expired since is not.
+    const was = hidden;
+    if (was !== null && ([...hiding].some((id) => !was.has(id)) || [...was].some((id) => live.has(id) && !hiding.has(id)))) revision++;
+    hidden = hiding;
+    const atRevision = revision;
     const ordered = [...rows.values()].sort((a, b) => Number(b.unviewed) - Number(a.unviewed) || b.newest - a.newest || (a.key < b.key ? -1 : 1));
     return Object.freeze({
       rows: Object.freeze(ordered.map((r) => Object.freeze({ ref: ref(r.key), name: r.name, group: r.group, section: r.unviewed ? 'new' as const : 'viewed' as const,
         meta: `${r.group ? 'Group story' : `${r.count} ${r.count === 1 ? 'update' : 'updates'}`} · ${storyAge(now - r.newest)}` }))),
       // Invalidate the whole snapshot at its first expiry: even a surviving row's count or New/Viewed section can change.
-      current: () => ports.store() === s && on(s) && revision === atRevision && ports.now() < expiresAt,
+      // MSGR-11.165-DESKTOP: and once a synced record commits (a block or membership change may hide a row before the next status).
+      current: () => ports.store() === s && on(s) && revision === atRevision && ports.now() < expiresAt && sameMarks(s, synced),
     });
   };
   const service: Stories = Object.freeze({
@@ -254,7 +305,7 @@ export function createStories(ports: StoriesPorts): Stories {
         attachment: story.attachment ? encodeFileValue(story.attachment) : null, caption: story.caption, link: story.link, receivedAt: now, expiresAt, viewed: false };
       const changed = change();
       try {
-        if (list.length === maxStories) await purge(s, [...list].sort((a, b) => a.expiresAt - b.expiresAt).slice(0, 1), changed);
+        if (list.length === maxStories) await purge(s, [evictee(list, entry)], changed);
         await write(s, entry); changed();
       } finally { arm(); }
       return null;
