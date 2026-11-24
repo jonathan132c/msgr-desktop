@@ -10,11 +10,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+// MSGR-11.171-DESKTOP: the ONE version grammar about.status validates with (tsc runs before this step in `npm run build`).
+import { versionGrammar } from '../dist/main/about-boundary.js';
 
 const root = new URL('../', import.meta.url);
 export const format = 'msgr-release-notes/1';
 export const maxNotes = 4000;
-const versionGrammar = /^\d{1,9}\.\d{1,9}\.\d{1,9}(?:-[0-9A-Za-z.-]{1,64})?$/;
 
 /** {version, notes} for package.json's version; throws naming the first thing it cannot account for. */
 export function releaseNotes(pkg, doc) {
