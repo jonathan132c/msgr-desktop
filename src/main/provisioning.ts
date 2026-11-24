@@ -30,7 +30,7 @@ import { encodeQr, qrRows } from './qr.js';
 export const linkStates = Object.freeze(['unconfigured', 'connecting', 'waiting', 'linking', 'ready-for-initial-sync', 'failed'] as const);
 export type LinkState = (typeof linkStates)[number];
 export const linkReasons = Object.freeze(['', 'device-limit', 'expired', 'replayed', 'invalid-envelope', 'account-mismatch',
-  'network', 'server', 'store', 'already-linked'] as const);
+  'network', 'server', 'store', 'already-linked', 'store-unavailable'] as const);
 export type LinkReason = (typeof linkReasons)[number];
 /** The refusal copy the link screen shows for an account at the 5-device limit. */
 export const deviceLimitMessage = 'This account already has 5 linked devices';
@@ -92,7 +92,9 @@ const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
 
 /**
  * A flow that cannot link (yet): `unconfigured` (no server configuration in this build), `connecting` (while the
- * encrypted store opens) or `failed`/`store` (the store refused to open). It never touches the network.
+ * encrypted store opens) or `failed`/`store-unavailable` (the store refused to open; MSGR-11.59-DESKTOP: its own reason, since
+ * newCode does nothing here, unlike the live flow's `store`, a failed record commit that a new code retries). It never
+ * touches the network.
  */
 export function staticLinkFlow(state: 'unconfigured' | 'connecting' | 'failed', reason: LinkReason = ''): LinkFlow {
   const status = (): LinkStatus => Object.freeze({ state, reason, qr: '', uri: '' });

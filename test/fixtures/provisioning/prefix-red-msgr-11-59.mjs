@@ -4,7 +4,7 @@
 // provisioning phone fixture (its recorded timer port; no production file), builds it with the base sources, runs the suites there
 // and writes retained/msgr-11-59-prefix-red.log (the command, the base, the host and the node:test output, absolute paths
 // redacted), then removes ./.prefix-red. Expected red: N2 (no code-lifetime timer is armed, so a waiting code stays waiting; the
-// server-close guard is red too, as it reads the armed timer), N3 (Show a new code stays visible on failed/store) and N4 (the
+// server-close guard is red too, as it reads the armed timer), N3 (Show a new code stays visible on failed/store-unavailable) and N4 (the
 // shipped main.link-page cap includes the padding). N1 is test-only (the scan's own pattern list): with the new suite overlaid it
 // is green on the base too, so it has no red here (declared, not faked). N4's MEASURED half (932 px before, 980 px after) is the Electron layout probe's, retained in
 // test/layout/reports/; the base is not re-measured here. Not part of `npm run check`; retained once.

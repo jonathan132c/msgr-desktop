@@ -176,7 +176,7 @@ const linkTimer = (ms: number, fire: () => void): (() => void) => { const t = se
 export async function composeLink(): Promise<LinkFlow> {
   if (server.state !== 'configured') return link;
   const opened = await deviceStore();
-  if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
+  if (!opened.ok) { link = staticLinkFlow('failed', 'store-unavailable'); return link; }
   openStore = opened.store; storeOpened();
   await disappearing.sweepNow().catch(() => 0); await stories.start();
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
@@ -446,7 +446,7 @@ function composeUnlink(): UnlinkService {
   const renewing = renewingPorts({ context: () => link.context(), watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
     probe: httpsProbe(probeSend),
     markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
-    wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store'); throw error; } } },
+    wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store-unavailable'); throw error; } } },
   () => idle.recordUse());
   renewal = renewing;
   return createUnlinkService(renewing.ports);
@@ -552,7 +552,7 @@ void app.whenReady().then(async () => {
     idleTimer = setInterval(() => { void idle.check(); }, checkIntervalMs);
     idleTimer.unref();
     disappearing.start((fn, ms) => { const t = setInterval(fn, ms); t.unref(); return () => clearInterval(t); });
-  } else link = staticLinkFlow('failed', 'store');
+  } else link = staticLinkFlow('failed', 'store-unavailable');
   const firstScale = osTextScale(process.platform, execTextSize);
   paintTheme(await restoredAppearance());
   void openWindow(firstScale);
