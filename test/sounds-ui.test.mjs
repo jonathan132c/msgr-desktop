@@ -516,10 +516,11 @@ test('MSGR-11.164 N1 workspace.css shows a muted row in its time column with exi
   const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
   const rule = css.match(/\.chat-row\[data-muted="true"\] \.chat-row-time::after \{([^}]*)\}/);
   assert.ok(rule, 'a rule keyed on the production data-muted="true" string');
-  assert.match(rule[1], /content: " · Muted"/);
+  // The visible word matches the menu ("Mute sounds ...") and the accessible name's ", sounds muted": sounds only.
+  assert.match(rule[1], /content: " · Sounds muted"/);
   const empty = css.match(/\.chat-row\[data-muted="true"\] \.chat-row-time:empty::after \{([^}]*)\}/);
   assert.ok(empty, 'a row without a time label still shows the word, without a leading separator');
-  assert.match(empty[1], /content: "Muted"/);
+  assert.match(empty[1], /content: "Sounds muted"/);
   // Inherits .chat-row-time's existing --ws-meta-size / --color-muted: no new token, colour or size value.
   assert.doesNotMatch(rule[1] + empty[1], /#|px|rgb|var\(/);
 });
