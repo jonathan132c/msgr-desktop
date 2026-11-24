@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "45f28a307f0dbde96b8b6a3b41fef446a6fac1c74615d903a4b9c4843b8a4d4c",
-  "startedAt": "2026-11-24T14:59:46.438Z",
+  "sourceDigest": "ffd4380fa08fe8d728ee5e8db24235ff38121d21614bfdbb52991a1bab694c6e",
+  "startedAt": "2026-11-24T15:39:28.311Z",
   "result": "pass",
   "checks": [
     {
@@ -5064,6 +5064,48 @@
             "duration": "0s",
             "easing": "ease"
           }
+        },
+        "long": {
+          "one": {
+            "inner": 800,
+            "inset": 16,
+            "cards": [
+              {
+                "y": 16,
+                "h": 380.9765625,
+                "bottom": 396.9765625,
+                "openScroll": 303,
+                "openClient": 303
+              }
+            ]
+          },
+          "three": {
+            "inner": 800,
+            "inset": 16,
+            "cards": [
+              {
+                "y": 16,
+                "h": 249.3359375,
+                "bottom": 265.3359375,
+                "openScroll": 303,
+                "openClient": 171
+              },
+              {
+                "y": 275.3359375,
+                "h": 249.328125,
+                "bottom": 524.6640625,
+                "openScroll": 303,
+                "openClient": 171
+              },
+              {
+                "y": 534.6640625,
+                "h": 249.3359375,
+                "bottom": 784,
+                "openScroll": 303,
+                "openClient": 171
+              }
+            ]
+          }
         }
       }
     },
@@ -5131,6 +5173,52 @@
           "name": "none",
           "duration": "0s",
           "easing": "ease"
+        }
+      }
+    },
+    {
+      "name": "toasts: a lone long toast shows its whole message; three long toasts stay inside the window",
+      "pass": true,
+      "observed": {
+        "one": {
+          "inner": 800,
+          "inset": 16,
+          "cards": [
+            {
+              "y": 16,
+              "h": 380.9765625,
+              "bottom": 396.9765625,
+              "openScroll": 303,
+              "openClient": 303
+            }
+          ]
+        },
+        "three": {
+          "inner": 800,
+          "inset": 16,
+          "cards": [
+            {
+              "y": 16,
+              "h": 249.3359375,
+              "bottom": 265.3359375,
+              "openScroll": 303,
+              "openClient": 171
+            },
+            {
+              "y": 275.3359375,
+              "h": 249.328125,
+              "bottom": 524.6640625,
+              "openScroll": 303,
+              "openClient": 171
+            },
+            {
+              "y": 534.6640625,
+              "h": 249.3359375,
+              "bottom": 784,
+              "openScroll": 303,
+              "openClient": 171
+            }
+          ]
         }
       }
     },
@@ -9521,6 +9609,48 @@
           "name": "none",
           "duration": "0s",
           "easing": "ease"
+        }
+      },
+      "long": {
+        "one": {
+          "inner": 800,
+          "inset": 16,
+          "cards": [
+            {
+              "y": 16,
+              "h": 380.9765625,
+              "bottom": 396.9765625,
+              "openScroll": 303,
+              "openClient": 303
+            }
+          ]
+        },
+        "three": {
+          "inner": 800,
+          "inset": 16,
+          "cards": [
+            {
+              "y": 16,
+              "h": 249.3359375,
+              "bottom": 265.3359375,
+              "openScroll": 303,
+              "openClient": 171
+            },
+            {
+              "y": 275.3359375,
+              "h": 249.328125,
+              "bottom": 524.6640625,
+              "openScroll": 303,
+              "openClient": 171
+            },
+            {
+              "y": 534.6640625,
+              "h": 249.3359375,
+              "bottom": 784,
+              "openScroll": 303,
+              "openClient": 171
+            }
+          ]
         }
       }
     },

@@ -205,14 +205,16 @@ test('AC5-away: toasts.css hides the region while away', async () => {
 });
 
 // MSGR-11.163-DESKTOP N4: shipped-CSS rule level (the node:test DOM does no layout, as MSGR-11.85 N2), NOT a measured layout:
-// each of at most three cards is capped at a third of the window less the inset on both edges and the two gaps, so the stack
-// fits; only the Open area scrolls, and #toasts itself stays an unclipped, click-through region.
-test('MSGR-11.163 N4: toasts.css caps each card so three fit the window, and the Open area scrolls', async () => {
+// the stack is bounded by the window less the inset on both edges and its cards may shrink to share it, so a lone card is never
+// capped below the window (no per-card max-height); only the Open area scrolls, and #toasts itself stays an unclipped,
+// click-through region. The measured half (a lone long card shown whole, three long cards inside the window) is the layout
+// probe's 'toasts: a lone long toast ...' check (test/layout/toasts.mjs).
+test('MSGR-11.163 N4: toasts.css bounds the stack to the window, cards shrink only to share it, and the Open area scrolls', async () => {
   const css = await readFile(new URL('../src/renderer/toasts.css', import.meta.url), 'utf8');
-  const js = await readFile(new URL('../src/renderer/toasts.js', import.meta.url), 'utf8');
   const rules = (selector) => [...css.matchAll(new RegExp(`(?:^|\\n)${selector}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(';');
-  assert.match(rules('\\.toast'), /max-height:\s*calc\(\(100vh - 2 \* var\(--toast-inset\) - 2 \* var\(--toast-gap\)\) \/ 3\)/, 'capped at the viewport minus the inset on both edges');
-  assert.match(js, /\bcap = 3\b/, 'the divisor is toasts.js’s own card cap');
+  assert.match(rules('#toasts'), /max-height:\s*calc\(100vh - 2 \* var\(--toast-inset\)\)/, 'the stack is bounded by the viewport minus the inset on both edges');
+  assert.match(rules('\\.toast'), /min-height:\s*0/, 'cards may shrink to share the bounded stack');
+  assert.doesNotMatch(rules('\\.toast'), /max-height/, 'no per-card cap: a lone long card keeps the whole window');
   assert.match(rules('\\.toast-open'), /overflow-y:\s*auto/, 'a long message scrolls inside its card');
   assert.match(rules('#toasts'), /pointer-events:\s*none/); assert.doesNotMatch(rules('#toasts'), /overflow/, 'no scroll container clips the cards’ shadow or entry');
 });

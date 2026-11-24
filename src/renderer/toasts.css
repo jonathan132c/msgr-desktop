@@ -6,13 +6,15 @@ body[data-view="link"] #toasts, body[data-view="onboarding"] #toasts { display: 
 /* While the window is blurred or hidden (toasts.js data-away) the paused cards are kept but neither painted nor clickable. */
 #toasts[data-away="true"] { visibility: hidden; }
 .toast { position: relative; box-sizing: border-box; border-radius: var(--toast-radius); background: var(--color-surface); color: var(--color-text); border: var(--toast-border) solid var(--color-line); box-shadow: var(--toast-shadow); padding: var(--toast-padding); display: flex; flex-direction: column; gap: var(--toast-gap); pointer-events: auto; animation: toast-in var(--toast-duration) var(--toast-easing) both; }
-/* MSGR-11.163-DESKTOP: long messages never push the lower toasts past the window edge: each card is capped at a third (toasts.js
-   shows at most three) of the window less the generated inset above and below and the two gaps, so the whole stack fits, and
-   only its Open area (name + message) shrinks and scrolls; Dismiss and the reply row stay in view. The cap composes existing
-   tokens only (the artboard has no max-height, so no token can be derived); a scroll container on #toasts was not taken: it
-   would clip every card's authored shadow and entry slide. The paths are the wheel over the card (.toast takes the pointer)
-   and Tab to Open; a short card is unchanged. No line clamp: it would hide text with no way to read it. */
-.toast { max-height: calc((100vh - 2 * var(--toast-inset) - 2 * var(--toast-gap)) / 3); }
+/* MSGR-11.163-DESKTOP: long messages never push the lower toasts past the window edge: the STACK is bounded by the window less
+   the generated inset above and below, and its cards may shrink (min-height 0) to share that height, so a lone card keeps the
+   whole window and only several long cards shrink. Within a shrunk card only its Open area (name + message) shrinks and scrolls;
+   Dismiss and the reply row stay in view. The bound composes existing tokens only (the artboard has no max-height, so no token
+   can be derived); #toasts is no scroll container (no overflow): that would clip every card's authored shadow and entry slide.
+   The paths are the wheel over the card (.toast takes the pointer) and Tab to Open; a short card is unchanged. No line clamp:
+   it would hide text with no way to read it. */
+#toasts { max-height: calc(100vh - 2 * var(--toast-inset)); }
+.toast { min-height: 0; }
 .toast-open { border: 0; background: none; color: var(--color-text); font: inherit; text-align: left; padding: 0 var(--toast-dismiss-size) 0 0; display: flex; align-items: flex-start; gap: var(--toast-open-gap); min-height: var(--hit-target-desktop); cursor: pointer; overflow-y: auto; overscroll-behavior: contain; }
 /* MSGR-11.163-DESKTOP: an untinted chat (Note to Self, tint() '') shows its chat row's neutral .avatar pair (workspace.css); tinted
    rows keep their pair below (toasts.js adds tint-green explicitly for a green row). */
