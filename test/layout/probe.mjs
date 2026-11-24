@@ -14,6 +14,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
 import { probeAnchors } from './anchor.mjs';
+import { probeLinkWidth } from './link-width.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
@@ -89,6 +90,7 @@ async function probe(win) {
   await resize(widths[0]);
   const before = { view: await run('document.body.dataset.view', 'view'), ...(await regions('regions before linking')) };
   check('before linking, the rail and the workspace are not rendered (link screen only)', before.view === 'link' && !before.rail.shown && !before.list.shown && !before.conversation.shown, before);
+  await probeLinkWidth({ run, check, report });
 
   // MSGR-12.13-DESKTOP: the onboarding route (onboarding.js writes #onboarding[data-state] from onboarding.status; this
   // window has no bridge, so the probe writes the route as controlled state, the same way it writes the linked signal).

@@ -234,6 +234,55 @@ test('AC2: an expired code cannot link, on the injected clock', async () => {
     before: (h) => { h.clock.now += codeLifetimeMs; } });
   assert.equal(boundary.done.state, 'ready-for-initial-sync', 'exactly at the lifetime the code still links');
 });
+// MSGR-11.59-DESKTOP N2: a code nobody scans expires on the flow's own injected timer, not only when the server closes the
+// socket. Red before the fix (no timer was armed: the state stayed waiting); the run is retained in
+// test/fixtures/provisioning/retained/msgr-11-59-prefix-red.log (fixtures/provisioning/prefix-red-msgr-11-59.mjs <base>).
+test('MSGR-11.59 N2: a waiting code expires on the injected timer with no server activity', async () => {
+  const s = await freshStore();
+  try {
+    const h = linkHarness({ store: s.store });
+    assert.equal((await h.flow.newCode()).state, 'waiting');
+    assert.deepEqual(h.timers.map((t) => t.ms), [codeLifetimeMs], 'one code-lifetime timer armed per code');
+    h.timers[0].fire();
+    const expired = h.flow.status();
+    assert.deepEqual({ state: expired.state, reason: expired.reason, qr: expired.qr, uri: expired.uri }, { state: 'failed', reason: 'expired', qr: '', uri: '' });
+    assert.equal(h.keys[0].discarded, true, 'the ephemeral key is discarded'); assert.equal(h.channels[0].closed, true, 'the socket is closed locally');
+    assert.equal(h.puts.length, 0); assert.equal((await h.flow.settled()).reason, 'expired');
+    assert.equal(h.flow.context().state, 'unlinked');
+  } finally { await s.cleanup(); }
+});
+test('MSGR-11.59 N2: stop, a newer code or a link cancels the timer, and a stale fire never expires the current code', async () => {
+  const s = await freshStore();
+  try {
+    const h = linkHarness({ store: s.store });
+    await h.flow.newCode();
+    h.flow.stop();
+    assert.equal(h.timers[0].cancelled, true, 'stop cancels the timer');
+    const stopped = h.flow.status(); h.timers[0].force();
+    assert.deepEqual(h.flow.status(), stopped, 'a raced fire after stop is not an expiry');
+    const second = await h.flow.newCode();
+    h.timers[0].force();
+    assert.deepEqual(h.flow.status(), second, 'the old code\'s timer leaves the new code waiting');
+    const third = await h.flow.newCode();
+    assert.equal(h.timers[1].cancelled, true, 'a newer code cancels the previous timer'); h.timers[1].force();
+    assert.deepEqual(h.flow.status(), third);
+    h.channels[2].deliver(phoneEnvelope(third).frame);
+    assert.equal((await h.flow.settled()).state, 'ready-for-initial-sync');
+    assert.equal(h.timers[2].cancelled, true, 'opening the envelope cancels the timer'); h.timers[2].force();
+    assert.equal(h.flow.status().state, 'ready-for-initial-sync', 'a linked flow never turns expired');
+  } finally { await s.cleanup(); }
+});
+test('MSGR-11.59 N2: the server closing the socket still expires the code (and cancels the local timer)', async () => {
+  const s = await freshStore();
+  try {
+    const h = linkHarness({ store: s.store });
+    await h.flow.newCode();
+    h.channels[0].close();
+    const done = await h.flow.settled();
+    assert.deepEqual({ state: done.state, reason: done.reason }, { state: 'failed', reason: 'expired' });
+    assert.equal(h.timers[0].cancelled, true); assert.equal(h.keys[0].discarded, true);
+  } finally { await s.cleanup(); }
+});
 test('AC2: a replayed envelope cannot link, whether replayed to a new code or refused as used by the server', async () => {
   const s = await freshStore();
   try {

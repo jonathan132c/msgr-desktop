@@ -1,0 +1,71 @@
+# MSGR-11.138-DESKTOP pre-fix red run on the BASE (fix-cause rubric: the signal before the diff).
+# Base: 6cd9628d4589e5baa6d33364998659c152afda75 (git archive), overlaid with ONLY these files: test/sync.test.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11\.1(24|38) test/sync.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/sync/prefix-red-launch.mjs.
+✔ MSGR-11.124: completed snapshot repeat avoids profile writes (305.134958ms)
+✔ MSGR-11.124: own-device no-op avoids profile writes (312.924208ms)
+✔ MSGR-11.124: newer snapshot validates and merges after completion (592.592083ms)
+✔ MSGR-11.124: invalid newer snapshot preserves applied state (628.388333ms)
+✔ MSGR-11.124: snapshot ordering remains intact (641.511625ms)
+✖ MSGR-11.124: restart preserves completion and newer snapshot recovery (524.686042ms)
+✖ MSGR-11.138: no-op tail replay checkpoints once (419.174ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 5
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3542.228916
+
+✖ failing tests:
+
+test at test/sync.test.mjs:222:1
+✖ MSGR-11.124: restart preserves completion and newer snapshot recovery (524.686042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'sync-processed-00000000',
+      'sync-progress',
+  +   'sync-processed-00000000',
+  +   'sync-progress',
+  +   'sync-processed-00000000',
+  +   'sync-progress'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/sync.test.mjs:251:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'sync-processed-00000000', 'sync-progress', 'sync-processed-00000000', 'sync-progress', 'sync-processed-00000000', 'sync-progress' ],
+    expected: [ 'sync-processed-00000000', 'sync-progress' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/sync.test.mjs:276:1
+✖ MSGR-11.138: no-op tail replay checkpoints once (419.174ms)
+  AssertionError [ERR_ASSERTION]: one checkpoint for the whole tail
+  + actual - expected
+  
+    [
+      'sync-processed-00000000',
+      'sync-progress',
+  +   'sync-processed-00000000',
+  +   'sync-progress',
+  +   'sync-processed-00000000',
+  +   'sync-progress'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/sync.test.mjs:290:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'sync-processed-00000000', 'sync-progress', 'sync-processed-00000000', 'sync-progress', 'sync-processed-00000000', 'sync-progress' ],
+    expected: [ 'sync-processed-00000000', 'sync-progress' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

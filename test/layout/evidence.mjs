@@ -5,6 +5,7 @@
 // No Electron import here: the gate runs under plain node.
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { linkWidthChecks } from './link-width.mjs';
 import { toastChecks } from './toasts.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
@@ -17,8 +18,9 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-11.132-DESKTOP with short Reply/React rows, hover-bridge pointer delivery and unaffected single-slot controls;
 // MSGR-23.4-DESKTOP with the Stories column (360 px beside the rail, the 44 px Story settings button) opened through ui.js;
 // MSGR-21.3-DESKTOP with a sent and a received row's entrance (the message-motion keyframes) in the anchor section;
-// MSGR-11.77-DESKTOP with a 256-character folder pill and the open chat-row menu over the rows (two checks after the strip's).
-export const ticket = 'MSGR-21.3-DESKTOP';
+// MSGR-11.77-DESKTOP with a 256-character folder pill and the open chat-row menu over the rows (two checks after the strip's);
+// MSGR-11.59-DESKTOP with the link screen's 980 px content width measured before linking (test/layout/link-width.mjs).
+export const ticket = 'MSGR-11.59-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -65,7 +67,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-23.4-DESKTOP: the Stories column's script (its styles live in workspace.css above).
   'src/renderer/stories.js',
   // MSGR-16.1-DESKTOP: the privacy script and the synced settings it shows in Settings > Privacy.
-  'src/renderer/privacy.js']);
+  'src/renderer/privacy.js',
+  // MSGR-11.59-DESKTOP: the link screen width measurement.
+  'test/layout/link-width.mjs']);
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
@@ -116,6 +120,7 @@ export const railLabels =Object.freeze(['Chats', 'Calls', 'Stories', 'Switch to 
 export const requiredChecks = Object.freeze([
   'canary: production entrypoint loaded in the production-sandboxed window',
   'before linking, the rail and the workspace are not rendered (link screen only)',
+  ...linkWidthChecks,
   'MSGR-12.13: linked with the onboarding route undecided, the link screen stays and onboarding is not rendered',
   'MSGR-12.13: the onboarding route shows only the username step: no rail, workspace or link screen',
   'MSGR-12.13: the username step is the design\'s column: 4 px progress ticks, the 56 px / 16 px-radius field, a disabled 52 px / 18 px-radius Continue, no Skip',
