@@ -3,10 +3,13 @@
 // Chromium default font size (webPreferences.defaultFontSize), the rem base every renderer font size is a multiple of. The
 // renderer half (type scales exactly with defaultFontSize) is the Electron layout probe's (test/layout/text-size.mjs);
 // main.ts passing defaultFontSizeFor(osTextScale(...)) into every window it opens is pinned here against the source.
+// MSGR-11.162-DESKTOP (review nits of MSGR-16.5): N2 the first window's read starts before the launch appearance wait (source
+// pins: main.ts imports electron); N3 the production runner execs reg / gsettings by absolute system path only (textSizeBinary).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { baseFontSize, defaultFontSizeFor, osTextScale, parseGnomeTextScale, parseWindowsTextScale } from '../dist/main/text-size.js';
+import * as textSizeModule from '../dist/main/text-size.js';
+import { baseFontSize, defaultFontSizeFor, execTextSize, osTextScale, parseGnomeTextScale, parseWindowsTextScale } from '../dist/main/text-size.js';
 
 const regOut = (hex) => `\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Accessibility\r\n    TextScaleFactor    REG_DWORD    0x${hex}\r\n\r\n`;
 
@@ -49,9 +52,38 @@ test('AC2: osTextScale asks each OS its own setting through the runner (no shell
 test('AC2 wiring: main.ts reads the OS text size for every window it opens and passes it as webPreferences.defaultFontSize', async () => {
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   assert.match(main, /import \{ defaultFontSizeFor, execTextSize, osTextScale \} from '\.\/text-size\.js';/);
-  assert.match(main, /const scale = await osTextScale\(process\.platform, execTextSize\);/);
+  assert.match(main, /const scale = await \(pending \?\? osTextScale\(process\.platform, execTextSize\)\);/);
   assert.match(main, /webPreferences: \{ \.\.\.windowPreferences\(\), preload, defaultFontSize: defaultFontSizeFor\(scale\) \}/);
   const source = await readFile(new URL('../src/main/text-size.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /(^|[^.\w])exec\(|execSync|spawn\(|shell:\s*true/m, 'execFile only, never a shell');
-  assert.match(source, /execFile\(file, \[\.\.\.args\], \{ timeout: textSizeReadTimeoutMs, windowsHide: true, encoding: 'utf8' \}/);
+  assert.match(source, /execFile\(textSizeBinary\(process\.platform, file, process\.env\), \[\.\.\.args\], \{ timeout: textSizeReadTimeoutMs, windowsHide: true, encoding: 'utf8' \}/);
+});
+
+test('MSGR-11.162 N2: the first window\'s OS text-size read starts before the launch appearance wait, so the two run concurrently; later windows still read fresh', async () => {
+  const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /async function openWindow\(pending\?: Promise<number>\): Promise<void> \{/);
+  const ready = main.slice(main.indexOf('void app.whenReady()'));
+  const started = ready.indexOf('const firstScale = osTextScale(process.platform, execTextSize);');
+  assert.ok(started >= 0 && started < ready.indexOf('paintTheme(await restoredAppearance());'), 'started (not awaited) before the appearance wait');
+  assert.ok(ready.indexOf('paintTheme(await restoredAppearance());') < ready.indexOf('void openWindow(firstScale);'), 'the first window takes the started read after the theme is painted');
+  assert.match(ready, /app\.on\('activate', \(\) => \{ if \(BrowserWindow\.getAllWindows\(\)\.length === 0\) void openWindow\(\); \}\);/, 'a later window reads the setting afresh');
+});
+
+test('MSGR-11.162 N3: reg and gsettings run from their absolute system paths, never a search-path lookup; any other program is refused (osTextScale: 16 px)', async () => {
+  const { textSizeBinary } = textSizeModule;
+  assert.equal(typeof textSizeBinary, 'function', 'text-size.ts exports the resolver');
+  assert.equal(textSizeBinary('win32', 'reg', { SystemRoot: 'C:\\WINDOWS' }), 'C:\\WINDOWS\\System32\\reg.exe');
+  assert.equal(textSizeBinary('win32', 'reg', { SystemRoot: 'D:\\Win\\' }), 'D:\\Win\\System32\\reg.exe');
+  assert.equal(textSizeBinary('win32', 'reg', {}), 'C:\\Windows\\System32\\reg.exe', 'no SystemRoot: the default system root');
+  for (const bad of ['', 'Windows', '.\\Windows', '\\\\server\\share', 'C:\\..\\evil', 'C:\\Win"dows']) {
+    assert.equal(textSizeBinary('win32', 'reg', { SystemRoot: bad }), 'C:\\Windows\\System32\\reg.exe', `an odd SystemRoot is not trusted: ${JSON.stringify(bad)}`);
+  }
+  assert.equal(textSizeBinary('linux', 'gsettings', { PATH: '/tmp/evil' }), '/usr/bin/gsettings', 'PATH plays no part');
+  for (const [platform, file] of [['win32', 'gsettings'], ['linux', 'reg'], ['darwin', 'reg'], ['darwin', 'gsettings'], ['win32', 'reg.exe'], ['linux', 'sh'], ['linux', '/usr/bin/gsettings']]) {
+    assert.throws(() => textSizeBinary(platform, file, {}), /text size: no program/, `${platform} ${file}`);
+  }
+  // The production runner resolves before it spawns: a name outside the table rejects without running anything.
+  await assert.rejects(execTextSize('sh', ['-c', 'exit 0']), /text size: no program/);
+  // osTextScale still hands the bare names to its runner (the deepEqual pins above); a refused resolve is the 16 px default.
+  assert.equal(await osTextScale('win32', async (file) => textSizeBinary('linux', file, {})), 1);
 });

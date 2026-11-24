@@ -10,7 +10,7 @@ import { execFile } from 'node:child_process';
  *   - macOS: named gap. It has no system-wide text-size setting a third-party app can read (System Settings' Text size applies
  *     to the apps that adopt it), so the window keeps the 16 px default and Chromium's own zoom.
  * Any failure, an absent setting or a value outside the OS's own range reads as 1 (16 px), never a guess. The setting is read
- * with execFile (no shell), bounded by a timeout; a change applies to the next window opened (a relaunch). Nothing is logged
+ * with execFile (no shell) at the program's absolute system path (MSGR-11.162-DESKTOP), bounded by a timeout; a change applies to the next window opened (a relaunch). Nothing is logged
  * and nothing leaves the machine.
  */
 export const baseFontSize = 16, textSizeReadTimeoutMs = 2000;
@@ -43,7 +43,21 @@ export async function osTextScale(platform: string, run: TextSizeRun): Promise<n
   } catch { /* the default size, never a guess */ }
   return 1;
 }
-/** The production runner: execFile, no shell, bounded. */
+/**
+ * MSGR-11.162-DESKTOP: the absolute path of the one program each OS's read runs, so the unsandboxed main process never resolves a
+ * bare name through the search path (or, on Windows, the current directory). reg on win32 from %SystemRoot%\System32 (a drive-rooted
+ * value without `..` or path-illegal characters, else C:\Windows), gsettings on linux from /usr/bin (the Debian/Ubuntu first target;
+ * elsewhere the run fails into the 16 px default). Any other platform / name throws: deny by default, never a guess.
+ */
+export function textSizeBinary(platform: string, file: string, env: Readonly<Record<string, string | undefined>>): string {
+  if (platform === 'win32' && file === 'reg') {
+    const root = env['SystemRoot'] ?? '';
+    return `${/^[A-Za-z]:\\[^"*?<>|]*$/.test(root) && !root.includes('..') ? root.replace(/\\+$/, '') : 'C:\\Windows'}\\System32\\reg.exe`;
+  }
+  if (platform === 'linux' && file === 'gsettings') return '/usr/bin/gsettings';
+  throw new Error('text size: no program');
+}
+/** The production runner: execFile of the absolute system path (textSizeBinary, resolved before any spawn), no shell, bounded. */
 export const execTextSize: TextSizeRun = (file, args) => new Promise((resolve, reject) => {
-  execFile(file, [...args], { timeout: textSizeReadTimeoutMs, windowsHide: true, encoding: 'utf8' }, (error, stdout) => { if (error) reject(error); else resolve(stdout); });
+  execFile(textSizeBinary(process.platform, file, process.env), [...args], { timeout: textSizeReadTimeoutMs, windowsHide: true, encoding: 'utf8' }, (error, stdout) => { if (error) reject(error); else resolve(stdout); });
 });
