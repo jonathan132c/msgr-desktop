@@ -304,6 +304,50 @@ test('MSGR-11.145 fail closed: an off-schema record in the slot a new segment wo
   } finally { await h.cleanup(); }
 });
 
+// MSGR-11.138-DESKTOP: start()'s one replay checkpoint remembers several guids in ONE saveProgress. Over an in-memory store it
+// must leave exactly the ring-slot records that remembering them one at a time leaves (MSGR-11.145: no eviction null, at most
+// processedSegments segment records), never a segment past processedSegmentSize, and write the scalar once.
+test('MSGR-11.138 bounds: a multi-guid save fills and opens ring slots exactly as single-guid saves do', async () => {
+  const { readProgress, saveProgress } = await import('../dist/main/sync-progress.js');
+  const memory = () => {
+    const records = new Map(), puts = [];
+    return { records, puts, get: (ns, id) => records.get(`${ns}/${id}`), put: async (ns, id, v) => { puts.push(id); records.set(`${ns}/${id}`, structuredClone(v)); } };
+  };
+  const full = ring - 1;
+  const seeded = Array.from({ length: ring }, () => Array.from({ length: segmentSize }, () => randomUUID()));
+  const seed = async (s) => {
+    for (let n = 0; n < ring; n++) await s.put('inbox', segmentId(n), { format: 'msgr-linked-state-processed/1', guids: seeded[n] });
+    await saveProgress(s, { ...readProgress(s), legacy: null, head: full });
+    s.puts.length = 0;
+  };
+  const guids = Array.from({ length: segmentSize + 6 }, () => randomUUID());
+  const batched = memory(), single = memory();
+  await seed(batched); await seed(single);
+  for (const g of guids) await saveProgress(single, readProgress(single), g);
+  await saveProgress(batched, { ...readProgress(batched), cursor: guids.at(-1) }, guids);
+  const head = full + 2, at = (s, n) => s.get('inbox', segmentId(n));
+  // Logical segments ring and ring + 1 reuse slots 0 and 1: one put each, no null tombstone, then the scalar once.
+  assert.deepEqual(batched.puts, [segmentId(0), segmentId(1), scalarId], 'one put per touched slot, no eviction null, the scalar once');
+  assert.equal(batched.get('inbox', scalarId).head, head);
+  for (let n = 0; n < ring; n++) assert.deepEqual(at(batched, n), at(single, n), `slot ${n} equals the single-guid result`);
+  for (let n = ring; n <= head; n++) assert.equal(at(batched, n), undefined, `no record at the absolute id ${n}`);
+  for (const [key, v] of batched.records) if (key.includes(segmentPrefix)) assert.ok(v && v.guids.length <= segmentSize, `${key} within the segment bound`);
+  assert.deepEqual(at(batched, 0).guids, guids.slice(0, segmentSize));
+  assert.deepEqual(at(batched, 1).guids, guids.slice(segmentSize));
+  // Review nit: a tail longer than the window writes each ring slot at most once (the guids that would leave the window
+  // within this same save are never written), and still leaves exactly what single-guid saves leave.
+  const long = Array.from({ length: (ring + 3) * segmentSize + 5 }, () => randomUUID());
+  const longBatched = memory(), longSingle = memory();
+  await seed(longBatched); await seed(longSingle);
+  for (const g of long) await saveProgress(longSingle, readProgress(longSingle), g);
+  await saveProgress(longBatched, readProgress(longBatched), long);
+  const slotPuts = longBatched.puts.filter((id) => id.startsWith(segmentPrefix));
+  assert.deepEqual(slotPuts, [...new Set(slotPuts)], `each ring slot put at most once (${slotPuts.length} puts, ${new Set(slotPuts).size} slots)`);
+  assert.ok(slotPuts.length <= ring, 'at most processedSegments segment puts');
+  assert.equal(longBatched.get('inbox', scalarId).head, longSingle.get('inbox', scalarId).head, 'the same logical head');
+  for (let n = 0; n < ring; n++) assert.deepEqual(at(longBatched, n), at(longSingle, n), `long tail: slot ${n} equals the single-guid result`);
+});
+
 test('MSGR-11.125 restart: a relaunch resumes the pending response from the cursor and re-processes nothing', async () => {
   const h = await requested();
   let current = h;
