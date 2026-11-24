@@ -27,7 +27,8 @@
 //     Undo (keyboard users need not Tab to the document's end within undoMs); a toast hidden with focus in it returns focus where the delete left it; a
 //     refused delete / Undo is also SHOWN in the non-live #folder-note until the next confirm, a success or unlink.
 //   - the chat-row menu (#row-menu, right-click or Shift+F10 / ContextMenu on a row): "Move to folder" lists the user folders
-//     (the one holding the chat marked) and "Remove from folder"; a choice is one chats.folderMove. MSGR-13.7-DESKTOP: above it,
+//     (the one holding the chat marked) and "Remove from folder"; a choice is one chats.folderMove (MSGR-11.77-DESKTOP: a refused
+//     one is said in #folder-undo-live and shown in #folder-note; a refused reorder is said in #folders-status). MSGR-13.7-DESKTOP: above it,
 //     the chat's own actions: Pin / Unpin (chats.pin, the label from the row's data-pinned), Mark as read (messages.read),
 //     Open in new window (multichat.js's Multi toggle + "+N" button, so the multi-chat column limit decides; at the limit it
 //     opens nothing) and Delete (this device only), which opens the #chat-delete-confirm dialog (focus on Cancel; Cancel /
@@ -44,8 +45,8 @@
 //     Enter saves, Escape cancels; the field is a plain text input), drag-to-reorder (dragstart/dragover/drop) and the
 //     keyboard equivalent (Move up / Move down, or Alt+ArrowUp / Alt+ArrowDown on a folder), and create (#folders-new-name +
 //     Create folder, or Enter). Hidden while this computer is not linked.
-// The main process does not push: chats.folders is polled once a second (one timer at a time) and the tabs are refetched in
-// one batch only when its revision changed. A failed poll changes nothing. Text is written with textContent only. Signals:
+// The main process does not push: chats.folders is polled once a second (one timer at a time; MSGR-11.77-DESKTOP: not while
+// document.hidden, once at once on becoming visible) and the tabs are refetched in one batch only when its revision changed. A failed poll changes nothing. Text is written with textContent only. Signals:
 // #folder-tabs data-state once per poll answer; #folder-menu / #row-menu data-state per open/close; #folders data-state per
 // write answer; #folder-delete-confirm data-state per open/close and data-answer per Cancel / delete answer; #folder-undo
 // data-state per show / expiry / undo answer.
@@ -132,7 +133,9 @@
     tabs.forEach((t, i) => {
       let b = made.get(t.ref);
       if (!b) { b = el('button', 'chip'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'chat-rows'); made.set(t.ref, b); }
+      // MSGR-11.77-DESKTOP: a long name is cut to one line by workspace.css .chip; the title still shows it whole on hover.
       b.dataset.ref = t.ref; b.dataset.kind = t.kind; write(b, label(t));
+      const full = t.kind === 'user' ? t.name : ''; if (b.title !== full) b.title = full;
       b.setAttribute('aria-selected', String(t.ref === active)); b.tabIndex = t.ref === focusRef ? 0 : -1;
       if (t.kind === 'user') b.setAttribute('aria-haspopup', 'menu'); else b.removeAttribute('aria-haspopup');
       if (strip.children[i] !== b) strip.insertBefore(b, strip.children[i] ?? null);
@@ -192,11 +195,14 @@
     strip.dataset.answers = String(++answers);
   };
   let answers = 0;
-  let timer = null;
+  let timer = null, polling = false;
+  // MSGR-11.77-DESKTOP: no poll while document.hidden; one at once on becoming visible, then the 1 s cadence again.
+  const pollNow = () => { polling = true; const next = () => { polling = false; schedule(); }; void refresh().then(next, next); };
   const schedule = () => {
-    if (timer !== null) return;
-    timer = setTimeout(() => { timer = null; void refresh().then(schedule, schedule); }, 1000);
+    if (timer !== null || polling || document.hidden) return;
+    timer = setTimeout(() => { timer = null; if (!document.hidden) pollNow(); }, 1000);
   };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && timer === null && !polling) pollNow(); });
   const reload = () => { revision = null; return refresh(); };
 
   // Menus: one open at a time; the opener gets focus back when one closes by key.
@@ -231,6 +237,8 @@
     };
     const choices = user().map((t) => { const b = item(t.name, t.ref, 'menuitemradio'); b.setAttribute('aria-checked', String(t === holder)); return b; });
     if (holder) choices.push(item('Remove from folder', ''));
+    // MSGR-11.77-DESKTOP review nit (no-folders menu not closable by keyboard): declined, the MSGR-13.7 chat actions come first
+    // in entries(), so showMenu focuses Pin and Escape / Tab close the menu; this disabled placeholder is never focused.
     if (choices.length === 0) choices.push(item('No folders yet. Create one in Settings > Chat folders.', null));
     rowItems.replaceChildren(...choices);
     // MSGR-13.7-DESKTOP: Pin or Unpin from the row's own converged state; Open in new window only where multi-chat runs.
@@ -358,6 +366,7 @@
     if (from === 'settings') { const rest = user(); (rest.length > 0 ? listed.get(rest[Math.min(at, rest.length - 1)].ref)?.item : newName)?.focus(); }
     else focusTab(ok ? active : (tabOf(ref) ? ref : active));
     confirmBox.dataset.answer = ok ? 'done' : 'refused';
+    // MSGR-11.77-DESKTOP review nit (silent failed delete): declined, already said and shown here since MSGR-11.98 R6.
     if (!ok) { announce(`Couldn't delete ${name}.`); showNote(`Couldn't delete ${name}.`); return; }
     restored.ref = ref; restored.from = from; restored.back = document.activeElement;
     write(undoText, `${name} deleted. Its chats are still in All.`); announce(`${name} deleted. Undo is available for 5 seconds: Control or Command Z.`);
@@ -401,10 +410,14 @@
     const b = up(event.target, rowItems, (n) => n.parentNode === rowItems), rowRef = open.ref, opener = open.opener;
     if (!b || b.disabled || rowRef === null) return;
     closeMenu(rowMenu, false);
-    const r = await bridge.invoke('chats.folderMove', { rowRef, folderRef: b.dataset.folder ?? '' }).catch(() => null);
+    const r = await bridge.invoke('chats.folderMove', { rowRef, folderRef: b.dataset.folder ?? '' }).catch(() => null), ok = r !== null && r.done === true;
     await reload();
     opener?.focus();
-    rowMenu.dataset.moved = r && r.done === true ? 'done' : 'refused';
+    // MSGR-11.77-DESKTOP: a refused move is said and shown, as a refused delete is (#folder-undo-live + #folder-note).
+    const failed = ok ? '' : `Couldn't move ${opener?.dataset.title || 'this chat'}.`;
+    if (!ok) announce(failed);
+    showNote(failed);
+    rowMenu.dataset.moved = ok ? 'done' : 'refused';
   });
 
   // MSGR-13.7-DESKTOP: the row menu's Pin / Unpin (chats.pin), Mark as read (the existing messages.read), Open in new window
@@ -516,7 +529,9 @@
     const r = await bridge.invoke('chats.folderReorder', { refs: order.join(' ') }).catch(() => null);
     await reload();
     listed.get(ref)?.item.focus();
-    answered(r && r.done === true ? 'reordered' : 'refused');
+    const ok = r !== null && r.done === true;
+    if (!ok) say('Couldn\'t reorder the folders.'); // MSGR-11.77-DESKTOP: said in #folders-status, as a refused rename / create is
+    answered(ok ? 'reordered' : 'refused');
   };
   const itemAt = (target) => up(target, list, (n) => n.parentNode === list);
   list.addEventListener('click', (event) => {
@@ -554,5 +569,5 @@
   create.addEventListener('click', () => { void make(); });
   newName.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); void make(); } });
 
-  void refresh().then(schedule, schedule);
+  pollNow();
 })();
