@@ -25,6 +25,7 @@ import { alice, bob, cara, extraMemberAcis, groupId, markers, messagesFixture } 
 
 const { messagesRecordId } = messagesApi;
 import { messageFrame, peerDevice, strangerAci, textDoc } from './fixtures/messages/peers.mjs';
+import { within } from './fixtures/unlink/harness.mjs';
 
 const ALICE = 'Alice Liddell', GROUP = 'Book club';
 /** Every byte that left this computer (request bodies, paths, socket frames it sent). */
@@ -383,6 +384,31 @@ test('AC1 an unreachable member costs at most one window of bundles, and the ret
     await f.h.reconnect(); await f.settled('reconnected');
     assert.deepEqual(f.groupPuts().map((p) => p.status), [200]);
   } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.161 N3 a text\'s relay 200 drains the retained queue while its history re-seal is still held (RED against ack-before-drain on the lane)', async () => {
+  const f = await messagesFixture();
+  let releaseAck = () => {}, gate;
+  try {
+    const victim = othersInGroup(f)[0], victimDevices = f.accounts.get(victim);
+    f.accounts.delete(victim);
+    assert.equal((await f.call('messages.send', { ref: await f.ref(GROUP), text: 'retained behind an ack', quoteRef: '' })).state, 'waiting');
+    await f.settled('group text retained');
+    assert.deepEqual(f.groupPuts(), []);
+    f.accounts.set(victim, victimDevices); f.h.clock.now += COOL_DOWN + 1;
+    // Hold the acknowledged text's history read + re-seal (search.ts markSent), as a slow segment validation would.
+    const history = f.h.search, acks = [], held = new Promise((resolve) => { releaseAck = resolve; });
+    let entered; const reached = new Promise((resolve) => { entered = resolve; });
+    f.h.search = { ...history, markSent: async (...args) => { acks.push(args); entered(); await held; return history.markSent(...args); } };
+    gate = f.h.holdNextPut(`/v1/groups/${groupId}/messages`);
+    f.messages.answered({ id: `message-${f.h.clock.now}-1`, destinationAci: alice }, { kind: 'sent' });
+    await within(reached, 'the relay 200 reached the history acknowledgement', 20_000);
+    await within(gate.entered, 'the retained group text reached the relay while the acknowledgement is held', 20_000);
+    assert.equal(acks.length, 1, 'the acknowledgement is still the one in flight');
+    gate.release(); releaseAck(); await f.settled('drain and acknowledgement settled');
+    assert.deepEqual(f.groupPuts().map((p) => p.status), [200], 'the retained text left once');
+    assert.equal(acks.length, 2, 'then the group text\'s own relay 200 acknowledged it (each text once, by its 200)');
+  } finally { gate?.release(); releaseAck(); await f.cleanup(); }
 });
 
 test('AC1 persists encrypted and the relay holds no plaintext or key: byte scans of the store and of everything sent', async () => {

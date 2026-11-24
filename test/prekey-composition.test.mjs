@@ -276,7 +276,8 @@ test('main.ts composes maintenance from the linked context, kicks it at launch a
   assert.match(main, /from '\.\/prekey-ports\.js'/);
   assert.match(main, /createPrekeyWorker\(\{ store: \(\) => openStore, native: linkNative, origin, send: httpsAuthed\(origin, 30000\), now: Date\.now,/);
   assert.match(main, /t\.unref\(\)/);
-  assert.match(main, /openStore = opened\.store;\s*voiceSuspended = false;[\s\S]{0,600}?void link\.newCode\(\);\s*void prekeys\.kick\(\);\s*return link;/, 'composeLink kicks a tick once the store is open');
+  // The window spans composeLink's body only (MSGR-23.4-DESKTOP added the launch stories sweep before the link flow).
+  assert.match(main, /openStore = opened\.store;\s*voiceSuspended = false;[\s\S]{0,700}?void link\.newCode\(\);\s*void prekeys\.kick\(\);\s*return link;/, 'composeLink kicks a tick once the store is open');
   assert.match(main, /onLinked: \(\) => \{[^}]*void prekeys\.kick\(\);/);
   assert.match(main, /void prekeys\.stop\(\);/);
 });
@@ -292,7 +293,7 @@ test('main.ts wires the shared worker and drain into the wipe and constructs a f
     'generation, persistence and publication all finish before the session queue is released');
   assert.match(main, /function composePrekeys\(\) \{[\s\S]*?exclusive: \(work\) => initialSync\.exclusive\(work\) \}\);/,
     'main.ts runs every tick on the session queue');
-  assert.match(main, /closeStore: async \(\) => \{ openStore = null; await voice\.settled\(\); await prekeys\.stop\(\);/,
+  assert.match(main, /closeStore: async \(\) => \{ stories\.stop\(\); openStore = null; await voice\.settled\(\); await prekeys\.stop\(\);/,
     'the wipe stops maintenance and waits out an in-flight tick before closing and deleting the store');
   assert.match(main, /relink: async \(\) => \{ prekeys = composePrekeys\(\); await composeLink\(\);/);
 });

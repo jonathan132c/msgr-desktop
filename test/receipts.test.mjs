@@ -7,9 +7,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accountView } from '../dist/main/account-sync-reducers.js';
 import { chatRef } from '../dist/main/chats.js';
+import { encodeReceipt, encodeText } from '../dist/main/messages-codec.js';
+import { messagesRecordId, readMessagesProgress } from '../dist/main/messages-progress.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { alice, bob, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
+import { within } from './fixtures/unlink/harness.mjs';
 import { reportService } from './fixtures/report/state.mjs';
 import { messageFrame, peerDevice, textDoc } from './fixtures/messages/peers.mjs';
 
@@ -309,5 +312,102 @@ test('at rest and in egress: no receipt or readSync plaintext reaches the disk, 
     for (const needle of ['"receipt"', '"readSync"', 'quartz-lantern-inbound', `${alice}:${T}`]) assert.ok(!egress.includes(needle), needle);
     const found = await scanForSecrets(f.h.linked.s.dir, ['quartz-lantern-inbound', '"receipt"', `receipt:${alice}`]);
     assert.deepEqual(found, [], 'nothing in the clear on disk');
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-11.82-DESKTOP fast-follow (review nits of MSGR-14.2-DESKTOP), tests named MSGR-11.82 N1..N4. Each goes red on the base
+// (fixtures/messages/prefix-red-msgr-11-82.mjs, retained/msgr-11-82-prefix-red.log).
+/** Seeds the sealed msgr-messages/1 progress record's retained items, exactly the shape messages.ts retain() leaves for an item it could not seal. */
+const retainAll = async (f, items) => { const store = f.h.store(); await store.put(syncNamespace, messagesRecordId, { ...readMessagesProgress(store), outbound: items }); };
+const retainedItem = (peerAci, timestamp, doc) => { const item = { peerAci, timestamp, doc: doc.toString('base64') }; doc.fill(0); return item; };
+const block = (timestamp, peerAci, blocked) => ({ v: 1, kind: 'blockSync', timestamp, peerAci, blocked });
+const settleMs = 60_000;
+
+test('MSGR-11.82 N1 a retained delivery receipt to a peer blocked since it was retained is retired by the reconnect drain: nothing reaches the peer', async () => {
+  const f = await messagesFixture({ aliceDevices: 1 });
+  try {
+    const T = f.h.clock.now - 60_000;
+    await retainAll(f, [retainedItem(alice, f.h.clock.now - 1, encodeReceipt('delivery', [T]))]);
+    await f.h.phoneSends([block(f.h.clock.now, alice, true)]);
+    const before = f.messages.refusals().unsupported, relay = f.h.requests.length;
+    await f.h.reconnect(); await f.settled('reconnect drain');
+    assert.deepEqual(f.h.requests.slice(relay).filter((r) => r.path.includes(alice)), [], 'no bundle fetch and no PUT for the blocked peer (pre-fix: the receipt was re-sent)');
+    assert.equal(f.messages.refusals().unsupported - before, 1, 'counted once as a refusal');
+    assert.deepEqual(readMessagesProgress(f.h.store()).outbound, [], 'retired: never re-sent on a later drain');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.82 N1 read receipts turned off: a retained READ receipt is retired, while a retained delivery receipt (never preference gated) and text behind it still leave', async () => {
+  const f = await messagesFixture({ aliceDevices: 1 });
+  try {
+    const a1 = f.device(alice, 1), T = f.h.clock.now - 60_000, S = f.h.clock.now - 10;
+    await f.h.phoneSends([privacy(f.h.clock.now - 2, true)]);
+    await retainAll(f, [retainedItem(alice, S, encodeReceipt('read', [T])), retainedItem(alice, S + 1, encodeReceipt('delivery', [T])),
+      retainedItem(alice, S + 2, encodeText(S + 2, 'retained words'))]);
+    await f.h.phoneSends([privacy(f.h.clock.now - 1, false)]);
+    assert.equal(readApplied(f.h.store()).settings.readReceipts, false);
+    const before = f.messages.refusals().unsupported;
+    await f.h.reconnect(); await f.settled('reconnect drain');
+    const docs = (await f.reads(a1)).map((d) => JSON.parse(d.text));
+    assert.deepEqual(docs.map((d) => (d.kind === 'receipt' ? `${d.kind}:${d.type}` : `${d.kind}:${d.body}`)), ['receipt:delivery', 'text:retained words'],
+      'pre-fix: the read receipt left too');
+    assert.equal(f.messages.refusals().unsupported - before, 1);
+    assert.deepEqual(readMessagesProgress(f.h.store()).outbound, [], 'the read receipt retired, the rest delivered');
+  } finally { await f.cleanup(); }
+});
+
+/** Pushes `frames` while another job holds the serial lane, each queued on it behind the held job (a burst), then returns the lane hold. */
+async function burst(f, frames) {
+  const lane = f.holdLane();
+  await within(lane.entered, 'another job holds the serial lane', settleMs);
+  for (const frame of frames) { const queued = f.laneQueued(); f.h.push([frame]); await within(queued, 'a pushed envelope queued on the lane', settleMs); }
+  return lane;
+}
+const aliceBurst = async (f, T) => {
+  const a1 = f.device(alice, 1);
+  await f.pairWith(a1);
+  return [await f.frame(a1, textDoc(T, 'burst one')), await f.frame(a1, textDoc(T + 1, 'burst two')), await f.frame(a1, textDoc(T + 2, 'burst three'))];
+};
+
+test('MSGR-11.82 N2 a burst of pushed texts from one peer is acknowledged with ONE delivery receipt naming every timestamp, not one per envelope', async () => {
+  const f = await messagesFixture({ aliceDevices: 1 });
+  try {
+    const a1 = f.device(alice, 1), T = f.h.clock.now - 60_000, lane = await burst(f, await aliceBurst(f, T));
+    await within(lane.release(), 'the held job finished', settleMs);
+    await f.settled('burst handled');
+    assert.deepEqual(await receiptsAt(f, a1), [receipt('delivery', [T, T + 1, T + 2])], 'pre-fix: three receipts of one timestamp each');
+    // A lone pushed text is still acknowledged at once (its batch is itself).
+    await f.deliver([await f.frame(a1, textDoc(T + 3, 'alone'))]);
+    assert.deepEqual(await receiptsAt(f, a1), [receipt('delivery', [T + 3])]);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.82 N3 a batch of fresh texts reads the chat list ONCE (one chats.ts row rebuild), not once per recorded text', async () => {
+  const f = await messagesFixture({ aliceDevices: 1 });
+  try {
+    const T = f.h.clock.now - 60_000, lane = await burst(f, await aliceBurst(f, T));
+    const reads = f.memberReads.count, barrier = f.holdLane(); // queued behind the three envelopes: entered once their batch (and its flush) is through
+    await within(lane.release(), 'the held job finished', settleMs);
+    await within(barrier.entered, 'the burst batch was handled', settleMs);
+    const batchReads = f.memberReads.count - reads;
+    await within(barrier.release(), 'the barrier job finished', settleMs); // released before asserting: cleanup never waits on a held lane
+    await f.settled('burst handled');
+    assert.equal(batchReads, 1, 'pre-fix: one members() call per fresh text');
+    assert.deepEqual((await f.transcript(ALICE)).map((r) => r.text), ['burst one', 'burst two', 'burst three'], 'every text recorded');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.82 N4 a peer receipt moves only its own chat\'s messages.open revision: another open chat keeps its revision (no rebuild)', async () => {
+  const f = await messagesFixture();
+  try {
+    const own = f.h.ctx.aci, a1 = f.device(alice, 1), [T] = await sendToAlice(f, ['to alice']);
+    await f.call('messages.send', { ref: await f.ref(GROUP), text: 'to the group', quoteRef: '' });
+    await f.settled('sent to the group');
+    const alicePrior = await open(f, ALICE), groupPrior = await open(f, GROUP);
+    await f.deliver([await f.frame(a1, receipt('delivery', [T]))]);
+    assert.equal(stateOf(f, own, T), 'delivery');
+    assert.notEqual((await open(f, ALICE)).revision, alicePrior.revision, 'the receipt\'s chat repaints');
+    assert.equal((await open(f, GROUP)).revision, groupPrior.revision, 'another open chat keeps its revision (pre-fix: the global counter moved it)');
+    assert.deepEqual([f.receipts.revision([`${own}:${T}`]), f.receipts.revision([`${own}:${T + 999_999}`]), f.receipts.revision()], [1, 0, 1]);
   } finally { await f.cleanup(); }
 });

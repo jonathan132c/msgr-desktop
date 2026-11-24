@@ -12,6 +12,8 @@ export const noPrompt = Object.freeze({ hidden: true, text: '', version: '', not
 
 export async function loadDeliveryUi(answer) {
   const source = await readFile(new URL('../../../src/renderer/delivery.js', import.meta.url), 'utf8');
+  // MSGR-11.67-DESKTOP: the shared offer rules load first, as index.html orders them.
+  const offer = await readFile(new URL('../../../src/renderer/update-offer.js', import.meta.url), 'utf8');
   const log = []; let onRender = () => {};
   const element = (tag, id = null) => ({ tag, id, textContent: '', hidden: false, disabled: false, className: '', children: [], listeners: {},
     replaceChildren(...nodes) { this.children = nodes; }, addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); } });
@@ -30,7 +32,8 @@ export async function loadDeliveryUi(answer) {
   const timers = []; let armed = 0, onArm = () => {};
   const setTimeout = (fn, ms) => { timers.push({ fn, ms }); armed++; onArm(); return armed; };
   const document = { getElementById: (id) => nodes[id] ?? null, createElement: (tag) => element(tag) };
-  vm.runInNewContext(source, { window: { msgr: Object.freeze({ invoke }) }, document, setTimeout });
+  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }) }, document, setTimeout });
+  vm.runInContext(offer, context); vm.runInContext(source, context);
   const rendered = (n) => within(new Promise((resolve) => { onRender = () => { if (log.length >= n) resolve(log[n - 1]); }; onRender(); }), `delivery UI render ${n}`);
   const scheduled = (n) => within(new Promise((resolve) => { onArm = () => { if (armed >= n) resolve(); }; onArm(); }), `delivery UI poll ${n} armed`);
   /** Fires every timer pending now (not ones they arm); returns how many ran. */

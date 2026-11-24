@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "35ecdbb88bbb2e557bd09a21a1d370970f71b5ca16b190d853c4d0d01e259c4f",
-  "startedAt": "2026-11-20T05:39:41.854Z",
+  "sourceDigest": "da56ff6731c1cbd096e59edfb7e3db8a88b8d97d4f6bf752a6a7be94d5d8095d",
+  "startedAt": "2026-11-23T22:10:45.117Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -94,7 +94,7 @@
     {
       "name": "canary: baseline global scan saw Chromium globals",
       "pass": true,
-      "observed": 1235
+      "observed": 1236
     },
     {
       "name": "the preload adds exactly one global, msgr (no registration or recovery-key surface)",
@@ -225,8 +225,11 @@
       "name": "diagnostics: persisted consent and crash records are authenticated ciphertext",
       "pass": true,
       "observed": {
-        "consentEncrypted": true,
-        "crashEncrypted": true
+        "consentSealed": true,
+        "crashSealed": true,
+        "consentPlaintext": false,
+        "crashPlaintext": false,
+        "crashLinesDecrypted": 1
       }
     },
     {
@@ -533,6 +536,7 @@
           "composer-field:textarea",
           "onboarding-name:text",
           "diagnostics-opt-in:checkbox",
+          "sounds-toggle:checkbox",
           "folders-rename-name:text",
           "folders-new-name:text",
           "username-input:text"
@@ -886,11 +890,11 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "36fc716a68a54452f7828ab268bdb7064a342f4a8b5e0a8026db069f0990e619"
+            "sha256": "a665de4e9332f3bce9cfd546f7e48b02b4dfdf0502e246eb68eb2e6e78be6a11"
           },
           {
             "file": "darwin-arm64-preview-loading.png",
-            "sha256": "89ec55e3db34ad1dd202c87ea8f57130edbd599b26d95de21e3d6b7d4405a29a"
+            "sha256": "52d1e1a7bb1438d3660d8d010843b1f0cce4b4912442a1ad4d468e5e4af96315"
           }
         ]
       }
@@ -1008,6 +1012,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-20T05:39:53.037Z",
+  "finishedAt": "2026-11-23T22:11:11.534Z",
   "result": "pass"
 }

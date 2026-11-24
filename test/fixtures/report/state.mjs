@@ -5,7 +5,8 @@
 // search.ts recordMessageHistory, its activity through chats.ts recordConversationActivity, its draft through outbox.ts
 // saveDraft. FAKES: only the harness's network edge (it records every request and answers as msgr-server does), the clock
 // and, when a scenario asks (`faults`), a search port whose deleteConversation throws its first n calls (an injected store-
-// write failure part-way). Every wait is on a production settled() signal, bounded and named.
+// write failure part-way) or (`beforeEmit`, MSGR-11.111-DESKTOP) a hook run ONCE at the emit port, after the purge and before the
+// blockSync applies (an arrival in between). Every wait is on a production settled() signal, bounded and named.
 // MSGR_REPORT_GUARD=off (the retained pre-fix red run ONLY, fixtures/report/prefix-red.mjs) hands the service the requests
 // listed at its FIRST call, frozen: the shape of a Report that does not re-derive the ref against the requests listed NOW, so
 // a duplicate Report finds the request again; the duplicate-retry assertions must go red under it.
@@ -28,14 +29,17 @@ export const markers = Object.freeze(['quartz-report-request-body', 'quartz-repo
 export const reportService = (h) => createChatReport({ store: () => h.store(), linked: () => true, pending: () => h.chats.pending(), chats: () => h.chats,
   search: () => h.search, saveDraft: (id, text, at) => h.mailbox.saveDraft(id, text, at), emit: (event) => h.account.emit(event), now: () => h.clock.now });
 
-/** Composes the production request + report services and boundaries over harness `h` (`faults.deleteConversation`: throws left). */
-export function composeReport(h, { faults = null } = {}) {
+/** Composes the production request + report services and boundaries over harness `h` (`faults.deleteConversation`: throws left;
+ * `beforeEmit(h, event)`: awaited once, right before the first blockSync reaches account-sync.ts emit). */
+export function composeReport(h, { faults = null, beforeEmit = null } = {}) {
   const r = composeRequests(h);
+  let hook = beforeEmit;
+  const emit = async (event) => { if (hook) { const run = hook; hook = null; await run(h, event); } return h.account.emit(event); };
   let frozen = null;
   const pending = () => (process.env.MSGR_REPORT_GUARD === 'off' ? (frozen ??= h.chats.pending()) : h.chats.pending());
   const search = () => (faults && faults.deleteConversation > 0 ? { deleteConversation: async () => { faults.deleteConversation--; throw new Error('injected store-write failure'); } } : h.search);
   const report = createChatReport({ store: () => h.store(), linked: () => r.link.linked, pending, chats: () => h.chats, search,
-    saveDraft: (id, text, at) => h.mailbox.saveDraft(id, text, at), emit: (event) => h.account.emit(event), now: () => h.clock.now });
+    saveDraft: (id, text, at) => h.mailbox.saveDraft(id, text, at), emit, now: () => h.clock.now });
   const handlers = Object.freeze({ ...r.handlers, ...chatReportBoundary(() => report) });
   /** One dispatcher call over the request AND report boundaries (the renderer's whole surface here); answers kept in `responses`. */
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {

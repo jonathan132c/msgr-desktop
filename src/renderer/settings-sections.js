@@ -5,10 +5,10 @@
 //     html[data-theme] override the rail's theme toggle (ui.js) writes; this script holds no capability and stores nothing
 //     (MSGR-16.5-DESKTOP: appearance.js saves a trusted choice on this computer and restores it); Match system removes the override. A rail toggle moves the checked card too (an observer on html[data-theme]); ui.js relabels the rail
 //     toggle on the change (the label's one owner). Arrow keys move and choose within the group (one tab stop, roving tabindex).
-//   - #privacy: READ-ONLY. The phone's synced Read receipts / link previews switches from the existing sync.status, shown once
+//   - #privacy: the phone's READ-ONLY synced Read receipts / link previews switches from the existing sync.status, shown once
 //     the initial state applied (data-state="ready"); without the bridge, a refused call or before the state applied it says
-//     unavailable (data-state="unavailable"). No capability changes a privacy setting from this computer, so there is no switch.
-//     Read at load and each time Settings opens.
+//     unavailable (data-state="unavailable"). Read at load and each time Settings opens. The separate local Stories switch is
+//     owned by stories.js (MSGR-23.4-DESKTOP); it never changes these phone-synced settings.
 //   - #backups (MSGR-16.9-DESKTOP): READ-ONLY. The phone-synced Status, Plan and Last backup from backups.status, every word the
 //     main process's (backups.ts); the section's data-state is the answer's ready | stale | unavailable and #backups-state carries
 //     data-backup (the phone's state) so only a ready On is drawn in the accent. Without the bridge or on a refused call it says

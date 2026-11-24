@@ -42,7 +42,7 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/prekey-ports.ts',
   // MSGR-12.12-DESKTOP: the delivery session main.ts composes on the watcher's socket, its codec, mailbox, ports, boundary and status UI.
   'src/main/delivery.ts', 'src/main/delivery-codec.ts', 'src/main/outbox.ts', 'src/main/delivery-ports.ts', 'src/main/delivery-boundary.ts',
-  'src/renderer/delivery.js',
+  'src/renderer/delivery.js', 'src/renderer/update-offer.js',
   // MSGR-12.7-DESKTOP: the initial sync main.ts composes at launch, its codec, ports, boundary and the Conversations region.
   'src/main/sync.ts', 'src/main/sync-codec.ts', 'src/main/sync-ports.ts', 'src/main/sync-boundary.ts', 'src/renderer/sync.js',
   // MSGR-13.1-DESKTOP: the workspace's renderer UI-state script (no authority) and its theme file, loaded by the entrypoint.
@@ -63,6 +63,8 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/chat-requests.ts', 'src/main/chat-requests-boundary.ts', 'src/renderer/requests.js',
   // MSGR-14.1-DESKTOP: the message coordinator, its codec and boundary main.ts composes at launch, and the composer script.
   'src/main/messages.ts', 'src/main/messages-api.ts', 'src/main/messages-codec.ts', 'src/main/messages-boundary.ts', 'src/renderer/compose.js',
+  // MSGR-11.161-DESKTOP: the send-state module messages.ts imports (acknowledgeText, recoverSentTexts) runs at launch too.
+  'src/main/message-send-state.ts',
   // MSGR-14.15-DESKTOP: the message-link policy and the messages.openUrl boundary main.ts composes at launch.
   'src/main/links.ts', 'src/main/links-boundary.ts',
   // MSGR-14.2-DESKTOP: the receipts service main.ts composes at launch (messages.read, the messages.list state).
@@ -117,7 +119,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/voice-playback.ts', 'src/main/voice-media.ts', 'src/main/voice-media-electron.ts', 'src/main/voice-lifecycle.ts', 'src/main/voice-boundary.ts',
   'src/preload/voice-media.cjs', 'src/renderer/voice.js', 'src/renderer/voice-media.html', 'src/renderer/voice-media.js',
   // MSGR-19.3-DESKTOP: the in-app toast script and its theme file.
-  'src/renderer/toasts.js', 'src/renderer/toasts.css']);
+  'src/renderer/toasts.js', 'src/renderer/toasts.css',
+  // MSGR-23.4-DESKTOP: the store-backed Stories service, its typed boundary and the renderer's new capability caller.
+  'src/main/stories.ts', 'src/main/stories-boundary.ts', 'src/renderer/stories.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

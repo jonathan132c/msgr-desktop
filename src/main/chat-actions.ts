@@ -5,7 +5,7 @@ import { attachmentNamespace, attachmentRecordId } from './attachments.js';
 import { thumbNamespace, thumbRecordId } from './attachment-thumbs.js';
 import type { ChatMember, Chats } from './chats.js';
 import type { DeviceStore } from './device-store.js';
-import type { MessageSearch } from './search.js';
+import { maxSegments, segmentSize, type MessageSearch } from './search.js';
 import { isLowerUuid } from './sync-codec.js';
 
 /**
@@ -22,7 +22,10 @@ import { isLowerUuid } from './sync-codec.js';
  *     and protected thumbnail record (null tombstones: the pointer held the only key to its stored ciphertext), and its draft
  *     (outbox.ts saveDraft '' directly, never messages.ts, whose save would emit a draftSync). It emits NOTHING: no account-state
  *     event, no outbox entry, no request; these ports hold no sender at all, and there is no wire kind for a local-only delete
- *     (deleteSync is account-scoped and never produced here). The phone and this account's other devices keep the chat.
+ *     (deleteSync is account-scoped and never produced here). The phone and this account's other devices keep the chat. The
+ *     purge after removeLocal is purgeConversationMessages(), which chat-report.ts's Report shares (MSGR-11.111-DESKTOP).
+ *     MSGR-11.99-DESKTOP: the same steps, journalled (inbox/chat-purge, below): a purge that fails after the tombstone hid the
+ *     chat is completed by the next action (either one, also after a relaunch) instead of leaving its history stored.
  * Named gaps: the stored attachment ciphertext stays until the one wipe (unopenable: its pointer is gone; the store has no
  * attachment delete); account-scoped per-chat state in profile/account-state (receipts, reactions, the chat pin, folder
  * membership) is synced state and stays.
@@ -58,6 +61,54 @@ export function pinTarget(m: ChatMember, own: string | null): { scope: DraftScop
   return isLowerUuid(own) ? { scope: 'noteToSelf', target: own } : null;
 }
 
+/**
+ * The ONE local purge of a conversation's messages on this computer (MSGR-11.111-DESKTOP: shared by deleteLocal and
+ * chat-report.ts): the history and its index (search.ts deleteConversation), each removed message's attachment pointer and
+ * protected thumbnail (null tombstones, only where a record exists) and the draft (outbox.ts saveDraft '' directly: no
+ * draftSync). Sends nothing. Answers the removed message refs.
+ */
+export async function purgeConversationMessages(store: Pick<DeviceStore, 'get' | 'put'>, search: Pick<MessageSearch, 'deleteConversation'>,
+  saveDraft: ChatActionsPorts['saveDraft'], id: string, now: number): Promise<readonly string[]> {
+  const removed = await search.deleteConversation(id);
+  await nullMessageRecords(store, removed);
+  await saveDraft(id, '', now);
+  return removed;
+}
+/** Nulls each message's attachment pointer and protected thumbnail record where one exists. */
+export async function nullMessageRecords(store: Pick<DeviceStore, 'get' | 'put'>, messageRefs: readonly string[]): Promise<void> {
+  for (const messageRef of messageRefs) {
+    if (store.get(attachmentNamespace, attachmentRecordId(messageRef)) !== undefined) await store.put(attachmentNamespace, attachmentRecordId(messageRef), null);
+    if (store.get(thumbNamespace, thumbRecordId(messageRef)) !== undefined) await store.put(thumbNamespace, thumbRecordId(messageRef), null);
+  }
+}
+
+/**
+ * MSGR-11.99-DESKTOP: the pending-purge journal. A delete hides its chat FIRST (the tombstone), so a purge that fails after it
+ * must stay retryable: ONE sealed inbox/chat-purge msgr-chat-purge/1 {format, pending: [{conversationId, messages}]} names
+ * every delete whose purge has not finished, written BEFORE the tombstone and again (with the removed message refs: a second
+ * deleteConversation names nothing, so the attachment pointers would otherwise be lost) before the pointers are nulled, and
+ * cleared once the purge finished. Every action drains it first. Off-schema: refused (a delete) and never overwritten.
+ */
+export const purgeNamespace = 'inbox', purgeRecordId = 'chat-purge', purgeFormat = 'msgr-chat-purge/1';
+/** Bounds: pending deletes, and message refs PER delete (every slot of one chat's history at most). */
+export const maxPendingPurges = 100, maxPurgeMessages = maxSegments * segmentSize;
+type PendingPurge = { conversationId: string; messages: string[] };
+function readPurges(store: Pick<DeviceStore, 'get'>): PendingPurge[] {
+  const v: unknown = store.get(purgeNamespace, purgeRecordId);
+  if (v === undefined || v === null) return [];
+  const r = v as Record<string, unknown>;
+  if (typeof v !== 'object' || Array.isArray(v) || Object.keys(r).join() !== 'format,pending' || r.format !== purgeFormat
+    || !Array.isArray(r.pending) || r.pending.length > maxPendingPurges) throw refused();
+  const pending = r.pending as unknown[];
+  const valid = (p: unknown): p is PendingPurge => typeof p === 'object' && p !== null && !Array.isArray(p)
+    && Object.keys(p).join() === 'conversationId,messages' && typeof (p as PendingPurge).conversationId === 'string'
+    && (p as PendingPurge).conversationId.length > 0 && (p as PendingPurge).conversationId.length <= 128
+    && Array.isArray((p as PendingPurge).messages) && (p as PendingPurge).messages.every(isRef);
+  if (!pending.every(valid) || new Set(pending.map((p) => p.conversationId)).size !== pending.length
+    || pending.some((p) => p.messages.length > maxPurgeMessages)) throw refused();
+  return pending.map((p) => ({ conversationId: p.conversationId, messages: [...p.messages] }));
+}
+
 export function createChatActions(ports: ChatActionsPorts): ChatActions {
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
@@ -67,11 +118,45 @@ export function createChatActions(ports: ChatActionsPorts): ChatActions {
     if (!isRef(ref)) throw refused();
     return ports.chats().members().find((m) => m.row.ref === ref);
   };
+  const writePurges = (store: Pick<DeviceStore, 'put'>, pending: readonly PendingPurge[]) => {
+    if (pending.length > maxPendingPurges || pending.some((p) => p.messages.length > maxPurgeMessages)) throw refused();
+    return store.put(purgeNamespace, purgeRecordId, { format: purgeFormat, pending });
+  };
+  /** One delete's purge, journalled: the removed refs are retained before any pointer is nulled; done = its entry leaves. */
+  const purge = async (store: Pick<DeviceStore, 'get' | 'put'>, pending: PendingPurge[], entry: PendingPurge) => {
+    const removed = await ports.search().deleteConversation(entry.conversationId);
+    if (removed.length > 0) { entry.messages = [...new Set([...entry.messages, ...removed])]; await writePurges(store, pending); }
+    await nullMessageRecords(store, entry.messages);
+    await ports.saveDraft(entry.conversationId, '', ports.now());
+    pending.splice(pending.indexOf(entry), 1);
+    await writePurges(store, pending);
+  };
+  /**
+   * Completes every journalled purge whose chat is still hidden (one listed again, by a newer message or New message, has
+   * only its retained message refs nulled and leaves the journal: purging its history now would take what arrived after
+   * the delete). Failures leave the journal
+   * naming the work for the next action; they never fail the action that drained.
+   */
+  const drain = async (store: Pick<DeviceStore, 'get' | 'put'>) => {
+    try {
+      const pending = readPurges(store);
+      if (pending.length === 0) return;
+      const shown = new Set(ports.chats().members().map((m) => m.id));
+      for (const entry of [...pending]) {
+        if (!shown.has(entry.conversationId)) { await purge(store, pending, entry); continue; }
+        // Its retained refs name messages removed BEFORE the delete: nulling them cannot touch what arrived later.
+        await nullMessageRecords(store, entry.messages);
+        pending.splice(pending.indexOf(entry), 1);
+        await writePurges(store, pending);
+      }
+    } catch { /* retried by the next action; the journal still names it */ }
+  };
   return Object.freeze({
     pin: (ref: string, onTop: boolean) => serial(async () => {
       if (typeof onTop !== 'boolean') throw refused();
       const m = listed(ref), store = linked() ? ports.store() : null;
       if (!store || !m) return false;
+      await drain(store);
       const state = readAccountState(store), id = pinTarget(m, ports.ownAci());
       if (!id) throw refused();
       if (m.row.pinned === onTop) return true;
@@ -83,15 +168,15 @@ export function createChatActions(ports: ChatActionsPorts): ChatActions {
     deleteLocal: (ref: string) => serial(async () => {
       const m = listed(ref), store = linked() ? ports.store() : null;
       if (!store || !m) return false;
+      await drain(store);
+      // MSGR-11.99-DESKTOP: journalled BEFORE the tombstone, so a purge that fails after the chat is hidden is retried.
+      const pending = readPurges(store);
+      let entry = pending.find((p) => p.conversationId === m.id);
+      if (!entry) { entry = { conversationId: m.id, messages: [] }; pending.push(entry); await writePurges(store, pending); }
       const chats = ports.chats();
       await chats.removeLocal(m.id);
       await chats.settled();
-      const removed = await ports.search().deleteConversation(m.id);
-      for (const messageRef of removed) {
-        if (store.get(attachmentNamespace, attachmentRecordId(messageRef)) !== undefined) await store.put(attachmentNamespace, attachmentRecordId(messageRef), null);
-        if (store.get(thumbNamespace, thumbRecordId(messageRef)) !== undefined) await store.put(thumbNamespace, thumbRecordId(messageRef), null);
-      }
-      await ports.saveDraft(m.id, '', ports.now());
+      await purge(store, pending, entry);
       return true;
     }),
     settled: async () => { await queue.catch(() => undefined); },

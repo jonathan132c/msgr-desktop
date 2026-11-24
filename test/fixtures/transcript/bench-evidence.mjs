@@ -36,6 +36,16 @@ export function comparison(scroll) {
 /** Proposed targets. The fps floor: a perfect 60 Hz vsync measures 59.9x over a finite trace, so "60 fps" is met at >= 59. */
 export const targets = Object.freeze({ openPaintMs: 300, fps: 60, fpsFloor: 59 });
 export const openMetric = 'p95 over the warm opens of: row click -> the animation frame after the first frame that started after the transcript load landed (that load\'s frame has been presented)';
+/** MSGR-11.76-DESKTOP: the warm opens re-open the same chat with no write, a fixed clock and no expiry, so every one is served
+ * from search.ts's cached derive. The cold (first) open, which derives the chat from the store, is judged against the same
+ * target too, and openPaint.met holds only when both are met, so `met` never means "fully cached re-opens only". */
+export const coldOpenMetric = 'the first (cold, uncached derive) open of: the same row click -> presented-frame measurement';
+/** The openPaint target, derived from the per-open timings alone (the gate re-derives it field by field). */
+export function openPaintTarget(perOpen) {
+  const warm = perOpen.slice(1).map((o) => o.paintMs), measuredMs = round(percentile(warm, 95)), coldMs = perOpen[0].paintMs;
+  const warmMet = measuredMs <= targets.openPaintMs, coldMet = coldMs <= targets.openPaintMs;
+  return { proposedMs: targets.openPaintMs, metric: openMetric, measuredMs, warmMet, coldMetric: coldOpenMetric, coldMs, coldMet, met: warmMet && coldMet };
+}
 export const scrollMetric = 'mean frames per second over the programmatic scroll, from the recorded requestAnimationFrame timestamps';
 export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/search-boundary.ts', 'src/main/device-store.ts', 'src/main/security.ts',
   'src/preload/preload.cjs', 'src/renderer/index.html', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/chats.js', 'src/renderer/search.js',

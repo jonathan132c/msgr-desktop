@@ -13,10 +13,11 @@
 // unlocked; `links.closed` plays the store closed for its linked port) and attachments.thumbnail in attachments-boundary.ts.
 import { EventEmitter } from 'node:events';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, open, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { attachmentRoutes, readPicked, signedTransfer, writeChosenFile } from '../../../dist/main/attachment-ports.js';
+import { attachmentRoutes, readChunkBytes, readPicked, signedTransfer, writeChosenFile } from '../../../dist/main/attachment-ports.js';
+import { createChunkSealer } from '../../../dist/main/attachments-codec.js';
 import { createAttachments, liveMessage } from '../../../dist/main/attachments.js';
 import { attachmentsBoundary } from '../../../dist/main/attachments-boundary.js';
 import { createMediaDecoder } from '../../../dist/main/media-decoder.js';
@@ -76,6 +77,33 @@ export const cap = 104_857_600, chunk = 1_048_576;
 export const marker = 'garnet-attachment-marker';
 /** `size` bytes of a recognisable plaintext: the marker repeated (so any 1 KiB window of it contains one). */
 export const plaintextOf = (size) => { const b = Buffer.alloc(size); for (let at = 0; at < size; at += marker.length) b.write(marker, at, 'latin1'); return b; };
+/**
+ * MSGR-14.19-DESKTOP: spy on REAL reads without copying the allocation. A short read leaves a canary in its unread suffix;
+ * `faultAt` is a one-based read number, `fault` is eof or reject (the latter writes actual file bytes before rejecting).
+ * Only booleans describing the pre-cleanup bytes are retained alongside their original references; nothing is logged.
+ */
+export function pickedReadSpy({ shortReadBytes = readChunkBytes, faultAt = null, fault = null } = {}) {
+  const entries = [], state = { opens: 0, closes: 0 };
+  const deps = { stat, async open(path, flags) {
+    const handle = await open(path, flags); state.opens++;
+    return {
+      async read(buffer, offset, length, position) {
+        const previous = entries.at(-1), entry = { buffer, bytesRead: 0, sawPlaintext: false, suffixCanary: false,
+          previousCleared: !previous || previous.buffer.every((byte) => byte === 0) };
+        entries.push(entry); buffer.fill(0xa5);
+        if (entries.length === faultAt && fault === 'eof') { entry.suffixCanary = true; return { bytesRead: 0 }; }
+        const result = await handle.read(buffer, offset, Math.min(length, shortReadBytes), position);
+        entry.bytesRead = result.bytesRead;
+        entry.sawPlaintext = buffer.subarray(offset, offset + result.bytesRead).includes(Buffer.from(marker));
+        entry.suffixCanary = result.bytesRead < length && buffer.subarray(offset + result.bytesRead).every((byte) => byte === 0xa5);
+        if (entries.length === faultAt && fault === 'reject') throw new Error('fixture: read rejected after writing');
+        return result;
+      },
+      async close() { try { await handle.close(); } finally { state.closes++; } },
+    };
+  } };
+  return { deps, entries, state };
+}
 const sha = (b) => createHash('sha256').update(b).digest();
 const nonceAt = (base, i) => { const n = Buffer.from(base); n.writeUInt32BE((n.readUInt32BE(8) ^ i) >>> 0, 8); return n; };
 const aadAt = (i, final) => { const a = Buffer.alloc(5); a.writeUInt32BE(i, 0); a[4] = final ? 1 : 0; return a; };
@@ -157,6 +185,13 @@ export async function attachmentsFixture(options) {
   const dialogs = { pickPath: null, savePath: null, picks: 0, saves: [], onSave: null };
   const writes = [];
   const reads = { entries: [], active: 0, peak: 0, beforeRead: null };
+  // Original sealer allocations, never copies; captured only inside this main-process test composition.
+  const sealerBuffers = [];
+  const baseSealer = (key, nonce, size) => createChunkSealer(key, nonce, size, (bytes) => {
+    const buffer = Buffer.alloc(bytes); sealerBuffers.push(buffer); return buffer;
+  });
+  // MSGR-11.83-DESKTOP: `options.wrapSealer(base)` / `options.wrapMedia(media)` observe the two injected ports (the service unchanged).
+  const createSealer = options?.wrapSealer?.(baseSealer) ?? baseSealer;
   const raw = () => h.store();
   // MSGR-14.20-DESKTOP: the production decoder client over the in-process worker; the protection as main.ts composes it
   // (linked = the harness's link context with its store open), shown and unlocked unless a test says otherwise.
@@ -176,14 +211,15 @@ export async function attachmentsFixture(options) {
   const attachments = createAttachments({ store: spied, auth: () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), messages: () => f.messages, chats: () => h.chats, live: (ref) => liveMessage(h.search, h.chats, ref),
     dialogs: { pick: async () => { dialogs.picks++; return dialogs.pickPath; }, saveTo: async (name) => { dialogs.saves.push(name); await dialogs.onSave?.(); return dialogs.savePath; } },
-    readPicked, writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)), media: observedMedia });
+    readPicked: (path) => readPicked(path, options?.pickedDeps), createSealer,
+    writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)), media: options?.wrapMedia?.(observedMedia) ?? observedMedia });
   h.hooks.attachments = () => attachments.sink();
   h.hooks.settled.push(() => attachments.settled());
   const handlers = Object.freeze({ ...f.handlers, ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => f.receipts, () => attachments, () => f.quotes),
     ...attachmentsBoundary(() => attachments, () => protection) });
   const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
   const a = {
-    f, h, attachments, store, routeCalls, dialogs, writes, reads, frameInputs, files, handlers, call, media, mediaWorker, protection, links,
+    f, h, attachments, store, routeCalls, dialogs, writes, reads, sealerBuffers, frameInputs, files, handlers, call, media, mediaWorker, protection, links,
     /** The user's own file on disk (what the OS picker names). */
     userFile: (name) => join(files, name),
     /** The transcript rows of `title` through the production dispatcher (with the attachment fields). */

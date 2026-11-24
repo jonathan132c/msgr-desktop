@@ -35,8 +35,9 @@
   --ws-bubble-max: 560px;
   --ws-own-max: 480px;
   --ws-line: 1px;
-  --ws-badge: 20px;                      /* MSGR-13.2: unread/@ badge (no reference artboard; one line of the 14 px preview) */
-  --ws-picker-max: 320px;                /* MSGR-13.2: picker options scroll past this height */
+  --ws-badge: 20px;                      /* MSGR-11.71: reference unread badge (DesktopInAppNotification.dc.html chat row: min-width 20px, height 20px, */
+  --ws-badge-pad: 6px;                   /*   padding 0 6px, radius 10px, 12 px / 600 on the accent pair) */
+  --ws-picker-max: 440px;                /* MSGR-11.71: reference contact picker list (DesktopAddMembers.dc.html: max-height 440px, overflow-y auto) */
   --ws-focus-ring: 2px;                  /* MSGR-13.3: search field focus ring and the found-message highlight (no reference artboard) */
   --ws-column-min: 320px;                /* MSGR-13.8: every open chat column keeps at least 320 px */
   --ws-active-line: 3px;                 /* reference active window: inset 0 3px 0 accent */
@@ -74,6 +75,17 @@
   --ws-timer-option-height: 48px;        /* reference option button min-height 48px, radius 14px, checked border 2px */
   --ws-timer-option-radius: 14px;
   --ws-timer-checked-line: 2px;
+  --ws-send-in-time: 380ms;              /* MSGR-21.3: MessageMotion.dc.html .send-in: 380 ms, slight overshoot */
+  --ws-send-in-ease: cubic-bezier(.2,.9,.25,1.12);
+  --ws-recv-in-time: 340ms;              /* reference .recv-in: 340 ms, a small spring */
+  --ws-recv-in-ease: cubic-bezier(.2,.9,.25,1.1);
+  --ws-row-grow-time: 280ms;             /* reference .row-grow: the new row opens, older rows glide up */
+  --ws-row-grow-ease: cubic-bezier(.2,.8,.2,1);
+  --ws-row-grow-max: 240px;              /* reference row-grow: max-height 0 -> 240px */
+  --ws-typing-out-time: 140ms;           /* reference .typing-out: 140ms ease-in, before the received bubble (search.js typingOutMs) */
+  --ws-typing-out-lift: -6px;            /* reference typing-out: translateY(-6px) */
+  --ws-fade-only-time: 150ms;            /* reference reduced motion: "A 150 ms fade only" */
+  --ws-arrive-stagger: 70ms;             /* reference bursts: "Several at once arrive 70 ms apart" (search.js staggerMs) */
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -185,14 +197,15 @@ body[data-view="settings"] .link-layout { display: none; }
 .chat-row-preview { color: var(--color-muted); font-size: var(--ws-preview-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* MSGR-13.2-DESKTOP row states. The reference row (min-height 64, radius 16, 44 px avatar radius 14, 13 px muted time, 14 px
    muted one-line preview, the selected row on the surface color) is above; the reference shows "Pinned" in the time column
-   (its Note to Self) and a "Draft: ..." preview. It has no artboard for the unread / @ badges or the message-request row
-   (named gaps for design review): they reuse the accent pair and the time size; the one new size is --ws-badge. */
+   (its Note to Self) and a "Draft: ..." preview. The unread badge is the board's DesktopInAppNotification.dc.html chat-row
+   badge (--ws-badge, --ws-badge-pad; MSGR-11.71-DESKTOP); the @ badge is that badge's circle, and the message-request row
+   has no artboard (named gap for design review): both reuse the accent pair and the time size. */
 .chat-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-row-time { flex-shrink: 0; }
 .chat-row-bottom { display: flex; align-items: center; gap: var(--space-1); min-width: 0; min-height: var(--ws-badge); }
 .chat-row-bottom .chat-row-preview { flex: 1; min-width: 0; }
-.chat-row-badge { flex-shrink: 0; min-width: var(--ws-badge); height: var(--ws-badge); box-sizing: border-box; padding: 0 var(--space-1);
-  border-radius: var(--ws-badge); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--ws-time-size); font-weight: 600;
+.chat-row-badge { flex-shrink: 0; min-width: var(--ws-badge); height: var(--ws-badge); box-sizing: border-box; padding: 0 var(--ws-badge-pad);
+  border-radius: calc(var(--ws-badge) / 2); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--ws-time-size); font-weight: 600;
   display: inline-flex; align-items: center; justify-content: center; }
 .chat-row-mention { flex-shrink: 0; width: var(--ws-badge); height: var(--ws-badge); border-radius: var(--ws-badge); background: var(--color-accent-soft);
   color: var(--color-accent); font-size: var(--ws-time-size); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
@@ -209,10 +222,11 @@ body[data-view="settings"] .link-layout { display: none; }
 .request-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--ws-row-min); padding: 0 var(--space-2); border-radius: var(--radius-3); }
 .request-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .request-accept, .request-report, .request-block { flex-shrink: 0; }
-/* The 12.7 Conversations region's plain list is the rows above once the workspace shows: never listed twice. */
-body[data-view="workspace"] #sync-list { display: none; }
-/* The New message recipient picker (no reference artboard): the reference search field (44 px, radius 14, surface) and
-   44 px option rows on the same surface, under the list head. */
+/* The 12.7 Conversations region's plain list is the rows above once the workspace shows: never listed twice; nor (MSGR-11.71) its applied line's request count, which #chat-requests already shows. */
+body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-state="applied"] #sync-status { display: none; }
+/* The New message recipient picker (no reference artboard of its own): the reference search field (44 px, radius 14, surface)
+   and 44 px option rows on the same surface, under the list head; the options scroll past the board's contact picker list
+   height (DesktopAddMembers.dc.html, --ws-picker-max; MSGR-11.71-DESKTOP). */
 .picker { display: flex; flex-direction: column; gap: var(--space-2); margin: 0 var(--space-2); padding: var(--space-3); border-radius: var(--radius-3);
   background: var(--color-surface); }
 /* The head carries the pointer close (the same 44 px icon button and X glyph as the details close). */
@@ -233,11 +247,15 @@ body[data-view="workspace"] #sync-list { display: none; }
 .search-note { margin: 0; padding: 0 var(--space-2); color: var(--color-muted); font-size: var(--ws-meta-size); }
 .list-slot:empty { display: none; }
 .list-footer { margin-top: auto; }
-.chat-list .idle-footer, .chat-list .idle-banner, .chat-list .devices { margin: 0; }
+.chat-list .idle-footer, .chat-list .idle-banner, .chat-list .devices, .chat-list #update { margin: 0; }
 /* The moved Conversations/Messages regions sit under the Chats title: their headings become the reference's small
    uppercase section label instead of a second page title. */
-.chat-list .devices { padding: 0 var(--space-2); border-top: 0; }
-.chat-list .devices h2 { margin: 0; font-family: var(--font-body); font-size: var(--ws-meta-size); font-weight: 600;
+.chat-list .devices, .chat-list #update { padding: 0 var(--space-2); border-top: 0; }
+/* MSGR-11.70-DESKTOP: ui.js moves the Updates region (#update) here too, because the workspace view hides main.link-page.
+   In the chat list it is the update PROMPT only: shown while update.js reports a verified offer (data-state ready /
+   installing); every other status line stays in Settings. No new value: the moved regions' vocabulary above. */
+.chat-list #update:not([data-state="ready"]):not([data-state="installing"]) { display: none; }
+.chat-list .devices h2, .chat-list #update h2 { margin: 0; font-family: var(--font-body); font-size: var(--ws-meta-size); font-weight: 600;
   letter-spacing: var(--ws-label-tracking); text-transform: uppercase; color: var(--color-muted); }
 
 /* Avatars: the reference initials squares with their tint/ink pairs. */
@@ -263,20 +281,18 @@ body[data-view="workspace"] #sync-list { display: none; }
 .conversation-timer { display: flex; align-items: center; gap: var(--space-1); font-size: var(--ws-meta-size); color: var(--color-muted); }
 .conversation-actions { display: flex; gap: var(--space-2); }
 .pinned { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-3) var(--space-6) 0;
-  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-text);
+  padding: 0; border: 0; border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-text);
   font: inherit; text-align: left; }
 .pinned .icon { color: var(--color-accent); }
 .pinned-text { flex: 1; min-width: 0; }
 .pinned-count { font-size: var(--ws-meta-size); color: var(--color-muted); }
 .pinned[hidden] { display: none; }
-/* MSGR-14.8-DESKTOP: the banner's text + count are one button filling the 44 px surface row (pins.js / search.js open the pin). */
-.pinned-open { display: flex; flex: 1; align-items: center; gap: var(--ws-gap); min-width: 0; min-height: var(--size-control); padding: 0; border: 0;
-  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* MSGR-14.8-DESKTOP: the whole banner (glyph and padding included) is one 44 px button (pins.js / search.js open the pin). */
+.pinned-open { display: flex; flex: 1; align-items: center; gap: var(--ws-gap); min-width: 0; min-height: var(--size-control); padding: 0 var(--space-4); border: 0;
+  border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pinned-open .icon { flex-shrink: 0; }
 .pinned-open .pinned-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pinned-open:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-/* The pin answers for screen readers (#pin-live, pins.js): always in the tree, never hidden, clipped to nothing as .typing-live. */
-.pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
-  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Bottom-anchored by the first row's auto margin, not justify-content: flex-end, so a long transcript still scrolls to its top. */
 .transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
   gap: var(--space-3); padding: var(--space-6); }
@@ -344,8 +360,13 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
    preview column. Cancel is a 48 px surface button beside Save (the composer's Add attachment surface and radius). No new
    value: every one below is an existing var(). */
 .message-menu { margin: var(--space-2) var(--space-6) 0; }
-.msg-actions { align-self: flex-end; min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: 0;
+/* MSGR-11.85-DESKTOP: the trigger is out of the bubble's column flow (.msg-own is position: relative), in its bottom-right
+   corner on the meta line, inset so the ring stays inside the accent; the bubble's right padding clears its inset and width,
+   so no text, link, meta line or reaction chip lies under it, and an editable bubble gains no 44 px row. */
+.msg-actions { position: absolute; right: calc(2 * var(--ws-focus-ring)); bottom: calc(2 * var(--ws-focus-ring));
+  min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: 0;
   border-radius: var(--ws-control-radius); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.msg-own:has(> .msg-actions) { padding-right: calc(var(--size-control) + 2 * var(--ws-focus-ring)); }
 .msg-actions::before { content: "\22EF"; }
 .msg-actions:focus-visible { outline: var(--ws-focus-ring) solid var(--color-on-accent); outline-offset: var(--ws-focus-ring); }
 .column-preview .msg-actions { cursor: inherit; }
@@ -377,9 +398,36 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .typing-dot:nth-child(3) { animation-delay: calc(2 * var(--ws-typing-delay)); }
 @keyframes typing-shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @keyframes typing-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: var(--ws-typing-dim); } 30% { transform: translateY(var(--ws-typing-bounce)); opacity: 1; } }
+/* MSGR-21.3-DESKTOP message motion: the board's MessageMotion.dc.html keyframes, ported as they are. Only an ARRIVAL animates
+   (search.js marks a row data-arrived and sets its data-arrive-delay to 0 / 70 / 140 ms, removing both when the entrance ends),
+   and only in the ACTIVE #transcript: a multi-chat preview's transcript has no id, so it never matches. A sent bubble starts
+   where the composer field is (moved -56 px / +74 px, scaled .90 x .82 about its bottom-right corner, in the field's surface
+   fill, text ink and the motion artboard's 15 px radius) and settles as the accent bubble,
+   the fill and ink cross-fading by 55 %; a received bubble rises 96 px from below at .94 about its bottom-left corner, opaque
+   by 35 %. The new row grows from no height, so older rows glide up (transcript.js keeps the newest in view through that
+   growth by its ResizeObserver). The typing row of the same chat fades 6 px upward first (#typing data-out). The row's start
+   (0 / 70 / 140 ms in order, after the 140 ms typing-out) is search.js's data-arrive-delay, read here with attr() and
+   inherited by the bubble, so no script writes a style. row-grow fills backwards only (no 240 px cap after it ends) and
+   its first frame drops the block padding (the own row is its own padded bubble), so every row opens from 0. */
+#transcript > [data-arrived] {
+  --ws-arrive-delay: attr(data-arrive-delay type(<time>), 0ms);
+}
+#transcript > .msg-own[data-arrived] { transform-origin: 100% 100%;
+  animation: send-in var(--ws-send-in-time) var(--ws-send-in-ease) both, row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) backwards; animation-delay: var(--ws-arrive-delay); }
+#transcript > .msg[data-arrived] { animation: row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) backwards; animation-delay: var(--ws-arrive-delay); }
+#transcript > .msg[data-arrived] > .msg-bubble { transform-origin: 0% 100%; animation: recv-in var(--ws-recv-in-time) var(--ws-recv-in-ease) both; animation-delay: var(--ws-arrive-delay); }
+#typing[data-out] { animation: typing-out var(--ws-typing-out-time) ease-in both; }
+@keyframes send-in { 0% { transform: translate(-56px, 74px) scale(.9, .82); background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-control); opacity: .9; }
+  55% { background: var(--color-accent); color: var(--color-on-accent); } 100% { transform: none; opacity: 1; } }
+@keyframes recv-in { 0% { transform: translateY(96px) scale(.94); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes row-grow { from { max-height: 0; padding-block: 0; } to { max-height: var(--ws-row-grow-max); } }
+@keyframes typing-out { to { opacity: 0; transform: translateY(var(--ws-typing-out-lift)); } }
+@keyframes fade-only { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .typing-text { animation: none; color: var(--color-muted); background: none; }
   .typing-dot { animation: none; opacity: var(--ws-typing-still); }
+  #transcript > .msg-own[data-arrived], #transcript > .msg[data-arrived] > .msg-bubble { animation: fade-only var(--ws-fade-only-time) both; animation-delay: var(--ws-arrive-delay); }
+  #transcript > .msg[data-arrived] { animation: none; }
 }
 /* MSGR-14.10-DESKTOP: an attachment message's file block inside its bubble (no reference artboard, named gap): the chat
    row's name (600) and muted meta line, then the explicit Save / Try again as 44 px quiet buttons in the bubble's own ink.
@@ -410,8 +458,14 @@ button:disabled { cursor: default; }
 /* aria-disabled (never `disabled`, which would drop keyboard focus): muted and inert-looking, still focusable. */
 .msg-voice .msg-file-action[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
 .msg-voice-speed[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
+/* MSGR-11.70-DESKTOP: a disabled accent or icon button (New message, Search in chat, Add attachment, Send until their scripts
+   enable them) is muted like the existing disabled controls (shell.css #update-install:disabled, .chat-search / .viewer-head
+   .button-icon:disabled). No new value, keyed off :disabled alone, so a script enabling a control lifts it. */
+.button-accent:disabled { background: var(--color-raised); color: var(--color-muted); }
+.button-icon:disabled { color: var(--color-muted); }
 /* MSGR-14.4-DESKTOP quoted replies (no reference artboard, named gap; every value an existing token or --ws- name). The quote
-   block sits first in its bubble (search.js appends it after the other parts): the bubble's author line (.msg-author: 13 px
+   block sits first in its bubble, in the DOM too (MSGR-11.89-DESKTOP: search.js puts it before the other parts, so screen
+   readers and Tab reach it before the reply; its `order: -2` only keeps it above the file block's `order: -1`): the bubble's author line (.msg-author: 13 px
    600 ink blue; the bubble's own ink on an own bubble) over the quoted text in the 13 px meta size, on the surface fill
    inside an incoming bubble and behind the accent line inside an own one (no on-accent fill token exists), at the pinned
    banner's 14 px radius. Clickable only while its original is available (it then shows the pointer and the focus ring).
@@ -487,8 +541,8 @@ button:disabled { cursor: default; }
    the surface fill inside an incoming bubble, the on-accent edge inside an own one, the meta size, the pinned banner's 14 px
    radius) placed above the text, after a quote; its description is clamped to three lines like a quote's text. MSGR-11.103-DESKTOP:
    the card is the bubble's first child in the DOM (preview.js), so it carries no `order`: card and text show in DOM, focus and
-   reading order. On a reply the quote (`order: -2`, appended last by search.js) still SHOWS above the card while it comes after
-   the card, text and meta in DOM / focus order; that card/quote mismatch predates this ticket and is not resolved here. */
+   reading order. MSGR-11.89-DESKTOP: on a reply the quote block comes first in the DOM (search.js) and the card right after it
+   (preview.js), the order they show in. */
 .composer-preview { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;
   padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
 .composer-preview-generate { flex-shrink: 0; min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
@@ -569,9 +623,10 @@ button:disabled { cursor: default; }
 .column-preview { cursor: pointer; }
 .column-preview .conversation-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .column-preview .composer-field { color: var(--color-muted); }
-/* MSGR-14.15-DESKTOP: a link kept in a preview is inert (multichat.js): a click there activates the column, so it shows the column's cursor and no link hover. */
+/* MSGR-14.15-DESKTOP: a link kept in a preview is inert (multichat.js): a click there activates the column, so it shows the column's cursor and no link hover.
+   MSGR-11.80-DESKTOP: the hover reset names every property a hover rule sets (.msg-own .msg-link:hover also thickens the underline). */
 .column-preview .msg-link { cursor: inherit; }
-.column-preview .msg-link:hover { color: inherit; }
+.column-preview .msg-link:hover { color: inherit; text-decoration-thickness: auto; }
 .workspace[data-multi] .details { position: absolute; top: 0; right: 0; bottom: 0; max-width: 100%; z-index: 2; }
 .workspace[data-multi] .details-close { display: flex; }
 
@@ -603,9 +658,9 @@ button:disabled { cursor: default; }
 .safety-changed-text { margin: 0; line-height: 1.4; }
 .safety-help { margin: 0; font-size: var(--ws-meta-size); }
 /* MSGR-13.5-DESKTOP deleting a chat folder (folders.js; no reference artboard, named gap). The confirm is a modal over the
-   whole window (the workspace and Settings alike): the folder menu's surface panel (radius 16, surface) centred, holding
-   the Unlink this computer confirm's heading, copy and Cancel / Delete pair (link.css .unlink-actions, .devices-button,
-   .unlink-confirm). The Undo toast is Desktop.dc.html's linked-state footer card (12 px padding, 16 px radius, surface,
+   whole window (the workspace and Settings alike): the folder menu's surface panel (radius 16, surface) centred, holding its
+   own heading and copy (below; not link.css .unlink-dialog h3 / p) and the Unlink this computer confirm's Cancel / Delete
+   pair (link.css .unlink-actions, .devices-button, .unlink-confirm). The Undo toast is Desktop.dc.html's linked-state footer card (12 px padding, 16 px radius, surface,
    13 px muted line) with the 44 px accent Undo, at the window's bottom edge above everything. Every value is an existing
    token or --ws- name; #folder-undo-live is visually clipped like #typing-live. */
 .folder-confirm { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: var(--space-6); }
@@ -626,8 +681,9 @@ button:disabled { cursor: default; }
 .block { display: flex; flex-direction: column; gap: var(--space-2); }
 .block-action { align-self: flex-start; }
 .block-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
-/* MSGR-16.5-DESKTOP: #appearance-note reuses the same card for an unsaved theme choice outside Settings; #appearance-live is clipped. */
-.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+/* MSGR-16.5-DESKTOP: #appearance-note reuses the same card for an unsaved theme choice outside Settings; #appearance-live is clipped.
+   MSGR-11.89-DESKTOP: so is #quote-live (quote.js: the reply attached / cancelled). */
+.folder-undo-live, .reaction-live, .timer-live, .block-live, .appearance-live, .quote-live, .pin-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* MSGR-14.5-DESKTOP reactions (Desktop.dc.html has no reaction artboard: named gap; every value an existing token or --ws- name).
    The hover React action is the Reply action's quiet 44 px icon button, level with it one control further out (in the first
@@ -700,3 +756,99 @@ button:disabled { cursor: default; }
   .workspace[data-pane="list"] .columns { display: none; }
   .workspace .conversation-back { display: flex; }
 }
+
+/* Stories list (MSGR-23.4-DESKTOP): workspace.css owns the Stories column's visual values, laid out as the board's
+   design of record design/msgr/DesktopStories.dc.html (its aside: the 360 px column beside the 72 px rail). Colors, fonts and
+   radii are var()s from tokens.css (MSGR-12.3-DESKTOP); the reference values the token export does not carry are named once
+   below (--st-*) so they can be swapped for tokens later. The main area beside the column is the viewer's (MSGR-23.7-DESKTOP):
+   only its var(--color-bg-deep) ground is drawn here. The rail entry's hide rule stays workspace.css's
+   (.rail[data-stories="disabled"] .rail-stories). Fonts fall back to system-ui (the renderer CSP forbids remote font sheets). */
+:root {
+  --st-column-width: 360px;          /* reference aside: flex 0 0 360px */
+  --st-column-pad-block: var(--space-5);  /* reference: padding 20px 12px */
+  --st-column-pad-inline: var(--space-3);
+  --st-head-height: 44px;            /* reference head row and the Story settings button: 44 px */
+  --st-head-pad: var(--space-2);     /* reference: padding 0 8px */
+  --st-title-size: 1.75rem;          /* reference h1: Bricolage Grotesque 700 28px, letter-spacing -0.5px (type in rem: MSGR-16.5 AC2) */
+  --st-title-tracking: -0.5px;
+  --st-button: 44px;
+  --st-button-radius: 15px;          /* reference Story settings: border-radius 15px */
+  --st-icon: 18px;
+  --st-mine-margin: 14px 4px 4px 4px; /* reference My story card: margin 14px 4px 4px 4px; padding 10px; radius 16px */
+  --st-mine-pad: 10px;
+  --st-mine-radius: var(--radius-3);
+  --st-gap: var(--space-3);          /* reference: gap 12px between avatar and text */
+  --st-text-gap: 2px;
+  --st-avatar: 48px;                 /* reference avatar box 48 px, ring inset 0 radius 17px, initials inset 4px radius 13px */
+  --st-ring-radius: 17px;
+  --st-initials-inset: 4px;
+  --st-initials-radius: 13px;
+  --st-initials-size: 0.875rem;
+  --st-ring-mine: 2px;               /* reference My story ring: 2px dashed var(--line-strong) */
+  --st-ring-new: 2.5px;              /* reference New ring: 2.5px solid var(--accent) */
+  --st-ring-viewed: 2px;             /* reference Viewed ring: 2px solid var(--line-strong) */
+  --st-sub-size: 0.75rem;             /* reference My story subtitle: 12px muted, line-height 1.35 */
+  --st-sub-leading: 1.35;
+  --st-section-pad: 16px 12px 6px 12px; /* reference h2: padding 16px 12px 6px 12px; 12px 600 uppercase, .6px tracking */
+  --st-section-size: 0.75rem;
+  --st-section-tracking: 0.6px;
+  --st-row-height: 64px;             /* reference rows: height 64px, padding 0 12px, radius 14px */
+  --st-row-pad: var(--space-3);
+  --st-row-radius: var(--radius-2);
+  --st-viewed-opacity: 0.8;          /* reference Viewed rows: opacity .8 */
+  --st-meta-size: 0.8125rem;          /* reference meta: 13px muted */
+  --st-foot-margin: auto 12px 0 12px; /* reference footer: margin auto 12px 0 12px; 12px muted, line-height 1.45 */
+  --st-foot-size: 0.75rem;
+  --st-foot-leading: 1.45;
+  --st-line: 1px;
+}
+
+/* The view: rail + the Stories column + the (viewer's) main area; nothing of the workspace or the settings page. */
+body[data-view="stories"] { display: block; place-items: normal; font-size: var(--ws-body-size); }
+body[data-view="stories"] .app { display: flex; width: 100%; height: 100vh; overflow: hidden; }
+body[data-view="stories"] .rail { display: flex; }
+body[data-view="stories"] main.link-page { display: none; }
+.stories { display: none; }
+body[data-view="stories"] .stories:not([hidden]) { display: flex; flex: 1 1 auto; min-width: 0; }
+
+.stories-list { flex: 0 0 var(--st-column-width); width: var(--st-column-width); box-sizing: border-box; min-width: 0;
+  border-right: var(--st-line) solid var(--color-raised); padding: var(--st-column-pad-block) var(--st-column-pad-inline);
+  display: flex; flex-direction: column; overflow-y: auto; color: var(--color-text); font-family: var(--font-body); }
+.stories-stage { flex: 1 1 auto; min-width: 0; background: var(--color-bg-deep); }
+.stories-head { display: flex; align-items: center; justify-content: space-between; height: var(--st-head-height); padding: 0 var(--st-head-pad); }
+.stories-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--st-title-size); letter-spacing: var(--st-title-tracking); }
+.stories-settings { width: var(--st-button); height: var(--st-button); box-sizing: border-box; padding: 0; border: var(--st-line) solid var(--color-line);
+  border-radius: var(--st-button-radius); background: none; color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.stories-settings .icon { width: var(--st-icon); height: var(--st-icon); }
+
+.stories-mine { margin: var(--st-mine-margin); padding: var(--st-mine-pad); border-radius: var(--st-mine-radius); background: var(--color-surface);
+  display: flex; align-items: center; gap: var(--st-gap); }
+.stories-mine-sub { font-size: var(--st-sub-size); color: var(--color-muted); line-height: var(--st-sub-leading); }
+
+.story-avatar { position: relative; width: var(--st-avatar); height: var(--st-avatar); flex-shrink: 0; }
+.story-ring { position: absolute; inset: 0; border-radius: var(--st-ring-radius); box-sizing: border-box; }
+.story-ring-mine { border: var(--st-ring-mine) dashed var(--color-line-strong); }
+.story-ring-new { border: var(--st-ring-new) solid var(--color-accent); }
+.story-ring-viewed { border: var(--st-ring-viewed) solid var(--color-line-strong); }
+.story-initials { position: absolute; inset: var(--st-initials-inset); border-radius: var(--st-initials-radius);
+  font-weight: 600; font-size: var(--st-initials-size); display: flex; align-items: center; justify-content: center; }
+/* Neutral defaults have lower specificity than the shared .tint-* pairs, wherever those appear in the theme file. */
+:where(.story-initials) { background: var(--color-raised); color: var(--color-text); }
+.story-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--st-text-gap); text-align: left; }
+.story-name { font-weight: 600; }
+.story-meta { font-size: var(--st-meta-size); color: var(--color-muted); }
+
+.stories-section { margin: 0; padding: var(--st-section-pad); font-size: var(--st-section-size); font-weight: 600; letter-spacing: var(--st-section-tracking);
+  text-transform: uppercase; color: var(--color-muted); }
+.stories-rows { display: flex; flex-direction: column; }
+.story-row { display: flex; align-items: center; gap: var(--st-gap); height: var(--st-row-height); box-sizing: border-box; padding: 0 var(--st-row-pad);
+  border: 0; border-radius: var(--st-row-radius); background: transparent; color: var(--color-text); font: inherit; width: 100%; cursor: pointer; }
+.story-row[data-section="viewed"] { opacity: var(--st-viewed-opacity); }
+.story-row[aria-current="true"] { background: var(--color-surface); }
+.story-row:focus-visible, .stories-settings:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+
+/* Always in the accessibility tree beside the view (which can be hidden), using the existing live-region clipping values. */
+.stories-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.stories-foot { margin: var(--st-foot-margin); font-size: var(--st-foot-size); color: var(--color-muted); line-height: var(--st-foot-leading); }

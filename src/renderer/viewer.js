@@ -8,7 +8,8 @@
 //     ACTIVE transcript (#transcript) opens #viewer (role=dialog, aria-modal) and asks attachments.image by that message's
 //     opaque ref. A thumbnail kept in a multi-chat preview column is inert there (multichat.js) and opens nothing.
 //   - Zoom: the mouse wheel and the trackpad pinch (Chromium encodes a pinch as a wheel event with ctrlKey) scale the picture
-//     between minZoom and maxZoom (also + / - / 0 on the keyboard). The scale is the canvas's LAYOUT size (the fitted size
+//     between minZoom and maxZoom (also + / - / 0 on the keyboard), proportionally to the wheel's deltaY (MSGR-11.84: a plain
+//     wheel scales x1.25 per 100 px, one mouse notch; a horizontal-only scroll is left to the page). The scale is the canvas's LAYOUT size (the fitted size
 //     times the zoom, re-fitted when the stage resizes) and data-zoom, never a transform: the stage centres it with auto
 //     margins (workspace.css), so a zoomed picture overflows only toward the scrollable end edges and every edge is reachable.
 //   - Previous / next: ArrowLeft / ArrowRight (and the two header buttons) step through the transcript's images in order (the
@@ -46,7 +47,8 @@
   /** A message's inline thumbnail (search.js puts canvas.msg-thumb in the attachment block), or null. */
   const thumbOf = (m) => {
     if (m.dataset.kind !== 'attachment') return null;
-    const box = (m.className === 'msg-own' ? m : m.children[0])?.children[2];
+    // MSGR-11.89-DESKTOP: found by class, since a quoting row's quote block now leads the bubble.
+    const box = Array.from((m.className === 'msg-own' ? m : m.children[0])?.children ?? []).find((c) => c.className === 'msg-file');
     return box ? Array.from(box.children).find((c) => c.className === 'msg-thumb') ?? null : null;
   };
   /** The transcript's images in order: every message whose thumbnail shows. */
@@ -148,13 +150,15 @@
   transcript.addEventListener('click', openFrom);
   transcript.addEventListener('keydown', (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.repeat !== true) openFrom(event); });
 
-  // Zoom: wheel (a step per notch) and pinch (ctrlKey wheel, proportional to the gesture).
+  // Zoom: wheel and pinch (ctrlKey wheel), both proportional to deltaY. MSGR-11.84: a horizontal-only scroll (deltaY 0) keeps
+  // its default and zooms nothing; a plain wheel scales by wheelStep per 100 px of deltaY (one mouse notch = x1.25), so a
+  // trackpad's many small events add up to the same scale instead of x1.25 each. deltaMode is pixels in Chromium.
   stage.addEventListener('wheel', (event) => {
     if (dialog.hidden || canvas.hidden) return;
-    event.preventDefault();
     const dy = Number(event.deltaY) || 0;
     if (dy === 0) return;
-    setZoom(event.ctrlKey === true ? zoom * Math.exp(-dy / 100) : dy < 0 ? zoom * wheelStep : zoom / wheelStep);
+    event.preventDefault();
+    setZoom(event.ctrlKey === true ? zoom * Math.exp(-dy / 100) : zoom * Math.pow(wheelStep, -dy / 100));
   }, { passive: false });
   // A resized stage re-fits a zoomed picture (1x is the stylesheet's own fit).
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!dialog.hidden && zoom !== minZoom) setZoom(zoom); }).observe(stage);

@@ -1,9 +1,8 @@
 import { readAccountState, type AccountState } from './account-sync-reducers.js';
-import type { ChatMember } from './chats.js';
+import { decodePeerDocument } from './messages-codec.js';
 import { readApplied, type Ready } from './sync.js';
-import { typingIndicatorsOn } from './typing.js';
 
-// messages.ts's pure send-policy reads (blockedDirect split out unchanged), over the store as it is NOW; every one fails
+// messages.ts's pure send-policy reads (blockedDirect split out unchanged; MSGR-11.82-DESKTOP the retained-receipt gate), over the store as it is NOW; every one fails
 // closed (an unreadable state = blocked / may not leave).
 
 export type AccountVersions = AccountState['versions'];
@@ -26,12 +25,15 @@ export function blockDecides(versions: AccountVersions, conversations: Conversat
 export function blockedDirect(r: Ready, aci: string): boolean {
   try { return blockDecides(readAccountState(r.store).versions, readApplied(r.store)?.conversations ?? [], aci); } catch { return true; }
 }
+/** MSGR-14.2-DESKTOP: the synced readReceipts switch (receipts.ts markRead, retainedReceiptGated); anything unreadable is OFF (no read signal leaves on doubt). */
+export const readReceiptsOn = (r: Ready): boolean => { try { return readApplied(r.store)?.settings.readReceipts === true; } catch { return false; } };
 /**
- * MSGR-14.18-DESKTOP: whether a typing document may leave to `aci` NOW, re-checked on the lane immediately before it is sealed
- * (its first send and its bounded 409/410 re-send alike), never only when it was requested: the synced Typing indicators
- * switch is on (typing.ts typingIndicatorsOn), `aci` is still the peer of a direct chat the chat list shows (`listed`: chats.ts
- * members(), so accepted) and it is not blocked.
+ * MSGR-11.82-DESKTOP: whether a retained 1:1 item is a receipt that may no longer leave NOW: its peer blocked (blockedDirect), or
+ * a `read` one while the synced readReceipts switch is off (a `delivery` receipt is never preference gated, receipts.ts). The
+ * stored document is decoded (and its bytes zeroed); anything that is not a receipt is not gated here (texts drain as before).
  */
-export function typingMayLeave(r: Ready, aci: string, listed: readonly ChatMember[]): boolean {
-  return typingIndicatorsOn(r.store) && listed.some((m) => m.row.kind === 'direct' && m.aci === aci) && !blockedDirect(r, aci);
+export function retainedReceiptGated(r: Ready, item: Readonly<{ peerAci: string; doc: string }>): boolean {
+  const bytes = Buffer.from(item.doc, 'base64'), doc = decodePeerDocument(bytes);
+  bytes.fill(0);
+  return doc?.kind === 'receipt' && (blockedDirect(r, item.peerAci) || (doc.type === 'read' && !readReceiptsOn(r)));
 }

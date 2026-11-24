@@ -8,7 +8,8 @@ import type { SyncStore } from './sync.js';
  * holds or takes a recovery key and never buys a plan. It only SHOWS the phone's status, as the phone last synced it through the
  * desktop-PROPOSED backupStatusSync (account-sync-codec.ts; LWW on the account-state `backupStatus` key):
  *   - ready: a converged status reported less than staleAfterMs ago on the injected clock;
- *   - stale: the same status reported staleAfterMs or longer ago (shown, but named as possibly out of date, never as a success);
+ *   - stale: the same status reported staleAfterMs or longer ago, or (MSGR-11.149-DESKTOP) dated more than maxReportSkewMs after
+ *     now (a phone clock running ahead: shown, but named as possibly out of date, never as a success);
  *   - unavailable: unlinked, no store, no status ever synced, or an unreadable / off-schema record (fail closed: nothing is guessed,
  *     so an unknown status never reads as On or as a recent backup).
  * staleAfterMs is a desktop-PROPOSED value (contracts/msgr-16-9-desktop.yaml): no artboard or phone constant names one. The phone
@@ -16,9 +17,12 @@ import type { SyncStore } from './sync.js';
  * a week old means the phone has not reported for seven daily runs. Every label the section shows is owned here (the MSGR-11.109
  * pattern), so the renderer holds no copy: the iOS words where iOS has them (BackupState.displayName "Off" / "Pending first
  * backup" / "On"; BackupSetupPresenter's "Never" and tier copy), the artboard's Free plan line (DesktopSettings.dc.html).
- * Nothing logs.
+ * maxReportSkewMs (5 minutes, desktop-PROPOSED) is the small clock skew a report may carry into the future and still read as
+ * current; past it (strictly greater, as pins.ts maxPinSkewMs) the report is stale until this clock catches up, so a phone clock
+ * that is far ahead can never keep the section ready. Nothing logs.
  */
 export const staleAfterMs = 7 * 24 * 60 * 60 * 1000;
+export const maxReportSkewMs = 5 * 60 * 1000;
 export type BackupViewState = 'ready' | 'stale' | 'unavailable';
 export type BackupView = Readonly<{ state: BackupViewState; backup: BackupState | null; plan: BackupPlan | null; lastSuccessAt: number | null; reportedAt: number | null }>;
 export const backupCopy = Object.freeze({
@@ -38,7 +42,7 @@ export function backupStatusView(store: Pick<SyncStore, 'get'> | null, linked: b
   let status;
   try { status = syncedBackupStatus(store); } catch { return unavailable; }
   if (!status) return unavailable;
-  const state: BackupViewState = now - status.timestamp >= staleAfterMs ? 'stale' : 'ready';
+  const state: BackupViewState = status.timestamp > now + maxReportSkewMs || now - status.timestamp >= staleAfterMs ? 'stale' : 'ready';
   return Object.freeze({ state, backup: status.state, plan: status.plan, lastSuccessAt: status.lastSuccessAt, reportedAt: status.timestamp });
 }
 /** A time as the section writes it (the machine's locale and time zone, date and time). */

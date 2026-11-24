@@ -1,6 +1,6 @@
 // TEST BUILD ONLY (MSGR-14.25-DESKTOP): the retained PRE-FIX red run (the fix-cause rubric: the signal before the diff), the same
 // procedure as fixtures/transcript/prefix-red.mjs. `node test/fixtures/messages/prefix-red.mjs <base-commit>` exports the base
-// tree (git archive) into ./.prefix-red inside this checkout, overlays ONLY compose-ui.test.mjs and its DOM fixture
+// tree (git archive) into ./.prefix-red inside this checkout, overlays ONLY compose-ui.test.mjs and its DOM + composer fixtures
 // (fixtures/chats/chats-ui.mjs; no production file), builds it with the base sources,
 // runs the three MSGR-14.25 AC tests there and writes retained/msgr-14-25-prefix-red.log (the command, base, host and node:test output,
 // absolute paths redacted), then removes ./.prefix-red. Expected red: the tests named MSGR-14.25 (the base compose.js clears the
@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${roo
 const base = process.argv[2];
 if (!/^[0-9a-f]{7,40}$/.test(base ?? '')) { process.stderr.write('usage: node test/fixtures/messages/prefix-red.mjs <base-commit>\n'); process.exit(2); }
 export const suites = ['test/compose-ui.test.mjs'];
-const overlay = [...suites, 'test/fixtures/chats/chats-ui.mjs'];
+const overlay = [...suites, 'test/fixtures/chats/chats-ui.mjs', 'test/fixtures/messages/compose-ui.mjs'];
 const pattern = '^MSGR-14\\.25 AC:', args = ['--test', '--test-reporter=tap', `--test-name-pattern=${pattern}`, ...suites];
 
 await rm(work, { recursive: true, force: true });

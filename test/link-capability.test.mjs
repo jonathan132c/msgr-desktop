@@ -115,7 +115,9 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   assert.match(linkScreen, /id="link-new-code"/, 'the sliced region is the link screen');
   assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]),
-    ['picker-filter', 'search-field', 'chat-search-field', 'onboarding-name', 'diagnostics-opt-in', 'folders-rename-name', 'folders-new-name',
+    ['picker-filter', 'search-field', 'chat-search-field', 'onboarding-name', 'diagnostics-opt-in',
+      // MSGR-20.6-DESKTOP: Settings > Sounds' Message sounds checkbox, outside the link screen; it cannot carry typed text.
+      'sounds-toggle', 'folders-rename-name', 'folders-new-name',
       // MSGR-16.4-DESKTOP: Settings > Username's field, in a section hidden unless a linked account has a username.
       'username-input']);
   assert.match(html, /<section id="username" class="devices username"[^>]* hidden>/, 'the username section is hidden in the markup');

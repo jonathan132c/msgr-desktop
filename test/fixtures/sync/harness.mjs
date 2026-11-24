@@ -101,7 +101,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     if (!spied.has(s)) spied.set(s, Object.freeze({ get: (ns, id) => {
       if (ns === syncNamespace && id === linkedStateRecordId) snapshotReads++;
       return s.get(ns, id);
-    },
+    }, recordToken: (ns, id) => s.recordToken(ns, id),
       put: (ns, id, value) => {
         if (faults.put?.(ns, id)) return Promise.reject(new Error('injected store write failure'));
         if (!held) return write(ns, id, value);

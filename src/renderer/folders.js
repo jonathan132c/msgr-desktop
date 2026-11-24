@@ -21,16 +21,25 @@
 //     shows the Undo toast (#folder-undo) for undoMs: Undo sends chats.folderUndo (it names nothing: the main process holds
 //     the folder and its own clock decides; this timer only hides the toast) and focus goes to the restored folder.
 //     What happened is said in #folder-undo-live (ONE always-present polite status region whose TEXT changes).
+//     MSGR-11.98-DESKTOP: opening the confirm hides a showing toast; a press inside the confirm off its buttons refocuses
+//     Cancel (Escape / Tab keep working); keyboard focus or the pointer on the toast pauses its timer (undoMs again once
+//     both left; the main clock still decides); while it shows, a trusted Ctrl/Cmd+Z outside a text field or modal is its
+//     Undo (keyboard users need not Tab to the document's end within undoMs); a toast hidden with focus in it returns focus where the delete left it; a
+//     refused delete / Undo is also SHOWN in the non-live #folder-note until the next confirm, a success or unlink.
 //   - the chat-row menu (#row-menu, right-click or Shift+F10 / ContextMenu on a row): "Move to folder" lists the user folders
 //     (the one holding the chat marked) and "Remove from folder"; a choice is one chats.folderMove. MSGR-13.7-DESKTOP: above it,
 //     the chat's own actions: Pin / Unpin (chats.pin, the label from the row's data-pinned), Mark as read (messages.read),
 //     Open in new window (multichat.js's Multi toggle + "+N" button, so the multi-chat column limit decides; at the limit it
 //     opens nothing) and Delete (this device only), which opens the #chat-delete-confirm dialog (focus on Cancel; Cancel /
 //     Escape / a script-made click send nothing; only a TRUSTED Delete click sends chats.delete, once). Every action targets
-//     the ref the menu was opened on, never a row index. Signals: #row-menu data-action / data-acted, #chat-delete-confirm
+//     the ref the menu was opened on, never a row index. Signals: #row-menu data-action-ref / data-action / data-acted, #chat-delete-confirm
 //     data-state / data-answer. MSGR-15.7-DESKTOP: for a DIRECT row, Block / Unblock (#row-menu-block), shown and labelled from
 //     ONE chats.blockStatus for the opened ref; the menu writes that ref on #row-menu data-ref and block.js does the rest (its
 //     confirm, trusted clicks only).
+//     MSGR-20.3-DESKTOP: Mute sounds until window closes / Unmute sounds is a trusted, renderer-local action (no bridge
+//     call). Its per-chat refs live only in this window, survive row repaint/reorder and folder filtering, and are dropped
+//     when a chat leaves the list or the computer unlinks. data-muted on each row is the production input to sounds.js;
+//     the item stays hidden until sounds.js loads. This is not a persisted or phone-synced notification preference.
 //   - Settings > Chat folders (#folders): the folders in order with their chat count, Edit (rename inline in #folders-rename:
 //     Enter saves, Escape cancels; the field is a plain text input), drag-to-reorder (dragstart/dragover/drop) and the
 //     keyboard equivalent (Move up / Move down, or Alt+ArrowUp / Alt+ArrowDown on a folder), and create (#folders-new-name +
@@ -56,19 +65,34 @@
   const undoBox = by('folder-undo'), undoText = by('folder-undo-text'), undoButton = by('folder-undo-button'), undoLive = by('folder-undo-live');
   if (!confirmBox || !confirmName || !confirmCancel || !confirmOk || !undoBox || !undoText || !undoButton || !undoLive) return;
   const undoMs = 5000; // chat-folders.ts undoWindowMs: the main process's clock decides, this only hides the toast
+  const note = by('folder-note'); // MSGR-11.98-DESKTOP: the visible (non-live) failure line; absent markup: announced only
   // MSGR-13.7-DESKTOP: the row menu's conversation actions and the chat delete confirm (absent markup: the menu is Move to folder only).
   const act = { pin: by('row-menu-pin'), read: by('row-menu-read'), window: by('row-menu-window'), remove: by('row-menu-delete') };
   const rowActions = by('row-menu-actions'), chatBox = by('chat-delete-confirm'), chatName = by('chat-delete-name');
   const chatCancel = by('chat-delete-cancel'), chatOk = by('chat-delete-ok'), multiToggle = by('multi-toggle');
   // MSGR-15.7-DESKTOP: Block / Unblock for a direct row (block.js acts on it; absent markup: no such item).
   act.block = by('row-menu-block');
+  act.mute = by('row-menu-mute');
   const actions = rowActions && act.pin && act.read && act.window && act.remove && chatBox && chatName && chatCancel && chatOk
-    ? [act.pin, act.read, act.window, ...(act.block ? [act.block] : []), act.remove] : [];
+    ? [act.pin, ...(act.mute ? [act.mute] : []), act.read, act.window, ...(act.block ? [act.block] : []), act.remove] : [];
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const count = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
   const say = (text) => write(status, text);
   const up = (node, stop, ok) => { for (let n = node; n && n !== stop; n = n.parentNode) if (ok(n)) return n; return null; };
+
+  // Window-local sound mutes, keyed by the same opaque ref as the menu, never by a row position or a title.
+  const soundMutes = new Set();
+  const reflectSoundMutes = () => {
+    if (rows.dataset.state === 'unlinked') soundMutes.clear();
+    if (rows.dataset.state !== 'linked' && rows.dataset.state !== 'unlinked') return;
+    const present = new Set(Array.from(rows.children).map((r) => r.dataset.ref));
+    for (const ref of soundMutes) if (!present.has(ref)) soundMutes.delete(ref);
+    for (const row of rows.children) row.dataset.muted = String(soundMutes.has(row.dataset.ref));
+  };
+  // A completed list answer, rather than transient node moves, decides which chats still exist.
+  new MutationObserver(reflectSoundMutes).observe(rows, { attributes: true, attributeFilter: ['data-state'] });
+  reflectSoundMutes();
 
   // Until the first answer (and whenever unlinked) the strip is the two fixed tabs index.html bundles.
   const fixed = () => [{ ref: 'all', kind: 'all', name: '', chats: 0, rows: new Set() }, { ref: 'unread', kind: 'unread', name: '', chats: 0, rows: new Set() }];
@@ -150,7 +174,7 @@
         paintStrip(); paintSettings();
       }
     }
-    if (!linked) { closeMenu(menu, false); closeMenu(rowMenu, false); if (asking.ref !== null) closeConfirm(false); if (chatAsking.ref !== null) closeChatConfirm(false); hideUndo('unlinked'); }
+    if (!linked) { closeMenu(menu, false); closeMenu(rowMenu, false); if (asking.ref !== null) closeConfirm(false); if (chatAsking.ref !== null) closeChatConfirm(false); hideUndo('unlinked'); showNote(''); }
     settings.hidden = !linked;
     strip.dataset.state = s === null ? 'unavailable' : linked ? 'linked' : 'unlinked';
     strip.dataset.answers = String(++answers);
@@ -199,6 +223,7 @@
     rowItems.replaceChildren(...choices);
     // MSGR-13.7-DESKTOP: Pin or Unpin from the row's own converged state; Open in new window only where multi-chat runs.
     if (actions.length) { const pinned = row.dataset.pinned === 'true'; write(act.pin, pinned ? 'Unpin' : 'Pin'); act.pin.dataset.onTop = String(!pinned); act.window.hidden = !multiToggle || !adds; }
+    if (act.mute) write(act.mute, soundMutes.has(ref) ? 'Unmute sounds' : 'Mute sounds until window closes');
     rowMenu.dataset.ref = ref;
     if (actions.length && act.block) labelBlock(ref, row.dataset.kind === 'direct');
     showMenu(rowMenu, ref, row, how);
@@ -265,9 +290,11 @@
   // MSGR-13.5-DESKTOP: the delete confirm dialog and the Undo toast.
   const asking = { ref: null, name: '', opener: null, from: null };
   const announce = (text) => write(undoLive, text);
+  const showNote = (text) => { if (note) { write(note, text); note.hidden = text === ''; } };
   const askDelete = (ref, opener, from) => {
     const t = tabOf(ref);
     if (!t || t.kind !== 'user') return;
+    hideUndo('replaced'); showNote(''); // MSGR-11.98-DESKTOP: no toast left over (or clickable through) the modal
     asking.ref = ref; asking.name = t.name; asking.opener = opener; asking.from = from;
     write(confirmName, t.name); confirmBox.hidden = false; confirmBox.dataset.state = 'open';
     confirmCancel.focus();
@@ -284,12 +311,29 @@
     if (event.key === 'Escape') { event.preventDefault(); cancelDelete(); return; }
     if (event.key === 'Tab') { event.preventDefault(); (event.target === confirmCancel ? confirmOk : confirmCancel).focus(); }
   });
+  // MSGR-11.98-DESKTOP: a press inside the dialog off its two buttons leaves focus outside the trap; it goes back to Cancel.
+  confirmBox.addEventListener('click', (event) => { if (asking.ref !== null && event.target !== confirmCancel && event.target !== confirmOk) confirmCancel.focus(); });
   let undoTimer = null;
+  const restored = { ref: null, from: null, back: null };
+  const visible = (n) => { for (let e = n; e; e = e.parentNode) { if (e === document.body) return true; if (e.hidden) return false; } return false; };
   const hideUndo = (state) => {
     if (undoTimer !== null) { clearTimeout(undoTimer); undoTimer = null; }
-    if (!undoBox.hidden) { undoBox.hidden = true; undoBox.dataset.state = state; }
+    if (undoBox.hidden) return;
+    const had = undoBox.contains(document.activeElement);
+    undoBox.hidden = true; undoBox.dataset.state = state;
+    // MSGR-11.98-DESKTOP: focus never stays in the hidden toast (it would drop to <body>): back where the delete left it.
+    if (had) (visible(restored.back) ? restored.back : made.get(active))?.focus();
   };
-  const restored = { ref: null, from: null };
+  // MSGR-11.98-DESKTOP: keyboard focus or the pointer on the toast pauses its timer; once both left it runs undoMs again.
+  // The main process's own window is never extended: a late Undo answers "no longer available".
+  const paused = { focus: false, pointer: false };
+  const armUndo = () => {
+    if (undoTimer !== null) { clearTimeout(undoTimer); undoTimer = null; }
+    if (!undoBox.hidden && !paused.focus && !paused.pointer) undoTimer = setTimeout(() => { undoTimer = null; hideUndo('expired'); }, undoMs);
+  };
+  for (const [type, key, on] of [['focusin', 'focus', true], ['focusout', 'focus', false], ['pointerenter', 'pointer', true], ['pointerleave', 'pointer', false]]) {
+    undoBox.addEventListener(type, () => { paused[key] = on; armUndo(); });
+  }
   confirmOk.addEventListener('click', async (event) => {
     if (event.isTrusted !== true || asking.ref === null) return; // a script-made click deletes nothing
     const { ref, name, from } = asking, at = user().findIndex((t) => t.ref === ref);
@@ -302,13 +346,13 @@
     if (from === 'settings') { const rest = user(); (rest.length > 0 ? listed.get(rest[Math.min(at, rest.length - 1)].ref)?.item : newName)?.focus(); }
     else focusTab(ok ? active : (tabOf(ref) ? ref : active));
     confirmBox.dataset.answer = ok ? 'done' : 'refused';
-    if (!ok) { announce(`Couldn't delete ${name}.`); return; }
-    restored.ref = ref; restored.from = from;
-    write(undoText, `${name} deleted. Its chats are still in All.`); announce(`${name} deleted. Undo is available for 5 seconds.`);
-    undoBox.hidden = false; undoBox.dataset.state = 'shown';
-    undoTimer = setTimeout(() => { undoTimer = null; hideUndo('expired'); }, undoMs);
+    if (!ok) { announce(`Couldn't delete ${name}.`); showNote(`Couldn't delete ${name}.`); return; }
+    restored.ref = ref; restored.from = from; restored.back = document.activeElement;
+    write(undoText, `${name} deleted. Its chats are still in All.`); announce(`${name} deleted. Undo is available for 5 seconds: Control or Command Z.`);
+    showNote(''); undoBox.hidden = false; undoBox.dataset.state = 'shown';
+    paused.focus = undoBox.contains(document.activeElement); paused.pointer = false; armUndo();
   });
-  undoButton.addEventListener('click', async () => {
+  const undoNow = async () => {
     if (undoBox.hidden) return;
     const { ref, from } = restored;
     hideUndo('asked');
@@ -316,8 +360,19 @@
     const ok = r !== null && r.done === true;
     await reload();
     if (from === 'settings') (ok ? listed.get(ref)?.item : newName)?.focus(); else focusTab(ok && tabOf(ref) ? ref : active);
-    announce(ok ? 'Folder restored.' : 'Undo is no longer available.');
+    announce(ok ? 'Folder restored.' : 'Undo is no longer available.'); showNote(ok ? '' : 'Undo is no longer available.');
     undoBox.dataset.state = ok ? 'restored' : 'unavailable';
+  };
+  undoButton.addEventListener('click', undoNow);
+  // MSGR-11.98-DESKTOP: the toast is the document's last node, so Tab alone may not reach it within undoMs. While it shows,
+  // a trusted Ctrl/Cmd+Z anywhere outside a text field (the field's own undo wins) and outside a modal is its Undo, without
+  // moving focus first (button aria-keyshortcuts; the deleted announcement names the keys).
+  const typing = (n) => n?.tagName === 'INPUT' || n?.tagName === 'TEXTAREA' || n?.isContentEditable === true;
+  document.addEventListener('keydown', (event) => {
+    if (undoBox.hidden || event.isTrusted !== true || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (String(event.key).toLowerCase() !== 'z' || typing(event.target) || asking.ref !== null || (chatBox && !chatBox.hidden)) return;
+    event.preventDefault();
+    undoNow();
   });
   items.edit.addEventListener('click', () => { const ref = open.ref; closeMenu(menu, false); if (ref !== null) { goSettings(); openEditor(ref); } });
   items.reorder.addEventListener('click', () => { const ref = open.ref; closeMenu(menu, false); if (ref !== null) { goSettings(); listed.get(ref)?.item.focus(); } });
@@ -357,14 +412,25 @@
   const chatAction = async (b, ref) => {
     let outcome = 'refused';
     if (b === act.pin) outcome = (await bridge.invoke('chats.pin', { ref, onTop: b.dataset.onTop === 'true' }).catch(() => null))?.done === true ? 'done' : 'refused';
-    else if (b === act.read) outcome = (await bridge.invoke('messages.read', { chatRef: ref }).catch(() => null))?.done === true ? 'done' : 'refused';
+    else if (b === act.mute) {
+      const row = rowFor(ref);
+      if (row && rows.dataset.state === 'linked') {
+        if (soundMutes.has(ref)) soundMutes.delete(ref); else soundMutes.add(ref);
+        row.dataset.muted = String(soundMutes.has(ref));
+        outcome = 'done';
+      }
+    } else if (b === act.read) outcome = (await bridge.invoke('messages.read', { chatRef: ref }).catch(() => null))?.done === true ? 'done' : 'refused';
     else outcome = openWindow(ref);
-    if (b !== act.window) rowFor(ref)?.focus();
+    // MSGR-11.99-DESKTOP: Open in new window too: multichat.js moves no focus, so the hidden menu item would keep it (-> body).
+    rowFor(ref)?.focus();
+    // The menu may have reopened for another chat during the round trip: its current data-ref is not this answer's ref.
+    rowMenu.dataset.actionRef = ref;
     rowMenu.dataset.action = `${b.id.slice('row-menu-'.length)}-${outcome}`; rowMenu.dataset.acted = String(++acted);
   };
   if (actions.length) rowActions.addEventListener('click', (event) => {
     const b = up(event.target, rowActions, (n) => n.parentNode === rowActions), ref = open.ref, opener = open.opener;
     if (!b || b.disabled || b.hidden || ref === null) return;
+    if (b === act.mute && event.isTrusted !== true) return;
     closeMenu(rowMenu, false);
     if (b === act.block) return; // MSGR-15.7-DESKTOP: block.js opened its confirm from the item's own click (before this bubbled here)
     if (b === act.remove) askChatDelete(ref, opener); else void chatAction(b, ref);
@@ -397,7 +463,8 @@
       closeChatConfirm(false);
       const ok = (await bridge.invoke('chats.delete', { ref }).catch(() => null))?.done === true;
       // The row leaves on chats.js's next poll; focus goes to the chat after it (else before it), never to a removed node.
-      (ok ? next : rowFor(ref))?.focus();
+      // MSGR-11.99-DESKTOP: the only visible row (the only chat, or a folder tab's last) falls back to the active tab.
+      (ok ? next ?? made.get(active) : rowFor(ref))?.focus();
       announce(ok ? `${name} deleted on this computer.` : `Couldn't delete ${name}.`);
       chatBox.dataset.answer = ok ? 'done' : 'refused';
     });

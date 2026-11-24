@@ -8,6 +8,8 @@ import { mkdtemp, open, readFile, rename, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
+import { readStories, storiesEnabled, storiesFormat, storiesNamespace, storyRecordId, storiesSettingsId, storiesSettingsFormat } from '../dist/main/stories.js';
+import { storedStory } from './fixtures/stories/stories-ui.mjs';
 import { completeWipeAtStartup, nodeWipeFs, pendingRevocationFields, pendingRevocationFile, readPendingRevocation,
   recordUnlinkIntent, wipeDeviceState, wipeMarkerFields, wipeMarkerFile, wipeMarkerFormat, writeAtomic } from '../dist/main/wipe.js';
 import { fakeSecretStore, filesUnder, scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
@@ -27,6 +29,25 @@ async function seededStore() {
     cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 const relative = async (dir) => (await filesUnder(dir)).map((f) => f.path.slice(dir.length + 1).split('\\').join('/'));
+
+test('MSGR-23.4: the shared wipe removes sealed story and local switch records; reopening has neither', async () => {
+  const s = await seededStore(), author = '00000000-0000-4000-8000-000000000001', timestamp = 1_800_000_000_000;
+  try {
+    await s.store.put(storiesNamespace, storyRecordId(author, timestamp), { format: storiesFormat, ...storedStory({ authorAci: author, timestamp }) });
+    await s.store.put(storiesNamespace, storiesSettingsId, { format: storiesSettingsFormat, enabled: false });
+    assert.equal(readStories(s.store).length, 1); assert.equal(storiesEnabled(s.store), false);
+    assert.deepEqual(await scanForSecrets(s.dir, [author, 'quartz-story-canary', storiesSettingsFormat]), [], 'all story state is sealed at rest');
+    s.store.close();
+    await wipeDeviceState(s.dir, null);
+    const fresh = await openDeviceStore(s.dir, s.secret.store);
+    assert.equal(fresh.ok, true);
+    try {
+      assert.deepEqual(readStories(fresh.store), []);
+      assert.equal(fresh.store.get(storiesNamespace, storiesSettingsId), undefined);
+      assert.equal(storiesEnabled(fresh.store), true, 'a new link gets the default; the previous local preference is gone');
+    } finally { fresh.store.close(); }
+  } finally { s.store.close(); await s.cleanup(); }
+});
 /** A recording fs over the real one; `failAt` makes the nth rm throw (a crash mid-wipe). */
 function recordingFs(failAt = -1) {
   const calls = [];
@@ -162,31 +183,41 @@ const atomicFailures = [
   ['directory.sync', atomicStages],
   ['directory.close', atomicStages],
 ];
+// MSGR-11.136-DESKTOP: a file system that cannot fsync a directory at all (EPERM, EINVAL, ENOTSUP on the directory step)
+// is tolerated like the win32 skip, so it can never block the startup wipe on every launch; EIO there still rejects.
+const directoryUnsupported = ['EPERM', 'EINVAL', 'ENOTSUP'];
 for (const [failAt, expected] of atomicFailures) {
-  for (const code of failAt.startsWith('directory.') ? ['EIO', 'EPERM', 'EINVAL', 'ENOTSUP'] : ['EIO']) {
-    test(`MSGR-11.115 R3: ${failAt} ${code} rejects completion, attempts handle cleanup and stops later operations`, async () => {
+  test(`MSGR-11.115 R3: ${failAt} EIO rejects completion, attempts handle cleanup and stops later operations`, async () => {
+    const f = atomicFs({ failAt, code: 'EIO' });
+    await assert.rejects(writeAtomic(atomicPath, 'marker', f.fs, posix), (error) => error === f.error);
+    assert.deepEqual(f.calls, expected);
+    assert.deepEqual(f.completed, expected.filter((stage) => stage !== failAt));
+    assert.deepEqual(f.calls.filter((stage) => stage.endsWith('.close')), f.acquired.map((kind) => `${kind}.close`),
+      'closure is attempted for each acquired handle, including after write or sync failure');
+  });
+  if (!failAt.startsWith('directory.')) continue;
+  for (const code of directoryUnsupported) {
+    test(`MSGR-11.136 R3: ${failAt} ${code} resolves after the rename, still attempting handle cleanup`, async () => {
       const f = atomicFs({ failAt, code });
-      await assert.rejects(writeAtomic(atomicPath, 'marker', f.fs, posix), (error) => error === f.error);
-      assert.deepEqual(f.calls, expected);
+      await writeAtomic(atomicPath, 'marker', f.fs, posix);
+      assert.deepEqual(f.calls, expected, 'the temp sequence and rename completed; nothing runs after the directory step');
       assert.deepEqual(f.completed, expected.filter((stage) => stage !== failAt));
       assert.deepEqual(f.calls.filter((stage) => stage.endsWith('.close')), f.acquired.map((kind) => `${kind}.close`),
-        'closure is attempted for each acquired handle, including after write or sync failure');
+        'closure is attempted for each acquired handle');
     });
   }
 }
-for (const code of ['EIO', 'EPERM', 'EINVAL', 'ENOTSUP']) {
-  test(`MSGR-11.115 R3: directory sync ${code} after a real rename leaves the destination intact while rejecting`, async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'msgr-wipe-durability-'));
-    try {
-      const path = join(dir, wipeMarkerFile), text = JSON.stringify({ format: wipeMarkerFormat, deviceId: 4 });
-      await writeFile(path, 'old marker');
-      const failure = directorySyncRefused(path, code);
-      await assert.rejects(recordUnlinkIntent(dir, 4, failure.fs), (error) => error === failure.error);
-      assert.equal(await readFile(path, 'utf8'), text, 'the failed durability step does not undo the rename');
-      assert.deepEqual(await relative(dir), [wipeMarkerFile], 'no temporary file remains after rename');
-    } finally { await rm(dir, { recursive: true, force: true }); }
-  });
-}
+test('MSGR-11.115 R3: directory sync EIO after a real rename leaves the destination intact while rejecting', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'msgr-wipe-durability-'));
+  try {
+    const path = join(dir, wipeMarkerFile), text = JSON.stringify({ format: wipeMarkerFormat, deviceId: 4 });
+    await writeFile(path, 'old marker');
+    const failure = directorySyncRefused(path, 'EIO');
+    await assert.rejects(recordUnlinkIntent(dir, 4, failure.fs), (error) => error === failure.error);
+    assert.equal(await readFile(path, 'utf8'), text, 'the failed durability step does not undo the rename');
+    assert.deepEqual(await relative(dir), [wipeMarkerFile], 'no temporary file remains after rename');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
 // win32: a directory handle cannot be fsynced there (libuv FlushFileBuffers on a read-only directory handle fails with
 // EPERM), so the writer skips ONLY the directory step on win32. Modelled here by a directory open that refuses with EPERM.
 test('MSGR-11.115 R5: on win32 writeAtomic syncs the temporary file and renames it, never opening the directory', async () => {
@@ -290,6 +321,53 @@ test('MSGR-11.115 R4: startup pending-record directory-sync failure prevents del
     assert.deepEqual(await scanForSecrets(s.dir, s.needles), []);
   } finally { await s.cleanup(); }
 });
+
+for (const code of directoryUnsupported) {
+  test(`MSGR-11.136 N1: ${code} on every directory fsync never blocks the startup wipe`, async () => {
+    const s = await seededStore();
+    try {
+      s.store.close();
+      await recordUnlinkIntent(s.dir, 4);
+      const failure = directorySyncRefused(join(s.dir, pendingRevocationFile), code), calls = [];
+      assert.equal(await completeWipeAtStartup(s.dir, { ...failure.fs, rm: async (path, options) => {
+        calls.push(path); await nodeWipeFs.rm(path, options);
+      } }), true, 'the interrupted wipe is finished at this launch');
+      assert.equal(failure.state.failures, 1, 'the pending record\'s directory fsync was refused');
+      assert.deepEqual(calls, [join(s.dir, storeDirName, 'key.wrapped'), join(s.dir, storeDirName), join(s.dir, wipeMarkerFile)]);
+      assert.deepEqual(await relative(s.dir), [pendingRevocationFile]);
+      const record = JSON.parse(await readFile(join(s.dir, pendingRevocationFile), 'utf8'));
+      assert.deepEqual(Object.keys(record), [...pendingRevocationFields]);
+      assert.deepEqual(record, { format: 'msgr-pending-revocation/1', deviceId: 4 });
+      assert.deepEqual(await scanForSecrets(s.dir, s.needles), []);
+    } finally { await s.cleanup(); }
+  });
+  test(`MSGR-11.136 N2: ${code} on the pending record's directory fsync still completes an owed wipe`, async () => {
+    const s = await seededStore();
+    try {
+      s.store.close();
+      const failure = directorySyncRefused(join(s.dir, pendingRevocationFile), code);
+      await wipeDeviceState(s.dir, 5, failure.fs);
+      assert.equal(failure.state.failures, 1);
+      assert.deepEqual(await relative(s.dir), [pendingRevocationFile], 'store and marker gone, the owed revocation recorded');
+      assert.deepEqual(await readPendingRevocation(s.dir), { deviceId: 5 });
+      assert.deepEqual(await scanForSecrets(s.dir, s.needles), []);
+    } finally { await s.cleanup(); }
+  });
+  test(`MSGR-11.136 N3: ${code} on the marker's directory fsync still records the unlink intent`, async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'msgr-wipe-durability-'));
+    try {
+      const path = join(dir, wipeMarkerFile);
+      await writeFile(path, 'old marker');
+      const failure = directorySyncRefused(path, code);
+      await recordUnlinkIntent(dir, 4, failure.fs);
+      assert.equal(failure.state.failures, 1);
+      const marker = JSON.parse(await readFile(path, 'utf8'));
+      assert.deepEqual(Object.keys(marker), [...wipeMarkerFields]);
+      assert.deepEqual(marker, { format: wipeMarkerFormat, deviceId: 4 });
+      assert.deepEqual(await relative(dir), [wipeMarkerFile], 'no temporary file remains after rename');
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+}
 
 test('AC1: the wipe writes the marker, removes the database key blob FIRST, then the whole store, then the marker', async () => {
   const s = await seededStore();

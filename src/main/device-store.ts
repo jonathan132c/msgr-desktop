@@ -29,6 +29,8 @@ export interface DeviceStore {
   get(namespace: Namespace, id: string): unknown;
   /** A copied, frozen snapshot of authenticated record IDs; no filesystem scan. */
   ids(namespace: Namespace): readonly string[];
+  /** Main-process invalidation only: stable until this record commits; refuses after close. Never persisted or sent. */
+  recordToken(namespace: Namespace, id: string): symbol;
   /** Persists a JSON-serializable value, encrypted, before resolving. */
   put(namespace: Namespace, id: string, value: unknown): Promise<void>;
   putAttachment(id: string, bytes: Uint8Array): Promise<void>;
@@ -140,6 +142,7 @@ export async function openDeviceStore(dataDir: string, secretStore: SecretStore)
 
 function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: Map<Namespace, Map<string, unknown>>): DeviceStore {
   let open = true, queue: Promise<void> = Promise.resolve();
+  const tokens = new Map<Namespace, Map<string, symbol>>();
   const table = (ns: unknown) => {
     const found = open && typeof ns === 'string' ? records.get(ns as Namespace) : undefined;
     if (!found) throw refused();
@@ -156,6 +159,15 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
     queue = next.catch(() => undefined); return next;
   };
   return Object.freeze({
+    recordToken(ns: Namespace, id: string): symbol {
+      table(ns);
+      if (typeof id !== 'string') throw refused();
+      let perId = tokens.get(ns);
+      if (!perId) { perId = new Map(); tokens.set(ns, perId); }
+      let token = perId.get(id);
+      if (token === undefined) { token = Symbol(); perId.set(id, token); }
+      return token;
+    },
     get(ns: Namespace, id: string): unknown {
       const value = table(ns).get(id);
       return value === undefined ? undefined : structuredClone(value);
@@ -175,6 +187,8 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
           await writeAtomic(join(dir, `${ns}.rec`), seal(recordKey, `record/${ns}`, Buffer.from(JSON.stringify(Object.fromEntries(next)), 'utf8')));
         }
         entries.set(id, copy);
+        const watched = tokens.get(ns);
+        if (watched?.has(id)) watched.set(id, Symbol());
       });
     },
     async putAttachment(id: string, bytes: Uint8Array): Promise<void> {
@@ -188,7 +202,7 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
     },
     close(): void {
       if (!open) return;
-      open = false; recordKey.fill(0); nameKey.fill(0); records.clear();
+      open = false; recordKey.fill(0); nameKey.fill(0); records.clear(); tokens.clear();
     },
   });
 }

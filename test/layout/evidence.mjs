@@ -14,8 +14,10 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-13.4-DESKTOP with the chat-folder tab strip (the design's All | Work | Family | Unread pills) and folders.js;
 // MSGR-13.6-DESKTOP with the message-request summary row as a button, the (closed) requests panel markup and requests.js;
 // MSGR-14.1-DESKTOP with the real multi-line composer field (compose.js) measured at one line and grown;
-// MSGR-11.132-DESKTOP with short Reply/React rows, hover-bridge pointer delivery and unaffected single-slot controls.
-export const ticket = 'MSGR-11.132-DESKTOP';
+// MSGR-11.132-DESKTOP with short Reply/React rows, hover-bridge pointer delivery and unaffected single-slot controls;
+// MSGR-23.4-DESKTOP with the Stories column (360 px beside the rail, the 44 px Story settings button) opened through ui.js;
+// MSGR-21.3-DESKTOP with a sent and a received row's entrance (the message-motion keyframes) in the anchor section.
+export const ticket = 'MSGR-21.3-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -60,7 +62,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-14.24-DESKTOP: the received voice-note playback controls script.
   'src/renderer/voice.js',
   // MSGR-19.3-DESKTOP: the in-app toast script, its theme file and the layout probe's toast measurement.
-  'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs']);
+  'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs',
+  // MSGR-23.4-DESKTOP: the Stories column's script (its styles live in workspace.css above).
+  'src/renderer/stories.js']);
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
@@ -125,11 +129,16 @@ export const requiredChecks = Object.freeze([
   '1280: the details toggle restores the details column',
   '1280: the chat header exposes avatar, name, verified state, timer, call and search',
   '1280: header, pinned banner, transcript and composer keep their order, composer at the bottom',
+  '1280: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it',
+  'MSGR-11.110 the always-present polite pin live region is visually clipped by the shared rule',
   '1280: the composer is the design\'s 48 px, 16 px-radius field and Send, and grows with its lines (at most 144 px) with Send on its bottom line',
   'rail controls carry accessible labels',
   'details controls carry accessible labels',
   'rail and details controls resolve to the shared tokens',
   'Stories is not rendered while disabled and renders with its label when enabled',
+  'MSGR-23.4: Stories shows the 360 px column beside the rail (1 px raised border) with the 44 px, 15 px-radius Story settings button in its head, the 28 px bold title and the 16 px-radius My story card; the workspace is not rendered; the entry is current on the accent',
+  'MSGR-23.4: Stories rows measure 64 px with 14 px radii and 48 px avatars; New and Viewed rings resolve to 2.5 px accent and 2 px line-strong, Viewed opacity .8 and My story 2 px dashed',
+  'MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
   'the theme toggle switches the shared tokens to light and back',
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',
   'MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row',
@@ -139,8 +148,10 @@ export const requiredChecks = Object.freeze([
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',
   '800: header, pinned banner, transcript and composer keep their order, composer at the bottom',
+  '800: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it',
   '600: only the conversation shows, full width beside the rail',
   '600: header, pinned banner, transcript and composer keep their order, composer at the bottom',
+  '600: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it',
   '600: Back with the details open returns to the list uncovered',
   '600: opening a chat moves focus into the conversation (Back)',
   '600: Back shows only the list, full width beside the rail',
@@ -154,6 +165,8 @@ export const requiredChecks = Object.freeze([
   '1599: each of the 3 columns is at least 320 px wide and the active one keeps its accent line',
   '1599: at the limit of 3 every +N badge stays hidden and the hint explains',
   'anchor: at the bottom the newest message shows, the bubbles are 12 px apart and the browser\'s own anchoring is off',
+  'MSGR-21.3: a sent and a received row play their entrances (send-in, recv-in and row-grow, or the reduced-motion fade) in the production window',
+  'MSGR-21.3: through a sent and a received row\'s entrance the newest stays in view and the bubbles stay 12 px apart',
   'anchor: at the bottom, composer growth keeps the newest message in view',
   'anchor: scrolled up, composer growth keeps the same message at the same offset and the 12 px spacing',
   'anchor: a 1280 -> 800 px resize re-wraps the messages and keeps the same message at the same offset with the 12 px spacing',

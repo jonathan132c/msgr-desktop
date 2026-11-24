@@ -16,6 +16,8 @@ import { dayMs, expireAfterDays, idleUseFormat, idleUseNamespace, idleUseRecordI
 import { linkNative } from '../dist/main/link-native.js';
 import { readLinkedDevice } from '../dist/main/identity-adapter.js';
 import { prekeyStateId } from '../dist/main/prekeys.js';
+import { storiesFormat, storiesNamespace, storyRecordId, storiesSettingsFormat, storiesSettingsId } from '../dist/main/stories.js';
+import { storedStory } from './fixtures/stories/stories-ui.mjs';
 import { backoffMs, remoteDoneStatuses, stableOpenMs, wipeSequence } from '../dist/main/unlink.js';
 import { completeWipeAtStartup, nodeWipeFs, pendingRevocationFile, readPendingRevocation, wipeMarkerFile, wipeMarkerFormat } from '../dist/main/wipe.js';
 import { filesUnder, scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
@@ -26,6 +28,21 @@ import { entrypoint, unlinkHarness, within } from './fixtures/unlink/harness.mjs
 const secretsOf = (h) => [h.ctx.deviceAuth().password, h.ctx.identityKeyPair().toString('base64'), h.ctx.profileKey().toString('base64'),
   h.ctx.identityKeyPair(), h.ctx.aci, h.phone.code];
 const exists = (path) => readFile(path).then(() => true, () => false);
+
+test('MSGR-23.4: confirmed unlink removes story and Stories settings state through the production wipe sequence', async () => {
+  const h = await unlinkHarness(), timestamp = 1_800_000_000_000;
+  try {
+    const id = storyRecordId(aci, timestamp);
+    await h.store().put(storiesNamespace, id, { format: storiesFormat, ...storedStory({ authorAci: aci, timestamp }) });
+    await h.store().put(storiesNamespace, storiesSettingsId, { format: storiesSettingsFormat, enabled: false });
+    assert.equal(h.store().get(storiesNamespace, id).text.body, 'quartz-story-canary');
+    assert.equal(await h.service.confirmUnlink(), 'unlinked');
+    await assertWipedAndRelinked(h);
+    assert.equal(h.store().get(storiesNamespace, id), undefined);
+    assert.equal(h.store().get(storiesNamespace, storiesSettingsId), undefined);
+    assert.deepEqual(await scanForSecrets(h.s.dir, ['quartz-story-canary', storiesSettingsFormat]), []);
+  } finally { await h.cleanup(); }
+});
 
 async function assertWipedAndRelinked(h) {
   const relinked = await h.relinked.next(0, 'relinked flow composed');

@@ -5,7 +5,7 @@ import type { DraftPort } from './account-sync-reducers.js';
 import type { Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import type { ReceiptType, TypingAction } from './messages-codec.js';
+import type { PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
 import type { LinkPreviews } from './link-preview.js';
 import type { Mailbox } from './outbox.js';
 import type { ReactResult } from './reactions.js';
@@ -48,7 +48,7 @@ import type { Ready, SyncPorts } from './sync.js';
  *     Named gaps: no sentSync (the published MSGR-7.3-IOS inventory has no group destination), and this account's other
  *     devices get no hand-off of this device's sender key (no own-device kind carries one), so the phone receives the copy
  *     the server requires but cannot open it; sender-key rotation on a member's removal is the group-management ticket's.
- *   - receive: every pushed envelope of type prekey / ciphertext (or typing: MSGR-14.23-DESKTOP) the delivery session persisted (the encrypted inbox is
+ *   - receive: every pushed envelope of type prekey / ciphertext (or typing: MSGR-14.23-DESKTOP; or story: MSGR-23.4-DESKTOP, its story handed to stories.ts accept(), never a row) the delivery session persisted (the encrypted inbox is
  *     the durable source; own replay cursor + bounded guid window, as sync.ts) is authorized BEFORE decryption: never from
  *     this account's own aci (own devices use `sync`, sync.ts), never from a blocked peer, and only from a peer this
  *     computer knows (a direct conversation, a pending request's peer, or an active member of a synced, unblocked group: the
@@ -70,7 +70,7 @@ import type { Ready, SyncPorts } from './sync.js';
  *     never to a message request), but EPHEMERAL: it leaves only through the delivery session's sendNow (never the persisted
  *     outbox, never `sends`/`outbound`; sealed on the lane, its round trip awaited only after the lane is released), a 409/410 corrects the device set with the same bounded immediate re-send, and a
  *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. MSGR-14.18-DESKTOP: seal() re-checks the
-    switch, the listed direct row and the block on the lane right before each seal (re-send too; messages-policy.ts typingMayLeave), and drops it on any change. A received typing document (a typing-tagged envelope of either byte form, or an older peer's prekey/ciphertext one; a typing tag on any other document is `unsupported`), authorized before decryption like a text, goes to the `typing` port with its chat;
+    switch, the listed direct row and the block on the lane right before each seal (re-send too; chats.ts typingMayLeave, MSGR-11.104-DESKTOP), and drops it on any change. A received typing document (a typing-tagged envelope of either byte form, or an older peer's prekey/ciphertext one; a typing tag on any other document is `unsupported`), authorized before decryption like a text, goes to the `typing` port with its chat;
  *     a received text from that sender ends it (`stopped`). Named gap: no group typing is sent (none is published for groups).
  *   - receipts (MSGR-14.2-DESKTOP): a decrypted `receipt` from an authorized 1:1 sender goes to receipts.ts applyPeer (in a
  *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
@@ -114,7 +114,7 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   peers(ready: Ready): PeerSessions | null;
   /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */
   history(): (Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> & Partial<Pick<MessageSearch, 'editMessage' | 'transcript' | 'reactToMessage' | 'markSent' | 'markSentBatch'>>) | null;
-  chats(): Pick<Chats, 'members' | 'recordConversationActivity' | 'activity'> | null;
+  chats(): Pick<Chats, 'members' | 'typingMayLeave' | 'recordConversationActivity' | 'activity'> | null;
   mailbox(): (Pick<Mailbox, 'saveDraft' | 'drafts'> & Partial<Pick<Mailbox, 'history'>>) | null;
   /** account-sync.ts emit: a change made here, applied locally then sent to this account's other devices. */
   emit(event: LinkedEvent): Promise<EmitResult>;
@@ -135,6 +135,7 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   safety?(): SafetyGate | null;
   /** MSGR-14.16-DESKTOP link-preview.ts: take() consumes the chat's staged card, only while its url is still the text's first https link. */
   previews?(): Pick<LinkPreviews, 'take'> | null;
+  /** MSGR-23.4-DESKTOP stories.ts accept(): where a decrypted story goes (its acceptance rule is there; null = kept or dropped silently); absent = `unavailable`. */ stories?(): { accept(aci: string, story: PeerStory, groupTag: string | null): Promise<MessageRefusal | null> } | null;
 }
 /**
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).

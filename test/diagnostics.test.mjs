@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
+import vm from 'node:vm';
 import * as diagnostics from '../dist/main/diagnostics.js';
 import * as rawStore from '../dist/main/diagnostics-store.js';
 import { cipher } from './fixtures/diagnostics/cipher.mjs';
@@ -227,6 +228,46 @@ test('AC1 + AC2 failures: a store failure is logged redacted and refused to the 
   assert.deepEqual(await invoke(t.handlers, 'diagnostics.consent', {}), { schemaVersion: 1, optIn: false, collectingThisSession: false },
     'a failed save never claims the new state');
 });
+test('AC1 unavailable host: without a diagnostics cipher both channels refuse, so the toggle shows unavailable (not a fake opt-out)', async () => {
+  const compose = (available, saved) => diagnostics.startPrivateDiagnostics({ proc: { on: () => {} }, consent: { optIn: false }, extra: build,
+    available, save: (consent) => { saved.push(consent); }, sink: () => {}, appendCrash: () => {}, exit: () => {} });
+  const saved = [], down = compose(false, saved);
+  await assert.rejects(invoke({ ...nativeBoundary, ...down.handlers }, 'diagnostics.consent', {}), /capability refused/,
+    'a host whose consent can never be saved does not report a settable opted-out state');
+  await assert.rejects(invoke({ ...nativeBoundary, ...down.handlers }, 'diagnostics.setConsent', { optIn: true }), /capability refused/);
+  assert.deepEqual(saved, []); assert.equal(down.collecting(), false);
+  const up = compose(true, saved);
+  assert.deepEqual(await invoke({ ...nativeBoundary, ...up.handlers }, 'diagnostics.consent', {}), { schemaVersion: 1, optIn: false, collectingThisSession: false });
+});
+/** Runs the PRODUCTION toggle script (src/renderer/diagnostics.js, verbatim) in a vm context whose bridge is the production
+ * dispatcher over `handlers`. Each status write snapshots what the toggle shows; waits are on that write, bounded and named. */
+async function loadConsentUi(handlers) {
+  const source = await readFile(new URL('src/renderer/diagnostics.js', root), 'utf8');
+  const renders = [], calls = []; let onRender = () => {}, text = '';
+  const box = { checked: false, disabled: false, listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } };
+  const status = { get textContent() { return text; },
+    set textContent(value) { text = value; renders.push({ text, disabled: box.disabled, checked: box.checked }); onRender(); } };
+  // structuredClone stands in for Electron IPC serialization (a vm-realm object would otherwise fail the prototype check).
+  const bridge = Object.freeze({ invoke: (channel, payload) => { calls.push(channel); return invoke(handlers, channel, structuredClone(payload)); } });
+  vm.runInNewContext(source, { window: { msgr: bridge },
+    document: { getElementById: (id) => ({ 'diagnostics-opt-in': box, 'diagnostics-status': status })[id] ?? null } });
+  const rendered = (n) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`timed out waiting for: diagnostics toggle render ${n}`)), 5000);
+    onRender = () => { if (renders.length >= n) { clearTimeout(timer); resolve(renders.slice()); } }; onRender();
+  });
+  return { box, renders, calls, rendered };
+}
+test('AC1 unavailable host, renderer: the production toggle is disabled and reads unavailable when the consent read is refused', async () => {
+  const compose = (available) => diagnostics.startPrivateDiagnostics({ proc: { on: () => {} }, consent: { optIn: false }, extra: build,
+    available, save: () => {}, sink: () => {}, appendCrash: () => {}, exit: () => {} });
+  const down = await loadConsentUi({ ...nativeBoundary, ...compose(false).handlers });
+  assert.deepEqual(await down.rendered(1), [{ text: 'The diagnostics setting is unavailable.', disabled: true, checked: false }],
+    'a host whose consent can never be saved shows the setting as unavailable, never a settable opted-out toggle');
+  assert.deepEqual(down.calls, ['diagnostics.consent'], 'nothing is ever sent to setConsent on an unavailable host');
+  const up = await loadConsentUi({ ...nativeBoundary, ...compose(true).handlers });
+  assert.deepEqual(await up.rendered(1), [{ text: 'Crash reports are off.', disabled: false, checked: false }],
+    'the same script on an available host stays enabled (the disabled state is the refusal, not a default)');
+});
 test('AC2 across errors: any throwing handler reaches the renderer only as the generic refusal', async () => {
   for (const [label, error] of errorTable()) {
     const handlers = { ...diagnosticsTable().handlers, 'boundary.status': () => { throw error; } };
@@ -314,12 +355,35 @@ test('AC2 crash store: records are single-line, owner-only and bounded so a cras
   try {
     for (const bad of ['', 'a\nb', 'a\rb']) assert.throws(() => store.appendCrashRecord(dir, bad), /invalid crash record/);
     const line = JSON.stringify(diagnostics.crashRecord('renderer.gone', { type: 'renderer', reason: 'crashed', exitCode: 1 }, undefined, build));
-    for (let i = 0; i < Math.ceil(store.crashStoreMaxBytes / line.length) + 5; i += 1) store.appendCrashRecord(dir, line);
+    // Sized on the SEALED line the store actually writes (ciphertext + newline), so the loop stops just past the cap.
+    const sealedLine = Buffer.byteLength(cipher.encrypt(line)) + 1;
+    for (let i = 0; i < Math.ceil(store.crashStoreMaxBytes / sealedLine) + 2; i += 1) store.appendCrashRecord(dir, line);
     const text = await readFile(join(dir, crashFile), 'utf8');
     assert.ok(Buffer.byteLength(text) <= store.crashStoreMaxBytes); assert.ok(records(text).length > 1);
+    assert.ok(Buffer.byteLength(text) > store.crashStoreMaxBytes - sealedLine, 'the loop genuinely reached the cap (not a vacuous bound)');
     if (process.platform !== 'win32') {
       assert.equal((await stat(join(dir, crashFile))).mode & 0o077, 0); assert.equal((await stat(join(dir, store.crashDirName))).mode & 0o077, 0);
     }
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('AC2 crash store: a record that cannot fit is dropped before any stored line is read or decrypted', async () => {
+  const dir = await tempDir();
+  try {
+    let decrypts = 0;
+    const counting = Object.freeze({ encrypt: (text) => cipher.encrypt(text), decrypt: (text) => { decrypts += 1; return cipher.decrypt(text); } });
+    const line = JSON.stringify(diagnostics.crashRecord('renderer.gone', { type: 'renderer', reason: 'crashed', exitCode: 1 }, undefined, build));
+    const sealedLine = Buffer.byteLength(cipher.encrypt(line)) + 1, stored = Math.floor(store.crashStoreMaxBytes / sealedLine);
+    await mkdir(join(dir, store.crashDirName), { recursive: true, mode: 0o700 });
+    await writeFile(join(dir, crashFile), Array.from({ length: stored }, () => cipher.encrypt(line)).join('\n') + '\n', { mode: 0o600 });
+    const full = await readFile(join(dir, crashFile), 'utf8');
+    assert.ok(Buffer.byteLength(full) + sealedLine > store.crashStoreMaxBytes, 'the store is full for one more record');
+    rawStore.appendCrashRecord(dir, line, counting);
+    assert.equal(decrypts, 0, 'a full store is not read and decrypted on every crash');
+    assert.equal(await readFile(join(dir, crashFile), 'utf8'), full, 'nothing is written past the cap');
+    // A record that fits still authenticates EVERY stored line first (a migration must finish before append).
+    await writeFile(join(dir, crashFile), cipher.encrypt(line) + '\n' + cipher.encrypt(line) + '\n');
+    rawStore.appendCrashRecord(dir, line, counting);
+    assert.equal(decrypts, 2); assert.equal(records(await readFile(join(dir, crashFile), 'utf8')).length, 3);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -396,8 +460,12 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     // MSGR-16.5-DESKTOP: appearance.js, the per-device appearance.
     ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       '<script src="./gif.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
+      '<script src="./sounds-settings.js" defer>', '<script src="./sounds.js" defer>',
+      // MSGR-23.4-DESKTOP: the Stories list and its Settings > Privacy switch.
+      '<script src="./stories.js" defer>',
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
-      '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update.js" defer>',
+      '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update-offer.js" defer>', '<script src="./update.js" defer>',
       // MSGR-16.4-DESKTOP: Settings > Username.
       '<script src="./username.js" defer>', '<script src="./viewer.js" defer>',
       // MSGR-14.24-DESKTOP: received voice-note playback controls.
@@ -409,6 +477,18 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     assert.ok(csp.split('; ').includes(directive), directive);
   }
   assert.doesNotMatch(csp, /unsafe|https?:|\*|data:|blob:/);
+});
+test('UI: the consent disclosure names every kind of fact a crash record holds, and only those', async () => {
+  const html = await readFile(new URL('src/renderer/index.html', root), 'utf8');
+  const disclosure = html.match(/<section class="diagnostics"[^]*?<p>([^<]+)<\/p>/)[1];
+  // crashRecord(): error type/code (errorName, errorCode), the gone process and its exit (processType, reason,
+  // exitCode) and the build facts in extra (appVersion, platform, arch).
+  assert.deepEqual(Object.keys(diagnostics.crashRecord('renderer.gone', {}, undefined, {})),
+    ['ts', 'event', 'errorName', 'errorCode', 'processType', 'reason', 'exitCode', 'extra']);
+  assert.deepEqual(Object.keys(diagnostics.crashExtra(build)), ['appVersion', 'platform', 'arch']);
+  assert.doesNotMatch(disclosure, /only error types and codes/, 'the disclosure must not understate the record');
+  for (const fact of ['error type and code', 'which part of the app stopped and how it exited', 'app version and platform',
+    'never messages, names or files', 'never uploaded']) assert.ok(disclosure.includes(fact), fact);
 });
 
 const contract = await readFile(new URL('contracts/msgr-16-15-desktop.yaml', root), 'utf8');
@@ -507,10 +587,13 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   // MSGR-14.24-DESKTOP: received voice-note playback.
   const voice = await readFile(new URL('contracts/msgr-14-24-desktop.yaml', root), 'utf8');
   const voiceList = [...(voice.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  // MSGR-23.4-DESKTOP: the Stories list and its local switch.
+  const stories = await readFile(new URL('contracts/msgr-23-4-desktop.yaml', root), 'utf8');
+  const storiesList = [...(stories.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...storiesList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

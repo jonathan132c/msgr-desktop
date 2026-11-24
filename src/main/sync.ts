@@ -81,7 +81,12 @@ export type SyncRefusal = (typeof syncRefusals)[number];
 export type AppliedState = Readonly<{ format: typeof linkedStateFormat; applied: Key; contacts: readonly SyncedContact[]; groups: readonly SyncedGroup[];
   conversations: readonly SyncedConversation[]; settings: SyncedSettings }>;
 type SyncNamespace = 'protocol' | 'profile' | typeof chunkNamespace;
-export interface SyncStore { get(namespace: SyncNamespace, id: string): unknown; put(namespace: SyncNamespace, id: string, value: unknown): Promise<void> }
+export interface SyncStore {
+  get(namespace: SyncNamespace, id: string): unknown;
+  put(namespace: SyncNamespace, id: string, value: unknown): Promise<void>;
+  /** Optional on injected readers; without it account records are validated afresh. */
+  recordToken?(namespace: SyncNamespace, id: string): symbol;
+}
 export type Ready = { ctx: Extract<LinkedDeviceContext, { state: 'ready-for-initial-sync' }>; store: SyncStore };
 export interface SyncPorts {
   context(): LinkedDeviceContext;

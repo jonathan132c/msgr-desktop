@@ -1,4 +1,57 @@
-# MSGR-14.20-DESKTOP retained attachment evidence
+# Retained attachment evidence
+
+## MSGR-14.21-DESKTOP: failed uploads waiting in another chat
+
+The composer keeps each failed upload's staged ref with its chat. If another file is refused `unavailable` while retries
+belong to another chat, the note says: "Couldn't add the file now. Attachments are waiting in another chat. Return to that
+chat to retry them, then add this file again." Send retries the open chat only. The two-slot limit and protection against
+evicting failed or in-flight uploads are unchanged; no capability or crypto/storage boundary changes.
+
+`test/attachments-ui.test.mjs` has three `MSGR-14.21` cases (drop, paste, picker), each through the verbatim renderer scripts,
+production dispatcher, encrypted store, attachment service and real libsignal peers. A newer phone snapshot supplies an
+accepted Bob chat. Two refused object-store PUTs leave uploads in Alice; Bob's attempted file must explain the other chat
+without asking for Send, reading another renderer slice, uploading or sending a message. Without resetting the fixture,
+Send in Alice must retry both original refs and both upload-ticket/PUT sequences. Both Alice devices independently decrypt
+the original bytes. The same input in Bob then sends exactly one byte-identical attachment and shows its outgoing file row.
+Both picker attempts must target Bob through `attachments.pick` alone; drop/paste must use a fresh staged ref for Bob
+without relaying the refused file until Alice's retries have succeeded.
+Waits use named, bounded attachment answers, transcript/draft signals and production `settled()` promises.
+
+The controller must capture the pre-fix evidence with:
+
+```sh
+node test/fixtures/attachments/prefix-red-cross-chat.mjs 6d828c75bc5320718ed1c91a9d0492e55a50c4ea
+```
+
+The runner archives that revision into a fresh temporary directory **inside this worktree**, overlays only the new UI
+suite, builds the unmodified base sources and runs only the three `MSGR-14.21` tests. It uses the archived renderer even if
+`MSGR_RENDERER_SRC` was set by its caller. It writes `prefix-red-cross-chat.log` here only when all three cases fail on the
+intended other-chat note assertion; a build error, module load error, timeout or different assertion does not qualify.
+The log records the full base revision, command, host, exit status and path-redacted output. The temporary archive is removed
+on completion. This log is retained once; the fixed-tree tests continue through recovery.
+
+`prefix-red-cross-chat.log` was captured on darwin-arm64 (node v26.13.0) with the command above: all three cases failed on
+the other-chat note assertion against the base. On the fixed tree, `npm run build`, `npm run typecheck`, `npm run lint` and
+`node --test test/attachments-ui.test.mjs` (17/17, including the three `MSGR-14.21` cases) pass.
+
+`compose.js` is pinned by launch, layout and transcript benchmark evidence. After the final build, the controller must run
+the actual producers sequentially from the worktree before the full gate:
+
+```sh
+./node_modules/.bin/electron test/probe/launcher.mjs
+./node_modules/.bin/electron test/layout/probe.mjs
+./node_modules/.bin/electron test/perf/transcript-bench.mjs
+```
+
+On darwin-arm64 these refresh `test/probe/reports/darwin-arm64.json` and its preview offer/loading screenshots,
+`test/layout/reports/darwin-arm64.json` and all five width screenshots, and
+`test/fixtures/transcript/retained/bench-darwin-arm64.json`. Keep changed screenshots and actual measurements/raw traces,
+including any target misses. Never replace digest fields by hand. All three were run against the final build on darwin-arm64
+(launch 86/86, layout 55/55, transcript open and scroll targets met), and `lint-coverage`, `probe-evidence`,
+`workspace-layout` and `transcript-bench` accept the fresh reports. The complete `npm run check` is the workflow's/CI's gate.
+Windows/Linux native evidence and live phone/service interoperability remain unmeasured by these controlled fixtures.
+
+## MSGR-14.20-DESKTOP: image metadata
 
 - `prefix-red-attachments-exif.log`: the AC1 suite (`test/attachments-exif.test.mjs`) run against the UNMODIFIED base send
   path, before any production change: the peer-side AEAD (written independently in `../harness.mjs`) opened every metadata
@@ -36,3 +89,53 @@ Not evidence of (recorded incomplete, never passed):
 - Windows and Linux `npm run layout` / `npm run bench:transcript` retained artifacts for the changed renderer (only
   darwin-arm64 is refreshed here);
 - the attended release checks, owned by the MSGR operator.
+
+## MSGR-14.19-DESKTOP plaintext allocation cleanup
+
+The streaming sealer now owns an idempotent `dispose()` that clears its full plaintext allocation and refuses further
+push/finish calls. The attachment service calls it on every existing drop path, including begin eviction, explicit stop,
+incomplete send and append overrun. Sealed ciphertext and failed-upload retry behavior keep their existing lifecycle.
+The main-process picker reader clears each complete read allocation after its consumer advances or cancels, including
+short reads, early EOF and a read that writes plaintext before rejecting. Its file handle still closes in the outer finally.
+No renderer capability, wire format, plaintext spool or diagnostic output is added.
+
+`test/attachments-zeroing.test.mjs` captures original allocations through a main-process sealer factory and structural file-read
+ports. Drop/paste eviction, stop and incomplete-send cases assert plaintext before cleanup and every byte zero afterward,
+before teardown. Picker cases use actual fixture file reads at full chunk size and with short reads, retain an unread-suffix
+canary, exercise generator return and consumer failure, and check the successful file at the independent peer.
+Whole-managed-data-directory and captured-egress scans remain in those scenarios; the existing deliberate plaintext-spool
+positive control is preserved. `test/attachments-codec.test.mjs` also pins disposal, cipher failures during push and finish,
+and the unchanged published AEAD vectors.
+
+Controller commands (each is a separate command from the worktree):
+
+```text
+node test/fixtures/attachments/prefix-red-zeroing.mjs 6d828c75bc5320718ed1c91a9d0492e55a50c4ea
+npm run build
+npm run typecheck
+npm run lint
+node --test test/attachments-codec.test.mjs test/attachments.test.mjs test/attachments-zeroing.test.mjs
+npm run check
+```
+
+The red runner archives that baseline into a temporary directory **inside the worktree**, adds only the documented
+allocation/factory/stat/open observation seams, overlays the new attachment tests and harness, and builds those baseline
+sources. It leaves baseline `drop()` and reader cleanup unchanged. It selects AC1 and AC2 picker separately, accepting
+only the eight named sealer-drop zeroing assertion failures and the two named picker zeroing assertion failures. Missing
+APIs, build errors, unmatched tests, unrelated assertions, process signals and timeouts cannot produce retained evidence.
+After both selections validate, it writes `prefix-red-sealer-drop.log` and `prefix-red-picker-read.log` here with baseline,
+commands, host, terminal exits, observation diff and path-redacted TAP, then removes its scratch directory.
+
+The controller must retain both generated baseline logs (eight sealer failures and two picker failures), passing
+final-tree attachment test output, and a complete terminal receipt for the literal command `npm run check` on that same
+reviewed tree. The check receipt must identify the tree and command argv, include the complete output, and record exit 0.
+Separate typecheck, lint, build and test phase results do not replace this receipt. The commands above are a handoff,
+not execution evidence; generating the baseline logs alone does not establish a passing final tree.
+
+Execution status: `prefix-red-sealer-drop.log` and `prefix-red-picker-read.log` were generated by the committed runner
+above (`node test/fixtures/attachments/prefix-red-zeroing.mjs 6d828c75bc5320718ed1c91a9d0492e55a50c4ea`, darwin-arm64),
+overlaying `test/attachments-zeroing.test.mjs`; their headers record that overlay and command. They are the retained red
+result only: no passing final-tree check is claimed here. Execution of the complete `npm run check` remains
+controller-owned and incomplete until its receipt exists. These fixtures do
+not establish live phone, live relay, signing or Windows/Linux runtime evidence; the older evidence and incomplete
+observations above remain scoped as written.

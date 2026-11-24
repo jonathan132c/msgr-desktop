@@ -31,7 +31,9 @@ async function quoting(f, bridge = f) {
   await view.rendered(1);
   const chip = view.by('composer-quote'), transcript = view.by('transcript'), field = view.by('composer-field'), node = view.by('composer');
   const open = async (title) => { const loads = view.signals.transcript.length; view.row(title).click(); await view.until(() => view.signals.transcript.length > loads, `${title} opened`, STALL_MS); };
-  const row = (text) => transcript.children.find((n) => (n.className === 'msg-own' ? n : n.children[0]).children[0].textContent === text);
+  // The bubble's text: its first part after a leading quote block (MSGR-11.89-DESKTOP) or link-preview card.
+  const row = (text) => transcript.children.find((n) => (n.className === 'msg-own' ? n : n.children[0]).children
+    .find((p) => p.className !== 'msg-quote' && p.className !== 'msg-preview')?.textContent === text);
   const picked = (n) => view.until(() => chip.dataset.quotes === String(n), `quote ${n} picked`, STALL_MS);
   const shown = () => ({ hidden: chip.hidden, author: view.by('composer-quote-author').textContent, text: view.by('composer-quote-text').textContent,
     ref: chip.dataset.quoteRef ?? '', via: chip.dataset.via ?? '' });
@@ -180,6 +182,89 @@ test('AC1 Cancel drops the quote (button and Escape); a chat switch drops it; th
   } finally { await finish(f); }
 });
 
+test('MSGR-11.89 N3a an Escape that ends an IME composition keeps the quote; the next plain Escape drops it', async () => {
+  const f = await seeded();
+  try {
+    const c = await quoting(f);
+    await c.open(ALICE);
+    const target = c.row('first from Alice');
+    target.children.find((n) => n.className === 'msg-reply').click(); await c.picked(1);
+    for (const init of [{ key: 'Escape', isComposing: true }, { key: 'Escape', keyCode: 229 }]) {
+      const esc = c.field.dispatch('keydown', init);
+      assert.deepEqual([esc.defaultPrevented, c.chip.hidden, c.chip.dataset.state, c.shown().ref], [false, false, 'quoting', target.dataset.messageRef], `kept: ${JSON.stringify(init)}`);
+    }
+    const plain = c.field.dispatch('keydown', { key: 'Escape' });
+    assert.deepEqual([plain.defaultPrevented, c.chip.hidden, c.chip.dataset.state], [true, true, 'cancelled'], 'a plain Escape still cancels');
+  } finally { await finish(f); }
+});
+
+test('MSGR-11.89 N3b in edit mode one Escape cancels the edit only (production compose.js used it); the quote stays until the next Escape', async () => {
+  const f = await seeded();
+  try {
+    const c = await quoting(f);
+    await c.open(ALICE);
+    c.sendNow('my own words'); await c.answered(1); await f.settled('sent');
+    const own = () => c.transcript.children.find((n) => n.className === 'msg-own' && n.dataset.editable === 'true');
+    // The transcript's re-derive (the fixture's controlled timers) marks the sent bubble editable: bounded, named.
+    for (let i = 0; i < 10 && !own(); i++) { await c.view.until(() => c.view.timers.length > 0, 'a re-derive timer armed', STALL_MS); c.view.tick(); await c.view.idle(); }
+    assert.ok(own(), 'the sent message shows as editable');
+    const target = c.row('first from Alice'), composer = c.view.by('composer');
+    target.children.find((n) => n.className === 'msg-reply').click(); await c.picked(1);
+    c.field.value = '';
+    c.field.dispatch('keydown', { key: 'ArrowUp' });
+    assert.deepEqual([composer.dataset.mode, c.field.value], ['edit', 'my own words'], 'Up in the empty field began the edit');
+    const first = c.field.dispatch('keydown', { key: 'Escape' });
+    assert.equal(first.defaultPrevented, true);
+    assert.notEqual(composer.dataset.mode, 'edit', 'the Escape cancelled the edit');
+    assert.deepEqual([c.chip.hidden, c.chip.dataset.state, c.shown().ref], [false, 'quoting', target.dataset.messageRef], 'the quote survived that Escape');
+    c.field.dispatch('keydown', { key: 'Escape' });
+    assert.deepEqual([c.chip.hidden, c.chip.dataset.state], [true, 'cancelled'], 'the next Escape drops it');
+  } finally { await finish(f); }
+});
+
+test('MSGR-11.89 N5 a reply attaching is said ONCE in the always-present polite #quote-live; an unchanged pick says nothing new; Cancel is said', async () => {
+  const f = await seeded();
+  try {
+    const c = await quoting(f);
+    await c.open(ALICE);
+    const live = c.view.by('quote-live'), said = () => c.view.announced.filter((a) => a.region === 'quote-live').map((a) => a.text);
+    assert.deepEqual([live.getAttribute('role'), live.getAttribute('aria-live'), live.getAttribute('aria-atomic'), live.hidden, live.textContent], ['status', 'polite', 'true', false, '']);
+    const reply = (text) => c.row(text).children.find((n) => n.className === 'msg-reply').click();
+    reply('first from Alice'); await c.picked(1);
+    assert.deepEqual(said(), [`Replying to ${ALICE}: first from Alice`], 'the production pick is announced once');
+    reply('first from Alice'); await c.picked(2);
+    assert.deepEqual([said().length, live.dataset.says], [1, '1'], 'the same quote picked again writes nothing');
+    c.view.by('composer-quote-cancel').click();
+    assert.deepEqual(said().at(-1), 'Reply cancelled');
+    reply('second from Alice'); await c.picked(3);
+    assert.deepEqual(said().at(-1), `Replying to ${ALICE}: second from Alice`);
+    // A chat switch drops the chip silently (nothing said), so the next reply is said again.
+    await c.open(SELF);
+    assert.deepEqual([c.chip.dataset.state, live.textContent, said().length], ['cleared', '', 3]);
+    await c.open(ALICE); reply('second from Alice'); await c.picked(4);
+    assert.deepEqual([said().length, said().at(-1)], [4, `Replying to ${ALICE}: second from Alice`]);
+    // A taken send clears the chip (compose.js) and empties the region silently, so the same reply again is said again.
+    c.sendNow('answering the second'); await c.answered(1);
+    assert.deepEqual([c.chip.dataset.state, live.textContent, said().length], ['cleared', '', 4], 'a taken send empties #quote-live, saying nothing');
+    reply('second from Alice'); await c.picked(5);
+    assert.deepEqual([said().length, said().at(-1)], [5, `Replying to ${ALICE}: second from Alice`], 'the same reply after a taken send is said again');
+  } finally { await finish(f); }
+});
+
+test('MSGR-11.89 N5b a long multi-line original is said as its one-line preview (whitespace collapsed, capped with an ellipsis); the chip keeps the full text', async () => {
+  const f = await seeded();
+  try {
+    const long = `${'word '.repeat(40)}\n\nsecond paragraph`;
+    await f.deliver([await f.frame(f.device(alice, 1), textDoc(f.h.clock.now - 30_000, long))]);
+    const c = await quoting(f);
+    await c.open(ALICE);
+    const said = () => c.view.announced.filter((a) => a.region === 'quote-live').map((a) => a.text);
+    c.row(long).children.find((n) => n.className === 'msg-reply').click(); await c.picked(1);
+    assert.equal(c.shown().text, long, 'the chip holds the whole quoted text (CSS clips it to one line)');
+    assert.deepEqual(said(), [`Replying to ${ALICE}: ${'word '.repeat(20).trimEnd()}…`], 'the polite region says a capped one-line preview, never the whole message');
+  } finally { await finish(f); }
+});
+
 test('AC1 Cancel while the send is in flight never strips the quote from the send already taken', async () => {
   const f = await seeded();
   try {
@@ -226,6 +311,35 @@ test('AC1 clicking an available received quote locates the original (scrolled in
     const calls = c.view.calls.length;
     quote().dispatch('click', { isTrusted: true }); quote().dispatch('keydown', { key: 'Enter', isTrusted: true });
     assert.equal(c.view.calls.length, calls, 'no bridge call at all for an unavailable quote');
+  } finally { await finish(f); }
+});
+
+test('MSGR-11.89 N4 the quote block is the bubble\'s FIRST child (DOM / Tab / reading order = shown order) on a received reply and on an own reply once taken', async () => {
+  const f = await messagesFixture();
+  try {
+    const a1 = f.device(alice, 1), T = f.h.clock.now - 60_000;
+    await f.pairWith(a1);
+    await f.deliver([await f.frame(a1, textDoc(T, 'the original question'))]);
+    await f.deliver([await f.frame(a1, textDoc(T + 1, 'my own answer', { quote: { timestamp: T, authorAci: alice, text: 'ignored copy' } }))]);
+    const c = await quoting(f);
+    await c.open(ALICE);
+    const parts = (n) => (n.className === 'msg-own' ? n : n.children[0]).children.map((p) => p.className || 'text');
+    assert.deepEqual(parts(c.row('my own answer')), ['msg-quote', 'text', 'msg-meta'], 'a received reply: quote, then its text and meta');
+    assert.deepEqual(parts(c.row('the original question')), ['text', 'msg-meta'], 'a plain row is unchanged');
+    // An own reply: the composer's optimistic bubble, settled IN PLACE once taken, then re-derived (search.js settle / reconcile).
+    c.row('the original question').children.find((n) => n.className === 'msg-reply').click(); await c.picked(1);
+    c.sendNow('answering that'); await c.answered(1); await f.settled('sent');
+    const mine = () => c.row('answering that');
+    await c.view.until(() => mine()?.dataset.quote === 'available', 'the own reply shows its quote', STALL_MS);
+    for (let i = 0; i < 3; i++) { c.view.tick(); await c.view.idle(); }
+    assert.equal(mine().children[0].className, 'msg-quote', 'the own reply\'s quote block leads it');
+    assert.deepEqual(mine().children.slice(0, 3).map((p) => p.className || 'text'), ['msg-quote', 'text', 'msg-meta']);
+    // Shipped CSS (the node:test DOM does no layout): the quote's own `order` is the lowest of every bubble part's, so the
+    // order it SHOWS in is its DOM order, first (the file block / thumbnail are -1, reactions 1, text and meta 0).
+    const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+    const orderOf = (selector) => Number(new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')} \\{[^}]*?\\border: (-?\\d+)`).exec(css)?.[1] ?? 0);
+    const quoteOrder = orderOf('.msg-quote');
+    for (const other of ['.msg-file', '.msg-thumb', '.msg-reactions', '.msg-preview', '.msg-meta']) assert.ok(quoteOrder < orderOf(other), `${other} never shows above the quote`);
   } finally { await finish(f); }
 });
 
@@ -338,6 +452,9 @@ test('index.html: the quote chip, its Cancel and the menu are in the markup, quo
   const [html, quote, css] = await Promise.all([read('index.html'), read('quote.js'), read('workspace.css')]);
   assert.match(html, /<div id="composer-quote" class="composer-quote" role="group" aria-label="Reply" hidden>/);
   assert.match(html, /<button id="composer-quote-cancel" class="button-icon composer-quote-cancel" type="button" aria-label="Cancel reply">/);
+  // MSGR-11.89-DESKTOP: right after the chip, its always-present polite live region (never hidden), clipped like #timer-live.
+  assert.match(html, /<\/button><\/div>\n<!-- MSGR-11\.89-DESKTOP:[^\n]*-->\n<p id="quote-live" class="quote-live" role="status" aria-live="polite" aria-atomic="true"><\/p>\n/);
+  assert.match(css, /\.quote-live, \.pin-live \{ position: absolute; width: var\(--ws-clip\); height: var\(--ws-clip\);/);
   assert.match(html, /<div id="quote-menu" class="folder-menu quote-menu" role="menu" aria-label="Message" hidden><button id="quote-menu-reply" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Reply<\/button><button id="quote-menu-pin" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Pin<\/button><button id="quote-menu-delete" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Delete for me<\/button><\/div>/);
   // MSGR-14.12-DESKTOP's gif.js loads after the viewer.
   assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><script src="\.\/toasts\.js" defer><\/script><\/head>/);

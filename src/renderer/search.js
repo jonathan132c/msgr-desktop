@@ -44,14 +44,15 @@
 //     deleted message leaves the next re-derive (the revision moved), so its bubble is removed in place.
 //   - MSGR-14.25-DESKTOP: a text sent from the composer shows as its own bubble at the keypress (data-state sending), before
 //     compose.js's send is answered, then adopts the authoritative ref in place and stays sending until the relay ack.
+//   - MSGR-21.3-DESKTOP message motion (keyframes in workspace.css): the arrival marks of the block before show() below.
 // Signals: #search-results data-state once per answered query (results | empty | cleared | unavailable), #chat-search
 // data-state once per in-chat step, #transcript data-state once per transcript load (loaded | navigated | empty | unavailable,
 // or kept when a multi-chat column handed back the transcript it kept), then data-load (that load's number, written last,
 // which transcript.js reads as "a fresh load") and data-live ("true" while the newest window shows); data-refreshed once per
 // re-derive that changed what shows (an unchanged one writes nothing). The steady cost of an idle open chat is therefore ONE
-// messages.open a second while the page is visible (none while hidden), answered from the main process's cached derive
-// (search.ts transcript(), search-boundary.ts) without reading the store; the messages.list fan-out (up to 200 calls) runs
-// only for a load and for a re-derive whose revision changed (a write, a passed timer, a new day for the time labels).
+// messages.open a second while the page is visible (none while hidden); its window comes from the cached derive (search.ts
+// transcript()), but its listed-chat check still reads the store (search-boundary.ts: ONE chat-list build); the messages.list
+// fan-out (up to 200 calls) runs only for a load and a re-derive whose revision moved (a write, a passed timer, a new label day).
 (() => {
   const by = (id) => document.getElementById(id);
   const list = by('chat-list'), field = by('search-field'), results = by('search-results'), note = by('search-note'), rows = by('chat-rows');
@@ -144,18 +145,18 @@
     return found;
   };
   /** The message text into `span`: plain runs as text, each link an href-less, focusable `a.msg-link` (role link) whose
-   * data-link is its index in the message; textContent stays exactly the message text. */
+   * data-link is its index in the message; textContent stays exactly the message text. MSGR-11.80-DESKTOP: a rebuild of a span holding
+   * the focused link moves focus to the new link of the same index (else the last; a text left with no link has none to hold it), without scrolling (preventScroll: the re-derive is no user action); focus elsewhere is never taken. */
   const renderText = (span, text) => {
-    const found = messageLinks(text);
-    if (found.length === 0) { span.textContent = text; return; }
-    const parts = []; let at = 0;
+    const found = messageLinks(text), had = document.activeElement, keep = had?.className === 'msg-link' && span.contains(had) ? Number(had.dataset.link) : -1;
+    if (found.length === 0) { span.textContent = text; return; } const parts = [], links = []; let at = 0;
     found.forEach((l, i) => {
       if (l.start > at) parts.push(el('span', '', text.slice(at, l.start)));
       const a = el('a', 'msg-link', text.slice(l.start, l.end)); a.tabIndex = 0; a.setAttribute('role', 'link'); a.dataset.link = String(i);
-      parts.push(a); at = l.end;
+      parts.push(a); links.push(a); at = l.end;
     });
     if (at < text.length) parts.push(el('span', '', text.slice(at)));
-    span.replaceChildren(...parts);
+    span.replaceChildren(...parts); if (keep >= 0) links[Math.min(keep, links.length - 1)].focus({ preventScroll: true });
   };
   // MSGR-14.2-DESKTOP: an outgoing row's receipt state (messages.list `state`) as data-state on every own bubble, and, as the
   // design of record draws it ("13:44 · Delivered" in the own bubble's meta line), the state named after the time on the
@@ -169,10 +170,10 @@
   // MSGR-14.6-DESKTOP: an own text message the main process says is still editable (under 24 h) carries data-editable and a
   // trailing button.msg-actions, the menu trigger (compose.js opens the menu from it and asks for the edit; the main process
   // re-checks everything then). The bubble itself stays plain content (its text, links and meta line are read as they are,
-  // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta (after a leading card: lead()).
+  // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta (after a leading quote / card: lead()).
   const actionsOf = (node) => Array.from(node.children).find((c) => c.className === 'msg-actions') ?? null;
-  // MSGR-11.103-DESKTOP: preview.js puts a stored link-preview card FIRST in the bubble; text / meta / file follow it.
-  const lead = (box) => (box.children[0]?.className === 'msg-preview' ? 1 : 0);
+  // MSGR-11.103 / 11.89-DESKTOP: a quote block (search.js), then a stored link-preview card (preview.js) lead the bubble; text / meta / file follow.
+  const lead = (box) => { let o = 0; while (box.children[o]?.className === 'msg-quote' || box.children[o]?.className === 'msg-preview') o += 1; return o; };
   const markEditable = (node, m) => {
     const on = m.outgoing === true && m.editable === true && m.kind !== 'attachment', button = actionsOf(node);
     if (!on) { delete node.dataset.editable; if (button !== null) button.remove(); return; }
@@ -183,8 +184,8 @@
     node.appendChild(b);
   };
   const newestOwn = (answers) => { for (let i = answers.length - 1; i >= 0; i--) if (answers[i]?.outgoing === true) return i; return -1; };
-  // MSGR-14.4-DESKTOP quoted replies: a quoting row's bubble carries the quote block (after its other parts; workspace.css
-  // orders it first) with the QUOTED author and the live original's text as the main process resolved them, or the
+  // MSGR-14.4-DESKTOP quoted replies: a quoting row's bubble carries the quote block (MSGR-11.89-DESKTOP: its FIRST child, so
+  // DOM, Tab and reading order put it before the reply's text, as it shows; no CSS order) with the QUOTED author and the live original's text as the main process resolved them, or the
   // "not available" line when the original is gone (deleted, disappeared) or its author is not in the chat; nothing is
   // cached here. Every row also carries the hover Reply action (an icon button outside the text, quote.js handles it).
   const quoteGone = 'Original message not available';
@@ -260,7 +261,7 @@
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
     const parts = isFile(m.kind) ? [text, meta, fileBlock(m)] : [text, meta];
-    if (str(m.quoteState) !== '') parts.push(quoteBlock(m));
+    if (str(m.quoteState) !== '') parts.unshift(quoteBlock(m));
     let node;
     if (m.outgoing === true) { node = el('div', 'msg-own'); node.append(...parts); node.dataset.state = ownState(m); } else {
       node = el('div', 'msg'); const b = el('div', 'msg-bubble'); b.append(...parts); node.append(b);
@@ -365,7 +366,7 @@
     const del = Array.from(node.children).find((c) => c.className === 'msg-delete') ?? null;
     node.dataset.messageRef = str(m.messageRef); delete node.dataset.pending;
     if (del) del.disabled = false;
-    if (str(m.quoteState) !== '') { node.insertBefore(quoteBlock(m), del); node.dataset.quote = str(m.quoteState); }
+    if (str(m.quoteState) !== '') { node.insertBefore(quoteBlock(m), node.children[0] ?? null); node.dataset.quote = str(m.quoteState); }
     if (replyable(m)) { node.insertBefore(replyAction(), del); delete node.dataset.quotable; }
     if (m.reactable === true) { node.insertBefore(reactAction(), del); node.dataset.reactable = 'true'; }
   };
@@ -379,13 +380,14 @@
     const own = log === transcript, pending = own ? Array.from(pendingSends.values()).filter((p) => p.chat === shownRef) : [];
     const waiting = pending.length > 0;
     const nodes = answers.map((m, i) => {
-      if (waiting && m.outgoing === true && !known.has(str(m.messageRef)) && !pending.some((p) => p.before.has(str(m.messageRef)))) return null;
+      // MSGR-11.161-DESKTOP: `held` marks that an applied window withheld an unidentified own row (see the taken handler).
+      if (waiting && m.outgoing === true && !known.has(str(m.messageRef)) && !pending.some((p) => p.before.has(str(m.messageRef)))) { for (const p of pending) p.held = true; return null; }
       const n = known.get(str(m.messageRef));
       if (n?.dataset.pending !== undefined) { settle(n, m); changed = true; }
       if (n !== undefined && n.dataset.kind === 'system' && m.kind === 'system') { put(n.children[0], str(m.text)); put(n.children[1], str(m.timeLabel)); return n; }
       if (n === undefined || (n.dataset.kind === 'system') !== (m.kind === 'system') || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind ?? '') !== (isFile(m.kind) ? m.kind : '')
-        || (str(n.dataset.quote) === '') !== (str(m.quoteState) === '') || (n.dataset.quotable === 'false') !== !replyable(m)
-        || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest);
+        || (n.dataset.quotable === 'false') !== !replyable(m)
+        || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest); // never copies an arrival mark
       const box = n.className === 'msg-own' ? n : n.children[0], o = lead(box);
       // A changed text is rendered again (links rebuilt), never flattened into one text run.
       if (box.children[o].textContent !== str(m.text)) { renderText(box.children[o], str(m.text)); changed = true; }
@@ -393,9 +395,10 @@
       if (n.className === 'msg-own' && n.dataset.state !== ownState(m)) { n.dataset.state = ownState(m); changed = true; }
       if (n.className === 'msg-own') markEditable(n, m);
       if (isFile(m.kind)) { const file = box.children[2 + o], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
-      // MSGR-14.4-DESKTOP: a quote whose original went away (or came back into reach) repaints in place.
+      // Quotes reconcile in place, including a taken send's first authoritative quote, so its entrance keeps running.
       const q = Array.from(box.children).find((c) => c.className === 'msg-quote');
-      if (q) { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }
+      if (str(m.quoteState) === '' || !q) { if (q) { q.remove(); changed = true; } else if (str(m.quoteState) !== '') { box.insertBefore(quoteBlock(m), box.children[0] ?? null); changed = true; } }
+      else { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }
       if (n.dataset.quote !== str(m.quoteState)) n.dataset.quote = str(m.quoteState);
       if (n.dataset.sender !== str(m.sender)) n.dataset.sender = str(m.sender);
       if (paintReactions(box, n, m)) changed = true;
@@ -407,23 +410,41 @@
     ordered.forEach((n, i) => { if (log.children[i] !== n) { log.insertBefore(n, log.children[i] ?? null); changed = true; } });
     return changed;
   };
+  // MSGR-21.3-DESKTOP arrivals: a row new to a re-derive of the SAME live, visible window read at the newest (arrivalsIn) gets
+  // data-arrived + data-arrive-delay (0 / 70 / 140 ms; workspace.css reads it with attr()), after this chat's #typing data-out (kept
+  // until it hides or shows a new phrase); dropped when its entrance ends. Never on a load or hand-back; `calm`: the page was hidden.
+  const staggerMs = 70, typingOutMs = 140, typing = by('typing'), entrances = new Set(['send-in', 'recv-in', 'fade-only']);
+  let calm = false, outPhrases = '';
+  const arrivalsIn = (answers, shown = new Set(Array.from(transcript.children).map((n) => n.dataset.messageRef))) =>
+    (document.hidden || !live || transcript.dataset.position !== 'newest' ? [] : answers.filter((m) => m.kind !== 'system' && !shown.has(str(m.messageRef))));
+  const typingOut = () => (!typing || typing.hidden || typing.dataset.state !== 'typing' || typing.dataset.ref !== shownRef ? false
+    : (typing.dataset.out = 'true', outPhrases = typing.dataset.phrases ?? '', true));
+  const typingBack = () => { if (typing && typing.dataset.out !== undefined && (typing.hidden || (typing.dataset.phrases ?? '') !== outPhrases)) delete typing.dataset.out; };
+  const markArrivals = (arrivals, base, refs = new Set(arrivals.map((m) => str(m.messageRef)))) => { let i = 0;
+    for (const n of Array.from(transcript.children)) if (refs.has(n.dataset.messageRef)) { n.dataset.arriveDelay = `${base + staggerMs * i++}ms`; n.dataset.arrived = 'true'; } };
+  // An ended / cancelled entrance drops its mark (no replay); row-grow alone never does (it would cut off a reduced-motion fade).
+  const entranceEnded = (event, t = event.target, row = t && t.className === 'msg-bubble' ? t.parentNode : t) => {
+    if (entrances.has(event.animationName) && row && row.dataset && row.dataset.arrived !== undefined) { delete row.dataset.arrived; delete row.dataset.arriveDelay; } };
+  for (const type of ['animationend', 'animationcancel']) document.addEventListener(type, (event) => entranceEnded(event));
   /** One load (or, with `refresh`, one re-derive of the newest window applied in place); a later load supersedes it. */
   const show = async (chatRef, messageRef, refresh = false) => {
     if (!refresh) leaveSends(chatRef);
     const mine = ++loads;
     if (!refresh) { busy++; applied = ''; }
-    let result;
+    typingBack(); let result;
     try {
       result = await readWindow(chatRef, messageRef, refresh ? applied : '');
     } finally { if (!refresh) busy--; }
     if (mine !== loads) return;
     const { o, answers, seen, same, failed } = result;
-    if (same) return;
+    if (same) { calm = false; return; } // nothing arrived, also while hidden
     // A failed re-derive keeps what shows (and the revision it showed); the next one tries again. An unchanged one signals
     // nothing, so transcript.js (which observes data-refreshed) does no layout read or scroll write for it.
     if (refresh) {
       if (failed || o.found !== true) return;
-      if (reconcile(answers)) { transcript.dataset.refreshed = String(++refreshes); markRead(); }
+      const arrivals = calm || applied === '' ? [] : arrivalsIn(answers); calm = false; // #typing leaves BEFORE rows go in
+      const base = arrivals.some((m) => m.outgoing !== true) && typingOut() ? typingOutMs : 0;
+      if (reconcile(answers)) { markArrivals(arrivals, base); transcript.dataset.refreshed = String(++refreshes); markRead(); }
       applied = seen; void paintThumbs(); return;
     }
     delete transcript.dataset.target;
@@ -450,10 +471,14 @@
   // The newest window of the chat shown is re-derived on this cadence (never while a load is in flight, never for a
   // navigated window around an older message, never for a chat no longer selected, never while the page is hidden).
   const due = () => busy === 0 && live && !document.hidden && shownRef !== '' && shownRef === selectedRef();
+  // MSGR-11.161-DESKTOP: a taken answer re-derives at once only once per poll period; later answers in the same period are
+  // left to the next poll (which coalesces them), so N quick sends never cost N messages.open + messages.list fan-outs.
+  let caughtUp = false;
+  const catchUp = () => { if (!caughtUp) { caughtUp = true; void show(shownRef, '', busy === 0); } };
   const poll = () => {
     // MSGR-14.20-DESKTOP: then the protection check and any block still waiting for its thumbnail (both cost nothing while
     // no image shows).
-    setTimeout(() => { void (due() ? show(shownRef, '', true) : Promise.resolve()).then(guardThumbs).then(paintThumbs).then(poll, poll); }, refreshMs);
+    setTimeout(() => { caughtUp = false; void (due() ? show(shownRef, '', true) : Promise.resolve()).then(guardThumbs).then(paintThumbs).then(poll, poll); }, refreshMs);
   };
   poll();
   // MSGR-14.25-DESKTOP: compose.js's send signal (see pendingSends above). start: the bubble at once, also after navigation
@@ -470,7 +495,8 @@
       const before = new Set(Array.from(transcript.children).map((n) => n.dataset.messageRef));
       pendingSends.set(id, { node, chat, before });
       transcript.dataset.pendingSends = String(pendingSends.size);
-      transcript.appendChild(node);
+      const arrivals = live && !calm && applied !== '' ? arrivalsIn([{ messageRef: node.dataset.messageRef, kind: 'text' }]) : [];
+      transcript.appendChild(node); markArrivals(arrivals, 0); // MSGR-21.3 send-in as the field clears; catchUp keeps this node
       if (!live) {
         live = true; applied = ''; delete transcript.dataset.target;
         transcript.dataset.live = 'true'; transcript.dataset.state = 'loaded';
@@ -482,18 +508,20 @@
     const ref = str(d.messageRef);
     if (p && d.phase === 'taken' && /^[0-9a-f]{32}$/.test(ref)) { forgetSend(id); p.node.dataset.messageRef = ref; }
     else if (p) { forgetSend(id); p.node.remove(); }
-    // A prior poll may already have observed this revision while the send's identity was unknown, or may still be in flight.
-    // Invalidate it so even an unchanged window reconciles the now-confirmed node on this pass (or the next poll).
+    // A prior poll may already have applied this revision while it withheld the send's row (identity unknown, `held`): only
+    // then is it invalidated, so even an unchanged window reconciles the now-confirmed node on this pass (or the next poll).
+    // MSGR-11.161-DESKTOP: otherwise the unchanged-revision short-circuit stands, and only the first answer of a poll period
+    // re-derives at once (catchUp), so N quick sends never cost N forced messages.list fan-outs.
     if (chat === shownRef && chat === selectedRef()) {
-      applied = '';
-      if (d.phase === 'taken' && live) void show(shownRef, '', busy === 0);
+      if (p?.held === true) applied = '';
+      if (d.phase === 'taken' && live) catchUp();
     }
   });
   // Shown again (restored, unminimized, back from another space): catch up at once instead of on the next tick.
   // MSGR-14.2-DESKTOP: what arrived while hidden is read only once the page shows again.
   // MSGR-14.20-DESKTOP: hidden clears every painted thumbnail at once (before anything else runs); shown asks again.
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearThumbs(); else void guardThumbs().then(paintThumbs); });
-  document.addEventListener('visibilitychange', () => { if (due()) { markRead(); void show(shownRef, '', true); } });
+  document.addEventListener('visibilitychange', () => { if (due()) { markRead(); calm = true; void show(shownRef, '', true); } });
   /** Selects the result's chat through ui.js (its row's click), then opens the transcript at the message. */
   const open = async (r) => {
     const row = rowFor(r.chatRef);
@@ -513,6 +541,7 @@
     if (transcript.dataset.kept !== undefined && transcript.dataset.kept === row.dataset.ref) {
       leaveSends(row.dataset.ref);
       const mine = ++loads; shownRef = row.dataset.ref; live = transcript.dataset.live === 'true'; applied = '';
+      for (const n of Array.from(transcript.children)) { delete n.dataset.arrived; delete n.dataset.arriveDelay; } // no animationcancel may have come
       transcript.dataset.state = 'kept'; transcript.dataset.load = String(mine); markRead(); return;
     }
     void show(str(row.dataset.ref), '');

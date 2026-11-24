@@ -6,7 +6,7 @@
 // Calls are not built on desktop (named gap in contracts/msgr-15-7-desktop.yaml). Every wait is on a production settled() signal.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
+import { inboxNamespace, mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
 import { typingResendMs } from '../dist/main/typing.js';
 import { events } from './fixtures/account-sync/phone.mjs';
 import { blockServer, blockService } from './fixtures/block/state.mjs';
@@ -14,7 +14,9 @@ import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
 
 const ALICE = 'Alice Liddell';
-const outboxRecord = (f) => JSON.stringify(f.h.store().get(mailboxNamespace, outboxRecordId) ?? null);
+// The session/outbox record and the sent-history segments (MSGR-11.120-DESKTOP: inbox/outbox-sent-*), so a sent entry shows too.
+const outboxRecord = (f) => JSON.stringify([f.h.store().get(mailboxNamespace, outboxRecordId) ?? null,
+  ...f.h.store().ids(inboxNamespace).filter((id) => id.startsWith('outbox-sent-')).sort().map((id) => [id, f.h.store().get(inboxNamespace, id)])]);
 const toAlice = (f, from) => f.h.requests.slice(from).filter((r) => r.path === `/v1/messages/${alice}` || r.path.startsWith(`/v1/keys/${alice}/`));
 /** The Block service as main.ts composes it over this harness, with msgr-server's block routes at its edge. */
 async function withBlock(options) {

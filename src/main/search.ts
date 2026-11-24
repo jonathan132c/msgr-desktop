@@ -103,7 +103,11 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
  * index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
  * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed). */
 export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string; sequence: number }>;
-export interface SearchStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
+export interface SearchStore {
+  get(namespace: Namespace, id: string): unknown;
+  put(namespace: Namespace, id: string, value: unknown): Promise<void>;
+  recordToken?(namespace: Namespace, id: string): symbol;
+}
 export interface SearchPorts {
   /** The open device store, or null (closed, wiping). */
   store(): SearchStore | null;
@@ -120,6 +124,8 @@ export interface MessageSearch {
   transcript(chatRef: string, messageRef: string | null): Transcript | null;
   /** MSGR-14.4-DESKTOP: one LIVE (not deleted, pruned or expired), non-view-once message of the chat `chatRef` by its opaque ref, else null. */
   quotable(chatRef: string, messageRef: string): TranscriptMessage | null;
+  /** Main-process only: identity of the current live derive (store, writes and natural expiry); builds no transcript window. */
+  liveToken(chatRef: string): symbol | null;
   /** The typed production writer of message history and its index; resolves to how many messages were new. */
   recordMessageHistory(messages: readonly MessageInput[]): Promise<number>;
   /** Clears a local text's persisted sending marker after a relay 200; never revives a deleted or expired row. */
@@ -155,6 +161,9 @@ export interface MessageSearch {
   sweepExpired(beforeWrite?: (messages: readonly PrunedMessage[]) => Promise<void>, limit?: number): Promise<readonly PrunedMessage[]>;
   /** Resolves when every queued write has finished. */
   settled(): Promise<void>;
+  /** MSGR-11.76-DESKTOP: forgets every cached derive (a chat's whole decrypted live history), window, manifest lookup and
+   * pending-text location, and with them the store they were read from; main.ts's wipe calls it as it closes the store. */
+  release(): void;
 }
 
 type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; editedAt?: number;
@@ -268,11 +277,20 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   // A full acknowledgement scan also locates the remaining pending texts. After restart the outbox has no document
   // kinds: every absent receipt target must not scan the same history again. Keep only pending ids, never content.
   let sendingLocations: { store: SearchStore; chats: Map<string, Map<string, number>> } | null = null;
+  // MSGR-11.85-DESKTOP: the last few chats' ids -> history segment, each from editMessage's complete walk of that chat (see there),
+  // keyed by its segment count and last segment's record token; ids only, never content.
+  type EditIds = { segments: number; token: symbol; ids: Map<string, number> };
+  let editIds: { store: SearchStore; chats: Map<string, EditIds> } | null = null;
+  const maxEditChats = 4;
   // `generation` moves once each write (successful or not) has finished, so a derive cached before or during it is dropped.
   let generation = 0;
-  const serial = <T>(work: () => Promise<T>, acknowledgement = false): Promise<T> => {
+  // MSGR-11.161-DESKTOP: a write forgets only the chats it names (`touches`), so another chat's receive between post-restart
+  // receipt acks costs no rescan; a writer of unknown scope ('all': expiry sweeps) and a failed write forget every chat. An
+  // acknowledgement ('ack') only clears markers, so it keeps them.
+  const serial = <T>(work: () => Promise<T>, touches: 'ack' | 'all' | readonly unknown[] = 'all'): Promise<T> => {
     const next = queue.then(async () => {
-      if (!acknowledgement) sendingLocations = null;
+      if (touches === 'all') sendingLocations = null;
+      else if (touches !== 'ack') for (const id of touches) sendingLocations?.chats.delete(String(id));
       try { return await work(); } catch (error) { sendingLocations = null; throw error; } finally { generation++; ports.changed?.(); }
     });
     queue = next.catch(() => undefined); return next;
@@ -287,9 +305,10 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   // MSGR-14.4-DESKTOP: `byId` (built on the first quote resolution of a derive) maps a live id to its index, so a quote is
   // resolved against exactly the live set this derive shows: a deleted, pruned or expired original resolves to nothing, and
   // since the live set changing is what moves `revision`, a disappeared original repaints its quoting rows (no extra state).
-  type Derived = { store: SearchStore; generation: number; id: string; segments: number; live: Sequenced[]; refs: string[]; until: number; revision: number; sequence: number; byId?: Map<string, number> };
+  type Derived = { store: SearchStore; generation: number; manifestToken: symbol | undefined; token: symbol; id: string; segments: number;
+    live: Sequenced[]; refs: string[]; byRef: Map<string, number>; until: number; revision: number; sequence: number; byId?: Map<string, number> };
   const derived = new Map<string, Derived>(), maxDerived = 4;
-  let located: { store: SearchStore; generation: number; ref: string; n: number; c: Conversation } | null = null;
+  let located: { store: SearchStore; generation: number; manifestToken: symbol | undefined; ref: string; n: number; c: Conversation } | null = null;
   let framed: { revision: number; sequence: number; focusRef: string | null; result: Transcript } | null = null;
   const same = (a: readonly Stored[], b: readonly Stored[]) => a.length === b.length
     && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing && m.editedAt === o.editedAt && m.sending === o.sending
@@ -356,7 +375,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     // Validate every selected segment before writing any, and seal each changed segment only once. No index changes.
     await writeAll(store, segments, [], null);
     return marked;
-  }, true);
+  }, 'ack');
   /** Tombstones the slots `pick` selects (all reads first), removing each message's postings; resolves to how many. */
   const tombstone = async (store: SearchStore, targets: readonly { n: number; c: Conversation }[], pick: (m: Stored) => boolean, one: boolean, ids: string[] = [],
     beforeWrite?: () => Promise<void>, limit = Number.MAX_SAFE_INTEGER) => {
@@ -388,19 +407,22 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   /** The chat's live messages (cached, see above); 'empty' for a chat with no history yet; null when unreadable/unknown. Throws on off-schema. */
   const derive = (ref: string): Derived | 'empty' | null => {
     const store = readable();
-    if (!store || !isRef(ref)) return null;
-    if (located === null || located.store !== store || located.generation !== generation || located.ref !== ref) {
+    if (!store) { derived.clear(); located = null; framed = null; return null; }
+    if (!isRef(ref)) return null;
+    const manifestToken = store.recordToken?.(searchNamespace, manifestRecordId);
+    if (located === null || located.store !== store || located.generation !== generation || located.manifestToken !== manifestToken || located.ref !== ref) {
       const manifest = readManifest(store), n = manifest.findIndex((c) => chatRef(c.id) === ref), c = manifest[n];
       // MSGR-14.1-DESKTOP: a chat with no history yet is an empty transcript (its first sent or received message then
       // moves the revision), not an unknown one; whether the chat is listed at all is the boundary's decision.
       if (!c) return 'empty';
-      located = { store, generation, ref, n, c };
+      located = { store, generation, manifestToken, ref, n, c };
     }
     const { n, c } = located, now = ports.now();
     // MSGR-19.3-DESKTOP: the last few chats derived are kept by id, so an in-app notification's read of another chat neither
     // evicts the open chat's derive nor moves its revision (which would make the renderer re-fetch its whole window).
     let cached = derived.get(c.id) ?? null;
-    if (cached === null || cached.store !== store || cached.generation !== generation || cached.segments !== c.segments || now >= cached.until) {
+    if (cached === null || cached.store !== store || cached.generation !== generation || cached.manifestToken !== manifestToken
+      || cached.segments !== c.segments || now >= cached.until) {
       const live: Sequenced[] = [];
       let sequence = 0;
       for (let s = 0; s < c.segments; s++) {
@@ -411,7 +433,9 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
       const until = live.reduce((min, m) => (m.expiresAt !== null && m.expiresAt < min ? m.expiresAt : min), Infinity);
       const revision = cached !== null && same(cached.live, live) ? cached.revision : ++revisions;
-      cached = { store, generation, id: c.id, segments: c.segments, live, refs: live.map((m) => messageRef(c.id, m.id)), until, revision, sequence };
+      const refs = live.map((m) => messageRef(c.id, m.id));
+      cached = { store, generation, manifestToken, token: Symbol(), id: c.id, segments: c.segments, live, refs,
+        byRef: new Map(refs.map((r, i) => [r, i])), until, revision, sequence };
     }
     derived.delete(c.id); derived.set(c.id, cached);
     for (const id of derived.keys()) { if (derived.size <= maxDerived) break; derived.delete(id); }
@@ -497,9 +521,12 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       try {
         const d = isRef(focusRef) ? derive(ref) : null;
         if (d === null || d === 'empty') return null;
-        const i = d.refs.indexOf(focusRef), m = d.live[i];
+        const i = d.byRef.get(focusRef), m = i === undefined ? undefined : d.live[i];
         return m && m.viewOnce !== true && m.system === undefined ? view(d, m, focusRef) : null;
       } catch { return null; }
+    },
+    liveToken: (ref: string) => {
+      try { const d = derive(ref); return d === null ? null : d === 'empty' ? null : d.token; } catch { return null; }
     },
     recordMessageHistory: (batch: readonly MessageInput[]) => serial(async () => {
       if (!Array.isArray(batch) || batch.length === 0 || batch.length > maxBatch || !batch.every(validInput)) throw new Error('history refused');
@@ -539,7 +566,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       if (added === 0) return 0;
       await writeAll(store, segments, reindex(store, changes), manifest);
       return added;
-    }),
+    }, Array.isArray(batch) ? batch.map((m) => m?.conversationId) : 'all'),
     markSent: async (conversationId: string, id: string) => (await markSentBatch([{ conversationId, id }])) > 0,
     markSentBatch,
     editMessage: (conversationId: string, id: string, text: string, editedAt: number, outgoing: boolean) => serial(async () => {
@@ -547,14 +574,30 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         || typeof outgoing !== 'boolean') throw new Error('edit refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], now = ports.now();
       if (!c) return false;
+      // MSGR-11.85-DESKTOP: segments hold arrival order, not `at` order (a history-archive or late message lands after newer ones), so no
+      // age bound can end the walk early. Instead a walk that missed remembers the chat's ids -> segment; ids are only ever
+      // appended to the last segment (tombstones keep theirs), so while the chat's segment count and last segment are unchanged a
+      // forged id reads nothing and a known one reads only its own segment. Other chats' writes (and the manifest) never touch them.
+      const token = store.recordToken?.(searchNamespace, historyRecordId(n, c.segments - 1));
+      if (editIds?.store !== store) editIds = { store, chats: new Map() };
+      const entry = editIds.chats.get(c.id);
+      const known = entry !== undefined && token !== undefined && entry.segments === c.segments && entry.token === token ? entry.ids : null;
+      if (known) { editIds.chats.delete(c.id); editIds.chats.set(c.id, entry as EditIds); }
+      const order = known ? (known.has(id) ? [known.get(id) as number] : []) : Array.from({ length: c.segments }, (_, i) => c.segments - 1 - i), seen = new Map<string, number>();
+      let refused = false;
       // Newest segment first: every edit path is bounded to a target under 24 h old, so it is almost always in the last one or two.
-      for (let s = c.segments - 1; s >= 0; s--) {
-        const segment = readSegment(store, n, s, c.id), slot = segment.messages.findIndex((m) => m.id === id), m = segment.messages[slot];
+      for (const s of order) {
+        const segment = readSegment(store, n, s, c.id), slot = refused ? -1 : segment.messages.findIndex((m) => m.id === id), m = segment.messages[slot];
+        if (!known) segment.messages.forEach((x) => seen.set(x.id, s));
         if (m === undefined) continue;
-        // A tombstoned, expired, other-direction or not-newer target changes nothing (a replayed or older edit converges).
-        if (!isLive(m) || expired(m, now) || m.system !== undefined || m.outgoing !== outgoing || m.text === text) return false;
-        if (m.editedAt !== undefined && !(editedAt > m.editedAt
-          || (editedAt === m.editedAt && Buffer.compare(Buffer.from(text, 'utf8'), Buffer.from(m.text, 'utf8')) > 0))) return false;
+        // A tombstoned, expired, other-direction or not-newer target changes nothing (a replayed or older edit converges). A first
+        // walk still completes, so the refused id (and every other) is remembered rather than walked to again on each call.
+        if (!isLive(m) || expired(m, now) || m.system !== undefined || m.outgoing !== outgoing || m.text === text
+          || (m.editedAt !== undefined && !(editedAt > m.editedAt
+          || (editedAt === m.editedAt && Buffer.compare(Buffer.from(text, 'utf8'), Buffer.from(m.text, 'utf8')) > 0)))) {
+          if (known) return false;
+          refused = true; continue;
+        }
         const changes = new Map<number, Map<string, { add: string[]; drop: Set<string> }>>(), loc = locator(m.at, n, s, slot);
         for (const token of tokenize(m.text)) change(changes, token).drop.add(loc);
         for (const token of tokenize(text)) change(changes, token).add.push(loc);
@@ -564,10 +607,17 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
           ...(m.viewOnce === true ? { viewOnce: true as const } : {}), editedAt, ...(m.reactions ? { reactions: m.reactions } : {}), ...(m.sending ? { sending: true as const } : {}) };
         // The segment lands before the index: a query re-verifies the slot's text, so a failed index write never surfaces the old text.
         await writeAll(store, new Map([[historyRecordId(n, s), segment]]), reindex(store, changes), null);
+        // An in-place edit moves no id: a remembered chat stays valid across its own write.
+        const moved = store.recordToken?.(searchNamespace, historyRecordId(n, c.segments - 1));
+        if (known && entry && moved !== undefined) entry.token = moved;
         return true;
       }
+      if (!known && token !== undefined) {
+        editIds.chats.delete(c.id); editIds.chats.set(c.id, { segments: c.segments, token, ids: seen });
+        for (const key of editIds.chats.keys()) { if (editIds.chats.size <= maxEditChats) break; editIds.chats.delete(key); }
+      }
       return false;
-    }),
+    }, [conversationId]),
     reactToMessage: (conversationId: string, id: string, reactor: string, emoji: string | null, at: number) => serial(async () => {
       if (!ident(conversationId) || !ident(id) || !(emoji === null || typeof emoji === 'string') || !time(at)) throw new Error('reaction refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n];
@@ -584,13 +634,13 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         return 'applied' as const;
       }
       return 'refused' as const;
-    }),
+    }, [conversationId]),
     deleteMessage: (conversationId: string, id: string) => serial(async () => {
       if (!ident(conversationId) || !ident(id)) throw new Error('delete refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n];
       if (!c) return false;
       return (await tombstone(store, [{ n, c }], (m) => m.id === id, true)) > 0;
-    }),
+    }, [conversationId]),
     deleteConversation: (conversationId: string) => serial(async () => {
       if (!ident(conversationId)) throw new Error('delete refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], ids: string[] = [];
@@ -598,7 +648,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       // Every live message (expired ones too: their text is still stored) is tombstoned and its postings dropped, in one write.
       await tombstone(store, [{ n, c }], () => true, false, ids);
       return Object.freeze(ids.map((id) => messageRef(c.id, id)));
-    }),
+    }, [conversationId]),
     pruneExpired: () => serial(async () => {
       const store = writable(), now = ports.now();
       return tombstone(store, readManifest(store).map((c, n) => ({ n, c })), (m) => expired(m, now), false);
@@ -629,5 +679,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       return removed;
     }),
     settled: async () => { await queue.catch(() => undefined); },
+    // MSGR-11.76-DESKTOP: derive() purges only when it runs unreadable, and after an unlink nothing runs it until a chat is
+    // opened again, so the wipe purges explicitly; expiry and write invalidation are unchanged.
+    release: () => { derived.clear(); located = null; framed = null; sendingLocations = null; editIds = null; },
   });
 }

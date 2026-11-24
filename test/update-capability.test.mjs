@@ -26,7 +26,7 @@ test('the update capabilities are registered with flat, key-free schemas', () =>
     && !c.startsWith('idle.') && !c.startsWith('delivery.') && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.')
     && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.')
     && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('voice.')),
+    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.')),
     ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install']);
   assert.deepEqual(capabilities['update.status'].request, {});
   assert.deepEqual(capabilities['update.status'].response,
@@ -49,7 +49,7 @@ test('the update boundary module exports only its handler factory and serves exa
       && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.') && !c.startsWith('sync.') && !c.startsWith('chats.')
       && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.')
       && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-      && !c.startsWith('appearance.') && !c.startsWith('voice.')).sort());
+      && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.')).sort());
 });
 test('a verified offer round-trips its version and signed notes through the dispatcher', async () => {
   const trustedCase = updateCases().find((c) => c.name === 'trusted');
@@ -99,14 +99,17 @@ const within = (promise, name) => Promise.race([promise,
 const drain = () => new Promise((r) => setImmediate(r));
 async function loadUpdateUi(snapshots) {
   const source = await readFile(new URL('../src/renderer/update.js', import.meta.url), 'utf8');
+  // MSGR-11.67-DESKTOP: the shared offer rules load first, as index.html orders them.
+  const offer = await readFile(new URL('../src/renderer/update-offer.js', import.meta.url), 'utf8');
   const states = []; let onRender = () => {};
   const node = () => ({ textContent: '', hidden: false, disabled: false, addEventListener() {} });
   const dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; if (k === 'state') { states.push(v); onRender(); } return true; } });
   const nodes = { update: { ...node(), dataset }, 'update-status': node(), 'update-version': node(), 'update-notes': node(), 'update-install': node() };
   const calls = []; const timers = [];
   const invoke = async (channel) => { calls.push(channel); return { schemaVersion: 1, ...snapshots[Math.min(calls.length, snapshots.length) - 1] }; };
-  vm.runInNewContext(source, { window: { msgr: Object.freeze({ invoke }), addEventListener() {} },
+  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }), addEventListener() {} },
     document: { getElementById: (id) => nodes[id] ?? null }, setTimeout: (fn, ms) => timers.push({ fn, ms }), clearTimeout() {} });
+  vm.runInContext(offer, context); vm.runInContext(source, context);
   const rendered = (n) => within(new Promise((resolve) => { onRender = () => { if (states.length >= n) resolve(); }; onRender(); }), `update UI render ${n}`);
   return { nodes, states, calls, timers, rendered };
 }

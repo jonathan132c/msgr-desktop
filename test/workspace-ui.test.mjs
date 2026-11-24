@@ -18,20 +18,20 @@ test('the workspace stays on the link screen until this computer is linked (the 
   assert.equal(ui.body.dataset.view, 'link');
   ui.by('rail-chats').click(); ui.by('rail-settings').click();
   assert.equal(ui.body.dataset.view, 'link', 'the rail cannot open the workspace while unlinked');
-  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer']);
+  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', '<!--update-->', 'update', '<!--idle-footer-->', 'idle-footer']);
 });
 test('once linked the workspace shows and the linked-state regions move into the chat list; Settings puts them back in place', async () => {
   const ui = await loadWorkspaceUi();
   ui.by('sync').hidden = false;
   assert.equal(ui.body.dataset.view, 'workspace');
-  assert.deepEqual(ui.order(ui.list), ['ws-banner-slot', 'ws-sync-slot', 'chat-rows', 'ws-delivery-slot', 'ws-footer-slot']);
-  assert.deepEqual(['ws-banner-slot', 'ws-sync-slot', 'ws-delivery-slot', 'ws-footer-slot'].map((id) => ui.order(ui.by(id))),
-    [['idle-banner'], ['sync'], ['delivery'], ['idle-footer']]);
+  assert.deepEqual(ui.order(ui.list), ['ws-banner-slot', 'ws-sync-slot', 'chat-rows', 'ws-delivery-slot', 'ws-update-slot', 'ws-footer-slot']);
+  assert.deepEqual(['ws-banner-slot', 'ws-sync-slot', 'ws-delivery-slot', 'ws-update-slot', 'ws-footer-slot'].map((id) => ui.order(ui.by(id))),
+    [['idle-banner'], ['sync'], ['delivery'], ['update'], ['idle-footer']]);
   assert.equal(ui.by('rail-chats').getAttribute('aria-current'), 'page');
   ui.by('rail-settings').click();
   assert.equal(ui.body.dataset.view, 'settings'); assert.equal(ui.by('rail-settings').getAttribute('aria-current'), 'page');
   assert.equal(ui.by('rail-chats').getAttribute('aria-current'), 'false');
-  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer']);
+  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', '<!--update-->', 'update', '<!--idle-footer-->', 'idle-footer']);
   ui.by('rail-chats').click();
   assert.equal(ui.body.dataset.view, 'workspace'); assert.deepEqual(ui.order(ui.by('ws-sync-slot')), ['sync']);
 });
@@ -39,6 +39,100 @@ test('the workspace view is sticky: a hidden Conversations region (a failed poll
   const ui = await loadWorkspaceUi();
   ui.by('sync').hidden = false; ui.by('sync').hidden = true;
   assert.equal(ui.body.dataset.view, 'workspace');
+});
+// MSGR-11.70-DESKTOP (MSGR-13.1-DESKTOP review nits). The fixture has no layout engine, so visibility is pinned as element
+// placement through the production ui.js plus the shipped CSS text that decides it, never as a faked measurement.
+const within = (node, ancestor) => { for (let e = node; e; e = e.parentNode) if (e === ancestor) return true; return false; };
+test('MSGR-11.70-DESKTOP N1: the Updates region leaves the hidden link page for the chat list in the workspace view, and returns in Settings', async () => {
+  const ui = await loadWorkspaceUi();
+  const update = ui.by('update'), slot = ui.by('ws-update-slot');
+  ui.by('sync').hidden = false;
+  assert.equal(ui.body.dataset.view, 'workspace');
+  // Node identity, compared as booleans so a failure reports the verdict, not the whole circular fixture tree.
+  assert.equal(update.parentNode === slot, true, '#update is moved into #ws-update-slot');
+  assert.equal(within(update, ui.page), false, 'no longer under main.link-page, which the workspace view hides');
+  ui.by('rail-settings').click();
+  assert.equal(update.parentNode === ui.page, true, 'Settings shows it in place again');
+  assert.equal(ui.order(ui.page).indexOf('update'), ui.order(ui.page).indexOf('<!--update-->') + 1, 'right after its home marker');
+  ui.by('rail-chats').click();
+  assert.equal(update.parentNode === slot, true);
+  // The shipped markup carries the slot, and the shipped theme explains why the move is needed and when the moved region shows.
+  const html = await read('src/renderer/index.html'), css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(html, /<div id="ws-delivery-slot" class="list-slot"><\/div><div id="ws-update-slot" class="list-slot"><\/div><div id="ws-footer-slot"/);
+  assert.match(html, /<section id="update" aria-labelledby="update-title">/);
+  assert.match(css, /\nbody\[data-view="workspace"\] main\.link-page \{ display: none; \}/, 'the hidden ancestor no descendant rule can reveal');
+  // In the chat list it is the update PROMPT: shown while update.js reports a verified offer (ready / installing), else hidden;
+  // the full status line stays in Settings.
+  assert.match(css, /\n\.chat-list #update:not\(\[data-state="ready"\]\):not\(\[data-state="installing"\]\) \{ display: none; \}/);
+  const hiding = [...css.matchAll(/([^{}]*)\{[^}]*display: none;[^}]*\}/g)].map((m) => m[1].trim()).filter((s) => /#update\b|#ws-update-slot/.test(s));
+  assert.deepEqual(hiding, ['.chat-list #update:not([data-state="ready"]):not([data-state="installing"])'], 'no other rule hides the moved prompt');
+});
+test('MSGR-11.70-DESKTOP N2: disabled accent and icon buttons are muted, from tokens only and keyed off :disabled alone', async () => {
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, ''), tokens = await read('src/renderer/tokens.css');
+  const rule = (selector) => css.match(new RegExp(`\\n${selector.replace(/[.:()]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? null;
+  const accent = rule('.button-accent:disabled'), icon = rule('.button-icon:disabled');
+  assert.ok(accent !== null && icon !== null, 'both rules exist');
+  assert.match(accent, /background: var\(--color-raised\);/); assert.match(accent, /color: var\(--color-muted\);/);
+  assert.match(icon, /color: var\(--color-muted\);/);
+  for (const body of [accent, icon]) {
+    for (const [, value] of body.matchAll(/:\s*([^;]+);/g)) {
+      const name = /^var\((--[a-z0-9-]+)\)$/.exec(value.trim())?.[1];
+      assert.ok(name && tokens.includes(`${name}: `), `${value} is a tokens.css var()`);
+    }
+  }
+  // Later than the enabled looks of the same specificity (.button-accent.button-icon, .chat-search .button-icon), so they win.
+  assert.ok(css.indexOf('\n.button-accent:disabled {') > css.indexOf('\n.button-accent.button-icon {'));
+  assert.ok(css.indexOf('\n.button-icon:disabled {') > css.indexOf('\n.chat-search .button-icon {'));
+  assert.match(css, /\nbutton:disabled \{ cursor: default; \}/);
+  // The placeholder controls the review named carry those classes and start disabled, so the muted look reaches them; the
+  // scripts that enable them (compose.js, chats.js, search.js) only drop `disabled`, which lifts it.
+  const html = await read('src/renderer/index.html');
+  for (const [id, cls] of [['new-message', 'button-accent button-icon'], ['conversation-search', 'button-icon'], ['composer-attach', 'button-icon'], ['composer-send', 'button-accent']]) {
+    assert.match(html, new RegExp(`<button id="${id}" class="${cls}"[^>]* disabled[ >]`), id);
+  }
+});
+// MSGR-11.71-DESKTOP N4 (MSGR-13.2-DESKTOP review nit): the workspace showed the message-request count twice, once on
+// #chat-requests (chats.js) and once in the Conversations region's applied status line (sync.js: "Your chats from your phone.
+// N message requests."). Element-hidden, NOT measured layout: the fixture has no layout engine, so this pins the view ui.js
+// sets and the shipped CSS text that hides the line in it; no geometry is claimed.
+test('MSGR-11.71-DESKTOP N4: in the workspace view the applied sync status line is hidden (the request count shows once), not while syncing or in Settings', async () => {
+  const ui = await loadWorkspaceUi();
+  ui.by('sync').hidden = false;
+  assert.equal(ui.body.dataset.view, 'workspace', 'ui.js sets the view the rule keys off');
+  assert.equal(within(ui.by('sync'), ui.list), true, 'the Conversations region (holding #sync-status) is in the chat list');
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const hidden = [...css.matchAll(/([^{}]*)\{\s*display: none;\s*\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  assert.deepEqual(hidden.filter((s) => /#sync-status\b/.test(s)), ['body[data-view="workspace"] #sync[data-state="applied"] #sync-status'],
+    'hidden only in the workspace view and only once applied (the "Getting your chats" progress line still shows)');
+  assert.ok(hidden.includes('body[data-view="workspace"] #sync-list'), 'the plain list stays hidden too');
+  assert.equal(hidden.some((s) => /#sync-settings\b|#sync\b(?!-|\[)|#chat-requests\b/.test(s)), false, 'the privacy switches and #chat-requests stay shown');
+  // The duplicated count lives only in the applied copy, and sync.js marks the region applied with it.
+  const html = await read('src/renderer/index.html'), sync = await read('src/renderer/sync.js');
+  assert.match(html, /<section id="sync" [^>]*><h2 id="sync-title">Conversations<\/h2>\n<p id="sync-status" role="status" aria-live="polite"><\/p>/);
+  assert.match(sync, /s\.state === 'applied' && requests > 0\n\s+\? `\$\{copy\.applied\} \$\{requests\} message/);
+  assert.match(sync, /region\.dataset\.state = s\.state;/);
+  ui.by('rail-settings').click();
+  assert.equal(ui.body.dataset.view, 'settings', 'Settings is not the workspace view: the full status line shows there');
+});
+// MSGR-11.71-DESKTOP N6 (MSGR-13.2-DESKTOP review nit): --ws-badge and --ws-picker-max were invented values. Each is now the
+// literal of a retained board export (design/exports), read from the export itself so a drifted value or source goes red.
+test('MSGR-11.71-DESKTOP N6: the badge and picker sizes are the board exports\' values, not invented ones', async () => {
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const value = (name) => css.match(new RegExp(`\\n\\s*${name}: ([^;]+);`))?.[1] ?? null;
+  // DesktopInAppNotification.dc.html's chat-row unread badge.
+  const toast = await read('design/exports/DesktopInAppNotification.dc.html');
+  const badge = /<span style="(min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var\(--accent\); color: var\(--on-accent\); font-size: 12px; font-weight: 600;[^"]*)">\{\{r\.badge\}\}/.exec(toast);
+  assert.ok(badge, 'the export carries the unread badge');
+  assert.deepEqual([value('--ws-badge'), value('--ws-badge-pad')], ['20px', '6px']);
+  const rule = css.match(/\n\.chat-row-badge \{([^}]*)\}/)?.[1] ?? '';
+  for (const decl of ['min-width: var(--ws-badge);', 'height: var(--ws-badge);', 'padding: 0 var(--ws-badge-pad);', 'border-radius: calc(var(--ws-badge) / 2);',
+    'background: var(--color-accent);', 'color: var(--color-on-accent);', 'font-size: var(--ws-time-size);', 'font-weight: 600;']) assert.ok(rule.includes(decl), decl);
+  assert.equal(value('--ws-time-size'), '0.75rem', 'the 12 px badge text');
+  // DesktopAddMembers.dc.html's contact picker list.
+  const members = await read('design/exports/DesktopAddMembers.dc.html');
+  assert.match(members, /max-height: 440px; overflow-y: auto;/);
+  assert.equal(value('--ws-picker-max'), '440px');
+  assert.match(css, /\n\.picker-list \{[^}]*max-height: var\(--ws-picker-max\); overflow-y: auto; \}/);
 });
 // MSGR-12.13-DESKTOP: with #onboarding on the page, its route decides where the linked signal goes (the regression above
 // is the page without it: the workspace opens on the linked signal alone, as before).
@@ -51,7 +145,7 @@ test('MSGR-12.13: undecided keeps the link screen; onboarding shows only #onboar
   assert.equal(ui.body.dataset.view, 'link'); assert.equal(ob.hidden, true);
   ob.dataset.state = 'onboarding';
   assert.equal(ui.body.dataset.view, 'onboarding'); assert.equal(ob.hidden, false);
-  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', 'update', '<!--idle-footer-->', 'idle-footer'],
+  assert.deepEqual(ui.order(ui.page), ['<!--idle-banner-->', 'idle-banner', 'link-layout', '<!--delivery-->', 'delivery', '<!--sync-->', 'sync', '<!--update-->', 'update', '<!--idle-footer-->', 'idle-footer'],
     'nothing moved into the chat list');
   ui.by('rail-chats').click(); ui.by('rail-settings').click();
   assert.equal(ui.body.dataset.view, 'onboarding', 'the rail cannot skip onboarding');
@@ -226,16 +320,19 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     // the main process, which asks the server; shown only in the onboarding view).
     '<input id="onboarding-name" class="onboarding-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="onboarding-help">',
     '<input type="checkbox" id="diagnostics-opt-in" disabled>',
+    // MSGR-20.6-DESKTOP: Settings > Sounds' Message sounds checkbox (sounds-settings.js; this window's storage only, never sent).
+    '<input type="checkbox" id="sounds-toggle" checked aria-describedby="sounds-note">',
     '<input id="folders-rename-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" aria-label="Folder name">',
     '<input id="folders-new-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Folder name" aria-label="New folder name">',
     // MSGR-16.4-DESKTOP: Settings > Username's field (username.js; the nickname leaves only through username.check to the main
-    // process, which asks the server; shown only for an account with a username).
-    '<input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint">']);
+    // process, which asks the server; shown only for an account with a username; MSGR-11.113-DESKTOP: described by its suffix too).
+    '<input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-suffix username-hint">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
-  const css = await read('src/renderer/workspace.css'); const tokens = await read('src/renderer/tokens.css');
+  // Validate CSS declarations, excluding the artboard's token aliases quoted in comments.
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, ''); const tokens = await read('src/renderer/tokens.css');
   assert.doesNotMatch(css, /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(|font-family:(?!\s*var\()/);
-  const own = new Set([...css.matchAll(/^\s+(--ws-[a-z0-9-]+):/gm)].map((m) => m[1]));
+  const own = new Set([...css.matchAll(/^\s+(--(?:ws|st)-[a-z0-9-]+):/gm)].map((m) => m[1]));
   for (const [, name] of css.matchAll(/var\((--[a-z0-9-]+)\)/g)) assert.ok(own.has(name) || tokens.includes(`${name}: `), name);
   for (const [, name] of css.matchAll(/(?:background|color|border(?:-[a-z]+)?): ([^;]*)/g)) assert.doesNotMatch(name, /#|rgb/);
   assert.match(css, /--ws-rail-width: 72px;/); assert.match(css, /--ws-list-width: 320px;/); assert.match(css, /--ws-details-width: 300px;/);
@@ -284,6 +381,65 @@ test('MSGR-16.5 AC2: the shell, workspace and settings theme files hold no colou
     assert.match(css, new RegExp(`--settings-preview-${mode}-${part}: var\\(--${mode}-color-${part}\\);`), `${mode} ${part}`);
     assert.ok(tokens.includes(`--${mode}-color-${part}: `), `tokens.css defines --${mode}-color-${part}`);
   }
+});
+// MSGR-21.3-DESKTOP: the board's MessageMotion.dc.html keyframes (design of record, claude.ai artifact JFYEPyG36XYffcSr2oavRU)
+// in the ONE theme file: its numbers below are the artboard's (.send-in / .recv-in / .row-grow / .typing-out / fade-only and the
+// prototype notes: 380 ms, 340 ms, 140 ms, bursts 70 ms apart, reduced motion "A 150 ms fade only").
+test('MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the artboard\'s durations and curves, var() colours and radii, #transcript-only rules and the reduced-motion mapping', async () => {
+  const css = await read('src/renderer/workspace.css'), tokens = await read('src/renderer/tokens.css'), search = await read('src/renderer/search.js');
+  /** The body of `@keyframes name { ... }` (balanced braces), or null. */
+  const keyframes = (name) => {
+    const at = css.indexOf(`@keyframes ${name} {`);
+    if (at < 0) return null;
+    let depth = 0;
+    for (let i = css.indexOf('{', at); i < css.length; i++) { if (css[i] === '{') depth++; else if (css[i] === '}' && --depth === 0) return css.slice(css.indexOf('{', at) + 1, i); }
+    return null;
+  };
+  const frames = Object.fromEntries(['send-in', 'recv-in', 'row-grow', 'typing-out', 'fade-only'].map((n) => [n, keyframes(n)]));
+  for (const [name, body] of Object.entries(frames)) assert.ok(body !== null, `@keyframes ${name}`);
+  // The named reference values, exactly the artboard's.
+  for (const [name, value] of [['--ws-send-in-time', '380ms'], ['--ws-send-in-ease', 'cubic-bezier(.2,.9,.25,1.12)'], ['--ws-recv-in-time', '340ms'],
+    ['--ws-recv-in-ease', 'cubic-bezier(.2,.9,.25,1.1)'], ['--ws-row-grow-time', '280ms'], ['--ws-row-grow-ease', 'cubic-bezier(.2,.8,.2,1)'], ['--ws-row-grow-max', '240px'],
+    ['--ws-typing-out-time', '140ms'], ['--ws-typing-out-lift', '-6px'], ['--ws-fade-only-time', '150ms'], ['--ws-arrive-stagger', '70ms']]) {
+    assert.match(css, new RegExp(`\\n {2}${name}: ${value.replace(/[.()]/g, '\\$&')};`), name);
+  }
+  // The keyframes' geometry as the artboard draws it: colours and the exact 15 px radius all come from tokens.css.
+  assert.match(tokens, /--radius-control: 15px;/);
+  assert.doesNotMatch(css, /--radius-control\s*:|--ws-send-in-radius\s*:/, 'the starting radius is owned by tokens.css');
+  assert.match(frames['send-in'], /0% \{ transform: translate\(-56px, 74px\) scale\(\.9, \.82\); background: var\(--color-surface\); color: var\(--color-text\); border-radius: var\(--radius-control\); opacity: \.9; \}/);
+  assert.match(frames['send-in'], /55% \{ background: var\(--color-accent\); color: var\(--color-on-accent\); \} 100% \{ transform: none; opacity: 1; \}/);
+  assert.match(frames['recv-in'], /0% \{ transform: translateY\(96px\) scale\(\.94\); opacity: 0; \} 35% \{ opacity: 1; \} 100% \{ transform: none; opacity: 1; \}/);
+  // The own row is its own padded bubble (content-box), so the start frame also collapses its block padding: it opens from 0.
+  assert.match(frames['row-grow'], /from \{ max-height: 0; padding-block: 0; \} to \{ max-height: var\(--ws-row-grow-max\); \}/);
+  assert.match(frames['typing-out'], /to \{ opacity: 0; transform: translateY\(var\(--ws-typing-out-lift\)\); \}/);
+  assert.match(frames['fade-only'], /from \{ opacity: 0; \} to \{ opacity: 1; \}/);
+  for (const body of Object.values(frames)) {
+    for (const [, prop, value] of body.matchAll(/(background|color|border-radius|border-color): ([^;]+);/g)) {
+      const name = /^var\((--[a-z0-9-]+)\)$/.exec(value.trim())?.[1];
+      assert.ok(name && tokens.includes(`${name}: `), `${prop}: ${value} comes from tokens.css`);
+    }
+  }
+  // Where they play: the ACTIVE transcript's arrivals only, durations and curves by name.
+  const rule = (selector) => css.match(new RegExp(`\\n${selector.replace(/[.()[\]>#-]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
+  // The start of each arrival is search.js's data-arrive-delay (0 / 70 / 140 ms), read with attr() and inherited by the bubble.
+  assert.match(rule('#transcript > [data-arrived]'), /\n {2}--ws-arrive-delay: attr\(data-arrive-delay type\(<time>\), 0ms\);\n/);
+  assert.match(rule('#transcript > .msg-own[data-arrived]'), /transform-origin: 100% 100%;\s+animation: send-in var\(--ws-send-in-time\) var\(--ws-send-in-ease\) both, row-grow var\(--ws-row-grow-time\) var\(--ws-row-grow-ease\) backwards; animation-delay: var\(--ws-arrive-delay\);/);
+  assert.match(rule('#transcript > .msg[data-arrived]'), /animation: row-grow var\(--ws-row-grow-time\) var\(--ws-row-grow-ease\) backwards; animation-delay: var\(--ws-arrive-delay\);/);
+  // row-grow fills backwards only: once it ends its 240 px cap is gone, so a taller row is never clipped while data-arrived stays.
+  for (const sel of ['#transcript > .msg-own[data-arrived]', '#transcript > .msg[data-arrived]']) {
+    assert.doesNotMatch(rule(sel), /row-grow [^,;]*\b(both|forwards)\b/, `${sel}: row-grow keeps no forwards fill`);
+  }
+  assert.match(rule('#transcript > .msg[data-arrived] > .msg-bubble'), /transform-origin: 0% 100%; animation: recv-in var\(--ws-recv-in-time\) var\(--ws-recv-in-ease\) both; animation-delay: var\(--ws-arrive-delay\);/);
+  assert.match(rule('#typing[data-out]'), /animation: typing-out var\(--ws-typing-out-time\) ease-in both;/);
+  const marked = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}\n]*\[data-arrived\][^{}\n]*) \{/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  assert.ok(marked.length >= 3 && marked.every((s) => s.startsWith('#transcript > ')), `every arrival rule is #transcript-scoped (a preview column never animates): ${marked.join(' | ')}`);
+  // Reduced motion: send-in / recv-in become the 150 ms fade, row-grow is off.
+  const reduced = css.match(/@media \(prefers-reduced-motion: reduce\) \{\n([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.match(reduced, /\n {2}#transcript > \.msg-own\[data-arrived\], #transcript > \.msg\[data-arrived\] > \.msg-bubble \{ animation: fade-only var\(--ws-fade-only-time\) both; animation-delay: var\(--ws-arrive-delay\); \}/);
+  assert.match(reduced, /\n {2}#transcript > \.msg\[data-arrived\] \{ animation: none; \}/);
+  assert.ok(css.indexOf('#transcript > .msg-own[data-arrived] {') < css.indexOf('@media (prefers-reduced-motion: reduce)'), 'the reduce block comes later, so it wins');
+  // search.js's stagger and typing-out delay are these same values.
+  assert.match(search, /const staggerMs = 70, typingOutMs = 140,/);
 });
 test('the generated tokens.css lets html[data-theme] override the OS mode in both directions, as the design\'s theme root does', async () => {
   const tokens = await read('src/renderer/tokens.css');

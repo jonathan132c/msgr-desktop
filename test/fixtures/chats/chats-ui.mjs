@@ -88,12 +88,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const deleteSource = withDeletes ? await read('delete.js').catch(() => '') : '';
   // MSGR-15.7-DESKTOP: the Block / Unblock script and the confirm's two disclosures, read from the shipped markup ('' before it).
   const blockSource = withBlock ? await read('block.js').catch(() => '') : '';
-  const blockHtml = withBlock ? await read('index.html').catch(() => '') : '';
+  const blockHtml = withBlock || folders ? await read('index.html').catch(() => '') : '';
   const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
   const voiceSource = withVoice ? await read('voice.js') : '';
   const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
-  const scrollWrites = [], resizers = [];
+  const scrollWrites = [], resizers = [], focusCalls = [];
   let focused = null;
   const notify = () => { for (const w of [...waiters]) w(); };
   /** A child-list change on `parent`: each observer of it gets one callback per microtask. */
@@ -156,7 +156,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
         if (selector !== '[role="option"]' && !data) throw new Error(`unsupported selector ${selector}`);
         for (let e = this; e; e = e.parentNode) if (data ? e.dataset?.[key] !== undefined : e.attrs?.role === 'option') return e; return null; },
       contains(node) { for (let e = node; e; e = e.parentNode) if (e === this) return true; return false; },
-      focus() { if (focused === this) return; const old = focused; focused = this;
+      // MSGR-11.80-DESKTOP: every focus() call's options in `focusCalls` (a plain focus() scrolls the node into view).
+      focus(options) { focusCalls.push({ node: this, options }); if (focused === this) return; const old = focused; focused = this;
         if (withToasts) { old?.dispatch('blur'); this.dispatch('focus'); } }, scrollIntoView(options) { scrolls.push({ node: this, options }); notify(); },
       dispatchEvent(event) { return !this.dispatch(event.type, event).defaultPrevented; },
       dispatch(type, init = {}) { const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
@@ -232,10 +233,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const folderNodes = folders ? [tree(element('div', 'folder-tabs'), fixedTab('all', 'All', true), fixedTab('unread', 'Unread', false)),
     tree(element('div', 'folder-menu'), menuItem('folder-menu-edit', 'Edit'), menuItem('folder-menu-reorder', 'Reorder'), menuItem('folder-menu-delete', 'Delete')),
     // MSGR-13.7-DESKTOP: index.html's chat actions group (Pin, Mark as read, Open in new window, Delete) before Move to folder.
-    tree(element('div', 'row-menu'), tree(element('div', 'row-menu-actions'), menuItem('row-menu-pin', 'Pin'), menuItem('row-menu-read', 'Mark as read'),
+    tree(element('div', 'row-menu'), tree(element('div', 'row-menu-actions'), menuItem('row-menu-pin', 'Pin'), menuItem('row-menu-mute', 'Mute sounds until window closes'), menuItem('row-menu-read', 'Mark as read'),
       menuItem('row-menu-window', 'Open in new window'), ...(withBlock ? [menuItem('row-menu-block', 'Block')] : []), menuItem('row-menu-delete', 'Delete (this device only)')),
     element('p', 'row-menu-label'), element('div', 'row-menu-items'))] : [];
   if (folders) { byId.get('folder-menu')._hidden = true; byId.get('row-menu')._hidden = true; }
+  // MSGR-20.3-DESKTOP: as in index.html, only sounds.js reveals the window-local sound mute action.
+  if (folders) byId.get('row-menu-mute')._hidden = true;
   // MSGR-15.7-DESKTOP: index.html's row menu Block item starts hidden (folders.js shows it for a direct row).
   if (folders && withBlock) byId.get('row-menu-block')._hidden = true;
   const list = tree(element('aside', 'chat-list'), tree(element('div'), ...(multichat ? [multiToggle] : []), compose), picker, tree(element('label'), searchField),
@@ -252,14 +255,15 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-14.9-DESKTOP: index.html's header timer button (hidden), between the call button and Search in chat.
   ...(withTimer ? [element('button', 'conversation-timer-button')] : []), toggleSearch, ...ids('details-toggle'),
   ...(multichat ? [columnClose] : []),
-  // MSGR-14.8-DESKTOP (`pins`): index.html's banner holds ONE button (#conversation-pinned-open) around its text and count.
-  chatSearch, ...(withPins ? [tree(element('div', 'conversation-pinned'), tree(element('button', 'conversation-pinned-open'), element('span', 'conversation-pinned-text'),
+  // MSGR-14.8-DESKTOP (`pins`): index.html's banner holds ONE button around the SVG (including its path), text and count.
+  chatSearch, ...(withPins ? [tree(element('div', 'conversation-pinned'), tree(element('button', 'conversation-pinned-open'), tree(element('svg'), element('path')), element('span', 'conversation-pinned-text'),
     element('span', 'conversation-pinned-count')))] : ids('conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count')), ...ids('transcript'), element('button', 'transcript-jump'),
   // MSGR-14.3-DESKTOP: index.html's typing live region and row (aria-hidden, the text and three dots), after the pill.
   ...(withTyping ? typingRow() : []),
   // MSGR-14.4-DESKTOP: index.html's quote chip (author, text, Cancel) and the right-click menu (Reply), before the note.
+  // MSGR-11.89-DESKTOP: the chip's always-present polite live region (#quote-live) right after it, as index.html has it.
   ...(withQuotes ? [tree(element('div', 'composer-quote'), tree(element('div'), element('span', 'composer-quote-author'), element('span', 'composer-quote-text')),
-    element('button', 'composer-quote-cancel')), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'), ...(withPins ? [menuItem('quote-menu-pin', 'Pin')] : []), ...(withDeletes ? [menuItem('quote-menu-delete', 'Delete for me')] : []))] : []),
+    element('button', 'composer-quote-cancel')), element('p', 'quote-live'), tree(element('div', 'quote-menu'), element('button', 'quote-menu-reply'), ...(withPins ? [menuItem('quote-menu-pin', 'Pin')] : []), ...(withDeletes ? [menuItem('quote-menu-delete', 'Delete for me')] : []))] : []),
   // MSGR-14.16-DESKTOP: index.html's link preview chip (Generate preview, the card's title / description, Remove), before the menu.
   ...(withPreview ? [tree(element('div', 'composer-preview'), element('button', 'composer-preview-generate'),
     tree(element('div'), element('span', 'composer-preview-title'), element('span', 'composer-preview-text')), element('button', 'composer-preview-remove'))] : []),
@@ -341,6 +345,16 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       element('p', 'chat-delete-copy'), tree(element('div'), button('chat-delete-cancel', 'Cancel'), button('chat-delete-ok', 'Delete'))));
     chatDialog.setAttribute('role', 'alertdialog'); chatDialog.setAttribute('aria-modal', 'true'); chatDialog._hidden = true;
     overlayNodes.push(dialog, chatDialog, live, toast);
+    // MSGR-11.98-DESKTOP: the visible, non-live failure line #folder-note, modeled ONLY when the shipped markup carries it (the
+    // pre-fix renderer has none), with the class, role / aria-live and hidden the markup gives it, as #block-note below.
+    const note = /<p id="folder-note"([^>]*)>/.exec(blockHtml);
+    if (note) {
+      const node = element('p', 'folder-note'), attr = (name) => new RegExp(`\\s${name}="([^"]*)"`).exec(note[1])?.[1] ?? null;
+      node.className = attr('class') ?? '';
+      for (const name of ['role', 'aria-live', 'aria-atomic']) if (attr(name) !== null) node.setAttribute(name, attr(name));
+      node._hidden = /\shidden(\s|$)/.test(note[1]);
+      overlayNodes.push(node);
+    }
   }
   // MSGR-15.8-DESKTOP: with `requests`, index.html's Report confirm (hidden alertdialog: the title's name span, the copy, Cancel,
   // Report) after the chat delete confirm; its copy is the shipped markup's (requests-ui.test.mjs pins the two equal).
@@ -433,9 +447,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (withRequests) { const node = byId.get('report-confirm'), plain = node.dataset;
     node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
   // MSGR-13.4-DESKTOP: every data-* write (or delete) on the folder strip, the two menus and the settings section wakes until().
+  // MSGR-20.3-DESKTOP: writes also reach attributeFilter observers (sounds.js consumes the completed read action).
   if (folders) for (const id of ['folder-tabs', 'folder-menu', 'row-menu', 'folders', 'folder-delete-confirm', 'folder-undo', 'chat-delete-confirm']) {
     const node = byId.get(id), plain = node.dataset;
-    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; }, deleteProperty: (t, k) => { delete t[k]; notify(); return true; } });
+    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); attributed(node, k); notify(); return true; }, deleteProperty: (t, k) => { delete t[k]; attributed(node, k); notify(); return true; } });
   }
 
   const media = { '(min-width: 900px)': wide, '(max-width: 639.98px)': stacked, '(prefers-color-scheme: light)': false, '(min-width: 1600px)': max4,
@@ -545,6 +560,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     const chip = byId.get('composer-quote'), plain = chip.dataset;
     chip._hidden = true; byId.get('quote-menu')._hidden = true;
     chip.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
+    const live = byId.get('quote-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
     if (quoteSource !== '') vm.runInContext(quoteSource, context);
   }
   // MSGR-14.11-DESKTOP: with `viewer: true` the production viewer script runs last, as in index.html.
@@ -645,10 +661,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
   return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
-    showRows, showPicker, focused: () => focused, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
+    showRows, showPicker, focused: () => focused, focusCalls, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, rgbaAllocations, gifResourceEvents, setFocus, advance, now: () => clock, toastsLoaded: toastSource !== '', transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
     viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
+    /** MSGR-20.3-DESKTOP: the vm context, so fixtures/sounds/sounds-ui.mjs can add the platform's Audio / focus and run sounds.js last. */
+    context,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

@@ -148,6 +148,63 @@ test('AC2 Delete confirms first: Escape, Cancel and a script-made click send not
   } finally { await u.cleanup(); }
 });
 
+/** Focus is on a node the user can see: under <body> with no hidden ancestor (a hidden menu item would drop to body). */
+const shownIn = (u, n) => { for (let e = n; e; e = e.parentNode) { if (e === u.view.body) return true; if (e.hidden) return false; } return false; };
+/** Node identity as a boolean (assert.equal on two fixture nodes would inspect the whole cyclic DOM), named in the message. */
+const label = (n) => (n ? n.id || n.dataset?.title || n.textContent || n.tagName : 'nothing');
+const focusIs = (u, node, what) => { const at = u.view.focused(); assert.ok(at === node, `${what}: focus is on ${label(at)}, expected ${label(node)}`); };
+
+test('MSGR-11.99 N3 Open in new window leaves keyboard focus on the chat\'s row for every outcome, never on the hidden menu item', async () => {
+  const u = await actionsUi({ bob: true });
+  try {
+    u.view.row('Alice Liddell').click();
+    for (const [title, n, outcome] of [['Book club', 1, 'window-opened'], ['Note to Self', 2, 'window-opened'], ['Unknown', 3, 'window-full'], ['Book club', 4, 'window-focused']]) {
+      u.openByKey(title); u.press(u.item('row-menu-window'));
+      await u.view.until(() => u.acted() === n, `${title} answered`);
+      assert.equal(u.rowMenu.dataset.action, outcome);
+      assert.equal(u.rowMenu.hidden, true, 'the menu closed');
+      assert.equal(u.rowMenu.contains(u.view.focused()), false, `${outcome}: focus is not left inside the hidden menu`);
+      focusIs(u, u.view.row(title), `${outcome}: ${title}'s row`);
+      assert.ok(shownIn(u, u.view.focused()), `${outcome}: the focused node is shown`);
+    }
+  } finally { await u.cleanup(); }
+});
+
+test('MSGR-11.99 N4 deleting the only visible chat moves focus to the active folder tab; a refused delete keeps it on the row', async () => {
+  const u = await actionsUi();
+  try {
+    const strip = u.by('folder-tabs'), tab = (text) => strip.children.find((b) => b.textContent === text) ?? null;
+    const home = (await u.f.call('chats.folderCreate', { name: 'Home' })).ref;
+    await u.f.call('chats.folderMove', { rowRef: refs.note, folderRef: home });
+    await u.poll(() => tab('Home') !== null, 'Home tab shown');
+    tab('Home').click();
+    assert.deepEqual(u.titles(), ['Note to Self'], 'the only chat visible in Home');
+    // Control: a refused delete (the bridge answers done: false) keeps focus on the row it was asked for.
+    const row = u.openByKey('Note to Self'); u.press(u.item('row-menu-delete'));
+    u.f.link.linked = false;
+    u.press(u.by('chat-delete-ok'));
+    await u.view.until(() => u.confirm.dataset.answer === 'refused', 'refused delete answered');
+    focusIs(u, row, 'refused: back on the row');
+    u.f.link.linked = true;
+    u.openByKey('Note to Self'); u.press(u.item('row-menu-delete')); u.press(u.by('chat-delete-ok'));
+    await u.view.until(() => u.confirm.dataset.answer === 'done', 'delete answered');
+    focusIs(u, tab('Home'), 'the last chat in Home: the active Home tab');
+    assert.ok(shownIn(u, u.view.focused()), 'the focused tab is shown');
+    assert.ok(u.view.announced.some((a) => a.text === 'Note to Self deleted on this computer.'), 'the announcement is unchanged');
+    // The only chat left anywhere: deleting it from All lands on the All tab.
+    tab('All').click();
+    await u.poll(() => u.titles().join('|') === 'Alice Liddell|Book club', 'Note to Self left the list');
+    for (const title of ['Book club', 'Alice Liddell']) {
+      u.openByKey(title); u.press(u.item('row-menu-delete'));
+      u.press(u.by('chat-delete-ok'));
+      await u.view.until(() => u.view.announced.some((a) => a.text === `${title} deleted on this computer.`), `${title} delete answered`);
+      await u.poll(() => !u.titles().includes(title), `${title} left the list`);
+    }
+    focusIs(u, tab('All'), 'the only chat deleted: the active All tab');
+    assert.ok(shownIn(u, u.view.focused()));
+  } finally { await u.cleanup(); }
+});
+
 test('AC2 Open in new window delegates to multi-chat: next column (Multi turned on), 3 columns below 1600 px, a 4th only at 1600 px', async () => {
   const u = await actionsUi({ bob: true });
   try {

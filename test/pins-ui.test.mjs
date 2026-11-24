@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
 import { loadSearchUi } from './fixtures/search/search-ui.mjs';
+import { attachmentsFixture } from './fixtures/attachments/harness.mjs';
 
 const ALICE = 'Alice Liddell', STALL_MS = 20_000;
 const finish = async (f) => { await f.settled('drained before cleanup').catch(() => {}); await f.cleanup(); };
@@ -46,6 +47,91 @@ async function pinning(f) {
   const row = (text) => t.children.find((n) => textOf(n) === text);
   return { view, banner, open, t, shown, asked, enter, calls, row };
 }
+
+const assertName = (c) => {
+  const visible = c.view.by('conversation-pinned-text').textContent, count = c.view.by('conversation-pinned-count').textContent;
+  assert.equal(c.open.getAttribute('aria-label'), `${visible}${count ? ` ${count}` : ''}`, 'accessible name includes the exact visible label and displayed count');
+};
+
+test('MSGR-11.110 N2/N3 caption-less and whitespace-only attachments show Attachment; captions stay literal; names follow preview, count, cycling and revision without media work', async () => {
+  const a = await attachmentsFixture();
+  try {
+    const f = a.f, peer = f.device(alice, 1), T = f.h.clock.now - 60_000;
+    await f.pairWith(peer);
+    const inputs = ['', ' \t ', '  <b>caption & text</b>  '];
+    for (let i = 0; i < inputs.length; i++) {
+      const doc = a.peerUpload(Buffer.from('caption-less attachment bytes'), { timestamp: T + i });
+      if (inputs[i] !== '') doc.body = inputs[i];
+      await f.deliver([await f.frame(peer, doc)]);
+    }
+    await a.settled('attachments received');
+    await f.h.phoneSends([phonePin(alice, f.h.clock.now + 1, alice, T)]); await a.settled('first pinned');
+    const before = { routes: a.routeCalls.length, objects: a.store.calls.length, decodes: a.mediaWorker.requests.length };
+    const c = await pinning({ ...f, call: a.call });
+    await c.enter(ALICE);
+    const mediaCalls = () => c.view.calls.filter((x) => /^attachments\./.test(x.channel));
+    // search.js queries stored thumbnails for every ready attachment when it builds the transcript, including PDFs.
+    // Account for those exact calls separately so a banner repaint must still add ZERO attachment calls.
+    const transcriptQueries = c.t.children.map((row) => ({ channel: 'attachments.thumbnail', payload: JSON.stringify({ messageRef: row.dataset.messageRef }) }));
+    assert.equal(transcriptQueries.length, inputs.length);
+    assert.deepEqual(mediaCalls(), transcriptQueries, 'opening the transcript queries each attachment thumbnail exactly once');
+    await c.asked('caption-less');
+    assert.deepEqual(c.shown(), { hidden: false, text: 'Attachment', count: '' }); assertName(c);
+    assert.deepEqual(mediaCalls(), transcriptQueries, 'painting the caption-less banner adds no attachment calls');
+    for (let i = 1; i < inputs.length; i++) {
+      await f.h.phoneSends([phonePin(alice, f.h.clock.now + i + 1, alice, T + i)]); await a.settled('another attachment pinned');
+      await c.asked(`attachment ${i}`);
+      assert.deepEqual(c.shown(), { hidden: false, text: i === 1 ? 'Attachment' : inputs[i], count: `1 of ${i + 1}` }); assertName(c);
+      assert.deepEqual(mediaCalls(), transcriptQueries, 'a pin revision and banner repaint add no attachment calls');
+    }
+    assert.equal(c.view.by('conversation-pinned-text').children.length, 0, 'markup-like caption rendered as textContent only');
+    const loads = c.view.signals.transcript.length;
+    c.open.dispatch('keydown', { key: ' ', isTrusted: true });
+    await c.view.until(() => c.view.signals.transcript.length > loads, 'attachment navigation answered', STALL_MS); await c.view.idle();
+    assert.deepEqual(c.shown(), { hidden: false, text: 'Attachment', count: '2 of 3' }); assertName(c);
+    assert.deepEqual({ routes: a.routeCalls.length, objects: a.store.calls.length, decodes: a.mediaWorker.requests.length }, before,
+      'painting/navigating PDF metadata causes no attachment download or media decrypt/decode request');
+    assert.deepEqual(mediaCalls(), [...transcriptQueries, ...transcriptQueries],
+      'navigation rebuilds the transcript and repeats only its stored-thumbnail queries; cycling adds no attachment calls');
+  } finally { await a.cleanup(); }
+});
+
+test('MSGR-11.110 N4 the glyph path, glyph, text, count and padded button activate exactly once; Enter/Space keep focus, untrusted and held keys do nothing', async () => {
+  const { f, ref, mine, oldest } = await seeded(205);
+  try {
+    f.h.clock.now += 1000;
+    await f.call('messages.pin', { ref, messageRef: mine, on: true, replace: false });
+    await f.h.phoneSends([phonePin(alice, f.h.clock.now + 5, alice, oldest)]); await f.settled('both pinned');
+    const c = await pinning(f); await c.enter(ALICE); await c.asked('both shown');
+    const glyph = c.open.children[0];
+    assert.equal(glyph.tagName, 'SVG'); assert.equal(glyph.children[0].tagName, 'PATH');
+    assert.equal(glyph.parentNode, c.open, 'fixture mirrors production button containment, asserted against markup below');
+    assert.equal(c.row('the oldest one'), undefined, 'first target is outside the newest transcript window');
+    c.open.focus();
+    for (const node of [glyph.children[0], glyph, c.view.by('conversation-pinned-text'), c.view.by('conversation-pinned-count'), c.open]) {
+      const messageRef = c.open.dataset.messageRef, opens = c.calls('messages.open').length, loads = c.view.signals.transcript.length, index = c.banner.dataset.index;
+      node.dispatch('click', { isTrusted: true });
+      await c.view.until(() => c.view.signals.transcript.length > loads, 'banner child navigation answered', STALL_MS); await c.view.idle();
+      assert.equal(c.calls('messages.open').length, opens + 1);
+      assert.deepEqual(c.calls('messages.open').at(-1), { chatRef: ref, messageRef });
+      assert.equal(c.t.dataset.target, messageRef);
+      const target = c.t.children.find((r) => r.dataset.messageRef === messageRef);
+      assert.equal(target.dataset.highlighted, 'true'); assert.equal(c.view.scrolls.at(-1).node, target);
+      assert.notEqual(c.banner.dataset.index, index, 'exactly one cycle across two pins'); assertName(c);
+      assert.equal(c.view.focused(), c.open);
+    }
+    for (const key of ['Enter', ' ']) {
+      const opens = c.calls('messages.open').length, loads = c.view.signals.transcript.length;
+      c.open.dispatch('keydown', { key, isTrusted: true });
+      await c.view.until(() => c.view.signals.transcript.length > loads, `${key} answered`, STALL_MS); await c.view.idle();
+      assert.equal(c.calls('messages.open').length, opens + 1); assert.equal(c.view.focused(), c.open); assertName(c);
+    }
+    const opens = c.calls('messages.open').length, index = c.banner.dataset.index;
+    glyph.children[0].click();
+    for (const key of ['Enter', ' ']) for (const init of [{ isTrusted: false }, { isTrusted: true, repeat: true }]) c.open.dispatch('keydown', { key, ...init });
+    await c.view.idle(); assert.equal(c.calls('messages.open').length, opens); assert.equal(c.banner.dataset.index, index);
+  } finally { await finish(f); }
+});
 
 test('AC1 the banner shows the chat\'s pins, MEASURED: hidden -> the local pin -> "1 of 2" after the phone\'s sentSync pin -> hidden again after both unpins', async () => {
   const { f, T, ref, mine } = await seeded();
@@ -111,7 +197,7 @@ test('AC2 a TRUSTED banner activation opens the CORRECT pinned message (outside 
   } finally { await finish(f); }
 });
 
-test('AC1 Pin / Unpin from the message menu: only a TRUSTED choice sends ONE messages.pin; the label follows the banner; the answer is said once', async () => {
+test('MSGR-11.110 N5 Pin / Unpin from the message menu: only a TRUSTED choice sends ONE messages.pin; the label follows the banner; the answer is said once', async () => {
   const { f } = await seeded();
   try {
     const c = await pinning(f), item = c.view.by('quote-menu-pin'), menu = c.view.by('quote-menu'), live = c.view.by('pin-live');
@@ -135,6 +221,7 @@ test('AC1 Pin / Unpin from the message menu: only a TRUSTED choice sends ONE mes
     assert.deepEqual(c.calls('messages.pin').at(-1).on, false);
     await c.asked('after the unpin');
     assert.equal(c.shown().hidden, true);
+    assert.deepEqual(c.view.announced.filter((x) => x.region === 'pin-live').map((x) => x.text), ['Message pinned', 'Message unpinned'], 'exactly one polite announcement per completed action');
   } finally { await finish(f); }
 });
 
@@ -229,10 +316,10 @@ test('AC1 a fourth pin opens the replace confirm (focus on Cancel): Cancel and a
   } finally { await finish(f); }
 });
 
-test('index.html: the banner button inside the Desktop.dc.html pinned row, both menus\' Pin items, the replace confirm and the live region; pins.js loads last; workspace.css styles them from tokens only', async () => {
+test('MSGR-11.110 N4/N5 index.html: the whole banner button, menus and always-present live region use shared token styles', async () => {
   const read = (p) => readFile(new URL(`../src/renderer/${p}`, import.meta.url), 'utf8');
   const [html, css] = await Promise.all([read('index.html'), read('workspace.css')]);
-  assert.match(html, /<div id="conversation-pinned" class="pinned" data-region="pinned" role="note" aria-label="Pinned messages" hidden><svg[^>]*>.*?<\/svg><button id="conversation-pinned-open" class="pinned-open" type="button"><span id="conversation-pinned-text" class="pinned-text"><\/span><span id="conversation-pinned-count" class="pinned-count"><\/span><\/button><\/div>/);
+  assert.match(html, /<div id="conversation-pinned" class="pinned" data-region="pinned" role="note" aria-label="Pinned messages" hidden><button id="conversation-pinned-open" class="pinned-open" type="button"><svg[^>]*>.*?<\/svg><span id="conversation-pinned-text" class="pinned-text"><\/span><span id="conversation-pinned-count" class="pinned-count"><\/span><\/button><\/div>/);
   assert.match(html, /<button id="quote-menu-pin" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Pin<\/button>/);
   assert.match(html, /<button id="message-menu-pin" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Pin<\/button>/);
   assert.match(html, /<div id="pin-replace" class="folder-confirm pin-replace" role="alertdialog" aria-modal="true"[^>]*hidden>.*<button id="pin-replace-cancel" class="devices-button" type="button">Cancel<\/button><button id="pin-replace-confirm"/);
@@ -241,5 +328,7 @@ test('index.html: the banner button inside the Desktop.dc.html pinned row, both 
   const block = css.slice(css.indexOf('/* MSGR-14.8-DESKTOP'), css.indexOf('/* Bottom-anchored'));
   assert.ok(block.length > 0);
   assert.doesNotMatch(block.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,8}\b|\d+px|rgb\(/i, 'no raw colour or pixel value: tokens and --ws- names only');
-  assert.match(block, /\.pin-live \{ position: absolute;[^}]*overflow: hidden; clip-path: inset\(50%\);/, 'the live region is clipped like the typing phrase, never hidden');
+  assert.match(css, /\.folder-undo-live, \.reaction-live, \.timer-live, (?:\.[a-z-]+-live, )*\.pin-live \{ position: absolute;[^}]*overflow: hidden; clip-path: inset\(50%\);/, 'one shared visually-hidden declaration');
+  assert.equal((css.match(/\.pin-live\s*\{/g) ?? []).length, 1);
+  assert.match(css, /\.pinned-open \{[^}]*padding: 0 var\(--space-4\)/, 'painted side padding belongs to the button');
 });

@@ -2,7 +2,7 @@
 // dist/main/device-store.js, the module main.ts wires at app.whenReady) with controlled OS-secret-store fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as deviceStoreModule from '../dist/main/device-store.js';
@@ -31,6 +31,41 @@ async function seeded(t) {
   return { dataDir, secretStore, spy };
 }
 const keyNeedles = (spy) => spy.wrappedKeys.flatMap((k) => [k, k.toString('hex'), k.toString('base64')]);
+
+test('MSGR-11.110 N1 record tokens follow committed readable replacements, not queued, unrelated or failed writes; close refuses and reopen has a new identity', async (t) => {
+  const dataDir = await scratch(t), { store: secret } = fakeSecretStore(), opened = await openDeviceStore(dataDir, secret);
+  assert.equal(opened.ok, true);
+  const store = opened.store, token = () => store.recordToken('profile', 'account-state');
+  t.after(() => store.close());
+  const missing = token(), input = { versions: { one: [1, 'first'] } };
+  const queued = store.put('profile', 'account-state', input);
+  assert.equal(token(), missing, 'a queued write has not committed');
+  assert.equal(store.get('profile', 'account-state'), undefined);
+  input.versions.one[1] = 'mutated before commit';
+  await queued;
+  const first = token();
+  assert.notEqual(first, missing);
+  const copy = store.get('profile', 'account-state'); copy.versions.one[1] = 'mutated copy';
+  assert.equal(store.get('profile', 'account-state').versions.one[1], 'first');
+  assert.equal(token(), first, 'get() copies never change the record');
+  await store.put('profile', 'unrelated', { any: true });
+  assert.equal(token(), first, 'a namespace rewrite of another record is not a replacement');
+  const file = join(dataDir, storeDirName, 'profile.rec');
+  await rm(file); await mkdir(file);
+  await assert.rejects(store.put('profile', 'account-state', { versions: {} }), 'controlled rename failure');
+  assert.equal(token(), first, 'failed persistence left the readable value and token intact');
+  assert.equal(store.get('profile', 'account-state').versions.one[1], 'first');
+  await rm(file, { recursive: true });
+  await store.put('profile', 'account-state', { versions: {} });
+  const second = token(); assert.notEqual(second, first);
+  store.close();
+  assert.throws(token, /device store refused/);
+  const reopened = await openDeviceStore(dataDir, secret); assert.equal(reopened.ok, true);
+  try {
+    assert.notEqual(reopened.store.recordToken('profile', 'account-state'), second);
+    assert.deepEqual(reopened.store.get('profile', 'account-state'), { versions: {} });
+  } finally { reopened.store.close(); }
+});
 
 test('canary: the byte scanner finds planted plaintext and key material (the absence checks are not vacuous)', async (t) => {
   const dir = await scratch(t), key = Buffer.from('00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', 'hex');

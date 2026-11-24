@@ -14,6 +14,15 @@
   itself. `test/folders-ui.test.mjs` fails as a whole file (no per-test lines: the base renderer has no confirm dialog, so
   the suite's bounded waits on #folder-delete-confirm / #folder-undo signals expire and the file fails before reporting).
 
+- `prefix-red-msgr-11-98.log` (MSGR-11.98-DESKTOP, the MSGR-13.5 review nits): written by
+  `../prefix-red.mjs e334a88 MSGR-11.98` (origin/main, this ticket's base), the same overlay,
+  running the tests named `MSGR-11.98`. Exit 1, 7 of 10 red, each on its own assertion: R1 (an Undo 7 s after the delete applied
+  still restored, the window stamped after the slow send), R2 (the toast still shown under the open confirm), R3 (focus left on
+  the hidden Undo), R4 (Tab / Escape dead after a press off the buttons), R5 (the toast expired while focused), R7 (no
+  Ctrl/Cmd+Z: a keyboard user had to Tab to the document's last node within 5 s), R6 (no #folder-note in the base markup).
+  GREEN on the base, as positive controls claiming no red: R1's 4 s-latency control, R5's main-clock control and the
+  capability suite (no MSGR-11.98 test). Retained once; not regenerated.
+
 Not evidence of (recorded incomplete, never passed):
 - live phone convergence of the delete's and the Undo's folderSync with a real MSGR-7.5-IOS phone (the real-libsignal phone
   fixture's decryption is the ceiling of the local proof);

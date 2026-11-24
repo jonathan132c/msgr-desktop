@@ -11,14 +11,15 @@
 //   - Change username, Copy and Reset link and QR code act ONLY on a trusted activation (event.isTrusted: a script-made click
 //     sends nothing). Each answer is said once in #username-live (one always-present polite status region).
 // Read once at load; re-read every pollMs only while Settings is the view (body[data-view="settings"]) and the page is visible,
-// on entering Settings or becoming visible there, and after each action. Text is written with textContent only.
-// Signals: #username data-state (unavailable | none | set) and data-sends (requests sent by an action), #username-input
-// data-check (the last check's state).
+// on entering Settings or becoming visible there, and after each action; a rejected read keeps what is shown (MSGR-11.113-DESKTOP).
+// Text is written with textContent only. While the status has no link yet, #username-link-note (the markup's copy) shows.
+// Signals: #username data-state (unavailable | none | set), data-link (pending | ready | none) and data-sends (requests sent
+// by an action), #username-input data-check (the last check's state).
 (() => {
   const by = (id) => document.getElementById(id);
   const section = by('username'), input = by('username-input'), suffixNode = by('username-suffix'), note = by('username-note'), change = by('username-change');
-  const qr = by('username-qr'), linkNode = by('username-link'), copyButton = by('username-copy'), reset = by('username-reset'), live = by('username-live');
-  if (!section || !input || !suffixNode || !note || !change || !qr || !linkNode || !copyButton || !reset || !live) return;
+  const qr = by('username-qr'), linkNode = by('username-link'), linkNote = by('username-link-note'), copyButton = by('username-copy'), reset = by('username-reset'), live = by('username-live');
+  if (!section || !input || !suffixNode || !note || !change || !qr || !linkNode || !linkNote || !copyButton || !reset || !live) return;
   const bridge = window.msgr;
   if (!bridge) return;
   const pollMs = 3000, debounceMs = 400;
@@ -49,10 +50,15 @@
     const state = s && typeof s.state === 'string' ? s.state : 'unavailable';
     section.dataset.state = state;
     section.hidden = state !== 'set';
-    if (state !== 'set') { paint(''); write(linkNode, ''); copyButton.disabled = true; reset.disabled = true; return; }
+    if (state !== 'set') { paint(''); write(linkNode, ''); linkNote.hidden = true; section.dataset.link = 'none'; copyButton.disabled = true; reset.disabled = true; return; }
     current = { nickname: s.nickname, suffix: s.suffix };
     if (!editing) { if (input.value !== s.nickname) input.value = s.nickname; write(suffixNode, s.suffix); }
     write(linkNode, s.link); paint(s.qr);
+    // No link yet (minted in the background, or its mint keeps failing and is retried): the note says so, and a link that
+    // arrives after it was shown is said once.
+    const link = s.link === '' ? 'pending' : 'ready';
+    if (link === 'ready' && section.dataset.link === 'pending') say('Your link and QR code are ready');
+    section.dataset.link = link; linkNote.hidden = link === 'ready';
     copyButton.disabled = s.link === '';
     reset.disabled = busy;
   };
@@ -60,7 +66,13 @@
   const body = document.body;
   const shown = () => !document.hidden && body.dataset.view === 'settings';
   const arm = () => { if (timer === null && shown()) timer = setTimeout(() => { timer = null; void load(); }, pollMs); };
-  const load = async () => { render(await bridge.invoke('username.status', {}).catch(() => null)); arm(); };
+  // A rejected poll (a transient IPC failure) keeps what is shown, mid-edit too; only an answer renders (an explicit
+  // `unavailable` or `none` still hides the section).
+  const load = async () => {
+    const s = await bridge.invoke('username.status', {}).catch(() => undefined);
+    if (s !== undefined) render(s);
+    arm();
+  };
   if (typeof MutationObserver === 'function') new MutationObserver(() => { if (timer === null && shown()) void load(); }).observe(body, { attributes: true, attributeFilter: ['data-view'] });
 
   const check = async () => {

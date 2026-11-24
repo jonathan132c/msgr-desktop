@@ -24,6 +24,16 @@ test('the request filter admits only bundled renderer file: loads and devtools: 
   for (const url of ['https://example.com', 'http://localhost:3000', 'ws://example.com', 'wss://example.com',
     'blob:file:///x', 'data:text/html,x', 'chrome://gpu', 'FILE-not-a-scheme://x', '']) assert.equal(mayRequest(url, root), false, url);
 });
+test('MSGR-20.3 the bundled sound files pass the request filter; remote audio and files outside the renderer stay denied', () => {
+  const root = 'file:///app/dist/renderer/';
+  for (const file of ['notification.wav', 'message_incoming.mp3', 'message_outgoing.wav']) {
+    assert.equal(mayRequest(root + 'sounds/' + file, root), true, file);
+    for (const url of ['https://example.com/sounds/' + file, 'file:///app/dist/sounds/' + file,
+      root + 'sounds/../../' + file, 'file:///app/dist/renderer-evil/sounds/' + file]) {
+      assert.equal(mayRequest(url, root), false, url);
+    }
+  }
+});
 test('the request filter refuses every file: read outside the bundled renderer directory', () => {
   const root = 'file:///app/dist/renderer/';
   for (const url of ['file:///etc/hosts', 'file:///C:/Windows/System32/drivers/etc/hosts', 'file:///app/dist/main/main.js',
@@ -37,11 +47,12 @@ test('the request filter fails closed on a malformed renderer root', () => {
     assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
   }
 });
-test('the renderer CSP admits only bundled scripts and the page loads exactly the twenty reviewed ones, no inline script', async () => {
+test('the renderer CSP admits only bundled scripts and media and the page loads exactly the reviewed scripts listed below, no inline script', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
-  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+  // MSGR-20.3-DESKTOP: media-src 'self' (the bundled message sounds) and nothing wider.
+  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
   // update.js (MSGR-16.17-DESKTOP), link.js (MSGR-12.6-DESKTOP), settings.js (MSGR-12.9-DESKTOP), footer.js
   // (MSGR-12.10-DESKTOP), delivery.js (MSGR-12.12-DESKTOP), sync.js (MSGR-12.7-DESKTOP), the authority-free workspace
   // UI state ui.js (MSGR-13.1-DESKTOP), the chat list chats.js (MSGR-13.2-DESKTOP), on-device search search.js
@@ -52,7 +63,8 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
   // (MSGR-14.11-DESKTOP), the inline GIF player gif.js (MSGR-14.12-DESKTOP) and diagnostics.js (MSGR-16.15-DESKTOP), all external
   // and empty-bodied, nothing else.
   assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]),
-    [['src="./update.js" defer', ''], ['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
+    // MSGR-11.67-DESKTOP: update-offer.js, the authority-free offer rules update.js and delivery.js share, before both.
+    [['src="./update-offer.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       // MSGR-12.13-DESKTOP: onboarding.js right after sync.js (ui.js observes the #onboarding route it writes, whatever the order).
       ['src="./delivery.js" defer', ''], ['src="./sync.js" defer', ''], ['src="./onboarding.js" defer', ''], ['src="./chats.js" defer', ''], ['src="./ui.js" defer', ''],
       ['src="./search.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],
@@ -75,10 +87,16 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
       ['src="./username.js" defer', ''],
       // MSGR-15.7-DESKTOP: Block / Unblock, deferred after it (its row listener follows ui.js's; it owns #block and #block-confirm).
       ['src="./block.js" defer', ''],
+      // MSGR-20.3-DESKTOP: the authority-free message sounds, deferred after block.js (it only observes signals the earlier scripts write).
+      ['src="./sounds.js" defer', ''],
+      // MSGR-20.6-DESKTOP: the Message sounds checkbox, right after sounds.js (its one authority: this window's msgr-sounds storage key).
+      ['src="./sounds-settings.js" defer', ''],
       // MSGR-16.12-DESKTOP: the authority-free Settings list, Appearance / Privacy, the build-generated license list and Help and
       // About (licenses.js and the build-generated release-notes.js before about.js, which reports a list that did not render
       // and withdraws notes for another version).
-      ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
+      ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''],
+      // MSGR-23.4-DESKTOP: the Stories list and the Privacy Stories switch, after the Settings list (it hands Story settings to it).
+      ['src="./stories.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
       ['src="./about.js" defer', ''],
       // MSGR-16.5-DESKTOP: the per-device appearance (the one appearance bridge holder), deferred (it only listens on <html>).
       ['src="./appearance.js" defer', ''],
@@ -87,10 +105,25 @@ test('the renderer CSP admits only bundled scripts and the page loads exactly th
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'sounds.js', 'sounds-settings.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);
+  }
+  // MSGR-11.67-DESKTOP: update-offer.js adds exactly ONE frozen, non-writable global and holds no authority.
+  const offerSource = await readFile(new URL('../src/renderer/update-offer.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(offerSource, /innerHTML|outerHTML|insertAdjacentHTML|document\.|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|msgr\.invoke|Storage/);
+  const vm = await import('node:vm');
+  const sandbox = { window: {} };
+  vm.runInNewContext(offerSource, sandbox);
+  assert.deepEqual(Object.getOwnPropertyNames(sandbox.window), ['msgrUpdateOffer']);
+  const offerProp = Object.getOwnPropertyDescriptor(sandbox.window, 'msgrUpdateOffer');
+  assert.equal(offerProp.writable, false); assert.equal(offerProp.configurable, false); assert.ok(Object.isFrozen(offerProp.value));
+  // Both update surfaces read the shared rules instead of carrying their own copy of the reasons, offer and Install rule.
+  for (const script of ['update.js', 'delivery.js']) {
+    const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
+    assert.match(ui, /const offer = window\.msgrUpdateOffer;/, script);
+    assert.doesNotMatch(ui, /const reasons =|signature verification|state === 'installing'|state !== 'ready'/, `${script} keeps no copy of the offer rules`);
   }
 });
 test('the link capabilities (MSGR-12.6-DESKTOP) take no input and return no secret through the dispatcher', async () => {

@@ -1,0 +1,288 @@
+# MSGR-11.113-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 1acafb4088f3d26c5b503a2618207126bc12faba (git archive), overlaid with ONLY these test files: test/username.test.mjs, test/username-ui.test.mjs, test/fixtures/username/state.mjs, test/fixtures/username/username-ui.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=^MSGR-11\.113 N test/username.test.mjs test/username-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/username/prefix-red.mjs.
+TAP version 13
+# Subtest: MSGR-11.113 N4 a rejected status poll keeps the section, the edit and its reservation; an explicit unavailable answer still hides it
+not ok 1 - MSGR-11.113 N4 a rejected status poll keeps the section, the edit and its reservation; an explicit unavailable answer still hides it
+  ---
+  duration_ms: 104.597375
+  type: 'test'
+  location: '<base>/test/username-ui.test.mjs:163:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    measured: the section still shows
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/username-ui.test.mjs:179:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.113 N5 while no link is minted the card says so; the link arriving hides the note and is said once
+not ok 2 - MSGR-11.113 N5 while no link is minted the card says so; the link arriving hides the note and is said once
+  ---
+  duration_ms: 25.307292
+  type: 'test'
+  location: '<base>/test/username-ui.test.mjs:190:1'
+  failureType: 'testCodeFailure'
+  error: 'the card carries #username-link-note'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/username-ui.test.mjs:197:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.113 N6 the username field shows keyboard focus: a :focus-within outline in the accent token while the input keeps outline: 0
+not ok 3 - MSGR-11.113 N6 the username field shows keyboard focus: a :focus-within outline in the accent token while the input keeps outline: 0
+  ---
+  duration_ms: 0.529292
+  type: 'test'
+  location: '<base>/test/username-ui.test.mjs:212:1'
+  failureType: 'testCodeFailure'
+  error: 'a .username-field:focus-within rule exists'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: ~
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/username-ui.test.mjs:215:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.113 N7 the read-only .NN suffix is part of the field's description, read live from the suffix node
+not ok 4 - MSGR-11.113 N7 the read-only .NN suffix is part of the field's description, read live from the suffix node
+  ---
+  duration_ms: 55.052083
+  type: 'test'
+  location: '<base>/test/username-ui.test.mjs:221:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the suffix, then the hint
+    + actual - expected
+    
+      [
+    -   'username-suffix',
+        'username-hint'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'username-suffix'
+    1: 'username-hint'
+  actual:
+    0: 'username-hint'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/username-ui.test.mjs:227:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.113 N8 every gap in username.css is a var(): the 6 px and 14 px gaps are named reference values (pixels unchanged)
+not ok 5 - MSGR-11.113 N8 every gap in username.css is a var(): the 6 px and 14 px gaps are named reference values (pixels unchanged)
+  ---
+  duration_ms: 0.754958
+  type: 'test'
+  location: '<base>/test/username-ui.test.mjs:234:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /\.username-group \{[^}]*gap: var\(--username-group-gap\);/. Input:
+    
+    '\n' +
+      '.username {\n' +
+      '  \n' +
+      '  --username-column: 390px;\n' +
+      '  --username-field-height: 56px;\n' +
+      '  --username-field-font: 1.125rem;\n' +
+      '  --username-label-font: 0.8125rem;\n' +
+      '  --username-label-tracking: 0.6px;\n' +
+      '  --username-lede-leading: 1.45;\n' +
+      '  --username-card-radius: 24px;\n' +
+      '  --username-qr-box: 168px;\n' +
+      '  --username-link-font: 0.875rem;\n' +
+      '  max-width: var(--username-column);\n' +
+      '  display: flex; flex-direction: column; gap: var(--space-4);\n' +
+      '}\n' +
+      '\n' +
+      '.username[hidden] { display: none; }\n' +
+      '.username-lede { margin: 0; color: var(--color-muted); line-height: var(--username-lede-leading); }\n' +
+      '.username-group { display: flex; flex-direction: column; gap: 6px; }\n' +
+      '.username-label { font-size: var(--username-label-font); font-weight: 600; letter-spacing: var(--username-label-tracking); text-transform: uppercase; color: var(--color-muted); }\n' +
+      '.username-field {\n' +
+      '  display: flex; align-items: center; height: var(--username-field-height); padding: 0 var(--space-4); border-radius: var(--radius-3);\n' +
+      '  background: var(--color-surface); border: 1px solid var(--color-accent); font-family: var(--font-mono); font-size: var(--username-field-font);\n' +
+      '}\n' +
+      '.username-input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--color-text); font: inherit; }\n' +
+      '.username-suffix { color: var(--color-accent); }\n' +
+      '.username-hint, .username-note { font-size: var(--username-label-font); color: var(--color-muted); margin: 0; }\n' +
+      '.username-note[data-tone="warn"] { color: var(--color-warn); }\n' +
+      '.username-change { height: var(--size-control); border: 0; border-radius: var(--radius-2); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-weight: 600; }\n' +
+      '.username-change:disabled { opacity: 0.5; }\n' +
+      '.username-card {\n' +
+      '  border-radius: var(--username-card-radius); background: var(--color-accent); color: var(--color-on-accent); padding: var(--space-5);\n' +
+      '  display: flex; flex-direction: column; align-items: center; gap: 14px;\n' +
+      '}\n' +
+      '\n' +
+      '.username-qr { width: var(--username-qr-box); height: var(--username-qr-box); border-radius: var(--radius-3); background: var(--color-text); image-rendering: pixelated; }\n' +
+      '.username-link { font-family: var(--font-mono); font-size: var(--username-link-font); overflow-wrap: anywhere; text-align: center; }\n' +
+      '.username-copy { align-self: stretch; height: var(--size-control); border: 1px solid var(--color-on-accent); border-radius: var(--radius-2); background: none; color: var(--color-on-accent); font: inherit; font-weight: 600; }\n' +
+      '.username-reset { height: var(--size-control-lg); border: 0; border-radius: var(--radius-3); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; }\n' +
+      '.username-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    
+    .username {
+      
+      --username-column: 390px;
+      --username-field-height: 56px;
+      --username-field-font: 1.125rem;
+      --username-label-font: 0.8125rem;
+      --username-label-tracking: 0.6px;
+      --username-lede-leading: 1.45;
+      --username-card-radius: 24px;
+      --username-qr-box: 168px;
+      --username-link-font: 0.875rem;
+      max-width: var(--username-column);
+      display: flex; flex-direction: column; gap: var(--space-4);
+    }
+    
+    .username[hidden] { display: none; }
+    .username-lede { margin: 0; color: var(--color-muted); line-height: var(--username-lede-leading); }
+    .username-group { display: flex; flex-direction: column; gap: 6px; }
+    .username-label { font-size: var(--username-label-font); font-weight: 600; letter-spacing: var(--username-label-tracking); text-transform: uppercase; color: var(--color-muted); }
+    .username-field {
+      display: flex; align-items: center; height: var(--username-field-height); padding: 0 var(--space-4); border-radius: var(--radius-3);
+      background: var(--color-surface); border: 1px solid var(--color-accent); font-family: var(--font-mono); font-size: var(--username-field-font);
+    }
+    .username-input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--color-text); font: inherit; }
+    .username-suffix { color: var(--color-accent); }
+    .username-hint, .username-note { font-size: var(--username-label-font); color: var(--color-muted); margin: 0; }
+    .username-note[data-tone="warn"] { color: var(--color-warn); }
+    .username-change { height: var(--size-control); border: 0; border-radius: var(--radius-2); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-weight: 600; }
+    .username-change:disabled { opacity: 0.5; }
+    .username-card {
+      border-radius: var(--username-card-radius); background: var(--color-accent); color: var(--color-on-accent); padding: var(--space-5);
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+    }
+    
+    .username-qr { width: var(--username-qr-box); height: var(--username-qr-box); border-radius: var(--radius-3); background: var(--color-text); image-rendering: pixelated; }
+    .username-link { font-family: var(--font-mono); font-size: var(--username-link-font); overflow-wrap: anywhere; text-align: center; }
+    .username-copy { align-self: stretch; height: var(--size-control); border: 1px solid var(--color-on-accent); border-radius: var(--radius-2); background: none; color: var(--color-on-accent); font: inherit; font-weight: 600; }
+    .username-reset { height: var(--size-control-lg); border: 0; border-radius: var(--radius-3); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; }
+    .username-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/username-ui.test.mjs:236:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.113 N1 status() mints nothing over a link another computer is syncing: the usernameSync arrived before its usernameLinkSync
+not ok 6 - MSGR-11.113 N1 status() mints nothing over a link another computer is syncing: the usernameSync arrived before its usernameLinkSync
+  ---
+  duration_ms: 199.143084
+  type: 'test'
+  location: '<base>/test/username.test.mjs:318:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    B shows the new name and no link yet
+    + actual - expected
+    
+      [
+        'set',
+        'rowan',
+    +   'https://msgr.example/u/#00000000000000000000000000000003.nyP0Yj4ffcBbs2wl0L3WB86IeQ4hbtu9J2a8COJWhYc'
+    -   ''
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'set'
+    1: 'rowan'
+    2: ''
+  actual:
+    0: 'set'
+    1: 'rowan'
+    2: 'https://msgr.example/u/#00000000000000000000000000000003.nyP0Yj4ffcBbs2wl0L3WB86IeQ4hbtu9J2a8COJWhYc'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/username.test.mjs:323:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.113 N1 control: a usernameLinkSync that never arrives is minted here linkRetryMs after this computer first saw the name
+not ok 7 - MSGR-11.113 N1 control: a usernameLinkSync that never arrives is minted here linkRetryMs after this computer first saw the name
+  ---
+  duration_ms: 95.747208
+  type: 'test'
+  location: '<base>/test/username.test.mjs:332:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    still waiting for the other computer's link
+    + actual - expected
+    
+    + 'https://msgr.example/u/#00000000000000000000000000000003.5VoNPKazb16mMoQAGwyYmteuAqVNp9RlU7FL5yWFTZg'
+    - ''
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ''
+  actual: 'https://msgr.example/u/#00000000000000000000000000000003.5VoNPKazb16mMoQAGwyYmteuAqVNp9RlU7FL5yWFTZg'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/username.test.mjs:338:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.113 N1 control: this computer's own change whose mint failed is still retried by the poll after linkRetryMs
+ok 8 - MSGR-11.113 N1 control: this computer's own change whose mint failed is still retried by the poll after linkRetryMs
+  ---
+  duration_ms: 52.062125
+  type: 'test'
+  ...
+# Subtest: MSGR-11.113 N3 one status poll reads the account state once; the applied snapshot is re-read only when its record changed
+not ok 9 - MSGR-11.113 N3 one status poll reads the account state once; the applied snapshot is re-read only when its record changed
+  ---
+  duration_ms: 29.49225
+  type: 'test'
+  location: '<base>/test/username.test.mjs:365:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    ONE account-state read for the name and the link
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/username.test.mjs:371:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 1
+# fail 8
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 499.128625

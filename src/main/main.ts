@@ -30,7 +30,7 @@ import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-cod
 import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';
 import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';
 import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';
-import { startPrivateDiagnostics } from './diagnostics.js';
+import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';
 import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';
 import { createHistoryImport, type HistoryImport } from './history-import.js';
 import { idleBoundary } from './idle-boundary.js';
@@ -76,6 +76,8 @@ import { createMessageSearch } from './search.js';
 import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';
 import { createDisappearing } from './disappearing.js';
 import { disappearingBoundary } from './disappearing-boundary.js';
+import { createStories } from './stories.js';
+import { storiesBoundary } from './stories-boundary.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
@@ -96,7 +98,36 @@ app.enableSandbox();
 // crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,
 // for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory
 // snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.
-let diagnostics: ReturnType<typeof startPrivateDiagnostics>;
+// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the
+// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed
+// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition
+// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it
+// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.
+const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\n'); };
+const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });
+let diagnostics: Promise<PrivateDiagnostics> | null = null;
+const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };
+/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */
+async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {
+  let cipher: DiagnosticsCipher, available = true;
+  try {
+    cipher = await openDiagnosticsCipher(profileDir, safeStorage);
+    migrateDiagnostics(profileDir, cipher);
+  } catch {
+    const refused = () => { throw new Error('diagnostics encryption unavailable'); };
+    cipher = { encrypt: refused, decrypt: refused }; available = false;
+  }
+  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,
+    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },
+    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,
+    appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });
+}
+/** The diagnostics.* handlers, each awaiting the composition (a failed composition refuses, like any throwing handler). */
+const diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'diagnostics.setConsent'> = Object.freeze({
+  'diagnostics.consent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.consent'](request)),
+  'diagnostics.setConsent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.setConsent'](request)),
+});
+function diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }
 let mainWindow: BrowserWindow | null = null;
 const entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;
 // The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).
@@ -140,6 +171,7 @@ export function deviceStore(): Promise<DeviceStoreOpenResult> {
  * the first code is shown. A store that refuses to open leaves linking failed (`store`), never a plaintext fallback.
  * MSGR-12.7-DESKTOP: an already-linked store resumes the initial sync (replays the inbox, re-requests if not applied).
  * MSGR-12.8-DESKTOP: and an accepted, unfinished history transfer resumes once that state applied (only missing parts).
+ * MSGR-23.4-DESKTOP: expired stories are swept before the link flow exists, so nothing can list them.
  */
 export async function composeLink(): Promise<LinkFlow> {
   if (server.state !== 'configured') return link;
@@ -147,7 +179,7 @@ export async function composeLink(): Promise<LinkFlow> {
   if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
   openStore = opened.store;
   voiceSuspended = false;
-  await disappearing.sweepNow().catch(() => 0);
+  await disappearing.sweepNow().catch(() => 0); await stories.start();
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
     store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
     history: (handoff) => historyImport.accept(handoff) });
@@ -220,7 +252,7 @@ function composeMessages(): Messages {
     enqueue: (input) => delivery.enqueue(input), sendNow: (input) => delivery.sendNow(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
-    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews,
+    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories,
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
 }
 // Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
@@ -324,6 +356,9 @@ export const voice = createVoicePlayback({
 // of the chat's unread badge, go. Timer changes apply locally (one system row) and sync as one sealed own-device document.
 const disappearing = createDisappearing({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
   search: () => search, chats: () => chats, emit: (event) => accountSync.emit(event) });
+// Stories (MSGR-23.4-DESKTOP): received stories (messages.ts hands each decrypted one over) each kept in a sealed inbox/story/ record
+// of the same store, swept at launch (composeLink, before the link flow) and by ONE unref'd timer for the next expiresAt.
+const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
 // The chat row menu (MSGR-13.7-DESKTOP): Pin / Unpin applies one convPinSync locally and seals it to this account's other devices
 // (emit); Delete (this device only) purges this computer's copy behind a local tombstone and is given no sender at all.
 const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
@@ -406,7 +441,8 @@ function composeUnlink(): UnlinkService {
     // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
-    closeStore: async () => { openStore = null; await voice.settled(); await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await attachments.settled(); await historyImport.settled(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
+    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); search.release(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -447,9 +483,10 @@ async function openWindow(): Promise<void> {
     if (!mayNavigate(target, entrypoint)) event.preventDefault();
   });
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
-    diagnostics.log('renderer.gone'); diagnostics.recordCrash('renderer.gone', { type: 'renderer', reason: details.reason, exitCode: details.exitCode });
+    const gone = { type: 'renderer', reason: details.reason, exitCode: details.exitCode };
+    withDiagnostics((d) => { d.log('renderer.gone'); d.recordCrash('renderer.gone', gone); });
   });
-  mainWindow.webContents.on('did-fail-load', () => diagnostics.log('window.load-failed'));
+  mainWindow.webContents.on('did-fail-load', () => withDiagnostics((d) => d.log('window.load-failed')));
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   // MSGR-14.20-DESKTOP: the window's visibility drives the media protection (hidden until it shows).
   bindWindow(mainWindow, protection);
@@ -462,23 +499,13 @@ void app.whenReady().then(async () => {
   // so it reveals no history. If it cannot finish, the store stays closed (linking failed/store), never half-open. No
   // marker means nothing to finish (wipe.ts: key.wrapped goes first, so such a store is unopenable).
   const wipeFinished = await completeWipeAtStartup(profileDir).then(() => true, () => false);
-  let cipher: DiagnosticsCipher;
-  try {
-    cipher = await openDiagnosticsCipher(profileDir, safeStorage);
-    migrateDiagnostics(profileDir, cipher);
-  } catch {
-    const refused = () => { throw new Error('diagnostics encryption unavailable'); };
-    cipher = { encrypt: refused, decrypt: refused };
-  }
-  diagnostics = startPrivateDiagnostics({ proc: process, consent: loadConsent(profileDir, cipher),
-    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },
-    save: (next) => saveConsent(profileDir, next, cipher), sink: (line) => { process.stderr.write(line + '\n'); },
-    appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });
-  app.on('child-process-gone', (_event, details) => { diagnostics.log('child.gone'); diagnostics.recordCrash('child.gone', details); });
+  // Started (not awaited) only after the wipe finished; never before the capabilities below are served.
+  diagnostics = composeDiagnostics(profileDir);
+  app.on('child-process-gone', (_event, details) => { withDiagnostics((d) => { d.log('child.gone'); d.recordCrash('child.gone', details); }); });
   // The one total handler table: the key-adjacent native seam, the update boundary, the link status/new-code pair,
   // the diagnostics consent pair and the Settings > Linked devices pair.
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
-    ...diagnostics.handlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
+    ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
@@ -508,7 +535,9 @@ void app.whenReady().then(async () => {
     ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
     // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).
     ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }),
-    ...appearanceBoundary(() => appearance, paintTheme) })); // MSGR-16.5-DESKTOP: System / Light / Dark per device.
+    ...appearanceBoundary(() => appearance, paintTheme), // MSGR-16.5-DESKTOP: System / Light / Dark per device.
+    // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
+    ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);
@@ -534,4 +563,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => { voiceSuspended = true; voice.protect(); updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

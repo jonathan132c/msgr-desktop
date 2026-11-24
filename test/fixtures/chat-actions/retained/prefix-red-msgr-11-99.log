@@ -1,0 +1,187 @@
+# MSGR-11.99-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: f30ab9d (git archive), overlaid with ONLY these test files: test/chat-actions.test.mjs, test/chat-actions-ui.test.mjs, test/fixtures/chat-actions/state.mjs, test/fixtures/chats/chats-ui.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11.99 test/chat-actions.test.mjs test/chat-actions-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/chat-actions/prefix-red.mjs.
+✖ MSGR-11.99 N3 Open in new window leaves keyboard focus on the chat's row for every outcome, never on the hidden menu item (532.299ms)
+✖ MSGR-11.99 N4 deleting the only visible chat moves focus to the active folder tab; a refused delete keeps it on the row (369.698042ms)
+✖ MSGR-11.99 N1 a delete failing at the search step hides the chat at once and its purge completes on the next action (630.513208ms)
+✖ MSGR-11.99 N1 a delete failing at the pointer step hides the chat at once and its purge completes on the relaunch (371.632625ms)
+✖ MSGR-11.99 N1 a delete failing at the draft step hides the chat at once and its purge completes on the next action (241.956166ms)
+✖ MSGR-11.99 N1 a delete failing at the search step hides the chat at once and its purge completes on the relaunch (215.881208ms)
+✖ MSGR-11.99 N1 an off-schema pending-purge record fails closed: a delete is refused before the tombstone and it is never overwritten (121.706083ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 0
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1706.545541
+
+✖ failing tests:
+
+test at test/chat-actions-ui.test.mjs:157:1
+✖ MSGR-11.99 N3 Open in new window leaves keyboard focus on the chat's row for every outcome, never on the hidden menu item (532.299ms)
+  AssertionError [ERR_ASSERTION]: window-opened: focus is not left inside the hidden menu
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-actions-ui.test.mjs:166:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-actions-ui.test.mjs:173:1
+✖ MSGR-11.99 N4 deleting the only visible chat moves focus to the active folder tab; a refused delete keeps it on the row (369.698042ms)
+  AssertionError [ERR_ASSERTION]: the last chat in Home: the active Home tab: focus is on chat-delete-cancel, expected Home
+      at focusIs (file://<base>/test/chat-actions-ui.test.mjs:155:74)
+      at TestContext.<anonymous> (file://<base>/test/chat-actions-ui.test.mjs:191:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/chat-actions.test.mjs:238:3
+✖ MSGR-11.99 N1 a delete failing at the search step hides the chat at once and its purge completes on the next action (630.513208ms)
+  AssertionError [ERR_ASSERTION]: search / next action: nothing is found
+  + actual - expected
+  
+  + [
+  +   {
+  +     at: 1800000780001,
+  +     chatRef: 'eca85df0832479db30d7c5f2f4646938',
+  +     messageRef: '462b196b8edd2cd8b43ce1e5fe7335f6',
+  +     text: 'zebra crossing photo'
+  +   },
+  +   {
+  +     at: 1800000780000,
+  +     chatRef: 'eca85df0832479db30d7c5f2f4646938',
+  +     messageRef: '03673f5b217aae6e569a1b0a02c76892',
+  +     text: 'agenda draft zebra'
+  +   }
+  + ]
+  - []
+  
+      at assertPurged (file://<base>/test/chat-actions.test.mjs:231:10)
+      at TestContext.<anonymous> (file://<base>/test/chat-actions.test.mjs:257:7)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ { chatRef: 'eca85df0832479db30d7c5f2f4646938', messageRef: '462b196b8edd2cd8b43ce1e5fe7335f6', at: 1800000780001, text: 'zebra crossing photo' }, { chatRef: 'eca85df0832479db30d7c5f2f4646938', messageRef: '03673f5b217aae6e569a1b0a02c76892', at: 1800000780000, text: 'agenda draft zebra' } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-actions.test.mjs:238:3
+✖ MSGR-11.99 N1 a delete failing at the pointer step hides the chat at once and its purge completes on the relaunch (371.632625ms)
+  AssertionError [ERR_ASSERTION]: pointer / relaunch: the attachment pointer is tombstoned
+  + actual - expected
+  
+  + {
+  +   files: [
+  +     {
+  +       attachmentId: 'a1',
+  +       contentType: 'image/png',
+  +       digest: 'ZGlnZXN0',
+  +       fileName: null,
+  +       key: 'a2V5',
+  +       nonce: 'bm9uY2U=',
+  +       size: 4,
+  +       stored: true
+  +     }
+  +   ],
+  +   format: 'msgr-attachment/1',
+  +   outgoing: false,
+  +   state: 'ready'
+  + }
+  - null
+  
+      at assertPurged (file://<base>/test/chat-actions.test.mjs:233:10)
+      at TestContext.<anonymous> (file://<base>/test/chat-actions.test.mjs:257:7)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { format: 'msgr-attachment/1', outgoing: false, state: 'ready', files: [ [Object] ] },
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-actions.test.mjs:238:3
+✖ MSGR-11.99 N1 a delete failing at the draft step hides the chat at once and its purge completes on the next action (241.956166ms)
+  AssertionError [ERR_ASSERTION]: draft / next action: the draft is gone
+  
+  true !== false
+  
+      at assertPurged (file://<base>/test/chat-actions.test.mjs:235:10)
+      at TestContext.<anonymous> (file://<base>/test/chat-actions.test.mjs:257:7)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-actions.test.mjs:238:3
+✖ MSGR-11.99 N1 a delete failing at the search step hides the chat at once and its purge completes on the relaunch (215.881208ms)
+  AssertionError [ERR_ASSERTION]: search / relaunch: nothing is found
+  + actual - expected
+  
+  + [
+  +   {
+  +     at: 1800000780001,
+  +     chatRef: 'eca85df0832479db30d7c5f2f4646938',
+  +     messageRef: '462b196b8edd2cd8b43ce1e5fe7335f6',
+  +     text: 'zebra crossing photo'
+  +   },
+  +   {
+  +     at: 1800000780000,
+  +     chatRef: 'eca85df0832479db30d7c5f2f4646938',
+  +     messageRef: '03673f5b217aae6e569a1b0a02c76892',
+  +     text: 'agenda draft zebra'
+  +   }
+  + ]
+  - []
+  
+      at assertPurged (file://<base>/test/chat-actions.test.mjs:231:10)
+      at TestContext.<anonymous> (file://<base>/test/chat-actions.test.mjs:257:7)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ { chatRef: 'eca85df0832479db30d7c5f2f4646938', messageRef: '462b196b8edd2cd8b43ce1e5fe7335f6', at: 1800000780001, text: 'zebra crossing photo' }, { chatRef: 'eca85df0832479db30d7c5f2f4646938', messageRef: '03673f5b217aae6e569a1b0a02c76892', at: 1800000780000, text: 'agenda draft zebra' } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-actions.test.mjs:267:1
+✖ MSGR-11.99 N1 an off-schema pending-purge record fails closed: a delete is refused before the tombstone and it is never overwritten (121.706083ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at async TestContext.<anonymous> (file://<base>/test/chat-actions.test.mjs:272:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /chat action refused/,
+    operator: 'rejects',
+    diff: 'simple'
+  }

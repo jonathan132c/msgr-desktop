@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
-import { launchDigest, osFloors, redact, reportName, reportsDir, repoRoot, requiredChecks, ticket } from './probe/evidence.mjs';
+import { launchDigest, launchSources, osFloors, redact, reportName, reportsDir, repoRoot, requiredChecks, ticket } from './probe/evidence.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
 const names = (await readdir(reportsDir)).filter((name) => name.endsWith('.json')).sort();
@@ -64,6 +64,12 @@ test('every named update case has a required UI check that the contract records'
   const listed = [...(contract.match(/^    uiCases:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- '([^:]+): ([^']+)'/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(listed.map(([name]) => name), updateCases().map((c) => c.name));
   for (const [name, check] of listed) assert.ok(requiredChecks.includes(check), `${name}: ${check} is not a required probe check`);
+});
+// MSGR-11.161-DESKTOP N1: a module messages.ts imports runs at launch, so an edit to it must stale the retained report.
+test('MSGR-11.161 N1 the launch digest covers message-send-state.ts, which messages.ts imports at launch', async () => {
+  const messages = await readFile(new URL('src/main/messages.ts', repoRoot), 'utf8');
+  assert.match(messages, /from '\.\/message-send-state\.js'/, 'messages.ts imports the send-state module');
+  assert.ok(launchSources.includes('src/main/message-send-state.ts'), 'src/main/message-send-state.ts is digested');
 });
 // Per-OS floors: a floor without a retained report is INCOMPLETE evidence, reported as a todo, never as passed.
 for (const { floor, reports: wanted } of osFloors) {

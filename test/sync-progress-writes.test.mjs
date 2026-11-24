@@ -178,7 +178,7 @@ test('MSGR-11.125 duplicates: a guid in the current segment, an older retained s
   } finally { await l.cleanup(); }
 });
 
-test('MSGR-11.125 window: past rememberedEnvelopes guids the oldest segment is tombstoned and the retained window still dedups', async () => {
+test('MSGR-11.125 window: past rememberedEnvelopes guids the oldest segment\'s slot is reused and the retained window still dedups', async () => {
   const h = await requested();
   try {
     const count = sync.processedSegments * segmentSize + 3;
@@ -186,13 +186,121 @@ test('MSGR-11.125 window: past rememberedEnvelopes guids the oldest segment is t
     for (let i = 0; i < frames.length; i += 64) await h.deliver(frames.slice(i, i + 64));
     const head = sync.processedSegments;
     assert.equal(h.store().get('inbox', scalarId).head, head);
-    assert.equal(h.store().get('inbox', sync.processedSegmentId(0)), null, 'the evicted segment is a null tombstone');
+    // MSGR-11.145-DESKTOP (superseding the earlier null-tombstone pin): the evicted segment 0's slot now holds segment 17.
+    assert.deepEqual(h.store().get('inbox', sync.processedSegmentId(0))?.guids, guids.slice(-3), 'the evicted segment\'s slot holds the newest segment');
     assert.equal(h.store().get('inbox', sync.processedSegmentId(1)).guids.length, segmentSize, 'the oldest retained segment is intact');
     for (const p of h.puts.filter(progressPut)) assert.ok(p.size <= 4096, `${p.id} stays bounded (${p.size})`);
     const before = h.puts.length, opened = h.opens.length;
     await rehand(h, guids[segmentSize]);
     assert.equal(h.opens.length, opened, 'a guid of the oldest retained segment is still ignored');
     assert.deepEqual(h.puts.slice(before), []);
+  } finally { await h.cleanup(); }
+});
+
+// MSGR-11.145-DESKTOP: logical segment n lives in the ring slot n % processedSegments, so evicted segments are reused, never
+// left as permanent null files every launch reads. Ids and formats are literals so this suite loads on the base (red there on
+// its assertions: fixtures/sync/prefix-red-msgr-11-145.mjs, retained/msgr-11-145-prefix-red.log).
+const ring = sync.processedSegments ?? 17;
+const segmentId = (n) => `${segmentPrefix}${String(n).padStart(8, '0')}`;
+const absoluteFormat = 'msgr-linked-state-sync/2', ringFormat = 'msgr-linked-state-sync/3';
+const segmentPuts = (h, from = 0) => h.puts.slice(from).filter((p) => p.ns === 'inbox' && p.id.startsWith(segmentPrefix));
+const fillers = async (h, count) => {
+  const frames = await h.frames(Array.from({ length: count }, () => vector.filler));
+  for (let i = 0; i < frames.length; i += 64) await h.deliver(frames.slice(i, i + 64));
+  return frames.map((f) => JSON.parse(f).guid);
+};
+
+test('MSGR-11.145 nit: past a full window cycle at most processedSegments segment records exist and eviction writes no null', async () => {
+  const h = await requested();
+  try {
+    const before = h.puts.length, guids = await fillers(h, (ring + 3) * segmentSize);
+    const head = ring + 2, written = segmentPuts(h, before);
+    assert.equal(h.store().get('inbox', scalarId).head, head, 'the logical head keeps counting');
+    assert.ok(new Set(written.map((p) => p.id)).size <= ring, `distinct segment ids written: ${new Set(written.map((p) => p.id)).size} (at most ${ring})`);
+    assert.deepEqual(written.filter((p) => p.json === 'null').map((p) => p.id), [], 'no segment is evicted into a null tombstone');
+    for (let n = head - ring + 1; n <= head; n++) {
+      assert.deepEqual(h.store().get('inbox', segmentId(n % ring))?.guids, guids.slice(n * segmentSize, (n + 1) * segmentSize), `segment ${n} in slot ${n % ring}`);
+    }
+    for (let n = ring; n <= head; n++) assert.equal(h.store().get('inbox', segmentId(n)), undefined, `no record at the absolute id ${n}`);
+    // Dedup still holds: the oldest retained segment's guid is ignored, an evicted one is processed again (positive control).
+    let opened = h.opens.length, from = h.puts.length;
+    await rehand(h, guids[(head - ring + 1) * segmentSize]);
+    assert.equal(h.opens.length, opened, 'a guid of the oldest retained segment is not decrypted again');
+    assert.deepEqual(h.puts.slice(from), [], 'and writes nothing');
+    opened = h.opens.length;
+    await rehand(h, guids[0]);
+    assert.equal(h.opens.length, opened + 1, 'an evicted guid is processed again (positive control)');
+  } finally { await h.cleanup(); }
+});
+
+test('MSGR-11.145 restart: a relaunch over a cycled ring head re-processes nothing and keeps head, pending and cursor', async () => {
+  const h = await requested();
+  let current = h;
+  try {
+    const guids = await fillers(h, (ring + 1) * segmentSize + 5);
+    const progress = h.store().get('inbox', scalarId);
+    assert.equal(progress.head, ring + 1);
+    current = await h.restart(); await current.sync.start(); await current.settled('relaunch over a cycled head: inbox replayed');
+    assert.equal(current.opens.length, 0, 'nothing decrypted again');
+    assert.deepEqual(segmentPuts(current), [], 'no segment written at startup');
+    const resumed = current.store().get('inbox', scalarId);
+    assert.deepEqual([resumed.head, resumed.pending, resumed.cursor], [progress.head, progress.pending, progress.cursor], 'head, pending and cursor survived');
+    const from = current.puts.length;
+    for (const guid of [guids.at(-1), guids[2 * segmentSize]]) await rehand(current, guid);
+    assert.equal(current.opens.length, 0, 'the newest and the oldest retained segments still dedup across the relaunch');
+    assert.deepEqual(current.puts.slice(from), []);
+  } finally { await current.cleanup(); }
+});
+
+test('MSGR-11.145 migration: an absolute-layout /2 store with head >= processedSegments dedups, then moves its window into slots once', async () => {
+  const h = await requested();
+  try {
+    const head = ring + 3, low = head - ring + 1, fake = (n) => Array.from({ length: segmentSize }, (_v, i) => `seg-${n}-${i}`);
+    const frames = await h.frames([vector.filler, vector.filler, vector.filler]), opened = h.opens.length;
+    const [known, fresh] = frames.map((f) => JSON.parse(f));
+    const window = {};
+    for (let n = low; n <= head; n++) window[n] = n === ring + 1 ? [...fake(n).slice(1), known.guid] : n === head ? fake(n).slice(0, 5) : fake(n);
+    for (let n = 0; n < low; n++) await h.store().put('inbox', segmentId(n), null);
+    for (let n = low; n <= head; n++) await h.store().put('inbox', segmentId(n), { format: 'msgr-linked-state-processed/1', guids: window[n] });
+    await h.store().put('inbox', scalarId, { ...h.store().get('inbox', scalarId), format: absoluteFormat, head });
+    let from = h.puts.length;
+    await h.deliver([frames[0]]);
+    assert.equal(h.opens.length, opened, 'a guid at an absolute id >= processedSegments still dedups before any save');
+    assert.deepEqual(h.puts.slice(from).filter(progressPut), [], 'and writes no progress');
+    from = h.puts.length;
+    await h.deliver([frames[1]]);
+    assert.equal(h.opens.length, opened + 1, 'an unremembered guid is processed (positive control)');
+    const puts = h.puts.slice(from).filter(progressPut).map((p) => `${p.id}=${p.json === 'null' ? 'null' : 'segment'}`);
+    const moved = Array.from({ length: head - ring + 1 }, (_v, i) => ring + i);
+    assert.deepEqual(puts, [...moved.map((n) => `${segmentId(n % ring)}=segment`), ...moved.map((n) => `${segmentId(n)}=null`),
+      `${segmentId(head % ring)}=segment`, `${scalarId}=segment`], 'moves, ONE tombstone per moved absolute id, the guid, then the scalar');
+    assert.equal(h.store().get('inbox', scalarId).format, ringFormat);
+    for (let n = low; n <= head; n++) {
+      assert.deepEqual(h.store().get('inbox', segmentId(n % ring)).guids, n === head ? [...window[n], fresh.guid] : window[n], `segment ${n} in slot ${n % ring}`);
+    }
+    for (const n of moved) assert.equal(h.store().get('inbox', segmentId(n)), null, `absolute id ${n} tombstoned`);
+    from = h.puts.length;
+    await rehand(h, known.guid);
+    assert.equal(h.opens.length, opened + 1, 'the moved guid is still remembered');
+    assert.deepEqual(h.puts.slice(from), []);
+    from = h.puts.length;
+    await h.deliver([frames[2]]);
+    assert.deepEqual(h.puts.slice(from).filter(progressPut).map((p) => p.id), [segmentId(head % ring), scalarId], 'later saves write one slot + the scalar, no further tombstone');
+  } finally { await h.cleanup(); }
+});
+
+test('MSGR-11.145 fail closed: an off-schema record in the slot a new segment would reuse is never overwritten', async () => {
+  const h = await requested();
+  try {
+    const offSchema = { format: 'msgr-linked-state-processed/1', guids: [7] };
+    await h.store().put('inbox', segmentId(ring - 1), { format: 'msgr-linked-state-processed/1', guids: Array.from({ length: segmentSize }, (_v, i) => `full-${i}`) });
+    await h.store().put('inbox', segmentId(0), offSchema);
+    await h.store().put('inbox', scalarId, { ...h.store().get('inbox', scalarId), head: ring - 1 });
+    const from = h.puts.length;
+    await h.deliver(await h.frames([vector.filler]));
+    assert.deepEqual(h.store().get('inbox', segmentId(0)), offSchema, 'the off-schema occupant is never overwritten');
+    assert.deepEqual(h.puts.slice(from).filter(progressPut), [], 'no progress written over it');
+    assert.equal(h.store().get('inbox', scalarId).head, ring - 1);
   } finally { await h.cleanup(); }
 });
 

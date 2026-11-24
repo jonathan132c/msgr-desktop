@@ -34,7 +34,31 @@ const helpers = `(() => {
   /** Sets scrollTop and resolves after the scroll event the write fires (its own signal) and two frames. */
   const scroll = (which, top) => new Promise((resolve) => { const log = logOf(which);
     log.addEventListener('scroll', () => frames(2).then(() => resolve(true)), { once: true }); log.scrollTop = top; });
-  window.__anchor = { fill, state, at, frames, scroll, logOf };
+  /** MSGR-21.3-DESKTOP: appends a sent and a received row marked data-arrived (as search.js marks arrivals, 0 / 70 ms apart)
+   * and resolves once both entrances ended (their own animationend: send-in / recv-in, or the reduced-motion fade-only) and
+   * three frames ran; the marks are then dropped as search.js drops them. */
+  const arrive = () => new Promise((resolve) => {
+    const t = T(), seen = new Set(), names = [], delays = {};
+    const own = el('div', 'msg-own'), inc = el('div', 'msg'), bubble = el('div', 'msg-bubble');
+    own.append(el('span', '', 'On my way'), el('span', 'msg-meta', '14:07')); own.dataset.messageRef = 'arrive-own';
+    bubble.append(el('span', '', 'See you at 4'), el('span', 'msg-meta', '14:08')); inc.append(bubble); inc.dataset.messageRef = 'arrive-in';
+    const done = () => (seen.has('own:send-in') || seen.has('own:fade-only')) && (seen.has('in:recv-in') || seen.has('in:fade-only'));
+    const on = (e) => {
+      const who = e.target === own ? 'own' : e.target === bubble ? 'in' : e.target === inc ? 'row' : null;
+      if (who) seen.add(who + ':' + e.animationName);
+      if (!done()) return;
+      t.removeEventListener('animationend', on);
+      frames(3).then(() => { for (const n of [own, inc]) { delete n.dataset.arrived; delete n.dataset.arriveDelay; } resolve({ played: names, delays, ended: [...seen].sort() }); });
+    };
+    t.addEventListener('animationend', on);
+    own.dataset.arriveDelay = '0ms'; inc.dataset.arriveDelay = '70ms';
+    own.dataset.arrived = 'true'; inc.dataset.arrived = 'true';
+    t.append(own, inc);
+    // What the browser really plays: each animation's name and its start delay (workspace.css reads data-arrive-delay).
+    for (const [who, n] of [['own', own], ['row', inc], ['in', bubble]]) for (const a of n.getAnimations()) { names.push(a.animationName); delays[who + ':' + a.animationName] = a.effect.getTiming().delay; }
+    names.sort();
+  });
+  window.__anchor = { fill, state, at, frames, scroll, logOf, arrive };
 })(); true`;
 
 export async function probeAnchors({ run, until, resize, click, check, report, widths }) {
@@ -58,6 +82,19 @@ export async function probeAnchors({ run, until, resize, click, check, report, w
   const start = await state('active', 'at the bottom'); m.start = start;
   check('anchor: at the bottom the newest message shows, the bubbles are 12 px apart and the browser\'s own anchoring is off', newest(start) && spaced(start)
     && start.count === anchorTranscript.length && start.overflowAnchor === 'none' && start.pill === false, start);
+
+  // MSGR-21.3-DESKTOP: a sent and a received row's entrance (the real workspace.css keyframes play in this window); measured
+  // before and after: the layout really grew by the two rows, the newest stays in view, the spacing stays 12 px.
+  const entering = await state('active', 'before the entrances');
+  const entrance = await run('window.__anchor.arrive()', 'a sent and a received entrance');
+  const entered = await state('active', 'after the entrances'); m.arrival = { before: entering, after: entered, entrance };
+  const motion = entrance.played.join(' ');
+  const d = entrance.delays, staggered = motion === 'fade-only fade-only' ? d['own:fade-only'] === 0 && d['in:fade-only'] === 70
+    : d['own:send-in'] === 0 && d['own:row-grow'] === 0 && d['row:row-grow'] === 70 && d['in:recv-in'] === 70;
+  check('MSGR-21.3: a sent and a received row play their entrances (send-in, recv-in and row-grow, or the reduced-motion fade) in the production window',
+    (motion === 'recv-in row-grow row-grow send-in' || motion === 'fade-only fade-only') && staggered && entrance.ended.length >= 2, m.arrival);
+  check('MSGR-21.3: through a sent and a received row\'s entrance the newest stays in view and the bubbles stay 12 px apart',
+    newest(entering) && spaced(entering) && newest(entered) && spaced(entered) && entered.count === entering.count + 2 && entered.max > entering.max, m.arrival);
 
   // Composer growth at the bottom: the viewport shrinks from below; the newest stays in view.
   await grow('144px', 'composer grows');

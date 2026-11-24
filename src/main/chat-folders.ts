@@ -27,7 +27,8 @@ import type { SyncStore } from './sync.js';
  * every write and lists no user folder. Writes are serialized. Nothing here logs (a folder name is content).
  * MSGR-13.5-DESKTOP Undo: a delete that landed keeps ONE pending-undo slot in this process's memory only (never stored,
  * never sent): the deleted folder exactly as it was (id, name, memberAcis, memberGroupIds), its index and when it was
- * deleted on the injected clock, bound to the store it was deleted from. undo() restores it while now is in [deletedAt,
+ * deleted on the injected clock (when the delete is applied locally, before the own-device send: MSGR-11.98-DESKTOP), bound
+ * to the store it was deleted from. undo() restores it while now is in [deletedAt,
  * deletedAt + undoWindowMs) through the SAME write path (one folderSync at max(now, stored + 1), applied locally first): at
  * its old index (or last, if the list has since shrunk). After the window, with no delete, after another store (unlink,
  * relaunch) or once used, it answers false and sends nothing; the slot is cleared by every undo() and replaced by the next
@@ -143,13 +144,14 @@ export function createChatFolders(ports: ChatFoldersPorts): ChatFolders {
       return next.every((f, i) => f === folders[i]) ? null : next;
     }),
     remove: (id: string) => {
-      let taken: { folder: Folder; index: number; store: object } | null = null;
+      let taken: typeof pending = null;
       return write((folders) => {
         const folder = find(folders, id), from = store();
-        // A copy, so nothing that later reads or changes the converged list can reach the folder held for Undo.
-        if (from) taken = { folder: { ...folder, memberAcis: [...folder.memberAcis], memberGroupIds: [...folder.memberGroupIds] }, index: folders.indexOf(folder), store: from };
+        // A copy, so nothing that later reads or changes the converged list can reach the folder held for Undo. Stamped here,
+        // right before emit applies the delete locally (MSGR-11.98-DESKTOP), so the send's latency never extends the window.
+        if (from) taken = { folder: { ...folder, memberAcis: [...folder.memberAcis], memberGroupIds: [...folder.memberGroupIds] }, index: folders.indexOf(folder), at: ports.now(), store: from };
         return folders.filter((f) => f.id !== id);
-      }, () => { if (taken) pending = { ...taken, at: ports.now() }; });
+      }, () => { if (taken) pending = taken; });
     },
     undo: () => serial(async () => {
       const slot = pending, now = ports.now();

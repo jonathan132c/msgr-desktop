@@ -71,8 +71,8 @@ export function decodeCompatRefusal(status: number, body: Uint8Array | string): 
   return Object.freeze({ acceptedMin, acceptedMax, updateUrl });
 }
 
-/** The server's envelope type vocabulary (msgr-server src/messages/envelope-type.ts ENVELOPE_TYPES, in order). */
-export const envelopeTypes = Object.freeze(['prekey', 'ciphertext', 'receipt', 'typing', 'sync', 'call'] as const);
+/** The server's envelope type vocabulary (msgr-server src/messages/envelope-type.ts ENVELOPE_TYPES, in order; MSGR-23.4-DESKTOP: `story`, MSGR-23.1-SERVER code 7). */
+export const envelopeTypes = Object.freeze(['prekey', 'ciphertext', 'receipt', 'typing', 'sync', 'call', 'story'] as const);
 export type EnvelopeType = (typeof envelopeTypes)[number];
 /** The pushed frame's required fields, in the server's order, and its one optional field. */
 export const envelopeFields = Object.freeze(['guid', 'type', 'sourceAci', 'sourceDeviceId', 'timestamp', 'content'] as const);

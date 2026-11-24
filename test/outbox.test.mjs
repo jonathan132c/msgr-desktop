@@ -85,6 +85,42 @@ test('MSGR-11.119 unrelated inbox records preserve empty mailbox behavior', asyn
   } finally { await f.cleanup(); }
 });
 
+// MSGR-11.146-DESKTOP: only canonical 8-digit inboxSegmentId() ids are segments. A stray id that merely starts with
+// segment- and digits is an unrelated record: it neither counts toward the contiguity bound nor is ever rewritten.
+for (const stray of ['segment-1', 'segment-123456789']) {
+  test(`MSGR-11.146 stray non-canonical ${stray} is an unrelated record, not a gap`, async () => {
+    const f = await fixture(), canonical = [envelope(1), envelope(2)], opaque = { record: 'opaque' };
+    try {
+      await f.store().put(inboxNamespace, inboxSegmentId(0), { format: inboxFormat, envelopes: canonical });
+      await f.store().put(inboxNamespace, stray, opaque);
+      const before = await snapshotTree(f.s.dir), m = await f.restart();
+      assert.deepEqual(m.history().received, canonical, 'the canonical run reads whole');
+      assert.deepEqual(await snapshotTree(f.s.dir), before, 'reading writes nothing');
+      assert.equal(await m.receive(envelope(3)), 'stored');
+      assert.deepEqual(f.store().get(inboxNamespace, inboxSegmentId(0)).envelopes, [...canonical, envelope(3)], 'appended to the canonical tail');
+      const reopened = await f.restart();
+      assert.deepEqual(reopened.history().received, [...canonical, envelope(3)]);
+      assert.deepEqual(f.store().get(inboxNamespace, stray), opaque, 'the stray record is preserved verbatim');
+      assert.equal(f.store().get(inboxNamespace, inboxSegmentId(1)), undefined, 'no segment opened for the stray');
+    } finally { await f.cleanup(); }
+  });
+}
+
+test('MSGR-11.146 control: a canonical gap beside a stray id still refuses history and receive', async () => {
+  const f = await fixture();
+  try {
+    await f.store().put(inboxNamespace, inboxSegmentId(1), { format: inboxFormat, envelopes: [envelope(1)] });
+    await f.store().put(inboxNamespace, 'segment-1', { record: 'opaque' });
+    const before = await snapshotTree(f.s.dir), m = await f.restart(), store = f.store(), puts = [];
+    const observed = { ids: (ns) => store.ids(ns), get: (ns, id) => store.get(ns, id),
+      put: (ns, id, value) => { puts.push({ ns, id }); return store.put(ns, id, value); } };
+    assert.throws(() => m.history(), /mailbox unreadable/, 'a canonical gap stays fail-closed');
+    await assert.rejects(createMailbox(() => observed).receive(envelope(2)), /mailbox unreadable/);
+    assert.deepEqual(puts, [], 'receive must not reach persistence');
+    assert.deepEqual(await snapshotTree(f.s.dir), before, 'no sealed record is overwritten');
+  } finally { await f.cleanup(); }
+});
+
 test('enqueue persists a pending entry oldest last, is idempotent on its id and refuses a malformed batch', async () => {
   const f = await fixture();
   try {

@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-11.132-DESKTOP",
+  "ticket": "MSGR-21.3-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "e474f938af1c8e4d18a7ba8ccced46b6afd814d8ac846f0a71b48661ab518159",
-  "startedAt": "2026-11-20T05:39:29.440Z",
+  "sourceDigest": "cc5e58247fe4ffa9880bfbb5a8cafd187ba4f2dbc046b058ee58c66ca5dcf696",
+  "startedAt": "2026-11-23T22:11:22.677Z",
   "result": "pass",
   "checks": [
     {
@@ -1107,6 +1107,131 @@
       }
     },
     {
+      "name": "1280: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it",
+      "pass": true,
+      "observed": {
+        "row": {
+          "x": 416,
+          "y": 88,
+          "w": 540,
+          "h": 44,
+          "right": 956,
+          "bottom": 132,
+          "shown": true
+        },
+        "button": {
+          "x": 416,
+          "y": 88,
+          "w": 540,
+          "h": 44,
+          "right": 956,
+          "bottom": 132,
+          "shown": true
+        },
+        "glyph": {
+          "x": 432,
+          "y": 101,
+          "w": 18,
+          "h": 18,
+          "right": 450,
+          "bottom": 119,
+          "shown": true
+        },
+        "text": {
+          "x": 460,
+          "y": 101,
+          "w": 437,
+          "h": 18,
+          "right": 897,
+          "bottom": 119,
+          "shown": true
+        },
+        "count": {
+          "x": 907,
+          "y": 103,
+          "w": 33,
+          "h": 15,
+          "right": 940,
+          "bottom": 118,
+          "shown": true
+        },
+        "hits": [
+          {
+            "part": "left padding",
+            "x": 424,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "glyph",
+            "x": 441,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "text",
+            "x": 678.2890625,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "count",
+            "x": 923.2890625,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "right padding",
+            "x": 948,
+            "y": 110,
+            "button": "conversation-pinned-open"
+          }
+        ],
+        "padding": [
+          16,
+          16
+        ],
+        "edges": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "live": {
+          "position": "absolute",
+          "width": "1px",
+          "height": "1px",
+          "overflow": "hidden",
+          "clipPath": "inset(50%)",
+          "display": "block",
+          "visibility": "visible",
+          "hidden": false,
+          "ariaHidden": null,
+          "role": "status",
+          "politeness": "polite",
+          "atomic": "true"
+        }
+      }
+    },
+    {
+      "name": "MSGR-11.110 the always-present polite pin live region is visually clipped by the shared rule",
+      "pass": true,
+      "observed": {
+        "position": "absolute",
+        "width": "1px",
+        "height": "1px",
+        "overflow": "hidden",
+        "clipPath": "inset(50%)",
+        "display": "block",
+        "visibility": "visible",
+        "hidden": false,
+        "ariaHidden": null,
+        "role": "status",
+        "politeness": "polite",
+        "atomic": "true"
+      }
+    },
+    {
       "name": "1280: the composer is the design's 48 px, 16 px-radius field and Send, and grows with its lines (at most 144 px) with Send on its bottom line",
       "pass": true,
       "observed": {
@@ -1265,6 +1390,764 @@
           "shown": false
         }
       }
+    },
+    {
+      "name": "MSGR-23.4: Stories shows the 360 px column beside the rail (1 px raised border) with the 44 px, 15 px-radius Story settings button in its head, the 28 px bold title and the 16 px-radius My story card; the workspace is not rendered; the entry is current on the accent",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 360,
+          "h": 800,
+          "right": 432,
+          "bottom": 800,
+          "shown": true
+        },
+        "listLine": [
+          "1px",
+          "rgb(31, 38, 42)",
+          "rgb(31, 38, 42)"
+        ],
+        "button": {
+          "x": 367,
+          "y": 20,
+          "w": 44,
+          "h": 44,
+          "right": 411,
+          "bottom": 64,
+          "shown": true
+        },
+        "buttonLine": [
+          "1px",
+          "rgb(42, 51, 56)",
+          "rgb(42, 51, 56)"
+        ],
+        "buttonRadius": "15px",
+        "title": {
+          "box": {
+            "x": 92,
+            "y": 26,
+            "w": 90,
+            "h": 33,
+            "right": 182,
+            "bottom": 59,
+            "shown": true
+          },
+          "size": "28px",
+          "weight": "700"
+        },
+        "mine": {
+          "box": {
+            "x": 88,
+            "y": 78,
+            "w": 327,
+            "h": 72,
+            "right": 415,
+            "bottom": 150,
+            "shown": true
+          },
+          "radius": "16px",
+          "bg": [
+            "rgb(23, 28, 31)",
+            "rgb(23, 28, 31)"
+          ]
+        },
+        "rows": [
+          {
+            "section": "new",
+            "box": {
+              "x": 84,
+              "y": 716,
+              "w": 335,
+              "h": 64,
+              "right": 419,
+              "bottom": 780,
+              "shown": true
+            },
+            "radius": "14px",
+            "avatar": {
+              "x": 96,
+              "y": 724,
+              "w": 48,
+              "h": 48,
+              "right": 144,
+              "bottom": 772,
+              "shown": true
+            },
+            "ring": "2.5px",
+            "ink": [
+              "rgb(200, 241, 105)",
+              "rgb(200, 241, 105)"
+            ],
+            "opacity": "1"
+          },
+          {
+            "section": "viewed",
+            "box": {
+              "x": 84,
+              "y": 716,
+              "w": 335,
+              "h": 64,
+              "right": 419,
+              "bottom": 780,
+              "shown": true
+            },
+            "radius": "14px",
+            "avatar": {
+              "x": 96,
+              "y": 724,
+              "w": 48,
+              "h": 48,
+              "right": 144,
+              "bottom": 772,
+              "shown": true
+            },
+            "ring": "2px",
+            "ink": [
+              "rgb(74, 86, 91)",
+              "rgb(74, 86, 91)"
+            ],
+            "opacity": "0.8"
+          }
+        ],
+        "avatarTints": [
+          {
+            "theme": "dark",
+            "avatars": [
+              {
+                "tint": "neutral",
+                "bg": [
+                  "rgb(31, 38, 42)",
+                  "rgb(31, 38, 42)"
+                ],
+                "ink": [
+                  "rgb(238, 241, 236)",
+                  "rgb(238, 241, 236)"
+                ]
+              },
+              {
+                "tint": "orange",
+                "bg": [
+                  "rgb(58, 42, 28)",
+                  "rgb(58, 42, 28)"
+                ],
+                "ink": [
+                  "rgb(255, 177, 153)",
+                  "rgb(255, 177, 153)"
+                ]
+              },
+              {
+                "tint": "green",
+                "bg": [
+                  "rgb(43, 58, 28)",
+                  "rgb(43, 58, 28)"
+                ],
+                "ink": [
+                  "rgb(200, 241, 105)",
+                  "rgb(200, 241, 105)"
+                ]
+              },
+              {
+                "tint": "blue",
+                "bg": [
+                  "rgb(28, 47, 58)",
+                  "rgb(28, 47, 58)"
+                ],
+                "ink": [
+                  "rgb(155, 211, 245)",
+                  "rgb(155, 211, 245)"
+                ]
+              },
+              {
+                "tint": "purple",
+                "bg": [
+                  "rgb(46, 31, 58)",
+                  "rgb(46, 31, 58)"
+                ],
+                "ink": [
+                  "rgb(216, 180, 245)",
+                  "rgb(216, 180, 245)"
+                ]
+              }
+            ],
+            "mine": {
+              "bg": [
+                "rgb(43, 58, 28)",
+                "rgb(43, 58, 28)"
+              ],
+              "ink": [
+                "rgb(200, 241, 105)",
+                "rgb(200, 241, 105)"
+              ]
+            }
+          },
+          {
+            "theme": "light",
+            "avatars": [
+              {
+                "tint": "neutral",
+                "bg": [
+                  "rgb(233, 236, 230)",
+                  "rgb(233, 236, 230)"
+                ],
+                "ink": [
+                  "rgb(20, 26, 22)",
+                  "rgb(20, 26, 22)"
+                ]
+              },
+              {
+                "tint": "orange",
+                "bg": [
+                  "rgb(251, 227, 214)",
+                  "rgb(251, 227, 214)"
+                ],
+                "ink": [
+                  "rgb(185, 58, 16)",
+                  "rgb(185, 58, 16)"
+                ]
+              },
+              {
+                "tint": "green",
+                "bg": [
+                  "rgb(227, 240, 199)",
+                  "rgb(227, 240, 199)"
+                ],
+                "ink": [
+                  "rgb(74, 106, 0)",
+                  "rgb(74, 106, 0)"
+                ]
+              },
+              {
+                "tint": "blue",
+                "bg": [
+                  "rgb(220, 235, 245)",
+                  "rgb(220, 235, 245)"
+                ],
+                "ink": [
+                  "rgb(31, 95, 139)",
+                  "rgb(31, 95, 139)"
+                ]
+              },
+              {
+                "tint": "purple",
+                "bg": [
+                  "rgb(236, 224, 245)",
+                  "rgb(236, 224, 245)"
+                ],
+                "ink": [
+                  "rgb(107, 63, 160)",
+                  "rgb(107, 63, 160)"
+                ]
+              }
+            ],
+            "mine": {
+              "bg": [
+                "rgb(227, 240, 199)",
+                "rgb(227, 240, 199)"
+              ],
+              "ink": [
+                "rgb(74, 106, 0)",
+                "rgb(74, 106, 0)"
+              ]
+            }
+          }
+        ],
+        "myRing": {
+          "width": "2px",
+          "style": "dashed"
+        },
+        "stage": {
+          "x": 432,
+          "y": 0,
+          "w": 848,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        },
+        "workspace": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "entry": {
+          "current": "page",
+          "bg": [
+            "rgb(31, 42, 20)",
+            "rgb(31, 42, 20)"
+          ],
+          "ink": [
+            "rgb(200, 241, 105)",
+            "rgb(200, 241, 105)"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MSGR-23.4: Stories rows measure 64 px with 14 px radii and 48 px avatars; New and Viewed rings resolve to 2.5 px accent and 2 px line-strong, Viewed opacity .8 and My story 2 px dashed",
+      "pass": true,
+      "observed": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "w": 72,
+          "h": 800,
+          "right": 72,
+          "bottom": 800,
+          "shown": true
+        },
+        "list": {
+          "x": 72,
+          "y": 0,
+          "w": 360,
+          "h": 800,
+          "right": 432,
+          "bottom": 800,
+          "shown": true
+        },
+        "listLine": [
+          "1px",
+          "rgb(31, 38, 42)",
+          "rgb(31, 38, 42)"
+        ],
+        "button": {
+          "x": 367,
+          "y": 20,
+          "w": 44,
+          "h": 44,
+          "right": 411,
+          "bottom": 64,
+          "shown": true
+        },
+        "buttonLine": [
+          "1px",
+          "rgb(42, 51, 56)",
+          "rgb(42, 51, 56)"
+        ],
+        "buttonRadius": "15px",
+        "title": {
+          "box": {
+            "x": 92,
+            "y": 26,
+            "w": 90,
+            "h": 33,
+            "right": 182,
+            "bottom": 59,
+            "shown": true
+          },
+          "size": "28px",
+          "weight": "700"
+        },
+        "mine": {
+          "box": {
+            "x": 88,
+            "y": 78,
+            "w": 327,
+            "h": 72,
+            "right": 415,
+            "bottom": 150,
+            "shown": true
+          },
+          "radius": "16px",
+          "bg": [
+            "rgb(23, 28, 31)",
+            "rgb(23, 28, 31)"
+          ]
+        },
+        "rows": [
+          {
+            "section": "new",
+            "box": {
+              "x": 84,
+              "y": 716,
+              "w": 335,
+              "h": 64,
+              "right": 419,
+              "bottom": 780,
+              "shown": true
+            },
+            "radius": "14px",
+            "avatar": {
+              "x": 96,
+              "y": 724,
+              "w": 48,
+              "h": 48,
+              "right": 144,
+              "bottom": 772,
+              "shown": true
+            },
+            "ring": "2.5px",
+            "ink": [
+              "rgb(200, 241, 105)",
+              "rgb(200, 241, 105)"
+            ],
+            "opacity": "1"
+          },
+          {
+            "section": "viewed",
+            "box": {
+              "x": 84,
+              "y": 716,
+              "w": 335,
+              "h": 64,
+              "right": 419,
+              "bottom": 780,
+              "shown": true
+            },
+            "radius": "14px",
+            "avatar": {
+              "x": 96,
+              "y": 724,
+              "w": 48,
+              "h": 48,
+              "right": 144,
+              "bottom": 772,
+              "shown": true
+            },
+            "ring": "2px",
+            "ink": [
+              "rgb(74, 86, 91)",
+              "rgb(74, 86, 91)"
+            ],
+            "opacity": "0.8"
+          }
+        ],
+        "avatarTints": [
+          {
+            "theme": "dark",
+            "avatars": [
+              {
+                "tint": "neutral",
+                "bg": [
+                  "rgb(31, 38, 42)",
+                  "rgb(31, 38, 42)"
+                ],
+                "ink": [
+                  "rgb(238, 241, 236)",
+                  "rgb(238, 241, 236)"
+                ]
+              },
+              {
+                "tint": "orange",
+                "bg": [
+                  "rgb(58, 42, 28)",
+                  "rgb(58, 42, 28)"
+                ],
+                "ink": [
+                  "rgb(255, 177, 153)",
+                  "rgb(255, 177, 153)"
+                ]
+              },
+              {
+                "tint": "green",
+                "bg": [
+                  "rgb(43, 58, 28)",
+                  "rgb(43, 58, 28)"
+                ],
+                "ink": [
+                  "rgb(200, 241, 105)",
+                  "rgb(200, 241, 105)"
+                ]
+              },
+              {
+                "tint": "blue",
+                "bg": [
+                  "rgb(28, 47, 58)",
+                  "rgb(28, 47, 58)"
+                ],
+                "ink": [
+                  "rgb(155, 211, 245)",
+                  "rgb(155, 211, 245)"
+                ]
+              },
+              {
+                "tint": "purple",
+                "bg": [
+                  "rgb(46, 31, 58)",
+                  "rgb(46, 31, 58)"
+                ],
+                "ink": [
+                  "rgb(216, 180, 245)",
+                  "rgb(216, 180, 245)"
+                ]
+              }
+            ],
+            "mine": {
+              "bg": [
+                "rgb(43, 58, 28)",
+                "rgb(43, 58, 28)"
+              ],
+              "ink": [
+                "rgb(200, 241, 105)",
+                "rgb(200, 241, 105)"
+              ]
+            }
+          },
+          {
+            "theme": "light",
+            "avatars": [
+              {
+                "tint": "neutral",
+                "bg": [
+                  "rgb(233, 236, 230)",
+                  "rgb(233, 236, 230)"
+                ],
+                "ink": [
+                  "rgb(20, 26, 22)",
+                  "rgb(20, 26, 22)"
+                ]
+              },
+              {
+                "tint": "orange",
+                "bg": [
+                  "rgb(251, 227, 214)",
+                  "rgb(251, 227, 214)"
+                ],
+                "ink": [
+                  "rgb(185, 58, 16)",
+                  "rgb(185, 58, 16)"
+                ]
+              },
+              {
+                "tint": "green",
+                "bg": [
+                  "rgb(227, 240, 199)",
+                  "rgb(227, 240, 199)"
+                ],
+                "ink": [
+                  "rgb(74, 106, 0)",
+                  "rgb(74, 106, 0)"
+                ]
+              },
+              {
+                "tint": "blue",
+                "bg": [
+                  "rgb(220, 235, 245)",
+                  "rgb(220, 235, 245)"
+                ],
+                "ink": [
+                  "rgb(31, 95, 139)",
+                  "rgb(31, 95, 139)"
+                ]
+              },
+              {
+                "tint": "purple",
+                "bg": [
+                  "rgb(236, 224, 245)",
+                  "rgb(236, 224, 245)"
+                ],
+                "ink": [
+                  "rgb(107, 63, 160)",
+                  "rgb(107, 63, 160)"
+                ]
+              }
+            ],
+            "mine": {
+              "bg": [
+                "rgb(227, 240, 199)",
+                "rgb(227, 240, 199)"
+              ],
+              "ink": [
+                "rgb(74, 106, 0)",
+                "rgb(74, 106, 0)"
+              ]
+            }
+          }
+        ],
+        "myRing": {
+          "width": "2px",
+          "style": "dashed"
+        },
+        "stage": {
+          "x": 432,
+          "y": 0,
+          "w": 848,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        },
+        "workspace": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0,
+          "shown": false
+        },
+        "entry": {
+          "current": "page",
+          "bg": [
+            "rgb(31, 42, 20)",
+            "rgb(31, 42, 20)"
+          ],
+          "ink": [
+            "rgb(200, 241, 105)",
+            "rgb(200, 241, 105)"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story",
+      "pass": true,
+      "observed": [
+        {
+          "theme": "dark",
+          "avatars": [
+            {
+              "tint": "neutral",
+              "bg": [
+                "rgb(31, 38, 42)",
+                "rgb(31, 38, 42)"
+              ],
+              "ink": [
+                "rgb(238, 241, 236)",
+                "rgb(238, 241, 236)"
+              ]
+            },
+            {
+              "tint": "orange",
+              "bg": [
+                "rgb(58, 42, 28)",
+                "rgb(58, 42, 28)"
+              ],
+              "ink": [
+                "rgb(255, 177, 153)",
+                "rgb(255, 177, 153)"
+              ]
+            },
+            {
+              "tint": "green",
+              "bg": [
+                "rgb(43, 58, 28)",
+                "rgb(43, 58, 28)"
+              ],
+              "ink": [
+                "rgb(200, 241, 105)",
+                "rgb(200, 241, 105)"
+              ]
+            },
+            {
+              "tint": "blue",
+              "bg": [
+                "rgb(28, 47, 58)",
+                "rgb(28, 47, 58)"
+              ],
+              "ink": [
+                "rgb(155, 211, 245)",
+                "rgb(155, 211, 245)"
+              ]
+            },
+            {
+              "tint": "purple",
+              "bg": [
+                "rgb(46, 31, 58)",
+                "rgb(46, 31, 58)"
+              ],
+              "ink": [
+                "rgb(216, 180, 245)",
+                "rgb(216, 180, 245)"
+              ]
+            }
+          ],
+          "mine": {
+            "bg": [
+              "rgb(43, 58, 28)",
+              "rgb(43, 58, 28)"
+            ],
+            "ink": [
+              "rgb(200, 241, 105)",
+              "rgb(200, 241, 105)"
+            ]
+          }
+        },
+        {
+          "theme": "light",
+          "avatars": [
+            {
+              "tint": "neutral",
+              "bg": [
+                "rgb(233, 236, 230)",
+                "rgb(233, 236, 230)"
+              ],
+              "ink": [
+                "rgb(20, 26, 22)",
+                "rgb(20, 26, 22)"
+              ]
+            },
+            {
+              "tint": "orange",
+              "bg": [
+                "rgb(251, 227, 214)",
+                "rgb(251, 227, 214)"
+              ],
+              "ink": [
+                "rgb(185, 58, 16)",
+                "rgb(185, 58, 16)"
+              ]
+            },
+            {
+              "tint": "green",
+              "bg": [
+                "rgb(227, 240, 199)",
+                "rgb(227, 240, 199)"
+              ],
+              "ink": [
+                "rgb(74, 106, 0)",
+                "rgb(74, 106, 0)"
+              ]
+            },
+            {
+              "tint": "blue",
+              "bg": [
+                "rgb(220, 235, 245)",
+                "rgb(220, 235, 245)"
+              ],
+              "ink": [
+                "rgb(31, 95, 139)",
+                "rgb(31, 95, 139)"
+              ]
+            },
+            {
+              "tint": "purple",
+              "bg": [
+                "rgb(236, 224, 245)",
+                "rgb(236, 224, 245)"
+              ],
+              "ink": [
+                "rgb(107, 63, 160)",
+                "rgb(107, 63, 160)"
+              ]
+            }
+          ],
+          "mine": {
+            "bg": [
+              "rgb(227, 240, 199)",
+              "rgb(227, 240, 199)"
+            ],
+            "ink": [
+              "rgb(74, 106, 0)",
+              "rgb(74, 106, 0)"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "the theme toggle switches the shared tokens to light and back",
@@ -2118,6 +3001,113 @@
       }
     },
     {
+      "name": "800: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it",
+      "pass": true,
+      "observed": {
+        "row": {
+          "x": 416,
+          "y": 137,
+          "w": 360,
+          "h": 44,
+          "right": 776,
+          "bottom": 181,
+          "shown": true
+        },
+        "button": {
+          "x": 416,
+          "y": 137,
+          "w": 360,
+          "h": 44,
+          "right": 776,
+          "bottom": 181,
+          "shown": true
+        },
+        "glyph": {
+          "x": 432,
+          "y": 150,
+          "w": 18,
+          "h": 18,
+          "right": 450,
+          "bottom": 168,
+          "shown": true
+        },
+        "text": {
+          "x": 460,
+          "y": 150,
+          "w": 257,
+          "h": 18,
+          "right": 717,
+          "bottom": 168,
+          "shown": true
+        },
+        "count": {
+          "x": 727,
+          "y": 152,
+          "w": 33,
+          "h": 15,
+          "right": 760,
+          "bottom": 167,
+          "shown": true
+        },
+        "hits": [
+          {
+            "part": "left padding",
+            "x": 424,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "glyph",
+            "x": 441,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "text",
+            "x": 588.2890625,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "count",
+            "x": 743.2890625,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "right padding",
+            "x": 768,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          }
+        ],
+        "padding": [
+          16,
+          16
+        ],
+        "edges": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "live": {
+          "position": "absolute",
+          "width": "1px",
+          "height": "1px",
+          "overflow": "hidden",
+          "clipPath": "inset(50%)",
+          "display": "block",
+          "visibility": "visible",
+          "hidden": false,
+          "ariaHidden": null,
+          "role": "status",
+          "politeness": "polite",
+          "atomic": "true"
+        }
+      }
+    },
+    {
       "name": "600: only the conversation shows, full width beside the rail",
       "pass": true,
       "observed": {
@@ -2270,6 +3260,113 @@
           "right": 600,
           "bottom": 800,
           "shown": true
+        }
+      }
+    },
+    {
+      "name": "600: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it",
+      "pass": true,
+      "observed": {
+        "row": {
+          "x": 96,
+          "y": 137,
+          "w": 480,
+          "h": 44,
+          "right": 576,
+          "bottom": 181,
+          "shown": true
+        },
+        "button": {
+          "x": 96,
+          "y": 137,
+          "w": 480,
+          "h": 44,
+          "right": 576,
+          "bottom": 181,
+          "shown": true
+        },
+        "glyph": {
+          "x": 112,
+          "y": 150,
+          "w": 18,
+          "h": 18,
+          "right": 130,
+          "bottom": 168,
+          "shown": true
+        },
+        "text": {
+          "x": 140,
+          "y": 150,
+          "w": 377,
+          "h": 18,
+          "right": 517,
+          "bottom": 168,
+          "shown": true
+        },
+        "count": {
+          "x": 527,
+          "y": 152,
+          "w": 33,
+          "h": 15,
+          "right": 560,
+          "bottom": 167,
+          "shown": true
+        },
+        "hits": [
+          {
+            "part": "left padding",
+            "x": 104,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "glyph",
+            "x": 121,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "text",
+            "x": 328.2890625,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "count",
+            "x": 543.2890625,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          },
+          {
+            "part": "right padding",
+            "x": 568,
+            "y": 159,
+            "button": "conversation-pinned-open"
+          }
+        ],
+        "padding": [
+          16,
+          16
+        ],
+        "edges": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "live": {
+          "position": "absolute",
+          "width": "1px",
+          "height": "1px",
+          "overflow": "hidden",
+          "clipPath": "inset(50%)",
+          "display": "block",
+          "visibility": "visible",
+          "hidden": false,
+          "ariaHidden": null,
+          "role": "status",
+          "politeness": "polite",
+          "atomic": "true"
         }
       }
     },
@@ -2980,6 +4077,126 @@
       }
     },
     {
+      "name": "MSGR-21.3: a sent and a received row play their entrances (send-in, recv-in and row-grow, or the reduced-motion fade) in the production window",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 2840.5,
+          "max": 2841,
+          "client": 633,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-32",
+            "at": -73.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2983.5,
+          "max": 2984,
+          "client": 633,
+          "width": 888,
+          "count": 42,
+          "anchor": {
+            "ref": "a-34",
+            "at": -38.5
+          },
+          "heights": 3076.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "entrance": {
+          "played": [
+            "recv-in",
+            "row-grow",
+            "row-grow",
+            "send-in"
+          ],
+          "delays": {
+            "own:send-in": 0,
+            "own:row-grow": 0,
+            "row:row-grow": 70,
+            "in:recv-in": 70
+          },
+          "ended": [
+            "in:recv-in",
+            "own:row-grow",
+            "own:send-in",
+            "row:row-grow"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MSGR-21.3: through a sent and a received row's entrance the newest stays in view and the bubbles stay 12 px apart",
+      "pass": true,
+      "observed": {
+        "before": {
+          "top": 2840.5,
+          "max": 2841,
+          "client": 633,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-32",
+            "at": -73.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2983.5,
+          "max": 2984,
+          "client": 633,
+          "width": 888,
+          "count": 42,
+          "anchor": {
+            "ref": "a-34",
+            "at": -38.5
+          },
+          "heights": 3076.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "entrance": {
+          "played": [
+            "recv-in",
+            "row-grow",
+            "row-grow",
+            "send-in"
+          ],
+          "delays": {
+            "own:send-in": 0,
+            "own:row-grow": 0,
+            "row:row-grow": 70,
+            "in:recv-in": 70
+          },
+          "ended": [
+            "in:recv-in",
+            "own:row-grow",
+            "own:send-in",
+            "row:row-grow"
+          ]
+        }
+      }
+    },
+    {
       "name": "anchor: at the bottom, composer growth keeps the newest message in view",
       "pass": true,
       "observed": {
@@ -3001,16 +4218,16 @@
           "pill": false
         },
         "after": {
-          "top": 2936.5,
-          "max": 2937,
+          "top": 3079.5,
+          "max": 3080,
           "client": 537,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
-            "ref": "a-34",
-            "at": 8.5
+            "ref": "a-35",
+            "at": -63
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -3025,15 +4242,15 @@
       "observed": {
         "before": {
           "top": 1421,
-          "max": 2841,
+          "max": 2984,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -3042,15 +4259,15 @@
         },
         "after": {
           "top": 1421,
-          "max": 2937,
+          "max": 3080,
           "client": 537,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -3066,15 +4283,15 @@
       "observed": {
         "before": {
           "top": 1421,
-          "max": 2841,
+          "max": 2984,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -3083,15 +4300,15 @@
         },
         "after": {
           "top": 1596,
-          "max": 3352,
+          "max": 3495,
           "client": 577,
           "width": 408,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3412.5,
+          "heights": 3531.5,
           "gaps": [
             12
           ],
@@ -3107,15 +4324,15 @@
       "observed": {
         "before": {
           "top": 1456,
-          "max": 2946,
+          "max": 3089,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3062.5,
+          "heights": 3181.5,
           "gaps": [
             12
           ],
@@ -3124,15 +4341,15 @@
         },
         "after": {
           "top": 2100,
-          "max": 3590,
+          "max": 3733,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3706.5,
+          "heights": 3825.5,
           "gaps": [
             12
           ],
@@ -3149,15 +4366,15 @@
       "observed": {
         "before": {
           "top": 2100,
-          "max": 3590,
+          "max": 3733,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3706.5,
+          "heights": 3825.5,
           "gaps": [
             12
           ],
@@ -3166,15 +4383,15 @@
         },
         "after": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -3190,15 +4407,15 @@
       "observed": {
         "a0": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -3207,15 +4424,15 @@
         },
         "a1": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -3224,15 +4441,15 @@
         },
         "a2": {
           "top": 1002,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -3298,15 +4515,15 @@
       "observed": {
         "before": {
           "top": 1002,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -3315,15 +4532,15 @@
         },
         "after": {
           "top": 1002,
-          "max": 3688,
+          "max": 3831,
           "client": 577,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -3338,15 +4555,15 @@
       "observed": {
         "before": {
           "top": 1002,
-          "max": 3688,
+          "max": 3831,
           "client": 577,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -3355,15 +4572,15 @@
         },
         "after": {
           "top": 1151.5,
-          "max": 3485,
+          "max": 3628,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.5
           },
-          "heights": 3601.5,
+          "heights": 3720.5,
           "gaps": [
             12
           ],
@@ -3930,13 +5147,13 @@
           16,
           24
         ],
-        "elements": 613,
-        "textElements": 206,
+        "elements": 659,
+        "textElements": 219,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
         "textlessControlFont": {
-          "count": 79,
+          "count": 85,
           "elements": [
             "button#rail-chats.rail-item: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
@@ -4016,7 +5233,13 @@
             "button#details-close.button-icon.details-close: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
             "path: 13.3333 -> 21.3333",
-            "input#diagnostics-opt-in: 13.3333 -> 21.3333"
+            "button#stories-settings.stories-settings: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "input#diagnostics-opt-in: 13.3333 -> 21.3333",
+            "input#sounds-toggle: 13.3333 -> 21.3333"
           ]
         },
         "headings": [
@@ -4029,6 +5252,17 @@
             "large": {
               "h": 49.5,
               "px": 42
+            }
+          },
+          {
+            "id": "h2#sounds-title",
+            "base": {
+              "h": 30.5,
+              "px": 26
+            },
+            "large": {
+              "h": 45.5,
+              "px": 39
             }
           },
           {
@@ -4624,25 +5858,25 @@
             ".chat-row-preview": {
               "x": 148,
               "y": 268,
-              "w": 173,
+              "w": 169,
               "h": 17,
-              "right": 321,
+              "right": 317,
               "bottom": 284,
               "shown": true
             },
             ".chat-row-mention": {
-              "x": 325,
+              "x": 321,
               "y": 266,
               "w": 20,
               "h": 20,
-              "right": 345,
+              "right": 341,
               "bottom": 286,
               "shown": true
             },
             ".chat-row-badge": {
-              "x": 349,
+              "x": 345,
               "y": 266,
-              "w": 22,
+              "w": 26,
               "h": 20,
               "right": 371,
               "bottom": 286,
@@ -5287,6 +6521,109 @@
         true
       ]
     },
+    "pin-1280": {
+      "row": {
+        "x": 416,
+        "y": 88,
+        "w": 540,
+        "h": 44,
+        "right": 956,
+        "bottom": 132,
+        "shown": true
+      },
+      "button": {
+        "x": 416,
+        "y": 88,
+        "w": 540,
+        "h": 44,
+        "right": 956,
+        "bottom": 132,
+        "shown": true
+      },
+      "glyph": {
+        "x": 432,
+        "y": 101,
+        "w": 18,
+        "h": 18,
+        "right": 450,
+        "bottom": 119,
+        "shown": true
+      },
+      "text": {
+        "x": 460,
+        "y": 101,
+        "w": 437,
+        "h": 18,
+        "right": 897,
+        "bottom": 119,
+        "shown": true
+      },
+      "count": {
+        "x": 907,
+        "y": 103,
+        "w": 33,
+        "h": 15,
+        "right": 940,
+        "bottom": 118,
+        "shown": true
+      },
+      "hits": [
+        {
+          "part": "left padding",
+          "x": 424,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "glyph",
+          "x": 441,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "text",
+          "x": 678.2890625,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "count",
+          "x": 923.2890625,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "right padding",
+          "x": 948,
+          "y": 110,
+          "button": "conversation-pinned-open"
+        }
+      ],
+      "padding": [
+        16,
+        16
+      ],
+      "edges": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "live": {
+        "position": "absolute",
+        "width": "1px",
+        "height": "1px",
+        "overflow": "hidden",
+        "clipPath": "inset(50%)",
+        "display": "block",
+        "visibility": "visible",
+        "hidden": false,
+        "ariaHidden": null,
+        "role": "status",
+        "politeness": "polite",
+        "atomic": "true"
+      }
+    },
     "composer": {
       "one": {
         "field": {
@@ -5366,6 +6703,308 @@
         "rgb(23, 28, 31)",
         "rgb(23, 28, 31)"
       ]
+    },
+    "stories": {
+      "rail": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 800,
+        "right": 72,
+        "bottom": 800,
+        "shown": true
+      },
+      "list": {
+        "x": 72,
+        "y": 0,
+        "w": 360,
+        "h": 800,
+        "right": 432,
+        "bottom": 800,
+        "shown": true
+      },
+      "listLine": [
+        "1px",
+        "rgb(31, 38, 42)",
+        "rgb(31, 38, 42)"
+      ],
+      "button": {
+        "x": 367,
+        "y": 20,
+        "w": 44,
+        "h": 44,
+        "right": 411,
+        "bottom": 64,
+        "shown": true
+      },
+      "buttonLine": [
+        "1px",
+        "rgb(42, 51, 56)",
+        "rgb(42, 51, 56)"
+      ],
+      "buttonRadius": "15px",
+      "title": {
+        "box": {
+          "x": 92,
+          "y": 26,
+          "w": 90,
+          "h": 33,
+          "right": 182,
+          "bottom": 59,
+          "shown": true
+        },
+        "size": "28px",
+        "weight": "700"
+      },
+      "mine": {
+        "box": {
+          "x": 88,
+          "y": 78,
+          "w": 327,
+          "h": 72,
+          "right": 415,
+          "bottom": 150,
+          "shown": true
+        },
+        "radius": "16px",
+        "bg": [
+          "rgb(23, 28, 31)",
+          "rgb(23, 28, 31)"
+        ]
+      },
+      "rows": [
+        {
+          "section": "new",
+          "box": {
+            "x": 84,
+            "y": 716,
+            "w": 335,
+            "h": 64,
+            "right": 419,
+            "bottom": 780,
+            "shown": true
+          },
+          "radius": "14px",
+          "avatar": {
+            "x": 96,
+            "y": 724,
+            "w": 48,
+            "h": 48,
+            "right": 144,
+            "bottom": 772,
+            "shown": true
+          },
+          "ring": "2.5px",
+          "ink": [
+            "rgb(200, 241, 105)",
+            "rgb(200, 241, 105)"
+          ],
+          "opacity": "1"
+        },
+        {
+          "section": "viewed",
+          "box": {
+            "x": 84,
+            "y": 716,
+            "w": 335,
+            "h": 64,
+            "right": 419,
+            "bottom": 780,
+            "shown": true
+          },
+          "radius": "14px",
+          "avatar": {
+            "x": 96,
+            "y": 724,
+            "w": 48,
+            "h": 48,
+            "right": 144,
+            "bottom": 772,
+            "shown": true
+          },
+          "ring": "2px",
+          "ink": [
+            "rgb(74, 86, 91)",
+            "rgb(74, 86, 91)"
+          ],
+          "opacity": "0.8"
+        }
+      ],
+      "avatarTints": [
+        {
+          "theme": "dark",
+          "avatars": [
+            {
+              "tint": "neutral",
+              "bg": [
+                "rgb(31, 38, 42)",
+                "rgb(31, 38, 42)"
+              ],
+              "ink": [
+                "rgb(238, 241, 236)",
+                "rgb(238, 241, 236)"
+              ]
+            },
+            {
+              "tint": "orange",
+              "bg": [
+                "rgb(58, 42, 28)",
+                "rgb(58, 42, 28)"
+              ],
+              "ink": [
+                "rgb(255, 177, 153)",
+                "rgb(255, 177, 153)"
+              ]
+            },
+            {
+              "tint": "green",
+              "bg": [
+                "rgb(43, 58, 28)",
+                "rgb(43, 58, 28)"
+              ],
+              "ink": [
+                "rgb(200, 241, 105)",
+                "rgb(200, 241, 105)"
+              ]
+            },
+            {
+              "tint": "blue",
+              "bg": [
+                "rgb(28, 47, 58)",
+                "rgb(28, 47, 58)"
+              ],
+              "ink": [
+                "rgb(155, 211, 245)",
+                "rgb(155, 211, 245)"
+              ]
+            },
+            {
+              "tint": "purple",
+              "bg": [
+                "rgb(46, 31, 58)",
+                "rgb(46, 31, 58)"
+              ],
+              "ink": [
+                "rgb(216, 180, 245)",
+                "rgb(216, 180, 245)"
+              ]
+            }
+          ],
+          "mine": {
+            "bg": [
+              "rgb(43, 58, 28)",
+              "rgb(43, 58, 28)"
+            ],
+            "ink": [
+              "rgb(200, 241, 105)",
+              "rgb(200, 241, 105)"
+            ]
+          }
+        },
+        {
+          "theme": "light",
+          "avatars": [
+            {
+              "tint": "neutral",
+              "bg": [
+                "rgb(233, 236, 230)",
+                "rgb(233, 236, 230)"
+              ],
+              "ink": [
+                "rgb(20, 26, 22)",
+                "rgb(20, 26, 22)"
+              ]
+            },
+            {
+              "tint": "orange",
+              "bg": [
+                "rgb(251, 227, 214)",
+                "rgb(251, 227, 214)"
+              ],
+              "ink": [
+                "rgb(185, 58, 16)",
+                "rgb(185, 58, 16)"
+              ]
+            },
+            {
+              "tint": "green",
+              "bg": [
+                "rgb(227, 240, 199)",
+                "rgb(227, 240, 199)"
+              ],
+              "ink": [
+                "rgb(74, 106, 0)",
+                "rgb(74, 106, 0)"
+              ]
+            },
+            {
+              "tint": "blue",
+              "bg": [
+                "rgb(220, 235, 245)",
+                "rgb(220, 235, 245)"
+              ],
+              "ink": [
+                "rgb(31, 95, 139)",
+                "rgb(31, 95, 139)"
+              ]
+            },
+            {
+              "tint": "purple",
+              "bg": [
+                "rgb(236, 224, 245)",
+                "rgb(236, 224, 245)"
+              ],
+              "ink": [
+                "rgb(107, 63, 160)",
+                "rgb(107, 63, 160)"
+              ]
+            }
+          ],
+          "mine": {
+            "bg": [
+              "rgb(227, 240, 199)",
+              "rgb(227, 240, 199)"
+            ],
+            "ink": [
+              "rgb(74, 106, 0)",
+              "rgb(74, 106, 0)"
+            ]
+          }
+        }
+      ],
+      "myRing": {
+        "width": "2px",
+        "style": "dashed"
+      },
+      "stage": {
+        "x": 432,
+        "y": 0,
+        "w": 848,
+        "h": 800,
+        "right": 1280,
+        "bottom": 800,
+        "shown": true
+      },
+      "workspace": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "shown": false
+      },
+      "entry": {
+        "current": "page",
+        "bg": [
+          "rgb(31, 42, 20)",
+          "rgb(31, 42, 20)"
+        ],
+        "ink": [
+          "rgb(200, 241, 105)",
+          "rgb(200, 241, 105)"
+        ]
+      }
     },
     "reactionActions": {
       "scenes": [
@@ -5957,6 +7596,212 @@
         "right": 800,
         "bottom": 800,
         "shown": true
+      }
+    },
+    "pin-800": {
+      "row": {
+        "x": 416,
+        "y": 137,
+        "w": 360,
+        "h": 44,
+        "right": 776,
+        "bottom": 181,
+        "shown": true
+      },
+      "button": {
+        "x": 416,
+        "y": 137,
+        "w": 360,
+        "h": 44,
+        "right": 776,
+        "bottom": 181,
+        "shown": true
+      },
+      "glyph": {
+        "x": 432,
+        "y": 150,
+        "w": 18,
+        "h": 18,
+        "right": 450,
+        "bottom": 168,
+        "shown": true
+      },
+      "text": {
+        "x": 460,
+        "y": 150,
+        "w": 257,
+        "h": 18,
+        "right": 717,
+        "bottom": 168,
+        "shown": true
+      },
+      "count": {
+        "x": 727,
+        "y": 152,
+        "w": 33,
+        "h": 15,
+        "right": 760,
+        "bottom": 167,
+        "shown": true
+      },
+      "hits": [
+        {
+          "part": "left padding",
+          "x": 424,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "glyph",
+          "x": 441,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "text",
+          "x": 588.2890625,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "count",
+          "x": 743.2890625,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "right padding",
+          "x": 768,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        }
+      ],
+      "padding": [
+        16,
+        16
+      ],
+      "edges": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "live": {
+        "position": "absolute",
+        "width": "1px",
+        "height": "1px",
+        "overflow": "hidden",
+        "clipPath": "inset(50%)",
+        "display": "block",
+        "visibility": "visible",
+        "hidden": false,
+        "ariaHidden": null,
+        "role": "status",
+        "politeness": "polite",
+        "atomic": "true"
+      }
+    },
+    "pin-600": {
+      "row": {
+        "x": 96,
+        "y": 137,
+        "w": 480,
+        "h": 44,
+        "right": 576,
+        "bottom": 181,
+        "shown": true
+      },
+      "button": {
+        "x": 96,
+        "y": 137,
+        "w": 480,
+        "h": 44,
+        "right": 576,
+        "bottom": 181,
+        "shown": true
+      },
+      "glyph": {
+        "x": 112,
+        "y": 150,
+        "w": 18,
+        "h": 18,
+        "right": 130,
+        "bottom": 168,
+        "shown": true
+      },
+      "text": {
+        "x": 140,
+        "y": 150,
+        "w": 377,
+        "h": 18,
+        "right": 517,
+        "bottom": 168,
+        "shown": true
+      },
+      "count": {
+        "x": 527,
+        "y": 152,
+        "w": 33,
+        "h": 15,
+        "right": 560,
+        "bottom": 167,
+        "shown": true
+      },
+      "hits": [
+        {
+          "part": "left padding",
+          "x": 104,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "glyph",
+          "x": 121,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "text",
+          "x": 328.2890625,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "count",
+          "x": 543.2890625,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        },
+        {
+          "part": "right padding",
+          "x": 568,
+          "y": 159,
+          "button": "conversation-pinned-open"
+        }
+      ],
+      "padding": [
+        16,
+        16
+      ],
+      "edges": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "live": {
+        "position": "absolute",
+        "width": "1px",
+        "height": "1px",
+        "overflow": "hidden",
+        "clipPath": "inset(50%)",
+        "display": "block",
+        "visibility": "visible",
+        "hidden": false,
+        "ariaHidden": null,
+        "role": "status",
+        "politeness": "polite",
+        "atomic": "true"
       }
     },
     "600-back-details": {
@@ -6688,6 +8533,62 @@
         "overflowAnchor": "none",
         "pill": false
       },
+      "arrival": {
+        "before": {
+          "top": 2840.5,
+          "max": 2841,
+          "client": 633,
+          "width": 888,
+          "count": 40,
+          "anchor": {
+            "ref": "a-32",
+            "at": -73.5
+          },
+          "heights": 2957.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "after": {
+          "top": 2983.5,
+          "max": 2984,
+          "client": 633,
+          "width": 888,
+          "count": 42,
+          "anchor": {
+            "ref": "a-34",
+            "at": -38.5
+          },
+          "heights": 3076.5,
+          "gaps": [
+            12
+          ],
+          "overflowAnchor": "none",
+          "pill": false
+        },
+        "entrance": {
+          "played": [
+            "recv-in",
+            "row-grow",
+            "row-grow",
+            "send-in"
+          ],
+          "delays": {
+            "own:send-in": 0,
+            "own:row-grow": 0,
+            "row:row-grow": 70,
+            "in:recv-in": 70
+          },
+          "ended": [
+            "in:recv-in",
+            "own:row-grow",
+            "own:send-in",
+            "row:row-grow"
+          ]
+        }
+      },
       "composerBottom": {
         "before": {
           "top": 2840.5,
@@ -6707,16 +8608,16 @@
           "pill": false
         },
         "after": {
-          "top": 2936.5,
-          "max": 2937,
+          "top": 3079.5,
+          "max": 3080,
           "client": 537,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
-            "ref": "a-34",
-            "at": 8.5
+            "ref": "a-35",
+            "at": -63
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -6726,15 +8627,15 @@
       },
       "scrolledUp": {
         "top": 1421,
-        "max": 2841,
+        "max": 2984,
         "client": 633,
         "width": 888,
-        "count": 40,
+        "count": 42,
         "anchor": {
           "ref": "a-16",
           "at": -25.5
         },
-        "heights": 2957.5,
+        "heights": 3076.5,
         "gaps": [
           12
         ],
@@ -6744,15 +8645,15 @@
       "composerAnchored": {
         "before": {
           "top": 1421,
-          "max": 2841,
+          "max": 2984,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -6761,15 +8662,15 @@
         },
         "after": {
           "top": 1421,
-          "max": 2937,
+          "max": 3080,
           "client": 537,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -6781,15 +8682,15 @@
       "resize": {
         "before": {
           "top": 1421,
-          "max": 2841,
+          "max": 2984,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 2957.5,
+          "heights": 3076.5,
           "gaps": [
             12
           ],
@@ -6798,15 +8699,15 @@
         },
         "after": {
           "top": 1596,
-          "max": 3352,
+          "max": 3495,
           "client": 577,
           "width": 408,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3412.5,
+          "heights": 3531.5,
           "gaps": [
             12
           ],
@@ -6818,15 +8719,15 @@
       "image": {
         "before": {
           "top": 1456,
-          "max": 2946,
+          "max": 3089,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3062.5,
+          "heights": 3181.5,
           "gaps": [
             12
           ],
@@ -6835,15 +8736,15 @@
         },
         "after": {
           "top": 2100,
-          "max": 3590,
+          "max": 3733,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3706.5,
+          "heights": 3825.5,
           "gaps": [
             12
           ],
@@ -6856,15 +8757,15 @@
       "columnOpen": {
         "before": {
           "top": 2100,
-          "max": 3590,
+          "max": 3733,
           "client": 633,
           "width": 588,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.5
           },
-          "heights": 3706.5,
+          "heights": 3825.5,
           "gaps": [
             12
           ],
@@ -6873,15 +8774,15 @@
         },
         "after": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -6893,15 +8794,15 @@
       "independent": {
         "a0": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -6910,15 +8811,15 @@
         },
         "a1": {
           "top": 2003,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-16",
             "at": -25.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -6927,15 +8828,15 @@
         },
         "a2": {
           "top": 1002,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -6997,15 +8898,15 @@
       "handBack": {
         "before": {
           "top": 1002,
-          "max": 3614,
+          "max": 3757,
           "client": 651,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -7014,15 +8915,15 @@
         },
         "after": {
           "top": 1002,
-          "max": 3688,
+          "max": 3831,
           "client": 577,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -7033,15 +8934,15 @@
       "columnClose": {
         "before": {
           "top": 1002,
-          "max": 3688,
+          "max": 3831,
           "client": 577,
           "width": 443.5,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.671875
           },
-          "heights": 3749.328125,
+          "heights": 3868.328125,
           "gaps": [
             12
           ],
@@ -7050,15 +8951,15 @@
         },
         "after": {
           "top": 1151.5,
-          "max": 3485,
+          "max": 3628,
           "client": 633,
           "width": 888,
-          "count": 40,
+          "count": 42,
           "anchor": {
             "ref": "a-5",
             "at": -73.5
           },
-          "heights": 3601.5,
+          "heights": 3720.5,
           "gaps": [
             12
           ],
@@ -7577,13 +9478,13 @@
         16,
         24
       ],
-      "elements": 613,
-      "textElements": 206,
+      "elements": 659,
+      "textElements": 219,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
       "textlessControlFont": {
-        "count": 79,
+        "count": 85,
         "elements": [
           "button#rail-chats.rail-item: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
@@ -7663,7 +9564,13 @@
           "button#details-close.button-icon.details-close: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
           "path: 13.3333 -> 21.3333",
-          "input#diagnostics-opt-in: 13.3333 -> 21.3333"
+          "button#stories-settings.stories-settings: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "input#diagnostics-opt-in: 13.3333 -> 21.3333",
+          "input#sounds-toggle: 13.3333 -> 21.3333"
         ]
       },
       "headings": [
@@ -7676,6 +9583,17 @@
           "large": {
             "h": 49.5,
             "px": 42
+          }
+        },
+        {
+          "id": "h2#sounds-title",
+          "base": {
+            "h": 30.5,
+            "px": 26
+          },
+          "large": {
+            "h": 45.5,
+            "px": 39
           }
         },
         {

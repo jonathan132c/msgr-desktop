@@ -43,6 +43,8 @@
 // (too large, can't send here, couldn't send, no room while failed uploads wait); while one is relayed and uploaded the note
 // says "Sending the attachment…" (data-attach-state sending); every failed upload keeps its staged ref (per chat), and Send retries each of
 // that chat's failed uploads, also when the field holds text (which is then sent as well), so none is left silently unsent.
+// MSGR-14.21-DESKTOP: when a file cannot be added while failed uploads wait in another chat, the note directs the user back
+// to that chat to retry them, then add the refused file again. Send here can retry only this chat's failed uploads.
 // The transcript row's Save (attachments.save: the OS save dialog in the main process) and Try again (attachments.retry)
 // are handled here by delegation on #transcript; each button is usable again once its call is answered (a retry that fails
 // straight back into the same state keeps a working Try again); a Save that fails (rejected in the main process) is said in
@@ -76,6 +78,7 @@
     heldGroup: "Not sent yet: the safety number of someone in this group changed. Open your chat with them and accept it in that chat's Details to send." });
   const toldFile = Object.freeze({ 'too-large': 'This file is too large. Attachments can be up to 100 MB.', unsupported: "Can't send attachments to this chat.",
     failed: "Couldn't send the attachment. Select Send to try again.", unavailable: "Couldn't add the file now. If attachments are waiting, select Send to retry them first.", other: "Couldn't send the attachment. Try again.",
+    unavailableOtherChat: "Couldn't add the file now. Attachments are waiting in another chat. Return to that chat to retry them, then add this file again.",
     // MSGR-14.20-DESKTOP: an image is sent only once its hidden details (location, camera) were removed; these never went.
     'image-unsupported': "This image type can't be sent yet: its hidden details (like location) can't be removed. Send a JPEG or PNG instead.",
     'image-malformed': "This image couldn't be checked for hidden details (like location), so it wasn't sent.",
@@ -93,9 +96,10 @@
   const kindOf = (to) => Array.from(rows.children).find((r) => r.dataset.ref === to)?.dataset.kind ?? '';
   const chip = by('composer-quote');
   const quoteFor = (to) => (chip && !chip.hidden && chip.dataset.quoteChat === to ? String(chip.dataset.quoteRef ?? '') : '');
-  /** The taken send used its quote: the chip is CLEARED (not the user's Cancel), and focus stays wherever the user moved it. */
+  /** The taken send used its quote: the chip is CLEARED (not the user's Cancel), and focus stays wherever the user moved it.
+   * MSGR-11.89-DESKTOP: quote.js's #quote-live is emptied silently too, so replying to the same message again is said again. */
   const clearQuote = () => {
-    for (const id of ['composer-quote-author', 'composer-quote-text']) { const n = by(id); if (n) n.textContent = ''; }
+    for (const id of ['composer-quote-author', 'composer-quote-text', 'quote-live']) { const n = by(id); if (n) n.textContent = ''; }
     chip.hidden = true; chip.dataset.quoteRef = ''; chip.dataset.quoteChat = ''; chip.dataset.state = 'cleared';
   };
   // `sending`: an EDIT is in flight (a text send never blocks the field, MSGR-14.25-DESKTOP); `sendIds` numbers text sends.
@@ -233,7 +237,10 @@
     const state = answer && typeof answer.state === 'string' ? answer.state : 'other';
     if (state === 'failed' && answer.staged) retries.push({ ref: answer.staged, chat });
     // A failed upload with no staged ref (the picker's) left nothing for Send to retry, so it is not told to select Send.
-    const told = state === 'failed' && !answer.staged ? 'other' : state;
+    // MSGR-14.21-DESKTOP: unavailable while another chat holds retries cannot be fixed by Send here. Use the JOB's chat,
+    // not the selection at answer time; the existing guard below keeps a late answer from speaking over another chat.
+    const told = state === 'failed' && !answer.staged ? 'other'
+      : state === 'unavailable' && retries.some((r) => r.chat !== chat) ? 'unavailableOtherChat' : state;
     // MSGR-15.2-DESKTOP: a held attachment was taken but is kept unsent, so it is said like a held text.
     if (ref === chat) say(state === 'held' ? toldFile.held : answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[told] ?? toldFile.other);
     composer.dataset.attachState = state; composer.dataset.attachments = String(++attachments);
@@ -306,8 +313,8 @@
     if (!editable(row) || ref === '' || sending) return false;
     if (editing === null) { void save(); reportTyping(ref, false); editing = { chat: ref, messageRef: row.dataset.messageRef, draft: field.value }; }
     else editing.messageRef = row.dataset.messageRef;
-    // The bubble's text, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP).
-    field.value = Array.from(row.children).find((c) => c.className !== 'msg-preview')?.textContent ?? ''; grow();
+    // The bubble's text, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP) and quote block (MSGR-11.89-DESKTOP).
+    field.value = Array.from(row.children).find((c) => c.className !== 'msg-preview' && c.className !== 'msg-quote')?.textContent ?? ''; grow();
     composer.dataset.mode = 'edit'; sendButton.textContent = 'Save'; if (cancelButton) cancelButton.hidden = false;
     say(toldEdit.editing); field.focus(); update();
     return true;
@@ -339,8 +346,16 @@
   const cancelHold = () => { if (hold !== null) { clearTimeout(hold); hold = null; } };
   /** The bubble's menu trigger (search.js's trailing button.msg-actions), or null. */
   const actionsOf = (row) => (row ? Array.from(row.children).find((c) => c.className === 'msg-actions') ?? null : null);
+  // MSGR-11.85-DESKTOP: search.js's re-derive can end the open menu's row editability (24 h passed: data-editable deleted, the
+  // trigger removed) or drop the row; the menu then closes and focus, which sat in it, goes to the composer field (the trigger
+  // it would return to is gone), so Edit never silently does nothing with focus lost.
+  const lapsed = typeof MutationObserver === 'function' ? new MutationObserver(() => {
+    if (menuRow === null || (editable(menuRow) && menuRow.parentNode === transcript)) return;
+    const at = document.activeElement, had = menuItems.includes(at) || menu.contains(at); closeMenu(false); if (had) field.focus();
+  }) : null;
   const closeMenu = (restore) => {
     if (!menu || menu.hidden) return;
+    lapsed?.disconnect();
     menu.hidden = true; menu.dataset.state = 'closed';
     const trigger = actionsOf(menuRow); menuRow = null;
     if (trigger) { trigger.setAttribute('aria-expanded', 'false'); if (restore) trigger.focus(); }
@@ -349,6 +364,7 @@
     if (!menu || !menuEdit || !editable(row) || ref === '') return;
     if (menuRow && menuRow !== row) actionsOf(menuRow)?.setAttribute('aria-expanded', 'false');
     menuRow = row; menu.hidden = false; menu.dataset.state = `open-${how}`; actionsOf(row)?.setAttribute('aria-expanded', 'true'); focusItem(0);
+    if (lapsed) { lapsed.disconnect(); lapsed.observe(row, { childList: true, attributes: true, attributeFilter: ['data-editable'] }); lapsed.observe(transcript, { childList: true }); }
   };
   /** The own bubble whose menu trigger `node` is, or null. */
   const triggerRow = (node) => { const row = ownBubble(node); return row !== null && actionsOf(row) === node ? row : null; };
@@ -386,7 +402,14 @@
         event.preventDefault(); focusItem(event.key === 'Home' ? 0 : event.key === 'End' ? -1 : menuAt + (event.key === 'ArrowDown' ? 1 : -1));
       }
     });
-    menuEdit.addEventListener('click', () => { const row = menuRow; closeMenu(false); if (row && row.parentNode === transcript) beginEdit(row); });
+    menuEdit.addEventListener('click', () => {
+      const row = menuRow; closeMenu(false);
+      if (!row) return;
+      if (row.parentNode === transcript && editable(row)) { beginEdit(row); return; }
+      // MSGR-11.85-DESKTOP: the row stopped being editable before the observer above closed the menu: told, focus kept.
+      if (row.parentNode === transcript) say(toldEdit.expired);
+      field.focus();
+    });
     if (menuDelete) menuDelete.addEventListener('click', (event) => {
       if (event.isTrusted !== true) return;
       const row = menuRow; closeMenu(false);

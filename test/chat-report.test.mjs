@@ -79,6 +79,30 @@ test('AC1 never silently uploads extra history: the richest request history is p
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-11.111 a message arriving between the purge and the block landing does not survive the Report', async () => {
+  const canary = 'quartz-report-in-between-body';
+  let arrived = false;
+  // The arrival lands at the emit port: after purge() returned, before account-sync.ts applies block:<aci> (until then the
+  // request is still pending, so inbound authorization admits the sender and records its text).
+  const f = await reportFixture({ beforeEmit: async (h) => {
+    const at = h.clock.now - 1000;
+    await h.search.recordMessageHistory([{ conversationId: 'conv-dora', id: `${dora}:${at}`, at, outgoing: false, text: canary, expiresAt: null }]);
+    await h.chats.recordConversationActivity('conv-dora', { at, unreadCount: 1, mentioned: false });
+    arrived = historyText({ h }).includes(canary);
+  } });
+  try {
+    await seedRequest(f);
+    assert.deepEqual(await f.call('chats.report', { ref: refs.dora }), { schemaVersion: 1, done: true });
+    await f.settled();
+    assert.equal(arrived, true, 'canary: the in-between message was in the sealed history while the block was still landing');
+    const after = historyText(f);
+    for (const m of [markers[0], markers[1], canary]) assert.equal(after.includes(m), false, `${m} gone from the sealed history and index`);
+    assert.equal(f.h.chats.activity('conv-dora').unreadCount, 0, 'its unread count is not left behind');
+    assert.deepEqual(await f.phoneGets(), [blockDoc(f.h.clock.now, dora)], 'still exactly one blockSync');
+    assert.equal(f.reports().reports.length, 1, 'one report record');
+  } finally { await f.cleanup(); }
+});
+
 test('AC2 duplicate retry is safe: a second Report and two racing Reports send ONE blockSync and record ONE report', async () => {
   const f = await reportFixture();
   try {

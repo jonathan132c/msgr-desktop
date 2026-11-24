@@ -73,6 +73,16 @@ test('MSGR-19.3: every toast font size is a rem of tokens.css, from the authored
   assert.match(css, /--toast-body-size: 0\.875rem;/); assert.match(css, /--toast-now-size: 0\.75rem;/);
   assert.match(css, /--toast-avatar-size: 40px;/);
 });
+test('MSGR-21.3: the 15 px motion starting radius is a generated shared token with retained export provenance', async () => {
+  assert.deepEqual(artifact.radius.named.control, { value: 15, source: { export: 'DesktopMultiChat', line: 43 } });
+  assert.match(exportsText.DesktopMultiChat.split('\n')[42], /aria-label="New message".*border-radius: 15px;/);
+  const css = await read('src/renderer/tokens.css');
+  assert.equal(css, renderThemeCss(artifact));
+  for (const mode of artifact.modes) assert.match(renderCss(artifact, mode), /\n {2}--radius-control: 15px;/);
+  const changed = mutate((a) => { a.radius.named.control.value = 16; });
+  assert.throws(() => assertReleaseReady(changed, exportsText), /radius differs from canonical canvas data/);
+  assert.ok(checkProvenance(changed, exportsText).some((issue) => issue.includes('radius.control: 16px is not on DesktopMultiChat line 43')));
+});
 
 for (const id of requiredExports) {
   test(`AC2: ${id} authored export exists with source URL, page and verified digest`, () => {
@@ -176,8 +186,8 @@ test('AC3: production CSS consumes both modes, links before shell.css and keeps 
   const html = await read('dist/renderer/index.html');
   assert.ok(html.indexOf('href="./tokens.css"') >= 0 && html.indexOf('href="./tokens.css"') < html.indexOf('href="./shell.css"'));
   // script-src 'self' admits only the bundled scripts: the update UI (MSGR-16.17-DESKTOP) and the diagnostics consent
-  // toggle (MSGR-16.15-DESKTOP); everything else stays 'none'.
-  assert.match(html, /content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"/);
+  // toggle (MSGR-16.15-DESKTOP); media-src 'self' admits only the bundled message sounds (MSGR-20.3-DESKTOP); everything else stays 'none'.
+  assert.match(html, /content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"/);
   assert.equal(await read('dist/renderer/tokens.css'), css);
   const shell = await read('src/renderer/shell.css');
   assert.doesNotMatch(shell, /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(|font-family:(?!\s*var\()/);
@@ -211,6 +221,17 @@ test('the update Install button styles its hover and disabled states with shared
       assert.match(value.trim(), /^var\(--[a-z0-9-]+\)$/, `${prop}: every value is one shared token`);
       assert.ok(css.includes(`${value.trim().slice(4, -1)}: `), value);
     }
+  }
+});
+// MSGR-11.67-DESKTOP (MSGR-16.13-DESKTOP review nit): delivery.js writes the verified notes with textContent into
+// #delivery-update-notes, so, as #update-notes, the shipped shell.css keeps their line breaks with white-space: pre-line.
+test('MSGR-11.67: the delivery update prompt keeps the signed release notes\' line breaks', async () => {
+  const shell = await read('src/renderer/shell.css');
+  const rule = (selector) => new RegExp(`(?:^|\\})\\s*${selector}\\s*\\{([^}]*)\\}`, 'm').exec(shell)?.[1];
+  for (const selector of ['#update-notes', '#delivery-update-notes']) {
+    const body = rule(selector);
+    assert.ok(body, `a ${selector} rule`);
+    assert.match(body, /white-space:\s*pre-line/, selector);
   }
 });
 test('AC3: the same mobile import is plain JSON with bare hex, family names and numeric dimensions', () => {

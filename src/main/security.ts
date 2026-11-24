@@ -212,12 +212,15 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * backups.status (MSGR-16.9-DESKTOP, backups-boundary.ts): Settings > Secure backups, READ-ONLY. The phone-synced backup status,
  * plan and last-success time as words (ready / stale / unavailable, never a guessed success). It is the ONLY backup channel:
  * nothing creates, uploads, restores or schedules a backup or touches a recovery key. Strings only; no id, key or epoch crosses.
- * appearance.status and appearance.set (MSGR-16.5-DESKTOP, appearance-boundary.ts, newest last): this computer's System /
+ * appearance.status and appearance.set (MSGR-16.5-DESKTOP, appearance-boundary.ts): this computer's System /
  * Light / Dark choice as ONE sealed device-store record; the mode word re-derived against the closed set. Never synced.
  * voice.play / voice.pause / voice.setSpeed / voice.stop / voice.status (MSGR-14.24-DESKTOP, voice-boundary.ts):
  * received-note controls by opaque chat/message refs, rates 1/1.5/2 and a bounded revision wait. Responses are bounded
  * state, current opaque ref, position/duration in milliseconds, rate and revision. No compressed audio or PCM crosses
  * this public registry. The private decoder/output port is bound to its own sandboxed host, without this preload.
+ * stories.status, stories.list and stories.setEnabled (MSGR-23.4-DESKTOP, stories-boundary.ts, newest last): the Stories rail
+ * entry's switch state and change revision, one list row by index (name, meta line, New / Viewed, an opaque per-launch ref) and
+ * the local Settings > Privacy Stories switch (off deletes every stored story). No aci, group id, content or key crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -377,6 +380,11 @@ export const capabilities = Object.freeze({
   'voice.setSpeed': Object.freeze({ request: Object.freeze({ messageRef: 'string', rate: 'number' }) as FieldSpec, response: voiceView }),
   'voice.stop': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: voiceView }),
   'voice.status': Object.freeze({ request: Object.freeze({ revision: 'number' }) as FieldSpec, response: voiceView }),
+  'stories.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' }) as FieldSpec }),
+  'stories.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' }) as FieldSpec }),
+  'stories.setEnabled': Object.freeze({ request: Object.freeze({ on: 'boolean' }) as FieldSpec, response: folderDone }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -493,6 +501,9 @@ export interface CapabilityContract {
   'voice.setSpeed': { request: { messageRef: string; rate: number }; response: VoiceView };
   'voice.stop': { request: Record<string, never>; response: VoiceView };
   'voice.status': { request: { revision: number }; response: VoiceView };
+  'stories.status': { request: Record<string, never>; response: { schemaVersion: number; enabled: boolean; rows: number; revision: number } };
+  'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
+  'stories.setEnabled': { request: { on: boolean }; response: FolderDone };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

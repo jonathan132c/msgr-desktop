@@ -40,7 +40,9 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     // MSGR-16.5-DESKTOP: this computer's appearance (a mode word only, never synced).
     'appearance.status', 'appearance.set',
     // MSGR-14.24-DESKTOP: received voice-note playback controls (opaque refs; no device, code or provisioning).
-    'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status']);
+    'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
+    // MSGR-23.4-DESKTOP: the Stories list and its local switch (no device, code or provisioning).
+    'stories.status', 'stories.list', 'stories.setEnabled']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.

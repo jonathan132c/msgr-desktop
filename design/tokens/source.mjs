@@ -65,12 +65,19 @@ export function artifactFromCanvas(exportsText, manifest) {
   const spacingRow = text.match(/spaces: (\[[\d, ]+\])\.map/)?.[1] ?? '';
   const scale = [...radiusRow.matchAll(/\[(\d+),/g)].map((m) => Number(m[1]));
   const spacing = JSON.parse(spacingRow || '[]');
+  // MSGR-21.3: the motion artboard's 15 px starting radius is also the shared 44 px control radius in this
+  // already-retained export. Keep its named token separate from the unchanged DesignSystem radius scale.
+  const controlLine = exportsText.DesktopMultiChat?.split('\n').find((line) => line.includes('aria-label="New message"'));
+  const controlRadius = controlLine?.match(/border-radius: (\d+)px;/)?.[1];
+  if (!controlRadius) fail('DesktopMultiChat is missing the New message control radius');
   const fonts = { display: 'Bricolage Grotesque', body: 'Hanken Grotesk', mono: 'JetBrains Mono' };
   const a = { format: 'msgr-design-tokens/1', version: '1.0.0', ticket: 'MSGR-12.3-DESKTOP',
     modes: ['dark', 'light'], exports: manifest, color: canvasPalette(text),
     font: Object.fromEntries(Object.entries(fonts).map(([name, family]) => [name, { family,
       source: { export: 'DesignSystem', line: lineOf(text, `font-family: '${family}'`) } }])),
-    radius: { scale, source: { export: 'DesignSystem', line: lineOf(text, 'radii: ') } },
+    radius: { scale, source: { export: 'DesignSystem', line: lineOf(text, 'radii: ') },
+      named: { control: { value: Number(controlRadius),
+        source: { export: 'DesktopMultiChat', line: lineOf(exportsText.DesktopMultiChat, controlLine) } } } },
     spacing: { scale: spacing, source: { export: 'DesignSystem', line: lineOf(text, 'spaces: ') } },
     hitTarget: { desktop: 32, touch: 44 },
     size: Object.fromEntries([['control-sm', 36, ['desktop']], ['control', 44, ['desktop', 'touch']], ['control-lg', 48, ['desktop', 'touch']]]

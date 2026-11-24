@@ -82,7 +82,8 @@ exposes:
 
 display:
   staleAfterMs: 604800000
-  staleRule: 'stale when now - the report timestamp >= staleAfterMs on the injected clock (main.ts: Date.now); a DESKTOP-PROPOSED value (no artboard or phone constant names one): the phone backs up daily, so seven days without a report'
+  maxReportSkewMs: 300000
+  staleRule: 'stale when now - the report timestamp >= staleAfterMs on the injected clock (main.ts: Date.now); a DESKTOP-PROPOSED value (no artboard or phone constant names one): the phone backs up daily, so seven days without a report; also stale when the report timestamp > now + maxReportSkewMs (MSGR-11.149-DESKTOP, a DESKTOP-PROPOSED 5 minutes): a future-dated report never reads as a current success'
   unavailableRule: 'unlinked, no open store, no status ever synced, or an unreadable / off-schema record: unavailable, never a guessed success'
   words: 'src/main/backups.ts backupCopy: msgr-ios BackupState.displayName (Off / Pending first backup / On), BackupSetupPresenter "Never" and tier copy, the DesktopSettings.dc.html Free plan line'
 

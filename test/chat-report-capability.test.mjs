@@ -15,7 +15,7 @@ const refused = /capability refused/;
 
 test('the registry gains exactly chats.report (followed only by MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*): a row ref in, a done flag out, no id, aci or key field', () => {
   // MSGR-15.7-DESKTOP's three block channels and MSGR-16.12-DESKTOP's about pair came after.
-  assert.deepEqual(Object.keys(capabilities).slice(-20, -19), ['chats.report']);
+  assert.deepEqual(Object.keys(capabilities).slice(-23, -22), ['chats.report']);
   assert.deepEqual(capabilities['chats.report'], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
   assert.deepEqual(Object.keys(boundaryModule), ['chatReportBoundary']);
   assert.deepEqual(Object.keys(serviceModule).sort(), ['createChatReport', 'maxReports', 'readReports', 'reportsFormat', 'reportsNamespace', 'reportsRecordId']);
@@ -25,7 +25,7 @@ test('the registry gains exactly chats.report (followed only by MSGR-14.7-DESKTO
 
 test('the preload bridges the channel; main.ts composes the service over the production ports and the boundary into the one table', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status'\]\);/);
+  assert.match(preload, /'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled'\]\);/);
   assert.match(main, /const chatReport = createChatReport\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', pending: \(\) => chats\.pending\(\),/);
   assert.match(main, /emit: \(event\) => accountSync\.emit\(event\), now: Date\.now \}\);\n\/\/ Typing indicators/);
   assert.match(main, /\.\.\.chatReportBoundary\(\(\) => chatReport\),\n/); // MSGR-14.7-DESKTOP's messages.delete is served after it

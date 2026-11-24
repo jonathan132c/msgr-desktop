@@ -39,6 +39,15 @@
   --settings-preview-light-accent: var(--light-color-accent);
   --settings-preview-dark-bg: var(--dark-color-bg);
   --settings-preview-dark-accent: var(--dark-color-accent);
+  /* MSGR-23.4-DESKTOP: the artboard's switch (DesktopSettings.dc.html Privacy rows): a 48 x 44 px target around a 48 x 28 px track,
+     3 px padding, 14 px radius, a 22 px knob; on = accent track + on-accent knob at the end, off = line track + muted knob. */
+  --settings-switch-width: 48px;
+  --settings-switch-target: 44px;
+  --settings-switch-height: 28px;
+  --settings-switch-pad: 3px;
+  --settings-switch-radius: 14px;
+  --settings-switch-knob: 22px;
+  --settings-switch-knob-radius: 11px;
 }
 /* The column sits beside the sections only in the settings view (settings-nav.js unhides it there; [hidden] must win): a
    two-column grid, the column in the first, spanning every row beside the stacked sections and sticky within that span (the
@@ -98,3 +107,14 @@ body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid
 .settings-preview-light { background: linear-gradient(to top, var(--settings-preview-light-accent) 0 var(--settings-preview-stripe), var(--settings-preview-light-bg) var(--settings-preview-stripe)); }
 .settings-preview-dark { background: linear-gradient(to top, var(--settings-preview-dark-accent) 0 var(--settings-preview-stripe), var(--settings-preview-dark-bg) var(--settings-preview-stripe)); }
 .settings-preview-system { background: linear-gradient(to right, var(--settings-preview-light-bg) 50%, var(--settings-preview-dark-bg) 50%); }
+/* MSGR-23.4-DESKTOP: Privacy's local Stories switch, in its own card below the synced rows. */
+.settings-hint + .settings-card { margin-top: var(--space-4); }
+.settings-switch { font: inherit; width: var(--settings-switch-width); height: var(--settings-switch-target); padding: 0; border: 0; background: none; display: flex; align-items: center;
+  flex-shrink: 0; cursor: pointer; }
+.settings-switch:disabled { cursor: default; }
+.settings-switch:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }
+.settings-switch-track { width: var(--settings-switch-width); height: var(--settings-switch-height); box-sizing: border-box; padding: var(--settings-switch-pad);
+  border-radius: var(--settings-switch-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }
+.settings-switch-knob { width: var(--settings-switch-knob); height: var(--settings-switch-knob); border-radius: var(--settings-switch-knob-radius); background: var(--color-muted); }
+.settings-switch[aria-checked="true"] .settings-switch-track { background: var(--color-accent); justify-content: flex-end; }
+.settings-switch[aria-checked="true"] .settings-switch-knob { background: var(--color-on-accent); }

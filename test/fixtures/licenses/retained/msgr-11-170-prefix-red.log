@@ -1,0 +1,38 @@
+# MSGR-11.170-DESKTOP pre-fix red run: the updated test/licenses.test.mjs against the BASE scripts/licenses.mjs (origin/main),
+# before `npm run build` (so the MSGR-16.12 built-file test fails on the absent dist/renderer/licenses.js, not on the walk).
+# Command: node --test test/licenses.test.mjs
+# Red as intended: MSGR-11.170 AC1 (the optional-only package is left out of the inventory) and MSGR-11.170 AC2 (the hoisted
+# node_modules/c 2.0.0 / Apache-2.0 is listed instead of node_modules/a/node_modules/c 1.0.0 / MIT). Stack frames trimmed.
+✔ MSGR-16.12 AC2: the inventory is this app, then its runtime closure sorted by name, each with its lockfile license (3.288125ms)
+✖ MSGR-16.12 AC2: npm run build wrote dist/renderer/licenses.js exactly as the inputs give (the build step ran and is deterministic) (0.860959ms)
+✔ MSGR-16.12 AC2: a runtime dependency with no license, no lock entry or a dev mark fails the step loudly and writes nothing (298.51475ms)
+✖ MSGR-11.170 AC1: a licensed package reachable only through optionalDependencies is inventoried, never silently left out (0.788583ms)
+✖ MSGR-11.170 AC2: a nested child resolves through each enclosing node_modules before the hoisted copy; nowhere still fails (0.435458ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 2
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 373.999375
+
+✖ failing tests:
+
+test at test/licenses.test.mjs:26:1
+✖ MSGR-16.12 AC2: npm run build wrote dist/renderer/licenses.js exactly as the inputs give (the build step ran and is deterministic) (0.860959ms)
+  [Error: ENOENT: no such file or directory, open '<worktree>/dist/renderer/licenses.js'] { errno: -2, code: 'ENOENT', syscall: 'open' }
+
+test at test/licenses.test.mjs:73:1
+✖ MSGR-11.170 AC1: a licensed package reachable only through optionalDependencies is inventoried, never silently left out (0.788583ms)
+  AssertionError [ERR_ASSERTION]: the root optionalDependencies
+    actual: [ [ 'app', '1.0.0', 'MIT' ] ],
+    expected: [ [ 'app', '1.0.0', 'MIT' ], [ 'opt', '1.2.3', 'ISC' ] ],
+    operator: 'deepStrictEqual'
+
+test at test/licenses.test.mjs:101:1
+✖ MSGR-11.170 AC2: a nested child resolves through each enclosing node_modules before the hoisted copy; nowhere still fails (0.435458ms)
+  AssertionError [ERR_ASSERTION]: node_modules/a/node_modules/c, not the hoisted c
+    actual: [ [ 'c', '2.0.0', 'Apache-2.0' ] ],
+    expected: [ [ 'c', '1.0.0', 'MIT' ] ],
+    operator: 'deepStrictEqual'

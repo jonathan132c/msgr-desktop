@@ -14,7 +14,7 @@ const { canaries } = JSON.parse(readFileSync(new URL('./canaries.json', import.m
 const { name, content, credential, sdp, ice, attachment } = canaries;
 
 const diagnostics = startPrivateDiagnostics({ proc: process, consent: store.loadConsent(profileDir, cipher),
-  extra: { appVersion: '0.1.0', platform: process.platform, arch: process.arch },
+  extra: { appVersion: '0.1.0', platform: process.platform, arch: process.arch }, available: true,
   save: (next) => store.saveConsent(profileDir, next, cipher), sink: (line) => { process.stderr.write(line + '\n'); },
   appendCrash: (line) => store.appendCrashRecord(profileDir, line, cipher), exit: (code) => process.exit(code) });
 // A consent change through the production handler applies to collection in this same process.

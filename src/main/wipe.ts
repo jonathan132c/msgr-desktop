@@ -19,7 +19,10 @@ import { storeDirName } from './device-store.js';
  * completeWipeAtStartup() re-runs 2-5 whenever the marker survived a crash or power loss (step 2 only when the marker
  * carries a device id), and main.ts awaits it before it opens the store or shows a window, so an interrupted wipe whose
  * marker landed reveals no history. A successful marker write syncs the file, renames it, then syncs its containing
- * directory (not on Windows, which cannot fsync a directory handle: there the rename is the last step). A failed write may leave no marker, or a visible renamed marker whose power-loss persistence is unconfirmed.
+ * directory (not on Windows, which cannot fsync a directory handle: there the rename is the last step; nor on a file
+ * system whose directory fsync answers EPERM, EINVAL or ENOTSUP, MSGR-11.136-DESKTOP, where the marker's power-loss
+ * persistence likewise rests on the rename). A failed write may leave no marker, or a visible renamed marker whose
+ * power-loss persistence is unconfirmed.
  * The deletion still runs then, and because key.wrapped goes first, whatever store it leaves behind cannot be opened.
  * Only a wipe that could neither persist the marker nor delete key.wrapped leaves the store readable at the next start;
  * that wipe rejects, so it is reported failed. Nothing here logs.
@@ -41,7 +44,7 @@ export interface WipeFs {
 }
 /**
  * The atomic writer's low-level seam; production uses the Node operations below with no directory-sync fallback, except
- * the documented win32 skip in writeAtomic().
+ * the documented win32 skip and unsupported-directory-fsync tolerance in writeAtomic().
  */
 export interface AtomicWriteFs {
   open(path: string, flags: 'w' | 'r', mode?: number): Promise<{
@@ -52,9 +55,13 @@ export interface AtomicWriteFs {
   rename(from: string, to: string): Promise<void>;
 }
 const nodeAtomicWriteFs: AtomicWriteFs = { open, rename };
+/** The directory-step codes of a file system that cannot fsync a directory at all (MSGR-11.136-DESKTOP). */
+const directorySyncUnsupported: ReadonlySet<unknown> = new Set(['EPERM', 'EINVAL', 'ENOTSUP']);
 /**
  * Resolves only after file and directory sync and handle closure; errors may leave an already-renamed file visible.
- * On win32 the directory step is skipped; everywhere else a directory open/sync error (EPERM, EINVAL, ENOTSUP...) rejects.
+ * On win32 the directory step is skipped. Elsewhere a directory open/sync/close error that says the file system cannot
+ * fsync a directory (EPERM, EINVAL, ENOTSUP) is tolerated the same way, durability resting on the rename, so such a
+ * file system never blocks the startup wipe on every launch; any other error there (EIO, ENOSPC...) rejects.
  */
 export async function writeAtomic(path: string, text: string, fs: AtomicWriteFs = nodeAtomicWriteFs,
   platform: NodeJS.Platform = process.platform): Promise<void> {
@@ -65,8 +72,12 @@ export async function writeAtomic(path: string, text: string, fs: AtomicWriteFs 
   // Windows cannot fsync a directory handle (FlushFileBuffers on a read-only directory handle fails with EPERM);
   // durability there comes from the rename. Documented reading of libuv/Win32, not verified on a Windows host.
   if (platform === 'win32') return;
-  const directory = await fs.open(dirname(path), 'r');
-  try { await directory.sync(); } finally { await directory.close(); }
+  try {
+    const directory = await fs.open(dirname(path), 'r');
+    try { await directory.sync(); } finally { await directory.close(); }
+  } catch (error) {
+    if (!directorySyncUnsupported.has((error as { code?: unknown } | null)?.code)) throw error;
+  }
 }
 export const nodeWipeFs: WipeFs = Object.freeze({ rm: (path: string, options: { recursive?: boolean; force: true }) => rm(path, options), writeAtomic });
 

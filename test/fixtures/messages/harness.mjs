@@ -30,6 +30,8 @@ import { safetyBoundary } from '../../../dist/main/safety-boundary.js';
 import { createTyping, typingIndicatorsOn } from '../../../dist/main/typing.js';
 import { typingBoundary } from '../../../dist/main/typing-boundary.js';
 import { searchBoundary } from '../../../dist/main/search-boundary.js';
+import * as storiesModule from '../../../dist/main/stories.js';
+import * as storiesBoundaryModule from '../../../dist/main/stories-boundary.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
 import { httpsKeyBundle, messagePeers } from '../../../dist/main/sync-ports.js';
 import { readApplied } from '../../../dist/main/sync.js';
@@ -159,9 +161,20 @@ function compose(h, state) {
     direct: (ref) => { const m = h.chats.members().find((x) => x.row.ref === ref); return m ? m.row.kind === 'direct' : null; },
     fetchPage: state.previews.fetchPage, parse: state.previews.parse }) : null;
   if (previews) gate.previews = () => previews;
+  // MSGR-23.4-DESKTOP: the stories service composed as main.ts composes it (the same store, the harness clock); its one-shot
+  // timer port is the scenario's own (storyTimers: armed here, fired only by advance() once due). Read through the namespace,
+  // so this harness still loads on a pre-fix base (no stories module: no story port, as before) for the retained red run.
+  const storyTimers = [];
+  const stories = storiesModule.createStories?.({ store: () => h.store(), now: () => h.clock.now, members: () => h.chats.members(),
+    timer: (fn, ms) => { const t = { at: h.clock.now + ms, fn, cancelled: false }; storyTimers.push(t); return () => { t.cancelled = true; }; } }) ?? null;
+  if (stories) { gate.stories = () => stories; h.hooks.settled.push(() => stories.settled()); }
+  // MSGR-11.82-DESKTOP: the message path's chat-list reads (chats().members(), each a chats.ts row rebuild) are COUNTED, a spy
+  // like `decrypts`; every call still reaches the production chat list.
+  const memberReads = { count: 0 };
+  const chatsPort = () => h.chats && Object.freeze({ ...h.chats, members: () => { memberReads.count++; return h.chats.members(); } });
   messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle, ...gate,
     enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
-    history: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive,
+    history: () => h.search, chats: chatsPort, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive,
     // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
     attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts,
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
@@ -183,7 +196,8 @@ function compose(h, state) {
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now), ...(state.typing ? typingBoundary(() => typing) : {}),
-    ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now) : {}) });
+    ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now) : {}),
+    ...(stories ? storiesBoundaryModule.storiesBoundary(() => stories) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
@@ -200,7 +214,9 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins,
+    h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads,
+    /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
+    storyTimers: () => storyTimers.filter((t) => !t.cancelled),
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
     typingTimers: () => typingTimers.filter((t) => !t.cancelled),
     /** Holds every sendNow round trip until release(): `entered` resolves when the first one reaches the relay edge. */
@@ -238,6 +254,8 @@ function compose(h, state) {
     advance(ms) {
       h.clock.now += ms; previewClock.now += ms;
       for (const t of sendDeadlines.filter((d) => !d.cancelled && d.at <= h.clock.now)) { t.cancelled = true; t.fn(); }
+      // MSGR-23.4-DESKTOP: a due story expiry timer fires through its own callback (the production expiry path; not counted).
+      for (const t of storyTimers.filter((d) => !d.cancelled && d.at <= h.clock.now)) { t.cancelled = true; t.fn(); }
       const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length;
     },
     /** MSGR-11.134-DESKTOP: armed, not yet fired or cancelled typing round-trip deadlines; `armed()` counts every one ever armed. */
@@ -299,14 +317,15 @@ function compose(h, state) {
       const rows = []; for (let index = 0; index < o.count; index++) rows.push(await call('messages.list', { index })); return rows; },
     /** Quit and relaunch over the same store: a fresh mailbox, session, coordinators and message path; the peers keep their state. */
     async relaunch() {
-      messages.stop(); typing.stop();
+      messages.stop(); typing.stop(); stories?.stop();
       // Match main.ts: peer relay routes and all answer/connected consumers exist before the socket flushes the backlog.
       // The relay request log starts empty; its read cursors restart too, while the peers keep their ratchets.
+      // MSGR-23.4-DESKTOP: as composeLink, the stories sweep runs before the message path starts.
       const next = await h.relaunch({ autoConnect: false }), g = compose(next, { ...state, reads: new Map() });
-      await g.messages.start(); await next.reconnect(); await g.settled('relaunched');
+      await g.stories?.start(); await g.messages.start(); await next.reconnect(); await g.settled('relaunched');
       return g;
     },
-    cleanup: () => { messages.stop(); typing.stop(); return h.cleanup(); },
+    cleanup: () => { messages.stop(); typing.stop(); stories?.stop(); return h.cleanup(); },
   };
   return f;
 }
@@ -314,6 +333,7 @@ function compose(h, state) {
 /** A started message path over the harness (the inbox replayed), ready for the scenarios. */
 export async function messagesFixture(options) {
   const f = await messagesHarness(options);
+  await f.stories?.start();
   await f.messages.start(); await f.settled('started');
   return f;
 }

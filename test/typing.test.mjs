@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeAccountDocument } from '../dist/main/account-sync-codec.js';
 import { accountNamespace, accountStateFormat, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
-import { mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
+import { inboxNamespace, mailboxNamespace, outboxRecordId } from '../dist/main/outbox.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { typingIdleMs, typingResendMs, typingShowMs } from '../dist/main/typing.js';
 import { canonical, events } from './fixtures/account-sync/phone.mjs';
@@ -23,8 +23,10 @@ const ALICE = 'Alice Liddell', SELF = 'Note to Self', GROUP = 'Book club';
 const typingDoc = (action, timestamp) => ({ v: 1, kind: 'typing', action, timestamp });
 const status = async (f, title) => f.call('typing.status', { ref: await f.ref(title) });
 const set = async (f, title, active) => f.call('typing.set', { ref: await f.ref(title), active });
-/** The sealed session/outbox record as the store holds it (JSON), so any write to it shows. */
-const outboxRecord = (f) => JSON.stringify(f.h.store().get(mailboxNamespace, outboxRecordId) ?? null);
+/** The sealed session/outbox record and the sent-history segments (MSGR-11.120-DESKTOP: inbox/outbox-sent-*) as the store
+ * holds them (JSON), so any write to the outbox, pending, parked or sent, shows. */
+const outboxRecord = (f) => JSON.stringify([f.h.store().get(mailboxNamespace, outboxRecordId) ?? null,
+  ...f.h.store().ids(inboxNamespace).filter((id) => id.startsWith('outbox-sent-')).sort().map((id) => [id, f.h.store().get(inboxNamespace, id)])]);
 /** Alice's first device, paired so its envelopes decrypt here. */
 async function withAlice() {
   const f = await messagesFixture({ typing: true }), a1 = f.device(alice, 1);

@@ -22,7 +22,7 @@ test('the registry gains exactly search.run, search.result, messages.open and me
   // MSGR-15.2-DESKTOP's three safety.* channels, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read
   // (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair; MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs), last.
   // ... and MSGR-14.9-DESKTOP's three timer channels after them.
-  assert.deepEqual(Object.keys(capabilities).slice(-72, -66), [...channels, 'chats.layout', 'chats.setLayout']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
+  assert.deepEqual(Object.keys(capabilities).slice(-75, -69), [...channels, 'chats.layout', 'chats.setLayout']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
@@ -158,12 +158,17 @@ test('nothing identifying crosses IPC: every response string is a 32-hex ref, a 
       for (let index = 0; index < open.count; index++) answers.push(await f.call('messages.list', { index }));
     }
     const texts = new Set(history.map((m) => m.text)), titles = new Set(f.chats.rows().map((r) => r.title));
-    const strings = answers.flatMap((a) => Object.values(a).filter((v) => typeof v === 'string'));
+    const fields = answers.flatMap((a) => Object.entries(a).filter(([, v]) => typeof v === 'string'));
     // A messages.open revision is two counters ("<derive>.<local day>"), never an id; an outgoing row's receipt state
-    // (MSGR-14.2-DESKTOP) is one of three words. MSGR-14.10-DESKTOP: a row's `kind` is text.
-    for (const s of strings) assert.ok(s === '' || s === 'text' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s) || /^\d+\.\d+$/.test(s)
-      || /^(sent|delivered|read)$/.test(s)
-      || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s), s);
+    // (MSGR-14.2-DESKTOP) is one of three words. MSGR-14.10-DESKTOP: a row's `kind` is text. MSGR-11.76-DESKTOP: the dotted
+    // number is admitted for the `revision` field ONLY, never as any other field's value.
+    const admitted = (key, s) => s === '' || s === 'text' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s)
+      || (key === 'revision' && /^\d+\.\d+$/.test(s)) || /^(sent|delivered|read)$/.test(s)
+      || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s);
+    assert.ok(fields.some(([key]) => key === 'revision'), 'a messages.open revision was checked');
+    for (const [key, s] of fields) assert.ok(admitted(key, s), `${key}: ${s}`);
+    // MSGR-11.76-DESKTOP control: the same dotted number forged into any other response field is refused.
+    for (const key of ['snippet', 'title', 'text', 'timeLabel', 'messageRef', 'chatRef', 'state', 'kind']) assert.ok(!admitted(key, '1.2'), key);
     const joined = JSON.stringify(answers);
     for (const id of [...history.flatMap((m) => [m.conversationId, `"${m.id}"`]), ...Object.values(acis), ...hashes]) assert.ok(!joined.includes(id), id);
   } finally { await f.cleanup(); }

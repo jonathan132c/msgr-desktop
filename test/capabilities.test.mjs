@@ -64,10 +64,12 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'about.status', 'about.openLink',
       // MSGR-16.9-DESKTOP: Settings > Secure backups, the phone-synced status, read-only (the only backup channel).
       'backups.status',
-      // MSGR-16.5-DESKTOP: this computer's System / Light / Dark appearance (a mode word only, never synced), newest last.
+      // MSGR-16.5-DESKTOP: this computer's System / Light / Dark appearance (a mode word only, never synced).
       'appearance.status', 'appearance.set',
-      // MSGR-14.24-DESKTOP: received voice-note playback controls by opaque refs, newest last.
-      'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status']);
+      // MSGR-14.24-DESKTOP: received voice-note playback controls by opaque refs.
+      'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
+      // MSGR-23.4-DESKTOP: the Stories rail entry's list and the local Settings > Privacy Stories switch, newest last.
+      'stories.status', 'stories.list', 'stories.setEnabled']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

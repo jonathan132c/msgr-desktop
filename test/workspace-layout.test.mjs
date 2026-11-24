@@ -26,8 +26,52 @@ for (const { name, report } of reports) {
     assert.deepEqual(report.checks.map((c) => c.name), [...requiredChecks]);
     assert.deepEqual(report.checks.filter((c) => c.pass !== true).map((c) => c.name), []);
   });
+  test(`MSGR-23.4 ${name}: Stories column and controls match the measured artboard dimensions`, () => {
+    const m = report.measurements.stories;
+    assert.equal(m.list.w, 360); assert.ok(near(m.list.x, m.rail.right, tolerance.rail));
+    assert.deepEqual(m.listLine, ['1px', m.listLine[2], m.listLine[2]]);
+    assert.deepEqual([m.button.w, m.button.h, m.buttonRadius], [44, 44, '15px']);
+    assert.deepEqual([m.title.size, m.title.weight, m.mine.radius], ['28px', '700', '16px']);
+    assert.deepEqual(m.rows.map((r) => r.section), ['new', 'viewed']);
+    for (const r of m.rows) {
+      assert.deepEqual([r.box.h, r.radius, r.avatar.w, r.avatar.h], [64, '14px', 48, 48]);
+      assert.ok(near(parseFloat(r.ring), r.section === 'new' ? 2.5 : 2, 0.5), 'Chromium quantizes fractional borders to device pixels');
+      assert.equal(r.ink[0], r.ink[1]); assert.equal(r.opacity, r.section === 'viewed' ? '0.8' : '1');
+    }
+    assert.deepEqual(m.myRing, { width: '2px', style: 'dashed' });
+  });
+  test(`MSGR-23.4 ${name}: story avatars preserve each shared tint pair and My story is green in both themes`, () => {
+    const { avatarTints } = report.measurements.stories;
+    assert.deepEqual(avatarTints.map((m) => m.theme), ['dark', 'light']);
+    for (const m of avatarTints) {
+      assert.deepEqual(m.avatars.map((a) => a.tint), ['neutral', 'orange', 'green', 'blue', 'purple']);
+      for (const a of [...m.avatars, m.mine]) {
+        assert.equal(a.bg[0], a.bg[1], `${m.theme}/${a.tint ?? 'My story'} background`);
+        assert.equal(a.ink[0], a.ink[1], `${m.theme}/${a.tint ?? 'My story'} text`);
+      }
+      const green = m.avatars.find((a) => a.tint === 'green');
+      assert.deepEqual(m.mine, { bg: green.bg, ink: green.ink });
+    }
+  });
   test(`${name}: the report proves the current layout sources (re-run \`npm run layout\` after changing them)`, () => {
     assert.equal(report.sourceDigest, digest);
+  });
+  test(`${name}: MSGR-11.110 the measured banner button covers the surface, including glyph and padding, at every conversation layout`, () => {
+    for (const width of [1280, 800, 600]) {
+      const m = report.measurements[`pin-${width}`];
+      assert.ok(m, `missing pin-${width}: regenerate with npm run layout`);
+      assert.ok(m.row.shown && m.button.shown && m.button.h >= 44);
+      assert.ok(Object.values(m.edges).every((v) => typeof v === 'number' && Math.abs(v) <= 1));
+      for (const edge of ['x', 'y']) assert.ok(m.glyph[edge] >= m.button[edge]);
+      assert.ok(m.glyph.right <= m.button.right && m.glyph.bottom <= m.button.bottom && m.glyph.shown);
+      assert.ok(m.padding.length === 2 && m.padding.every((v) => v > 0));
+      assert.deepEqual(m.hits.map((h) => h.part), ['left padding', 'glyph', 'text', 'count', 'right padding']);
+      assert.ok(m.hits.every((h) => h.button === 'conversation-pinned-open' && h.x >= m.button.x && h.x <= m.button.right
+        && h.y >= m.button.y && h.y <= m.button.bottom));
+    }
+    const live = report.measurements['pin-1280'].live;
+    assert.deepEqual(live, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)',
+      display: 'block', visibility: 'visible', hidden: false, ariaHidden: null, role: 'status', politeness: 'polite', atomic: 'true' });
   });
   test(`${name}: >= 900 px the rail is 72 px, the list about 320 px, details about 300 px, the conversation the rest`, () => {
     const m = report.measurements['1280'];
@@ -103,6 +147,16 @@ for (const { name, report } of reports) {
     assert.ok(a.columnClose.after.width > a.columnClose.before.width && held(a.columnClose.before.anchor.at, a.columnClose.offset));
     for (const s of [a.composerAnchored.after, a.resize.after, a.image.after, a.columnOpen.after, a.columnClose.after]) assert.ok(spaced(s), JSON.stringify(s.gaps));
   });
+  // MSGR-21.3-DESKTOP AC4, re-derived from the MEASURED before/after states around a sent and a received row's real entrance.
+  test(`MSGR-21.3-DESKTOP ${name}: a sent and a received row's entrance played, grew the transcript by two rows and kept the newest in view with the 12 px spacing`, () => {
+    const { before, after, entrance } = report.measurements.anchor.arrival;
+    assert.ok(['recv-in row-grow row-grow send-in', 'fade-only fade-only'].includes(entrance.played.join(' ')), JSON.stringify(entrance));
+    assert.ok(entrance.ended.some((e) => e.startsWith('own:')) && entrance.ended.some((e) => e.startsWith('in:')), 'both entrances ended (their own animationend)');
+    assert.equal(entrance.delays['in:recv-in'] ?? entrance.delays['in:fade-only'], 70, 'the second arrival started 70 ms later (data-arrive-delay through attr())');
+    assert.equal(entrance.delays['own:send-in'] ?? entrance.delays['own:fade-only'], 0);
+    for (const s of [before, after]) { assert.ok(s.max - s.top <= tolerance.anchor, 'the newest in view'); assert.equal(JSON.stringify(s.gaps), '[12]'); }
+    assert.equal(after.count, before.count + 2); assert.ok(after.max > before.max, 'the layout really grew');
+  });
   test(`${name}: transcript position: two columns scroll independently and a handed-back column keeps its own position`, () => {
     const { a0, a1, a2, b0, b1, b2 } = report.measurements.anchor.independent;
     assert.notEqual(b1.top, b0.top); assert.equal(a1.top, a0.top); assert.deepEqual(a1.anchor, a0.anchor, 'scrolling the active column moved nothing in the other');
@@ -166,8 +220,9 @@ for (const { name, report } of reports) {
     assert.deepEqual(t.defaultFontSizes, [16, 24]); assert.deepEqual(t.root, [16, 24]); assert.equal(t.ratio, 1.5);
     assert.ok(t.textElements > 100 && t.textElements <= t.elements, String(t.textElements)); assert.equal(t.unscaledCount, 0, JSON.stringify(t.unscaled));
     assert.deepEqual(t.fixed, [], 'no element keeps its size when the default text size rises');
-    // The text-less exceptions (Chromium's UA control font on icon-only buttons, their SVG and a checkbox) render no type.
-    assert.ok(t.textlessControlFont.elements.every((e) => /^(button|svg|path|circle|rect|input#diagnostics-opt-in)\b/.test(e)), JSON.stringify(t.textlessControlFont));
+    // The text-less exceptions (Chromium's UA control font on icon-only buttons, their SVG and the checkboxes; MSGR-20.6-DESKTOP
+    // Settings > Sounds' #sounds-toggle beside the diagnostics one) render no type.
+    assert.ok(t.textlessControlFont.elements.every((e) => /^(button|svg|path|circle|rect|input#diagnostics-opt-in|input#sounds-toggle)\b/.test(e)), JSON.stringify(t.textlessControlFont));
     assert.ok(t.headings.length >= 3);
     for (const h of t.headings) {
       assert.ok(Math.abs(h.large.px - h.base.px * 1.5) <= 0.05, h.id);

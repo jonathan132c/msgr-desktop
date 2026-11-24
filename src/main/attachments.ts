@@ -6,7 +6,7 @@ import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaResult } from './media-decoder.js';
 import { maxImageBytes, readThumb, thumbRecordId, writeThumb, type ImageRefusal, type ThumbRecord } from './attachment-thumbs.js';
-import { viewImage, type ViewImage } from './attachment-viewer.js';
+import { createImageViewer, type ViewImage } from './attachment-viewer.js';
 import { createAnimationLoader, type Animation } from './attachment-animation.js';
 import type { AttachmentSink, Messages, SendState } from './messages.js';
 import type { DeviceAuth } from './unlink.js';
@@ -19,8 +19,8 @@ import type { MessageSearch } from './search.js';
  *   - ingest (picker / drag-drop / paste): begin() declares name, type and size; the cap is checked on the SEALED size
  *     before anything is stored or requested (`too-large`: nothing written, nothing sent). The bytes are sealed AS THEY
  *     ARRIVE with a fresh random key + base nonce (chunked AEAD); at most one plaintext chunk is held, in memory, zeroed once
- *     sealed. No plaintext temporary file ever exists, so an interrupted ingest leaves nothing on disk; a staged (sealed,
- *     in-memory) attachment is bounded (maxStaged: a full begin() evicts the oldest slot nobody can retry, never a failed upload
+ *     sealed or dropped (MSGR-14.19-DESKTOP). No plaintext temporary file ever exists, so an interrupted ingest leaves nothing
+ *     on disk; a staged (sealed, in-memory) attachment is bounded (maxStaged: a full begin() evicts the oldest slot nobody can retry, never a failed upload
  *     the renderer holds a retry ref for nor one in flight, and is refused only while every slot is one) and dropped on stop().
  *   - send: POST upload-url for the exact sealed length, PUT the ciphertext to the signed URL (exactly its signed headers,
  *     never an Authorization header). A failed upload is `failed` and stays staged, so a retry of the same ref re-issues
@@ -117,6 +117,8 @@ export interface AttachmentPorts {
   /** Writes the decrypted bytes to the user-chosen path (attachment-ports.ts writeChosenFile). */
   writeChosen(path: string, bytes: Uint8Array): Promise<void>;
   random?(bytes: number): Buffer;
+  /** Main-process sealer factory (defaults to createChunkSealer); no allocation or factory crosses IPC. */
+  createSealer?(key: Uint8Array, nonce: Uint8Array, size: number): ChunkSealer;
   /** The automatic per-message download budget in sealed bytes (default maxAutoDownloadBytes). */
   autoDownloadBytes?: number;
   /** MSGR-14.20-DESKTOP: the isolated media worker (media-decoder.ts): sanitize + dimensions + thumbnail; MSGR-14.11-DESKTOP the viewer rendition. */
@@ -209,16 +211,24 @@ async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
  * A stored file's whole plaintext, opened chunk by chunk, yielding between chunks (a 100 MiB Save never holds the main
  * process for the whole file); each opened chunk is copied into ONE buffer of the declared size and zeroed at once, so the
  * plaintext is held once, not twice. Throws (that buffer zeroed) unless it opens to exactly `file.size` bytes.
+ * MSGR-11.83-DESKTOP: `admit` sees the FIRST opened chunk before the buffer is allocated; false = null, nothing more opened
+ * (the thumbnail's signature check reads the very chunk this open uses, so no chunk is opened twice).
  */
-async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer> {
+async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer>;
+async function openWhole(sealed: Buffer, file: StoredFile, signal: AbortSignal | undefined, admit: (first: Buffer) => boolean): Promise<Buffer | null>;
+async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal, admit?: (first: Buffer) => boolean): Promise<Buffer | null> {
   signal?.throwIfAborted();
-  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64'), plain = Buffer.alloc(file.size);
-  const erase = () => { plain.fill(0); key.fill(0); nonce.fill(0); };
+  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
+  let at = 0, plain: Buffer | null = null;
+  const erase = () => { plain?.fill(0); key.fill(0); nonce.fill(0); };
   signal?.addEventListener('abort', erase, { once: true });
-  let at = 0;
   try {
     for (const part of openChunks(key, nonce, sealed)) {
       if (signal?.aborted) { part.fill(0); throw new Error('attachment refused'); }
+      if (plain === null) {
+        if (admit && !admit(part)) { part.fill(0); return null; }
+        plain = Buffer.alloc(file.size);
+      }
       const fits = at + part.length <= plain.length;
       if (fits) part.copy(plain, at);
       at += part.length; part.fill(0);
@@ -226,19 +236,21 @@ async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal)
       await yieldTurn();
       signal?.throwIfAborted();
     }
-    if (signal?.aborted || at !== plain.length) throw new Error('attachment unreadable');
-  } catch (error) { plain.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); signal?.removeEventListener('abort', erase); }
+    if (signal?.aborted || plain === null || at !== plain.length) throw new Error('attachment unreadable');
+  } catch (error) { plain?.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); signal?.removeEventListener('abort', erase); }
   return plain;
 }
 
 export function createAttachments(ports: AttachmentPorts): Attachments {
   const random = ports.random ?? randomBytes, autoBudget = ports.autoDownloadBytes ?? maxAutoDownloadBytes;
+  const createSealer = ports.createSealer ?? createChunkSealer;
   const staged = new Map<string, Staged>(), inFlight = new Set<Promise<unknown>>(), downloading = new Set<string>(), revs = new Map<string, number>();
   const aborts = new AbortController(), waiting: Array<() => void> = [];
   let stopped = false, rev = 0, running = 0;
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const drop = (ref: string) => {
     const s = staged.get(ref); if (!s) return;
+    s.sealer?.dispose(); s.sealer = null;
     staged.delete(ref); s.key.fill(0); s.nonce.fill(0); s.image?.fill(0); s.image = null; for (const h of s.head) h.fill(0); s.head = [];
   };
   const moved = (messageRef: string) => { rev++; revs.set(messageRef, (revs.get(messageRef) ?? 0) + 1); };
@@ -248,16 +260,17 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
   /**
    * MSGR-14.20-DESKTOP: a received image's thumbnail, only once its first file is stored (digest verified AND opened): its
    * plaintext opened in memory, handed to the isolated worker, and only the thumbnail of the SANITIZED copy kept (the
-   * sanitized bytes and the plaintext are zeroed). Not a JPEG/PNG, past maxImageBytes, a worker refusal or failure: no
-   * thumbnail, and the attachment's own state is unaffected.
+   * sanitized bytes and the plaintext are zeroed). Not a JPEG/PNG/GIF, past maxImageBytes, a worker refusal or failure: no
+   * thumbnail, and the attachment's own state is unaffected. MSGR-11.83-DESKTOP: the signature is read from the first chunk
+   * alone, so any other file is never decrypted whole here; an image's first chunk is opened once (the whole open reuses it).
    */
   async function deriveThumb(store: Pick<DeviceStore, 'get' | 'put' | 'getAttachment'>, messageRef: string, file: StoredFile) {
     if (!file.stored || file.size > maxImageBytes || readThumb(store, messageRef) !== null) return;
     const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
     if (!sealed) return;
-    const plain = await openWhole(sealed, file);
+    const plain = await openWhole(sealed, file, undefined, (first) => sanitizable(imageKind(first.subarray(0, kindPrefix))));
+    if (!plain) return;
     try {
-      if (!sanitizable(imageKind(plain.subarray(0, kindPrefix)))) return;
       const r = await ports.media.prepare(plain);
       if (!r.ok) return;
       r.bytes.fill(0);
@@ -271,7 +284,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (kind === 'other') { s.mode = 'refused'; s.refusal = 'image-unsupported'; }
     else if (sanitizable(kind) && s.size > maxImageBytes) { s.mode = 'refused'; s.refusal = 'image-too-large'; }
     else if (sanitizable(kind)) { s.mode = 'image'; s.image = Buffer.alloc(s.size); }
-    else { s.mode = 'stream'; s.sealer = createChunkSealer(s.key, s.nonce, s.size); }
+    else { s.mode = 'stream'; s.sealer = createSealer(s.key, s.nonce, s.size); }
     try { feed(s, head, 0); } finally { head.fill(0); }
   };
   /** Stream: sealed as it arrives; image: copied into the one buffer; refused: discarded. `at` is where `bytes` start in the file. */
@@ -279,16 +292,27 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (s.mode === 'stream') keep(s, (s.sealer as ChunkSealer).push(bytes));
     else if (s.mode === 'image') (s.image as Buffer).set(bytes, at);
   };
-  /** Sanitizes a fully buffered image in the worker and seals ONLY the result; a refusal/failure state, or null once sealed. */
+  /**
+   * Sanitizes a fully buffered image in the worker and seals ONLY the result; a refusal/failure state, or null once sealed.
+   * MSGR-11.83-DESKTOP: sealed in maxAppendBytes slices with an event-loop turn between them (as append() seals relayed
+   * slices), so a 32 MiB image never holds the main process; a slot dropped meanwhile is `unavailable`, and the worker's
+   * sanitized bytes are zeroed on every path.
+   */
   async function sealImage(ref: string, s: Staged): Promise<AttachmentSendState | null> {
     let r: MediaResult;
     try { r = await ports.media.prepare(s.image as Buffer); } catch { return 'failed'; }
     if (!r.ok) { drop(ref); return r.reason === 'malformed' ? 'image-malformed' : 'image-unsupported'; }
-    if (!staged.has(ref)) return 'unavailable';
     const plain = Buffer.from(r.bytes.buffer, r.bytes.byteOffset, r.bytes.length);
     try {
-      const sealer = createChunkSealer(s.key, s.nonce, plain.length);
-      keep(s, [...sealer.push(plain), ...sealer.finish()]);
+      if (!staged.has(ref)) return 'unavailable';
+      const sealer = createSealer(s.key, s.nonce, plain.length);
+      try {
+        for (let at = 0; at < plain.length; at += maxAppendBytes) {
+          if (at > 0) { await yieldTurn(); if (!staged.has(ref)) return 'unavailable'; }
+          keep(s, sealer.push(plain.subarray(at, at + maxAppendBytes)));
+        }
+        keep(s, sealer.finish());
+      } finally { sealer.dispose(); }
     } finally { plain.fill(0); s.image?.fill(0); s.image = null; }
     s.size = plain.length; s.type = `image/${r.format}`; s.thumb = r.thumb ? { width: r.width, height: r.height, thumb: r.thumb } : null;
     s.digest = s.hash.digest(); s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
@@ -418,6 +442,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     signal?.throwIfAborted();
     return sealed ? openWhole(sealed, f, signal) : null;
   };
+  const viewer = createImageViewer({ live: ports.live, media: ports.media, record: firstFile, open: openFile });
   const animations = createAnimationLoader({ live: (ref) => !stopped && ports.live(ref), media: ports.media, record: firstFile, open: openFile });
   const self: Attachments = Object.freeze({
     begin(file: Readonly<{ name: string; type: string; size: number }>) {
@@ -504,7 +529,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (!isRef(messageRef) || !store || !ports.live(messageRef)) throw new Error('attachment refused');
       return readThumb(store, messageRef);
     },
-    image: (messageRef: string) => viewImage(messageRef, { live: ports.live, media: ports.media, record: firstFile, open: openFile }),
+    image: (messageRef: string) => viewer.view(messageRef),
     animation: (messageRef: string, requestRef: string) => track(animations.load(messageRef, requestRef)),
     cancelAnimation: (requestRef: string) => animations.cancel(requestRef),
     voice: (messageRef: string, signal: AbortSignal): Promise<VoiceFile> => track((async () => {
