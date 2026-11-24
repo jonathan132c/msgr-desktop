@@ -286,9 +286,13 @@ for (const { name, report } of reports) {
     assert.equal(t.motion.normal.easing, 'cubic-bezier(0.2, 0.9, 0.3, 1.1)');
     assert.equal(t.motion.reduced.timings.length, 0); assert.equal(t.motion.reduced.name, 'none');
     assert.deepEqual(report.toastScreenshots, toastShots(report.platform, report.arch));
+    const shots = [];
     for (const file of report.toastScreenshots) {
       const bytes = await readFile(new URL(file, reportsDir)); assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+      shots.push(bytes);
     }
+    // Each theme's screenshot is its own painted frame: a capture taken before the theme repainted repeats the other one.
+    assert.ok(!shots[0].equals(shots[1]), 'the dark and light toast screenshots are different frames');
   });
   test(`${name}: the report carries no host-absolute path`, async () => {
     const text = await readFile(new URL(name, reportsDir), 'utf8');
