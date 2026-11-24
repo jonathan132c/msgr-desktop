@@ -5,8 +5,10 @@ import type { CapabilityHandlersFor } from './security.js';
  * Settings > Help and About (MSGR-16.12-DESKTOP), reached only through dispatchCapability(). It holds NO store, link, native or
  * network port: only the three injected ports below, so no account, device or key material is reachable from it.
  *   - about.status {} -> {version}: the app's own version (main.ts binds app.getVersion()), answered only when it matches
- *     versionGrammar (a dotted release with an optional pre-release tag); anything else refuses the whole call rather than
- *     showing a value nobody vouched for.
+ *     versionGrammar (a dotted release with an optional pre-release tag of [0-9A-Za-z.-] after the '-'); anything else refuses the
+ *     whole call rather than showing a value nobody vouched for. versionGrammar is THE one definition: the release-notes build
+ *     step (scripts/release-notes.mjs) imports it from the compiled module, so a version it stamps is one this answers
+ *     (MSGR-11.171-DESKTOP).
  *   - about.openLink {link} -> {opened}: `link` names one entry of the CLOSED aboutLinks table; the renderer never carries a URL.
  *     The fixed URL is re-checked by links.ts allowedLinkUrl() (credential-free http/https with a host, the message-link
  *     grammar) and only then handed to the injected opener (main.ts: shell.openExternal, the OS default browser; the window
@@ -19,7 +21,7 @@ import type { CapabilityHandlersFor } from './security.js';
  */
 export const aboutLinks: Readonly<Record<string, string>> = Object.freeze({ license: 'https://www.gnu.org/licenses/agpl-3.0.html' });
 export const minOpenIntervalMs = 1000;
-export const versionGrammar = /^\d{1,9}\.\d{1,9}\.\d{1,9}(?:-[0-9A-Za-z.]{1,64})?$/;
+export const versionGrammar = /^\d{1,9}\.\d{1,9}\.\d{1,9}(?:-[0-9A-Za-z.-]{1,64})?$/;
 export type AboutPorts = Readonly<{ version: () => string; open: (url: string) => Promise<void>; now: () => number }>;
 const refused = () => new Error('about refused');
 
