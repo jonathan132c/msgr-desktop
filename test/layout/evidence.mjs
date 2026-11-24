@@ -62,7 +62,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-19.3-DESKTOP: the in-app toast script, its theme file and the layout probe's toast measurement.
   'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs',
   // MSGR-23.4-DESKTOP: the Stories column's script (its styles live in workspace.css above).
-  'src/renderer/stories.js']);
+  'src/renderer/stories.js',
+  // MSGR-16.1-DESKTOP: the privacy script and the synced settings it shows in Settings > Privacy.
+  'src/renderer/privacy.js']);
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */

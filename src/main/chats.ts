@@ -3,6 +3,7 @@ import { acceptKey, chatAccountState, readAccountState } from './account-sync-re
 import { blockDecides } from './messages-policy.js';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
+import { privacyOver } from './privacy-state.js';
 import type { SyncedConversation } from './sync-codec.js';
 import { isLowerUuid } from './sync-codec.js';
 import { readApplied, type AppliedState } from './sync.js';
@@ -201,8 +202,11 @@ export function createChats(ports: ChatsPorts): Chats {
       const store = ports.linked() ? ports.store() : null;
       if (!store || !isLowerUuid(aci)) return false;
       const applied = readApplied(store);
-      if (applied?.settings.typingIndicators !== true) return false;
+      if (!applied) return false;
       const versions = readAccountState(store).versions;
+      // MSGR-16.1-DESKTOP: the EFFECTIVE switch (privacy-state.ts: converged privacySync over the snapshot, a pending restrictive
+      // change or an unapplied retry fails closed), never the snapshot alone; over the two records already read here.
+      if (privacyOver(store, applied, versions)?.typingIndicators !== true) return false;
       const direct = applied.conversations.filter((c) => c.kind === 'direct' && c.recipientAci === aci);
       // THE shared block rule: an existing block:<aci> key decides, so a newer Unblock wins over a stale snapshot flag.
       if (blockDecides(versions, applied.conversations, aci)) return false;

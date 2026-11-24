@@ -5,8 +5,8 @@ import { attachmentNamespace, attachmentRecordId } from './attachments.js';
 import { thumbNamespace, thumbRecordId } from './attachment-thumbs.js';
 import type { Chats } from './chats.js';
 import type { DeviceStore } from './device-store.js';
+import { readPrivacySettings } from './privacy-state.js';
 import type { MessageSearch } from './search.js';
-import { readApplied } from './sync.js';
 
 /**
  * Disappearing messages (MSGR-14.9-DESKTOP), main process only: the production expiry scheduler, the purge of an expired
@@ -65,7 +65,7 @@ export interface DisappearingPorts {
   search(): Pick<MessageSearch, 'sweepExpired'>;
   chats(): Pick<Chats, 'members' | 'activity' | 'recordConversationActivity' | 'settled'>;
   /** account-sync.ts emit(): local apply first, then one sealed own-device send. */
-  emit(event: SentSync | PrivacySync): Promise<EmitResult>;
+  emit(event: SentSync | PrivacySync | (() => PrivacySync | null)): Promise<EmitResult>;
 }
 export type Interval = (fn: () => void, ms: number) => () => void;
 export interface Disappearing {
@@ -102,7 +102,7 @@ export function createDisappearing(ports: DisappearingPorts): Disappearing {
   const linked = () => { try { return ports.linked(); } catch { return false; } };
   const ready = () => (linked() ? ports.store() : null);
   const listed = (ref: unknown) => { if (!isRef(ref)) throw refused(); return ports.chats().members().find((m) => m.row.ref === ref); };
-  const settings = (store: DisappearingStore) => readApplied(store)?.settings ?? null;
+  const settings = (store: DisappearingStore) => readPrivacySettings(store);
   /** The synced default (the privacySync reducer writes it into the applied settings), or null when unreadable / not synced yet. */
   const defaultOf = (store: DisappearingStore) => { try { return settings(store)?.defaultTimerSeconds ?? null; } catch { return null; } };
 
@@ -165,17 +165,22 @@ export function createDisappearing(ports: DisappearingPorts): Disappearing {
       if (!isPreset(seconds)) throw refused();
       const store = ready();
       if (!store) return false;
-      const state = readAccountState(store), s = settings(store);
-      if (!s) return false;
-      const converged = state.versions.privacy ? JSON.parse(state.versions.privacy[1]) as Record<string, unknown> : null;
-      const flag = (k: 'readReceipts' | 'typingIndicators' | 'linkPreviews') => (typeof converged?.[k] === 'boolean' ? converged[k] as boolean : s[k]);
-      const current = typeof converged?.defaultTimerSeconds === 'number' ? converged.defaultTimerSeconds : s.defaultTimerSeconds;
-      if (current === seconds) return true;
-      const timestamp = Math.max(ports.now(), (state.versions.privacy?.[0] ?? -1) + 1);
-      const outcome = await ports.emit({ v: 1, kind: 'privacySync', timestamp, readReceipts: flag('readReceipts'), typingIndicators: flag('typingIndicators'),
-        linkPreviews: flag('linkPreviews'), defaultTimerSeconds: seconds });
+      // MSGR-16.1-DESKTOP: read/build on the account-sync lane, just like the privacy switches; untouched fields cannot race.
+      let available = false;
+      const outcome = await ports.emit(() => {
+        const s = ready() === store ? readPrivacySettings(store, false) : null;
+        if (!s) return null;
+        available = true;
+        if (s.defaultTimerSeconds === seconds) return null;
+        const state = readAccountState(store);
+        const timestamp = Math.max(ports.now(), (state.versions.privacy?.[0] ?? -1) + 1);
+        return { v: 1, kind: 'privacySync', timestamp, readReceipts: s.readReceipts, typingIndicators: s.typingIndicators,
+          linkPreviews: s.linkPreviews, defaultTimerSeconds: seconds };
+      });
+      if (!available) return false;
       if (outcome === 'refused') throw refused();
-      return outcome === 'sent' || outcome === 'unsent' || outcome === 'unchanged';
+      return (outcome === 'sent' || outcome === 'unsent' || outcome === 'unchanged')
+        && ready() === store && readPrivacySettings(store, false)?.defaultTimerSeconds === seconds;
     }),
     settled: async () => { await queue.catch(() => undefined); },
   });

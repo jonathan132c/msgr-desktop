@@ -1,0 +1,57 @@
+{
+  "ticket": "MSGR-16.1-DESKTOP",
+  "generatedBy": "scripts/privacy-contract-receipts.mjs",
+  "coverage": "local proposal/compiled codec/independent vector only",
+  "proposal": {
+    "file": "contracts/msgr-16-1-desktop.yaml",
+    "sha256": "9b5f8c62aa35d7722c13193bc1d06785dc0c5a52882851e55469e23744f47e96"
+  },
+  "vector": {
+    "file": "test/fixtures/privacy/number-vector.json",
+    "sha256": "2db864d6dcf8da30d9b0ee4743bbf8955b821dc712b07653f1f56c14d1fc8234",
+    "paddedSha256": "f9ba077588b83c6a92e49ae7be98713f11459d0970207bd516a748f83766d5a0"
+  },
+  "codec": {
+    "sourceSha256": "c74a87e57020aabee07d428a07dcee68479eb9be3bb735fbb8c21d90d434e05b",
+    "compiledSha256": "9c20788ba70b1ffc33722c2b4606e2cfffd23bba822e851637ce09222b4c9756"
+  },
+  "wire": {
+    "v": "v",
+    "numberPrivacySync.kind": "kind",
+    "numberPrivacySync.timestamp": "timestamp",
+    "numberPrivacySync.numberVisibility": "numberVisibility",
+    "numberPrivacySync.findByNumber": "findByNumber"
+  },
+  "enums": {
+    "numberPrivacySync.kind": [
+      "numberPrivacySync"
+    ],
+    "numberPrivacySync.numberVisibility": [
+      "nobody",
+      "myContacts",
+      "everyone"
+    ],
+    "numberPrivacySync.findByNumber": [
+      "everyone",
+      "nobody"
+    ]
+  },
+  "publishedFamilies": [
+    "text",
+    "reaction",
+    "edit",
+    "pin",
+    "timerUpdate",
+    "readSync",
+    "deleteSync",
+    "blockSync",
+    "folderSync",
+    "privacySync"
+  ],
+  "deferred": [
+    "live privacySync phone convergence",
+    "live numberPrivacySync phone convergence",
+    "workflow contract publication",
+    "OS screen reader/device/signing/release checks"
+  ]
+}
