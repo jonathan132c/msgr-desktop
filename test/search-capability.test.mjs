@@ -1,7 +1,8 @@
 // MSGR-13.3-DESKTOP capabilities through the production dispatcher (security.ts dispatchCapability) over search-boundary.ts,
 // search.ts and chats.ts on state written only by production writers (fixtures/search/state.mjs): the registry entries,
 // refusals of malformed / over-long / foreign-sender requests, the exact response schemas, snapshot semantics and that only
-// opaque refs, titles, snippets, labels, timestamps, per-chat sequences and the outgoing flag cross IPC (no conversation id, message id, aci or hash).
+// opaque refs, titles, snippets, time labels, per-chat sequences and the outgoing flag cross IPC (no conversation id, message id, aci,
+// hash or timestamp; MSGR-11.163-DESKTOP: "time labels", the timeLabel strings, not timestamps).
 process.env.TZ = 'UTC';
 // MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';

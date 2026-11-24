@@ -204,6 +204,39 @@ test('AC5-away: toasts.css hides the region while away', async () => {
   assert.match(css, /#toasts\[data-away="true"\]\s*\{[^}]*visibility:\s*hidden/);
 });
 
+// MSGR-11.163-DESKTOP N4: shipped-CSS rule level (the node:test DOM does no layout, as MSGR-11.85 N2), NOT a measured layout:
+// each of at most three cards is capped at a third of the window less the inset on both edges and the two gaps, so the stack
+// fits; only the Open area scrolls, and #toasts itself stays an unclipped, click-through region.
+test('MSGR-11.163 N4: toasts.css caps each card so three fit the window, and the Open area scrolls', async () => {
+  const css = await readFile(new URL('../src/renderer/toasts.css', import.meta.url), 'utf8');
+  const js = await readFile(new URL('../src/renderer/toasts.js', import.meta.url), 'utf8');
+  const rules = (selector) => [...css.matchAll(new RegExp(`(?:^|\\n)${selector}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(';');
+  assert.match(rules('\\.toast'), /max-height:\s*calc\(\(100vh - 2 \* var\(--toast-inset\) - 2 \* var\(--toast-gap\)\) \/ 3\)/, 'capped at the viewport minus the inset on both edges');
+  assert.match(js, /\bcap = 3\b/, 'the divisor is toasts.js’s own card cap');
+  assert.match(rules('\\.toast-open'), /overflow-y:\s*auto/, 'a long message scrolls inside its card');
+  assert.match(rules('#toasts'), /pointer-events:\s*none/); assert.doesNotMatch(rules('#toasts'), /overflow/, 'no scroll container clips the cards’ shadow or entry');
+});
+
+// MSGR-11.163-DESKTOP N5: an untinted chat's toast avatar is the chat row's neutral pair; a tinted one keeps its tint.
+test('MSGR-11.163 N5: an untinted row’s toast avatar is neutral like its row, a green row’s stays green', () => use(async (f) => {
+  const css = await readFile(new URL('../src/renderer/toasts.css', import.meta.url), 'utf8');
+  const base = /(?:^|\n)\.toast-avatar\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+  assert.match(base, /background:\s*var\(--color-raised\)/); assert.match(base, /(?:^|;)\s*color:\s*var\(--color-text\)/);
+  assert.doesNotMatch(base, /--color-accent-soft|--color-accent\b/, 'no accent default for a chat whose row is neutral');
+  assert.match(css, /\.toast-avatar\.tint-green\s*\{[^}]*background:\s*var\(--color-tint-green\)/, 'the green tint is kept');
+  const v = await f.load(); await v.open('mara');
+  const avatarOf = (card) => card.children[0].children[0];
+  // A real arrival mirrors its row: no tint -> plain toast-avatar, else the row's own tint class.
+  const card = await newest(f, v, 'dad', 'mirrors the row'), tint = v.row(names.dad).dataset.tint;
+  assert.equal(avatarOf(card).className, tint ? `toast-avatar tint-${tint}` : 'toast-avatar');
+  // Both cases, whatever per-launch tint the refs drew: the row's data-tint written as chats.js writes it ('' for Note to Self).
+  for (const [who, rowTint, expected] of [['jonas', '', 'toast-avatar'], ['priya', 'green', 'toast-avatar tint-green']]) {
+    const row = v.row(names[who]); row.dataset.tint = rowTint;
+    v.by('toasts').dispatch('msgr:incoming', { detail: { ref: row.dataset.ref, messages: [{ text: `${who} words` }] } });
+    assert.equal(avatarOf(v.cards()[0]).className, expected, `${who} (${rowTint || 'untinted'})`);
+  }
+}));
+
 test('AC5-explicit-dismissal and stale callback cannot drop replacement', () => use(async (f) => {
   const v = await f.load(); await v.open('union'); const card = await newest(f, v);
   const stale = v.timers.find((t) => t.ms === 6000).fn; await newest(f, v, 'dad', 'Dad message');
