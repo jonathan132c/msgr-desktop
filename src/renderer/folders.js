@@ -83,12 +83,24 @@
 
   // Window-local sound mutes, keyed by the same opaque ref as the menu, never by a row position or a title.
   const soundMutes = new Set();
+  // MSGR-11.164-DESKTOP: the state is also SHOWN (workspace.css's data-muted="true" rule) and said in the row's accessible name,
+  // which overrides the CSS text for assistive tech. chats.js rewrites that name on each repaint, before data-state moves.
+  // Only a name this script wrote is stripped (a chat title may itself end in the suffix).
+  const mutedSuffix = ', sounds muted', named = new WeakMap();
+  const markMuted = (row, on) => {
+    row.dataset.muted = String(on);
+    const name = row.getAttribute('aria-label');
+    if (typeof name !== 'string') return;
+    const base = named.get(row) === name ? name.slice(0, -mutedSuffix.length) : name, next = on ? base + mutedSuffix : base;
+    if (next !== name) row.setAttribute('aria-label', next);
+    if (on) named.set(row, next); else named.delete(row);
+  };
   const reflectSoundMutes = () => {
     if (rows.dataset.state === 'unlinked') soundMutes.clear();
     if (rows.dataset.state !== 'linked' && rows.dataset.state !== 'unlinked') return;
     const present = new Set(Array.from(rows.children).map((r) => r.dataset.ref));
     for (const ref of soundMutes) if (!present.has(ref)) soundMutes.delete(ref);
-    for (const row of rows.children) row.dataset.muted = String(soundMutes.has(row.dataset.ref));
+    for (const row of rows.children) markMuted(row, soundMutes.has(row.dataset.ref));
   };
   // A completed list answer, rather than transient node moves, decides which chats still exist.
   new MutationObserver(reflectSoundMutes).observe(rows, { attributes: true, attributeFilter: ['data-state'] });
@@ -416,7 +428,7 @@
       const row = rowFor(ref);
       if (row && rows.dataset.state === 'linked') {
         if (soundMutes.has(ref)) soundMutes.delete(ref); else soundMutes.add(ref);
-        row.dataset.muted = String(soundMutes.has(ref));
+        markMuted(row, soundMutes.has(ref));
         outcome = 'done';
       }
     } else if (b === act.read) outcome = (await bridge.invoke('messages.read', { chatRef: ref }).catch(() => null))?.done === true ? 'done' : 'refused';
