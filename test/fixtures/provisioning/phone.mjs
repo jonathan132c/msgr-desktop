@@ -45,14 +45,22 @@ export function fakeChannel(address) {
     get closed() { return closed; },
   };
 }
-/** Controlled ports: channels are recorded, putLink answers from `respond`, time from `clock`. */
+/**
+ * Controlled ports: channels are recorded, putLink answers from `respond`, time from `clock`. MSGR-11.59-DESKTOP: every
+ * timer the flow arms is recorded in `timers` ({ms, fire(), force(), cancelled}); nothing fires until the test calls fire()
+ * (a no-op once cancelled) or force() (fires even after a cancel: a timer whose cancel raced its expiry).
+ */
 export function controlledPorts({ native, store, respond, clock = { now: 1_700_000_000_000 } }) {
-  const channels = [], puts = [];
+  const channels = [], puts = [], timers = [];
   let counter = 0;
   return {
-    channels, puts, clock,
+    channels, puts, clock, timers,
     ports: {
       native, store, now: () => clock.now,
+      timer: (ms, fire) => {
+        const armed = { ms, cancelled: false, fire: () => { if (!armed.cancelled) fire(); }, force: () => fire() };
+        timers.push(armed); return () => { armed.cancelled = true; };
+      },
       openChannel: async () => {
         const address = Buffer.alloc(16, ++counter).toString('base64url');
         const channel = fakeChannel(address); channels.push(channel); return channel;

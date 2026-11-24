@@ -390,11 +390,16 @@ test('AC2 crash store: a record that cannot fit is dropped before any stored lin
 // Absence scan over the production main process: no network or analytics path exists, so with default settings
 // there is nothing that COULD send an analytics/crash request (not merely a request that happens to fail).
 const networkPatterns = [/\bnet\.(request|fetch)\b/, /\bfetch\s*\(/, /\bhttps?\.(request|get)\b/, /from ['"](node:)?https?['"]/,
-  /\bsubmitURL\b/, /uploadToServer\s*:\s*true/, /setUploadToServer/, /import[^;]*\b(analytics|telemetry|sentry|segment|mixpanel)\b/i];
+  /\bsubmitURL\b/, /uploadToServer\s*:\s*true/, /setUploadToServer/, /import[^;]*\b(analytics|telemetry|sentry|segment|mixpanel)\b/i,
+  // MSGR-11.59-DESKTOP N1: the global WebSocket needs no import, so a socket constructor is its own pattern.
+  /\bnew\s+WebSocket\b/];
 const networkHits = (text) => networkPatterns.filter((p) => p.test(text)).map(String);
 test('AC1 no request: the scan catches a planted network or upload call (not vacuous)', () => {
   for (const planted of ["net.request('https://x')", "await fetch('https://x')", "https.request(opts)", "import https from 'node:https'",
-    "crashReporter.start({ submitURL: 'https://x', uploadToServer: true })", "import { init } from 'analytics'"]) {
+    "crashReporter.start({ submitURL: 'https://x', uploadToServer: true })", "import { init } from 'analytics'",
+    // MSGR-11.59 N1: no earlier pattern matched a socket constructor. The fix IS this scan, so the overlaid pre-fix run
+    // (fixtures/provisioning/prefix-red-msgr-11-59.mjs) cannot show it red; the gap is the base pattern list itself.
+    "new WebSocket('wss://x')"]) {
     assert.notDeepEqual(networkHits(planted), [], planted);
   }
 });
@@ -407,9 +412,13 @@ test('AC1 no request: the scan catches a planted network or upload call (not vac
 // (DELETE /v1/devices/:id and the 401 probe, same origin, only while linked). The fourth is MSGR-14.10-DESKTOP's
 // attachment-ports signedTransfer (a bare https PUT/GET of ciphertext to the server-minted signed URL, no credential).
 // The fifth is MSGR-14.16-DESKTOP's link-preview-ports (the sending computer's https GET of the page a user explicitly asked
-// to preview, every hop's address validated first, no credential). All are pinned to exactly their known hits.
+// to preview, every hop's address validated first, no credential). MSGR-11.59-DESKTOP N1: the two main-process sockets are
+// reviewed paths too: link-ports socketChannel's provisioning wss socket (MSGR-12.6-DESKTOP, to the configured origin only)
+// and unlink-ports' authenticated wss /v1/websocket watcher (MSGR-12.9 / 12.12-DESKTOP, only while linked); each module's
+// one `new WebSocket` is part of its pin. All are pinned to exactly their known hits.
 const updateNetwork = Object.freeze({ updater: [String(networkPatterns[1])], 'update-ports': [String(networkPatterns[3])],
-  'link-ports': [String(networkPatterns[3])], 'unlink-ports': [String(networkPatterns[3])], 'attachment-ports': [String(networkPatterns[3])],
+  'link-ports': [String(networkPatterns[3]), String(networkPatterns[8])],
+  'unlink-ports': [String(networkPatterns[3]), String(networkPatterns[8])], 'attachment-ports': [String(networkPatterns[3])],
   'link-preview-ports': [String(networkPatterns[3])] });
 test('AC1 no request: the compiled main process and its sources contain no network, upload or analytics call', async () => {
   const files = [];
