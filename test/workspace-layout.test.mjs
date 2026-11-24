@@ -237,6 +237,29 @@ for (const { name, report } of reports) {
     }
     assert.equal(p[0].light, p[1].light); assert.equal(p[0].dark, p[1].dark);
   });
+  // MSGR-11.148-DESKTOP, MEASURED in the production window in both active themes: each card's preview and label/hint group sit
+  // 10 px apart and the label and hint 2 px; each preview's border is its own mode's (DesktopSettings.dc.html:136-142) and the
+  // same in either theme; the accent is on the outgoing bubble(s); the settings column's 1 px right border is --color-raised.
+  test(`MSGR-11.148-DESKTOP ${name}: the Appearance cards' measured gaps, fixed preview borders, accent bubbles and the column border`, () => {
+    const p = report.measurements.appearancePreviews;
+    assert.deepEqual(p.map((x) => x.theme), ['light', 'dark']);
+    for (const x of p) {
+      assert.deepEqual(x.cards.map((c) => c.choice), ['system', 'light', 'dark']);
+      const border = { system: x.lines['light-color-line-strong'], light: x.lines['light-color-line'], dark: x.lines['dark-color-line'] };
+      const accent = { system: [x.tokens['light-color-accent'], x.tokens['dark-color-accent']], light: [x.tokens['light-color-accent']], dark: [x.tokens['dark-color-accent']] };
+      for (const c of x.cards) {
+        assert.ok(near(c.previewToGroup, 10, 0.5), `${x.theme}/${c.choice}: preview to group ${c.previewToGroup}`);
+        assert.ok(near(c.labelToHint, 2, 0.5), `${x.theme}/${c.choice}: label to hint ${c.labelToHint}`);
+        assert.equal(c.border, border[c.choice], `${x.theme}/${c.choice} border`);
+        assert.deepEqual(c.outgoing, accent[c.choice], `${x.theme}/${c.choice} accent bubble(s)`);
+      }
+      assert.deepEqual(x.navBorder, { width: '1px', color: x.lines['color-raised'] });
+      assert.notEqual(x.lines['color-raised'], x.lines['color-line'], 'the measured border tells --color-raised from --color-line');
+    }
+    assert.deepEqual(p[0].lines['light-color-line'], 'rgb(213, 218, 211)'); assert.deepEqual(p[0].lines['dark-color-line'], 'rgb(42, 51, 56)');
+    assert.deepEqual(p[0].lines['light-color-line-strong'], 'rgb(169, 178, 172)');
+    assert.deepEqual(p[0].cards.map((c) => c.border), p[1].cards.map((c) => c.border), 'the preview borders do not follow the active theme');
+  });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));
     for (const file of report.screenshots) {
