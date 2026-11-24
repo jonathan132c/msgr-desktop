@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "115c14b357e2898a86f1b02701e7d7c36546d37aa5819dc410d1cdd34d1bd6cc",
-  "startedAt": "2026-11-24T04:37:17.196Z",
+  "sourceDigest": "4ff7f84f02b0dec58a8a1b7b0c53906aaa0ace394cc56f47f268a9b3321b36a2",
+  "startedAt": "2026-11-24T06:24:46.830Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -84,7 +84,7 @@
       "name": "MSGR-23.13: a story video plays from a blob: URL under the production CSP and request filter; a remote media URL stays refused",
       "pass": true,
       "observed": {
-        "recorded": 1676,
+        "recorded": 1482,
         "outcome": "metadata",
         "played": "playing",
         "blobViolations": [],
@@ -1026,6 +1026,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-24T04:37:40.081Z",
+  "finishedAt": "2026-11-24T06:25:02.512Z",
   "result": "pass"
 }

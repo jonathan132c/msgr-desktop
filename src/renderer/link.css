@@ -57,6 +57,9 @@ main.link-page #update { margin-top: var(--link-layout-gap); }
   border: 1px solid var(--color-line); border-radius: var(--radius-3); color: var(--color-text); }
 /* MSGR-11.60-DESKTOP: display:flex above overrides the UA [hidden] rule, so the unlinked This computer row needs this. */
 .devices-item[hidden] { display: none; }
+/* MSGR-11.66-DESKTOP: the Messages region's queued-send cards stack, so they are separated by a token gap; scoped to
+   #delivery-pending so Linked devices and every other .devices-list keeps its layout. */
+#delivery-pending { display: flex; flex-direction: column; gap: var(--space-2); }
 .devices-name { color: var(--color-muted); }
 .devices-button { min-height: var(--size-control); padding: 0 18px; border: 1px solid currentColor; border-radius: var(--radius-2);
   background: none; color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
