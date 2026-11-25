@@ -23,6 +23,8 @@
 //     automatic preview failed is not asked again automatically (no retry loop) until the draft's first https link changes.
 //     A card the user removed (Remove, Escape) is not regenerated automatically while the draft keeps that first https link
 //     (per chat; a changed link or an answered send forgets it); Generate preview stays offered and overrides it.
+//     MSGR-11.181-DESKTOP: an expiry while Generate preview itself has keyboard focus (tabbed to, no input) makes nothing, so
+//     the automatic start never disables and hides the focused control.
 //   - Transcript: every message row of the ACTIVE #transcript whose text holds an https link is asked ONCE per text over
 //     preview.card (by the selected chat's ref and the row's message ref; a chat switch during an ask drops its answer and
 //     asks nothing more for the previous chat, MSGR-11.103-DESKTOP) and a stored card is rendered INTO the bubble as its FIRST
@@ -95,9 +97,13 @@
   let autoTimer = null;
   const disarm = () => { if (autoTimer !== null) { clearTimeout(autoTimer); autoTimer = null; } };
   // compose.js keeps an edited message separate from the chat draft: no save may ever persist edit text.
+  // MSGR-11.181-DESKTOP: Tab fires no input, so a timer armed by typing survives a move to Generate preview; an automatic start
+  // then would disable and hide the focused control, dropping keyboard focus to the document. While Generate has focus the
+  // expiry makes nothing (the user is about to press it; explicit always overrides) and the next input re-arms.
   const autoEligible = () => {
     const url = firstHttps(field.value);
-    return chip.dataset.state === 'offer' && composer?.dataset.mode !== 'edit' && url !== null && dismissed.get(ref) !== url && autoFailed.get(ref) !== url;
+    return chip.dataset.state === 'offer' && composer?.dataset.mode !== 'edit' && url !== null && dismissed.get(ref) !== url && autoFailed.get(ref) !== url
+      && document.activeElement !== generate;
   };
   /** Re-armed by every edit of the field; its expiry re-checks everything, since a switch, a send or edit mode may come first. */
   const arm = () => {
