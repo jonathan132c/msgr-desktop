@@ -137,7 +137,8 @@ export async function linkPreviewProbe({ check, within, wc }) {
     await run("document.getElementById('composer-field').focus()", 'focus composer');
     await wc.insertText('Read https://news.example/preview');
     const offer = await until("by('composer-preview').dataset.state === 'offer'", 'offer after trusted text input');
-    const offerImage = await capture('offer');
+    // MSGR-14.27-DESKTOP: the input also armed the automatic trigger (1200 ms idle); the trusted Generate goes first, at once,
+    // so this explicit path is measured. The offer screenshot is taken once the removed preview's offer is back (below).
     await click('#composer-preview-generate', 'trusted Generate');
     // data-state loading precedes the save/fetch. Wait on its bridge answer's entry into the controlled fetch as well.
     await until("by('composer-preview').dataset.state === 'loading' && by('composer-preview-generate').disabled", 'loading shown');
@@ -146,20 +147,23 @@ export async function linkPreviewProbe({ check, within, wc }) {
     // The direct page request is signalled in main; no fixed sleep or process inspection.
     await within(fetched, 20000, 'preview: controlled page fetch started');
     const loading = await run(stateSource, 'loading appearance'), loadingImage = await capture('loading');
-    check('preview: trusted Generate saves the authoritative draft and starts exactly one controlled fetch',
-      calls.generate === 1 && calls.draftMatched && pages.length === 1 && loading.state === 'loading',
-      { generate: calls.generate, draftMatched: calls.draftMatched, fetches: pages.length });
-    check('preview: loading Generate is visibly disabled at the shared control height, with Remove and Send usable',
-      offer.visible && !offer.disabled && offer.color === offer.text && offer.cursor === 'pointer' && offer.height === offer.control
-      && loading.visible && loading.disabled && loading.color === loading.muted && loading.color !== offer.color && loading.cursor === 'default'
-      && loading.height === loading.control && loading.control > 0 && loading.remove && loading.send && loading.focus === 'composer-preview-remove',
-      { offer, loading, screenshots: [offerImage, loadingImage] });
+    // Observed now, reported (in the required order) once the offer screenshot below exists.
+    const generated = { generate: calls.generate, draftMatched: calls.draftMatched, fetches: pages.length };
     await escape();
     const first = await until("by('composer-quote').hidden", 'first Escape handled by quote');
     const kept = first.state === 'loading' && calls.cancel === 0 && !pages[0].signal.aborted;
     await escape();
     const second = await until("by('composer-preview').dataset.state === 'offer'", 'second Escape cancels preview');
     await within(cancelled, 20000, 'preview: cancellation handler completed');
+    // The removed preview is not made again automatically for the same link, so this offer stays as it is captured.
+    const offerImage = await capture('offer');
+    check('preview: trusted Generate saves the authoritative draft and starts exactly one controlled fetch',
+      generated.generate === 1 && generated.draftMatched && generated.fetches === 1 && loading.state === 'loading', generated);
+    check('preview: loading Generate is visibly disabled at the shared control height, with Remove and Send usable',
+      offer.visible && !offer.disabled && offer.color === offer.text && offer.cursor === 'pointer' && offer.height === offer.control
+      && loading.visible && loading.disabled && loading.color === loading.muted && loading.color !== offer.color && loading.cursor === 'default'
+      && loading.height === loading.control && loading.control > 0 && loading.remove && loading.send && loading.focus === 'composer-preview-remove',
+      { offer, loading, screenshots: [offerImage, loadingImage] });
     check('preview: quote-handled Escape preserves the loading preview and an unhandled Escape cancels it',
       kept && !second.quote && calls.cancel === 1 && pages[0].signal.aborted,
       { firstState: first.state, quoteAfterFirst: first.quote, secondState: second.state, cancellations: calls.cancel, aborted: pages[0].signal.aborted });
