@@ -58,5 +58,22 @@ runs that suite against the base `preview.js` (all 13 red: no automatic path) an
 candidates, so the guard halves that pass trivially on the base are shown red too: removal not remembered (R4), failed link
 retried (R5, R9), answered `off` not remembered (R3). "Zero outbound preview requests" is asserted at the page-fetch seam (the
 only network producer, main-owned); with the setting off the renderer still makes ONE `preview.generate` ask, answered `off`
-before any fetch, and none after it. The launch probe now clicks Generate before taking the offer screenshot (taken once the
-removed preview's offer is back), so its explicit-path measurement cannot race the automatic trigger.
+before any fetch, and none after it. The launch probe clicks Generate before taking the offer screenshot (taken once the
+removed preview's offer is back); MSGR-11.181 below closes the race that ordering left with the real automatic timer.
+
+## MSGR-11.181 review nits of MSGR-14.27
+
+Nit 2 (`preview.js`): Tab fires no `input`, so a timer armed by typing survived a move to Generate preview, and its expiry
+disabled and then hid the focused control (focus fell to the document). `autoEligible()` now also refuses while Generate
+preview has keyboard focus, so that expiry makes nothing; the next input re-arms, and the user's press of Generate is the
+explicit path. `MSGR-11.181 N1` in `test/link-preview-auto-ui.test.mjs` arms the timer, focuses Generate, expires exactly
+that timer and asserts no loading, no ask and no page fetch, then a positive control from the field.
+[retained/msgr-11-181-prefix-red.log](retained/msgr-11-181-prefix-red.log), written by `prefix-red-msgr-11-181.mjs <base>`,
+runs the suite against the base `preview.js`: N1 red, R1..R9 green. R5's last step now focuses the field before typing the
+next link (production returns focus to Generate after the explicit failure; typing happens in the field).
+
+Nit 1 (`test/probe/link-preview.mjs`): `wc.insertText` is trusted input and arms the real 1200 ms timer, which raced the
+probe's explicit-path checks. The offer wait now focuses Generate preview the moment it is offered, so under nit 2's guard an
+expiry is inert. The IPC hops between `insertText` and that wait remain the only window an expiry could hit; such a run fails
+the probe's one-generate / one-fetch / focus checks loudly. This race has no deterministic red (a wall-clock timer against
+real IPC), so it is fixed on best reading. The launch probe, layout and transcript bench were re-run (both files are digested).

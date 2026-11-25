@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "a122a23c7ce0c2d0a3a381f79d16e7ee37e4cf0f8097b48343a15a502294969a",
-  "startedAt": "2026-11-25T00:00:43.614Z",
+  "sourceDigest": "90051fa938e7de2ae736fca874e640f39a2ed487cb90a4a5a95a35d65c3b8ba1",
+  "startedAt": "2026-11-25T01:08:14.176Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -856,7 +856,7 @@
           "text": "rgb(238, 241, 236)",
           "remove": false,
           "send": true,
-          "focus": "composer-field",
+          "focus": "composer-preview-generate",
           "quote": true,
           "quotes": 1,
           "answers": 0,
@@ -1012,6 +1012,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-25T00:00:55.986Z",
+  "finishedAt": "2026-11-25T01:08:26.659Z",
   "result": "pass"
 }

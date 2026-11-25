@@ -1,0 +1,25 @@
+# MSGR-11.181-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: e7f4d954531a66027958780b538450ecc2bfe4b8. MSGR_RENDERER_SRC=<work>/base node --test test/link-preview-auto-ui.test.mjs, the renderer copied from src/renderer with preview.js
+# replaced by the base commit's (see test/fixtures/link-preview/prefix-red-msgr-11-181.mjs); dist/ is the current build.
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted.
+
+## candidate base (exit 1)
+ok 1 - MSGR-14.27 R1 typing a message with an https link shows its card automatically once typing pauses, with no Generate press
+ok 2 - MSGR-14.27 R2 pasting a message (one input event) makes the card for its FIRST valid https link
+ok 3 - MSGR-14.27 R3 with the link preview setting ON (control): one fetch
+ok 4 - MSGR-14.27 R3 with the link preview setting OFF: no fetch, no card, no further asks
+ok 5 - MSGR-14.27 R4 a removed automatic card is not made again while the same first link stays; a different link is
+ok 6 - MSGR-14.27 R4 an Escape-removed card stays removed until a send; the next draft with the same link gets its card again
+ok 7 - MSGR-14.27 R4 an explicit Generate preview overrides the removal
+ok 8 - MSGR-14.27 R5 a failed automatic preview is silent, never retried automatically for that link, and Generate stays offered
+ok 9 - MSGR-14.27 R6 nothing is made automatically in edit mode or outside a direct chat (Note to Self)
+ok 10 - MSGR-14.27 R8 a chat switch before the pause ends stops the armed timer: nothing is made
+ok 11 - MSGR-14.27 R8 a send before the pause ends stops the armed timer: nothing is made
+ok 12 - MSGR-14.27 R8 a Escape before the pause ends stops the armed timer: nothing is made
+not ok 13 - MSGR-11.181 N1 an armed automatic timer expiring while Generate preview has keyboard focus makes nothing; Generate stays usable
+  error: |-
+    Generate preview stays offered and enabled
+ok 14 - MSGR-14.27 R9 an automatic ask inside the boundary's 1000 ms throttle is answered failed, fetches nothing and stays silent
+# tests 14
+# pass 13
+# fail 1

@@ -166,6 +166,9 @@ test('MSGR-14.27 R5 a failed automatic preview is silent, never retried automati
     await u.view.until(() => u.chip.dataset.answers === '2', 'the explicit generate was answered');
     assert.match(note(u).textContent, /Couldn't make a link preview/, 'an explicit failure is still said');
     u.clock.now = 10_000;
+    // The explicit failure returned focus to Generate preview; typing the next link happens in the field (MSGR-11.181: an
+    // expiry while Generate has focus makes nothing).
+    u.field.focus();
     u.type(`see ${URL2}`);
     expire(u, 'a changed link may be tried automatically again');
     await u.page(2, 'the new link was fetched');
@@ -212,6 +215,34 @@ for (const stop of ['chat switch', 'send', 'Escape']) test(`MSGR-14.27 R8 a ${st
     await u.view.idle();
     assert.deepEqual([u.asks('preview.generate').length, u.pages.length], [0, 0]);
     assert.notEqual(u.shows().state, 'loading');
+  } finally { await u.cleanup(); }
+});
+
+// MSGR-11.181-DESKTOP nit 2: Tab fires no input event, so the timer armed by typing stays armed when the user tabs to Generate
+// preview; its expiry must not start the automatic preview, which would disable and then hide the focused control.
+test('MSGR-11.181 N1 an armed automatic timer expiring while Generate preview has keyboard focus makes nothing; Generate stays usable', async () => {
+  const u = await previewUi();
+  try {
+    await u.view.open(MARA);
+    u.type(`see ${URL1}`);
+    assert.equal(armed(u).length, 1, 'the input armed the automatic timer');
+    const generate = u.view.by('composer-preview-generate');
+    generate.focus(); // Tab from the field: no input event, so nothing disarms the timer
+    expire(u, 'pause while Generate preview has focus');
+    // An automatic start would show loading at once (Generate disabled under the focus), before any bridge call.
+    assert.deepEqual([u.shows().state, u.shows().generate, generate.disabled], ['offer', true, false], 'Generate preview stays offered and enabled');
+    await u.view.idle();
+    assert.equal(u.asks('preview.generate').length, 0, 'the expiry asked nothing while Generate preview had focus');
+    assert.equal(u.pages.length, 0, 'zero outbound preview requests');
+    assert.equal(u.view.focused(), generate, 'focus stays on Generate preview');
+    // Positive control: back in the field, the next pause makes the card automatically.
+    u.field.focus();
+    typeOn(u, ' ok');
+    expire(u, 'pause with focus back in the field');
+    await u.page(0, 'the automatic preview still runs from the field');
+    assert.equal(u.asks('preview.generate').length, 1);
+    u.pages[0].resolve(Buffer.from('page'));
+    await u.view.until(() => u.chip.dataset.state === 'ready', 'the automatic card is shown');
   } finally { await u.cleanup(); }
 });
 

@@ -136,9 +136,14 @@ export async function linkPreviewProbe({ check, within, wc }) {
     await until("by('composer-quote').dataset.quotes === '1'", 'quote staged');
     await run("document.getElementById('composer-field').focus()", 'focus composer');
     await wc.insertText('Read https://news.example/preview');
-    const offer = await until("by('composer-preview').dataset.state === 'offer'", 'offer after trusted text input');
-    // MSGR-14.27-DESKTOP: the input also armed the automatic trigger (1200 ms idle); the trusted Generate goes first, at once,
-    // so this explicit path is measured. The offer screenshot is taken once the removed preview's offer is back (below).
+    // MSGR-11.181-DESKTOP: the trusted input also armed the real 1200 ms automatic timer. The offer wait moves keyboard focus
+    // onto Generate preview the moment it is offered (script focus needs no trust; only an outline changes, not the measured
+    // colour or height), and preview.js makes nothing on an expiry while Generate has focus, so the measurements and the
+    // trusted click below drive the explicit path alone. Only the IPC hops between insertText and that wait could still see an
+    // expiry; such a run fails the one-generate / one-fetch / focus checks loudly instead of racing silently. The offer
+    // screenshot is taken once the removed preview's offer is back (below).
+    const offer = await until("by('composer-preview').dataset.state === 'offer' && (by('composer-preview-generate').focus(), document.activeElement === by('composer-preview-generate'))",
+      'offer after trusted text input, Generate focused');
     await click('#composer-preview-generate', 'trusted Generate');
     // data-state loading precedes the save/fetch. Wait on its bridge answer's entry into the controlled fetch as well.
     await until("by('composer-preview').dataset.state === 'loading' && by('composer-preview-generate').disabled", 'loading shown');
