@@ -1,0 +1,109 @@
+# MSGR-14.27-DESKTOP pre-fix red run and guard proofs (fix-cause rubric: the signal before the diff).
+# Base: bce656b1be7f68770c5cd9196baf74d0d5c2022d. Each run: MSGR_RENDERER_SRC=<work>/<candidate> node --test test/link-preview-auto-ui.test.mjs, the renderer copied from src/renderer with
+# preview.js replaced by the candidate (see test/fixtures/link-preview/prefix-red-msgr-14-27.mjs); dist/ is the current build.
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted.
+
+## candidate base (exit 1)
+not ok 1 - MSGR-14.27 R1 typing a message with an https link shows its card automatically once typing pauses, with no Generate press
+  error: |-
+    every keystroke re-armed ONE idle timer instead of asking per keystroke
+not ok 2 - MSGR-14.27 R2 pasting a message (one input event) makes the card for its FIRST valid https link
+  error: |-
+    pause after the paste: exactly one automatic timer is armed
+not ok 3 - MSGR-14.27 R3 with the link preview setting ON (control): one fetch
+  error: |-
+    pause after the paste: exactly one automatic timer is armed
+not ok 4 - MSGR-14.27 R3 with the link preview setting OFF: no fetch, no card, no further asks
+  error: |-
+    pause after the paste: exactly one automatic timer is armed
+not ok 5 - MSGR-14.27 R4 a removed automatic card is not made again while the same first link stays; a different link is
+  error: |-
+    first pause: exactly one automatic timer is armed
+not ok 6 - MSGR-14.27 R4 an Escape-removed card stays removed until a send; the next draft with the same link gets its card again
+  error: |-
+    first pause: exactly one automatic timer is armed
+not ok 7 - MSGR-14.27 R4 an explicit Generate preview overrides the removal
+  error: |-
+    first pause: exactly one automatic timer is armed
+not ok 8 - MSGR-14.27 R5 a failed automatic preview is silent, never retried automatically for that link, and Generate stays offered
+  error: |-
+    first pause: exactly one automatic timer is armed
+not ok 9 - MSGR-14.27 R6 nothing is made automatically in edit mode or outside a direct chat (Note to Self)
+  error: |-
+    armed in compose, expiring in edit mode: exactly one automatic timer is armed
+not ok 10 - MSGR-14.27 R8 a chat switch before the pause ends stops the armed timer: nothing is made
+  error: 'armed by the input'
+not ok 11 - MSGR-14.27 R8 a send before the pause ends stops the armed timer: nothing is made
+  error: 'armed by the input'
+not ok 12 - MSGR-14.27 R8 a Escape before the pause ends stops the armed timer: nothing is made
+  error: 'armed by the input'
+not ok 13 - MSGR-14.27 R9 an automatic ask inside the boundary's 1000 ms throttle is answered failed, fetches nothing and stays silent
+  error: |-
+    pause inside the throttle interval: exactly one automatic timer is armed
+# tests 13
+# pass 0
+# fail 13
+
+## candidate no-dismiss (exit 1)
+ok 1 - MSGR-14.27 R1 typing a message with an https link shows its card automatically once typing pauses, with no Generate press
+ok 2 - MSGR-14.27 R2 pasting a message (one input event) makes the card for its FIRST valid https link
+ok 3 - MSGR-14.27 R3 with the link preview setting ON (control): one fetch
+ok 4 - MSGR-14.27 R3 with the link preview setting OFF: no fetch, no card, no further asks
+not ok 5 - MSGR-14.27 R4 a removed automatic card is not made again while the same first link stays; a different link is
+  error: |-
+    the same first link: not armed again
+not ok 6 - MSGR-14.27 R4 an Escape-removed card stays removed until a send; the next draft with the same link gets its card again
+  error: |-
+    removed by Escape: not armed for the same link
+ok 7 - MSGR-14.27 R4 an explicit Generate preview overrides the removal
+ok 8 - MSGR-14.27 R5 a failed automatic preview is silent, never retried automatically for that link, and Generate stays offered
+ok 9 - MSGR-14.27 R6 nothing is made automatically in edit mode or outside a direct chat (Note to Self)
+ok 10 - MSGR-14.27 R8 a chat switch before the pause ends stops the armed timer: nothing is made
+ok 11 - MSGR-14.27 R8 a send before the pause ends stops the armed timer: nothing is made
+ok 12 - MSGR-14.27 R8 a Escape before the pause ends stops the armed timer: nothing is made
+ok 13 - MSGR-14.27 R9 an automatic ask inside the boundary's 1000 ms throttle is answered failed, fetches nothing and stays silent
+# tests 13
+# pass 11
+# fail 2
+
+## candidate no-retry-guard (exit 1)
+ok 1 - MSGR-14.27 R1 typing a message with an https link shows its card automatically once typing pauses, with no Generate press
+ok 2 - MSGR-14.27 R2 pasting a message (one input event) makes the card for its FIRST valid https link
+ok 3 - MSGR-14.27 R3 with the link preview setting ON (control): one fetch
+ok 4 - MSGR-14.27 R3 with the link preview setting OFF: no fetch, no card, no further asks
+ok 5 - MSGR-14.27 R4 a removed automatic card is not made again while the same first link stays; a different link is
+ok 6 - MSGR-14.27 R4 an Escape-removed card stays removed until a send; the next draft with the same link gets its card again
+ok 7 - MSGR-14.27 R4 an explicit Generate preview overrides the removal
+not ok 8 - MSGR-14.27 R5 a failed automatic preview is silent, never retried automatically for that link, and Generate stays offered
+  error: |-
+    no automatic retry loop for the same link
+ok 9 - MSGR-14.27 R6 nothing is made automatically in edit mode or outside a direct chat (Note to Self)
+ok 10 - MSGR-14.27 R8 a chat switch before the pause ends stops the armed timer: nothing is made
+ok 11 - MSGR-14.27 R8 a send before the pause ends stops the armed timer: nothing is made
+ok 12 - MSGR-14.27 R8 a Escape before the pause ends stops the armed timer: nothing is made
+not ok 13 - MSGR-14.27 R9 an automatic ask inside the boundary's 1000 ms throttle is answered failed, fetches nothing and stays silent
+  error: |-
+    not retried automatically
+# tests 13
+# pass 11
+# fail 2
+
+## candidate no-off (exit 1)
+ok 1 - MSGR-14.27 R1 typing a message with an https link shows its card automatically once typing pauses, with no Generate press
+ok 2 - MSGR-14.27 R2 pasting a message (one input event) makes the card for its FIRST valid https link
+ok 3 - MSGR-14.27 R3 with the link preview setting ON (control): one fetch
+not ok 4 - MSGR-14.27 R3 with the link preview setting OFF: no fetch, no card, no further asks
+  error: |-
+    no card and no offer
+ok 5 - MSGR-14.27 R4 a removed automatic card is not made again while the same first link stays; a different link is
+ok 6 - MSGR-14.27 R4 an Escape-removed card stays removed until a send; the next draft with the same link gets its card again
+ok 7 - MSGR-14.27 R4 an explicit Generate preview overrides the removal
+ok 8 - MSGR-14.27 R5 a failed automatic preview is silent, never retried automatically for that link, and Generate stays offered
+ok 9 - MSGR-14.27 R6 nothing is made automatically in edit mode or outside a direct chat (Note to Self)
+ok 10 - MSGR-14.27 R8 a chat switch before the pause ends stops the armed timer: nothing is made
+ok 11 - MSGR-14.27 R8 a send before the pause ends stops the armed timer: nothing is made
+ok 12 - MSGR-14.27 R8 a Escape before the pause ends stops the armed timer: nothing is made
+ok 13 - MSGR-14.27 R9 an automatic ask inside the boundary's 1000 ms throttle is answered failed, fetches nothing and stays silent
+# tests 13
+# pass 12
+# fail 1
