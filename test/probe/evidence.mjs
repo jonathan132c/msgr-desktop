@@ -50,7 +50,7 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-13.2-DESKTOP: the chat list module and boundary main.ts composes at launch, and the chat list / New message script.
   'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/renderer/chats.js',
   // MSGR-13.3-DESKTOP: the on-device search module and boundary main.ts composes at launch, and the search script.
-  'src/main/search.ts', 'src/main/search-boundary.ts', 'src/renderer/search.js',
+  'src/main/search.ts', 'src/main/search-api.ts', 'src/main/search-boundary.ts', 'src/renderer/search.js',
   // MSGR-13.8-DESKTOP: the multi-chat layout module and boundary main.ts composes at launch, and the multi-chat script.
   'src/main/chat-layout.ts', 'src/main/chat-layout-boundary.ts', 'src/renderer/multichat.js',
   // MSGR-12.11-DESKTOP: the account-state sync main.ts composes at launch beside the initial sync, its codec and reducers.

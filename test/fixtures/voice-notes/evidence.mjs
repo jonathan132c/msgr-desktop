@@ -5,7 +5,7 @@ export const suites = Object.freeze(['test/attachments-codec.test.mjs', 'test/vo
   'test/voice-playback.test.mjs', 'test/voice-capability.test.mjs', 'test/voice-ui.test.mjs', 'test/voice-failures.test.mjs',
   'test/voice-isolation.test.mjs', 'test/voice-lifecycle.test.mjs', 'test/voice-privacy.test.mjs', 'test/voice-phone.test.mjs']);
 export const sources = Object.freeze(['src/main/attachments-codec.ts', 'src/main/attachments.ts', 'src/main/history-import.ts', 'src/main/main.ts',
-  'src/main/search.ts', 'src/main/search-boundary.ts', 'src/main/sync.ts', 'src/main/account-sync.ts', 'src/main/unlink.ts', 'src/main/security.ts',
+  'src/main/search.ts', 'src/main/search-api.ts', 'src/main/search-boundary.ts', 'src/main/sync.ts', 'src/main/account-sync.ts', 'src/main/unlink.ts', 'src/main/security.ts',
   'src/main/voice-playback.ts', 'src/main/voice-boundary.ts', 'src/main/voice-lifecycle.ts', 'src/main/voice-media.ts', 'src/main/voice-media-electron.ts',
   'src/preload/preload.cjs', 'src/preload/voice-media.cjs', 'src/renderer/index.html', 'src/renderer/search.js', 'src/renderer/voice.js',
   'src/renderer/voice-media.html', 'src/renderer/voice-media.js', 'src/renderer/workspace.css',

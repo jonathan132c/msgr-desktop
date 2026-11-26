@@ -1,8 +1,8 @@
 {
   "schema": "msgr-voice-cases/1",
-  "sourceDigest": "2bef6ba6f9091b55bd685281b36b4ee5bb511a021f435364558cfa965ddf1a0e",
+  "sourceDigest": "809388ee308dab469c7893a0801aa49e5965ec7fc76649a6d6671e99ae55094f",
   "host": "darwin-arm64",
-  "node": "26.13.0",
+  "node": "26.13.1",
   "command": [
     "node",
     "--test",
@@ -32,6 +32,9 @@
     "native provisional plaintext is erased after successful authentication, a bad tag and a wrong key",
     "ciphertext digest cancellation stops at its own yield before reading another slice",
     "the sealer refuses bytes past the declared size and a finish short of it",
+    "MSGR-14.19 lifecycle: dispose zeros the whole partial allocation, is idempotent and refuses reuse",
+    "MSGR-14.19 lifecycle: finishing, short finish, overrun and cipher failure clear the allocation and refuse reuse",
+    "MSGR-14.19 lifecycle: cipher failure during full-chunk emission clears the allocation and refuses reuse",
     "the producer's photo and voice vectors decode, and re-encode to exactly their bytes at their padded lengths (480)",
     "reading rules: an empty/missing attachments list, a mistyped or missing field, a non-UUID id or a wrong key/nonce/digest length is Unsupported",
     "route bodies: upload-url carries the sealed length; its answer must be a UUID, an https URL and exactly that signed content-length",
@@ -138,5 +141,5 @@
     "production row-removal cancels pending playback before play/status replies reach the controls",
     "the Electron voice probe geometry expression evaluates after two layout frames"
   ],
-  "recordedAt": "2026-11-20T01:27:35.622Z"
+  "recordedAt": "2026-11-26T05:23:37.885Z"
 }

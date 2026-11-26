@@ -47,7 +47,7 @@ export function openPaintTarget(perOpen) {
   return { proposedMs: targets.openPaintMs, metric: openMetric, measuredMs, warmMet, coldMetric: coldOpenMetric, coldMs, coldMet, met: warmMet && coldMet };
 }
 export const scrollMetric = 'mean frames per second over the programmatic scroll, from the recorded requestAnimationFrame timestamps';
-export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/search-boundary.ts', 'src/main/device-store.ts', 'src/main/security.ts',
+export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/search-api.ts','src/main/search-boundary.ts', 'src/main/device-store.ts', 'src/main/security.ts',
   'src/preload/preload.cjs', 'src/renderer/index.html', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/chats.js', 'src/renderer/search.js',
   'src/renderer/multichat.js', 'src/renderer/transcript.js', 'src/renderer/folders.js', 'src/renderer/requests.js', 'test/perf/transcript-bench.mjs', 'test/fixtures/transcript/bench-evidence.mjs',
   'test/fixtures/fake-secret-store.mjs',
