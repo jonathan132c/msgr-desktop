@@ -68,10 +68,14 @@ test('consumed text: the production encoder writes the content-schema.md vectors
   assert.deepEqual(encodeText(1800000060000, 'Café at 6/7 🙂'), padded(slash));
   assert.equal(encodeText(1800000000000, 'hello').length, 160);
   assert.deepEqual(decodePeerDocument(padded(timed)), { kind: 'text', timestamp: 1800000540000, body: 'hello', expireTimerSeconds: 30 });
-  // Reading rules: unknown fields are ignored (a profile key, a future field); a negative timer is Unsupported. MSGR-14.4-DESKTOP
-  // reads the quote (test/message-quote-contract.test.mjs pins it against the published vector).
+  // Reading rules: unknown fields are ignored (a future field); a negative timer is Unsupported. MSGR-14.4-DESKTOP
+  // reads the quote (test/message-quote-contract.test.mjs pins it against the published vector). MSGR-15.18-DESKTOP reads the
+  // optional profileKey (content-schema.md "Text with a profile key"), and drops a malformed one without costing the text
+  // ("Malformed profile key").
   const keyed = '{"body":"Yes","kind":"text","profileKey":"ERERERERERERERERERERERERERERERERERERERERERE=","timestamp":2,"v":1}';
-  assert.deepEqual(decodePeerDocument(padded(keyed)), { kind: 'text', timestamp: 2, body: 'Yes', expireTimerSeconds: null });
+  assert.deepEqual(decodePeerDocument(padded(keyed)), { kind: 'text', timestamp: 2, body: 'Yes', expireTimerSeconds: null, profileKey: Buffer.alloc(32, 0x11) });
+  const malformed = '{"body":"hello","kind":"text","profileKey":"EREREQ==","timestamp":1800000000000,"v":1}';
+  assert.deepEqual(decodePeerDocument(padded(malformed)), { kind: 'text', timestamp: 1800000000000, body: 'hello', expireTimerSeconds: null });
   assert.equal(decodePeerDocument(padded('{"body":"x","expireTimerSeconds":-1,"kind":"text","timestamp":1,"v":1}')), null);
   assert.deepEqual(decodePeerDocument(padded('{"kind":"sticker","pack":"cats","timestamp":1800000360000,"v":1}')), { kind: 'other' });
   for (const [body, timer] of [['', 0], ['   ', 0], ['x'.repeat(maxSendLength + 1), 0], ['ok', -1]]) assert.throws(() => encodeText(1, body, timer), /text refused/);

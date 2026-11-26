@@ -1,6 +1,7 @@
 import type { ChatMember } from './chats.js';
 import type { PeerQuote } from './messages-codec.js';
 import { maxSendLength } from './messages-codec.js';
+import { displayName } from './profile.js';
 import type { TranscriptMessage, TranscriptQuote } from './search.js';
 import { isLowerUuid } from './sync-codec.js';
 import { readApplied, type SyncStore } from './sync.js';
@@ -19,8 +20,9 @@ import { readApplied, type SyncStore } from './sync.js';
  *     composer chip attributes a group member exactly as the sent quote will.
  *   - show: quoteView() resolves a row's quote at read time: `available` with the original's live text, its opaque ref (the
  *     renderer locates it with the existing messages.open focus) and the QUOTED author's name (never the replying sender's):
- *     'You' for this account, a direct chat's peer by its title, a group member by its direct chat's title, else its synced
- *     username, else 'Someone' (named gap: the synced state carries no member names, as typing.ts); an author who is not a
+ *     'You' for this account, a direct chat's peer by its resolved title, a group member by (MSGR-15.18-DESKTOP) its decrypted
+ *     profile name, then synced username, then phone-synced conversation label (even with a pending or locally removed direct
+ *     chat), else 'Someone' (only a member with no value at all); an author who is not an active
  *     participant of THAT chat (not the peer, not a synced member of the group, not this account) is never named:
  *     `unavailable`, as is an original that is gone. A row that quotes nothing is ''.
  * Nothing here logs, stores or returns an aci or id outside the main process.
@@ -55,6 +57,8 @@ export interface QuotePorts {
   store(): Pick<SyncStore, 'get'> | null;
   /** The chats listed now (chats.ts members(): a direct chat's title by peer aci). */
   members(): readonly ChatMember[];
+  /** MSGR-15.18-DESKTOP profile.ts: the decrypted profile name of `aci`, or null (absent: none). */
+  profileName?(aci: string): string | null;
 }
 export interface QuoteAuthors {
   /** The display name of `aci` as an author in the listed chat `m`, or null when it is not a participant there. */
@@ -72,27 +76,36 @@ export interface QuoteAuthors {
 }
 
 type Applied = ReturnType<typeof readApplied>;
-/** One call's lazily read inputs: the synced state and the listed direct chats' titles by peer aci, each read at most once. */
+/** One call's lazily read inputs: the synced state and the known direct chats' labels by peer aci, each read at most once. */
 type Reads = Readonly<{ state: () => Applied; titles: () => ReadonlyMap<string, string> }>;
 export function createQuoteAuthors(ports: QuotePorts): QuoteAuthors {
   const readState = (): Applied => { try { const store = ports.store(); return store ? readApplied(store) : null; } catch { return null; } };
   // members() rebuilds the whole chat list (chats.ts view() -> readApplied), and messages.open runs authors() every second:
   // it is read once per call, never once per row.
-  const readTitles = (listed?: readonly ChatMember[]): ReadonlyMap<string, string> => {
+  const readTitles = (applied: Applied, listed?: readonly ChatMember[]): ReadonlyMap<string, string> => {
     const titles = new Map<string, string>();
-    for (const x of listed ?? ports.members()) if (x.row.kind === 'direct' && x.aci && !titles.has(x.aci)) titles.set(x.aci, x.row.title);
+    // A known label survives a pending request or local chat deletion. This map supplies names only; the active roster
+    // below still authorizes attribution. Never discover another name or use a label to add a participant.
+    for (const c of applied?.conversations ?? []) if (c.kind === 'direct' && c.recipientAci && c.title?.trim() && !titles.has(c.recipientAci)) titles.set(c.recipientAci, c.title);
+    for (const x of listed ?? ports.members()) if (x.row.kind === 'direct' && x.aci && x.row.title.trim() && !titles.has(x.aci)) titles.set(x.aci, x.row.title);
     return titles;
   };
   const lazy = <T>(read: () => T): (() => T) => { let memo: { v: T } | null = null; return () => (memo ??= { v: read() }).v; };
-  const reads = (listed?: readonly ChatMember[]): Reads => Object.freeze({ state: lazy(readState), titles: lazy(() => readTitles(listed)) });
+  const reads = (listed?: readonly ChatMember[]): Reads => {
+    const state = lazy(readState);
+    return Object.freeze({ state, titles: lazy(() => readTitles(state(), listed)) });
+  };
   const nameOf = (m: ChatMember, aci: string, r: Reads): string | null => {
     if (!isLowerUuid(aci)) return null;
     if (aci === ports.own()) return youLabel;
     if (m.row.kind === 'direct') return aci === m.aci ? m.row.title || unknownLabel : null;
     if (m.row.kind !== 'group' || !m.groupId) return null;
     const applied = r.state(), group = applied?.groups.find((g) => g.groupId === m.groupId);
-    if (!group || !group.members.some((x) => x.aci === aci)) return null;
-    return r.titles().get(aci) || applied?.contacts.find((c) => c.aci === aci)?.username || someoneLabel;
+    if (!group || !group.members.some((x) => x.aci === aci && x.role !== 'pending')) return null;
+    // MSGR-15.18-DESKTOP: resolve at read time, even if the caller's direct-title snapshot predates the latest profile change.
+    let profile: string | null = null;
+    try { profile = ports.profileName?.(aci) ?? null; } catch { profile = null; }
+    return displayName(profile, applied?.contacts.find((c) => c.aci === aci)?.username, r.titles().get(aci)) || someoneLabel;
   };
   return Object.freeze({
     author: (m: ChatMember, aci: string) => nameOf(m, aci, reads()),

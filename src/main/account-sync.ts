@@ -1,6 +1,7 @@
 import { maxBatchMessages, maxDeviceId, type DeliveredEnvelope, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
 import { accountFamilies, decodeAccountDocument, encodeAccountDocument, familyOf, refusalOf, type AccountFamily, type LinkedEvent } from './account-sync-codec.js';
 import { applyAccountEvent, type ActivityPort, type DraftPort, type HistoryPort } from './account-sync-reducers.js';
+import type { Profiles } from './profile.js';
 import { primaryDeviceId, syncNamespace, type Ready, type SyncPorts, type SyncStore } from './sync.js';
 
 /**
@@ -60,6 +61,11 @@ export interface AccountSyncPorts extends Pick<SyncPorts, 'context' | 'store' | 
   drafts?(): DraftPort | null;
   /** Runs work on the initial sync's serial queue (sync.ts exclusive); absent, a queue of this module's own. */
   exclusive?<T>(work: () => Promise<T>): Promise<T>;
+  /**
+   * MSGR-15.18-DESKTOP profile.ts: an own-device sentSync whose nested text carries the account's profileKey (content made on the
+   * phone or another linked device) refreshes this account's own profile (GET /v1/profile/<own aci>); never awaited here.
+   */
+  profiles?(): Pick<Profiles, 'refreshOwn'> | null;
 }
 export interface AccountSync {
   /** sync.ts's `account` hook: one authorized, decrypted own-device document. */
@@ -278,6 +284,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       const event = decodeAccountDocument(plaintext);
       if (!event) { counts[refusalOf(plaintext)]++; return; }
       void envelope;
+      if (event.kind === 'sentSync' && event.content.kind === 'text' && event.content.profileKey !== undefined) void ports.profiles?.()?.refreshOwn();
       // Already on sync.ts's serial queue (never lane() here). Earlier retained documents go first, in arrival order; a
       // document that cannot apply now is retained BEFORE sync.ts records its guid (it cannot be decrypted twice).
       await drain(r, false);

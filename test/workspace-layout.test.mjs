@@ -87,6 +87,14 @@ for (const { name, report } of reports) {
     const collapsed = report.measurements['1280-collapsed'];
     assert.equal(collapsed.details.shown, false); assert.ok(near(collapsed.conversation.w, m.conversation.w + m.details.w, tolerance.edge));
   });
+  test(`MSGR-15.18 ${name}: painted rail pixels stay within their clipped profile square`, () => {
+    const m = report.measurements.railPicture, square = m.square, canvas = m.canvas;
+    assert.equal(m.containingBlock, true); assert.equal(m.overflow, 'hidden'); assert.equal(m.pictureRadius, m.radius);
+    assert.ok(square.shown && canvas.shown);
+    assert.ok(near(canvas.x, square.x, 1) && near(canvas.y, square.y, 1));
+    assert.ok(near(canvas.w, square.w, 1) && near(canvas.h, square.h, 1));
+    assert.ok(canvas.right <= m.workspace.x, 'the picture cannot overlay the workspace');
+  });
   test(`${name}: below 900 px details overlay the conversation without reflowing it`, () => {
     const open = report.measurements['800'], closed = report.measurements['800-closed'];
     assert.ok(open.details.shown && open.details.x < open.conversation.right && open.details.right > open.conversation.x);

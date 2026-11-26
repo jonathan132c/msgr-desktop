@@ -1,0 +1,81 @@
+# MSGR-15.18-DESKTOP green run: test/profile-capability.test.mjs
+# date: 2026-11-19, host: darwin-arm64, node v26.13.0, TAP reporter, unedited (no host paths in output)
+# source: base HEAD b626a68f5ef2cf62251b181e3e23d100ef3a2ddb + this ticket working-tree diff, then: npm run build
+# command: node --test --test-reporter=tap --test-timeout=120000 test/profile-capability.test.mjs
+# exit: 0
+TAP version 13
+# Subtest: MSGR-15.18 AC5 profiles.view is the one new channel: an opaque ref and an index in; strings, counts and RGBA out; no aci, key, URL or ciphertext field
+ok 1 - MSGR-15.18 AC5 profiles.view is the one new channel: an opaque ref and an index in; strings, counts and RGBA out; no aci, key, URL or ciphertext field
+  ---
+  duration_ms: 1.017125
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 the proposed contract keeps the producer dependencies and describes the actual read-only capability
+ok 2 - MSGR-15.18 the proposed contract keeps the producer dependencies and describes the actual read-only capability
+  ---
+  duration_ms: 2.510833
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 the preload bridges profiles.view and main.ts composes the boundary under the ONE media protection and folds the profile revision in
+ok 3 - MSGR-15.18 AC5 the preload bridges profiles.view and main.ts composes the boundary under the ONE media protection and folds the profile revision in
+  ---
+  duration_ms: 0.906125
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 protection is consulted before profile/list reads and a protected answer never reads picture pixels
+ok 4 - MSGR-15.18 AC5 protection is consulted before profile/list reads and a protected answer never reads picture pixels
+  ---
+  duration_ms: 0.919416
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 the renderer script has no authority but the bridge: no network, file, storage or Node access, no image URL
+ok 5 - MSGR-15.18 AC5 the renderer script has no authority but the bridge: no network, file, storage or Node access, no image URL
+  ---
+  duration_ms: 0.491583
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 profiles.view derives the listing ONCE per renderer pass (one full rebuild, not one per row), and a change or the pass window re-derives
+ok 6 - MSGR-15.18 profiles.view derives the listing ONCE per renderer pass (one full rebuild, not one per row), and a change or the pass window re-derives
+  ---
+  duration_ms: 2.167375
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 a listing change withdraws a cached profile immediately, inside the same renderer pass
+ok 7 - MSGR-15.18 AC5 a listing change withdraws a cached profile immediately, inside the same renderer pass
+  ---
+  duration_ms: 0.183166
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 a block withdraws a still-listed profile before metadata or pixels are read (versioned store)
+ok 8 - MSGR-15.18 AC5 a block withdraws a still-listed profile before metadata or pixels are read (versioned store)
+  ---
+  duration_ms: 0.310917
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 a block withdraws a still-listed profile before metadata or pixels are read (unversioned store)
+ok 9 - MSGR-15.18 AC5 a block withdraws a still-listed profile before metadata or pixels are read (unversioned store)
+  ---
+  duration_ms: 0.086666
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 an unversioned store never caches listing authorization between picture requests
+ok 10 - MSGR-15.18 AC5 an unversioned store never caches listing authorization between picture requests
+  ---
+  duration_ms: 0.156125
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 profile crypto stays in the main process codec and the avatar decode in the media worker; the read path cannot publish; nothing logs
+ok 11 - MSGR-15.18 AC5 profile crypto stays in the main process codec and the avatar decode in the media worker; the read path cannot publish; nothing logs
+  ---
+  duration_ms: 1.21025
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 212.103542

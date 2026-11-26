@@ -1,0 +1,153 @@
+# MSGR-15.18-DESKTOP green run: test/profile.test.mjs
+# date: 2026-11-19, host: darwin-arm64, node v26.13.0, TAP reporter, unedited (no host paths in output)
+# source: base HEAD b626a68f5ef2cf62251b181e3e23d100ef3a2ddb + this ticket working-tree diff, then: npm run build
+# command: node --test --test-reporter=tap --test-timeout=120000 test/profile.test.mjs
+# exit: 0
+TAP version 13
+# Subtest: MSGR-15.18 AC1 a contact's profileKey in an incoming text resolves GET /v1/profile/{aci}; the name shows in the chat list and header without a restart
+ok 1 - MSGR-15.18 AC1 a contact's profileKey in an incoming text resolves GET /v1/profile/{aci}; the name shows in the chat list and header without a restart
+  ---
+  duration_ms: 6611.302292
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC1 a malformed profileKey never costs the text and fetches nothing
+ok 2 - MSGR-15.18 AC1 a malformed profileKey never costs the text and fetches nothing
+  ---
+  duration_ms: 8779.312834
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 a wrong version byte, a truncated value and a flipped tag each fail as one error and leave the previous name in place
+ok 3 - MSGR-15.18 AC2 a wrong version byte, a truncated value and a flipped tag each fail as one error and leave the previous name in place
+  ---
+  duration_ms: 9358.734958
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC4 own-profile content from the phone fetches GET /v1/profile/{own aci} with the account key; list, header and details refresh without a restart
+ok 4 - MSGR-15.18 AC4 own-profile content from the phone fetches GET /v1/profile/{own aci} with the account key; list, header and details refresh without a restart
+  ---
+  duration_ms: 5733.64925
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 the relay sees only GET /v1/profile/{aci}, no plaintext name/about/avatar/profileKey leaves, nothing plaintext at rest, nothing logged
+ok 5 - MSGR-15.18 AC5 the relay sees only GET /v1/profile/{aci}, no plaintext name/about/avatar/profileKey leaves, nothing plaintext at rest, nothing logged
+  ---
+  duration_ms: 5307.637708
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 an off-schema stored profile fails closed and is never overwritten or fetched
+ok 6 - MSGR-15.18 AC2 an off-schema stored profile fails closed and is never overwritten or fetched
+  ---
+  duration_ms: 8769.967333
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 an offline refresh keeps the previous name and picture and a later receive retries
+ok 7 - MSGR-15.18 AC2 an offline refresh keeps the previous name and picture and a later receive retries
+  ---
+  duration_ms: 6428.968791
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC1 a snapshot refreshes an already resolved synced contact without another peer text
+ok 8 - MSGR-15.18 AC1 a snapshot refreshes an already resolved synced contact without another peer text
+  ---
+  duration_ms: 5814.0555
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC1 a reconnect refreshes an already resolved synced contact without another peer text
+ok 9 - MSGR-15.18 AC1 a reconnect refreshes an already resolved synced contact without another peer text
+  ---
+  duration_ms: 3689.888292
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 a failed about keeps the complete previous profile and its revision
+ok 10 - MSGR-15.18 AC2 a failed about keeps the complete previous profile and its revision
+  ---
+  duration_ms: 6685.247792
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 a failed avatar keeps the complete previous profile and its revision
+ok 11 - MSGR-15.18 AC2 a failed avatar keeps the complete previous profile and its revision
+  ---
+  duration_ms: 2726.086083
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 a failed JPEG decode keeps the complete previous profile and its revision
+ok 12 - MSGR-15.18 AC2 a failed JPEG decode keeps the complete previous profile and its revision
+  ---
+  duration_ms: 2930.753667
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC1 coalesced profile work uses the newest received key and every caller waits for that resolve
+ok 13 - MSGR-15.18 AC1 coalesced profile work uses the newest received key and every caller waits for that resolve
+  ---
+  duration_ms: 1242.027208
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC1 a snapshot cannot replace a pending received profileKey with the older stored key
+ok 14 - MSGR-15.18 AC1 a snapshot cannot replace a pending received profileKey with the older stored key
+  ---
+  duration_ms: 3700.778291
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC1 a reconnect cannot replace a pending received profileKey with the older stored key
+ok 15 - MSGR-15.18 AC1 a reconnect cannot replace a pending received profileKey with the older stored key
+  ---
+  duration_ms: 3049.853917
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 a production delete withdraws profile access within the current cached pass
+ok 16 - MSGR-15.18 AC5 a production delete withdraws profile access within the current cached pass
+  ---
+  duration_ms: 2520.835875
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 a production block withdraws profile access within the current cached pass
+ok 17 - MSGR-15.18 AC5 a production block withdraws profile access within the current cached pass
+  ---
+  duration_ms: 2727.852125
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC1 a passive refresh cannot restore an old key while the received-key job is still persisting its first write
+ok 18 - MSGR-15.18 AC1 a passive refresh cannot restore an old key while the received-key job is still persisting its first write
+  ---
+  duration_ms: 6862.581209
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 picture passes cache the natively validated account identity; linked-record writes, store changes and stop invalidate it
+ok 19 - MSGR-15.18 picture passes cache the natively validated account identity; linked-record writes, store changes and stop invalidate it
+  ---
+  duration_ms: 1068.580375
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 account identity reads stay live without record versions and fail closed on store loss
+ok 20 - MSGR-15.18 account identity reads stay live without record versions and fail closed on store loss
+  ---
+  duration_ms: 0.240875
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 name and picker polls reuse validated profile metadata; landed writes, store loss and stop invalidate it
+ok 21 - MSGR-15.18 name and picker polls reuse validated profile metadata; landed writes, store loss and stop invalidate it
+  ---
+  duration_ms: 2215.352584
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 stop aborts a stalled avatar GET and drains before unlink without waiting on the transfer timeout
+ok 22 - MSGR-15.18 stop aborts a stalled avatar GET and drains before unlink without waiting on the transfer timeout
+  ---
+  duration_ms: 1748.094125
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 stop aborts a trickling avatar GET and drains before unlink without waiting on the transfer timeout
+ok 23 - MSGR-15.18 stop aborts a trickling avatar GET and drains before unlink without waiting on the transfer timeout
+  ---
+  duration_ms: 1739.313834
+  type: 'test'
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 99983.654917

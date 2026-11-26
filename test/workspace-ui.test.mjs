@@ -284,7 +284,8 @@ test('the rail carries Chats, Calls, conditional Stories, the theme toggle, Sett
   // The profile lays out the design's centered initials (600, 14 px); until a profile source exists it is a named gap.
   assert.match(css, /\.rail-profile \{[^}]*display: flex;[^}]*align-items: center;[^}]*justify-content: center;[^}]*font-weight: 600;[^}]*font-size: var\(--ws-profile-text\);/);
   assert.match(css, /--ws-profile-text: 0\.875rem;/, '14 px under the 16 px default, scaling with the OS text size (MSGR-16.5-DESKTOP)');
-  assert.match(html, /<!-- Named gap \(MSGR-13\.1-DESKTOP\): the profile initials[^>]*-->\n<span id="rail-profile"/);
+  // MSGR-15.18-DESKTOP fills the square MSGR-13.1-DESKTOP laid out (profile.js: this account's initials and picture).
+  assert.match(html, /<!-- MSGR-13\.1-DESKTOP laid the square out[^>]*MSGR-15\.18-DESKTOP fills it[^>]*-->\n<span id="rail-profile"/);
 });
 test('the conversation header exposes avatar, name, verified state, timer, call, search and the details toggle; details controls are labelled', async () => {
   const html = await read('src/renderer/index.html');

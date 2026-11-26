@@ -123,6 +123,27 @@ test('MSGR-11.119 record IDs refuse invalid or closed namespaces', async (t) => 
   opened.store.close();
   for (const ns of deviceStoreModule.namespaces) assert.throws(() => opened.store.ids(ns), /^Error: device store refused$/);
 });
+test('MSGR-15.18 record versions invalidate profile caches only after that record lands and refuse a closed store', async (t) => {
+  const dataDir = await scratch(t), secret = fakeSecretStore(), opened = await openDeviceStore(dataDir, secret.store);
+  assert.equal(opened.ok, true); t.after(() => opened.store.close());
+  const store = opened.store, initial = store.version('inbox', 'profile/person');
+  const pending = store.put('inbox', 'profile/person', { name: 'First' });
+  assert.equal(store.version('inbox', 'profile/person'), initial, 'a queued write has not invalidated a readable value');
+  await pending;
+  const first = store.version('inbox', 'profile/person');
+  assert.notEqual(first, initial);
+  await store.put('inbox', 'unrelated', {}); await store.put('profile', 'profile/person', {});
+  assert.equal(store.version('inbox', 'profile/person'), first, 'other records and namespaces do not invalidate it');
+  await store.put('inbox', 'profile/person', null);
+  assert.notEqual(store.version('inbox', 'profile/person'), first, 'a tombstone invalidates it too');
+  const last = store.version('inbox', 'profile/person'), refused = store.put('inbox', 'profile/person', { name: 'Never landed' });
+  store.close(); await assert.rejects(refused, /device store refused/);
+  assert.throws(() => store.version('inbox', 'profile/person'), /device store refused/);
+  const reopened = await openDeviceStore(dataDir, secret.store);
+  assert.equal(reopened.ok, true); t.after(() => reopened.store.close());
+  assert.equal(reopened.store.get('inbox', 'profile/person'), null, 'the refused write did not land');
+  assert.notEqual(reopened.store.version('inbox', 'profile/person'), last, 'versions are scoped to one open store');
+});
 test('the per-record inbox namespace seals one file per record: a put rewrites only its own file (RED against one file per namespace)', async (t) => {
   const { dataDir, secretStore } = await seeded(t);
   const dir = join(dataDir, storeDirName), opened = await openDeviceStore(dataDir, secretStore);

@@ -6,6 +6,7 @@ import { backupsBoundary } from '../dist/main/backups-boundary.js';
 import { createAppearance } from '../dist/main/appearance.js';
 import { appearanceBoundary } from '../dist/main/appearance-boundary.js';
 import { storiesBoundary } from '../dist/main/stories-boundary.js';
+import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { createChatActions } from '../dist/main/chat-actions.js';
 import { chatActionsBoundary } from '../dist/main/chat-actions-boundary.js';
 import { createChatFolders } from '../dist/main/chat-folders.js';
@@ -129,6 +130,8 @@ const backupsHandlers = backupsBoundary({ store: () => null, linked: () => false
 const appearanceHandlers = appearanceBoundary(() => createAppearance({ store: () => null }));
 // MSGR-23.4-DESKTOP: the Stories list and its local switch, as main.ts composes it on an unlinked computer (no service).
 const storiesHandlers = storiesBoundary(() => null);
+// MSGR-15.18-DESKTOP: the profile view (profile-boundary.ts), composed as main.ts composes it (here over nothing linked).
+const profilesHandlers = profileBoundary(() => null, () => null, () => null, () => ({ revealAllowed: () => false }));
 
 test('MSGR-15.7-DESKTOP: on an unlinked computer chats.blockStatus is unknown, Block / Unblock are done: false (unavailable), a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -206,14 +209,14 @@ test('the native boundary module exports only its capability handler table, hold
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
     && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
     && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('stories.') && !c.startsWith('privacy.')), ['boundary.status']);
+    && !c.startsWith('appearance.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('profiles.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
-    appearanceHandlers, storiesHandlers, privacyHandlers].map((table) => Object.keys(table));
+    appearanceHandlers, storiesHandlers, privacyHandlers, profilesHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

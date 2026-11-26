@@ -1,0 +1,117 @@
+# MSGR-15.18-DESKTOP green run: test/profile-codec.test.mjs
+# date: 2026-11-19, host: darwin-arm64, node v26.13.0, TAP reporter, unedited (no host paths in output)
+# source: base HEAD b626a68f5ef2cf62251b181e3e23d100ef3a2ddb + this ticket working-tree diff, then: npm run build
+# command: node --test --test-reporter=tap --test-timeout=120000 test/profile-codec.test.mjs
+# exit: 0
+TAP version 13
+# Subtest: MSGR-15.18 AC2 the fixture holds the producer's three vectors, key 32 x 0x11 and nonce 12 x 0x22
+ok 1 - MSGR-15.18 AC2 the fixture holds the producer's three vectors, key 32 x 0x11 and nonce 12 x 0x22
+  ---
+  duration_ms: 1.563958
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 each field key is HKDF-SHA256(profile key, empty salt, msgr-profile-v1/<field>) as the producer derives it
+ok 2 - MSGR-15.18 AC2 each field key is HKDF-SHA256(profile key, empty salt, msgr-profile-v1/<field>) as the producer derives it
+  ---
+  duration_ms: 0.688917
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 name: seals to exactly the iOS bytes and opens back to the plaintext
+ok 3 - MSGR-15.18 AC2 name: seals to exactly the iOS bytes and opens back to the plaintext
+  ---
+  duration_ms: 1.235667
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 about: seals to exactly the iOS bytes and opens back to the plaintext
+ok 4 - MSGR-15.18 AC2 about: seals to exactly the iOS bytes and opens back to the plaintext
+  ---
+  duration_ms: 0.220625
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 name: opening preserves a leading U+FEFF and removes only trailing NUL padding
+ok 5 - MSGR-15.18 AC2 name: opening preserves a leading U+FEFF and removes only trailing NUL padding
+  ---
+  duration_ms: 0.148708
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 about: opening preserves a leading U+FEFF and removes only trailing NUL padding
+ok 6 - MSGR-15.18 AC2 about: opening preserves a leading U+FEFF and removes only trailing NUL padding
+  ---
+  duration_ms: 0.136167
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 avatar: seals to exactly the iOS bytes (unpadded) and opens back to the plaintext
+ok 7 - MSGR-15.18 AC2 avatar: seals to exactly the iOS bytes (unpadded) and opens back to the plaintext
+  ---
+  duration_ms: 0.136
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 production seals draw a fresh random nonce each time (never the fixed one)
+ok 8 - MSGR-15.18 AC2 production seals draw a fresh random nonce each time (never the fixed one)
+  ---
+  duration_ms: 0.265833
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 refusal: a wrong version byte is the ONE codec error
+ok 9 - MSGR-15.18 AC2 refusal: a wrong version byte is the ONE codec error
+  ---
+  duration_ms: 0.248625
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 refusal: a truncated value is the ONE codec error
+ok 10 - MSGR-15.18 AC2 refusal: a truncated value is the ONE codec error
+  ---
+  duration_ms: 0.140792
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 refusal: a flipped tag byte is the ONE codec error
+ok 11 - MSGR-15.18 AC2 refusal: a flipped tag byte is the ONE codec error
+  ---
+  duration_ms: 0.147875
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 refusal: a ciphertext never opens as another field or under another key
+ok 12 - MSGR-15.18 AC2 refusal: a ciphertext never opens as another field or under another key
+  ---
+  duration_ms: 0.121208
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 refusal: sealing a name over 128 UTF-8 bytes is refused, never truncated
+ok 13 - MSGR-15.18 AC2 refusal: sealing a name over 128 UTF-8 bytes is refused, never truncated
+  ---
+  duration_ms: 0.118292
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 refusal: sealing a name containing NUL is refused
+ok 14 - MSGR-15.18 AC2 refusal: sealing a name containing NUL is refused
+  ---
+  duration_ms: 0.04275
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 refusal: sealing the empty name is refused
+ok 15 - MSGR-15.18 AC2 refusal: sealing the empty name is refused
+  ---
+  duration_ms: 0.036792
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 refusal: an avatar over 1,048,576 sealed bytes is refused, never truncated
+ok 16 - MSGR-15.18 AC2 refusal: an avatar over 1,048,576 sealed bytes is refused, never truncated
+  ---
+  duration_ms: 1.021375
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC2 refusal: an about over the 512-byte bucket is refused, never truncated
+ok 17 - MSGR-15.18 AC2 refusal: an about over the 512-byte bucket is refused, never truncated
+  ---
+  duration_ms: 0.117167
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 405.154417

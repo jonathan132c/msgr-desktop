@@ -1,5 +1,6 @@
 import { maxListedConversations, type CapabilityHandlersFor } from './security.js';
-import type { InitialSync } from './sync.js';
+import { displayName, type Profiles } from './profile.js';
+import { readApplied, type InitialSync, type SyncStore } from './sync.js';
 
 /**
  * The synced-state capabilities (MSGR-12.7-DESKTOP), reached only through dispatchCapability(). READ-ONLY: they send and
@@ -15,19 +16,40 @@ import type { InitialSync } from './sync.js';
  *     No view cache: every call still validates the complete current snapshot, including rows beyond the cap.
  */
 export { maxListedConversations };
-export function syncBoundary(sync: () => InitialSync): CapabilityHandlersFor<'sync.status' | 'sync.conversation' | 'sync.conversations'> {
+type People = { store(): Pick<SyncStore, 'get'> | null; profiles(): Pick<Profiles, 'name'> | null };
+/** MSGR-15.18: the summary uses the same fallback as the workspace, preserving the initial sync's order and accepted-only set. */
+export function syncBoundary(sync: () => InitialSync, people?: People): CapabilityHandlersFor<'sync.status' | 'sync.conversation' | 'sync.conversations'> {
+  const rows = () => {
+    if (!people) return sync().conversations();
+    if (sync().status().state !== 'applied') return [];
+    try {
+      const store = people.store(), state = store ? readApplied(store) : null, profiles = people.profiles();
+      if (!state) return [];
+      const usernames = new Map(state.contacts.map((c) => [c.aci, c.username]));
+      return state.conversations.filter((c) => c.requestState === 'accepted')
+        .sort((a, b) => a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+        .map((c) => ({ kind: c.kind, pinned: c.pinned, title: c.kind === 'direct' && c.recipientAci
+          ? displayName(profiles?.name(c.recipientAci), usernames.get(c.recipientAci), c.title) : c.title ?? '' }));
+    } catch { return []; }
+  };
+  const revision = (source: number) => {
+    if (!people) return source;
+    let h = source;
+    for (const c of JSON.stringify(rows().slice(0, maxListedConversations))) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+    return h;
+  };
   return Object.freeze({
     'sync.status': () => {
       const s = sync().status();
       return { schemaVersion: 1, state: s.state, contacts: s.contacts, groups: s.groups, conversations: Math.min(s.conversations, maxListedConversations),
-        requests: s.requests, readReceipts: s.readReceipts, linkPreviews: s.linkPreviews, revision: s.revision };
+        requests: s.requests, readReceipts: s.readReceipts, linkPreviews: s.linkPreviews, revision: s.state === 'applied' ? revision(s.revision) : s.revision };
     },
     'sync.conversation': ({ index }: { index: number }) => {
-      const row = Number.isInteger(index) && index >= 0 && index < maxListedConversations ? sync().conversations()[index] : undefined;
+      const row = Number.isInteger(index) && index >= 0 && index < maxListedConversations ? rows()[index] : undefined;
       return row ? { schemaVersion: 1, found: true, title: row.title, kind: row.kind, onTop: row.pinned }
         : { schemaVersion: 1, found: false, title: '', kind: '', onTop: false };
     },
     'sync.conversations': () => ({ schemaVersion: 1 as const,
-      rows: sync().conversations().slice(0, maxListedConversations).map((row) => ({ title: row.title, kind: row.kind, onTop: row.pinned })) }),
+      rows: rows().slice(0, maxListedConversations).map((row) => ({ title: row.title, kind: row.kind, onTop: row.pinned })) }),
   });
 }

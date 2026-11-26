@@ -112,7 +112,9 @@
     if (!linked) close(false, true);
     if (s !== null && s.revision !== revision) {
       const list = linked ? await fetchRows(count(s.rows, 500)) : [];
-      if (list !== null) { place(list); showRequests(linked ? count(s.requests, 100000) : 0); revision = s.revision; applied = true; changed = true; }
+      // MSGR-15.18-DESKTOP: data-revision moves after the rows were re-painted (ui.js re-renders the open chat's header from its row,
+      // profile.js re-paints the pictures), so a changed profile shows without a restart.
+      if (list !== null) { place(list); showRequests(linked ? count(s.requests, 100000) : 0); revision = s.revision; applied = true; changed = true; rows.dataset.revision = String(s.revision); }
     }
     rows.dataset.state = s === null ? 'unavailable' : linked ? 'linked' : 'unlinked';
     // Only a successfully applied snapshot can drive arrival detection. A failed list must be retried, not consumed.

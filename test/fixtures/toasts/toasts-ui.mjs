@@ -19,6 +19,9 @@ export async function toastFixture() {
     for (const [who, aci] of Object.entries(peers)) {
       if (!f.accounts.has(aci)) f.accounts.set(aci, [peerDevice({ aci })]);
       if (!state.contacts.some((c) => c.aci === aci)) state.contacts.push({ aci, numberHashes: [] });
+      // MSGR-15.18-DESKTOP: a synced username outranks the phone-synced label, so the vector's cara.07 is dropped for the
+      // contact this fixture names by its conversation title.
+      for (const contact of state.contacts) if (contact.aci === aci) delete contact.username;
       let c = state.conversations.find((r) => r.kind === 'direct' && r.recipientAci === aci);
       if (!c) { c = { id: `toast-${who}`, kind: 'direct', recipientAci: aci, pinned: false }; state.conversations.push(c); }
       Object.assign(c, { title: names[who], timerSeconds: 0, blocked: false, requestState: 'accepted' });

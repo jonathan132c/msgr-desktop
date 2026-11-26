@@ -1,0 +1,111 @@
+# MSGR-15.18-DESKTOP green run: test/profile-ui.test.mjs
+# date: 2026-11-19, host: darwin-arm64, node v26.13.0, TAP reporter, unedited (no host paths in output)
+# source: base HEAD b626a68f5ef2cf62251b181e3e23d100ef3a2ddb + this ticket working-tree diff, then: npm run build
+# command: node --test --test-reporter=tap --test-timeout=120000 test/profile-ui.test.mjs
+# exit: 0
+TAP version 13
+# Subtest: MSGR-15.18 AC3 table: profile name, then username, then the phone-synced label; "Unknown" only with no value, in the chat list, header and details
+ok 1 - MSGR-15.18 AC3 table: profile name, then username, then the phone-synced label; "Unknown" only with no value, in the chat list, header and details
+  ---
+  duration_ms: 1397.209792
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC3 the fallback table also names message and quoted authors, including members with pending or removed direct chats
+ok 2 - MSGR-15.18 AC3 the fallback table also names message and quoted authors, including members with pending or removed direct chats
+  ---
+  duration_ms: 2036.668875
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC3 decrypted pictures show in the chat list, header, details and a group's members; a protected or hidden page paints none
+ok 3 - MSGR-15.18 AC3 decrypted pictures show in the chat list, header, details and a group's members; a protected or hidden page paints none
+  ---
+  duration_ms: 1216.404959
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 a phone-synced roster change invalidates cached member indices before the next picture read
+ok 4 - MSGR-15.18 AC5 a phone-synced roster change invalidates cached member indices before the next picture read
+  ---
+  duration_ms: 1559.43275
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC3 a roster-only snapshot (pending) refreshes names and pictures in the same open members panel
+ok 5 - MSGR-15.18 AC3 a roster-only snapshot (pending) refreshes names and pictures in the same open members panel
+  ---
+  duration_ms: 1524.307958
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC3 a roster-only snapshot (removed) refreshes names and pictures in the same open members panel
+ok 6 - MSGR-15.18 AC3 a roster-only snapshot (removed) refreshes names and pictures in the same open members panel
+  ---
+  duration_ms: 1496.734334
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC3 a roster-only snapshot (replaced) refreshes names and pictures in the same open members panel
+ok 7 - MSGR-15.18 AC3 a roster-only snapshot (replaced) refreshes names and pictures in the same open members panel
+  ---
+  duration_ms: 1400.121625
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC3 fresh linking resolves snapshot-only contact keys after the final chunk, without a manual refresh or restart
+ok 8 - MSGR-15.18 AC3 fresh linking resolves snapshot-only contact keys after the final chunk, without a manual refresh or restart
+  ---
+  duration_ms: 3422.395
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC1 driven UI: a profileKey text arriving while the chat is open retitles its row and the header in the same running page
+ok 9 - MSGR-15.18 AC1 driven UI: a profileKey text arriving while the chat is open retitles its row and the header in the same running page
+  ---
+  duration_ms: 3334.385458
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC4 driven UI: an own-profile change from the phone after first render repaints the rail, the header picture, the details and the list row
+ok 10 - MSGR-15.18 AC4 driven UI: an own-profile change from the phone after first render repaints the rail, the header picture, the details and the list row
+  ---
+  duration_ms: 1758.125333
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC3 profiles.view refuses a malformed ref or index whole and answers found: false for an unlisted ref
+ok 11 - MSGR-15.18 AC3 profiles.view refuses a malformed ref or index whole and answers found: false for an unlisted ref
+  ---
+  duration_ms: 1456.867209
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 removing Note to Self withdraws its rail picture and clears the selected profile details
+ok 12 - MSGR-15.18 AC5 removing Note to Self withdraws its rail picture and clears the selected profile details
+  ---
+  duration_ms: 845.837583
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC3 the sync summary renders the same fallback table through its production boundary and renderer
+ok 13 - MSGR-15.18 AC3 the sync summary renders the same fallback table through its production boundary and renderer
+  ---
+  duration_ms: 2307.708792
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 hiding the page invalidates a ready reply already in flight; showing it fetches fresh pixels
+ok 14 - MSGR-15.18 AC5 hiding the page invalidates a ready reply already in flight; showing it fetches fresh pixels
+  ---
+  duration_ms: 2339.996791
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC3 switching chats discards the previous chat's delayed name, about and picture
+ok 15 - MSGR-15.18 AC3 switching chats discards the previous chat's delayed name, about and picture
+  ---
+  duration_ms: 1366.469375
+  type: 'test'
+  ...
+# Subtest: MSGR-15.18 AC5 a screen lock withdraws pictures and unlock refreshes them without a profile revision change
+ok 16 - MSGR-15.18 AC5 a screen lock withdraws pictures and unlock refreshes them without a profile revision change
+  ---
+  duration_ms: 1262.123125
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 28896.997

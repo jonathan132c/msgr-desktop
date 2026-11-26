@@ -217,6 +217,10 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * settings (read receipts, typing indicators, who can see / find this account by number; fail closed while not synced) and
  * one change by setting name + value from closed lists, applied locally first, then ONE sealed own-device privacySync /
  * numberPrivacySync. No aci, number, hash or key crosses.
+ * profiles.view (MSGR-15.18-DESKTOP, profile-boundary.ts, newest last): a listed chat's (or request's) person, or a group's member
+ * by its roster position, by the chat list's opaque row ref only: the display name by the profile > username > contact fallback,
+ * the decrypted about, a group's member count, and the decrypted, worker-decoded profile picture as raw RGBA under the window
+ * media protection (consulted first: `protected` carries no pixel). No aci, key, URL or ciphertext crosses; nothing is sent.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -379,6 +383,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean', numberVisibility: 'string',
       findByNumber: 'string' }) as FieldSpec }),
   'privacy.set': Object.freeze({ request: Object.freeze({ setting: 'string', value: 'string' }) as FieldSpec, response: folderDone }),
+  'profiles.view': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', found: 'boolean',
+    name: 'string', about: 'string', members: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string', revision: 'number' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -495,6 +501,8 @@ export interface CapabilityContract {
   'privacy.status': { request: Record<string, never>; response: { schemaVersion: number; synced: boolean; readReceipts: boolean; indicators: boolean;
     numberVisibility: string; findByNumber: string } };
   'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
+  'profiles.view': { request: { ref: string; index: number }; response: { schemaVersion: number; found: boolean; name: string; about: string; members: number; state: string;
+    width: number; height: number; rgba: string; revision: number } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

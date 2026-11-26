@@ -3,8 +3,8 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
 
 /**
  * The chat list capabilities (MSGR-13.2-DESKTOP), reached only through dispatchCapability(). They return no aci, number,
- * number hash, username of a titled conversation, conversation id, profile/group key or other key: a row is its title
- * (empty when the phone has none; the renderer shows "Unknown"), kind, `onTop` (pinned), a time label, the unread count,
+ * number hash, conversation id, profile/group key or other key: a row is its resolved display title (profile name, synced
+ * username, then phone-synced label; empty only with no value, when the renderer shows "Unknown"), kind, `onTop` (pinned), a time label, the unread count,
  * the mention flag, a one-line draft preview, an opaque `ref` and (MSGR-19.3-DESKTOP) an opaque per-launch `activity` token.
  *   - chats.status: linked, how many rows / message requests / picker contacts, and a `revision` that changes whenever
  *     anything a row or the picker shows changes, or a row's activity token moves (MSGR-19.3-DESKTOP: the renderer
@@ -51,7 +51,13 @@ const inRange = (index: number, max: number) => Number.isInteger(index) && index
 
 type Snapshot = { linked: boolean; rows: readonly ListView[]; requests: number; contacts: readonly PickerContact[]; revision: number };
 
-export function chatsBoundary(chats: () => Chats, now: () => number): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
+/**
+ * MSGR-15.18-DESKTOP: `profiles` (profile.ts revision(), moving only when a decrypted name, about or picture changed) joins the
+ * revision, so a changed profile picture (which no row field carries) re-fetches the rows and their pictures without a restart.
+ * The overview's detailsRevision joins it too: a roster-only snapshot refreshes an open members panel through the same signal.
+ */
+export function chatsBoundary(chats: () => Chats, now: () => number, profiles: () => { revision(): number } | null = () => null)
+  : CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
   let snapshot: Snapshot | null = null, tokens = 0;
   // MSGR-19.3-DESKTOP: a row's `activity` is an opaque per-launch token, never a time: it takes the next number whenever
   // the row's latest activity time moves (rows that moved together numbered oldest first), so the renderer can see which
@@ -68,10 +74,10 @@ export function chatsBoundary(chats: () => Chats, now: () => number): Capability
   const derive = (): Snapshot => {
     const o = chats().overview(), at = now(), listed = o.rows.slice(0, maxListedChats), activity = activityOf(listed);
     const rows = listed.map((r, i) => view(r, at, activity[i] ?? 0)), requests = o.requests;
-    const contacts = o.contacts.slice(0, maxPickerContacts);
+    const contacts = o.contacts.slice(0, maxPickerContacts), p = profiles();
     // MSGR-19.3-DESKTOP: rows carry the activity token, so a message that leaves a row looking the same (the same minute, an
     // unread count read back to where it was) still moves the revision once.
-    snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts])) };
+    snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts, o.detailsRevision, ...(p ? [p.revision()] : [])])) };
     return snapshot;
   };
   // MSGR-11.71-DESKTOP: a linked snapshot no longer holds once this computer is unlinked (an unlink or wipe resets the link):

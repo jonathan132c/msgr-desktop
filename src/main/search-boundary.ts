@@ -88,7 +88,9 @@ export function snippet(text: string, query: string): string {
 
 export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number,
   receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null,
-  quotes: () => QuoteAuthors | null = () => null, own: () => string | null = () => null)
+  quotes: () => QuoteAuthors | null = () => null, own: () => string | null = () => null,
+  /** MSGR-15.18-DESKTOP: profile.ts revision() joins messages.open's revision, so a changed profile repaints the open chat. */
+  profiles: () => { revision(): number } | null = () => null)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
   let built: { key: string; rows: readonly MessageView[] } | null = null, attached: { key: string; refs: ReadonlySet<string> } | null = null;
@@ -137,7 +139,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
         ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
       // MSGR-11.82-DESKTOP: only this window's own messages' receipt revision, so another chat's receipt rebuilds nothing here.
       const receiptsRevision = r ? `.${r.revision(t.messages.filter((m) => m.outgoing).map((m) => m.id))}` : '';
-      const revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${receiptsRevision}${filesRevision}${said}`;
+      const p = profiles(), revision = `${t.revision}.${localDay(at) * 1000 + editable.size}${receiptsRevision}${filesRevision}${said}${p ? `.p${p.revision()}` : ''}`;
       const me = own() ?? '', key = `${chatRef} ${messageRef} ${revision} ${me}`;
       if (built === null || built.key !== key) {
         // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.

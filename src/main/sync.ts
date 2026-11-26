@@ -104,6 +104,8 @@ export interface SyncPorts {
   now(): number;
   /** Arms one timer; returns its cancel. */
   timer(fn: () => void, ms: number): () => void;
+  /** A newer, complete snapshot landed. Schedule dependent work without holding the own-device session queue. */
+  applied?(): void;
   /**
    * MSGR-12.11-DESKTOP: every authorized, decrypted `sync` document of another kind (the msgr-linked-account-state-v1
    * inventory: account-sync.ts) is handed here before its guid is recorded. An envelope decrypts exactly once, so this
@@ -275,7 +277,10 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     const key = { timestamp: p.timestamp, snapshotId: p.snapshotId };
     if (state) {
       const previous = readApplied(store);
-      if (!previous || compare(key, previous.applied) > 0) await store.put(syncNamespace, linkedStateRecordId, mergeSnapshot(previous, state, key));
+      if (!previous || compare(key, previous.applied) > 0) {
+        await store.put(syncNamespace, linkedStateRecordId, mergeSnapshot(previous, state, key));
+        if (!stopped) ports.applied?.();
+      }
     } else counts['invalid-snapshot']++;
     progress.done = [...progress.done, p.snapshotId].slice(-rememberedSnapshots);
     progress.pending = null;

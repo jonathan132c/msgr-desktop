@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "0de72349f8e63b3294932ea95cfc8b8b500f7b3f2a2e427b9b83f57df18d56d0",
-  "startedAt": "2026-11-25T01:08:34.301Z",
+  "sourceDigest": "899dc5a1e48de7135e8ce05e8dccbc298fb92d033f8e9e17cc6a40ec2584529e",
+  "startedAt": "2026-11-26T03:03:56.153Z",
   "result": "pass",
   "checks": [
     {
@@ -800,6 +800,43 @@
       "observed": {
         "badges": 3,
         "rows": 7
+      }
+    },
+    {
+      "name": "MSGR-15.18: the painted rail picture fills and clips to its profile square without overlapping the workspace",
+      "pass": true,
+      "observed": {
+        "square": {
+          "x": 16,
+          "y": 740,
+          "w": 40,
+          "h": 40,
+          "right": 56,
+          "bottom": 780,
+          "shown": true
+        },
+        "canvas": {
+          "x": 16,
+          "y": 740,
+          "w": 40,
+          "h": 40,
+          "right": 56,
+          "bottom": 780,
+          "shown": true
+        },
+        "containingBlock": true,
+        "overflow": "hidden",
+        "radius": "13px",
+        "pictureRadius": "13px",
+        "workspace": {
+          "x": 72,
+          "y": 0,
+          "w": 1208,
+          "h": 800,
+          "right": 1280,
+          "bottom": 800,
+          "shown": true
+        }
       }
     },
     {
@@ -5338,8 +5375,8 @@
           16,
           24
         ],
-        "elements": 701,
-        "textElements": 226,
+        "elements": 706,
+        "textElements": 227,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
@@ -6589,6 +6626,39 @@
           }
         }
       ]
+    },
+    "railPicture": {
+      "square": {
+        "x": 16,
+        "y": 740,
+        "w": 40,
+        "h": 40,
+        "right": 56,
+        "bottom": 780,
+        "shown": true
+      },
+      "canvas": {
+        "x": 16,
+        "y": 740,
+        "w": 40,
+        "h": 40,
+        "right": 56,
+        "bottom": 780,
+        "shown": true
+      },
+      "containingBlock": true,
+      "overflow": "hidden",
+      "radius": "13px",
+      "pictureRadius": "13px",
+      "workspace": {
+        "x": 72,
+        "y": 0,
+        "w": 1208,
+        "h": 800,
+        "right": 1280,
+        "bottom": 800,
+        "shown": true
+      }
     },
     "searchField": {
       "row": {
@@ -9966,8 +10036,8 @@
         16,
         24
       ],
-      "elements": 701,
-      "textElements": 226,
+      "elements": 706,
+      "textElements": 227,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],

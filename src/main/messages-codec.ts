@@ -1,5 +1,5 @@
 import { attachmentKind, decodeAttachmentValue, decodeFile, encodeFileValue, type AttachmentFile, type PeerAttachment } from './attachments-codec.js';
-import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './sync-codec.js';
+import { canonicalJson, isLowerUuid, pad, strictBase64, syncDocumentVersion, unpad } from './sync-codec.js';
 
 /**
  * The peer content codec (MSGR-14.1-DESKTOP): pure, main process only. Every shape is transcribed from the implemented
@@ -9,8 +9,9 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  * ciphertext: 1:1 in envelope type `prekey` / `ciphertext` (the CiphertextMessage's own type), a group message as one
  * sender-key `ciphertext` the relay tags with `groupId`.
  *   - text {v, kind, timestamp, body[, expireTimerSeconds][, linkPreview][, quote]}: what this computer writes. `timestamp` is
- *     the message's identity and equals the PUT /v1/messages batch timestamp; the optional profileKey field is another
- *     ticket's and is never written here. MSGR-14.4-DESKTOP: `quote` = {timestamp, authorAci, text} (content-schema.md
+ *     the message's identity and equals the PUT /v1/messages batch timestamp; the optional profileKey field is never written
+ *     here (publishing a key is the profile edit piece's). MSGR-15.18-DESKTOP reads it TOLERANTLY (content-schema.md "Profile
+ *     keys", MSGR-2.9-IOS): standard padded base64 of exactly 32 bytes, else it is dropped and never costs the text. MSGR-14.4-DESKTOP: `quote` = {timestamp, authorAci, text} (content-schema.md
  *     "Text with a quote", MSGR-4.6-IOS): names the quoted message by its timestamp and author aci and repeats its text;
  *     written canonical (its keys sorted too) and padded by the same 160-byte rule, absent when nothing is quoted.
  *     MSGR-14.16-DESKTOP: `linkPreview` = {url[, title][, description][, image]} (content-schema.md "Link previews",
@@ -129,7 +130,9 @@ export type PeerQuote = Readonly<{ timestamp: number; authorAci: string; text: s
 /** MSGR-14.16-DESKTOP: a link preview card as read (an absent or mistyped optional field is null). */
 export type PeerLinkPreview = Readonly<{ url: string; title: string | null; description: string | null; image: AttachmentFile | null }>;
 /** `quote` / `linkPreview` are present only when the document carries one. */
-export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview }>;
+/** MSGR-15.18-DESKTOP: `profileKey` (32 bytes) only when the sender shared a well-formed one. */
+export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview;
+  profileKey?: Buffer }>;
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
@@ -249,8 +252,10 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     if (value.quote !== undefined && quote === null) return null;
     // MSGR-14.16-DESKTOP: a bad card is dropped, never the text (tolerant, unlike the quote).
     const linkPreview = value.linkPreview === undefined ? null : readLinkPreview(value.linkPreview);
+    // MSGR-15.18-DESKTOP: a malformed key is ignored (the producer's "Malformed profile key" vector), never the text.
+    const profileKey = value.profileKey === undefined ? null : strictBase64(value.profileKey, 32);
     return Object.freeze({ kind: 'text', timestamp: value.timestamp, body: value.body, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer,
-      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}) });
+      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(profileKey ? { profileKey } : {}) });
   }
   if (value.kind === typingKind) {
     if (!(typingActions as readonly unknown[]).includes(value.action) || !count(value.timestamp)) return null;

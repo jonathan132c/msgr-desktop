@@ -1,0 +1,11 @@
+{
+  "ticket": "MSGR-15.18-DESKTOP",
+  "note": "The three profile-cipher-v1 vectors copied byte for byte from the merged MSGR-2.9-IOS producer document (never edited). test/profile-codec.test.mjs seals each with the fixed key and nonce through the production codec and compares the exact bytes, then opens them back.",
+  "fixture": {
+    "producer": "MSGR-2.9-IOS",
+    "source": "msgr-ios docs/profile-cipher.md \"Vectors\" (pinned there by Tests/MsgrProtocolTests/ProfileCipherVectorTests.swift)",
+    "sourceCommit": "96f505348ea3b3ff7db6cd74395015280e90c4bd",
+    "sourceSha256": "e996fd0a8ef2cf270bf80383b64d5693cdb9e5adeb13d76a2149e970b1b861f5",
+    "file": "test/fixtures/profile/vectors.json"
+  }
+}

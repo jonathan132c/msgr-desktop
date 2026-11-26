@@ -131,6 +131,7 @@ export const requiredChecks = Object.freeze([
   '1280: the conversation takes the remaining width',
   '1280: the four regions are disjoint columns in order',
   '1280: every chat row keeps its 64 px height and its badges, time and preview inside the row and the list',
+  'MSGR-15.18: the painted rail picture fills and clips to its profile square without overlapping the workspace',
   '1280: the chat-list search field is the 44 px, 14 px-radius field inside the list, above the rows',
   '1280: the folder tabs are 36 px, 18 px-radius pills 8 px apart above the rows: All first and selected on the accent, Unread last, the others outlined',
   '1280: MSGR-11.77 a 256-character folder pill is one 36 px line inside the strip, its name cut by an ellipsis',

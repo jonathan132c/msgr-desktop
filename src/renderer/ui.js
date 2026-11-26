@@ -48,6 +48,15 @@
   // Selection: one selected row; Back changes the pane (and closes a slide-over) but never the selection, so it survives.
   const tints = ['orange', 'green', 'blue', 'purple'];
   let selected = null;
+  // MSGR-15.18-DESKTOP: the header is (re)rendered from the selected row's data-*, on selection and whenever the list's revision
+  // moved (chats.js writes #chat-rows data-revision after re-painting), so a profile name that changed shows without a restart.
+  const paintHead = (row) => {
+    const d = row.dataset, title = d.title || 'Unknown';
+    write(head.name, title); write(head.avatar, d.initials || ''); head.avatar.setAttribute('aria-label', title);
+    head.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
+    head.composer.setAttribute('placeholder', `Message ${title}`); head.composer.setAttribute('aria-label', `Message ${title}`);
+  };
+  new MutationObserver(() => { if (selected !== null && selected.parentNode === rows) paintHead(selected); }).observe(rows, { attributes: true, attributeFilter: ['data-revision'] });
   const open = (row) => {
     if (selected !== null && selected !== row) selected.setAttribute('aria-selected', 'false');
     selected = row; row.setAttribute('aria-selected', 'true');

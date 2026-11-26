@@ -50,6 +50,9 @@ import { messagesBoundary } from './messages-boundary.js';
 import { createMessageDeletes } from './message-delete.js';
 import { messageDeleteBoundary } from './message-delete-boundary.js';
 import { createOnboarding } from './onboarding.js';
+import { createProfiles, type Profiles } from './profile.js';
+import { profileBoundary } from './profile-boundary.js';
+import { httpsProfiles, profileResponseLimit } from './profile-ports.js';
 import { onboardingBoundary } from './onboarding-boundary.js';
 import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';
 import { createTyping, typingIndicatorsOn } from './typing.js';
@@ -180,9 +183,9 @@ export async function composeLink(): Promise<LinkFlow> {
   openStore = opened.store; storeOpened();
   await disappearing.sweepNow().catch(() => 0); await stories.start();
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
-    store: opened.store, now: Date.now, timer: linkTimer, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
+    store: opened.store, now: Date.now, timer: linkTimer, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); startLinked(); },
     history: (handoff) => historyImport.accept(handoff) });
-  void initialSync.start(); void messages.start(); void historyImport.resume();
+  startLinked(); void historyImport.resume();
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
   void prekeys.kick();
   return link;
@@ -216,7 +219,7 @@ const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   update: () => { void updater.check(); },
   received: (envelope) => { initialSync.received(envelope); messages.received(envelope); void initialSync.settled().then(() => historyImport.resume()); },
   answered: (entry, answer) => { initialSync.answered(entry, answer); accountSync.answered(entry, answer); messages.answered(entry, answer); },
-  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); void historyImport.resume(); } });
+  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); void historyImport.resume(); refreshProfiles(); } });
 // The initial linked-device sync (MSGR-12.7-DESKTOP): main-process only, over the same store, outbox and inbox. The phone's
 // snapshot arrives as own-device Signal ciphertext in `sync` envelopes; a session to each own device is installed only from
 // a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
@@ -227,7 +230,7 @@ function composeSync(): InitialSync {
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
-    account: (envelope, plaintext) => accountSync.apply(envelope, plaintext) });
+    account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), applied: () => { void profiles.refreshKnown(); } });
 }
 // The account-state sync (MSGR-12.11-DESKTOP): msgr-linked-account-state-v1 both ways over the same own-device sessions. The
 // initial sync stays the one decryptor of own-device `sync` envelopes and hands it every account document (`account` port);
@@ -238,7 +241,7 @@ function composeAccountSync(): AccountSync {
   return createAccountSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), now: Date.now, history: () => search, activity: () => chats,
-    drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work) });
+    drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work), profiles: () => profiles });
 }
 // Encrypted 1:1 text and drafts (MSGR-14.1-DESKTOP): peer libsignal sessions (sessions installed only from GET /v1/keys bundles
 // under the peer's pinned identity) over the same store, outbox and inbox; sends leave only as ciphertext through the outbox,
@@ -250,7 +253,7 @@ function composeMessages(): Messages {
     enqueue: (input) => delivery.enqueue(input), sendNow: (input) => delivery.sendNow(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
-    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories,
+    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories, profiles: () => profiles,
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
 }
 // Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
@@ -275,7 +278,7 @@ export const media = createMediaDecoder(spawnMediaWorker);
 // The ONE window media protection (MSGR-14.20-DESKTOP): no image-derived pixels while the window is hidden or minimized, the
 // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
 // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
-export const protection = createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' });
+export const protection = createMediaProtection({ linked: () => openStore !== null && profiles.own() !== null });
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
@@ -298,11 +301,24 @@ let accountSync = composeAccountSync();
 let messages = composeMessages();
 let attachments = composeAttachments();
 let historyImport = composeHistoryImport();
+// Private profiles (MSGR-15.18-DESKTOP): a key learned from encrypted content (a peer text, the phone's snapshot, the account's own)
+// resolves GET /v1/profile/<aci> over device auth; ciphertexts are opened with THE codec here, the avatar fetched over the signed
+// GET and decoded ONLY in the isolated media worker; one sealed inbox/profile/<aci> record each. Nothing is ever published here.
+function composeProfiles(): Profiles {
+  const send = observingCompat(httpsAuthed(deliveryOrigin, 20000, profileResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice));
+  const client = server.state === 'configured' ? httpsProfiles(send, () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; }) : null;
+  return createProfiles({ store: () => openStore, context: () => link.context(), client: () => client, transfer: () => signedTransfer(),
+    decode: async (jpeg) => { const r = await media.prepare(jpeg); if (r.ok) r.bytes.fill(0); return r.ok && r.format === 'jpeg' ? r.thumb : null; } });
+}
+let profiles = composeProfiles();
+const refreshProfiles = () => { void profiles.refreshOwn(); void profiles.refreshKnown(); };
+// A linked store (at launch or once a link completes) starts the initial sync and the message path and refreshes profiles.
+function startLinked(): void { void initialSync.start(); void messages.start(); refreshProfiles(); }
 // The chat list and New message (MSGR-13.2-DESKTOP): main-process only, over the same store (the applied snapshot, the
 // mailbox's drafts and the local activity/started records). Starting a conversation resolves the picked contact here and
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
 const chats = createChats({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
-  drafts: () => mailbox.drafts(), now: Date.now });
+  drafts: () => mailbox.drafts(), now: Date.now, profileName: (aci) => profiles.name(aci) });
 // The multi-chat columns (MSGR-13.8-DESKTOP): one sealed inbox/chat-layout record of the same store, holding the open
 // chats as the chat list's opaque row refs. It is restored against the rows listed now (inaccessible ones dropped) and
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
@@ -426,7 +442,7 @@ const linkPreviews = createLinkPreviews({ enabled: () => linkPreviewsOn(openStor
 // locally and synced to this account's devices (emit), then sealed 1:1 to the peer over the message path's lane. At most three.
 const pins = createPins({ members: () => chats.members(), lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event) });
 const quoteAuthors = createQuoteAuthors({ own: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; },
-  store: () => openStore, members: () => chats.members() });
+  store: () => openStore, members: () => chats.members(), profileName: (aci) => profiles.name(aci) });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
@@ -438,7 +454,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
-    closeStore: async () => { stories.stop(); openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); search.release(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { stories.stop(); openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); profiles.stop(); await profiles.settled(); profiles = composeProfiles(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); search.release(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -504,9 +520,11 @@ void app.whenReady().then(async () => {
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
-    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now),
+    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync, { store: () => openStore, profiles: () => profiles }), ...chatsBoundary(() => chats, Date.now, () => profiles),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
-      () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }), ...chatLayoutBoundary(() => chatLayout),
+      () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }, () => profiles), ...chatLayoutBoundary(() => chatLayout),
+    // MSGR-15.18-DESKTOP: a listed chat's person / group member: name by the fallback, about, protected profile-picture pixels.
+    ...profileBoundary(() => profiles, () => chats, () => openStore, () => protection),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
@@ -563,4 +581,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => { updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); profiles.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

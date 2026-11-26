@@ -31,8 +31,8 @@ test('AC1 production UI: the summary row opens the separate requests list; reque
     view.by('chat-requests').click();
     const opened = await view.requestStep(1);
     assert.deepEqual([opened.state, opened.open, opened.expanded], ['ready', true, 'true']);
-    assert.deepEqual(opened.requests.map((r) => [r.name, r.initials, r.accept]), [['Unknown', 'U', 'Accept Unknown'], ['Hiking crew', 'HC', null],
-      ['Dora Quinn', 'DQ', 'Accept Dora Quinn']], 'an untitled sender is "Unknown"; a group request has no Accept here');
+    assert.deepEqual(opened.requests.map((r) => [r.name, r.initials, r.accept]), [['cara.07', 'C', 'Accept cara.07'], ['Hiking crew', 'HC', null],
+      ['Dora Quinn', 'DQ', 'Accept Dora Quinn']], 'an untitled sender is named by its synced username (MSGR-15.18-DESKTOP), never Unknown; a group request has no Accept here');
     for (const name of ['Unknown', 'Hiking crew', 'Dora Quinn']) assert.equal(view.row(name), null, `${name} is not in #chat-rows`);
     assert.equal(view.focused(), view.by('requests-close'), 'focus moves into the list');
     view.key(view.by('request-rows'), 'Escape');
@@ -56,13 +56,13 @@ test('AC2 production UI: Accept moves the request to the chats once; the list ke
     const accepted = await view.requestStep(2);
     assert.equal(accepted.state, 'accepted');
     assert.deepEqual(accepted.requests.map((r) => r.name), ['Hiking crew', 'Dora Quinn']);
-    assert.equal(accepted.note, 'Unknown moved to your chats.');
+    assert.equal(accepted.note, 'cara.07 moved to your chats.');
     assert.equal(view.focused(), view.by('request-rows').children[1].children[2], 'focus on the next request\'s Accept');
     await f.settled();
     // chats.js repaints on its next poll: the request row became a chat row.
     view.tick();
     const repainted = await view.rendered(2);
-    assert.ok(titles(repainted).includes('Unknown'), 'joined #chat-rows');
+    assert.ok(titles(repainted).includes('cara.07'), 'joined #chat-rows (named by its synced username, MSGR-15.18-DESKTOP)');
     assert.equal(repainted.requests, '2 message requests');
     assert.deepEqual((await f.phoneGets()).map((d) => [d.kind, d.peerAci]), [['acceptSync', cara]], 'one acceptance synced');
     assert.equal(view.calls.filter((c) => c.channel === 'chats.accept').length, 1);
@@ -80,7 +80,7 @@ test('AC2 production UI: a request accepted on another device meanwhile is dropp
     const sends = f.h.sends().length;
     view.by('request-rows').children[2].children[2].click();
     const stale = await view.requestStep(2);
-    assert.deepEqual([stale.state, stale.note, stale.requests.map((r) => r.name)], ['stale', 'Dora Quinn is no longer a request.', ['Unknown', 'Hiking crew']]);
+    assert.deepEqual([stale.state, stale.note, stale.requests.map((r) => r.name)], ['stale', 'Dora Quinn is no longer a request.', ['cara.07', 'Hiking crew']]);
     await f.settled('stale accept');
     assert.equal(f.h.sends().length, sends, 'nothing was sent for it');
   } finally { await f.cleanup(); }
@@ -122,7 +122,8 @@ test('MSGR-15.8 AC1 production UI: a direct request offers Report beside Accept 
   const f = await reportFixture();
   try {
     const view = await reportUi(f), { opened, reportButton } = await openList(view);
-    assert.deepEqual(opened.requests.map((r) => [r.name, r.accept, r.report]), [['Unknown', 'Accept Unknown', 'Report Unknown'], ['Hiking crew', null, null],
+    // MSGR-15.18-DESKTOP: the untitled request is named by its synced username (never "Unknown" while a value exists).
+    assert.deepEqual(opened.requests.map((r) => [r.name, r.accept, r.report]), [['cara.07', 'Accept cara.07', 'Report cara.07'], ['Hiking crew', null, null],
       ['Dora Quinn', 'Accept Dora Quinn', 'Report Dora Quinn']]);
     assert.equal(reportButton.textContent, report.copy.reportTitle, 'the iOS button title');
     assert.equal(reportButton.getAttribute('aria-haspopup'), 'dialog');
@@ -188,7 +189,7 @@ test('MSGR-15.8 AC1/AC2 production UI: a trusted Report sends ONE chats.report, 
     const reported = await view.requestStep(2);
     assert.equal(reported.state, 'reported');
     assert.equal(reported.note, report.copy.reportedText, 'the iOS disclosure after Report');
-    assert.deepEqual(reported.requests.map((r) => r.name), ['Unknown', 'Hiking crew'], 'it left the list');
+    assert.deepEqual(reported.requests.map((r) => r.name), ['cara.07', 'Hiking crew'], 'it left the list');
     await view.until(() => box.dataset.answer === 'done', 'answered');
     assert.equal(box.hidden, true);
     assert.equal(view.focused(), view.by('request-rows').children[0].children[2], 'the keyboard stays in the list');
@@ -275,7 +276,7 @@ test('MSGR-11.78 N1 production UI: closing the list after the last request was a
     assert.equal((await view.rendered(1)).requests, '1 message request');
     const entry = view.by('chat-requests');
     entry.click();
-    assert.deepEqual((await view.requestStep(1)).requests.map((r) => r.name), ['Unknown']);
+    assert.deepEqual((await view.requestStep(1)).requests.map((r) => r.name), ['cara.07'], 'named by its synced username (MSGR-15.18-DESKTOP)');
     view.by('request-rows').children[0].children[2].click();
     const accepted = await view.requestStep(2);
     assert.deepEqual([accepted.state, accepted.requests], ['accepted', []]);
@@ -344,7 +345,7 @@ test('MSGR-11.78 N2 production UI: a failed Accept re-enables the Accept buttons
     assert.deepEqual(acceptButtons(view).map((b) => b.disabled), [true, true]);
     held[0].reject(new Error('capability refused'));
     const failed = await view.requestStep(2);
-    assert.deepEqual([failed.state, failed.note], ['failed', 'Couldn\'t accept Unknown. Try again.']);
+    assert.deepEqual([failed.state, failed.note], ['failed', 'Couldn\'t accept cara.07. Try again.']);
     assert.ok(view.by('request-rows').contains(first), 'canary: the row was kept (no reload)');
     assert.deepEqual(acceptButtons(view).map((b) => b.disabled), [false, false], 're-enabled on the failure path');
     assert.equal(view.by('request-rows').getAttribute('aria-busy'), null);
@@ -367,14 +368,14 @@ test('MSGR-11.78 N3 production UI: a request row\'s avatar is chats.js\'s own ru
     view.by('chat-requests').click();
     await view.requestStep(1);
     const avatars = view.by('request-rows').children.map((n) => [n.dataset.title, n.children[0].textContent, n.children[0].className]);
-    assert.deepEqual(avatars.map(([title, initials]) => [title, initials]), [['Unknown', 'U'], ['Hiking crew', 'HC'], ['Dora Quinn', 'DQ']]);
+    assert.deepEqual(avatars.map(([title, initials]) => [title, initials]), [['cara.07', 'C'], ['Hiking crew', 'HC'], ['Dora Quinn', 'DQ']]);
     assert.ok(avatars.every(([, , cls]) => /^avatar( tint-(orange|green|blue|purple))?$/.test(cls)), 'the shared avatar classes');
     view.by('request-rows').children[0].children[2].click();
     assert.equal((await view.requestStep(2)).state, 'accepted');
     await f.settled();
     view.tick();
     const repainted = await view.rendered(2);
-    const chatRow = repainted.rows.find((r) => r.title === 'Unknown');
+    const chatRow = repainted.rows.find((r) => r.title === 'cara.07');
     assert.deepEqual([chatRow.initials, chatRow.avatar], [avatars[0][1], avatars[0][2]], 'the chat row shows the avatar the request row showed');
   } finally { await f.cleanup(); }
 });

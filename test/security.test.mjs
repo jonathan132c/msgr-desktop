@@ -91,6 +91,8 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       ['src="./sounds.js" defer', ''],
       // MSGR-20.6-DESKTOP: the Message sounds checkbox, right after sounds.js (its one authority: this window's msgr-sounds storage key).
       ['src="./sounds-settings.js" defer', ''],
+      // MSGR-15.18-DESKTOP: the profile pictures / details / members script (profiles.view only), after ui.js's and chats.js's listeners.
+      ['src="./profile.js" defer', ''],
       // MSGR-16.12-DESKTOP: the authority-free Settings list, Appearance / Privacy, the build-generated license list and Help and
       // About (licenses.js and the build-generated release-notes.js before about.js, which reports a list that did not render
       // and withdraws notes for another version).

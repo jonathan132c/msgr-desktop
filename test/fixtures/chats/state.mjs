@@ -18,8 +18,9 @@ export const hashes = Object.freeze(['aGFzaC1h', 'aGFzaC1i', 'aGFzaC1j', 'aGFzaC
 const direct = (id, recipientAci, extra = {}) => ({ id, kind: 'direct', recipientAci, timerSeconds: 0, pinned: false, blocked: false, requestState: 'accepted', ...extra });
 /** Pinned (Mara, Note to Self), plain (Priya, Jonas), untitled and never active (quiet), a message request (Stranger). */
 export const snapshot = Object.freeze({ v: 1,
-  contacts: [{ aci: acis.mara, numberHashes: [hashes[0]], username: 'mara.01' }, { aci: acis.priya, numberHashes: [hashes[1]], username: 'priya.02' },
-    { aci: acis.jonas, numberHashes: [hashes[2]], username: 'jonas.03' }, { aci: acis.dad, numberHashes: [hashes[3]], username: 'dad.04' },
+  // These titled peers have no username; the conflicting-source precedence cases live in profile-ui.test.mjs's table.
+  contacts: [{ aci: acis.mara, numberHashes: [hashes[0]] }, { aci: acis.priya, numberHashes: [hashes[1]] },
+    { aci: acis.jonas, numberHashes: [hashes[2]] }, { aci: acis.dad, numberHashes: [hashes[3]], username: 'dad.04' },
     { aci: acis.stranger, numberHashes: [hashes[4]] }, { aci: acis.lena, numberHashes: [], username: 'lena.06' }],
   groups: [],
   conversations: [direct('conv-mara', acis.mara, { title: 'Mara Okafor', pinned: true }),

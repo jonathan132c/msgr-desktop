@@ -22,7 +22,8 @@ test('AC1: an unknown sender\'s conversation is listed in requests, never among 
   const f = await requestsFixture();
   try {
     const listed = await f.list();
-    assert.deepEqual(listed.map((r) => [r.ref, r.title, r.kind, r.acceptable]), [[refs.cara, '', 'direct', true], [refs.club, 'Hiking crew', 'group', false],
+    // MSGR-15.18-DESKTOP: an untitled request is named by THE fallback (its synced username), never "Unknown" while a value exists.
+    assert.deepEqual(listed.map((r) => [r.ref, r.title, r.kind, r.acceptable]), [[refs.cara, 'cara.07', 'direct', true], [refs.club, 'Hiking crew', 'group', false],
       [refs.dora, 'Dora Quinn', 'direct', true]], 'pending and unblocked, newest first (no activity yet: by id); a group request is listed, not acceptable');
     const rows = await f.rows();
     for (const ref of [refs.cara, refs.club, refs.dora]) assert.equal(rows.includes(ref), false, 'a request is never a chat row');

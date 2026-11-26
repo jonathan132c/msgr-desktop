@@ -168,6 +168,21 @@ async function probe(win) {
     rowBoxes.rows.length === fixtureRows.length && badges === 3 && rowBoxes.rows.every((r) => r.box.h >= 64 && r.box.x >= rowBoxes.list.x
       && r.box.right <= rowBoxes.list.right
       && Object.values(r.parts).every((p) => !p.shown || inside(p, r.box))), { badges, rows: rowBoxes.rows.length });
+  // MSGR-15.18: profile.js paints this canvas into the existing rail square. Measure the production CSS with pixels present;
+  // the DOM-fake suite separately drives the actual painter. No bridge or renderer authority is added to this probe.
+  const railPicture = await run(`(() => { const L = window.__layout, rail = document.getElementById('rail-profile');
+    const canvas = document.createElement('canvas'); canvas.className = 'avatar-picture'; canvas.width = 2; canvas.height = 2;
+    const ctx = canvas.getContext('2d'), image = ctx.createImageData(2, 2); image.data.fill(255); ctx.putImageData(image, 0, 0);
+    rail.append(canvas); const cs = getComputedStyle(rail), pictureStyle = getComputedStyle(canvas);
+    const measured = { square: L.box(rail), canvas: L.box(canvas), containingBlock: canvas.offsetParent === rail,
+      overflow: cs.overflow, radius: cs.borderTopLeftRadius, pictureRadius: pictureStyle.borderTopLeftRadius,
+      workspace: L.box(document.getElementById('workspace')) }; canvas.remove(); return measured; })()`, 'rail profile picture bounds');
+  report.measurements.railPicture = railPicture;
+  check('MSGR-15.18: the painted rail picture fills and clips to its profile square without overlapping the workspace',
+    railPicture.containingBlock && railPicture.overflow === 'hidden' && railPicture.radius === railPicture.pictureRadius
+      && railPicture.square.shown && railPicture.canvas.shown && inside(railPicture.canvas, railPicture.square)
+      && near(railPicture.canvas.w, railPicture.square.w, 1) && near(railPicture.canvas.h, railPicture.square.h, 1)
+      && railPicture.canvas.right <= railPicture.workspace.x, railPicture);
   // MSGR-13.3-DESKTOP: the design's 44 px "Search on this device" field (radius 14 px on the surface), above the rows.
   const field = await run(`(() => { const L = window.__layout, row = L.q('.list-search'), input = document.getElementById('search-field'), cs = getComputedStyle(row);
     return { row: L.box(row), input: L.box(input), rows: L.box(document.getElementById('chat-rows')), list: L.box(L.q('[data-region="list"]')),

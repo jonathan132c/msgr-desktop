@@ -277,6 +277,10 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .avatar { width: var(--size-control); height: var(--size-control); border-radius: var(--radius-2); flex-shrink: 0;
   display: flex; align-items: center; justify-content: center; font-weight: 600; background: var(--color-raised); color: var(--color-text); }
 .avatar-sm { width: var(--ws-avatar-sm); height: var(--ws-avatar-sm); border-radius: var(--radius-1); font-size: var(--ws-meta-size); }
+/* MSGR-15.18-DESKTOP: a decrypted profile picture (profile.js, putImageData RGBA) covers the square's initials, clipped to its
+   radius; without one the initials show. No new value: the square keeps its own size and radius. */
+.avatar, .rail-profile { position: relative; overflow: hidden; }
+.avatar-picture { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .tint-orange { background: var(--color-tint-orange); color: var(--color-warn); }
 .tint-green { background: var(--color-tint-green); color: var(--color-accent); }
 .tint-blue { background: var(--color-tint-blue); color: var(--color-ink-blue); }
@@ -653,6 +657,12 @@ button:disabled { cursor: default; }
 .details-value { color: var(--color-muted); }
 .details h3 { margin: 0; font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking);
   text-transform: uppercase; color: var(--color-muted); }
+/* MSGR-15.18-DESKTOP (no profile / member artboard, named gap): the details avatar is the reference 44 px square; a group's
+   members are the uppercase section heading over the 16 px surface card with 44 px rows, each the 36 px transcript avatar + name. */
+.details-head > .details-avatar { order: -1; }
+.details-members { display: flex; flex-direction: column; gap: var(--space-2); }
+.member-row { justify-content: flex-start; }
+.member-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* MSGR-15.2-DESKTOP safety number (safety.js; no reference artboard, named gap): the details column's own vocabulary, the
    uppercase section heading, the 16 px surface card (.details-rows) with its 44 px row, the 44 px accent buttons and the
    muted help line. The 60 digits are 12 groups of 5 in the mono token font, 4 per line; the QR is painted by safety.js in the

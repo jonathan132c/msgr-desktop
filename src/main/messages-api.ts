@@ -10,6 +10,7 @@ import type { LinkPreviews } from './link-preview.js';
 import type { Mailbox } from './outbox.js';
 import type { ReactResult } from './reactions.js';
 import type { PinLane } from './pins.js';
+import type { Profiles } from './profile.js';
 import type { Receipts } from './receipts.js';
 import type { SafetyGate } from './safety-numbers.js';
 import type { MessageSearch } from './search.js';
@@ -145,6 +146,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   /** MSGR-14.16-DESKTOP link-preview.ts: take() consumes the chat's staged card, only while its url is still the text's first https link. */
   previews?(): Pick<LinkPreviews, 'take'> | null;
   /** MSGR-23.4-DESKTOP stories.ts accept(): where a decrypted story goes (its acceptance rule is there; null = kept or dropped silently); absent = `unavailable`. */ stories?(): { accept(aci: string, story: PeerStory, groupTag: string | null): Promise<MessageRefusal | null> } | null;
+  /** MSGR-15.18-DESKTOP profile.ts: a received text's profile key (never awaited on the lane: the GET is off it). */
+  profiles?(): Pick<Profiles, 'learned'> | null;
 }
 /**
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).

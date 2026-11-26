@@ -70,7 +70,7 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
-  block: withBlock = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false } = {}) {
+  block: withBlock = false, profile: withProfile = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -92,6 +92,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const deleteSource = withDeletes ? await read('delete.js').catch(() => '') : '';
   // MSGR-15.7-DESKTOP: the Block / Unblock script and the confirm's two disclosures, read from the shipped markup ('' before it).
   const blockSource = withBlock ? await read('block.js').catch(() => '') : '';
+  // MSGR-15.18-DESKTOP: with `profile: true` the production profile script (src/renderer/profile.js) runs last over index.html's
+  // #rail-profile, #details-avatar, #details-about and #details-members (+ rows); MSGR_RENDERER_SRC without it runs nothing.
+  const profileSource = withProfile ? await read('profile.js').catch(() => '') : '';
   const blockHtml = withBlock || folders || withDeletes ? await read('index.html').catch(() => '') : '';
   const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
   const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
@@ -323,7 +326,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     section._hidden = true; byId.get('block-open').textContent = 'Block'; byId.get('block-open').setAttribute('aria-haspopup', 'dialog');
     blockNodes.push(section);
   }
-  tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...ids('details-title', 'details-close'), ...safetyNodes, ...blockNodes));
+  const profileNodes = withProfile ? [tree(element('section', 'details-members'), element('h3', 'details-members-title'), element('div', 'details-members-rows'))] : [];
+  if (withProfile) { byId.get('details-members')._hidden = true; tree(rail, element('span', 'rail-profile')); }
+  const detailsHead = withProfile ? [element('span', 'details-avatar'), element('p', 'details-about')] : [];
+  if (withProfile) { detailsHead[0].className = 'avatar details-avatar'; detailsHead[0]._hidden = true; detailsHead[1]._hidden = true; }
+  tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...detailsHead, ...ids('details-title', 'details-close'), ...profileNodes, ...safetyNodes, ...blockNodes));
+  if (withProfile) { const node = byId.get('details-members'), plain = node.dataset; node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } }); }
   // index.html's Settings > Chat folders section (MSGR-13.4-DESKTOP), hidden until linked.
   const settingsNodes = folders ? [tree(element('section', 'folders'), element('ul', 'folders-list'),
     tree(element('div', 'folders-rename'), element('input', 'folders-rename-name'), element('button', 'folders-rename-save'), element('button', 'folders-rename-cancel')),
@@ -641,6 +649,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   }
   // MSGR-15.7-DESKTOP: with `block: true` the production Block / Unblock script runs last, as in index.html.
   if (withBlock && blockSource !== '') vm.runInContext(blockSource, context);
+  if (withProfile && profileSource !== '') vm.runInContext(profileSource, context);
 
   // `ms` (optional) widens the stall bound for a wait behind a real main-process round trip.
   // Bounded and named (a stall detector, never a sleep): 20 s (was the shared 5 s within() default), because an answer behind a wait
@@ -685,7 +694,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, focusCalls, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, privacyDisplay, rgbaAllocations, gifResourceEvents, setFocus, advance, now: () => clock, toastsLoaded: toastSource !== '', transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    privacyLoaded: privacySource !== '', viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
+    privacyLoaded: privacySource !== '', viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', profileLoaded: profileSource !== '', document,
     /** MSGR-20.3-DESKTOP: the vm context, so fixtures/sounds/sounds-ui.mjs can add the platform's Audio / focus and run sounds.js last. */
     context,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */

@@ -459,8 +459,8 @@ export function createMessages(ports: MessagePorts): Messages {
           // only when its url is one of the body's links (sanitized, its image pointer never fetched: nothing contacts the linked site).
           await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null,
             false, doc.linkPreview ? receivedCard(doc.body, doc.linkPreview) : null);
-          // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
-          ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
+          // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP). MSGR-15.18-DESKTOP: its profile key (authorized, decrypted) resolves its profile.
+          ports.typing(verdict.conversation, aci, 'stopped', e.timestamp); if (doc.profileKey) void ports.profiles?.()?.learned(aci, doc.profileKey);
           // Typing, like a receipt, only outside a group envelope: content-schema.md makes a group non-`text` doc Unsupported.
         } else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
         else if (doc?.kind === 'attachment' && verdict.conversation !== null && verdict.group === null) {

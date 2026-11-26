@@ -1,0 +1,131 @@
+# Blackboard contract record for MSGR-15.18-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/profile-codec.test.mjs pins the consumed cipher to the producer's own vectors
+# (test/fixtures/profile/vectors.json, copied byte for byte from msgr-ios docs/profile-cipher.md; sha256 in provenance.json).
+key: MSGR-15.18-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated). READ-ONLY.
+#   profiles.view {ref, index} -> {found, name, about, members, state, width, height, rgba, revision}: a listed chat's (or request's)
+#   person by the chat list's opaque row ref (index -1; Note to Self = this account's own profile; a group answers its active member
+#   count), or a group's member by roster position (index 0..members-1). The picture is raw RGBA under the window media protection
+#   (`protected` carries no pixel). No aci, key, URL or ciphertext crosses; nothing is sent or written.
+exposedSurface:
+  capabilities:
+    - profiles.view
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Keep the board's machine-readable producer requirements; this consumer publishes no wire format of its own.
+exposes: []
+dependsOn:
+- name: profile-cipher-v1
+  requires:
+    fields:
+    - profileKeyBytes
+    - kdf
+    - fieldInfo
+    - algorithm
+    - nonceBytes
+    - tagBytes
+    - sealedForm
+    - versionByte
+    - paddingBuckets
+    - vectors
+- name: content-profile-key
+  requires:
+    fields:
+    - profileKey
+    wire:
+      profileKey:
+        name: profileKey
+        nullable: false
+        optional: true
+- name: msgr-server-profile-get-response-v1
+  requires:
+    fields:
+    - nameCiphertext
+    - aboutCiphertext
+    - identityKey
+    - updatedAt
+    - avatarUrl
+    wire:
+      nameCiphertext:
+        name: nameCiphertext
+        nullable: false
+        optional: false
+      aboutCiphertext:
+        name: aboutCiphertext
+        nullable: false
+        optional: false
+      identityKey:
+        name: identityKey
+        nullable: false
+        optional: false
+      updatedAt:
+        name: updatedAt
+        nullable: false
+        optional: false
+      avatarUrl:
+        name: avatarUrl
+        nullable: true
+        optional: true
+
+localBoundary:
+  owner: src/main/profile-boundary.ts
+  codec: src/main/profile-codec.ts
+  view: 'profiles.view {ref, index} -> {schemaVersion, found, name, about, members, state, width, height, rgba, revision}; index -1 is the listed chat or request, nonnegative indices address the current active synced group roster'
+  refs: 'opaque 32 lowercase hex, no aci, URL or profile key; Note to Self addresses the own profile'
+  authorization: 'media protection consulted first; listing derived once per bounded pass and invalidated by listing record versions, profile revisions or service/store changes; unversioned adapters re-derive on every request'
+  pixels: '160 px maximum edge, exact RGBA length, ready/none/protected; no pixels while protected; no decode in the renderer'
+
+# CONSUMED producer contracts (desktop adds no field, kind or route).
+consumes:
+- name: profile-cipher-v1
+  producer: MSGR-2.9-IOS
+  source: msgr-ios docs/profile-cipher.md (normative; vectors pinned there by ProfileCipherVectorTests)
+  owner: "src/main/profile-codec.ts (THE codec: seal AND open for name, about, avatar; the later edit piece reuses it)"
+  facts:
+    fieldKey: HKDF-SHA256(profile key 32 bytes, salt empty, info msgr-profile-v1/<name|about|avatar>, 32 bytes)
+    seal: AES-256-GCM, fresh random 12-byte nonce, no associated data, 16-byte tag; sealed = 0x01 || nonce || ciphertext || tag
+    name: UTF-8 zero-padded to 128 bytes, standard padded base64 (nameCiphertext); over 128 bytes, NUL or empty refused, never truncated
+    about: UTF-8 zero-padded to 512 bytes, standard padded base64 (aboutCiphertext)
+    avatar: JPEG sealed once, unpadded, raw; sealed size at most 1048576 bytes
+    open: any failure (not base64, wrong version, too short, bad tag) is ONE error (ProfileCipherError); the previous name is kept
+- name: text.profileKey
+  producer: MSGR-2.9-IOS
+  source: msgr-ios docs/content-schema.md "Profile keys" (optional field of text, standard padded base64 of 32 bytes; malformed = ignored)
+  consumerPaths: messages.ts receive (authorize before decrypt) -> messages-codec.ts decodePeerDocument -> profile.ts learned()
+- name: sentSync.content.profileKey
+  producer: MSGR-7.5-IOS
+  source: msgr-ios docs/linked-account-state.md (sentSync nests the text unchanged)
+  consumerPaths: sync.ts -> account-sync.ts apply() -> profile.ts refreshOwn() (the account's own profile, with the linked context's profile key)
+- name: contacts[].profileKey
+  producer: MSGR-7.4-IOS
+  source: msgr-ios docs/linked-initial-state.md (msgr-linked-initial-state-v1)
+  consumerPaths: profile.ts refreshKnown() (launch, every authenticated reconnect and after a complete newer snapshot lands)
+
+# Server routes, TRANSCRIBED (msgr-ios docs/profile-cipher.md "What the server sees", MsgrAPI WireTypes+Profile.swift ProfileResponse).
+routes:
+  read: 'GET /v1/profile/{aci} (device Basic auth, the validated server origin) -> 200 {nameCiphertext, aboutCiphertext, identityKey, updatedAt, avatarUrl?} | 404'
+  avatar: 'GET of the presigned https avatarUrl (attachment-ports.ts signedTransfer: no Authorization header, cookie or device credential)'
+  neverCalled: 'PUT /v1/profile and the presigned avatar PUT belong exclusively to the edit piece; no discovery or lookup route exists here'
+
+storage:
+  record: 'inbox/profile/<aci> msgr-profile/1 {format, key, updatedAt, name, about, avatar {width, height, rgba} | null}: sealed per-record in the encrypted device store, off-schema fails closed and is never overwritten, gone with the one wipe'
+  queue: 'newly received keys replace pending work; passive snapshot/reconnect refreshes join pending work without replacing its key with an older stored one, and re-read the latest stored key when queued work starts so an active received-key write wins too; all callers await that job; a reply cannot commit into another store/account'
+  refresh: 'complete snapshots and authenticated reconnects re-fetch already resolved keyed synced contacts as well as unresolved stored records; a stored message-learned key wins over the snapshot key; unchanged updatedAt skips avatar transfer and keeps the display revision stable'
+
+display:
+  fallback: 'profile.ts displayName: decrypted profile name, then synced username, then the phone-synced conversation label; "Unknown" only when none has a value. The closed snapshot has no separate contact-name field and excludes address-book-only titles; desktop never invents that field or discovers names'
+  surfaces: 'chats.ts rows / requests / New message picker, sync-boundary.ts summary, quotes.ts sender and quoted-author names, the renderer header (ui.js, from the row), details (profile.js details-title, details-about, details-avatar) and group members (details-members), the rail''s own square'
+  attribution: 'active synced group members use the same fallback, including phone-synced labels from pending or locally removed direct chats; a label never authorizes attribution for a pending invitee or nonmember'
+  revision: 'profile.ts revision() moves only on a decrypted change and folds into chats.status and messages.open revisions'
+  protection: 'media-protection.ts is consulted before profile reads; the renderer invalidates in-flight replies on hide/selection changes, withdraws pixels on protection or delisting, and re-requests after unlock'
+
+prerequisites:
+  blockedBy: 'MSGR-12.7-DESKTOP (synced contacts and keys) and MSGR-14.10-DESKTOP (signed transfer, isolated media worker)'
+  editPiece: 'publishing (PUT /v1/profile, avatar upload) is the later edit ticket''s; it reuses profile-codec.ts and profile.ts refreshOwn()'
+  calls: 'MSGR-15.9-DESKTOP owns applying this fallback in the call UI (desktop has none yet)'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/Desktop.dc.html (44 px avatar squares in the list and header, the details heading + about line, 36 px member avatars)'
+  namedGaps: 'the artboard has no profile picture in the details column and no member list; both reuse the existing avatar square and details card vocabulary'
+  deferredObservations: 'NOT passed here: the real Electron utilityProcess decoding a real avatar, a real OS screen lock, a live msgr-server round trip, live phone convergence, the operator-attended release checks (test/fixtures/profile/retained/README.md)'

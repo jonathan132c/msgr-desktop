@@ -27,6 +27,8 @@ export const storeDirName = 'device-store';
 export interface DeviceStore {
   /** The stored value (a copy), or undefined. */
   get(namespace: Namespace, id: string): unknown;
+  /** In-memory record version, scoped to this open store; changes only after that record's put lands. No value copy. */
+  version(namespace: Namespace, id: string): number;
   /** A copied, frozen snapshot of authenticated record IDs; no filesystem scan. */
   ids(namespace: Namespace): readonly string[];
   /** Main-process invalidation only: stable until this record commits; refuses after close. Never persisted or sent. */
@@ -143,6 +145,7 @@ export async function openDeviceStore(dataDir: string, secretStore: SecretStore)
 function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: Map<Namespace, Map<string, unknown>>): DeviceStore {
   let open = true, queue: Promise<void> = Promise.resolve();
   const tokens = new Map<Namespace, Map<string, symbol>>();
+  const versions = new Map<Namespace, Map<string, number>>(namespaces.map((ns) => [ns, new Map()]));
   const table = (ns: unknown) => {
     const found = open && typeof ns === 'string' ? records.get(ns as Namespace) : undefined;
     if (!found) throw refused();
@@ -172,6 +175,7 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
       const value = table(ns).get(id);
       return value === undefined ? undefined : structuredClone(value);
     },
+    version(ns: Namespace, id: string): number { table(ns); return versions.get(ns)?.get(id) ?? 0; },
     ids(ns: Namespace): readonly string[] { return Object.freeze([...table(ns).keys()]); },
     async put(ns: Namespace, id: string, value: unknown): Promise<void> {
       const entries = table(ns);
@@ -189,6 +193,8 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
         entries.set(id, copy);
         const watched = tokens.get(ns);
         if (watched?.has(id)) watched.set(id, Symbol());
+        const changed = versions.get(ns);
+        if (changed) changed.set(id, (changed.get(id) ?? 0) + 1);
       });
     },
     async putAttachment(id: string, bytes: Uint8Array): Promise<void> {
@@ -202,7 +208,7 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
     },
     close(): void {
       if (!open) return;
-      open = false; recordKey.fill(0); nameKey.fill(0); records.clear(); tokens.clear();
+      open = false; recordKey.fill(0); nameKey.fill(0); records.clear(); tokens.clear(); versions.clear();
     },
   });
 }

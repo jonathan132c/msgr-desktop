@@ -5,6 +5,7 @@ import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
 import { privacyOver } from './privacy-state.js';
 import type { SyncedConversation } from './sync-codec.js';
+import { displayName } from './profile.js';
 import { isLowerUuid } from './sync-codec.js';
 import { readApplied, type AppliedState } from './sync.js';
 
@@ -85,6 +86,8 @@ export interface ChatsPorts {
   /** outbox.ts drafts (msgr-drafts/1). */
   drafts(): readonly Draft[];
   now(): number;
+  /** MSGR-15.18-DESKTOP profile.ts: the decrypted profile name of `aci`, or null (absent: no profile names). */
+  profileName?(aci: string): string | null;
 }
 export interface Chats {
   linked(): boolean;
@@ -100,8 +103,8 @@ export interface Chats {
   pending(): readonly RequestMember[];
   /** The New message picker's contacts, display name and opaque ref only, sorted by name. */
   contacts(): readonly PickerContact[];
-  /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs). */
-  overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; requests: number; contacts: readonly PickerContact[] }>;
+  /** One store read per status poll. detailsRevision tracks synced member rosters and their name-fallback inputs, main process only. */
+  overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; requests: number; contacts: readonly PickerContact[]; detailsRevision: string }>;
   /** Opens the conversation of the contact currently offered under `contactRef`: the existing thread or exactly one new
    * one; its row ref, or null (unknown ref, contact no longer offered, unreadable state). */
   start(contactRef: string): Promise<string | null>;
@@ -221,19 +224,28 @@ export function createChats(ports: ChatsPorts): Chats {
         : started.some((s) => s.recipientAci === aci && visible(s.id, s.startedAt));
     } catch { return false; }
   };
+  /**
+   * MSGR-15.18-DESKTOP: profile name, username, then the phone-synced conversation label. The closed snapshot has no separate
+   * contact-name field (and excludes address-book-only titles); use only the label it actually provides, never discover one
+   * here. '' (the renderer's "Unknown") only when none has a value. One aci -> username map per build: titling is linear.
+   */
+  const namer = (v: View) => {
+    const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
+    const profile = (aci: string) => { try { return ports.profileName?.(aci) ?? null; } catch { return null; } };
+    return (aci: string | undefined, synced: string | undefined) => (aci ? displayName(profile(aci), username.get(aci), synced) : synced ?? '');
+  };
   function membersOf(v: View): ChatMember[] {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
-    // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
-    const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
+    const name = namer(v);
     const synced = (v.applied?.conversations ?? []).filter((c) => accepted(v, c))
-      .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null,
+      .map((c) => ({ id: c.id, title: c.kind === 'direct' ? name(c.recipientAci, c.title) : c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null,
         aci: c.recipientAci ?? null, groupId: c.groupId ?? null,
         // MSGR-14.9-DESKTOP: a direct chat's converged timer (timer:<aci>, LWW) over the snapshot's, so an older snapshot cannot undo a change.
         timerSeconds: c.kind === 'direct' && c.recipientAci ? v.timers.get(c.recipientAci) ?? c.timerSeconds : c.timerSeconds }));
     const taken = directAcis(v);
     // MSGR-14.9-DESKTOP: a local start keeps the default it inherited when it was started (a later default change applies to NEW chats only).
     const local = v.started.filter((s) => !taken.has(s.recipientAci))
-      .map((s) => ({ id: s.id, title: username.get(s.recipientAci) ?? '', kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null,
+      .map((s) => ({ id: s.id, title: name(s.recipientAci, ''), kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null,
         aci: s.recipientAci as string | null, groupId: null as string | null,
         timerSeconds: v.timers.get(s.recipientAci) ?? s.timerSeconds ?? v.applied?.settings.defaultTimerSeconds ?? 0 }));
     const hidden = hiddenIn(v);
@@ -254,14 +266,15 @@ export function createChats(ports: ChatsPorts): Chats {
     const conversations = v.applied?.conversations ?? [];
     const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (blockedIn(v, c) || !accepted(v, c))).map((c) => c.recipientAci));
     const titled = new Map(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && c.title).map((c) => [c.recipientAci, c.title as string]));
-    return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci), name: titled.get(c.aci) ?? c.username ?? '' }))
+    const name = namer(v);
+    return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci), name: name(c.aci, titled.get(c.aci)) }))
       .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));
   }
   function pendingOf(v: View): RequestMember[] {
-    const activity = new Map(v.activity.map((a) => [a.conversationId, a.lastActivityAt])), hidden = hiddenIn(v);
+    const activity = new Map(v.activity.map((a) => [a.conversationId, a.lastActivityAt])), hidden = hiddenIn(v), name = namer(v);
     return (v.applied?.conversations ?? []).filter((c) => isRequest(v, c) && !hidden(c.id, activity.get(c.id) ?? null))
       .sort((x, y) => (activity.get(y.id) ?? -1) - (activity.get(x.id) ?? -1) || byText(x.id, y.id))
-      .map((c) => Object.freeze({ ref: chatRef(c.id), title: c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null, id: c.id }));
+      .map((c) => Object.freeze({ ref: chatRef(c.id), title: c.kind === 'direct' ? name(c.recipientAci, c.title) : c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null, id: c.id }));
   }
   const requestsOf = (v: View) => pendingOf(v).length;
   /** MSGR-13.7-DESKTOP: New message re-opens a chat removed here: its tombstone goes (one write), so the row shows again. */
@@ -270,6 +283,16 @@ export function createChats(ports: ChatsPorts): Chats {
     await v.store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: v.removed.filter((r) => r.conversationId !== id) });
   };
   const namesOf = (v: View) => contactsOf(v).map((c) => Object.freeze({ ref: c.ref, name: c.name }));
+  /** Roster-only snapshots and labels of pending / removed direct chats must refresh an open members panel too. No keys enter the signal. */
+  const detailsRevision = (v: View, members: readonly ChatMember[]) => {
+    const listed = new Set(members.flatMap((m) => m.groupId ? [m.groupId] : []));
+    if (listed.size === 0) return '';
+    return createHash('sha256').update(JSON.stringify([
+      v.applied?.groups.filter((g) => listed.has(g.groupId)).map((g) => [g.groupId, g.members.filter((m) => m.role !== 'pending').map((m) => m.aci)]),
+      v.applied?.contacts.map((c) => [c.aci, c.username ?? '']),
+      v.applied?.conversations.filter((c) => c.kind === 'direct').map((c) => [c.recipientAci, c.title ?? '']),
+    ])).digest('hex');
+  };
   return Object.freeze({
     linked: () => ports.linked(),
     rows: () => Object.freeze(safe(rowsOf, [])),
@@ -280,9 +303,12 @@ export function createChats(ports: ChatsPorts): Chats {
     contacts: () => Object.freeze(safe(namesOf, [])),
     overview: () => {
       const linked = ports.linked();
-      const seen = linked ? safe<{ rows: ChatRow[]; requests: number; contacts: PickerContact[] } | null>(
-        (v) => ({ rows: rowsOf(v), requests: requestsOf(v), contacts: namesOf(v) }), null) : null;
-      return Object.freeze({ linked, rows: Object.freeze(seen?.rows ?? []), requests: seen?.requests ?? 0, contacts: Object.freeze(seen?.contacts ?? []) });
+      const seen = linked ? safe<{ rows: ChatRow[]; requests: number; contacts: PickerContact[]; detailsRevision: string } | null>((v) => {
+        const members = membersOf(v);
+        return { rows: members.map((m) => m.row), requests: requestsOf(v), contacts: namesOf(v), detailsRevision: detailsRevision(v, members) };
+      }, null) : null;
+      return Object.freeze({ linked, rows: Object.freeze(seen?.rows ?? []), requests: seen?.requests ?? 0, contacts: Object.freeze(seen?.contacts ?? []),
+        detailsRevision: seen?.detailsRevision ?? '' });
     },
     start: (pick: string) => serial(async () => {
       if (!isRef(pick)) return null;

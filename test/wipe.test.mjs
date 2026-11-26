@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { openDeviceStore, storeDirName } from '../dist/main/device-store.js';
 import { readStories, storiesEnabled, storiesFormat, storiesNamespace, storyRecordId, storiesSettingsId, storiesSettingsFormat } from '../dist/main/stories.js';
 import { storedStory } from './fixtures/stories/stories-ui.mjs';
+import { profileFormat, profileNamespace, profileRecordId } from '../dist/main/profile.js';
 import { completeWipeAtStartup, nodeWipeFs, pendingRevocationFields, pendingRevocationFile, readPendingRevocation,
   recordUnlinkIntent, wipeDeviceState, wipeMarkerFields, wipeMarkerFile, wipeMarkerFormat, writeAtomic } from '../dist/main/wipe.js';
 import { fakeSecretStore, filesUnder, scanForSecrets, snapshotTree } from './fixtures/fake-secret-store.mjs';
@@ -23,6 +24,9 @@ async function seededStore() {
   await opened.store.put('protocol', 'linked-device', { devicePassword: canaries[0] });
   await opened.store.put('session', 'peer.1', { record: canaries[1] });
   await opened.store.put('profile', 'self', { name: canaries[2] });
+  // MSGR-15.18: profiles live in the per-record inbox namespace, including the key and decoded picture. The same wipe owns all.
+  await opened.store.put(profileNamespace, profileRecordId('11111111-1111-4111-8111-111111111111'), { format: profileFormat,
+    key: Buffer.alloc(32, 0x51).toString('base64'), updatedAt: 'v1', name: canaries[2], about: '', avatar: { width: 1, height: 1, rgba: 'AQID/w==' } });
   await opened.store.putAttachment('a1', Buffer.from(canaries[3].repeat(16)));
   const key = secret.spy.wrappedKeys[0];
   return { dir, secret, store: opened.store, needles: [...canaries, key, key.toString('hex'), key.toString('base64')],
@@ -411,6 +415,7 @@ test('AC2: restart after a wipe interrupted BEFORE any deletion completes it bef
     const after = await openDeviceStore(s.dir, s.secret.store);
     assert.equal(after.ok, true, 'a fresh, empty store opens under a NEW key');
     assert.equal(after.store.get('session', 'peer.1'), undefined); assert.equal(after.store.get('protocol', 'linked-device'), undefined);
+    assert.equal(after.store.get(profileNamespace, profileRecordId('11111111-1111-4111-8111-111111111111')), undefined, 'MSGR-15.18: no profile or profile key survives');
     assert.equal(await after.store.getAttachment('a1'), undefined);
     after.store.close();
     assert.deepEqual(await scanForSecrets(s.dir, s.needles), []);

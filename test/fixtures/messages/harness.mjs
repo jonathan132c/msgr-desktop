@@ -194,7 +194,7 @@ function compose(h, state) {
     enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: chatsPort, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive,
     // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
-    attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts,
+    attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts, profiles: () => h.hooks.profiles?.() ?? null,
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
   h.hooks.connected.push(() => { typing.reset(); void messages.resume(); }); h.hooks.drafts = () => messages.draftPort();
@@ -202,7 +202,8 @@ function compose(h, state) {
   // The typing pair is served only when a scenario asks (`typing: true`): without it compose.js's typing.set is refused, as
   // before this ticket, so the composer suites' exact wire stays theirs.
   // MSGR-14.4-DESKTOP: the quote attribution composed as main.ts composes it (this account's aci, the store, the listed chats).
-  const quotes = createQuoteAuthors({ own: () => h.ctx.aci, store: () => h.store(), members: () => h.chats.members() });
+  const quotes = createQuoteAuthors({ own: () => h.ctx.aci, store: () => h.store(), members: () => h.chats.members(),
+    profileName: (aci) => h.hooks.profiles?.()?.name(aci) ?? null });
   // MSGR-14.7-DESKTOP: Delete for me composed as main.ts composes it (the listed chats, the search history, the chat activity
   // and the account sync's emit: applied locally, then one sealed own-device deleteSync).
   const deletes = createMessageDeletes({ ready: () => { const c = h.context(), s = h.store(); return c.state === 'ready-for-initial-sync' && s ? { ownAci: c.aci, store: s } : null; },
@@ -210,9 +211,11 @@ function compose(h, state) {
   h.hooks.settled.push(() => deletes.settled());
   // MSGR-14.8-DESKTOP: pins composed as main.ts composes them (the listed chats, the message path's lane, the account sync's emit).
   const pins = createPins({ members: () => h.chats.members(), lane: () => messages.pinLane(), emit: (event) => h.account.emit(event) });
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...messageDeleteBoundary(() => deletes),
+  // MSGR-15.18-DESKTOP: with a profile service (h.hooks.profiles) its revision folds into chats.status / messages.open as main.ts folds it.
+  const profileRevision = () => h.hooks.profiles?.() ?? null;
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, profileRevision), ...messageDeleteBoundary(() => deletes),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
-    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
+    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci, profileRevision),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now), ...(state.typing ? typingBoundary(() => typing) : {}),
     ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now) : {}),
     ...(stories ? storiesBoundaryModule.storiesBoundary(() => stories) : {}) });
