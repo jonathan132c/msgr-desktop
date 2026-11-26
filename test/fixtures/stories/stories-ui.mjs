@@ -64,6 +64,7 @@ export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_0
   const viewerHandlers = viewer && viewerModule ? viewerModule.storiesViewerBoundary({ stories: () => stories, now: () => clock.now, monotonic: () => viewer.monotonic?.() ?? clock.now,
     media: viewer.media ?? { store: () => null, auth: () => null, routes: { downloadUrl: async () => { throw new Error('fixture: no relay'); } },
       transfer: { get: async () => { throw new Error('fixture: no object store'); } }, media: { view: async () => { throw new Error('fixture: no worker'); }, video: async () => { throw new Error('fixture: no worker'); } } },
+    player: viewer.player ?? { play: async () => 'failed', poll: () => ({ state: 'none', frame: null }), playing: () => null, stop: () => {} },
     protection: () => viewer.protection ?? { revealAllowed: () => true }, open: async (url) => { opened.push(url); },
     chatOf: viewer.chatOf ?? (() => null) }) : {};
   const handlers = Object.freeze({ ...storiesBoundary(() => stories), ...viewerHandlers });
@@ -91,20 +92,10 @@ export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_0
   const painted = [];
   class ImageData { constructor(data, width, height) { this.data = Uint8ClampedArray.from(data); this.width = width; this.height = height; } }
   const FakeDate = { now: () => rclock.now };
-  // MSGR-23.13-DESKTOP: blob: URLs and the media element. URL.createObjectURL records the Blob (its bytes readable by the test)
-  // and mints a blob: URL; #sv-video gets the HTMLMediaElement surface the viewer uses: src (attribute-backed), muted,
-  // play() / pause() (`playing`), and an `error` event the test dispatches when the platform could not play the file.
-  const blobs = new Map(), revoked = [];
-  let minted = 0;
-  const FakeURL = { createObjectURL: (blob) => { const url = `blob:file:///fixture-${++minted}`; blobs.set(url, blob); return url; },
-    revokeObjectURL: (url) => { revoked.push(url); blobs.delete(url); } };
+  // MSGR-23.13-DESKTOP: no URL, Blob or media element: a video's frames arrive as RGBA over stories.media like a photo's pixels.
   const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, setTimeout: setTimeoutFake, clearTimeout: clearTimeoutFake, Promise,
-    atob, ImageData, Date: FakeDate, URL: FakeURL, Blob, Uint8Array });
-  const picture = dom.byId.get('sv-picture'), stageNode = dom.byId.get('sv-stage'), video = dom.byId.get('sv-video');
-  if (video) {
-    Object.defineProperty(video, 'src', { get() { return this.attrs.src ?? ''; }, set(v) { this.setAttribute('src', v); } });
-    Object.assign(video, { muted: false, playing: false, plays: 0, play() { this.playing = true; this.plays++; return Promise.resolve(); }, pause() { this.playing = false; } });
-  }
+    atob, ImageData, Date: FakeDate });
+  const picture = dom.byId.get('sv-picture'), stageNode = dom.byId.get('sv-stage');
   if (picture) picture.getContext = () => ({ putImageData: (image) => { painted.push(image); }, clearRect: () => { painted.push(null); } });
   if (stageNode) stageNode.getBoundingClientRect = () => ({ left: 100, top: 50, width: 400, height: 700 });
   const scripts = ['ui.js', 'settings-nav.js', 'stories.js', ...(viewer ? ['stories-viewer.js'] : [])];
@@ -148,5 +139,5 @@ export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_0
   const rows = (id) => by(id).children;
   const text = (node) => node.textContent;
   return { dom, by, idle, tick, elapse, link, click, key, rows, text, calls, stories, store, clock, rclock, advance, failPut, opened, painted, reducedMotion,
-    blobs, revoked, body: dom.body, visible: dom.visible, document: dom.document };
+    body: dom.body, visible: dom.visible, document: dom.document };
 }

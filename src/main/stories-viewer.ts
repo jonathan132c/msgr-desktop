@@ -25,7 +25,10 @@ import type { DeviceAuth } from './unlink.js';
  *     this build decodes) | transport (the network fetch failed) | decrypt (digest or tag mismatch) | failed (the worker failed).
  *   - storyVideo(): a video story's file over the same path and states, handed to the isolated worker's video() (media-decoder.ts:
  *     the ISO BMFF box structure walked there by video-metadata.ts, refused whole on doubt, every metadata box zeroed in place)
- *     and answered as that stripped copy plus the movie's duration; the renderer's media element plays it (stories-viewer.js).
+ *     and answered as that stripped copy plus the movie's duration, which the boundary hands to the isolated story player
+ *     (story-player.ts: the samples are decoded there, in a sandboxed process of their own, never in the bridge's renderer).
+ *   - Both take the boundary's AbortSignal: a story the viewer moved away from aborts its signed GET and answers `none` without
+ *     decrypting or decoding anything more (a plaintext already opened is zeroed).
  * Nothing here logs; no aci, timestamp, group id, pointer or key leaves this module except to the ports named above.
  */
 export type ViewerEntry = Readonly<{ rowRef: string; name: string; position: number; total: number; story: StoredStory }>;
@@ -69,7 +72,7 @@ const answer = (state: PictureState, view: MediaThumb | null = null): StoryPictu
  * verified BEFORE decryption; the chunked AEAD opened in memory. Its plaintext (the caller zeroes it), or the state that stopped
  * it. Only verified, fully opened ciphertext is kept.
  */
-async function openFile(file: AttachmentFile, ports: StoryMediaPorts): Promise<Buffer | 'transport' | 'decrypt' | 'failed'> {
+async function openFile(file: AttachmentFile, ports: StoryMediaPorts, signal?: AbortSignal): Promise<Buffer | 'transport' | 'decrypt' | 'failed' | 'none'> {
   if (!fitsCap(file.size)) return 'decrypt';
   const store = ports.store();
   if (!store) return 'failed';
@@ -78,9 +81,10 @@ async function openFile(file: AttachmentFile, ports: StoryMediaPorts): Promise<B
   if (!sealed) {
     const auth = ports.auth();
     if (!auth) return 'transport';
-    try { sealed = await ports.transfer.get(await ports.routes.downloadUrl(auth, file.attachmentId), sealedLength(file.size)); } catch { return 'transport'; }
+    try { sealed = await ports.transfer.get(await ports.routes.downloadUrl(auth, file.attachmentId), sealedLength(file.size), signal); } catch { return signal?.aborted ? 'none' : 'transport'; }
     fetched = true;
   }
+  if (signal?.aborted) return 'none';
   // Digest BEFORE decryption: a mismatch opens nothing.
   if (!(await sealedDigest(sealed)).equals(file.digest)) return 'decrypt';
   let plain: Buffer;
@@ -91,12 +95,13 @@ async function openFile(file: AttachmentFile, ports: StoryMediaPorts): Promise<B
   }
   return plain;
 }
-export async function storyPicture(story: StoredStory, ports: StoryMediaPorts): Promise<StoryPicture> {
+export async function storyPicture(story: StoredStory, ports: StoryMediaPorts, signal?: AbortSignal): Promise<StoryPicture> {
   const file = story.attachment === null ? null : decodeFile(story.attachment);
   if (!file || storyKind(story) !== 'photo' || file.size > maxImageBytes) return answer('none');
-  const plain = await openFile(file, ports);
+  const plain = await openFile(file, ports, signal);
   if (typeof plain === 'string') return answer(plain);
   try {
+    if (signal?.aborted) return answer('none');
     const kind = imageKind(plain.subarray(0, kindPrefix));
     if (kind !== 'jpeg' && kind !== 'png' && kind !== 'gif') return answer('none');
     let v: Awaited<ReturnType<MediaDecoder['view']>>;
@@ -106,16 +111,17 @@ export async function storyPicture(story: StoredStory, ports: StoryMediaPorts): 
 }
 /**
  * A video story's file over the same path (at most maxStoryVideoBytes), its plaintext handed to the isolated worker's video()
- * (the container walked and its metadata boxes zeroed there, never parsed here) and zeroed; ready carries the worker's stripped
- * copy (the caller zeroes it once relayed) and the movie's duration. none = not a video this build plays (the worker refused
- * it, or past the size bound).
+ * (the container walked and its metadata zeroed there, never parsed here) and zeroed; ready carries the worker's stripped copy
+ * (the caller zeroes it once the story player copied it) and the movie's duration. none = not a video this build plays (the
+ * worker refused it, or past the size bound), or a story the viewer moved away from.
  */
-export async function storyVideo(story: StoredStory, ports: StoryMediaPorts): Promise<StoryVideo> {
+export async function storyVideo(story: StoredStory, ports: StoryMediaPorts, signal?: AbortSignal): Promise<StoryVideo> {
   const file = story.attachment === null ? null : decodeFile(story.attachment);
   if (!file || storyKind(story) !== 'video' || file.size > maxStoryVideoBytes) return Object.freeze({ state: 'none', video: null });
-  const plain = await openFile(file, ports);
+  const plain = await openFile(file, ports, signal);
   if (typeof plain === 'string') return Object.freeze({ state: plain, video: null });
   try {
+    if (signal?.aborted) return Object.freeze({ state: 'none', video: null });
     let v: MediaVideoResult;
     try { v = await ports.media.video(plain); } catch { return Object.freeze({ state: 'failed', video: null }); }
     return v.ok ? Object.freeze({ state: 'ready', video: v.video }) : Object.freeze({ state: 'none', video: null });

@@ -51,11 +51,9 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
-  // MSGR-20.3-DESKTOP: media-src 'self' (the bundled message sounds); MSGR-23.13-DESKTOP: plus blob: (a story video the renderer
-  // already holds, relayed by stories.media and played from a same-renderer blob: URL), and nothing wider: no remote origin, no
-  // data:, no file:. The request filter is NOT widened (blob: stays refused above): a blob: load never reaches it, as the launch
-  // probe measures in the production window.
-  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'");
+  // MSGR-20.3-DESKTOP: media-src 'self' (the bundled message sounds) and nothing wider. MSGR-23.13-DESKTOP leaves it unchanged: a
+  // story video is decoded only in the isolated story player (story-player.ts), never by a media element in this page.
+  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
   // update.js (MSGR-16.17-DESKTOP), link.js (MSGR-12.6-DESKTOP), settings.js (MSGR-12.9-DESKTOP), footer.js
   // (MSGR-12.10-DESKTOP), delivery.js (MSGR-12.12-DESKTOP), sync.js (MSGR-12.7-DESKTOP), the authority-free workspace
   // UI state ui.js (MSGR-13.1-DESKTOP), the chat list chats.js (MSGR-13.2-DESKTOP), on-device search search.js

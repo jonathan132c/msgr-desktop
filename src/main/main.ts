@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, protocol, safeStorage, session, shell, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -76,6 +76,7 @@ import { createStories } from './stories.js';
 import { storiesBoundary } from './stories-boundary.js';
 import { chatOfMembers } from './stories-viewer.js';
 import { storiesViewerBoundary } from './stories-viewer-boundary.js';
+import { createStoryPlayer, playerMayRequest, playerResponse, playerWindowOptions, storyPlayerPartition, storyPlayerScheme, type PlayerWindow } from './story-player.js';
 import { createPrivacy } from './privacy.js';
 import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
@@ -278,6 +279,22 @@ export const media = createMediaDecoder(spawnMediaWorker);
 // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
 // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
 export const protection = createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' });
+// MSGR-23.13-DESKTOP: a story video's samples are decoded ONLY in the isolated story player (story-player.ts): a fresh offscreen,
+// OS-sandboxed renderer per video, no preload, its own in-memory partition serving only the page and the clip (whenReady below);
+// only its painted frames come back. Its scheme is registered before ready; it is never one of the app's windows.
+protocol.registerSchemesAsPrivileged([{ scheme: storyPlayerScheme, privileges: { standard: true, secure: true, stream: true } }]);
+let playerWindow: BrowserWindow | null = null;
+export const storyPlayer = createStoryPlayer({ timer: (fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); },
+  open: () => {
+    const win = new BrowserWindow(playerWindowOptions());
+    playerWindow = win;
+    win.webContents.setWindowOpenHandler(() => windowOpenAction());
+    win.webContents.on('will-navigate', (event) => event.preventDefault());
+    win.on('closed', () => { if (playerWindow === win) playerWindow = null; });
+    return win as unknown as PlayerWindow;
+  } });
+/** The app's own windows (never the story player's offscreen one). */
+const appWindows = () => BrowserWindow.getAllWindows().filter((win) => win !== playerWindow);
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
@@ -442,7 +459,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
     closeStore: async () => { stories.stop(); openStore = null; await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); search.release(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
-    resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
+    resetWindows: () => { paintTheme('system'); storyPlayer.stop(); for (const win of appWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
   const renewing = renewingPorts({ context: () => link.context(), watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
@@ -489,7 +506,7 @@ async function openWindow(pending?: Promise<number>): Promise<void> {
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   // MSGR-14.20-DESKTOP: the window's visibility drives the media protection (hidden until it shows).
   bindWindow(mainWindow, protection);
-  mainWindow.on('closed', () => { mainWindow = null; });
+  mainWindow.on('closed', () => { mainWindow = null; storyPlayer.stop(); });
   void mainWindow.loadURL(entrypoint);
 }
 void app.whenReady().then(async () => {
@@ -538,12 +555,13 @@ void app.whenReady().then(async () => {
     ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)),
     // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
     ...privacyBoundary(() => privacy),
-    // MSGR-23.13-DESKTOP: the story viewer: the frozen order, a story's stage, viewed LOCALLY, a photo over the attachment path +
-    // the isolated worker under the one media protection, the STORED link through shell.openExternal, and the story's chat row.
+    // MSGR-23.13-DESKTOP: the story viewer: the frozen order, a story's stage, viewed LOCALLY, a photo / video over the attachment
+    // path + the isolated worker (a video then decoded in the isolated story player) under the one media protection, the STORED
+    // link through the OS opener, and the story's chat row.
     ...storiesViewerBoundary({ stories: () => (link.context().state === 'ready-for-initial-sync' ? stories : null), now: Date.now, monotonic: () => performance.now(),
       media: { store: () => openStore, auth: deviceAuth, transfer: signedTransfer(), media,
         routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))) },
-      protection: () => protection, open: (url) => shell.openExternal(url),
+      player: storyPlayer, protection: () => protection, open: (url) => shell.openExternal(url),
       chatOf: (aci, groupId) => chatOfMembers(chats.members(), aci, groupId) }) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
@@ -551,6 +569,15 @@ void app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
+  // MSGR-23.13-DESKTOP: the story player's own session: every permission denied, every request but its page and clip cancelled.
+  const playerSession = session.fromPartition(storyPlayerPartition);
+  playerSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
+  playerSession.setPermissionCheckHandler(() => permissionDecision());
+  playerSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !playerMayRequest(details.url) }));
+  playerSession.protocol.handle(storyPlayerScheme, (request) => {
+    const r = playerResponse(request.url, storyPlayer.clip());
+    return new Response(typeof r.body === 'string' ? r.body : Buffer.from(r.body), { status: r.status, headers: { 'content-type': r.type, 'cache-control': 'no-store' } });
+  });
   if (wipeFinished) {
     void deviceStore();
     // MSGR-12.10-DESKTOP: the launch idle check runs before the watcher starts; an expired computer wipes and relinks
@@ -566,10 +593,10 @@ void app.whenReady().then(async () => {
   paintTheme(await restoredAppearance());
   void openWindow(firstScale);
   updater.start();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
+  app.on('activate', () => { if (appWindows().length === 0) void openWindow(); });
 });
 // MSGR-16.4-DESKTOP: a Copied username link still within its 60 s is cleared now (only if the clipboard still holds it).
 app.on('before-quit', () => { updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); storyPlayer.stop(); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

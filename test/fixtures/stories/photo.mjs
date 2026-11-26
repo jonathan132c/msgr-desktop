@@ -4,12 +4,15 @@
 // FAKES, only at the edges: the relay's download-url route and the object store's signed GET (`serve`: the sealed bytes, a
 // tampered copy, or a refused request), and the device store's ciphertext slots. PRODUCTION: the media worker's own
 // prepareMedia behind a structured-clone channel (the utilityProcess seam, as fixtures/attachments/harness.mjs inProcessMedia)
-// and media-decoder.ts createMediaDecoder over it.
+// and media-decoder.ts createMediaDecoder over it; the story player's production code over a fake offscreen window (playerEdge).
 import { createCipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createMediaDecoder } from '../../../dist/main/media-decoder.js';
 import { prepareMedia } from '../../../dist/main/media-worker.js';
 import { storyLifetimeMs } from '../../../dist/main/stories.js';
 import { widePixel, widePng } from '../viewer/images.mjs';
+
+// Loaded dynamically, so this fixture still loads on a pre-fix base (no player module) for the retained red run.
+const playerModule = await import('../../../dist/main/story-player.js').catch(() => null);
 
 export { widePixel };
 /** The producer's sealing of a whole file that fits one 1 MiB chunk. */
@@ -36,17 +39,26 @@ export const box = (type, ...payload) => {
 export const mvhd = (timescale, duration) => { const p = Buffer.alloc(100); p.writeUInt32BE(timescale, 12); p.writeUInt32BE(duration, 16); return box('mvhd', p); };
 /** Canaries the producer's metadata boxes carry; none may survive the worker's stripping. */
 export const videoCanaries = Object.freeze({ gps: '+51.5074-000.1278/', author: 'quartz-author-canary', xmp: '<x:xmpmeta quartz-xmp-canary/>' });
+/** Big-endian 32-bit words. */
+export const u32s = (...words) => { const out = Buffer.alloc(words.length * 4); words.forEach((w, i) => out.writeUInt32BE(w, i * 4)); return out; };
+/** A hdlr box naming `handler` (version / flags, pre_defined, handler_type, reserved, name). */
+export const hdlr = (handler) => box('hdlr', Buffer.alloc(8), handler, Buffer.alloc(12), 'fixture\0');
 /**
  * MSGR-23.13-DESKTOP (TEST BUILD ONLY): a structurally valid MP4 written here box by box (ISO/IEC 14496-12): ftyp, a moov
- * with an mvhd of `durationMs` (timescale 1000), one trak (tkhd, mdia/mdhd, an Apple `meta` carrying the author canary) and a
- * udta with the ©xyz GPS canary, a top-level XMP `uuid` box and an mdat of sample bytes. No sample is decodable media: the
- * worker checks the container only (the real window plays a real recording: test/probe/launcher.mjs).
+ * with an mvhd of `durationMs` (timescale 1000), one video trak (tkhd, mdia/mdhd + hdlr `vide`, an Apple `meta` carrying the
+ * author canary) and a udta with the ©xyz GPS canary, a top-level XMP `uuid` box and an mdat of sample bytes. `telemetry`
+ * (a string) adds a timed-metadata trak (hdlr `meta`, as an iPhone mebx location or a GoPro GPS track) whose one sample, those
+ * bytes, sits in the mdat after the video's, located by its own stsz / stsc / stco. No sample is decodable media: the worker
+ * checks the container only (the probe plays a real recording in the real isolated player: test/probe/launcher.mjs).
  */
-export function mp4({ durationMs = 7000, samples = 'quartz-sample-bytes' } = {}) {
-  return Buffer.concat([box('ftyp', 'isom', Buffer.from([0, 0, 2, 0]), 'isomiso2avc1mp41'),
-    box('moov', mvhd(1000, durationMs), box('trak', box('tkhd', Buffer.alloc(84)), box('mdia', box('mdhd', Buffer.alloc(24))), box('meta', Buffer.alloc(4), videoCanaries.author)),
-      box('udta', box('\xa9xyz', videoCanaries.gps))),
-    box('uuid', Buffer.alloc(16, 0xbe), videoCanaries.xmp), box('mdat', samples)]);
+export function mp4({ durationMs = 7000, samples = 'quartz-sample-bytes', telemetry = null, extra = null } = {}) {
+  const ftyp = box('ftyp', 'isom', Buffer.from([0, 0, 2, 0]), 'isomiso2avc1mp41'), uuid = box('uuid', Buffer.alloc(16, 0xbe), videoCanaries.xmp);
+  const video = box('trak', box('tkhd', Buffer.alloc(84)), box('mdia', box('mdhd', Buffer.alloc(24)), hdlr('vide')), box('meta', Buffer.alloc(4), videoCanaries.author));
+  const moov = (offset) => box('moov', mvhd(1000, durationMs), video, ...(extra === null ? [] : [extra]), ...(telemetry === null ? [] : [box('trak', box('tkhd', Buffer.alloc(84)),
+    box('mdia', box('mdhd', Buffer.alloc(24)), hdlr('meta'), box('minf', box('stbl', box('stsd', Buffer.alloc(8)), box('stsz', u32s(0, Buffer.byteLength(telemetry, 'latin1'), 1)),
+      box('stsc', u32s(0, 1, 1, 1, 1)), box('stco', u32s(0, 1, offset))))))]), box('udta', box('\xa9xyz', videoCanaries.gps)));
+  const sampleAt = ftyp.length + moov(0).length + uuid.length + 8 + Buffer.byteLength(samples, 'latin1');
+  return Buffer.concat([ftyp, moov(sampleAt), uuid, box('mdat', samples, telemetry ?? '')]);
 }
 /** A stored video story whose pointer names a freshly sealed `plain` (default: mp4()). */
 export function videoStory({ authorAci, timestamp, caption = null, plain = mp4(), contentType = 'video/mp4' }) {
@@ -92,4 +104,35 @@ export function mediaEdge({ serve, linked = true } = {}) {
     media,
   };
   return { ports, kept, routes, gets, worker, stop: () => media.stop() };
+}
+
+/**
+ * MSGR-23.13-DESKTOP: the PRODUCTION story player (story-player.ts createStoryPlayer) over a fake offscreen window, the only
+ * fake being the Electron edge: loadURL / executeJavaScript (the fixed watch script answers `outcome`, 'hang' = never, every other script true),
+ * setAudioMuted / setFrameRate recorded, `paint(width, height, bgra)` emits one offscreen frame, `emit(event, ...)` any other
+ * webContents event; destroy() marks it. Timers are recorded and run only by fire(ms) (the lease: playerLeaseMs).
+ */
+export function playerEdge({ outcome = 'ready' } = {}) {
+  if (!playerModule) throw new Error('fixture: no story player module on this base');
+  const { createStoryPlayer, playerLeaseMs, watchScript } = playerModule;
+  const windows = [], timers = [];
+  const open = () => {
+    const listeners = new Map(), win = { destroyed: false, loads: [], scripts: [], muted: [], fps: null };
+    Object.assign(win, {
+      webContents: { loadURL: async (url) => { win.loads.push(url); }, executeJavaScript: async (code) => {
+        win.scripts.push(code);
+        if (code !== watchScript) return true;
+        return outcome === 'hang' ? new Promise(() => {}) : outcome;
+      },
+        setAudioMuted: (muted) => { win.muted.push(muted); }, setFrameRate: (fps) => { win.fps = fps; },
+        on: (event, fn) => { listeners.set(event, [...(listeners.get(event) ?? []), fn]); } },
+      destroy: () => { win.destroyed = true; }, isDestroyed: () => win.destroyed,
+      emit: (event, ...args) => { for (const fn of listeners.get(event) ?? []) fn(...args); },
+      paint: (width, height, bgra) => win.emit('paint', {}, {}, { getSize: () => ({ width, height }), toBitmap: () => Buffer.from(bgra) }) });
+    windows.push(win);
+    return win;
+  };
+  const timer = (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return () => { t.cancelled = true; }; };
+  const fire = (ms) => { for (const t of timers.filter((x) => !x.cancelled && x.ms === ms)) { t.cancelled = true; t.fn(); } };
+  return { player: createStoryPlayer({ open, timer }), windows, timers, fire, leaseMs: playerLeaseMs };
 }

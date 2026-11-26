@@ -15,7 +15,8 @@ import { storiesViewerBoundary } from '../dist/main/stories-viewer-boundary.js';
 import { chatOfMembers } from '../dist/main/stories-viewer.js';
 import { alice, entrypoint, messagesFixture } from './fixtures/messages/harness.mjs';
 import { storyState } from './fixtures/stories/state.mjs';
-import { mediaEdge, mp4, photoStory, tampered, videoCanaries, videoStory, widePixel } from './fixtures/stories/photo.mjs';
+import { mediaEdge, mp4, photoStory, playerEdge, tampered, videoCanaries, videoStory, widePixel } from './fixtures/stories/photo.mjs';
+import { pauseScript, playerOrigin, playScript } from '../dist/main/story-player.js';
 
 const hour = 3_600_000, NOW = 1_800_000_000_000;
 const aci = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -28,14 +29,17 @@ const seed = () => [text({ authorAci: mara, timestamp: NOW - 5 * hour, viewed: t
   text({ authorAci: mara, timestamp: NOW - hour, link: 'https://example.org/rally' }), text({ authorAci: ines, groupId: tenants, timestamp: NOW - 4 * hour })];
 
 /** The viewer + list handlers over a stories service, composed as main.ts composes them (the edges are the test's). */
-function viewerOver(stories, { now, media = mediaEdge({ serve: () => null }).ports, reveal = () => true, members = () => [], monotonic = () => 0 } = {}) {
+function viewerOver(stories, { now, media = mediaEdge({ serve: () => null }).ports, reveal = () => true, members = () => [], monotonic = () => 0, player = playerEdge().player } = {}) {
   const opened = [], answers = [];
-  const handlers = storiesViewerBoundary({ stories: () => stories, now, monotonic, media, protection: () => ({ revealAllowed: reveal }),
+  const handlers = storiesViewerBoundary({ stories: () => stories, now, monotonic, media, player, protection: () => ({ revealAllowed: reveal }),
     open: async (url) => { opened.push(url); }, chatOf: (a, g) => chatOfMembers(members(), a, g) });
   const call = async (channel, payload) => { const a = await dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload }); answers.push(JSON.stringify(a)); return a; };
   return { call, opened, answers };
 }
 const rowRef = (stories, name) => stories.list().find((r) => r.name === name).ref;
+/** A stories.media ask: the index and the viewer's paused / muted (both off unless given). */
+const ask = (index, flags = {}) => ({ index, paused: false, muted: false, ...flags });
+const nothing = { schemaVersion: 1, width: 0, height: 0, rgba: '', durationMs: 0 };
 
 test('MSGR-23.13 AC4: showing a story marks it viewed on this computer, and zero envelopes or requests leave', async () => {
   const f = await messagesFixture();
@@ -97,7 +101,7 @@ test('MSGR-23.13 AC6: a photo whose digest does not match is `decrypt`: nothing 
   await v.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
   const story = await v.call('stories.story', { index: 0 });
   assert.deepEqual([story.kind, story.caption, story.body], ['photo', 'Plot 14', '']);
-  assert.deepEqual(await v.call('stories.media', { index: 0 }), { schemaVersion: 1, state: 'decrypt', width: 0, height: 0, rgba: '', durationMs: 0, video: '' });
+  assert.deepEqual(await v.call('stories.media', ask(0)), { ...nothing, state: 'decrypt' });
   assert.equal(edge.gets.length, 1, 'fetched through the attachment route + signed GET');
   assert.equal(edge.worker.requests.length, 0, 'nothing reached the media worker');
   assert.equal(edge.kept.size, 0, 'a mismatching download is never stored');
@@ -113,12 +117,12 @@ test('MSGR-23.13 AC6: a failed network fetch is `transport`, distinct from `decr
   const s = storyState({ seed: [p.story], now: NOW, titles });
   const v = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports });
   await v.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
-  assert.equal((await v.call('stories.media', { index: 0 })).state, 'transport');
+  assert.equal((await v.call('stories.media', ask(0))).state, 'transport');
   assert.deepEqual([edge.kept.size, edge.worker.requests.length], [0, 0]);
   const unlinked = mediaEdge({ serve: () => p.sealed, linked: false });
   const u = viewerOver(s.stories, { now: () => s.clock.now, media: unlinked.ports });
   await u.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
-  assert.equal((await u.call('stories.media', { index: 0 })).state, 'transport', 'no device auth: nothing is requested');
+  assert.equal((await u.call('stories.media', ask(0))).state, 'transport', 'no device auth: nothing is requested');
   assert.equal(unlinked.gets.length, 0);
   edge.stop(); unlinked.stop();
 });
@@ -129,38 +133,95 @@ test('MSGR-23.13 AC8: a photo is fetched, verified, decrypted in main and decode
   const s = storyState({ seed: [p.story], now: NOW, titles });
   const v = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports });
   await v.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
-  const m = await v.call('stories.media', { index: 0 });
+  const m = await v.call('stories.media', ask(0));
   assert.deepEqual([m.state, m.width, m.height], ['ready', 40, 10]);
   const rgba = Buffer.from(m.rgba, 'base64');
   for (const [x, y] of [[0, 0], [39, 9], [17, 3]]) assert.deepEqual([...rgba.subarray((y * 40 + x) * 4, (y * 40 + x) * 4 + 4)], [...widePixel(x, y), 255], `pixel ${x},${y}`);
   assert.equal(edge.worker.requests.length, 1, 'decoded in the worker');
   assert.deepEqual([...edge.kept.values()], [p.sealed], 'only the verified ciphertext is kept');
-  assert.equal((await v.call('stories.media', { index: 0 })).state, 'ready');
+  assert.equal((await v.call('stories.media', ask(0))).state, 'ready');
   assert.equal(edge.gets.length, 1, 'a re-view decrypts the kept ciphertext, never re-fetches');
   edge.stop();
 });
 
-test('MSGR-23.13 AC8: a video is fetched, verified and decrypted in main, its container checked and metadata zeroed in the isolated worker; the renderer gets that file and its duration', async () => {
+test('MSGR-23.13 AC8: a video is fetched, verified and decrypted in main, stripped in the isolated worker and decoded ONLY in the isolated story player; the renderer gets its duration and frames, never a byte of the file', async () => {
   const v0 = videoStory({ authorAci: mara, timestamp: NOW - hour, caption: 'Harvest', plain: mp4({ durationMs: 7250 }) });
-  const edge = mediaEdge({ serve: (id) => (id === v0.attachmentId ? v0.sealed : null) });
+  const edge = mediaEdge({ serve: (id) => (id === v0.attachmentId ? v0.sealed : null) }), p = playerEdge();
   const s = storyState({ seed: [v0.story], now: NOW, titles });
-  const v = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports });
+  const v = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports, player: p.player });
   await v.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
   const story = await v.call('stories.story', { index: 0 });
   assert.deepEqual([story.kind, story.caption, story.body], ['video', 'Harvest', '']);
-  const m = await v.call('stories.media', { index: 0 });
-  assert.deepEqual([m.state, m.durationMs, m.width, m.height, m.rgba], ['ready', 7250, 0, 0, '']);
-  const file = Buffer.from(m.video, 'base64');
-  assert.equal(file.length, v0.plain.length, 'the same-length file');
-  assert.equal(file.includes(Buffer.from('quartz-sample-bytes')), true, 'the samples are there');
+  const m = await v.call('stories.media', ask(0));
+  assert.deepEqual(m, { ...nothing, state: 'ready', durationMs: 7250 }, 'its duration; no file, no frame yet');
+  // The player: one fresh window that loaded only the player page and was handed the STRIPPED file.
+  assert.equal(p.windows.length, 1);
+  const [win] = p.windows;
+  assert.deepEqual([win.loads, win.fps, win.muted, win.scripts.at(-1)], [[playerOrigin], 24, [false], playScript]);
+  const clip = Buffer.from(p.player.clip());
+  assert.equal(clip.length, v0.plain.length, 'the same-length file');
+  assert.equal(clip.includes(Buffer.from('quartz-sample-bytes')), true, 'the samples are there');
   for (const canary of Object.values(videoCanaries)) {
     assert.equal(v0.plain.includes(Buffer.from(canary, 'latin1')), true, `control: ${canary} was in the producer's file`);
-    assert.equal(file.includes(Buffer.from(canary, 'latin1')), false, `${canary} never reaches the renderer`);
+    assert.equal(clip.includes(Buffer.from(canary, 'latin1')), false, `${canary} never reaches the player`);
   }
   assert.deepEqual(edge.worker.requests.map((r) => [r.purpose, r.length]), [['video', v0.plain.length]], 'the container went through the worker, purpose video');
   assert.deepEqual([...edge.kept.values()], [v0.sealed], 'only the verified ciphertext is kept');
-  assert.equal((await v.call('stories.media', { index: 0 })).state, 'ready');
-  assert.equal(edge.gets.length, 1, 'a re-view decrypts the kept ciphertext, never re-fetches');
+  // A frame the player painted (BGRA) is relayed once as RGBA; the next poll with nothing new carries none.
+  win.paint(2, 1, [10, 20, 30, 255, 40, 50, 60, 255]);
+  const f = await v.call('stories.media', ask(0, { muted: true }));
+  assert.deepEqual([f.state, f.width, f.height, f.durationMs, [...Buffer.from(f.rgba, 'base64')]], ['ready', 2, 1, 7250, [30, 20, 10, 255, 60, 50, 40, 255]]);
+  assert.deepEqual(win.muted, [false, true], 'muted is applied with the ask');
+  assert.deepEqual(await v.call('stories.media', ask(0, { muted: true, paused: true })), { ...nothing, state: 'ready', durationMs: 7250 });
+  assert.equal(win.scripts.at(-1), pauseScript, 'paused is applied with the ask (the fixed script)');
+  for (const answer of v.answers) assert.equal(answer.includes(Buffer.from('quartz-sample-bytes').toString('base64')), false, 'no byte of the file crossed');
+  assert.equal(edge.gets.length, 1, 'polls never re-fetch');
+  // Moving on stops it: the window (and its decoder process) is destroyed and the clip zeroed.
+  await v.call('stories.story', { index: 0 });
+  assert.deepEqual([win.destroyed, p.player.clip(), p.player.playing()], [true, null, null]);
+  edge.stop();
+});
+
+test('MSGR-23.13 AC8: the player stops itself once nobody asks (the lease), and a video it cannot decode is `failed`', async () => {
+  const v0 = videoStory({ authorAci: mara, timestamp: NOW - hour });
+  const edge = mediaEdge({ serve: () => v0.sealed }), p = playerEdge();
+  const s = storyState({ seed: [v0.story], now: NOW, titles });
+  const v = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports, player: p.player });
+  await v.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
+  assert.equal((await v.call('stories.media', ask(0))).state, 'ready');
+  p.fire(p.leaseMs);
+  assert.deepEqual([p.windows[0].destroyed, p.player.playing()], [true, null], 'not asked within the lease: stopped');
+  // The player page reports a media error mid-play: the next ask is `failed`, with nothing.
+  assert.equal((await v.call('stories.media', ask(0))).state, 'ready', 'asked afresh: a new window');
+  p.windows[1].emit('page-title-updated', {}, 'error');
+  assert.deepEqual(await v.call('stories.media', ask(0)), { ...nothing, state: 'failed' });
+  assert.equal(p.windows[1].destroyed, true);
+  // A file the player cannot load at all is `failed` at once.
+  const bad = playerEdge({ outcome: 'error' }), w = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports, player: bad.player });
+  await w.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
+  assert.deepEqual(await w.call('stories.media', ask(0)), { ...nothing, state: 'failed' });
+  assert.deepEqual([bad.windows[0].destroyed, bad.player.clip()], [true, null]);
+  edge.stop();
+});
+
+test('MSGR-23.13: moving on aborts the previous story\'s fetch: its signed GET is cancelled and nothing is decrypted, decoded or played', async () => {
+  const v0 = videoStory({ authorAci: mara, timestamp: NOW - hour });
+  let release, seen = null;
+  const gate = new Promise((r) => { release = r; });
+  const edge = mediaEdge({ serve: () => v0.sealed }), p = playerEdge();
+  const get = edge.ports.transfer.get;
+  edge.ports.transfer.get = async (url, limit, signal) => { seen = signal; await gate; return get(url, limit); };
+  const s = storyState({ seed: [v0.story, text({ authorAci: mara, timestamp: NOW - 30 * 60_000 })], now: NOW, titles });
+  const v = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports, player: p.player });
+  await v.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
+  const pending = v.call('stories.media', ask(0));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(seen?.aborted, false, 'the signed GET carries the boundary\'s signal');
+  await v.call('stories.story', { index: 1 }); // the viewer moved on
+  assert.equal(seen.aborted, true, 'aborted');
+  release();
+  assert.deepEqual(await pending, { ...nothing, state: 'none' });
+  assert.deepEqual([edge.worker.requests.length, p.windows.length, edge.kept.size], [0, 0, 0], 'no worker job, no player, nothing stored');
   edge.stop();
 });
 
@@ -169,14 +230,14 @@ test('MSGR-23.13 AC6/AC8: a video whose digest does not match is `decrypt` and a
   const notVideo = videoStory({ authorAci: ines, timestamp: NOW - 2 * hour, plain: Buffer.from('quartz-not-a-container-canary') });
   const edge = mediaEdge({ serve: (id) => (id === bad.attachmentId ? tampered(bad.sealed) : id === notVideo.attachmentId ? notVideo.sealed : null) });
   const s = storyState({ seed: [bad.story, notVideo.story], now: NOW, titles });
-  const v = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports });
+  const p = playerEdge(), v = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports, player: p.player });
   await v.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
-  const none = { schemaVersion: 1, width: 0, height: 0, rgba: '', durationMs: 0, video: '' };
-  assert.deepEqual(await v.call('stories.media', { index: 0 }), { ...none, state: 'decrypt' });
+  assert.deepEqual(await v.call('stories.media', ask(0)), { ...nothing, state: 'decrypt' });
   assert.equal(edge.worker.requests.length, 0, 'nothing decrypted reached the worker');
   const ines0 = await v.call('stories.open', { ref: rowRef(s.stories, 'Ines Vidal') });
-  assert.deepEqual(await v.call('stories.media', { index: ines0.index }), { ...none, state: 'none' });
+  assert.deepEqual(await v.call('stories.media', ask(ines0.index)), { ...nothing, state: 'none' });
   assert.deepEqual(edge.worker.requests.map((r) => r.purpose), ['video'], 'refused by the worker, never parsed in main');
+  assert.equal(p.windows.length, 0, 'nothing reached the player');
   assert.equal(v.answers.join('\n').includes(Buffer.from('quartz-not-a-container-canary').toString('base64')), false);
   edge.stop();
 });
@@ -188,23 +249,32 @@ test('MSGR-23.13: the window media protection is consulted before and after the 
   let reveal = false;
   const v = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports, reveal: () => reveal });
   await v.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
-  assert.deepEqual(await v.call('stories.media', { index: 0 }), { schemaVersion: 1, state: 'protected', width: 0, height: 0, rgba: '', durationMs: 0, video: '' });
+  assert.deepEqual(await v.call('stories.media', ask(0)), { ...nothing, state: 'protected' });
   assert.equal(edge.gets.length, 0, 'nothing fetched while protected');
   // Protected only after the decode (the window hid meanwhile): still no pixels.
   let asks = 0;
   const flips = viewerOver(s.stories, { now: () => s.clock.now, media: edge.ports, reveal: () => ++asks === 1 });
   await flips.call('stories.open', { ref: rowRef(s.stories, 'Mara Okafor') });
-  assert.equal((await flips.call('stories.media', { index: 0 })).state, 'protected');
+  assert.equal((await flips.call('stories.media', ask(0))).state, 'protected');
   assert.equal(asks, 2, 'asked before and after');
   edge.stop();
-  // A video too: protected after the fetch and the worker (the window hid meanwhile) relays no byte.
+  // A video too: protected after the fetch and the worker (the window hid meanwhile) plays nothing and relays nothing.
   const vid = videoStory({ authorAci: mara, timestamp: NOW - hour });
   const vEdge = mediaEdge({ serve: () => vid.sealed }), vs = storyState({ seed: [vid.story], now: NOW, titles });
   let vAsks = 0;
   const hid = viewerOver(vs.stories, { now: () => vs.clock.now, media: vEdge.ports, reveal: () => ++vAsks === 1 });
   await hid.call('stories.open', { ref: rowRef(vs.stories, 'Mara Okafor') });
-  assert.deepEqual(await hid.call('stories.media', { index: 0 }), { schemaVersion: 1, state: 'protected', width: 0, height: 0, rgba: '', durationMs: 0, video: '' });
+  assert.deepEqual(await hid.call('stories.media', ask(0)), { ...nothing, state: 'protected' });
   assert.deepEqual([vAsks, vEdge.worker.requests.length], [2, 1], 'asked before and after the worker');
+  // And while it plays: a frame asked while protected stops the player and carries no pixel.
+  let reveal2 = true;
+  const pl = playerEdge(), live = viewerOver(vs.stories, { now: () => vs.clock.now, media: vEdge.ports, reveal: () => reveal2, player: pl.player });
+  await live.call('stories.open', { ref: rowRef(vs.stories, 'Mara Okafor') });
+  assert.equal((await live.call('stories.media', ask(0))).state, 'ready');
+  pl.windows[0].paint(1, 1, [1, 2, 3, 255]);
+  reveal2 = false;
+  assert.deepEqual(await live.call('stories.media', ask(0)), { ...nothing, state: 'protected' });
+  assert.deepEqual([pl.windows[0].destroyed, pl.player.playing()], [true, null]);
   vEdge.stop();
 });
 
@@ -228,7 +298,7 @@ test('MSGR-23.13: refusals and invalidation: malformed calls refuse whole; expir
   const s = storyState({ seed: seed(), now: NOW, titles });
   const v = viewerOver(s.stories, { now: () => s.clock.now });
   for (const [channel, payload] of [['stories.open', { ref: 'not-a-ref' }], ['stories.open', {}], ['stories.story', { index: 1.5 }], ['stories.story', { index: -1 }],
-    ['stories.view', { index: '0' }], ['stories.media', { index: 0, extra: 1 }], ['stories.chat', {}]]) {
+    ['stories.view', { index: '0' }], ['stories.media', { ...ask(0), extra: 1 }], ['stories.media', { index: 0 }], ['stories.media', ask(0, { muted: 'yes' })], ['stories.chat', {}]]) {
     await assert.rejects(v.call(channel, payload), /capability refused/, `${channel} ${JSON.stringify(payload)}`);
   }
   assert.deepEqual(await v.call('stories.open', { ref: 'f'.repeat(32) }), { schemaVersion: 1, opened: false, count: 0, index: 0 }, 'an unknown row opens nothing');
@@ -244,7 +314,7 @@ test('MSGR-23.13: refusals and invalidation: malformed calls refuse whole; expir
   assert.equal((await v.call('stories.story', { index: 1 })).found, false, 'the Stories switch off');
   const other = storyState({ seed: seed(), now: NOW, titles });
   let service = other.stories;
-  const swapped = storiesViewerBoundary({ stories: () => service, now: () => NOW, monotonic: () => 0, media: mediaEdge({ serve: () => null }).ports,
+  const swapped = storiesViewerBoundary({ stories: () => service, now: () => NOW, monotonic: () => 0, media: mediaEdge({ serve: () => null }).ports, player: playerEdge().player,
     protection: () => ({ revealAllowed: () => true }), open: async () => {}, chatOf: () => null });
   await swapped['stories.open']({ ref: rowRef(other.stories, 'Mara Okafor') });
   service = storyState({ seed: seed(), now: NOW, titles }).stories; // an unlink and a new link: another service

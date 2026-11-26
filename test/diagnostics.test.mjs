@@ -485,9 +485,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
     assert.ok(csp.split('; ').includes(directive), directive);
   }
-  // MSGR-23.13-DESKTOP: blob: only in media-src 'self' blob: (the story video; test/security.test.mjs pins the whole policy), nowhere else.
-  assert.ok(csp.split('; ').includes("media-src 'self' blob:"), "media-src 'self' blob:");
-  assert.doesNotMatch(csp.split('; ').filter((d) => d !== "media-src 'self' blob:").join('; '), /unsafe|https?:|\*|data:|blob:/);
+  assert.doesNotMatch(csp, /unsafe|https?:|\*|data:|blob:/);
 });
 test('UI: the consent disclosure names every kind of fact a crash record holds, and only those', async () => {
   const html = await readFile(new URL('src/renderer/index.html', root), 'utf8');

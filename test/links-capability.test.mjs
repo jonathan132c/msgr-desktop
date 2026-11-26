@@ -50,6 +50,8 @@ test('the registry gains exactly messages.openUrl: opaque refs + an index in, an
   assert.match(main, /\.\.\.linksBoundary\(\(\) => search, \(\) => chats, \(url\) => shell\.openExternal\(url\), \(\) => performance\.now\(\)\)/);
   // MSGR-16.12-DESKTOP adds one other call site: Help and About's fixed named link (about-boundary.ts), never a message link;
   // MSGR-23.13-DESKTOP the third: the story viewer's STORED link (stories-viewer-boundary.ts), never a message link either.
+  // Every mention counts (a call written in any other form, or a comment naming it, fails this), and each is the exact form.
+  assert.equal(main.match(/shell\.openExternal/g)?.length, 3, 'shell.openExternal appears exactly three times in main.ts');
   assert.equal(main.match(/\(url\) => shell\.openExternal\(url\)/g)?.length, 3, 'three openExternal call sites: message links, the about link and the story link');
   assert.match(main, /\.\.\.aboutBoundary\(\{ version: \(\) => app\.getVersion\(\), open: \(url\) => shell\.openExternal\(url\),/);
 });

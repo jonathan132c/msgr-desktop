@@ -5,17 +5,18 @@
 # by stories.ts markViewed (MSGR-23.4-DESKTOP's record and contracts/msgr-23-4-desktop.yaml are unchanged; test/stories-viewer.test.mjs
 # pins both), nothing is sent to the author, and a photo or video is fetched over the existing MSGR-14.10-DESKTOP attachment
 # routes (the story's own stored pointer, read by attachments-codec.ts decodeFile, unchanged). So no producer/consumer pair changes
-# and there is no receipts script; the privacy boundary change is the six capabilities below and the renderer CSP's media-src
-# widened to 'self' blob: (test/security.test.mjs pins it; the request filter is unchanged and still refuses blob:, which a
-# renderer-local blob URL never passes through: the launch probe plays one under the production filter and CSP).
+# and there is no receipts script; the privacy boundary change is the six capabilities below. The renderer CSP and request
+# filter are unchanged (test/security.test.mjs): a story video is decoded only in the isolated story player (story-player.ts),
+# an offscreen OS-sandboxed renderer of its own, and only its frames reach the renderer (the launch probe measures both).
 key: MSGR-23.13-DESKTOP
 
 # The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated):
 #   stories.open {ref} -> {opened, count, index}: freezes the viewing order at a list row (stories.list's opaque ref).
 #   stories.story {index} -> {found, ref, name, meta, position, total, kind, body, background, font, caption, linkHost}.
 #   stories.view {index} -> {done}: marks the story viewed on this computer only.
-#   stories.media {index} -> {state, width, height, rgba, durationMs, video}: a photo's protected RGBA rendition, or a video's
-#     protected, metadata-stripped file (base64) and duration (nothing unless ready).
+#   stories.media {index, paused, muted} -> {state, width, height, rgba, durationMs}: a photo's protected RGBA rendition, or a
+#     video's duration and then its protected frames as RGBA, decoded in the isolated story player (paused / muted relayed to it;
+#     no byte of the file crosses; nothing unless ready).
 #   stories.openLink {index} -> {opened}: the STORED link in the OS default browser (links.ts allowedLinkUrl, one per second).
 #   stories.chat {index} -> {found, chatRef}: the story's conversation as the chat list's current opaque row ref.
 # No aci, group id, timestamp, attachment pointer, key or URL crosses either way.
@@ -35,7 +36,7 @@ dependsOn: []
 
 viewer:
   viewedState: 'the existing msgr-story/1 `viewed` field (stories.ts markViewed): one sealed write and one revision move; no receipt, outbox entry or request'
-  media: 'GET download-url + the signed GET (attachment-ports.ts), SHA-256 verified BEFORE decryption, the chunked AEAD opened in main-process memory, then the isolated media worker: a photo decoded to RGBA (media-decoder.ts view), a video ISO BMFF container walked and its udta / meta / uuid boxes zeroed in place (media-decoder.ts video, video-metadata.ts); media-protection.ts consulted before and after; only verified ciphertext is kept (putAttachment)'
-  video: 'the renderer plays the stripped file from a blob: URL in #sv-video (CSP media-src self blob:); its bar fills over the worker-read duration, M toggles its audio; video sample decoding is the sandboxed renderer media pipeline (the worker checks the container only)'
+  media: 'GET download-url + the signed GET (attachment-ports.ts), SHA-256 verified BEFORE decryption, the chunked AEAD opened in main-process memory, then the isolated media worker: a photo decoded to RGBA (media-decoder.ts view), a video ISO BMFF container walked, every metadata and non-allowlisted box zeroed in place and every non-audio/video track dropped with its samples (media-decoder.ts video, video-metadata.ts); media-protection.ts consulted before and after; only verified ciphertext is kept (putAttachment); a superseded fetch is aborted'
+  video: 'decoded ONLY in the isolated story player (story-player.ts): a fresh offscreen OS-sandboxed renderer per video, no preload, no Node, its own in-memory partition serving only its page and the clip, every other request cancelled and permission denied; only its painted frames reach the renderer as RGBA; the renderer CSP is unchanged (media-src self); its bar fills over the worker-read duration, M toggles its audio (setAudioMuted)'
   namedGaps: 'the link chip, the More options menu and the error line have no artboard'
   designArtboard: 'subprojects/boards/MSGR/design/msgr/DesktopStories.dc.html (the main area; its reply field, React buttons and R reply chip belong to the reply/react piece)'

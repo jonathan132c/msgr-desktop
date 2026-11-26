@@ -8,8 +8,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadStoriesUi } from './fixtures/stories/stories-ui.mjs';
-import { mediaEdge, mp4, photoStory, tampered, videoCanaries, videoStory } from './fixtures/stories/photo.mjs';
+import { mediaEdge, mp4, photoStory, playerEdge, tampered, videoStory } from './fixtures/stories/photo.mjs';
 import { storyLifetimeMs } from '../dist/main/stories.js';
+// Loaded dynamically, so this suite still loads on a pre-fix base (no player module) for the retained red run.
+const { pauseScript, playScript } = await import('../dist/main/story-player.js').catch(() => ({}));
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const hour = 3_600_000, NOW = 1_800_000_000_000;
@@ -181,41 +183,56 @@ test('MSGR-23.13 AC8: a photo is painted as RGBA fit to the stage with its capti
   } finally { edge.stop(); }
 });
 
-test('MSGR-23.13 AC8: a video plays from a blob: URL of the stripped file, its bar fills over ITS duration, M toggles its audio, Space pauses it', async () => {
+test('MSGR-23.13 AC8: a video is decoded only in the isolated player: its frames are painted as RGBA, its bar fills over ITS duration, M toggles its audio, Space pauses it', async () => {
   const v0 = videoStory({ authorAci: mara, timestamp: NOW - hour, caption: 'Harvest', plain: mp4({ durationMs: 7250 }) });
-  const edge = mediaEdge({ serve: () => v0.sealed });
-  const ui = await opened({ stories: [v0.story, text({ authorAci: mara, timestamp: NOW - 30 * 60_000, body: 'After the video.' })], viewer: { media: edge.ports } });
+  const edge = mediaEdge({ serve: () => v0.sealed }), p = playerEdge();
+  const ui = await opened({ stories: [v0.story, text({ authorAci: mara, timestamp: NOW - 30 * 60_000, body: 'After the video.' })], viewer: { media: edge.ports, player: p.player } });
   try {
-    const video = ui.by('sv-video'), url = video.src;
+    const [win] = p.windows, asks = () => ui.calls.filter((c) => c.channel === 'stories.media');
     assert.equal(stage(ui).meta, '1 h ago · 1 of 2');
-    assert.deepEqual([ui.by('sv-stage').dataset.kind, ui.visible(video), url.startsWith('blob:'), video.playing, video.muted], ['video', true, true, true, false]);
-    const file = Buffer.from(await ui.blobs.get(url).arrayBuffer());
-    assert.equal(file.length, v0.plain.length, 'the file the main process relayed');
-    for (const canary of Object.values(videoCanaries)) assert.equal(file.includes(Buffer.from(canary, 'latin1')), false, `${canary} was stripped before the renderer`);
+    assert.equal(ui.by('sv-stage').dataset.kind, 'video');
+    assert.equal(ui.by('sv-video'), null, 'no media element in the page: nothing decodes a video here');
     assert.equal(ui.by('sv-stage').getAttribute('aria-label'), 'Video, Harvest');
     assert.equal(ui.by('sv-caption').textContent, 'Harvest'); assert.equal(ui.visible(ui.by('sv-error')), false);
     assert.equal(ui.by('sv-bars').children[0].children[0].style.getPropertyValue('--sv-fill'), '7250ms', 'the bar fills over the video\'s duration');
-    // M toggles the audio (keys and the button alike); untrusted input changes nothing.
+    assert.deepEqual([win.loads.length, win.destroyed], [1, false], 'playing in the isolated player');
+    // A frame the player painted is the next ask's answer, painted on the stage's canvas as RGBA.
+    win.paint(2, 1, [10, 20, 30, 255, 40, 50, 60, 255]);
+    await ui.elapse(42, 'one frame ask');
+    const image = ui.painted.filter(Boolean).at(-1);
+    assert.deepEqual([image.width, image.height, [...image.data]], [2, 1, [30, 20, 10, 255, 60, 50, 40, 255]]);
+    assert.equal(ui.visible(ui.by('sv-picture')), true);
+    // M toggles the audio (keys and the button alike), applied with the next ask; untrusted input changes nothing.
     ui.key('m'); await ui.idle('M');
-    assert.deepEqual([video.muted, ui.by('sv-mute').getAttribute('aria-pressed')], [true, 'true']);
+    assert.deepEqual([ui.by('sv-mute').getAttribute('aria-pressed'), ui.by('sv-mute').getAttribute('title')], ['true', 'Unmute (M)']);
+    await ui.elapse(42, 'the next ask');
+    assert.deepEqual([asks().at(-1).payload.muted, win.muted], [true, [false, true]]);
     ui.key('M', { untrusted: true }); ui.click(ui.by('sv-mute'), { untrusted: true }); await ui.idle('script-made M');
-    assert.equal(video.muted, true);
+    assert.equal(ui.by('sv-mute').getAttribute('aria-pressed'), 'true');
     ui.click(ui.by('sv-mute')); await ui.idle('Mute clicked');
-    assert.deepEqual([video.muted, ui.by('sv-mute').getAttribute('aria-pressed')], [false, 'false']);
-    // Space pauses the video and its bar (explicit stop), and the duration still decides once resumed.
+    await ui.elapse(42, 'the next ask');
+    assert.deepEqual([ui.by('sv-mute').getAttribute('aria-pressed'), ui.by('sv-mute').getAttribute('title'), win.muted], ['false', 'Mute (M)', [false, true, false]]);
+    // Space pauses the player and the bar (explicit stop), and the duration still decides once resumed.
     ui.key(' '); await ui.idle('paused');
-    assert.deepEqual([video.playing, ui.by('sv-stage').dataset.paused], [false, 'true']);
+    assert.deepEqual([ui.by('sv-stage').dataset.paused, ui.by('sv-pause').getAttribute('title')], ['true', 'Play (Space)']);
+    await ui.elapse(42, 'the next ask');
+    assert.equal(win.scripts.at(-1), pauseScript);
     await ui.elapse(20_000, 'paused 20 s');
     assert.equal(stage(ui).meta, '1 h ago · 1 of 2');
     ui.key(' '); await ui.idle('resumed');
-    assert.equal(video.playing, true);
+    await ui.elapse(42, 'the next ask');
+    assert.equal(win.scripts.at(-1), playScript);
+    // 7250 ms in all: 126 ms ran before the pause and 42 since.
     await ui.elapse(5000, 'a text story\'s 5 s');
     assert.equal(stage(ui).meta, '1 h ago · 1 of 2', 'a video does not move on after 5 s');
-    await ui.elapse(2249, 'just before 7.25 s');
+    await ui.elapse(2081, 'just before 7.25 s');
     assert.equal(stage(ui).meta, '1 h ago · 1 of 2');
     await ui.elapse(1, 'the video\'s duration');
     assert.deepEqual([stage(ui).meta, stage(ui).text], ['30 min ago · 2 of 2', 'After the video.']);
-    assert.deepEqual([ui.visible(video), video.src, video.playing, ui.revoked.includes(url)], [false, '', false, true], 'the video is dropped and its URL revoked');
+    assert.deepEqual([win.destroyed, p.player.playing(), ui.visible(ui.by('sv-picture'))], [true, null, false], 'the player is stopped and the picture cleared');
+    const asked = asks().length;
+    await ui.elapse(1000, 'a text story shows');
+    assert.equal(asks().length, asked, 'no more frames are asked');
     // On a text story M changes nothing.
     ui.key('m'); await ui.idle('M on text');
     assert.equal(ui.by('sv-mute').getAttribute('aria-pressed'), 'false');
@@ -223,18 +240,43 @@ test('MSGR-23.13 AC8: a video plays from a blob: URL of the stripped file, its b
   } finally { edge.stop(); }
 });
 
-test('MSGR-23.13 AC8: a video the media element cannot play shows "Couldn\'t load this story" and moves on after 5 s', async () => {
+test('MSGR-23.13 AC8: a video the isolated player cannot decode shows "Couldn\'t load this story" and moves on after 5 s', async () => {
   const v0 = videoStory({ authorAci: mara, timestamp: NOW - hour });
-  const edge = mediaEdge({ serve: () => v0.sealed });
-  const ui = await opened({ stories: [v0.story, text({ authorAci: mara, timestamp: NOW - 30 * 60_000, body: 'After the video.' })], viewer: { media: edge.ports } });
+  const edge = mediaEdge({ serve: () => v0.sealed }), p = playerEdge();
+  const ui = await opened({ stories: [v0.story, text({ authorAci: mara, timestamp: NOW - 30 * 60_000, body: 'After the video.' })], viewer: { media: edge.ports, player: p.player } });
   try {
-    const video = ui.by('sv-video'), url = video.src;
-    assert.equal(ui.visible(video), true);
-    ui.dom.dispatch(video, 'error', { isTrusted: true }); await ui.idle('the platform could not play it');
-    assert.deepEqual([ui.visible(ui.by('sv-error')), ui.visible(video), ui.revoked.includes(url)], [true, false, true]);
+    p.windows[0].emit('page-title-updated', {}, 'error');
+    await ui.elapse(42, 'the next ask');
+    assert.deepEqual([ui.visible(ui.by('sv-error')), ui.visible(ui.by('sv-picture')), p.windows[0].destroyed], [true, false, true]);
     await ui.elapse(5000, 'the failure moves on');
     assert.equal(stage(ui).text, 'After the video.');
   } finally { edge.stop(); }
+});
+
+test('MSGR-23.13: a story that is no longer there clears the previous header and shows one fresh bar for the failure\'s 5 s', async () => {
+  const ui = await opened();
+  assert.deepEqual([stage(ui).name, stage(ui).bars], ['Mara Okafor', ['watched', 'current', 'upcoming']]);
+  ui.clock.now = NOW + storyLifetimeMs; // every Mara story has expired since the viewer opened
+  ui.key('ArrowRight'); await ui.idle('a story that expired');
+  assert.deepEqual({ ...stage(ui), avatar: ui.by('sv-avatar').textContent }, { name: '', meta: '', text: null, bars: ['current'], avatar: '' });
+  assert.equal(ui.visible(ui.by('sv-error')), true);
+  assert.equal(ui.by('sv-stage').getAttribute('aria-label'), 'Story');
+});
+
+test('MSGR-23.13: Pause and Mute keep their names while their glyph and tooltip follow the pressed state', async () => {
+  const html = await read('src/renderer/index.html');
+  for (const id of ['sv-pause', 'sv-mute']) {
+    const button = html.match(new RegExp(`<button id="${id}"[\\s\\S]*?</button>`))[0];
+    assert.equal([...button.matchAll(/class="icon[^"]* sv-glyph-off"/g)].length, 1, `${id}: one unpressed glyph`);
+    assert.equal([...button.matchAll(/class="icon[^"]* sv-glyph-on"/g)].length, 1, `${id}: one pressed glyph`);
+  }
+  const css = (await read('src/renderer/stories-viewer.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.sv-control\[aria-pressed="true"\] \.sv-glyph-off, \.sv-control\[aria-pressed="false"\] \.sv-glyph-on \{ display: none; \}/);
+  const ui = await opened();
+  ui.click(ui.by('sv-pause')); await ui.idle('Pause');
+  assert.deepEqual([ui.by('sv-pause').getAttribute('aria-label'), ui.by('sv-pause').getAttribute('aria-pressed'), ui.by('sv-pause').getAttribute('title')], ['Pause', 'true', 'Play (Space)']);
+  ui.click(ui.by('sv-pause')); await ui.idle('Pause again');
+  assert.deepEqual([ui.by('sv-pause').getAttribute('aria-pressed'), ui.by('sv-pause').getAttribute('title')], ['false', 'Pause (Space)']);
 });
 
 test('MSGR-23.13 AC8: a text story renders in its font with its background; M changes nothing for text; the link chip opens the stored link', async () => {

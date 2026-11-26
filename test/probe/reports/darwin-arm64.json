@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "4ff7f84f02b0dec58a8a1b7b0c53906aaa0ace394cc56f47f268a9b3321b36a2",
-  "startedAt": "2026-11-24T06:24:46.830Z",
+  "sourceDigest": "d01d3a17ac6807afdc6f102d3079deb4678eb7faf18179d6cdef9545be49ebca",
+  "startedAt": "2026-11-26T08:16:37.946Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -81,17 +81,41 @@
       "observed": "rejected:Error"
     },
     {
-      "name": "MSGR-23.13: a story video plays from a blob: URL under the production CSP and request filter; a remote media URL stays refused",
+      "name": "MSGR-23.13: a story video is decoded only in the isolated story player (own sandboxed offscreen process, no bridge, no network, frames out); the app window cannot load one",
       "pass": true,
       "observed": {
-        "recorded": 1482,
-        "outcome": "metadata",
-        "played": "playing",
-        "blobViolations": [],
-        "remoteMedia": "error:4",
-        "remoteViolations": [
-          "media-src"
-        ]
+        "recorded": {
+          "type": "video/mp4;codecs=avc1",
+          "bytes": 1857,
+          "appWindow": "error:4",
+          "violations": [
+            "media-src"
+          ]
+        },
+        "started": "ready",
+        "inside": {
+          "fetch": "refused",
+          "bridge": "undefined",
+          "node": "undefined,undefined",
+          "video": true
+        },
+        "pids": {
+          "app": 30540,
+          "player": 30567
+        },
+        "prefs": {
+          "offscreen": true,
+          "sandbox": true,
+          "contextIsolation": true,
+          "nodeIntegration": false,
+          "preload": null,
+          "ownSession": true
+        },
+        "frame": {
+          "width": 400,
+          "height": 700
+        },
+        "destroyed": true
       }
     },
     {
@@ -1026,6 +1050,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-24T06:25:02.512Z",
+  "finishedAt": "2026-11-26T08:16:53.926Z",
   "result": "pass"
 }

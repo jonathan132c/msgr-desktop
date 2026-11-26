@@ -11,20 +11,33 @@
  *     most maxDepth deep and the file holds at most maxBoxes boxes;
  *   - `moov` holds exactly one `mvhd` (version 0 or 1) with a non-zero timescale and duration, at most videoMaxMs long, and at
  *     least one `trak`.
- * Metadata (`udta` / `meta` / `uuid` at the top level or in any container: Apple / 3GPP location, author, device, XMP) is
- * overwritten IN PLACE as a `free` box of the same size with a zeroed payload, so every chunk offset (`stco` / `co64`) still
- * points at the same sample bytes and the file keeps its length. The answer is a NEW buffer; the input is never modified.
- * Nothing here decodes a sample: the renderer's media element plays the stripped file.
+ * Metadata (`udta` / `meta` / `uuid` at the top level) and, inside the containers, EVERY box not on that container's allowlist
+ * (`allowed` below: the boxes playback needs; so `udta` / `meta` / `uuid`, Apple / 3GPP location, author, device, XMP and any
+ * box this file does not know) is overwritten IN PLACE as a `free` box of the same size with a zeroed payload, so every chunk
+ * offset (`stco` / `co64`) still points at the same sample bytes and the file keeps its length. A track whose handler is not
+ * video (`vide`) or sound (`soun`), such as a timed-metadata track (iPhone `mebx` location, GoPro GPS telemetry, timecode, text),
+ * has its samples zeroed in the `mdat` (located through its own stsz / stsc / stco or co64 tables; a table it lacks, or a sample
+ * outside an `mdat`, refuses the file) and is then overwritten as `free` too; a file left with no video or sound track is
+ * `unsupported`. The answer is a NEW buffer; the input is never modified. Nothing here decodes a sample: the isolated story
+ * player (story-player.ts, its own sandboxed process) does.
  */
 export const videoMaxMs = 600_000;
 export const maxBoxes = 100_000;
 export const maxDepth = 8;
+/** The most samples one dropped track may locate (bounds the zeroing work). */
+export const maxTrackSamples = 1_000_000;
 export type VideoSanitized = Readonly<{ ok: true; bytes: Uint8Array; durationMs: number }> | Readonly<{ ok: false; reason: 'not-image' | 'unsupported' | 'malformed' }>;
 
 const brands = new Set(['isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'M4V ', 'qt  ']);
 const topLevel = new Set(['ftyp', 'moov', 'mdat', 'free', 'skip', 'wide']);
 const containers = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'edts', 'dinf']);
 const metadata = new Set(['udta', 'meta', 'uuid']);
+/** Each container's kept children; anything else in it is overwritten as `free`. */
+const allowed: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
+  moov: new Set(['mvhd', 'trak']), trak: new Set(['tkhd', 'mdia', 'edts']), mdia: new Set(['mdhd', 'hdlr', 'minf']),
+  minf: new Set(['vmhd', 'smhd', 'hdlr', 'dinf', 'stbl']), dinf: new Set(['dref']), edts: new Set(['elst']),
+  stbl: new Set(['stsd', 'stts', 'ctts', 'cslg', 'stss', 'stps', 'stsh', 'sdtp', 'stsc', 'stsz', 'stz2', 'stco', 'co64', 'sbgp', 'sgpd', 'subs', 'saiz', 'saio']) });
+const playable = new Set(['vide', 'soun']);
 type Box = Readonly<{ type: string; at: number; header: number; end: number }>;
 class Refused extends Error { constructor(readonly reason: 'unsupported' | 'malformed') { super(reason); } }
 
@@ -74,15 +87,68 @@ function movieMs(b: Uint8Array, box: Box): number {
   return ms;
 }
 
-/** Strips one container's metadata boxes and descends into its child containers; returns the boxes it holds. */
+/** Overwrites every child of one container that is not on its allowlist and descends into its kept containers; returns the kept boxes. */
 function strip(b: Uint8Array, box: Box, depth: number, count: { n: number }): Box[] {
   if (depth > maxDepth) throw new Refused('unsupported');
-  const children = boxes(b, box.at + box.header, box.end, false, count);
-  for (const child of children) {
-    if (metadata.has(child.type)) neutralize(b, child);
-    else if (containers.has(child.type)) strip(b, child, depth + 1, count);
+  const keep = allowed[box.type], kept: Box[] = [];
+  for (const child of boxes(b, box.at + box.header, box.end, false, count)) {
+    if (!keep?.has(child.type)) { neutralize(b, child); continue; }
+    if (containers.has(child.type)) strip(b, child, depth + 1, count);
+    kept.push(child);
   }
-  return children;
+  return kept;
+}
+/** The kept child of `type` inside `box` (one level), or null. */
+const child = (b: Uint8Array, box: Box, type: string, count: { n: number }) => boxes(b, box.at + box.header, box.end, false, count).find((c) => c.type === type) ?? null;
+/** A full box's payload start (after its version / flags), checked to hold `need` more bytes. */
+function fullPayload(b: Uint8Array, box: Box, need: number): number {
+  const p = box.at + box.header + 4;
+  if (box.end - p < need) throw new Refused('malformed');
+  return p;
+}
+/** A track's handler type (mdia / hdlr), or a refusal when it has none. */
+function handlerOf(b: Uint8Array, trak: Box, count: { n: number }): string {
+  const mdia = child(b, trak, 'mdia', count), hdlr = mdia && child(b, mdia, 'hdlr', count);
+  if (!hdlr) throw new Refused('malformed');
+  return type4(b, fullPayload(b, hdlr, 8) + 4);
+}
+/**
+ * Zeroes a dropped track's samples where its own tables place them (stsz sizes, stsc chunk runs, stco / co64 chunk offsets), each
+ * one required to lie inside an `mdat` payload; a table it lacks (or a packed stz2) refuses the file.
+ */
+function zeroSamples(b: Uint8Array, trak: Box, mdats: readonly Box[], count: { n: number }): void {
+  const mdia = child(b, trak, 'mdia', count), minf = mdia && child(b, mdia, 'minf', count), stbl = minf && child(b, minf, 'stbl', count);
+  const stsz = stbl && child(b, stbl, 'stsz', count), stsc = stbl && child(b, stbl, 'stsc', count);
+  const stco = stbl && child(b, stbl, 'stco', count), co64 = stbl && child(b, stbl, 'co64', count);
+  if (!stsz || !stsc || (!stco && !co64)) throw new Refused('unsupported');
+  const zp = fullPayload(b, stsz, 8), fixed = u32(b, zp), samples = u32(b, zp + 4);
+  if (samples > maxTrackSamples || (fixed === 0 && stsz.end - (zp + 8) < samples * 4)) throw new Refused('unsupported');
+  const size = (i: number) => (fixed !== 0 ? fixed : u32(b, zp + 8 + i * 4));
+  const offsets = co64 ?? stco as Box, op = fullPayload(b, offsets, 4), chunks = u32(b, op), wide = offsets.type === 'co64';
+  if (offsets.end - (op + 4) < chunks * (wide ? 8 : 4)) throw new Refused('malformed');
+  const chunkAt = (c: number) => {
+    if (!wide) return u32(b, op + 4 + c * 4);
+    const high = u32(b, op + 4 + c * 8);
+    if (high > 0x1fffff) throw new Refused('malformed');
+    return high * 0x1_0000_0000 + u32(b, op + 8 + c * 8);
+  };
+  const cp = fullPayload(b, stsc, 4), runs = u32(b, cp);
+  if (stsc.end - (cp + 4) < runs * 12) throw new Refused('malformed');
+  let sample = 0;
+  for (let r = 0; r < runs && sample < samples; r++) {
+    const first = u32(b, cp + 4 + r * 12), perChunk = u32(b, cp + 8 + r * 12), next = r + 1 < runs ? u32(b, cp + 16 + r * 12) : chunks + 1;
+    if (first < 1 || next <= first || next > chunks + 1) throw new Refused('malformed');
+    for (let c = first; c < next && sample < samples; c++) {
+      let at = chunkAt(c - 1);
+      for (let s = 0; s < perChunk && sample < samples; s++, sample++) {
+        const end = at + size(sample);
+        if (!mdats.some((m) => at >= m.at + m.header && end <= m.end)) throw new Refused('malformed');
+        b.fill(0, at, end);
+        at = end;
+      }
+    }
+  }
+  if (sample !== samples) throw new Refused('malformed');
 }
 
 export function sanitizeVideo(input: Uint8Array): VideoSanitized {
@@ -92,19 +158,25 @@ export function sanitizeVideo(input: Uint8Array): VideoSanitized {
     const count = { n: 0 }, top = boxes(b, 0, b.length, true, count);
     const ftyp = top[0];
     if (!ftyp || ftyp.end - ftyp.at < 16 ||!brands.has(type4(b, ftyp.at + ftyp.header))) return { ok: false, reason: 'not-image' };
-    let moov: Box | null = null, mdat = 0;
+    let moov: Box | null = null;
+    const mdats: Box[] = [];
     for (const box of top.slice(1)) {
       if (box.type === 'ftyp') throw new Refused('malformed');
       if (metadata.has(box.type)) { neutralize(b, box); continue; }
       if (!topLevel.has(box.type)) throw new Refused('unsupported');
-      if (box.type === 'mdat') mdat++;
+      if (box.type === 'mdat') mdats.push(box);
       if (box.type === 'moov') { if (moov) throw new Refused('malformed'); moov = box; }
     }
-    if (!moov || mdat === 0) throw new Refused('malformed');
+    if (!moov || mdats.length === 0) throw new Refused('malformed');
     const children = strip(b, moov, 1, count);
-    const mvhd = children.filter((c) => c.type === 'mvhd');
-    if (mvhd.length !== 1 || !mvhd[0] || !children.some((c) => c.type === 'trak')) throw new Refused('malformed');
-    return { ok: true, bytes: b, durationMs: movieMs(b, mvhd[0]) };
+    const mvhd = children.filter((c) => c.type === 'mvhd'), traks = children.filter((c) => c.type === 'trak');
+    if (mvhd.length !== 1 || !mvhd[0] || traks.length === 0) throw new Refused('malformed');
+    const durationMs = movieMs(b, mvhd[0]);
+    // A track that is neither video nor sound (timed metadata such as location or telemetry) goes: its samples, then its box.
+    const dropped = traks.filter((t) => !playable.has(handlerOf(b, t, count)));
+    if (dropped.length === traks.length) throw new Refused('unsupported');
+    for (const t of dropped) { zeroSamples(b, t, mdats, count); neutralize(b, t); }
+    return { ok: true, bytes: b, durationMs };
   } catch (error) {
     b.fill(0);
     if (error instanceof Refused) return { ok: false, reason: error.reason };

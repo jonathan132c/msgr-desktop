@@ -220,9 +220,11 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * stories.open, stories.story, stories.view, stories.media, stories.openLink and stories.chat (MSGR-23.13-DESKTOP,
  * stories-viewer-boundary.ts, newest last): the story viewer. Open freezes the viewing order at a list row's opaque ref; the
  * rest name a story only by its index in that order: what the stage shows (name, meta line, kind, text, caption, link host),
- * marking it viewed LOCALLY (nothing is sent), a photo's protected RGBA or a video's protected file and duration (fetched,
- * digest-verified and decrypted in the main process; decoded / container-checked and metadata-stripped in the isolated media
- * worker), opening its STORED link in the OS browser and its chat's current row ref.
+ * marking it viewed LOCALLY (nothing is sent), a photo's protected RGBA or a video's duration and protected RGBA frames (fetched,
+ * digest-verified and decrypted in the main process; a photo decoded and a video's container checked and metadata stripped in
+ * the isolated media worker; a video's samples decoded only in the isolated story player, story-player.ts, the renderer's
+ * paused / muted relayed to it; no video byte reaches the renderer), opening its STORED link in the OS browser and its chat's
+ * current row ref.
  * No aci, group id, timestamp, attachment pointer, key or URL crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
@@ -234,9 +236,10 @@ const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string',
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
 /** MSGR-11.109-DESKTOP: a timer set's answer carries the sentence disappearing.ts owns ('' when not done). */
 const timerSet = Object.freeze({ schemaVersion: 'number', done: 'boolean', announcement: 'string' }) as FieldSpec;
-/** MSGR-23.13-DESKTOP: a story named by its index in the viewer's frozen order; its media: a photo's pixels or a video's stripped file. */
+/** MSGR-23.13-DESKTOP: a story named by its index in the viewer's frozen order; its media: a photo's pixels or a video's duration + frames. */
 const storyIndex = Object.freeze({ index: 'number' }) as FieldSpec;
-const storyMedia = Object.freeze({ ...imagePixels, durationMs: 'number', video: 'string' }) as FieldSpec;
+const storyMediaAsk = Object.freeze({ index: 'number', paused: 'boolean', muted: 'boolean' }) as FieldSpec;
+const storyMedia = Object.freeze({ ...imagePixels, durationMs: 'number' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -394,7 +397,7 @@ export const capabilities = Object.freeze({
   'stories.story': Object.freeze({ request: storyIndex, response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string',
     position: 'number', total: 'number', kind: 'string', body: 'string', background: 'string', font: 'string', caption: 'string', linkHost: 'string' }) as FieldSpec }),
   'stories.view': Object.freeze({ request: storyIndex, response: folderDone }),
-  'stories.media': Object.freeze({ request: storyIndex, response: storyMedia }),
+  'stories.media': Object.freeze({ request: storyMediaAsk, response: storyMedia }),
   'stories.openLink': Object.freeze({ request: storyIndex, response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
   'stories.chat': Object.freeze({ request: storyIndex, response: Object.freeze({ schemaVersion: 'number', found: 'boolean', chatRef: 'string' }) as FieldSpec }),
 });
@@ -518,7 +521,7 @@ export interface CapabilityContract {
     kind: string; body: string;
     background: string; font: string; caption: string; linkHost: string } };
   'stories.view': { request: { index: number }; response: FolderDone };
-  'stories.media': { request: { index: number }; response: ImagePixels & { durationMs: number; video: string } };
+  'stories.media': { request: { index: number; paused: boolean; muted: boolean }; response: ImagePixels & { durationMs: number } };
   'stories.openLink': { request: { index: number }; response: { schemaVersion: number; opened: boolean } };
   'stories.chat': { request: { index: number }; response: { schemaVersion: number; found: boolean; chatRef: string } };
 }

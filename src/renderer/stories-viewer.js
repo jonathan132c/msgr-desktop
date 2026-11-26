@@ -10,11 +10,13 @@
 //   - The stage: one aria-hidden 3 px bar per story of the row (watched, the current .ds-run filling over 5 s, upcoming), the
 //     header (initials, name, "<age> · <i> of <n>", Pause / Mute / More options with its "Go to chat"), a text story's body in
 //     its background and font (data-background / data-font select stories-viewer.css's named values), a photo painted as RGBA
-//     with putImageData (no image URL), a video played in #sv-video from a blob: URL of the file stories.media relayed (the main
-//     process fetched, verified and decrypted it, the isolated worker checked its container and zeroed its metadata), the
-//     caption and the link chip (stories.openLink: the main process opens the STORED link). Any media failure (or a video the
-//     media element cannot play) shows "Couldn't load this story". The stage's accessible name is the story's text, or
-//     "Photo" / "Video" plus its caption.
+//     with putImageData (no image URL), a video's FRAMES painted the same way (the main process fetched, verified and decrypted
+//     it, the isolated worker stripped its metadata and the isolated story player decodes it: no video byte reaches this
+//     renderer; while a video shows, stories.media is asked again every frameMs with the viewer's paused / muted, renewing the
+//     player and answering its newest frame), the caption and the link chip (stories.openLink: the main process opens the
+//     STORED link). Any media failure (or a video the player cannot decode) shows "Couldn't load this story". The stage's
+//     accessible name is the story's text, or "Photo" / "Video" plus its caption; a story that is no longer there clears the
+//     header and shows one fresh bar for its 5 s.
 //   - Showing a story asks stories.view (marked viewed on this computer only; nothing is sent to the author).
 //   - Timing: a text or photo story (and a failure) advances after 5 s, a video after its duration (its bar's --sv-fill set to
 //     it), on ONE controlled setTimeout; Space / Pause stops it (the bar's animation and the video paused) until Space again,
@@ -23,7 +25,8 @@
 //   - Keys (the document's while Stories shows): ArrowLeft / ArrowRight and the 48 px buttons move between stories and on to
 //     the previous / next row in the frozen order; a click in the stage's left third goes back, its right two thirds forward;
 //     Space pauses; M / Mute toggles a video's audio (kept for the viewer's later videos; a text or photo story changes
-//     nothing); Escape and the 44 px Close stories return to Chats (the rail's own Chats entry).
+//     nothing); Escape and the 44 px Close stories return to Chats (the rail's own Chats entry). Pause and Mute keep their
+//     names (aria-pressed says the state); their glyph (stories-viewer.css) and tooltip follow it.
 // Nothing is stored in the renderer; nothing logs.
 (() => {
   const by = (id) => document.getElementById(id);
@@ -31,9 +34,9 @@
   if (!main || !viewer || !stage || !bars || !bridge) return;
   const ui = { avatar: by('sv-avatar'), name: by('sv-name'), meta: by('sv-meta'), text: by('sv-text'), picture: by('sv-picture'), error: by('sv-error'),
     caption: by('sv-caption'), link: by('sv-link'), pause: by('sv-pause'), mute: by('sv-mute'), more: by('sv-more'), menu: by('sv-menu'),
-    goChat: by('sv-go-chat'), prev: by('sv-prev'), next: by('sv-next'), close: by('sv-close'), video: by('sv-video') };
-  // A video: at most the main process's 32 MiB file (base64) and media-decoder.ts videoMaxMs.
-  const fillMs = 5000, fonts = ['display', 'body', 'mono'], maxEdge = 1600, maxVideo = Math.ceil((32 * 1_048_576) / 3) * 4, maxVideoMs = 600_000;
+    goChat: by('sv-go-chat'), prev: by('sv-prev'), next: by('sv-next'), close: by('sv-close') };
+  // A video: at most media-decoder.ts videoMaxMs long; its frames asked at most story-player.ts playerFrameRate (24) a second.
+  const fillMs = 5000, fonts = ['display', 'body', 'mono'], maxEdge = 1600, maxVideoMs = 600_000, frameMs = 42;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const str = (v) => (typeof v === 'string' ? v : '');
@@ -43,7 +46,7 @@
   };
 
   let active = false, count = 0, index = -1, paused = false, token = 0, timer = null, deadline = 0, remaining = fillMs;
-  let storyMs = fillMs, muted = false, videoUrl = null;
+  let storyMs = fillMs, muted = false, playing = false, frameTimer = null;
   const now = () => Date.now();
   const stop = () => { if (timer !== null) { clearTimeout(timer); timer = null; } };
   /** ONE advance timer for what is shown (5 s, or a video's duration); none while paused, reduced motion, a hidden page or nothing shown. */
@@ -72,28 +75,31 @@
     ui.picture.hidden = false;
     return true;
   };
-  /** Drops the shown video: stopped, its source removed and its blob: URL revoked. */
+  /** Drops the shown video: no more frames are asked (the player, no longer asked, stops itself) and its picture cleared. */
   const clearVideo = () => {
-    if (!ui.video) return;
-    ui.video.pause();
-    ui.video.removeAttribute('src');
-    if (videoUrl !== null) { URL.revokeObjectURL(videoUrl); videoUrl = null; }
-    ui.video.hidden = true;
+    if (frameTimer !== null) { clearTimeout(frameTimer); frameTimer = null; }
+    if (playing) { playing = false; clearPicture(); }
   };
-  /** Plays a ready video answer (the stripped file as base64 and its duration); false when the answer does not fit. */
-  const play = (m) => {
-    if (!ui.video || typeof m.video !== 'string' || m.video === '' || m.video.length > maxVideo || m.video.length % 4 !== 0
-      || !Number.isInteger(m.durationMs) || m.durationMs < 1 || m.durationMs > maxVideoMs) return false;
-    const raw = atob(m.video), bytes = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    videoUrl = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
-    bytes.fill(0);
-    ui.video.muted = muted;
-    ui.video.src = videoUrl;
-    ui.video.hidden = false;
-    if (!paused) void Promise.resolve(ui.video.play()).catch(() => null);
+  /** Asks the playing video's next frame after frameMs (with the viewer's paused / muted); a failure ends it like any other. */
+  const nextFrame = (t, i) => {
+    frameTimer = setTimeout(async () => {
+      frameTimer = null;
+      if (t !== token || !playing) return;
+      const m = await bridge.invoke('stories.media', { index: i, paused, muted }).catch(() => null);
+      if (t !== token || !playing) return;
+      if (!m || m.state !== 'ready' || (m.width !== 0 && !paint(m))) { failed(); arm(); return; }
+      nextFrame(t, i);
+    }, frameMs);
+  };
+  /** Starts a ready video answer (its duration, maybe a first frame); false when the answer does not fit. */
+  const play = (m, t, i) => {
+    if (!Number.isInteger(m.durationMs) || m.durationMs < 1 || m.durationMs > maxVideoMs || (m.width !== 0 && !paint(m))) return false;
+    playing = true;
+    nextFrame(t, i);
     return true;
   };
+  /** A toggle's state: aria-pressed (its name stays), and the tooltip saying what activating it does. */
+  const pressed = (node, on, title) => { node.setAttribute('aria-pressed', String(on)); node.setAttribute('title', title); };
   const renderBars = (position, total) => {
     bars.textContent = '';
     let current = null;
@@ -112,7 +118,7 @@
   const finish = (ended) => {
     token++; stop(); active = false; index = -1; count = 0; paused = false;
     clearPicture(); clearVideo(); closeMenu(); viewer.hidden = true;
-    stage.dataset.paused = 'false'; ui.pause.setAttribute('aria-pressed', 'false');
+    stage.dataset.paused = 'false'; pressed(ui.pause, false, 'Pause (Space)');
     if (ended) main.dataset.ended = 'true'; else delete main.dataset.ended;
     main.dataset.ref = '';
   };
@@ -123,7 +129,11 @@
     if (t !== token) return;
     stage.dataset.kind = ''; delete stage.dataset.background; delete stage.dataset.font; storyMs = fillMs;
     ui.caption.hidden = true; ui.link.hidden = true; ui.error.hidden = true; ui.text.hidden = true; clearPicture(); clearVideo();
-    if (!s || s.found !== true) { stage.setAttribute('aria-label', 'Story'); failed(); arm(); return; }
+    if (!s || s.found !== true) {
+      // Nothing of the previous story stays: its header goes and one fresh bar runs for the failure's 5 s.
+      write(ui.avatar, ''); write(ui.name, ''); write(ui.meta, ''); renderBars(1, 1);
+      stage.setAttribute('aria-label', 'Story'); failed(); arm(); return;
+    }
     const name = str(s.name) || 'Unknown', kind = ['text', 'photo', 'video'].includes(s.kind) ? s.kind : 'photo';
     const caption = str(s.caption), body = str(s.body), host = str(s.linkHost);
     if (typeof s.ref === 'string') main.dataset.ref = s.ref;
@@ -141,9 +151,9 @@
     stage.setAttribute('aria-label', kind === 'text' ? body : `${kind === 'photo' ? 'Photo' : 'Video'}${caption ? `, ${caption}` : ''}`);
     void bridge.invoke('stories.view', { index: i }).catch(() => null);
     if (kind !== 'text') {
-      const m = document.hidden ? null : await bridge.invoke('stories.media', { index: i }).catch(() => null);
+      const m = document.hidden ? null : await bridge.invoke('stories.media', { index: i, paused, muted }).catch(() => null);
       if (t !== token) return;
-      if (!m || m.state !== 'ready' || !(kind === 'video' ? play(m) : paint(m))) failed();
+      if (!m || m.state !== 'ready' || !(kind === 'video' ? play(m, t, i) : paint(m))) failed();
       else if (kind === 'video') { storyMs = m.durationMs; if (run) run.style.setProperty('--sv-fill', `${storyMs}ms`); }
     }
     arm();
@@ -162,23 +172,23 @@
     if (t !== token) return;
     if (!o || o.opened !== true || !Number.isInteger(o.count) || o.count < 1 || !Number.isInteger(o.index)) { finish(false); return; }
     active = true; count = o.count; paused = false;
-    stage.dataset.paused = 'false'; ui.pause.setAttribute('aria-pressed', 'false');
+    stage.dataset.paused = 'false'; pressed(ui.pause, false, 'Pause (Space)');
     delete main.dataset.ended; viewer.hidden = false;
     await show(Math.min(Math.max(0, o.index), count - 1));
   };
   const togglePause = () => {
     if (!active) return;
     paused = !paused;
-    stage.dataset.paused = String(paused); ui.pause.setAttribute('aria-pressed', String(paused));
+    stage.dataset.paused = String(paused); pressed(ui.pause, paused, paused ? 'Play (Space)' : 'Pause (Space)');
     if (paused) hold(); else arm(remaining);
-    if (videoUrl !== null) { if (paused) ui.video.pause(); else void Promise.resolve(ui.video.play()).catch(() => null); }
+    // A playing video's player takes `paused` with the next frame ask.
   };
-  // Mute only affects a video: for a text or photo story (or before a video plays) it changes nothing.
+  // Mute only affects a video: for a text or photo story (or before a video plays) it changes nothing. The player takes it
+  // with the next frame ask.
   const toggleMute = () => {
-    if (!active || stage.dataset.kind !== 'video' || videoUrl === null) return;
+    if (!active || stage.dataset.kind !== 'video' || !playing) return;
     muted = !muted;
-    ui.video.muted = muted;
-    ui.mute.setAttribute('aria-pressed', String(muted));
+    pressed(ui.mute, muted, muted ? 'Unmute (M)' : 'Mute (M)');
   };
   const toChats = () => { finish(false); const chats = by('rail-chats'); if (chats) chats.click(); };
 
@@ -239,6 +249,4 @@
     if (!active) return;
     if (document.hidden) { hold(); clearPicture(); clearVideo(); } else void show(index);
   });
-  // A video the media element cannot play is a failure like any other: the error line, then on after 5 s.
-  if (ui.video) ui.video.addEventListener('error', () => { if (active && videoUrl !== null && stage.dataset.kind === 'video') { failed(); arm(); } });
 })();

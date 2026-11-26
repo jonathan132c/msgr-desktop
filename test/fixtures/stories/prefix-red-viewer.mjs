@@ -20,7 +20,7 @@ const overlay = [...suites, 'test/fixtures/stories/state.mjs', 'test/fixtures/st
 /** The AC tests that must each fail on the base (their names' prefixes). */
 const named = ['MSGR-23.13 AC1:', 'MSGR-23.13 AC2:', 'MSGR-23.13 AC3: → on the last story', 'MSGR-23.13 AC3: a click in the stage', 'MSGR-23.13 AC5: Space stops',
   'MSGR-23.13 AC5: with prefers-reduced-motion', 'MSGR-23.13 AC6:', 'MSGR-23.13 AC7: the hint row', 'MSGR-23.13 AC7: the 44 px Close', 'MSGR-23.13 AC7: the theme file',
-  'MSGR-23.13 AC8: a photo', 'MSGR-23.13 AC8: a text story', 'MSGR-23.13 AC8: a video plays', 'MSGR-23.13 AC8: a video the media element', 'MSGR-23.13 AC9:'];
+  'MSGR-23.13 AC8: a photo', 'MSGR-23.13 AC8: a text story', 'MSGR-23.13 AC8: a video is decoded', 'MSGR-23.13 AC8: a video the isolated player', 'MSGR-23.13 AC9:'];
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });

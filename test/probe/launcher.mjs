@@ -6,7 +6,7 @@
 // own signal (no fixed sleeps). Canary checks fail loudly if the harness itself never ran. Exit 1 on any failure.
 // MSGR-12.4-DESKTOP adds a store phase: the encrypted device store main.ts opens with the real OS secret store.
 // MSGR-12.6-DESKTOP adds a link phase: the link screen measured in the production window (linkProbe below).
-import { app, BrowserWindow, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, safeStorage, session, shell } from 'electron';
 import { mkdtempSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -18,7 +18,7 @@ import { probeProfile } from './user-data.mjs';
 // The production main process, evaluated next (enableSandbox before ready). It exports its production updater
 // and the capability-serving function so the update probes drive the real IPC path with fixture-backed updaters,
 // and the encrypted device store opener the store phase drives.
-import { deviceStore, linkFlow, release, server, serveCapabilities, unlinkService, updater } from '../../dist/main/main.js';
+import { deviceStore, linkFlow, release, server, serveCapabilities, storyPlayer, unlinkService, updater } from '../../dist/main/main.js';
 import { linkBoundary } from '../../dist/main/link-boundary.js';
 import { parseLinkUri } from '../../dist/main/link-codec.js';
 import { createLinkFlow, deviceLimitMessage, staticLinkFlow } from '../../dist/main/provisioning.js';
@@ -103,32 +103,45 @@ async function probe() {
   const ws = await run(settle(`new Promise((ok, no) => { const s = new WebSocket('wss://example.com/');
     s.onopen = () => { s.close(); ok('open'); }; s.onerror = () => no(new Error('ws-error')); })`), 'websocket to a remote origin');
   check('renderer WebSocket to a remote origin is unavailable', ws.startsWith('rejected:'), ws);
-  // MSGR-23.13-DESKTOP: the story viewer plays a video from a blob: URL of bytes the renderer already holds (CSP media-src 'self'
-  // blob:; blob: loads never reach the network). A WebM recorded HERE from a canvas (Chromium's own MediaRecorder: no device,
-  // no permission) must load and play under the production CSP and request filter with no CSP violation, while a remote media
-  // URL is still refused (a media-src violation, no metadata).
-  const blobVideo = await run(`(async () => {
+  // MSGR-23.13-DESKTOP: a story video is decoded ONLY in the isolated story player. An MP4 recorded HERE from a canvas (Chromium's
+  // own MediaRecorder: no device, no permission) cannot be loaded by a media element of this window, which holds the bridge
+  // (a blob: video is a media-src violation under the production CSP); the production player (main.js storyPlayer) decodes the
+  // same file in its own offscreen, sandboxed renderer: another OS process, no window.msgr or Node, a remote fetch refused,
+  // and what comes back is a painted frame as RGBA. Stopping it destroys that window.
+  const recorded = await run(`(async () => {
     const violations = []; document.addEventListener('securitypolicyviolation', (e) => violations.push(e.effectiveDirective));
     const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64; const g = canvas.getContext('2d');
-    const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' }), parts = [];
+    const type = ['video/mp4;codecs=avc1', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) ?? '';
+    const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: type }), parts = [];
     rec.ondataavailable = (e) => { if (e.data.size > 0) parts.push(e.data); };
     const stopped = new Promise((r) => { rec.onstop = r; });
     let n = 0; const paint = () => { g.fillStyle = n++ % 2 ? '#3E6B14' : '#1F5F8B'; g.fillRect(0, 0, 64, 64); };
     paint(); rec.start(); const frames = setInterval(paint, 30);
     await new Promise((r) => setTimeout(r, 700)); rec.stop(); await stopped; clearInterval(frames);
-    const url = URL.createObjectURL(new Blob(parts, { type: 'video/webm' })), v = document.createElement('video'); v.muted = true;
+    const blob = new Blob(parts, { type: 'video/mp4' }), url = URL.createObjectURL(blob), v = document.createElement('video'); v.muted = true;
     const outcome = await new Promise((r) => { v.onloadedmetadata = () => r('metadata'); v.onerror = () => r('error:' + (v.error && v.error.code)); v.src = url; });
-    const played = outcome === 'metadata' ? await v.play().then(() => 'playing', (e) => 'rejected:' + e.name) : 'not played';
-    v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url);
-    const blobViolations = violations.splice(0);
-    const remoteMedia = await new Promise((r) => { const w = document.createElement('video'); w.onloadedmetadata = () => r('metadata');
-      w.onerror = () => r('error:' + (w.error && w.error.code)); w.src = ${JSON.stringify(remote + 'story.mp4')}; });
-    await new Promise((r) => setTimeout(r, 50));
-    return { recorded: parts.reduce((s, p) => s + p.size, 0), outcome, played, blobViolations, remoteMedia, remoteViolations: violations };
-  })()`, 'blob: story video');
-  check('MSGR-23.13: a story video plays from a blob: URL under the production CSP and request filter; a remote media URL stays refused',
-    blobVideo.recorded > 0 && blobVideo.outcome === 'metadata' && blobVideo.played === 'playing' && blobVideo.blobViolations.length === 0
-    && blobVideo.remoteMedia.startsWith('error:') && blobVideo.remoteViolations.includes('media-src'), blobVideo);
+    URL.revokeObjectURL(url); await new Promise((r) => setTimeout(r, 50));
+    const bytes = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (const b of bytes) s += String.fromCharCode(b);
+    return { type, outcome, violations, file: btoa(s) };
+  })()`, 'story video in the app window');
+  const clip = Buffer.from(recorded.file, 'base64');
+  const painted = new Promise((resolve) => app.once('browser-window-created', (_event, pw) => pw.webContents.once('paint', () => resolve(pw))));
+  const started = await within(storyPlayer.play('probe', clip, false, true), 15000, 'story player ready');
+  const pw = await within(painted, 10000, 'story player painted a frame'), pwc = pw.webContents, prefs = pwc.getLastWebPreferences();
+  const inside = JSON.parse(await within(pwc.executeJavaScript(`fetch(${JSON.stringify(remote)}).then(() => 'fetched', () => 'refused')
+    .then((f) => JSON.stringify({ fetch: f, bridge: typeof window.msgr, node: typeof process + ',' + typeof require, video: !!document.querySelector('video') }))`), 10000, 'inside the player'));
+  const frame = storyPlayer.poll('probe', false, true).frame;
+  const player = { recorded: { type: recorded.type, bytes: clip.length, appWindow: recorded.outcome, violations: recorded.violations }, started, inside,
+    pids: { app: wc.getOSProcessId(), player: pwc.getOSProcessId() }, prefs: { offscreen: pwc.isOffscreen(), sandbox: prefs.sandbox, contextIsolation: prefs.contextIsolation,
+      nodeIntegration: prefs.nodeIntegration, preload: prefs.preload ?? null, ownSession: pwc.session === session.fromPartition('msgr-story-player') && pwc.session !== wc.session },
+    frame: frame && { width: frame.width, height: frame.height } };
+  storyPlayer.stop();
+  player.destroyed = pw.isDestroyed();
+  check('MSGR-23.13: a story video is decoded only in the isolated story player (own sandboxed offscreen process, no bridge, no network, frames out); the app window cannot load one',
+    clip.length > 0 && recorded.outcome.startsWith('error:') && recorded.violations.includes('media-src') && started === 'ready'
+    && player.pids.player > 0 && player.pids.player !== player.pids.app && inside.fetch === 'refused' && inside.bridge === 'undefined' && inside.node === 'undefined,undefined'
+    && inside.video && player.prefs.offscreen === true && prefs.sandbox === true && prefs.contextIsolation === true && prefs.nodeIntegration === false && !prefs.preload
+    && player.prefs.ownSession === true && frame !== null && frame.width > 0 && frame.height > 0 && player.destroyed, player);
 
   const surface = await run("JSON.stringify({ keys: Object.keys(window.msgr), frozen: Object.isFrozen(window.msgr), " +
     "ipc: typeof window.ipcRenderer })", 'bridge surface');

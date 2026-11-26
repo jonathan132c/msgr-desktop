@@ -4,7 +4,8 @@
    Stories list section pins tokens-only colours: the stage's gradient, white chrome and bar alphas are the artboard's own. The
    artboard's reply field, React buttons and "R reply" chip are NOT here (the reply/react piece adds them with the R key).
    Named gaps (no artboard): the link chip (the artboard's reply-field pill vocabulary), the More options menu, the error line,
-   a photo's or video's fit (contain) and its caption's place (the reply field's 14 px bottom inset). A video's bar fills over its
+   a photo's or video's fit (contain; a video's frames are painted on the same canvas) and its caption's place (the reply field's
+   14 px bottom inset), the Pause / Mute pressed glyphs. A video's bar fills over its
    own duration: stories-viewer.js sets --sv-fill on that one .ds-run (the reduced-motion rule below still stops it). Fonts fall
    back to system-ui (the renderer CSP forbids remote font sheets). */
 :root {
@@ -71,7 +72,7 @@
 }
 .stories-stage.sv-main { display: flex; align-items: center; justify-content: center; position: relative; }
 .sv-viewer { display: flex; flex-direction: column; align-items: center; gap: var(--sv-main-gap); }
-.sv-viewer[hidden], .sv-menu[hidden], .sv-text[hidden], .sv-picture[hidden], .sv-video[hidden], .sv-error[hidden], .sv-caption[hidden], .sv-link[hidden] { display: none; }
+.sv-viewer[hidden], .sv-menu[hidden], .sv-text[hidden], .sv-picture[hidden], .sv-error[hidden], .sv-caption[hidden], .sv-link[hidden] { display: none; }
 .sv-row { display: flex; align-items: center; gap: var(--sv-gap); }
 .sv-nav { width: var(--sv-nav); height: var(--sv-nav); box-sizing: border-box; padding: 0; border-radius: var(--sv-nav-radius); background: var(--color-surface);
   border: var(--sv-line) solid var(--color-line); color: var(--color-text); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -106,12 +107,13 @@
   display: flex; align-items: center; justify-content: center; flex: none; }
 .sv-control .icon { width: var(--sv-icon); height: var(--sv-icon); stroke-width: 2; }
 .sv-control .icon-solid { fill: currentColor; stroke: none; }
+/* Pause and Mute keep their names; the glyph shows the state (aria-pressed): bars / play, sound / muted. */
+.sv-control[aria-pressed="true"] .sv-glyph-off, .sv-control[aria-pressed="false"] .sv-glyph-on { display: none; }
 .sv-menu { position: absolute; right: var(--sv-head-right); top: calc(var(--sv-head-top) + var(--sv-head-height)); z-index: 2; display: flex; flex-direction: column;
   padding: var(--sv-bar-gap); border-radius: var(--radius-2); background: var(--color-surface); border: var(--sv-line) solid var(--color-line); }
 .sv-menu-item { min-height: var(--sv-close); padding: 0 var(--sv-chip-pad); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--color-text);
   font: inherit; font-size: var(--sv-name-size); text-align: left; }
 .sv-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.sv-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .sv-content { position: absolute; left: var(--sv-text-inset); right: var(--sv-text-inset); top: var(--sv-text-top); text-align: center; z-index: 1;
   display: flex; flex-direction: column; align-items: center; }
 .sv-stage[data-kind="photo"] .sv-content, .sv-stage[data-kind="video"] .sv-content { top: auto; bottom: var(--sv-bottom-inset); }
