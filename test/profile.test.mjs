@@ -10,7 +10,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
-import { createProfiles, profileNamespace, profileRecordId, readProfile } from '../dist/main/profile.js';
+import { createProfiles, maxCachedPictures, profileNamespace, profileRecordId, readProfile } from '../dist/main/profile.js';
 import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { httpsProfiles } from '../dist/main/profile-ports.js';
 import { linkedDeviceNamespace, linkedDeviceRecordId, readLinkedDevice } from '../dist/main/identity-adapter.js';
@@ -283,6 +283,46 @@ test('MSGR-15.18 AC1 coalesced profile work uses the newest received key and eve
     assert.deepEqual(readProfile(f.h.store(), alice).key, newKey, 'only the latest key was persisted');
     assert.ok(newKey.every((b) => b === 0x5a) && oldKey.every((b) => b === 0x33), 'the service owns its copies of both inputs');
   } finally { held?.release(); await f.cleanup(); }
+});
+
+test('MSGR-15.18 AC1 a received key runs ahead of a passive refreshKnown sweep still waiting on the queue', async () => {
+  const f = await profileFixture(), carol = '0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c';
+  let held;
+  try {
+    f.published.set(bob, publishedProfile(newKey, { name: 'Bob Profile' }));
+    f.published.set(carol, publishedProfile(newKey, { name: 'Carol Profile' }));
+    held = f.holdProfile(bob);
+    const blocker = f.profiles.learned(bob, newKey);
+    await within(held.entered, 'another profile holds the queue');
+    // The sweep is queued FIRST (as a reconnect or snapshot does), then a new message brings Carol's key.
+    const sweep = f.profiles.refreshKnown(), received = f.profiles.learned(carol, newKey);
+    held.release();
+    await within(Promise.all([blocker, sweep, received, f.profiles.settled()]), 'all profile work drained', 60000);
+    const order = f.profileGets().map((g) => g.path);
+    const passive = readApplied(f.h.store()).contacts.filter((c) => c.profileKey && c.aci !== bob).map((c) => `/v1/profile/${c.aci}`);
+    assert.ok(passive.length > 0 && passive.every((p) => order.includes(p)), 'the sweep fetched the synced keyed contacts');
+    assert.ok(order.indexOf(`/v1/profile/${carol}`) < Math.min(...passive.map((p) => order.indexOf(p))), 'the received key was fetched before the sweep');
+    assert.equal(f.profiles.name(carol), 'Carol Profile');
+  } finally { held?.release(); await f.cleanup(); }
+});
+
+test('MSGR-15.18 a picture pass over more than maxCachedPictures people keeps hitting the cached pictures on every lap', () => {
+  const records = new Map(), people = 200, id = (i) => `${i.toString(16).padStart(8, '0')}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`;
+  let reads = 0;
+  for (let i = 0; i < people; i++) records.set(profileRecordId(id(i)), { format: 'msgr-profile/1', key: Buffer.alloc(32, 1).toString('base64'), updatedAt: 'v1',
+    name: `Person ${i}`, about: null, avatar: { width: 1, height: 1, rgba: Buffer.from([i, 1, 2, 255]).toString('base64') } });
+  const store = { get: (ns, recordId) => { if (ns !== profileNamespace) return undefined; reads++; return records.get(recordId); },
+    put: async () => {}, ids: () => [...records.keys()], version: (ns) => (ns === profileNamespace ? 1 : 0) };
+  const profiles = createProfiles({ store: () => store, context: () => ({ state: 'unlinked' }), client: () => null, transfer: () => null, decode: async () => null });
+  try {
+    const lap = () => { for (let i = 0; i < people; i++) assert.equal(profiles.picture(id(i)).rgba[0], i, 'each person answers their own pixels'); };
+    lap();
+    assert.equal(reads, people, 'the first lap validates every record once');
+    reads = 0; lap();
+    assert.equal(reads, people - maxCachedPictures, 'the second lap hits every cached picture; only the uncached remainder is read again');
+    reads = 0; lap();
+    assert.equal(reads, people - maxCachedPictures, 'and so does every later lap');
+  } finally { profiles.stop(); }
 });
 
 for (const trigger of ['snapshot', 'reconnect']) test(`MSGR-15.18 AC1 a ${trigger} cannot replace a pending received profileKey with the older stored key`, async () => {

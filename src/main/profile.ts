@@ -29,13 +29,16 @@ import { readApplied } from './sync.js';
  *   - display name: displayName() is THE fallback: the decrypted profile name, then the synced username, then the phone-synced
  *     conversation label, '' (the renderer's "Unknown") only when none exists. The snapshot has no address-book name field. Contact
  *     discovery stays phone-synced only: no lookup route exists here.
- * Work is serialized on one queue (pending triggers for an account coalesce to the latest key, all callers awaiting it). Nothing here logs; no key, name or
+ * Work is serialized, one job at a time (pending triggers for an account coalesce to the latest key, all callers awaiting it);
+ * received / own keys run ahead of passive refreshKnown() sweep jobs still waiting. Nothing here logs; no key, name or
  * picture ever leaves the main process except the RGBA the boundary hands the renderer under the media protection.
  */
 export const profileNamespace = 'inbox' as const, profileFormat = 'msgr-profile/1';
 export const profileRecordId = (aci: string) => `profile/${aci}`;
 /** At most this many profile records (one per authorized sender or synced contact; a relay cannot grow it). */
 export const maxProfileRecords = 5000;
+/** At most this many decoded pictures stay cached; the least recently read one leaves only after pictureIdleReads further reads. */
+export const maxCachedPictures = 128, pictureIdleReads = 4096;
 export const profileRefusals = Object.freeze(['decrypt', 'offline', 'missing', 'unavailable'] as const);
 export type ProfileRefusal = (typeof profileRefusals)[number];
 export type ProfileRecord = Readonly<{ key: Buffer; updatedAt: string | null; name: string | null; about: string | null; avatar: MediaThumb | null }>;
@@ -112,9 +115,10 @@ export interface Profiles {
 
 export function createProfiles(ports: ProfilePorts): Profiles {
   const codec = ports.codec ?? profileCodec;
-  let queue: Promise<unknown> = Promise.resolve(), rev = 0, stopped = false;
+  let pumping: Promise<void> | null = null, rev = 0, stopped = false;
   const aborts = new AbortController();
-  const queued = new Map<string, { work: () => Promise<void>; done: Promise<void> }>(), inFlight = new Set<Promise<unknown>>();
+  const queued = new Map<string, { work: () => Promise<void>; done: Promise<void>; settle: () => void; urgent: boolean }>(), inFlight = new Set<Promise<unknown>>();
+  const lanes = { urgent: [] as string[], passive: [] as string[] };
   const counts = Object.fromEntries(profileRefusals.map((r) => [r, 0])) as Record<ProfileRefusal, number>;
   const ready = () => { const ctx = ports.context(), store = ports.store(); return !stopped && ctx.state === 'ready-for-initial-sync' && store ? { ctx, store } : null; };
   // Picture passes ask for our identity for every row / member (and the media guard). Cache ONLY the validated aci,
@@ -133,9 +137,13 @@ export function createProfiles(ports: ProfilePorts): Profiles {
   };
   // The store versions advance only on a landed put: unchanged list/picker polls neither clone the avatar's base64 nor
   // decode it again. Validate the WHOLE record once per version even for a name-only read (a corrupt picture fails closed).
-  // Keep metadata for the bounded profile set, but at most 128 decoded pictures; never share a cached pixel buffer out.
-  type Cached = { version: number; record: ProfileRecord | null };
-  let cachedStore: ReturnType<ProfilePorts['store']> = null;
+  // Keep metadata for the bounded profile set, but at most maxCachedPictures decoded pictures; never share a cached pixel buffer out.
+  // A renderer pass asks the same people in the same order every time, so a plain first-in-first-out (or LRU) set evicts exactly
+  // the entry the next lap needs first once more than maxCachedPictures are listed. Instead a hit refreshes the entry's recency,
+  // and the least recently used picture is evicted only once it sat unread for pictureIdleReads picture reads; until then the
+  // new picture is served uncached, so the cached ones keep hitting on every lap.
+  type Cached = { version: number; record: ProfileRecord | null; used?: number };
+  let cachedStore: ReturnType<ProfilePorts['store']> = null, pictureReads = 0;
   const metadata = new Map<string, Cached>(), pictures = new Map<string, Cached>();
   const clearCache = () => {
     for (const c of metadata.values()) c.record?.key.fill(0);
@@ -150,32 +158,57 @@ export function createProfiles(ports: ProfilePorts): Profiles {
       const version = store.version?.(profileNamespace, profileRecordId(aci));
       // Unversioned adapters remain read-through: never cache a value whose mutations cannot be observed.
       if (version === undefined) return readProfile(store, aci, withAvatar);
-      const hit = (withAvatar ? pictures : metadata).get(aci);
-      if (hit?.version === version) return hit.record;
+      const used = withAvatar ? ++pictureReads : 0, hit = (withAvatar ? pictures : metadata).get(aci);
+      if (hit?.version === version) {
+        if (withAvatar) { hit.used = used; pictures.delete(aci); pictures.set(aci, hit); }
+        return hit.record;
+      }
       const record = readProfile(store, aci, withAvatar);
       if (!metadata.has(aci) && metadata.size >= maxProfileRecords) { clearCache(); cachedStore = store; }
       metadata.set(aci, { version, record: record ? { ...record, avatar: null } : null });
       if (withAvatar) {
-        if (!pictures.has(aci) && pictures.size >= 128) {
-          const oldest = pictures.keys().next().value!;
-          pictures.get(oldest)?.record?.avatar?.rgba.fill(0); pictures.delete(oldest);
+        if (!pictures.has(aci) && pictures.size >= maxCachedPictures) {
+          const [oldest, entry] = pictures.entries().next().value!;
+          if (used - (entry.used ?? 0) <= pictureIdleReads) return record;
+          entry.record?.avatar?.rgba.fill(0); pictures.delete(oldest);
         }
-        pictures.set(aci, { version, record });
+        pictures.set(aci, { version, record, used });
       }
       return record;
     } catch { return null; }
   };
-  /** A newly learned key replaces pending work; a passive refresh must not replace it with an older stored key. */
+  /**
+   * A newly learned key replaces pending work; a passive refresh must not replace it with an older stored key. One job runs at a
+   * time; a received or own key (replace) runs ahead of every passive sweep job still waiting, so a large refreshKnown() sweep
+   * never delays the name a new message's key brings.
+   */
   const enqueue = (aci: string, work: () => Promise<void>, replace = true): Promise<void> => {
     if (stopped) return Promise.resolve();
     const pending = queued.get(aci);
-    if (pending) { if (replace) pending.work = work; return pending.done; }
-    const job = { work, done: Promise.resolve() };
-    const next = queue.then(async () => { queued.delete(aci); if (!stopped) await job.work(); }).catch(() => { counts.unavailable++; });
-    job.done = next; queued.set(aci, job);
-    queue = next; inFlight.add(next); void next.finally(() => inFlight.delete(next));
-    return next;
+    if (pending) {
+      if (replace) { pending.work = work; if (!pending.urgent) { pending.urgent = true; lanes.urgent.push(aci); } }
+      return pending.done;
+    }
+    let settle!: () => void;
+    const done = new Promise<void>((resolve) => { settle = resolve; });
+    queued.set(aci, { work, done, settle, urgent: replace });
+    (replace ? lanes.urgent : lanes.passive).push(aci);
+    inFlight.add(done); void done.finally(() => inFlight.delete(done));
+    if (!pumping) pumping = pump();
+    return done;
   };
+  async function pump(): Promise<void> {
+    await null;
+    for (;;) {
+      const aci = lanes.urgent.shift() ?? lanes.passive.shift();
+      if (aci === undefined) { pumping = null; return; }
+      const job = queued.get(aci);
+      if (!job) continue; // already run from the other lane (a promoted job), or dropped by stop()
+      queued.delete(aci);
+      try { if (!stopped) await job.work(); } catch { counts.unavailable++; }
+      job.settle();
+    }
+  }
   /** Writes `next` unless it equals what is stored; moves the revision when something shown changed. */
   async function write(store: Pick<DeviceStore, 'put'>, aci: string, before: ProfileRecord | null, next: ProfileRecord): Promise<void> {
     await store.put(profileNamespace, profileRecordId(aci), recordValue(next));
@@ -264,6 +297,10 @@ export function createProfiles(ports: ProfilePorts): Profiles {
     revision: () => rev,
     refusals: () => Object.freeze({ ...counts }),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
-    stop: () => { stopped = true; aborts.abort(); queued.clear(); clearCache(); ownCache = null; },
+    stop: () => {
+      stopped = true; aborts.abort();
+      for (const job of queued.values()) job.settle(); // a waiting job never runs now; its callers stop waiting
+      queued.clear(); lanes.urgent.length = 0; lanes.passive.length = 0; clearCache(); ownCache = null;
+    },
   });
 }

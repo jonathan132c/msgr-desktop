@@ -113,13 +113,13 @@ routes:
 storage:
   record: 'inbox/profile/<aci> msgr-profile/1 {format, key, updatedAt, name, about, avatar {width, height, rgba} | null}: sealed per-record in the encrypted device store, off-schema fails closed and is never overwritten, gone with the one wipe'
   queue: 'newly received keys replace pending work; passive snapshot/reconnect refreshes join pending work without replacing its key with an older stored one, and re-read the latest stored key when queued work starts so an active received-key write wins too; all callers await that job; a reply cannot commit into another store/account'
-  refresh: 'complete snapshots and authenticated reconnects re-fetch already resolved keyed synced contacts as well as unresolved stored records; a stored message-learned key wins over the snapshot key; unchanged updatedAt skips avatar transfer and keeps the display revision stable'
+  refresh: 'complete snapshots and authenticated reconnects (a reconnect sweep at most once per 60 s, monotonic) re-fetch already resolved keyed synced contacts as well as unresolved stored records; received and own keys run ahead of waiting sweep jobs; a stored message-learned key wins over the snapshot key; unchanged updatedAt skips avatar transfer and keeps the display revision stable'
 
 display:
   fallback: 'profile.ts displayName: decrypted profile name, then synced username, then the phone-synced conversation label; "Unknown" only when none has a value. The closed snapshot has no separate contact-name field and excludes address-book-only titles; desktop never invents that field or discovers names'
   surfaces: 'chats.ts rows / requests / New message picker, sync-boundary.ts summary, quotes.ts sender and quoted-author names, the renderer header (ui.js, from the row), details (profile.js details-title, details-about, details-avatar) and group members (details-members), the rail''s own square'
   attribution: 'active synced group members use the same fallback, including phone-synced labels from pending or locally removed direct chats; a label never authorizes attribution for a pending invitee or nonmember'
-  revision: 'profile.ts revision() moves only on a decrypted change and folds into chats.status and messages.open revisions'
+  revision: 'profile.ts revision() moves only on a decrypted change and folds into chats.status and messages.open revisions; a profiles.view answer''s revision is it plus a counter moving on a synced snapshot / account state write (roster, names, blocks), never on chat activity alone, so the renderer re-asks no unchanged row or open member'
   protection: 'media-protection.ts is consulted before profile reads; the renderer invalidates in-flight replies on hide/selection changes, withdraws pixels on protection or delisting, and re-requests after unlock'
 
 prerequisites:

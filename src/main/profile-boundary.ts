@@ -19,7 +19,8 @@ import { linkedStateRecordId, readApplied, syncNamespace, type SyncStore } from 
  *     avatar as raw RGBA (standard base64; painted with putImageData, so no image URL exists and the CSP is unchanged):
  *     media-protection.ts revealAllowed() is consulted FIRST, after only the request's shape; while the window is hidden, the
  *     screen locked or the computer unlinked `state` is `protected` with width 0, height 0, rgba '' (no pixel crosses); else
- *     `ready` with the picture or `none`. `revision` is profile.ts revision() (moves only on a decrypted change).
+ *     `ready` with the picture or `none`. `revision` is profile.ts revision() (moves only on a decrypted change) plus a counter
+ *     moving on a synced snapshot / account state write (roster, names, blocks); chat activity alone moves neither.
  * A malformed ref or an index outside -1..maxListedMembers-1 refuses the whole call; an unlisted ref is found: false.
  * Cost: one renderer pass asks once per listed row (up to 500) and a group's details once per member (up to 1000), so the
  * listing (chats members() + pending(), the synced snapshot) is derived ONCE per pass into ref / aci / groupId maps and each
@@ -41,9 +42,22 @@ type Pass = { at: number; revision: number; stamp: string | null; profiles: Prof
 export function profileBoundary(profiles: () => Profiles, chats: () => Chats, store: () => ProfileStore | null,
   protection: () => Pick<MediaProtection, 'revealAllowed'>, clock: () => number = () => performance.now()): CapabilityHandlersFor<'profiles.view'> {
   const empty = (found: boolean, state: string, t: Target | null, about = '') => ({ schemaVersion: 1, found, name: t?.name ?? '', about, members: t?.members ?? 0,
-    state, width: 0, height: 0, rgba: '', revision: profiles().revision() });
+    state, width: 0, height: 0, rgba: '', revision: revision() });
   let pass: Pass | null = null;
   const currentStore = () => { try { return store(); } catch { return null; } };
+  // An answer's `revision`: profile.ts revision() plus a counter that moves whenever the roster / name / block inputs change (the
+  // synced snapshot's and account state's record versions, the store or the profile service), never for chat activity alone, so
+  // the renderer may skip re-asking unchanged members and rows. An unversioned store moves it on every answer.
+  let inputs = 0, inputsKey: { profiles: Profiles; store: unknown; stamp: string } | null = null;
+  const revision = (): number => {
+    const p = profiles(), s = currentStore();
+    let stamp: string | null = null;
+    try { stamp = s?.version ? `${s.version(syncNamespace, linkedStateRecordId)}:${s.version(accountNamespace, accountStateRecordId)}` : null; } catch { stamp = null; }
+    if (stamp === null || inputsKey?.profiles !== p || inputsKey.store !== s || inputsKey.stamp !== stamp) {
+      inputs++; inputsKey = stamp === null ? null : { profiles: p, store: s, stamp };
+    }
+    return p.revision() + inputs;
+  };
   // These are ALL inputs to chats.ts membership / visibility and the synced roster. Reading versions copies no names or pixels.
   const listingStamp = (s: ProfileStore | null): string | null => {
     if (!s?.version) return null;
@@ -113,7 +127,7 @@ export function profileBoundary(profiles: () => Profiles, chats: () => Chats, st
       const picture = t.aci ? p.picture(t.aci) : null;
       if (!picture) return empty(true, 'none', t, about);
       return { schemaVersion: 1, found: true, name: t.name, about, members: t.members, state: 'ready', width: picture.width, height: picture.height,
-        rgba: Buffer.from(picture.rgba.buffer, picture.rgba.byteOffset, picture.rgba.length).toString('base64'), revision: p.revision() };
+        rgba: Buffer.from(picture.rgba.buffer, picture.rgba.byteOffset, picture.rgba.length).toString('base64'), revision: revision() };
     },
   });
 }

@@ -219,7 +219,7 @@ const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   update: () => { void updater.check(); },
   received: (envelope) => { initialSync.received(envelope); messages.received(envelope); void initialSync.settled().then(() => historyImport.resume()); },
   answered: (entry, answer) => { initialSync.answered(entry, answer); accountSync.answered(entry, answer); messages.answered(entry, answer); },
-  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); void historyImport.resume(); refreshProfiles(); } });
+  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); void historyImport.resume(); refreshProfiles(true); } });
 // The initial linked-device sync (MSGR-12.7-DESKTOP): main-process only, over the same store, outbox and inbox. The phone's
 // snapshot arrives as own-device Signal ciphertext in `sync` envelopes; a session to each own device is installed only from
 // a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
@@ -311,7 +311,20 @@ function composeProfiles(): Profiles {
     decode: async (jpeg) => { const r = await media.prepare(jpeg); if (r.ok) r.bytes.fill(0); return r.ok && r.format === 'jpeg' ? r.thumb : null; } });
 }
 let profiles = composeProfiles();
-const refreshProfiles = () => { void profiles.refreshOwn(); void profiles.refreshKnown(); };
+// A reconnect re-sweeps every keyed contact at most once per reconnectSweepMs after the previous reconnect sweep (monotonic), so a
+// flapping socket never repeats the whole sweep against the relay; launch, a completed link and an applied snapshot always sweep,
+// and the own refresh always runs.
+const reconnectSweepMs = 60_000;
+let lastReconnectSweep = -Infinity;
+const refreshProfiles = (reconnect = false) => {
+  void profiles.refreshOwn();
+  if (reconnect) {
+    const at = performance.now();
+    if (at - lastReconnectSweep < reconnectSweepMs) return;
+    lastReconnectSweep = at;
+  }
+  void profiles.refreshKnown();
+};
 // A linked store (at launch or once a link completes) starts the initial sync and the message path and refreshes profiles.
 function startLinked(): void { void initialSync.start(); void messages.start(); refreshProfiles(); }
 // The chat list and New message (MSGR-13.2-DESKTOP): main-process only, over the same store (the applied snapshot, the

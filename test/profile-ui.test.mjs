@@ -389,6 +389,79 @@ test('MSGR-15.18 AC5 hiding the page invalidates a ready reply already in flight
   } finally { pending?.release(); await f.cleanup(); }
 });
 
+test('MSGR-15.18 a chat-list revision with no profile change re-ships no row picture, and a burst of moves runs ONE more pass, never overlapping batches', async () => {
+  const f = await tableFixture();
+  let pending;
+  try {
+    const edge = heldReply(f), view = await loadChatsUi(edge.call, { profile: true });
+    await view.until(() => view.rows.dataset.pictures === '1', 'initial picture pass'); await view.idle();
+    const pat = view.row('Pat Profile'), note = view.row('Note to Self'), canvas = painted(pat.children[0]), paints = canvas.paints;
+    assert.ok(note, 'the fixture lists Note to Self (the pass\'s one probe row)');
+    const views = () => view.calls.filter((c) => c.channel === 'profiles.view');
+    const asked = () => views().filter((c) => JSON.parse(c.payload).ref === pat.dataset.ref).length;
+    // One move, as every incoming message makes (chats.status folds activity into the revision): with the same rows and an
+    // unchanged profile revision the pass asks ONE probe row, never every row's RGBA again, and repaints nothing.
+    let before = asked(), total = views().length;
+    view.rows.dataset.revision = 'message-1'; await view.idle();
+    assert.equal(asked(), before, 'Pat\'s picture is not re-fetched');
+    assert.equal(views().length, total + 1, 'one probe answer per unchanged pass');
+    assert.equal(painted(pat.children[0]), canvas, 'the same canvas stays up');
+    assert.equal(canvas.paints, paints, 'unchanged pixels are not repainted');
+    // Three moves while a pass is held on its probe answer: no second batch starts meanwhile; one coalesced pass follows.
+    pending = edge.arm(note.dataset.ref); total = views().length;
+    view.rows.dataset.revision = 'message-2';
+    await within(pending.entered, 'the pass holds on its probe');
+    view.rows.dataset.revision = 'message-3'; await Promise.resolve(); await Promise.resolve();
+    view.rows.dataset.revision = 'message-4'; await Promise.resolve(); await Promise.resolve();
+    assert.equal(views().length, total + 1, 'moves during a running pass start no overlapping batch');
+    pending.release(); await view.idle();
+    assert.equal(views().length, total + 2, 'the burst ran exactly one more pass');
+    assert.equal(asked(), before, 'and still re-fetched no row picture');
+    assert.equal(canvas.paints, paints, 'and repainted nothing unchanged');
+  } finally { pending?.release(); await f.cleanup(); }
+});
+
+test('MSGR-15.18 a chat-list revision with no profile or roster change re-asks no open group member, and a reorder re-ships no row picture', async () => {
+  const f = await tableFixture();
+  try {
+    const view = await loadChatsUi((channel, payload) => f.call(channel, payload), { profile: true });
+    await view.until(() => view.rows.dataset.pictures === '1', 'initial picture pass'); await view.idle();
+    view.row(GROUP).click();
+    await view.until(() => view.by('details-members-rows').children.length === table.length, 'the group panel is open'); await view.idle();
+    const pat = view.row('Pat Profile'), member = view.by('details-members-rows').children[0].children[0], paints = painted(member).paints;
+    const views = () => view.calls.filter((c) => c.channel === 'profiles.view').map((c) => JSON.parse(c.payload));
+    const from = views().length;
+    // An incoming message moves the list revision (activity) and reorders the rows; no profile, roster or name changed.
+    view.rows.insertBefore(pat, view.rows.children[0]);
+    view.rows.dataset.revision = 'message-reordered'; await view.idle();
+    const asked = views().slice(from);
+    assert.deepEqual(asked.filter((p) => p.index >= 0), [], 'no member answer (and its RGBA) crosses again');
+    assert.deepEqual(asked.filter((p) => p.ref === pat.dataset.ref), [], 'the reordered row\'s picture is not re-fetched');
+    assert.equal(asked.length, 1, 'one probe answer stands for the pass');
+    assert.equal(painted(member).paints, paints, 'the member picture is not repainted');
+    assert.equal(view.by('details-members-rows').children.length, table.length, 'the members panel stays');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-15.18 the protection tick asks a row whose answer carries no pixels; the details initials take the row tint, as the header', async () => {
+  const f = await tableFixture();
+  try {
+    const view = await loadChatsUi((channel, payload) => f.call(channel, payload), { profile: true });
+    await view.until(() => view.rows.dataset.pictures === '1', 'initial picture pass'); await view.idle();
+    const from = view.calls.length;
+    view.tick(); await view.idle();
+    const asks = view.calls.slice(from).filter((c) => c.channel === 'profiles.view').map((c) => JSON.parse(c.payload).ref);
+    assert.ok(asks.length >= 1, 'the tick asked');
+    assert.equal(view.rows.children.find((r) => r.dataset.ref === asks[0]).dataset.kind, 'group', 'a group answer carries no RGBA');
+    const tinted = visible.filter((p) => !p.avatar).map((p) => view.row(p.expect)).find((r) => r && r.dataset.tint && r.dataset.title);
+    assert.ok(tinted, 'a listed person without a picture has a tint');
+    tinted.click();
+    await view.until(() => view.by('details-members').dataset.state === 'person' && view.by('details-title').textContent === tinted.dataset.title, 'details answered');
+    assert.equal(view.by('details-avatar').className, `avatar details-avatar tint-${tinted.dataset.tint}`);
+    assert.ok(view.by('conversation-avatar').className.split(' ').includes(`tint-${tinted.dataset.tint}`), 'the header uses the same tint');
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-15.18 AC3 switching chats discards the previous chat\'s delayed name, about and picture', async () => {
   const f = await tableFixture();
   let pending;

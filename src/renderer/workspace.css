@@ -122,8 +122,8 @@ body[data-view="settings"] .link-layout { display: none; }
 .rail-item:disabled { cursor: default; }
 .rail[data-stories="disabled"] .rail-stories { display: none; }
 .rail-theme { margin-top: auto; }
-/* The reference's centered initials square. The initials themselves are a named gap: no capability carries the user's
-   profile name yet, so the square stays empty until the profile ticket supplies them (never invented here). */
+/* The reference's centered initials square. MSGR-15.18-DESKTOP: profile.js writes this account's initials and paints its
+   decrypted profile picture (profiles.view of the Note to Self row); without a Note to Self row it stays empty (named gap). */
 .rail-profile { width: var(--ws-profile); height: var(--ws-profile); border-radius: var(--ws-profile-radius);
   background: var(--color-tint-green); color: var(--color-accent); display: flex; align-items: center; justify-content: center;
   font-weight: 600; font-size: var(--ws-profile-text); cursor: default; }
@@ -660,6 +660,8 @@ button:disabled { cursor: default; }
 /* MSGR-15.18-DESKTOP (no profile / member artboard, named gap): the details avatar is the reference 44 px square; a group's
    members are the uppercase section heading over the 16 px surface card with 44 px rows, each the 36 px transcript avatar + name. */
 .details-head > .details-avatar { order: -1; }
+/* The heading / about block takes the free width, so a shown avatar never pushes it to the far edge (space-between). */
+.details-head > div { flex: 1; min-width: 0; }
 .details-members { display: flex; flex-direction: column; gap: var(--space-2); }
 .member-row { justify-content: flex-start; }
 .member-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
