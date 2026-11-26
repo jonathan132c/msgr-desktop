@@ -1,0 +1,88 @@
+# MSGR-11.183-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base tree: origin/main; its .github/workflows/nightly.yml copied to <tmp>/nightly.yml.
+# Command: env MSGR_NIGHTLY_WORKFLOW=<tmp>/nightly.yml node --test test/nightly-workflow.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/ci/prefix-red-msgr-11-183-desktop.mjs.
+✔ MSGR-17.11 the nightly workflow file is committed (0.967458ms)
+✖ MSGR-17.11 the nightly runs on schedule / workflow_dispatch only, one unit-test job gating the run, no UI step (26.064083ms)
+✖ MSGR-11.183 N1/N2 timeout-minutes bounds the unit-tests job and a manual dispatch no longer cancels the running scheduled nightly (2.005166ms)
+✖ MSGR-17.11 the matcher goes red on a UI step, a second job, a PR trigger or a defeated gate (2.170459ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 156.483875
+
+✖ failing tests:
+
+test at test/nightly-workflow.test.mjs:76:1
+✖ MSGR-17.11 the nightly runs on schedule / workflow_dispatch only, one unit-test job gating the run, no UI step (26.064083ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'unit-tests job has no timeout-minutes: 30',
+  +   'concurrency does not keep the running nightly (cancel-in-progress: false)'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<repo>/test/nightly-workflow.test.mjs:78:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'unit-tests job has no timeout-minutes: 30', 'concurrency does not keep the running nightly (cancel-in-progress: false)' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/nightly-workflow.test.mjs:83:1
+✖ MSGR-11.183 N1/N2 timeout-minutes bounds the unit-tests job and a manual dispatch no longer cancels the running scheduled nightly (2.005166ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'unit-tests job has no timeout-minutes: 30',
+  +   'concurrency does not keep the running nightly (cancel-in-progress: false)'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<repo>/test/nightly-workflow.test.mjs:85:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'unit-tests job has no timeout-minutes: 30', 'concurrency does not keep the running nightly (cancel-in-progress: false)' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/nightly-workflow.test.mjs:90:1
+✖ MSGR-17.11 the matcher goes red on a UI step, a second job, a PR trigger or a defeated gate (2.170459ms)
+  AssertionError [ERR_ASSERTION]: noTimeout mutation applied
+      at TestContext.<anonymous> (file://<repo>/test/nightly-workflow.test.mjs:109:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "# Nightly unit tests (MSGR-17.11-DESKTOP): the unit-test suite only, as the nightly's gate.\n# No UI / end-to-end step on any OS: no launch probe, layout probe or transcript bench, and the Electron\n# binary is never downloaded (npm ci --ignore-scripts, no electron install step), so nothing can drive a UI.\n# `npm run check` = typecheck + lint + build + node --test test/*.test.mjs; its nonzero exit fails the run.\n# Pinned by test/nightly-workflow.test.mjs. Not the generated PR gate (claude-quality-gate.yml): no gantry markers.\nname: Nightly unit tests\n\non:\n  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch: {}\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: nightly-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  unit-tests:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: '22'\n          cache: npm\n      - name: Install\n        run: npm ci --ignore-scripts\n      - name: Unit tests\n        run: npm run check\n",
+    expected: "# Nightly unit tests (MSGR-17.11-DESKTOP): the unit-test suite only, as the nightly's gate.\n# No UI / end-to-end step on any OS: no launch probe, layout probe or transcript bench, and the Electron\n# binary is never downloaded (npm ci --ignore-scripts, no electron install step), so nothing can drive a UI.\n# `npm run check` = typecheck + lint + build + node --test test/*.test.mjs; its nonzero exit fails the run.\n# Pinned by test/nightly-workflow.test.mjs. Not the generated PR gate (claude-quality-gate.yml): no gantry markers.\nname: Nightly unit tests\n\non:\n  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch: {}\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: nightly-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  unit-tests:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: '22'\n          cache: npm\n      - name: Install\n        run: npm ci --ignore-scripts\n      - name: Unit tests\n        run: npm run check\n",
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }

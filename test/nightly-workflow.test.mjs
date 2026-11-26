@@ -4,6 +4,8 @@
 // never downloaded, and nothing defeats the unit step's nonzero exit. violations() is also run against mutated
 // copies so the matcher itself is shown to go red. MSGR_NIGHTLY_WORKFLOW overrides the path (the pre-fix red
 // producer, test/fixtures/ci/prefix-red-msgr-17-11-desktop.mjs, points it at the base tree's absent file).
+// MSGR-11.183-DESKTOP (N1/N2): the job carries timeout-minutes: 30 and concurrency keeps cancel-in-progress: false;
+// its pre-fix red producer is test/fixtures/ci/prefix-red-msgr-11-183-desktop.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -59,6 +61,11 @@ export function violations(text) {
   const uses = values('uses');
   if (uses.join(' ') !== 'actions/checkout@v4 actions/setup-node@v4') found.push(`actions ${uses.join(' ')}`);
   if (!jobs.some((line) => line.trim() === "node-version: '22'") || !jobs.some((line) => line.trim() === 'cache: npm')) found.push('setup-node is not node 22 with npm cache');
+  // MSGR-11.183 N1: a hung runner ends at 30 minutes, not GitHub's 360-minute default.
+  if (jobs.filter((line) => /^ {4}timeout-minutes: 30$/.test(line)).length !== 1) found.push('unit-tests job has no timeout-minutes: 30');
+  // MSGR-11.183 N2: a manual dispatch queues behind the running scheduled nightly instead of cancelling it.
+  const concurrency = block(text, 'concurrency');
+  if (!concurrency || !concurrency.some((line) => /^ {2}cancel-in-progress: false$/.test(line))) found.push('concurrency does not keep the running nightly (cancel-in-progress: false)');
   return found;
 }
 
@@ -71,6 +78,13 @@ test('MSGR-17.11 the nightly runs on schedule / workflow_dispatch only, one unit
   assert.deepEqual(violations(text), []);
   assert.match(text, /^jobs:\n {2}unit-tests:\n {4}runs-on: ubuntu-latest$/m);
   assert.doesNotMatch(text, /electron\/install\.js/, 'the Electron binary is never downloaded on the runner');
+});
+
+test('MSGR-11.183 N1/N2 timeout-minutes bounds the unit-tests job and a manual dispatch no longer cancels the running scheduled nightly', () => {
+  const text = readFileSync(workflowPath, 'utf8');
+  assert.deepEqual(violations(text), []);
+  assert.match(text, /^ {4}timeout-minutes: 30$/m, 'N1: the unit-tests job is bounded');
+  assert.match(text, /^ {2}cancel-in-progress: false$/m, 'N2: a dispatch queues instead of cancelling');
 });
 
 test('MSGR-17.11 the matcher goes red on a UI step, a second job, a PR trigger or a defeated gate', () => {
@@ -88,6 +102,8 @@ test('MSGR-17.11 the matcher goes red on a UI step, a second job, a PR trigger o
     noGate: text.replace(step, ''),
     noDispatch: text.replace('  workflow_dispatch: {}\n', ''),
     scripts: text.replace('run: npm ci --ignore-scripts', 'run: npm ci'),
+    noTimeout: text.replace(/^ {4}timeout-minutes: 30\n/m, ''),
+    cancelTrue: text.replace('cancel-in-progress: false', 'cancel-in-progress: true'),
   };
   for (const [name, mutated] of Object.entries(mutations)) {
     assert.notEqual(mutated, text, `${name} mutation applied`);
