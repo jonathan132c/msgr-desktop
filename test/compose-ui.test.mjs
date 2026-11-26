@@ -8,6 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { accountNamespace, accountStateFormat, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
 import { canonical } from './fixtures/account-sync/phone.mjs';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
@@ -202,7 +203,7 @@ test('a send that did not go is SAID in the composer\'s polite live region (refu
     play = async () => ({ schemaVersion: 1, sent: false, state: 'unsupported', messageRef: '' });
     c.type('to a closed chat'); c.key({}); await c.answered(1);
     assert.deepEqual([c.node.dataset.state, note.hidden, note.textContent, c.field.value, c.send.disabled],
-      ['unsupported', false, "Can't send to this chat.", 'to a closed chat', false], 'said, the text kept and Send enabled again');
+      ['unsupported', false, "Can't send to this chat. Your message is still here.", 'to a closed chat', false], 'said, the text kept and Send enabled again');
     // The bridge call rejects (the main process refused it).
     play = () => Promise.reject(new Error('refused'));
     c.key({}); await c.answered(2);
@@ -478,7 +479,7 @@ test('MSGR-14.25 AC: a send that did not go (refused chat, rejected call, stoppe
     c.type(' and more');
     release(); await c.answered(1);
     assert.deepEqual([ownWith(t, 'to a closed chat').length, pendingNodes().length], [0, 0], 'the bubble is gone');
-    assert.deepEqual([c.field.value, c.node.dataset.state, note.textContent], ['to a closed chat and more', 'unsupported', "Can't send to this chat."]);
+    assert.deepEqual([c.field.value, c.node.dataset.state, note.textContent], ['to a closed chat and more', 'unsupported', "Can't send to this chat. Your message is still here."]);
     // Rejected bridge call.
     play = () => Promise.reject(new Error('refused'));
     c.type('rejected'); c.key({}); await c.answered(2);
@@ -519,7 +520,7 @@ test('MSGR-14.25 a late draft read on reopen cannot overwrite text restored by a
     assert.equal(c.field.value, 'recover this message', 'failure restores the text in the reopened chat');
     releaseDraft(); await c.view.idle();
     assert.equal(c.field.value, 'recover this message', 'the older empty draft cannot erase the restored text');
-    assert.equal(c.view.by('composer-note').textContent, "Can't send to this chat.");
+    assert.equal(c.view.by('composer-note').textContent, "Can't send to this chat. Your message is still here.");
     const saves = Number(c.node.dataset.saves ?? 0);
     await c.view.until(() => c.view.timers.some((t) => t.ms === 400), 'recovered draft save armed');
     c.view.tick();
@@ -664,4 +665,35 @@ test('index.html: the composer is the design\'s field and Send; compose.js is th
   for (const script of ['ui.js', 'chats.js', 'search.js', 'multichat.js', 'folders.js', 'transcript.js', 'requests.js']) {
     assert.doesNotMatch(await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8'), /messages\.send|drafts\.(get|set)/, script);
   }
+});
+
+test('MSGR-11.79 N5 the field re-measures its height when its WIDTH changes (the text rewraps); a height-only change re-runs nothing', async () => {
+  const f = await messagesFixture();
+  try {
+    const c = await composer(f);
+    await c.open(ALICE);
+    c.type('a line long enough to wrap once the field gets narrower');
+    assert.equal(c.field.style.height, '40px', 'grown to its one-line content');
+    // The window narrows: the same text now needs three lines (the platform's scrollHeight 120), with no input event.
+    c.field.clientWidth = 200; c.field.height = 120;
+    c.view.relayout();
+    assert.equal(c.field.style.height, '120px', 'the measured height follows the rewrap');
+    // A height-only resize (the width unchanged, as grow()'s own write causes) re-measures nothing.
+    c.field.height = 200; c.view.relayout();
+    assert.equal(c.field.style.height, '120px', 'no re-measure without a width change');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.79 N6 a refused (unsupported) send says the text is still in the field, and it is', async () => {
+  const f = await messagesFixture();
+  try {
+    const c = await composer(f), note = c.view.by('composer-note');
+    await c.open(ALICE);
+    // Blocked since the chat opened (the block:<aci> account-state key, as a blockSync sets it): the production answer is `unsupported`.
+    const store = f.h.store(), state = store.get(accountNamespace, accountStateRecordId) ?? { format: accountStateFormat, versions: {} };
+    await store.put(accountNamespace, accountStateRecordId, { ...state, versions: { ...state.versions, [`block:${alice}`]: [1, '1'] } });
+    c.type('kept for later'); c.key({}); await c.answered(1);
+    assert.deepEqual([c.node.dataset.state, c.field.value], ['unsupported', 'kept for later'], 'the text is back in the field');
+    assert.equal(note.textContent, "Can't send to this chat. Your message is still here.", 'the note names what happened and that the text was kept');
+  } finally { await f.cleanup(); }
 });

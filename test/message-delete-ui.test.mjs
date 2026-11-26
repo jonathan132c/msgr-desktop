@@ -147,7 +147,9 @@ test('MSGR-14.7 hidden row actions take no pointer events and the hovered row st
   const decl = (has, prop) => rules.filter((r) => has(r.sel))
     .map((r) => r.body.match(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`))?.[1].trim()).filter(Boolean);
   for (const action of ['msg-reply', 'msg-react', 'msg-delete']) {
-    assert.deepEqual(decl((s) => s.length === 1 && s[0] === `.${action}`, 'pointer-events'), ['none'], `.${action} is inert while hidden`);
+    // MSGR-11.112 nit 7: an action's button block may be shared with another action's (one selector list of bare action classes).
+    const own = (s) => s.includes(`.${action}`) && s.every((x) => /^\.msg-(reply|react|delete)$/.test(x));
+    assert.deepEqual(decl(own, 'pointer-events'), ['none'], `.${action} is inert while hidden`);
     const shown = [`.msg:hover .${action}`, `.msg-own:hover .${action}`, `.${action}:focus-visible`];
     assert.deepEqual(decl((s) => shown.every((x) => s.includes(x)), 'pointer-events'), ['auto'], `.${action} takes the pointer once shown`);
   }
@@ -155,17 +157,62 @@ test('MSGR-14.7 hidden row actions take no pointer events and the hovered row st
   const raised = ['.msg:hover', '.msg-own:hover', '.msg:focus-within', '.msg-own:focus-within'];
   assert.equal(decl((s) => raised.every((x) => s.includes(x)), 'z-index').length, 1, 'a hovered or focused row stacks above its neighbours');
   // The actions sit one --ws-gap outside the row's box, and the slots are --ws-gap-xs apart: a pointer crossing either would
-  // leave the row, turning its actions off before it arrives. The hovered row's own ::before bridges the gap and the whole
-  // three-slot column (only while hovered, so an idle row's bridge never takes a neighbour's pointer), and paints BEFORE the
-  // positioned actions, so it never covers them.
+  // leave the row, turning its actions off before it arrives. The hovered row's own ::before bridges the gap and the column of
+  // its slots (only while hovered, so an idle row's bridge never takes a neighbour's pointer; MSGR-11.112 N5 pins its height
+  // per action count), and paints BEFORE the positioned actions, so it never covers them.
   for (const [row, side] of [['.msg', 'left'], ['.msg-own', 'right']]) {
     const bridge = (s) => s.includes(`${row}:hover::before`);
     assert.deepEqual(decl(bridge, 'position'), ['absolute'], `${row}: the bridge is positioned`);
     assert.deepEqual(decl(bridge, 'top'), ['0'], `${row}: from the first slot's top`);
     assert.deepEqual(decl(bridge, side), ['100%'], `${row}: on the actions' side`);
     assert.deepEqual(decl(bridge, 'width'), ['calc(var(--ws-gap) + var(--size-control))'], `${row}: across the gap and the column`);
-    assert.deepEqual(decl(bridge, 'height'), ['calc(3 * var(--size-control) + 2 * var(--ws-gap-xs))'], `${row}: over all three slots`);
+    assert.deepEqual(decl(bridge, 'height'), ['var(--size-control)'], `${row}: one slot by default (MSGR-11.112 N5)`);
     assert.equal(rules.some((r) => r.sel.some((x) => x.includes('::before') && !x.includes(':hover') && /^\.msg(-own)?(\s|::|$)/.test(x))), false,
       `${row}: no bridge on an idle row`);
   }
+});
+
+// MSGR-11.112-DESKTOP (review nits of MSGR-14.7-DESKTOP; tests named MSGR-11.112 N<k>). Pre-fix red run retained as
+// fixtures/message-delete/retained/msgr-11-112-prefix-red.log (fixtures/message-delete/prefix-red-msgr-11-112.mjs <base>).
+
+// Nit 5, at the shipped-CSS rule level (the node:test DOM does no layout and has no :hover; the MSGR-11.66 / 11.85 structural
+// pin): the hovered row's bridge is as tall as the slots the row uses, never a fixed three. Slot 1 holds Reply / React (level)
+// or a lone Delete (the :not(:has()) rule); slot 2 holds Delete only under a Reply or React action.
+test('MSGR-11.112 N5 the hovered row\'s ::before bridge is one slot tall, two only when Delete sits under a Reply or React action', async () => {
+  const css = (await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, s, b]) => ({ sel: s.trim(), body: b }));
+  const heights = (selector) => rules.filter((r) => r.sel.split(/,\s*(?![^()]*\))/).map((x) => x.trim()).includes(selector))
+    .map((r) => r.body.match(/(?:^|;)\s*height\s*:\s*([^;]+)/)?.[1].trim()).filter(Boolean);
+  for (const row of ['.msg', '.msg-own']) {
+    assert.deepEqual(heights(`${row}:hover::before`), ['var(--size-control)'], `${row}: one slot (a lone Delete, or Reply / React level)`);
+    assert.deepEqual(heights(`${row}:has(> .msg-delete):has(> .msg-reply, > .msg-react):hover::before`), ['calc(2 * var(--size-control) + var(--ws-gap-xs))'],
+      `${row}: two slots and their gap when Delete is under a Reply or React action`);
+  }
+  assert.equal(/3 \* var\(--size-control\)/.test(css), false, 'no three-slot height is left anywhere');
+});
+
+test('MSGR-11.112 N6 the Delete for me confirm in Note to Self does not say other people keep their copy; a direct chat\'s still does', async () => {
+  const f = await messagesFixture();
+  try {
+    const u = await setup(f), copy = u.view.by('message-delete-copy'), self = u.view.by('message-delete-copy-self');
+    const shown = () => [copy, self].filter((p) => p && !p.hidden).map((p) => p.textContent);
+    const others = 'The other people in the chat keep their copy.';
+    deleteOf(u.hers).click();
+    assert.equal(shown().join(' ').includes(others), true, 'a direct chat: the other person keeps their copy');
+    assert.equal(u.box.getAttribute('aria-describedby'), 'message-delete-copy');
+    u.cancel.click();
+    // Note to Self: one own message there, then its Delete for me action.
+    const loads = u.view.signals.transcript.length, composer = u.view.by('composer');
+    u.view.row('Note to Self').click(); await u.view.until(() => u.view.signals.transcript.length > loads, 'Note to Self opened');
+    u.field.value = 'quartz-ui-note'; u.field.dispatch('input'); u.field.dispatch('keydown', { key: 'Enter', shiftKey: false, isComposing: false, keyCode: 13 });
+    await u.view.until(() => composer.dataset.sends === '2', 'note send answered'); await f.settled('note sent');
+    await u.rederive(() => u.t.children.length === 1 && deleteOf(u.t.children[0]) !== null && deleteOf(u.t.children[0]).disabled !== true, 'the note shows with its Delete for me');
+    deleteOf(u.t.children[0]).click();
+    assert.equal(u.box.hidden, false, 'the confirm opened');
+    assert.ok(self, 'the markup carries a Note to Self copy');
+    assert.deepEqual(shown(), ['It is removed from this computer and your other linked devices.'], 'Note to Self: no other people are named');
+    assert.equal(u.box.getAttribute('aria-describedby'), 'message-delete-copy-self', 'the dialog is described by the copy it shows');
+    u.cancel.click();
+    assert.deepEqual(u.calls('messages.delete'), [], 'nothing deleted');
+  } finally { await f.cleanup(); }
 });

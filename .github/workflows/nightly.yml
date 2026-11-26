@@ -1,0 +1,36 @@
+# Nightly unit tests (MSGR-17.11-DESKTOP): the unit-test suite only, as the nightly's gate.
+# No UI / end-to-end step on any OS: no launch probe, layout probe or transcript bench, and the Electron
+# binary is never downloaded (npm ci --ignore-scripts, no electron install step), so nothing can drive a UI.
+# `npm run check` = typecheck + lint + build + node --test test/*.test.mjs; its nonzero exit fails the run.
+# Pinned by test/nightly-workflow.test.mjs. Not the generated PR gate (claude-quality-gate.yml): no gantry markers.
+# MSGR-11.183-DESKTOP: timeout-minutes 30 ends a hung runner well before GitHub's 360-minute default, and
+# cancel-in-progress false makes a manual dispatch queue behind a running scheduled nightly instead of cancelling it
+# (still one run per ref; the timeout bounds how long a queued dispatch can wait).
+name: Nightly unit tests
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci --ignore-scripts
+      - name: Unit tests
+        run: npm run check

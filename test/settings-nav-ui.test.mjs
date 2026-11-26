@@ -14,6 +14,9 @@ const story = [['Linked devices', 'devices'], ['Chat folders', 'folders'], ['Use
   ['Privacy', 'privacy'], ['Notifications', 'notifications'], ['Calls', 'calls'], ['Secure backups', 'backups'], ['Help and About', 'about']];
 // MSGR-16.9-DESKTOP: Secure backups stays here: with no backup status (these bridges serve none) it is unavailable with no control;
 // its read-only phone-synced values are test/backups-ui.test.mjs's.
+// MSGR-16.1-DESKTOP: Privacy is no longer an unavailable, read-only section: privacy.js (test/privacy-ui.test.mjs) shows its four
+// changeable settings (#privacy-synced) once synced; only its read-only link previews value is settings-sections.js's. The section
+// itself stays data-settings-only (it also holds MSGR-23.4-DESKTOP's local Stories switch).
 const unavailable = ['notifications', 'calls', 'backups'];
 const synced = (state = 'applied', readReceipts = true, linkPreviews = false) => syncBoundary(() => ({
   status: () => ({ state, contacts: 0, groups: 0, conversations: 0, requests: 0, readReceipts, linkPreviews, revision: 0 }), conversations: () => [] }));
@@ -193,6 +196,8 @@ test('MSGR-16.12 AC1: the list and this ticket\'s sections show only in the sett
   assert.equal(nav.hidden, false);
   for (const id of own) assert.equal(ui.visible(ui.by(id)), true, `#${id} shown in Settings`);
   assert.equal(devices.hidden, false, 'Linked devices untouched');
+  // MSGR-16.1-DESKTOP: Privacy's synced settings keep their own visibility (privacy.js shows them once synced; not loaded here).
+  assert.equal(ui.by('privacy-synced').hidden, true);
   ui.setView('workspace'); await ui.idle('view moved back');
   assert.equal(nav.hidden, true);
   for (const id of own) assert.equal(ui.by(id).hidden, true);
@@ -219,7 +224,8 @@ test('MSGR-16.12 AC1: the settings column stays in view (sticky, its 1 px border
   const top = css.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
   const nav = top.match(/(?:^|\})\s*\.settings-nav\s*\{([^}]*)\}/)?.[1] ?? '';
   assert.match(nav, /position:\s*sticky/, 'the column is sticky, not absolute');
-  assert.match(nav, /top:\s*0/); assert.match(nav, /border-right:\s*1px solid var\(--color-line\)/, 'the design column\'s 1 px right border');
+  // MSGR-11.148-DESKTOP: the reference aside's 1px solid var(--raised) (DesktopSettings.dc.html:29), not --color-line.
+  assert.match(nav, /top:\s*0/); assert.match(nav, /border-right:\s*1px solid var\(--color-raised\)/, 'the design column\'s 1 px right border');
   assert.match(top, /main\.link-page\s*>\s*\.settings-nav\s*\{[^}]*grid-row:\s*1 \/ span var\(--settings-nav-span\)/, 'the column spans the stacked sections');
   const media = css.match(/@media\s*\(max-width:\s*(\d+)px\)\s*\{((?:[^{}]*\{[^}]*\})*)\s*\}/);
   assert.ok(media, 'a narrow-window rule exists');
@@ -257,14 +263,15 @@ test('MSGR-16.12 AC1: Notifications, Calls and Secure backups are honest unavail
   assert.match(html.slice(html.lastIndexOf('<!--', html.indexOf('<section id="about"')), html.indexOf('<section id="about"')), /no Help and About artboard/);
 });
 
-test('MSGR-16.12 AC1 / MSGR-23.4: Privacy keeps phone settings read-only beside the separate local Stories control', async () => {
-  for (const [name, bridge, state, receipts, previews] of [['no bridge', 'none', 'unavailable', 'Unavailable', 'Unavailable'],
-    ['refused', 'reject', 'unavailable', 'Unavailable', 'Unavailable'], ['not applied', synced('receiving'), 'unavailable', 'Unavailable', 'Unavailable'],
-    ['applied', synced('applied', true, false), 'ready', 'On', 'Off']]) {
+test('MSGR-16.12 AC1 / MSGR-23.4: Privacy shows the synced link previews switch read-only from sync.status (unavailable without a bridge, on a refusal or before the state applied) beside the separate local Stories control', async () => {
+  for (const [name, bridge, previews] of [['no bridge', 'none', 'Unavailable'], ['refused', 'reject', 'Unavailable'], ['not applied', synced('receiving'), 'Unavailable'],
+    ['applied', synced('applied', true, false), 'Off'], ['applied, on', synced('applied', false, true), 'On']]) {
     const ui = await loadSettingsUi({ bridge, scripts: ['settings-nav.js', 'settings-sections.js'] });
     await ui.idle(`privacy read (${name})`);
-    assert.equal(ui.by('privacy').getAttribute('data-state'), state, name);
-    assert.deepEqual([ui.by('privacy-receipts').textContent, ui.by('privacy-previews').textContent], [receipts, previews], name);
+    // MSGR-16.1-DESKTOP: #privacy's data-state and its synced settings' visibility are privacy.js's; settings-sections.js leaves them as shipped.
+    assert.equal(ui.by('privacy').getAttribute('data-state'), 'unsynced', name);
+    assert.equal(ui.by('privacy-previews').textContent, previews, name);
+    assert.equal(ui.by('privacy-previews').localName, 'span', `${name}: a value, never a control`);
     assert.equal(ui.by('privacy-stories').disabled, true, 'only stories.js may enable its separate local control');
     assert.equal(ui.by('privacy-stories').getAttribute('role'), 'switch');
     assert.match(ui.by('privacy-stories-hint').textContent, /On this computer only/);

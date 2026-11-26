@@ -23,7 +23,9 @@ import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
 import { privateNeedles } from './fixtures/fake-prekey-deps.mjs';
 import { alice, bob, cara, extraMemberAcis, groupId, markers, messagesFixture } from './fixtures/messages/harness.mjs';
 
-const { messagesRecordId } = messagesApi;
+const { messagesRecordId, readMessagesProgress } = messagesApi;
+// MSGR-11.79-DESKTOP: the progress record's namespace (read through the namespace object: the base has none, i.e. 'profile').
+const messagesNamespace = messagesApi.messagesNamespace ?? 'profile';
 import { messageFrame, peerDevice, strangerAci, textDoc } from './fixtures/messages/peers.mjs';
 import { within } from './fixtures/unlink/harness.mjs';
 
@@ -152,7 +154,7 @@ test('AC1 authorization before decryption: own aci, a blocked requester, a stran
   try {
     const caraDevice = peerDevice({ aci: cara }), stranger = peerDevice({ aci: strangerAci() }), T = f.h.clock.now;
     for (const d of [caraDevice, stranger]) await f.pairWith(d);
-    const record = () => JSON.stringify(f.h.store().get('profile', messagesRecordId) ?? null), before = { record: record(), writes: historyWrites(f) };
+    const record = () => JSON.stringify(f.h.store().get(messagesNamespace, messagesRecordId) ?? null), before = { record: record(), writes: historyWrites(f) };
     await f.deliver([await f.frame(caraDevice, textDoc(T, 'blocked words')), await f.frame(stranger, textDoc(T, 'stranger words')),
       await f.frame(stranger, textDoc(T, 'own words'), { sourceAci: f.h.ctx.aci, sourceDeviceId: 1 }),
       messageFrame({ type: 'ciphertext', sourceAci: stranger.aci, sourceDeviceId: 1, timestamp: T, content: 'AAAA', groupId })]);
@@ -237,7 +239,7 @@ test('AC1 a group member blocked only by its synced direct conversation\'s flag 
     // The phone's snapshot carries a direct conversation with Bob, blocked (its flag only: no block:<aci> account-state key).
     const applied = readApplied(store), template = applied.conversations.find((c) => c.kind === 'direct');
     await store.put(syncNamespace, linkedStateRecordId, { ...applied, conversations: [...applied.conversations, { ...template, id: 'conv-bob-direct', recipientAci: bob, blocked: true }] });
-    const record = () => JSON.stringify(store.get('profile', messagesRecordId) ?? null), before = { record: record(), writes: historyWrites(f), decrypts: f.decrypts.length, blocked: f.messages.refusals().blocked ?? 0 };
+    const record = () => JSON.stringify(store.get(messagesNamespace, messagesRecordId) ?? null), before = { record: record(), writes: historyWrites(f), decrypts: f.decrypts.length, blocked: f.messages.refusals().blocked ?? 0 };
     const content = await b.groupSeal(groupId, textDoc(T, 'blocked group words'));
     await f.deliver([messageFrame({ type: 'ciphertext', sourceAci: bob, sourceDeviceId: 1, timestamp: T, content, groupId })]);
     assert.equal(f.messages.refusals().blocked, before.blocked + 1, 'refused as blocked');
@@ -486,7 +488,7 @@ test('AC1 a retained text that can never go (the peer\'s identity changed) is re
     const fetches = () => f.h.requests.filter((r) => r.method === 'GET' && r.path.startsWith(`/v1/keys/${alice}/`)).length, seen = fetches();
     await f.h.reconnect(); await f.settled('again');
     assert.equal(fetches(), seen, 'the retired text is not re-fetched on every reconnect');
-    assert.deepEqual(f.h.store().get('profile', messagesRecordId).outbound, []);
+    assert.deepEqual(readMessagesProgress(f.h.store()).outbound, []);
   } finally { await f.cleanup(); }
 });
 

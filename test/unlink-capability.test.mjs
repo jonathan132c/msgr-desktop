@@ -41,6 +41,8 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     'appearance.status', 'appearance.set',
     // MSGR-23.4-DESKTOP: the Stories list and its local switch (no device, code or provisioning).
     'stories.status', 'stories.list', 'stories.setEnabled',
+    // MSGR-16.1-DESKTOP: the Privacy screen's settings (no device, code or provisioning).
+    'privacy.status', 'privacy.set',
     // MSGR-23.13-DESKTOP: the story viewer (no device, code or provisioning).
     'stories.open', 'stories.story', 'stories.view', 'stories.media', 'stories.openLink', 'stories.chat']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });

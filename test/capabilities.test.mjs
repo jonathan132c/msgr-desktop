@@ -68,6 +68,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'appearance.status', 'appearance.set',
       // MSGR-23.4-DESKTOP: the Stories rail entry's list and the local Settings > Privacy Stories switch, newest last.
       'stories.status', 'stories.list', 'stories.setEnabled',
+      // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change.
+      'privacy.status', 'privacy.set',
       // MSGR-23.13-DESKTOP: the story viewer, newest last.
       'stories.open', 'stories.story', 'stories.view', 'stories.media', 'stories.openLink', 'stories.chat']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });

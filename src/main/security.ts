@@ -213,6 +213,10 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * stories.status, stories.list and stories.setEnabled (MSGR-23.4-DESKTOP, stories-boundary.ts, newest last): the Stories rail
  * entry's switch state and change revision, one list row by index (name, meta line, New / Viewed, an opaque per-launch ref) and
  * the local Settings > Privacy Stories switch (off deletes every stored story). No aci, group id, content or key crosses.
+ * privacy.status and privacy.set (MSGR-16.1-DESKTOP, privacy-boundary.ts): the Privacy screen's four effective
+ * settings (read receipts, typing indicators, who can see / find this account by number; fail closed while not synced) and
+ * one change by setting name + value from closed lists, applied locally first, then ONE sealed own-device privacySync /
+ * numberPrivacySync. No aci, number, hash or key crosses.
  * stories.open, stories.story, stories.view, stories.media, stories.openLink and stories.chat (MSGR-23.13-DESKTOP,
  * stories-viewer-boundary.ts, newest last): the story viewer. Open freezes the viewing order at a list row's opaque ref; the
  * rest name a story only by its index in that order: what the stage shows (name, meta line, kind, text, caption, link host),
@@ -381,6 +385,10 @@ export const capabilities = Object.freeze({
   'stories.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' }) as FieldSpec }),
   'stories.setEnabled': Object.freeze({ request: Object.freeze({ on: 'boolean' }) as FieldSpec, response: folderDone }),
+  'privacy.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean', numberVisibility: 'string',
+      findByNumber: 'string' }) as FieldSpec }),
+  'privacy.set': Object.freeze({ request: Object.freeze({ setting: 'string', value: 'string' }) as FieldSpec, response: folderDone }),
   'stories.open': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', opened: 'boolean', count: 'number', index: 'number' }) as FieldSpec }),
   'stories.story': Object.freeze({ request: storyIndex, response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string',
@@ -502,6 +510,9 @@ export interface CapabilityContract {
   'stories.status': { request: Record<string, never>; response: { schemaVersion: number; enabled: boolean; rows: number; revision: number } };
   'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
   'stories.setEnabled': { request: { on: boolean }; response: FolderDone };
+  'privacy.status': { request: Record<string, never>; response: { schemaVersion: number; synced: boolean; readReceipts: boolean; indicators: boolean;
+    numberVisibility: string; findByNumber: string } };
+  'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
   'stories.open': { request: { ref: string }; response: { schemaVersion: number; opened: boolean; count: number; index: number } };
   'stories.story': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; position: number; total: number;
     kind: string; body: string;

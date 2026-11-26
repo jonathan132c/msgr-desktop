@@ -8,7 +8,9 @@
    on a narrow window (the reference's flex-wrap of a 260 px aside beside a 560 px main). Named gaps: no Notifications, Calls or
    Help and About artboard (those sections reuse the card vocabulary); the column's per-section value text is not rendered; the
    reference shows ONLY the selected section, while here every section stays stacked on one page (the older sections' scripts
-   own their own visibility) and an entry moves focus to its section instead. */
+   own their own visibility) and an entry moves focus to its section instead. MSGR-11.148-DESKTOP: the Appearance previews are the
+   artboard's mockup (DesktopSettings.dc.html:136-142: a side panel and two bubbles, the accent on the outgoing one; Match system
+   one accent bubble in each half), each mode's colours and border fixed whatever the active theme; no simplification remains. */
 :root {
   --settings-nav-width: 260px;       /* reference settings column basis */
   --settings-nav-span: 64;          /* grid rows the column spans beside the stacked sections (more than main.link-page holds) */
@@ -28,17 +30,37 @@
   --settings-choice-gap: 10px;       /* reference card: preview, label and hint 10 px apart */
   --settings-preview-height: 92px;
   --settings-preview-radius: 12px;
-  --settings-preview-stripe: 12px;   /* the accent stripe along the bottom of the light / dark previews */
+  --settings-choice-text-gap: 2px;   /* reference card: label and hint 2 px apart in one group (DesktopSettings.dc.html:144) */
+  /* MSGR-11.148-DESKTOP: the preview mockup's geometry (DesktopSettings.dc.html:136, 139, 142). */
+  --settings-preview-pad: 8px;
+  --settings-preview-gap: 6px;
+  --settings-panel-basis: 34%;
+  --settings-panel-radius: 8px;
+  --settings-bubble-height: 12px;
+  --settings-bubble-radius: 6px;
+  --settings-bubble-gap: 5px;
+  --settings-bubble-in-width: 60%;
+  --settings-bubble-out-width: 50%;
+  --settings-bubble-half-width: 70%;
   --settings-checked-border: 2px;    /* the checked Appearance card's accent border */
   --settings-focus-ring: 2px;        /* keyboard focus outline width and offset */
   --settings-focus-offset: 2px;
   --settings-heading-focus-offset: 4px;
   /* The previews show each mode's own background and accent whatever mode is active, as the artboard does: the shared
-     tokens' light / dark --color-bg / --color-accent under tokens.css's mode-fixed names, never a copied literal. */
+     tokens' light / dark --color-bg / --color-accent under tokens.css's mode-fixed names, never a copied literal. MSGR-11.148-DESKTOP:
+     so do the mockup's panel (surface), incoming bubble (raised) and border (Light #D5DAD3 line, Dark #2A3338 line, Match system
+     #A9B2AC light line-strong). */
   --settings-preview-light-bg: var(--light-color-bg);
   --settings-preview-light-accent: var(--light-color-accent);
   --settings-preview-dark-bg: var(--dark-color-bg);
   --settings-preview-dark-accent: var(--dark-color-accent);
+  --settings-preview-light-surface: var(--light-color-surface);
+  --settings-preview-light-raised: var(--light-color-raised);
+  --settings-preview-light-line: var(--light-color-line);
+  --settings-preview-dark-surface: var(--dark-color-surface);
+  --settings-preview-dark-raised: var(--dark-color-raised);
+  --settings-preview-dark-line: var(--dark-color-line);
+  --settings-preview-system-line: var(--light-color-line-strong);
   /* MSGR-23.4-DESKTOP: the artboard's switch (DesktopSettings.dc.html Privacy rows): a 48 x 44 px target around a 48 x 28 px track,
      3 px padding, 14 px radius, a 22 px knob; on = accent track + on-accent knob at the end, off = line track + muted knob. */
   --settings-switch-width: 48px;
@@ -57,7 +79,7 @@ body[data-view="settings"] main.link-page { max-width: calc(var(--link-layout-ma
 body[data-view="settings"] main.link-page > * { grid-column: 2; }
 body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: 1 / span var(--settings-nav-span); }
 .settings-nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; box-sizing: border-box;
-  padding: var(--space-5) var(--space-3) var(--space-5) 0; border-right: 1px solid var(--color-line);
+  padding: var(--space-5) var(--space-3) var(--space-5) 0; border-right: 1px solid var(--color-raised);
   display: flex; flex-direction: column; gap: var(--settings-nav-gap); }
 /* Narrow window (72 px rail + page padding + 260 px column + 560 px main no longer fit): the column wraps above the sections, as
    the reference's flex-wrap does, and scrolls with the page. */
@@ -101,12 +123,31 @@ body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid
 .settings-choice { padding: var(--settings-choice-padding); border: 1px solid var(--color-line); border-radius: var(--settings-card-radius); background: var(--color-surface);
   color: var(--color-text); font: inherit; text-align: left; display: flex; flex-direction: column; gap: var(--settings-choice-gap); cursor: pointer; }
 .settings-choice[aria-checked="true"] { border: var(--settings-checked-border) solid var(--color-accent); }
+.settings-choice-group { display: flex; flex-direction: column; gap: var(--settings-choice-text-gap); }
 .settings-choice-label { font-weight: 600; }
 .settings-choice-hint { font-size: var(--settings-small-size); color: var(--color-muted); }
-.settings-preview { display: block; height: var(--settings-preview-height); border-radius: var(--settings-preview-radius); border: 1px solid var(--color-line-strong); }
-.settings-preview-light { background: linear-gradient(to top, var(--settings-preview-light-accent) 0 var(--settings-preview-stripe), var(--settings-preview-light-bg) var(--settings-preview-stripe)); }
-.settings-preview-dark { background: linear-gradient(to top, var(--settings-preview-dark-accent) 0 var(--settings-preview-stripe), var(--settings-preview-dark-bg) var(--settings-preview-stripe)); }
-.settings-preview-system { background: linear-gradient(to right, var(--settings-preview-light-bg) 50%, var(--settings-preview-dark-bg) 50%); }
+/* MSGR-11.148-DESKTOP: the artboard's preview mockup; every colour and border is its mode's, fixed (the :root names above). */
+.settings-preview { display: flex; box-sizing: border-box; height: var(--settings-preview-height); border-radius: var(--settings-preview-radius); gap: var(--settings-preview-gap); padding: var(--settings-preview-pad); }
+.settings-preview-light { background: var(--settings-preview-light-bg); border: 1px solid var(--settings-preview-light-line); }
+.settings-preview-dark { background: var(--settings-preview-dark-bg); border: 1px solid var(--settings-preview-dark-line); }
+.settings-preview-system { padding: 0; gap: 0; overflow: hidden; border: 1px solid var(--settings-preview-system-line); }
+.settings-preview-panel { flex: 0 0 var(--settings-panel-basis); border-radius: var(--settings-panel-radius); }
+.settings-preview-bubbles { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--settings-bubble-gap); }
+.settings-preview-bubble { display: block; height: var(--settings-bubble-height); border-radius: var(--settings-bubble-radius); }
+.settings-preview-bubble-in { align-self: flex-start; width: var(--settings-bubble-in-width); }
+.settings-preview-bubble-out { align-self: flex-end; width: var(--settings-bubble-out-width); }
+.settings-preview-light .settings-preview-panel { background: var(--settings-preview-light-surface); }
+.settings-preview-light .settings-preview-bubble-in { background: var(--settings-preview-light-raised); }
+.settings-preview-light .settings-preview-bubble-out { background: var(--settings-preview-light-accent); }
+.settings-preview-dark .settings-preview-panel { background: var(--settings-preview-dark-surface); }
+.settings-preview-dark .settings-preview-bubble-in { background: var(--settings-preview-dark-raised); }
+.settings-preview-dark .settings-preview-bubble-out { background: var(--settings-preview-dark-accent); }
+.settings-preview-half { flex: 1; display: flex; align-items: flex-end; padding: var(--settings-preview-pad); }
+.settings-preview-half-light { background: var(--settings-preview-light-bg); }
+.settings-preview-half-dark { background: var(--settings-preview-dark-bg); justify-content: flex-end; }
+.settings-preview-half .settings-preview-bubble { width: var(--settings-bubble-half-width); }
+.settings-preview-half-light .settings-preview-bubble { background: var(--settings-preview-light-accent); }
+.settings-preview-half-dark .settings-preview-bubble { background: var(--settings-preview-dark-accent); }
 /* MSGR-23.4-DESKTOP: Privacy's local Stories switch, in its own card below the synced rows. */
 .settings-hint + .settings-card { margin-top: var(--space-4); }
 .settings-switch { font: inherit; width: var(--settings-switch-width); height: var(--settings-switch-target); padding: 0; border: 0; background: none; display: flex; align-items: center;

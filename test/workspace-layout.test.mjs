@@ -53,6 +53,12 @@ for (const { name, report } of reports) {
       assert.deepEqual(m.mine, { bg: green.bg, ink: green.ink });
     }
   });
+  // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
+  test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {
+    const m = report.measurements.linkWidth;
+    assert.equal(m.view, 'link'); assert.ok(m.width >= 980 + 48);
+    assert.deepEqual([m.clientWidth, m.layout.w, m.layout.x - m.page.x, m.page.right - m.layout.right], [980, 980, 24, 24]);
+  });
   test(`${name}: the report proves the current layout sources (re-run \`npm run layout\` after changing them)`, () => {
     assert.equal(report.sourceDigest, digest);
   });
@@ -102,6 +108,15 @@ for (const { name, report } of reports) {
     for (let i = 1; i < t.length; i++) assert.equal(t[i].box.y === t[i - 1].box.y ? t[i].box.x - t[i - 1].box.right : t[i].box.y - t[i - 1].box.bottom, 8);
     assert.equal(t[0].bg, m.accent); assert.ok(t.slice(1).every((p) => !p.selected && p.border === '1px solid'));
     assert.ok(m.strip.bottom <= m.rows.y);
+  });
+  // MSGR-11.77-DESKTOP N6 / N7, re-derived from the MEASURED boxes: the 256-character pill is one 36 px line inside the strip,
+  // its text cut (scrollWidth > clientWidth) by an ellipsis; opening the row menu moves no row and the menu covers the first.
+  test(`MSGR-11.77 ${name}: a 256-character folder pill stays one line in the strip; the open row menu covers the rows without moving them`, () => {
+    const p = report.measurements.longFolderTab, r = report.measurements.rowMenu;
+    assert.deepEqual([p.pill.h, p.chars, p.cut, p.overflow, p.wrap], [36, 256, true, 'ellipsis', 'nowrap']);
+    assert.ok(p.pill.x >= p.strip.x && p.pill.right <= p.strip.right, JSON.stringify(p));
+    assert.deepEqual([r.rows, r.after], [r.before, r.before], 'every row at the same y with the menu open and after it closed');
+    assert.ok(r.menu.shown && r.menu.y <= r.before[0] + 1 && r.menu.bottom > r.before[0], JSON.stringify(r));
   });
   // MSGR-13.8-DESKTOP AC1/AC2, re-derived from the MEASURED boxes and computed styles, not from element presence.
   test(`${name}: multi-chat: 4 columns at 1600 px and 3 below it, every column at least 320 px, side by side`, () => {
@@ -237,6 +252,29 @@ for (const { name, report } of reports) {
     }
     assert.equal(p[0].light, p[1].light); assert.equal(p[0].dark, p[1].dark);
   });
+  // MSGR-11.148-DESKTOP, MEASURED in the production window in both active themes: each card's preview and label/hint group sit
+  // 10 px apart and the label and hint 2 px; each preview's border is its own mode's (DesktopSettings.dc.html:136-142) and the
+  // same in either theme; the accent is on the outgoing bubble(s); the settings column's 1 px right border is --color-raised.
+  test(`MSGR-11.148-DESKTOP ${name}: the Appearance cards' measured gaps, fixed preview borders, accent bubbles and the column border`, () => {
+    const p = report.measurements.appearancePreviews;
+    assert.deepEqual(p.map((x) => x.theme), ['light', 'dark']);
+    for (const x of p) {
+      assert.deepEqual(x.cards.map((c) => c.choice), ['system', 'light', 'dark']);
+      const border = { system: x.lines['light-color-line-strong'], light: x.lines['light-color-line'], dark: x.lines['dark-color-line'] };
+      const accent = { system: [x.tokens['light-color-accent'], x.tokens['dark-color-accent']], light: [x.tokens['light-color-accent']], dark: [x.tokens['dark-color-accent']] };
+      for (const c of x.cards) {
+        assert.ok(near(c.previewToGroup, 10, 0.5), `${x.theme}/${c.choice}: preview to group ${c.previewToGroup}`);
+        assert.ok(near(c.labelToHint, 2, 0.5), `${x.theme}/${c.choice}: label to hint ${c.labelToHint}`);
+        assert.equal(c.border, border[c.choice], `${x.theme}/${c.choice} border`);
+        assert.deepEqual(c.outgoing, accent[c.choice], `${x.theme}/${c.choice} accent bubble(s)`);
+      }
+      assert.deepEqual(x.navBorder, { width: '1px', color: x.lines['color-raised'] });
+      assert.notEqual(x.lines['color-raised'], x.lines['color-line'], 'the measured border tells --color-raised from --color-line');
+    }
+    assert.deepEqual(p[0].lines['light-color-line'], 'rgb(213, 218, 211)'); assert.deepEqual(p[0].lines['dark-color-line'], 'rgb(42, 51, 56)');
+    assert.deepEqual(p[0].lines['light-color-line-strong'], 'rgb(169, 178, 172)');
+    assert.deepEqual(p[0].cards.map((c) => c.border), p[1].cards.map((c) => c.border), 'the preview borders do not follow the active theme');
+  });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));
     for (const file of report.screenshots) {
@@ -263,9 +301,13 @@ for (const { name, report } of reports) {
     assert.equal(t.motion.normal.easing, 'cubic-bezier(0.2, 0.9, 0.3, 1.1)');
     assert.equal(t.motion.reduced.timings.length, 0); assert.equal(t.motion.reduced.name, 'none');
     assert.deepEqual(report.toastScreenshots, toastShots(report.platform, report.arch));
+    const shots = [];
     for (const file of report.toastScreenshots) {
       const bytes = await readFile(new URL(file, reportsDir)); assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+      shots.push(bytes);
     }
+    // Each theme's screenshot is its own painted frame: a capture taken before the theme repainted repeats the other one.
+    assert.ok(!shots[0].equals(shots[1]), 'the dark and light toast screenshots are different frames');
   });
   test(`${name}: the report carries no host-absolute path`, async () => {
     const text = await readFile(new URL(name, reportsDir), 'utf8');

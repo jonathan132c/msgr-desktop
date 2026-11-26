@@ -247,6 +247,7 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
     const ids = new Map<string, { conversationId: string; id: string; outgoing: boolean }>();
     const inputs: MessageInput[] = [];
     // MSGR-14.7-DESKTOP: a message this account deleted (Delete for me here or on the phone) is never imported back.
+    // MSGR-11.112-DESKTOP: an unreadable account state throws here, before any write: nothing imports, the record stays importing.
     const gone = deletedIds(store);
     for (const m of manifest.messages) {
       const c = conversations.get(m.conversationId)!;

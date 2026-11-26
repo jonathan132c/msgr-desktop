@@ -154,6 +154,54 @@ test('AC1: the production link screen paints the QR while waiting and Show a new
     assert.equal(other.nodes['link-status'].textContent, text, state); assert.equal(other.nodes['link-qr-code'].hidden, true, state);
   }
 });
+// MSGR-11.59-DESKTOP N3 / N4: red before the fix; the run is retained in test/fixtures/provisioning/retained/
+// msgr-11-59-prefix-red.log (fixtures/provisioning/prefix-red-msgr-11-59.mjs <base>).
+test('MSGR-11.59 N3: secure storage failing hides Show a new code (a no-op there); any other failure keeps it usable', async () => {
+  const store = await loadLinkUi([{ state: 'failed', reason: 'store-unavailable', qr: '' }]);
+  await store.rendered(1); await drain();
+  assert.equal(store.nodes['link-status'].textContent, 'Secure storage on this computer is unavailable.');
+  assert.equal(store.nodes['link-new-code'].hidden, true, 'no inert button');
+  assert.equal(store.nodes.link.dataset.state, 'failed'); assert.equal(store.nodes.link.dataset.reason, 'store-unavailable');
+  for (const reason of ['expired', 'network', 'replayed', 'store']) {
+    const other = await loadLinkUi([{ state: 'failed', reason, qr: '' }]);
+    await other.rendered(1); await drain();
+    assert.equal(other.nodes['link-new-code'].hidden, false, reason); assert.equal(other.nodes['link-new-code'].disabled, false, reason);
+  }
+});
+// Review round 1: only the STATIC store failure (main.ts staticLinkFlow, the store refused to open) is inert; the live
+// flow's failed record commit also reports the store, but its newCode issues a fresh code, so the button stays usable.
+test('MSGR-11.59 N3: a live flow whose record commit failed keeps Show a new code, and it issues a fresh code', async () => {
+  const s = await freshStore();
+  try {
+    const failing = { get: (namespace, id) => s.store.get(namespace, id), put: async () => { throw new Error('disk full'); } };
+    const h = linkHarness({ store: failing });
+    await h.flow.newCode();
+    h.channels[0].deliver(phoneEnvelope(h.flow.status()).frame);
+    const failed = await h.flow.settled();
+    assert.deepEqual({ state: failed.state, reason: failed.reason }, { state: 'failed', reason: 'store' });
+    const handlers = linkBoundary(() => h.flow);
+    const ui = await loadLinkUi([], { onInvoke: (channel) => call(handlers, channel) });
+    await ui.rendered(1); await drain();
+    assert.equal(ui.nodes['link-status'].textContent, 'Secure storage on this computer is unavailable.');
+    assert.equal(ui.nodes['link-new-code'].hidden, false, 'the live flow can still show a new code');
+    assert.equal(ui.nodes['link-new-code'].disabled, false);
+    ui.click('link-new-code'); await ui.rendered(2);
+    assert.equal(ui.nodes.link.dataset.state, 'waiting', 'a fresh code, not a relaunch');
+    h.flow.stop();
+  } finally { await s.cleanup(); }
+  const inert = await loadLinkUi([], { onInvoke: (channel) => call(linkBoundary(() => staticLinkFlow('failed', 'store-unavailable')), channel) });
+  await inert.rendered(1); await drain();
+  assert.equal(inert.nodes['link-status'].textContent, 'Secure storage on this computer is unavailable.');
+  assert.equal(inert.nodes['link-new-code'].hidden, true, 'the store that refused to open has no new code to show');
+});
+test('MSGR-11.59 N4: the link page pads OUTSIDE the 980 px content, as DesktopLink.dc.html (shipped CSS; measured by the layout probe)', async () => {
+  const css = await readFile(new URL('../src/renderer/link.css', import.meta.url), 'utf8');
+  const rule = css.match(/\nmain\.link-page \{([^}]*)\}/)[1];
+  assert.match(rule, /box-sizing: border-box/);
+  assert.match(rule, /max-width: calc\(var\(--link-layout-max\) \+ 2 \* var\(--link-page-padding-inline\)\)/, 'the cap adds both inline paddings back');
+  assert.match(css, /--link-page-padding: 48px var\(--link-page-padding-inline\);/); assert.match(css, /--link-page-padding-inline: 24px;/);
+  assert.match(css, /--link-layout-max: 980px;/);
+});
 
 // An independent reader for the version-6 / level-M QR the link URI needs, written from ISO/IEC 18004 tables (not from
 // src/main/qr.ts): function-module layout, format bits, unmasking, zigzag order, block de-interleave, a Reed-Solomon

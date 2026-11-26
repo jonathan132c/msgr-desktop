@@ -10,11 +10,12 @@
 // data-sends), bounded and named. The messages harness's peer is "Alice"; the story's "Mara" is any peer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
 import { composeFolders } from './fixtures/folders/state.mjs';
 import { loadSearchUi } from './fixtures/search/search-ui.mjs';
-import { files, withSounds } from './fixtures/sounds/sounds-ui.mjs';
+import { files, markRead, open, second, toggleSoundMute, unread, withSounds } from './fixtures/sounds/sounds-ui.mjs';
 import { ids, loadMultiTranscriptUi, loadTranscriptUi, multiTranscriptFixture, transcriptFixture } from './fixtures/transcript/transcript-ui.mjs';
 import { within } from './fixtures/unlink/harness.mjs';
 
@@ -34,55 +35,6 @@ async function ui(f, { focused = true, bridge = f, folders = false } = {}) {
   assert.ok(view.soundsLoaded, 'sounds.js ran');
   return view;
 }
-/** One second passes (or, with `fire`, only the polls run again): the chat list answers and every bridge call settles. */
-async function second(view, fire = () => view.tick()) {
-  await view.idle();
-  const n = view.signals.rows.length;
-  fire();
-  await view.until(() => view.signals.rows.length > n, 'the chat list poll answered');
-  await view.idle();
-}
-/** Opens a chat by its row; resolves once its transcript load landed. */
-async function open(view, title) {
-  const n = view.signals.transcript.length;
-  view.row(title).click();
-  await view.until(() => view.signals.transcript.length > n, `${title} opened`);
-  await view.idle();
-}
-const unread = (view, title) => view.showRows().rows.find((r) => r.title === title)?.unread ?? null;
-
-/** A completed Mark as read from the production chat menu, without advancing any list poll. */
-async function markRead(view, title, outcome = 'read-done') {
-  const row = view.row(title), menu = view.by('row-menu'), before = menu.dataset.acted;
-  row.dispatch('contextmenu', { isTrusted: true });
-  await view.until(() => !menu.hidden && menu.dataset.ref === row.dataset.ref, 'the read menu opened');
-  view.by('row-menu-read').dispatch('click', { isTrusted: true });
-  await view.until(() => menu.dataset.acted !== before, 'the menu read action answered');
-  await view.idle();
-  assert.equal(menu.dataset.action, outcome);
-}
-
-/** The user's keyboard-opened chat menu and trusted activation, never a test-written mute attribute. */
-async function toggleSoundMute(view, title, { context = false } = {}) {
-  const row = view.row(title), menu = view.by('row-menu'), item = view.by('row-menu-mute');
-  row.focus();
-  if (context) row.dispatch('contextmenu', { isTrusted: true });
-  else row.dispatch('keydown', { key: 'F10', shiftKey: true, isTrusted: true });
-  await view.until(() => !menu.hidden && menu.dataset.ref === row.dataset.ref, 'the target chat menu opened');
-  assert.equal(item.hidden, false, 'the production sound script enables its mute action');
-  assert.equal(item.textContent, row.dataset.muted === 'true' ? 'Unmute sounds' : 'Mute sounds until window closes');
-  if (!context) {
-    view.focused().dispatch('keydown', { key: 'ArrowDown' });
-    assert.equal(view.focused(), item, 'the mute action participates in the existing menu keyboard navigation');
-  }
-  const before = menu.dataset.acted;
-  item.dispatch('click', { isTrusted: true });
-  await view.until(() => menu.dataset.acted !== before, 'the production mute action answered');
-  assert.equal(menu.dataset.action, 'mute-done');
-  assert.deepEqual([menu.hidden, view.focused()], [true, row], 'the menu closed and returned focus to its chat');
-  return row;
-}
-
 /** Alice's first device, with a session to this computer; receive(texts) delivers each as one decrypted text. */
 async function peer(f) {
   const a1 = f.device(alice, 1);
@@ -555,6 +507,58 @@ test('MSGR-20.3 AC2 sound mutes last for this window only and invoke no write ca
     await second(next);
     assert.deepEqual(next.played(), { notification: 0, incoming: 1, outgoing: 0 });
     assert.equal(view.row(ALICE).dataset.muted, 'true', 'the old window has its own mute state');
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-11.164-DESKTOP N1: a muted chat had no visible indicator in the chat list (data-muted was read only by sounds.js).
+const MUTED = ', sounds muted';
+test('MSGR-11.164 N1 workspace.css shows a muted row in its time column with existing vars only (structural CSS pin, no layout)', async () => {
+  const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.chat-row\[data-muted="true"\] \.chat-row-time::after \{([^}]*)\}/);
+  assert.ok(rule, 'a rule keyed on the production data-muted="true" string');
+  // The visible word matches the menu ("Mute sounds ...") and the accessible name's ", sounds muted": sounds only.
+  assert.match(rule[1], /content: " · Sounds muted"/);
+  const empty = css.match(/\.chat-row\[data-muted="true"\] \.chat-row-time:empty::after \{([^}]*)\}/);
+  assert.ok(empty, 'a row without a time label still shows the word, without a leading separator');
+  assert.match(empty[1], /content: "Sounds muted"/);
+  // Inherits .chat-row-time's existing --ws-meta-size / --color-muted: no new token, colour or size value.
+  assert.doesNotMatch(rule[1] + empty[1], /#|px|rgb|var\(/);
+});
+
+test('MSGR-11.164 N1 a muted row carries the indicator state and its accessible name says so; Unmute, repaint and a new window', async () => {
+  const f = await messagesFixture();
+  try {
+    const view = await ui(f, { folders: true }), p = await peer(f);
+    await second(view);
+    const label = () => view.row(ALICE).getAttribute('aria-label');
+    assert.ok(!label().endsWith(MUTED), 'an unmuted row has no muted suffix');
+    // A script-made click changes neither the state nor the name.
+    const row = view.row(ALICE), menu = view.by('row-menu');
+    row.dispatch('contextmenu', { isTrusted: true });
+    await view.until(() => !menu.hidden && menu.dataset.ref === row.dataset.ref, 'the chat menu opened');
+    view.by('row-menu-mute').click();
+    await view.idle();
+    assert.deepEqual([row.dataset.muted, label().endsWith(MUTED)], ['false', false]);
+    view.focused().dispatch('keydown', { key: 'Escape' });
+    assert.equal(menu.hidden, true, 'Escape closed the menu');
+    await toggleSoundMute(view, ALICE);
+    assert.equal(view.row(ALICE).dataset.muted, 'true');
+    assert.ok(label().startsWith(ALICE) && label().endsWith(MUTED), `the accessible name says muted: ${label()}`);
+    assert.equal(label().split(MUTED).length, 2, 'the suffix appears once');
+    // The next completed answer repaints the row (chats.js rewrites its aria-label): the suffix is applied again, once.
+    await p.receive('muted, repainted');
+    await second(view);
+    assert.equal(unread(view, ALICE), '1');
+    assert.ok(label().includes('1 unread') && label().endsWith(MUTED), `repainted: ${label()}`);
+    assert.equal(label().split(MUTED).length, 2);
+    await second(view);
+    assert.equal(label().split(MUTED).length, 2, 'an unchanged answer does not add it twice');
+    await toggleSoundMute(view, ALICE, { context: true });
+    assert.deepEqual([view.row(ALICE).dataset.muted, label().endsWith(MUTED)], ['false', false], 'Unmute removes both');
+    await toggleSoundMute(view, ALICE);
+    const next = await ui(f, { folders: true });
+    assert.deepEqual([next.row(ALICE).dataset.muted, next.row(ALICE).getAttribute('aria-label').endsWith(MUTED)], ['false', false],
+      'a new window starts unmuted, with no suffix');
   } finally { await f.cleanup(); }
 });
 

@@ -47,6 +47,8 @@ export const accountRefusals = Object.freeze(['unsupported', 'malformed', 'unava
 export type AccountRefusal = (typeof accountRefusals)[number];
 /** 'sent' = queued in the outbox; 'unsent' = retained, re-sent on the next emit / resume() / 200 answer. */
 export type EmitResult = 'sent' | 'unsent' | 'unchanged' | 'refused' | 'unlinked';
+/** Main-process-only read/modify/write, evaluated on the sync lane after earlier inbound/local changes. Null is a no-op. */
+export type AccountChange = LinkedEvent | (() => LinkedEvent | null);
 type Queue = 'inbound' | 'outbound';
 type Progress = { format: typeof accountSyncFormat; devices: number[]; refresh: number[]; sends: number; inbound: string[]; outbound: string[] };
 export interface AccountSyncPorts extends Pick<SyncPorts, 'context' | 'store' | 'sessions' | 'fetchBundle' | 'enqueue' | 'now'> {
@@ -63,7 +65,7 @@ export interface AccountSync {
   /** sync.ts's `account` hook: one authorized, decrypted own-device document. */
   apply(envelope: DeliveredEnvelope, plaintext: Uint8Array): Promise<void>;
   /** A change made on this computer: applied locally, then sent to every other own device. */
-  emit(event: LinkedEvent): Promise<EmitResult>;
+  emit(event: AccountChange): Promise<EmitResult>;
   /** The delivery session's hook: the server's answer to one flushed outbox entry (only our own entries count). */
   answered(entry: Readonly<{ id: string; destinationAci: string }>, answer: SendAnswer): void;
   /** Re-applies retained inbound documents and re-sends retained outbound ones (main.ts: on every authenticated (re)connect). */
@@ -73,7 +75,8 @@ export interface AccountSync {
    * acceptSync documents apart, so the published inventory's counters stay exactly its ten families. Counts only, payload-free. */
   stats(): Readonly<{ applied: Readonly<Record<AccountFamily, number>>; unchanged: number; extensions: Readonly<{ acceptSync: number; draftSync: number; verifySync: number;
     /** MSGR-13.7-DESKTOP: applied conversation pins. */ convPinSync: number; /** MSGR-16.4-DESKTOP: applied username changes and links. */ usernameSync: number;
-    usernameLinkSync: number; /** MSGR-16.9-DESKTOP: applied phone backup statuses (inbound only: emit refuses the kind). */ backupStatusSync: number }> }>;
+    usernameLinkSync: number; /** MSGR-16.9-DESKTOP: applied phone backup statuses (inbound only: emit refuses the kind). */ backupStatusSync: number;
+    /** MSGR-16.1-DESKTOP: applied number privacy. */ numberPrivacySync: number }> }>;
   settled(): Promise<void>;
   stop(): void;
 }
@@ -84,6 +87,29 @@ const deviceSet = (v: unknown): v is number[] => Array.isArray(v) && v.length <=
 const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
 const base64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const retainedSet = (v: unknown): v is string[] => Array.isArray(v) && v.length <= maxRetained && v.every((s) => typeof s === 'string' && base64.test(s));
+type HeldPrivacy = { documents: Set<Buffer>; lost: boolean };
+const heldPrivacy = new WeakMap<object, HeldPrivacy>(), privacyOwners = new WeakMap<Buffer, HeldPrivacy>();
+/** A store VIEW (an observing wrapper) names the store it forwards to, so held privacy is keyed by the ONE underlying store. */
+export const storeIdentity: unique symbol = Symbol('msgr.store-identity');
+const storeKey = (store: object): object => (store as { [storeIdentity]?: object })[storeIdentity] ?? store;
+/** Failed privacy applies held only in memory are also authority to CLOSE a gate, never to open one. */
+export function hasHeldPrivacy(store: object): boolean {
+  const state = heldPrivacy.get(storeKey(store));
+  return state !== undefined && (state.lost || state.documents.size > 0);
+}
+function holdPrivacy(store: object, doc: Buffer): void {
+  const event = decodeAccountDocument(doc);
+  if (event?.kind !== 'privacySync' && event?.kind !== 'numberPrivacySync') return;
+  const key = storeKey(store), state = heldPrivacy.get(key) ?? { documents: new Set<Buffer>(), lost: false };
+  state.documents.add(doc); heldPrivacy.set(key, state); privacyOwners.set(doc, state);
+}
+function releaseHeldPrivacy(doc: Buffer, applied: boolean): void {
+  const state = privacyOwners.get(doc);
+  if (!state) return;
+  state.documents.delete(doc); privacyOwners.delete(doc);
+  // An evicted/stopped retry did not apply. Keep this store closed until it is discarded, without retaining its content.
+  if (!applied) state.lost = true;
+}
 export function readAccountProgress(store: Pick<SyncStore, 'get'>): Progress {
   const v = store.get(syncNamespace, accountSyncRecordId);
   if (v === undefined) return { format: accountSyncFormat, devices: [primaryDeviceId], refresh: [], sends: 0, inbound: [], outbound: [] };
@@ -99,7 +125,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
   const counts = Object.fromEntries(accountRefusals.map((r) => [r, 0])) as Record<AccountRefusal, number>;
   const applied = Object.fromEntries(accountFamilies.map((f) => [f, 0])) as Record<AccountFamily, number>;
   let unchanged = 0;
-  const extensions = { acceptSync: 0, draftSync: 0, verifySync: 0, convPinSync: 0, usernameSync: 0, usernameLinkSync: 0, backupStatusSync: 0 };
+  const extensions = { acceptSync: 0, draftSync: 0, verifySync: 0, convPinSync: 0, usernameSync: 0, usernameLinkSync: 0, backupStatusSync: 0, numberPrivacySync: 0 };
   /** Sent documents by outbox entry id (bounded), for a corrected re-send after 409/410. */
   const sent = new Map<string, Buffer>();
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
@@ -120,7 +146,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       const outcome = await applyAccountEvent(reducerPorts(r), event), family = familyOf(event);
       if (outcome === 'unchanged') unchanged++;
       else if (family === 'acceptSync' || family === 'draftSync' || family === 'verifySync' || family === 'convPinSync' || family === 'usernameSync'
-        || family === 'usernameLinkSync' || family === 'backupStatusSync') extensions[family]++;
+        || family === 'usernameLinkSync' || family === 'backupStatusSync' || family === 'numberPrivacySync') extensions[family]++;
       else applied[family]++;
       return outcome;
     } catch { counts.unavailable++; return null; }
@@ -134,8 +160,14 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       if (list.length > maxRetained) counts.unavailable += list.length - maxRetained;
       await r.store.put(syncNamespace, accountSyncRecordId, { ...progress, [queue]: list.slice(-maxRetained) });
     } catch {
-      held[queue].push(Buffer.from(doc));
-      if (held[queue].length > maxRetained) { held[queue].shift()?.fill(0); counts.unavailable++; }
+      const copy = Buffer.from(doc);
+      held[queue].push(copy);
+      if (queue === 'inbound') holdPrivacy(r.store, copy);
+      if (held[queue].length > maxRetained) {
+        const old = held[queue].shift();
+        if (old) { releaseHeldPrivacy(old, false); old.fill(0); }
+        counts.unavailable++;
+      }
     }
   }
   /** The oldest retained document of `queue`: the persisted list first, then the held ones. */
@@ -149,7 +181,11 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
   const retained = (r: Ready, queue: Queue) => oldest(r, queue) !== null;
   /** Drops a retained inbound document once applied (or no longer decodable); false when the record could not be written. */
   async function forget(r: Ready, item: { persisted: string | null }): Promise<boolean> {
-    if (item.persisted === null) { held.inbound.shift()?.fill(0); return true; }
+    if (item.persisted === null) {
+      const doc = held.inbound.shift();
+      if (doc) { releaseHeldPrivacy(doc, true); doc.fill(0); }
+      return true;
+    }
     try {
       const progress = readAccountProgress(r.store);
       if (progress.inbound[0] === item.persisted) await r.store.put(syncNamespace, accountSyncRecordId, { ...progress, inbound: progress.inbound.slice(1) });
@@ -164,7 +200,9 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       const event = decodeAccountDocument(item.doc);
       if ((event && (await reduce(r, event)) === null) || !(await forget(r, item))) break;
     }
-    if (!outbound) return;
+    // A failed local/inbound apply must settle before any retained document leaves. In particular a privacy change must
+    // never be advertised as applied on other devices while this computer still enforces its older state.
+    if (!outbound || retained(r, 'inbound')) return;
     for (let n = 0; n < 2 * maxRetained; n++) {
       const item = oldest(r, 'outbound');
       if (!item || !(await send(r, item.doc, item.persisted))) return;
@@ -245,17 +283,22 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       await drain(r, false);
       if (retained(r, 'inbound') || (await reduce(r, event)) === null) await retain(r, 'inbound', Buffer.from(plaintext));
     },
-    emit: (event: LinkedEvent) => lane(async (): Promise<EmitResult> => {
+    emit: (change: AccountChange) => lane(async (): Promise<EmitResult> => {
       const r = ready();
       if (!r) return 'unlinked';
+      // Privacy writers build their document HERE, on the same lane as the reducers and seals. No extra queue can let a
+      // following read overtake a toggle, or let two writers replace each other's untouched fields from a stale reading.
+      await drain(r, false);
+      let event: LinkedEvent | null;
+      try { event = typeof change === 'function' ? change() : change; } catch { counts.refused++; return 'refused'; }
+      if (event === null) return 'unchanged';
       let doc: Buffer;
       // MSGR-16.9-DESKTOP: the phone's backup status is READ-ONLY here: this computer never claims a backup state of its own.
       if (event.kind === 'backupStatusSync') { counts.refused++; return 'refused'; }
       try { doc = encodeAccountDocument(event); } catch { counts.refused++; return 'refused'; }
-      await drain(r, false);
       const outcome = await reduce(r, event);
       if (outcome === 'unchanged') return 'unchanged';
-      // A local apply that failed is retried like an inbound one; the change leaves either way (the reducers order it).
+      // A failed local apply is retained for retry before its outbound copy can leave (drain refuses an unsettled inbound list).
       if (outcome === null) await retain(r, 'inbound', doc);
       await retain(r, 'outbound', doc);
       await drain(r, true);
@@ -270,6 +313,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
     stop: () => {
       stopped = true;
+      for (const doc of held.inbound) releaseHeldPrivacy(doc, false);
       for (const doc of [...sent.values(), ...held.inbound, ...held.outbound]) doc.fill(0);
       sent.clear(); held.inbound = []; held.outbound = [];
     },

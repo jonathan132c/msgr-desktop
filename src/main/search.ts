@@ -142,6 +142,8 @@ export interface MessageSearch {
   reactToMessage(conversationId: string, messageId: string, reactorAci: string, emoji: string | null, at: number): Promise<'applied' | 'unchanged' | 'refused'>;
   /** Explicit delete: true when a live message was removed (its text and postings). */
   deleteMessage(conversationId: string, messageId: string): Promise<boolean>;
+  /** MSGR-11.112-DESKTOP: which of `conversationIds` hold `messageId` live (read only, on the write queue; nothing written). */
+  holders(conversationIds: readonly string[], messageId: string): Promise<readonly string[]>;
   /**
    * MSGR-13.7-DESKTOP Delete (this device only): tombstones EVERY live message of `conversationId` and drops their postings (the
    * explicit delete's machinery, so a re-delivered or re-imported id is never stored again); resolves to the removed messages'
@@ -303,12 +305,16 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   // since the live set changing is what moves `revision`, a disappeared original repaints its quoting rows (no extra state).
   type Derived = { store: SearchStore; generation: number; manifestToken: symbol | undefined; token: symbol; id: string; segments: number;
     live: Sequenced[]; refs: string[]; byRef: Map<string, number>; until: number; revision: number; sequence: number; byId?: Map<string, number> };
+  // MSGR-11.163-DESKTOP: lifecycle of the decrypted live arrays: at most maxDerived chats; an entry a write (or another store /
+  // manifest) made stale is dropped by the next derive; everything goes with the store in release() (MSGR-11.76-DESKTOP).
   const derived = new Map<string, Derived>(), maxDerived = 4;
+  // MSGR-11.163-DESKTOP: each chat's last revision with the sha-256 of what it showed (ids + digests, never text), kept past the
+  // derive LRU, so a chat evicted by reading four others keeps its revision when it re-derives unchanged (no full row refetch).
+  const shown = new Map<string, { digest: string; revision: number }>(), maxShown = 1024;
+  const digestOf = (live: readonly Stored[]) => live.reduce((h, m) => h.update(JSON.stringify([m.id, m.at, m.text, m.outgoing, m.editedAt, m.sending, m.reactions])),
+    createHash('sha256')).digest('base64');
   let located: { store: SearchStore; generation: number; manifestToken: symbol | undefined; ref: string; n: number; c: Conversation } | null = null;
   let framed: { revision: number; sequence: number; focusRef: string | null; result: Transcript } | null = null;
-  const same = (a: readonly Stored[], b: readonly Stored[]) => a.length === b.length
-    && a.every((m, i) => { const o = b[i] as Stored; return m.id === o.id && m.at === o.at && m.text === o.text && m.outgoing === o.outgoing && m.editedAt === o.editedAt && m.sending === o.sending
-      && JSON.stringify(m.reactions) === JSON.stringify(o.reactions); });
   const readable = () => (ports.linked() ? ports.store() : null);
   const writable = () => { const store = ports.store(); if (!store) throw new Error('device store closed'); return store; };
   /** Reads every shard a postings change touches, applies it, and returns the records to write (nothing written yet). */
@@ -403,7 +409,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   /** The chat's live messages (cached, see above); 'empty' for a chat with no history yet; null when unreadable/unknown. Throws on off-schema. */
   const derive = (ref: string): Derived | 'empty' | null => {
     const store = readable();
-    if (!store) { derived.clear(); located = null; framed = null; return null; }
+    if (!store) { derived.clear(); shown.clear(); located = null; framed = null; return null; }
     if (!isRef(ref)) return null;
     const manifestToken = store.recordToken?.(searchNamespace, manifestRecordId);
     if (located === null || located.store !== store || located.generation !== generation || located.manifestToken !== manifestToken || located.ref !== ref) {
@@ -428,11 +434,14 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       }
       live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
       const until = live.reduce((min, m) => (m.expiresAt !== null && m.expiresAt < min ? m.expiresAt : min), Infinity);
-      const revision = cached !== null && same(cached.live, live) ? cached.revision : ++revisions;
+      const digest = digestOf(live), prior = shown.get(c.id), revision = prior?.digest === digest ? prior.revision : ++revisions;
+      shown.delete(c.id); shown.set(c.id, { digest, revision });
+      for (const id of shown.keys()) { if (shown.size <= maxShown) break; shown.delete(id); }
       const refs = live.map((m) => messageRef(c.id, m.id));
       cached = { store, generation, manifestToken, token: Symbol(), id: c.id, segments: c.segments, live, refs,
         byRef: new Map(refs.map((r, i) => [r, i])), until, revision, sequence };
     }
+    for (const [id, d] of derived) if (d.store !== store || d.generation !== generation || d.manifestToken !== manifestToken) derived.delete(id);
     derived.delete(c.id); derived.set(c.id, cached);
     for (const id of derived.keys()) { if (derived.size <= maxDerived) break; derived.delete(id); }
     return cached;
@@ -636,6 +645,16 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       if (!c) return false;
       return (await tombstone(store, [{ n, c }], (m) => m.id === id, true)) > 0;
     }, [conversationId]),
+    holders: (conversationIds: readonly string[], id: string) => serial(async () => {
+      if (!Array.isArray(conversationIds) || !conversationIds.every(ident) || !ident(id)) throw new Error('delete refused');
+      const store = writable(), out: string[] = [];
+      // Newest segment first, stopping at the id (a slot is never re-used); a chat without it is still read whole (no id index).
+      for (const [n, c] of readManifest(store).entries()) if (conversationIds.includes(c.id)) for (let s = c.segments - 1; s >= 0; s--) {
+        const m = readSegment(store, n, s, c.id).messages.find((x) => x.id === id);
+        if (m) { if (isLive(m)) out.push(c.id); break; }
+      }
+      return Object.freeze(out);
+    }, []),
     deleteConversation: (conversationId: string) => serial(async () => {
       if (!ident(conversationId)) throw new Error('delete refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], ids: string[] = [];
@@ -676,6 +695,6 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     settled: async () => { await queue.catch(() => undefined); },
     // MSGR-11.76-DESKTOP: derive() purges only when it runs unreadable, and after an unlink nothing runs it until a chat is
     // opened again, so the wipe purges explicitly; expiry and write invalidation are unchanged.
-    release: () => { derived.clear(); located = null; framed = null; sendingLocations = null; editIds = null; },
+    release: () => { derived.clear(); shown.clear(); located = null; framed = null; sendingLocations = null; editIds = null; },
   });
 }

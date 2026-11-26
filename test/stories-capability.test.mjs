@@ -17,9 +17,9 @@ const memoryStore = () => { const m = new Map(); return { get: (ns, id) => m.get
   put: async (ns, id, v) => { m.set(`${ns}/${id}`, structuredClone(v)); } }; };
 const call = (handlers, channel, payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload });
 
-test('MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled, newest last, with no id, aci or key field', () => {
-  // MSGR-23.13-DESKTOP's six viewer channels follow them (test/stories-viewer-capability.test.mjs).
-  assert.deepEqual(Object.keys(capabilities).slice(-9, -6), ['stories.status', 'stories.list', 'stories.setEnabled']);
+test('MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field', () => {
+  // MSGR-16.1-DESKTOP's two privacy.* channels, then MSGR-23.13-DESKTOP's six viewer channels follow them (test/stories-viewer-capability.test.mjs).
+  assert.deepEqual(Object.keys(capabilities).slice(-11, -8), ['stories.status', 'stories.list', 'stories.setEnabled']);
   assert.deepEqual(capabilities['stories.status'], { request: {}, response: { schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['stories.list'], { request: { index: 'number' },
     response: { schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' } });

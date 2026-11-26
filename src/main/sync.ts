@@ -50,7 +50,9 @@ export { legacyProgressNamespace, primaryDeviceId, processedFormat, processedSeg
  * whole profile, including the snapshot). Only the in-memory cursor advances until the next meaningful progress write
  * or start()'s checkpoint. Own-device ratchet writes and account-port dispatch/checkpointing are still required; a newer
  * response still assembles, validates and merges. An uncheckpointed no-op may be replayed on restart; already-consumed
- * ciphertext follows the existing decrypt-refusal path without changing the applied snapshot.
+ * ciphertext follows the existing decrypt-refusal path without changing the applied snapshot. MSGR-11.138-DESKTOP: that
+ * replayed tail is remembered (guids into the processed window, the cursor past it) in ONE startup checkpoint, so it is
+ * decrypt-refused at most once, on the first launch after it, and costs one write rather than one per envelope.
  * MSGR-12.11-DESKTOP: this coordinator stays the ONE decryptor of own-device `sync` envelopes; an authorized, decrypted document
  * of any other kind is handed to the `account` port (account-sync.ts) before its guid is recorded, and exclusive() lets that
  * module seal its own sends on this serial queue, so the own-device ratchets are never used concurrently.
@@ -286,6 +288,13 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
    * guid handled with no gap before it.
    */
   let gap = true, handled: string | null = null;
+  /**
+   * MSGR-11.138-DESKTOP: non-null only inside start()'s serial replay. A replayed envelope whose write would carry only its
+   * guid and the cursor (a refusal with no update, or a no-op after apply) is collected here instead, and lands with the next
+   * real progress write or start()'s ONE checkpoint, so an uncheckpointed tail costs one write, not one per envelope. A crash
+   * mid-replay loses only these guids; the next launch replays them again (decrypt-refused, no state change).
+   */
+  let deferred: string[] | null = null;
   async function process(envelope: DeliveredEnvelope): Promise<void> {
     const r = ready();
     if (!r || envelope.type !== 'sync') { gap = true; return; }
@@ -299,10 +308,14 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       const changed = update ? await update(progress) : true;
       // An explicit no-op after completion needs no profile rewrite. Never bypass an account dispatch or an accepted
       // chunk, and never checkpoint past a gap; only the next real write (or startup replay) makes this cursor durable.
-      if (!changed && applied(store)) { if (!gap) handled = envelope.guid; return; }
+      // MSGR-11.138-DESKTOP (MSGR-11.124 review nit): during replay such guids go into `deferred` (one checkpoint). DECLINED
+      // in part: an uncheckpointed live no-op is still opened once at the next launch and counted as one `decrypt` refusal
+      // (its ratchet step is spent). Remembering its guid live would make every no-op a write again, the MSGR-11.124/11.125
+      // zero-write guarantee this path exists for; the replay checkpoint bounds that cost to one launch.
+      if ((!changed && applied(store)) || (deferred && refusal && !update)) { if (!gap) handled = envelope.guid; deferred?.push(envelope.guid); return; }
       if (!gap) { progress.cursor = envelope.guid; handled = envelope.guid; }
       // MSGR-11.125-DESKTOP: one bounded guid segment + the scalar record (inbox), never the history or the profile.
-      await saveProgress(store, progress, envelope.guid);
+      await saveProgress(store, progress, [...(deferred?.splice(0) ?? []), envelope.guid]);
       await discard(store, spent);
     };
     // Authorized BEFORE anything is decrypted: only the own aci, never this device itself. Such a refusal changed no state, so it
@@ -362,13 +375,18 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       if (spent.length > 0) { await saveProgress(r.store, progress); await discard(r.store, spent); }
       const all = ports.received(), cursor = progress.cursor;
       gap = false; handled = cursor;
-      for (const envelope of all.slice(cursor ? all.findIndex((e) => e.guid === cursor) + 1 : 0)) {
-        if (envelope.type === 'sync') await process(envelope);
-      }
-      // A replay that ended on already-processed envelopes moves the cursor over them once (no put when it is current).
-      if (handled !== null && handled !== cursor) {
-        const latest = readProgress(r.store);
-        if (latest.cursor !== handled) await saveProgress(r.store, { ...latest, cursor: handled });
+      let tail: string[];
+      try {
+        deferred = [];
+        for (const envelope of all.slice(cursor ? all.findIndex((e) => e.guid === cursor) + 1 : 0)) {
+          if (envelope.type === 'sync') await process(envelope);
+        }
+      } finally { tail = deferred ?? []; deferred = null; }
+      // A replay that ended on already-processed or deferred envelopes moves the cursor over them and remembers the deferred
+      // guids in ONE checkpoint (no put when nothing moved).
+      const latest = readProgress(r.store);
+      if (tail.length > 0 || (handled !== null && latest.cursor !== handled)) {
+        await saveProgress(r.store, { ...latest, cursor: handled ?? latest.cursor }, tail);
       }
       if (!applied(r.store)) await request();
     }),

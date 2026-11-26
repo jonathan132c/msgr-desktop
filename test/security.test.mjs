@@ -103,6 +103,8 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       // MSGR-23.13-DESKTOP: the story viewer, right after stories.js (it answers the row stories.js asks it to open).
       ['src="./stories-viewer.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
       ['src="./about.js" defer', ''],
+      // MSGR-16.1-DESKTOP: the privacy script (Settings > Privacy), before the appearance script.
+      ['src="./privacy.js" defer', ''],
       // MSGR-16.5-DESKTOP: the per-device appearance (the one appearance bridge holder), deferred last (it only listens on <html>).
       ['src="./appearance.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');

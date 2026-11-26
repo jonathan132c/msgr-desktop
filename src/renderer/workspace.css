@@ -19,6 +19,7 @@
   --ws-tail-radius: 6px;                 /* reference bubble tail corner */
   --ws-chip-radius: var(--radius-4);     /* reference chips (18 px) */
   --ws-chip-pad: 14px;                   /* reference chips: padding 0 14px (MSGR-13.4: the folder tabs) */
+  --ws-chip-max: 100%;                   /* MSGR-11.77: a pill is never wider than the strip; a longer name ends in an ellipsis (no reference artboard for long names) */
   --ws-row-min: 64px;                    /* reference chat row */
   --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */
   --ws-gap: 10px;
@@ -86,6 +87,14 @@
   --ws-typing-out-lift: -6px;            /* reference typing-out: translateY(-6px) */
   --ws-fade-only-time: 150ms;            /* reference reduced motion: "A 150 ms fade only" */
   --ws-arrive-stagger: 70ms;             /* reference bursts: "Several at once arrive 70 ms apart" (search.js staggerMs) */
+  --ws-privacy-row: 52px;                /* MSGR-16.1: DesktopSettings.dc.html Privacy: value rows min-height 52px, switch rows 56px */
+  --ws-privacy-switch-row: 56px;
+  --ws-privacy-head-pad: 14px 16px 6px;  /* reference section heading padding */
+  --ws-privacy-track-w: 48px;            /* reference switch: 48 x 28 track, 3 px padding, 14 px radius, 22 px knob */
+  --ws-privacy-track-h: 28px;
+  --ws-privacy-track-pad: 3px;
+  --ws-privacy-track-radius: 14px;
+  --ws-privacy-knob: 22px;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -161,7 +170,8 @@ body[data-view="settings"] .link-layout { display: none; }
   border: var(--ws-line) solid var(--color-line); font-family: var(--font-mono); font-size: var(--ws-time-size); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-2); }
 .chip { height: var(--size-control-sm); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line);
-  border-radius: var(--ws-chip-radius); background: none; color: var(--color-text); font: inherit; cursor: pointer; }
+  border-radius: var(--ws-chip-radius); background: none; color: var(--color-text); font: inherit; cursor: pointer;
+  max-width: var(--ws-chip-max); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip[aria-pressed="true"], .chip[aria-selected="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
 /* MSGR-13.4-DESKTOP: the folder tabs are the reference pills above (All | user folders | Unread). The design of record has no
    artboard for the folder menu, the chat row's Move to folder menu or Settings > Chat folders (named gaps for design review):
@@ -202,6 +212,11 @@ body[data-view="settings"] .link-layout { display: none; }
    has no artboard (named gap for design review): both reuse the accent pair and the time size. */
 .chat-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-row-time { flex-shrink: 0; }
+/* MSGR-11.164-DESKTOP: a chat muted from its row menu (folders.js data-muted="true") says so in its time column, in the time's
+   own --ws-meta-size / --color-muted; folders.js adds the same to the row's accessible name. Named gap: no muted-indicator
+   artboard (renderer copy, like the time column's "Pinned"). */
+.chat-row[data-muted="true"] .chat-row-time::after { content: " · Sounds muted"; }
+.chat-row[data-muted="true"] .chat-row-time:empty::after { content: "Sounds muted"; }
 .chat-row-bottom { display: flex; align-items: center; gap: var(--space-1); min-width: 0; min-height: var(--ws-badge); }
 .chat-row-bottom .chat-row-preview { flex: 1; min-width: 0; }
 .chat-row-badge { flex-shrink: 0; min-width: var(--ws-badge); height: var(--ws-badge); box-sizing: border-box; padding: 0 var(--ws-badge-pad);
@@ -336,6 +351,8 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .msg .msg-link:focus-visible, .msg-own .msg-link:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-own .msg-link:focus-visible { outline-color: var(--color-on-accent); }
 .composer { display: flex; align-items: center; gap: var(--ws-gap); padding: var(--space-2) var(--space-6) var(--space-6); }
+/* MSGR-11.79-DESKTOP N4 (enabled and disabled Send look the same) DECLINED, no change: this rule sets sizing only, so the
+   disabled #composer-send keeps MSGR-11.70-DESKTOP's muted `.button-accent:disabled` look below (test/workspace-ui.test.mjs). */
 .composer .button-icon, .composer .button-accent { width: auto; min-width: var(--size-control-lg); height: var(--size-control-lg); border-radius: var(--radius-3); }
 .composer .button-icon { width: var(--size-control-lg); }
 .composer-field { flex: 1; min-width: 0; height: var(--size-control-lg); padding: 0 var(--space-4); box-sizing: border-box;
@@ -476,7 +493,8 @@ button:disabled { cursor: default; }
 .msg-own .msg-quote[data-state="unavailable"] .msg-quote-text { color: var(--color-on-accent-muted); }
 .msg-quote:focus-visible, .msg-reply:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-own .msg-quote:focus-visible { outline-color: var(--color-on-accent); }
-.msg-reply { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
+/* MSGR-11.112-DESKTOP nit 7: the Delete for me action (MSGR-14.7-DESKTOP) shares the Reply action's ONE 44 px quiet icon-button block. */
+.msg-delete, .msg-reply { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
   background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0;
   pointer-events: none; }
 /* The row hugs its bubble (never stretched across the column), so the Reply action sits right beside it; the row's cap
@@ -491,14 +509,17 @@ button:disabled { cursor: default; }
    and would otherwise sit over it and take the pointer from it. */
 .msg:hover, .msg-own:hover, .msg:focus-within, .msg-own:focus-within { z-index: 1; }
 /* The actions sit one --ws-gap outside the row's box and the slots are --ws-gap-xs apart, so a pointer crossing either would
-   leave the row and turn its actions off before it arrives. The HOVERED row's ::before bridges the gap and the whole
-   three-slot column (an idle row has none, so it never takes a neighbour's pointer); it paints before the positioned
-   actions, so it never covers them. */
+   leave the row and turn its actions off before it arrives. The HOVERED row's ::before bridges the gap and the column of the
+   slots the row really uses (an idle row has none, so it never takes a neighbour's pointer); it paints before the positioned
+   actions, so it never covers them. MSGR-11.112-DESKTOP nit 5: one slot tall (Delete alone, or Reply / React level in the
+   first slot), two slots only when Delete sits under a Reply or React action, so it never reaches down beside lower rows. */
 .msg:hover::before { content: ""; position: absolute; top: 0; left: 100%; width: calc(var(--ws-gap) + var(--size-control));
-  height: calc(3 * var(--size-control) + 2 * var(--ws-gap-xs)); }
+  height: var(--size-control); }
 .msg-own:hover::before { content: ""; position: absolute; top: 0; right: 100%; width: calc(var(--ws-gap) + var(--size-control));
-  height: calc(3 * var(--size-control) + 2 * var(--ws-gap-xs)); }
-.msg-reply:hover { background: var(--color-surface); color: var(--color-text); }
+  height: var(--size-control); }
+.msg:has(> .msg-delete):has(> .msg-reply, > .msg-react):hover::before, .msg-own:has(> .msg-delete):has(> .msg-reply, > .msg-react):hover::before {
+  height: calc(2 * var(--size-control) + var(--ws-gap-xs)); }
+.msg-delete:hover, .msg-reply:hover { background: var(--color-surface); color: var(--color-text); }
 .composer-quote { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;
   padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
 .composer-quote-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ws-gap-xs); padding: var(--space-2) 0; font-size: var(--ws-meta-size); }
@@ -510,10 +531,8 @@ button:disabled { cursor: default; }
 /* MSGR-14.7-DESKTOP Delete for me (no message-menu or delete-confirm artboard, named gap; no new value). The row's Delete action
    (search.js button.msg-delete) is the Reply action's 44 px quiet icon button, in the same column beside the bubble one control
    lower, so the row's width cap is unchanged; shown on hover or keyboard focus, always in the Tab order, gone in a preview
-   column. Its confirm is the folder confirm (.folder-confirm); the menus' item is the folder menu's 44 px item. */
-.msg-delete { flex-shrink: 0; width: var(--size-control); height: var(--size-control); padding: 0; border: 0; border-radius: var(--ws-control-radius);
-  background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0;
-  pointer-events: none; }
+   column. Its confirm is the folder confirm (.folder-confirm); the menus' item is the folder menu's 44 px item. Its button
+   block and hover are the Reply action's own rules (MSGR-11.112-DESKTOP nit 7, above). */
 .msg .msg-delete { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); left: 100%; margin-left: var(--ws-gap); }
 .msg-own .msg-delete { position: absolute; top: calc(var(--size-control) + var(--ws-gap-xs)); right: 100%; margin-right: var(--ws-gap); }
 /* After a Reply AND a React action it keeps this second slot too: React sits level with Reply (MSGR-11.132-DESKTOP), never over Delete. */
@@ -521,7 +540,6 @@ button:disabled { cursor: default; }
    action: it takes the first slot, level with the bubble's top, never one control below an empty one. */
 .msg:not(:has(> .msg-reply, > .msg-react)) > .msg-delete, .msg-own:not(:has(> .msg-reply, > .msg-react)) > .msg-delete { top: 0; }
 .msg:hover .msg-delete, .msg-own:hover .msg-delete, .msg-delete:focus-visible { opacity: 1; pointer-events: auto; }
-.msg-delete:hover { background: var(--color-surface); color: var(--color-text); }
 .msg-delete:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .column-preview .msg-delete { display: none; }
 .column-preview .msg-quote { cursor: inherit; }
@@ -592,6 +610,9 @@ button:disabled { cursor: default; }
 .multi-hint { margin: 0 var(--space-2); font-size: var(--ws-meta-size); color: var(--color-muted); line-height: 1.4; }
 .chat-rows-wrap { display: grid; }
 .chat-rows-wrap > .chat-rows, .chat-rows-wrap > .chat-row-adds { grid-area: 1 / 1; min-width: 0; }
+/* MSGR-11.77-DESKTOP: the chat-row menu (#row-menu, .folder-menu) takes the same cell, above the rows and the +N lane, so
+   opening it covers the top rows instead of pushing every row down. */
+.chat-rows-wrap > .folder-menu { grid-area: 1 / 1; align-self: start; min-width: 0; position: relative; z-index: 1; }
 .chat-row-adds { display: flex; flex-direction: column; gap: var(--ws-gap-xs); pointer-events: none; }
 .chat-list[data-searching] .chat-row-adds { display: none; }
 .chat-row-add-slot { position: relative; flex-shrink: 0; height: var(--ws-row-min); }
@@ -734,6 +755,33 @@ button:disabled { cursor: default; }
 .timer-option { min-height: var(--ws-timer-option-height); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line); border-radius: var(--ws-timer-option-radius);
   background: var(--color-surface); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
 .timer-option[aria-checked="true"] { border: var(--ws-timer-checked-line) solid var(--color-accent); background: var(--color-accent-soft); font-weight: 600; }
+
+/* MSGR-16.1-DESKTOP Settings > Privacy (privacy.js), DesktopSettings.dc.html's Privacy section: two 18 px surface cards, each an
+   uppercase 13 px muted heading over rows split by a 1 px line in the window background; "How people reach you" rows are the
+   label + muted value, "Messages and this computer" rows the label + 13 px muted hint beside a 48 x 44 role=switch (the 48 x 28
+   track in the accent when on, the line colour when off). Named gap: no chooser artboard for the two number rows; the choices
+   reuse the default timer's option buttons (.timer-option) under the row. */
+.privacy-card { display: flex; flex-direction: column; border-radius: var(--radius-4); background: var(--color-surface); }
+.privacy-heading { margin: 0; padding: var(--ws-privacy-head-pad); font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking);
+  text-transform: uppercase; color: var(--color-muted); }
+.privacy-row { min-height: var(--ws-privacy-row); padding: 0 var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  border: 0; border-top: var(--ws-line) solid var(--color-bg); background: none; color: var(--color-text); font: inherit; text-align: left; }
+button.privacy-row { width: 100%; cursor: pointer; }
+.privacy-row-switch { min-height: var(--ws-privacy-switch-row); }
+.privacy-value, .privacy-hint { color: var(--color-muted); }
+.privacy-text { display: flex; flex-direction: column; gap: var(--ws-gap-xs); }
+.privacy-hint { font-size: var(--ws-meta-size); }
+.privacy-options { padding: 0 var(--space-4) var(--space-3); }
+.privacy-options[hidden] { display: none !important; }
+.privacy-switch { font: inherit; flex-shrink: 0; width: var(--ws-privacy-track-w); height: var(--size-control); padding: 0; border: 0; background: none; display: flex; align-items: center; cursor: pointer; }
+.privacy-track { width: var(--ws-privacy-track-w); height: var(--ws-privacy-track-h); box-sizing: border-box; padding: var(--ws-privacy-track-pad);
+  border-radius: var(--ws-privacy-track-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }
+.privacy-knob { width: var(--ws-privacy-knob); height: var(--ws-privacy-knob); border-radius: calc(var(--ws-privacy-knob) / 2); background: var(--color-muted); }
+.privacy-switch[aria-checked="true"] .privacy-track { background: var(--color-accent); justify-content: flex-end; }
+.privacy-switch[aria-checked="true"] .privacy-knob { background: var(--color-on-accent); }
+.privacy-row:focus-visible, .privacy-switch:focus-visible, .privacy-options .timer-option:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }
+.privacy-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Below 900 px the details column becomes a slide-over: it overlays the conversation and never reflows it. */
 @media (max-width: 899.98px) {

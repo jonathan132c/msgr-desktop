@@ -870,7 +870,7 @@
           "text": "rgb(238, 241, 236)",
           "remove": false,
           "send": true,
-          "focus": "composer-field",
+          "focus": "composer-preview-generate",
           "quote": true,
           "quotes": 1,
           "answers": 0,
@@ -904,7 +904,7 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "a665de4e9332f3bce9cfd546f7e48b02b4dfdf0502e246eb68eb2e6e78be6a11"
+            "sha256": "d826c1331abcefbb61b26efa5df5ff156b92954b147208c959e919176650b851"
           },
           {
             "file": "darwin-arm64-preview-loading.png",

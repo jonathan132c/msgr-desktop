@@ -5,6 +5,7 @@
 // No Electron import here: the gate runs under plain node.
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { linkWidthChecks } from './link-width.mjs';
 import { toastChecks } from './toasts.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
@@ -17,6 +18,8 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-11.132-DESKTOP with short Reply/React rows, hover-bridge pointer delivery and unaffected single-slot controls;
 // MSGR-23.4-DESKTOP with the Stories column (360 px beside the rail, the 44 px Story settings button) opened through ui.js;
 // MSGR-21.3-DESKTOP with a sent and a received row's entrance (the message-motion keyframes) in the anchor section;
+// MSGR-11.77-DESKTOP with a 256-character folder pill and the open chat-row menu over the rows (two checks after the strip's);
+// MSGR-11.59-DESKTOP with the link screen's 980 px content width measured before linking (test/layout/link-width.mjs);
 // MSGR-23.13-DESKTOP with the story viewer's stage, Previous / Next / Close, header controls and hint row in the main area.
 export const ticket = 'MSGR-23.13-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
@@ -64,12 +67,18 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs',
   // MSGR-23.4-DESKTOP: the Stories column's script (its styles live in workspace.css above).
   'src/renderer/stories.js',
+  // MSGR-16.1-DESKTOP: the privacy script and the synced settings it shows in Settings > Privacy.
+  'src/renderer/privacy.js',
+  // MSGR-11.59-DESKTOP: the link screen width measurement.
+  'test/layout/link-width.mjs',
   // MSGR-23.13-DESKTOP: the story viewer's script and its theme file (the main area beside the Stories column).
   'src/renderer/stories-viewer.js', 'src/renderer/stories-viewer.css']);
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
+/** MSGR-11.77-DESKTOP: a user folder name at chat-folders.ts maxFolderName (256 characters), for the one-line pill check. */
+export const longFolderName = 'Long folder name '.repeat(16).slice(0, 256);
 
 export async function layoutDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -114,6 +123,7 @@ export const railLabels =Object.freeze(['Chats', 'Calls', 'Stories', 'Switch to 
 export const requiredChecks = Object.freeze([
   'canary: production entrypoint loaded in the production-sandboxed window',
   'before linking, the rail and the workspace are not rendered (link screen only)',
+  ...linkWidthChecks,
   'MSGR-12.13: linked with the onboarding route undecided, the link screen stays and onboarding is not rendered',
   'MSGR-12.13: the onboarding route shows only the username step: no rail, workspace or link screen',
   'MSGR-12.13: the username step is the design\'s column: 4 px progress ticks, the 56 px / 16 px-radius field, a disabled 52 px / 18 px-radius Continue, no Skip',
@@ -126,6 +136,8 @@ export const requiredChecks = Object.freeze([
   '1280: every chat row keeps its 64 px height and its badges, time and preview inside the row and the list',
   '1280: the chat-list search field is the 44 px, 14 px-radius field inside the list, above the rows',
   '1280: the folder tabs are 36 px, 18 px-radius pills 8 px apart above the rows: All first and selected on the accent, Unread last, the others outlined',
+  '1280: MSGR-11.77 a 256-character folder pill is one 36 px line inside the strip, its name cut by an ellipsis',
+  '1280: MSGR-11.77 the open chat-row menu covers the top rows and moves none of them',
   '1280: the details toggle collapses the details and returns their width to the conversation',
   '1280: the details toggle restores the details column',
   '1280: the chat header exposes avatar, name, verified state, timer, call and search',

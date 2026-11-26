@@ -14,6 +14,7 @@
 // checkbox #sounds-toggle is added to the page (checked, as shipped) and the built sounds-settings.js runs after sounds.js,
 // as index.html defers it. toggleSounds(on) is the user's trusted change of that checkbox. A renderer without
 // sounds-settings.js runs none.
+import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -86,4 +87,54 @@ export async function withSounds(view, { focused = true, reject = false, throws 
       return due.length;
     },
   });
+}
+
+// The production UI flows test/sounds-ui.test.mjs drives (moved here unchanged for the file-size gate).
+/** One second passes (or, with `fire`, only the polls run again): the chat list answers and every bridge call settles. */
+export async function second(view, fire = () => view.tick()) {
+  await view.idle();
+  const n = view.signals.rows.length;
+  fire();
+  await view.until(() => view.signals.rows.length > n, 'the chat list poll answered');
+  await view.idle();
+}
+/** Opens a chat by its row; resolves once its transcript load landed. */
+export async function open(view, title) {
+  const n = view.signals.transcript.length;
+  view.row(title).click();
+  await view.until(() => view.signals.transcript.length > n, `${title} opened`);
+  await view.idle();
+}
+export const unread = (view, title) => view.showRows().rows.find((r) => r.title === title)?.unread ?? null;
+
+/** A completed Mark as read from the production chat menu, without advancing any list poll. */
+export async function markRead(view, title, outcome = 'read-done') {
+  const row = view.row(title), menu = view.by('row-menu'), before = menu.dataset.acted;
+  row.dispatch('contextmenu', { isTrusted: true });
+  await view.until(() => !menu.hidden && menu.dataset.ref === row.dataset.ref, 'the read menu opened');
+  view.by('row-menu-read').dispatch('click', { isTrusted: true });
+  await view.until(() => menu.dataset.acted !== before, 'the menu read action answered');
+  await view.idle();
+  assert.equal(menu.dataset.action, outcome);
+}
+
+/** The user's keyboard-opened chat menu and trusted activation, never a test-written mute attribute. */
+export async function toggleSoundMute(view, title, { context = false } = {}) {
+  const row = view.row(title), menu = view.by('row-menu'), item = view.by('row-menu-mute');
+  row.focus();
+  if (context) row.dispatch('contextmenu', { isTrusted: true });
+  else row.dispatch('keydown', { key: 'F10', shiftKey: true, isTrusted: true });
+  await view.until(() => !menu.hidden && menu.dataset.ref === row.dataset.ref, 'the target chat menu opened');
+  assert.equal(item.hidden, false, 'the production sound script enables its mute action');
+  assert.equal(item.textContent, row.dataset.muted === 'true' ? 'Unmute sounds' : 'Mute sounds until window closes');
+  if (!context) {
+    view.focused().dispatch('keydown', { key: 'ArrowDown' });
+    assert.equal(view.focused(), item, 'the mute action participates in the existing menu keyboard navigation');
+  }
+  const before = menu.dataset.acted;
+  item.dispatch('click', { isTrusted: true });
+  await view.until(() => menu.dataset.acted !== before, 'the production mute action answered');
+  assert.equal(menu.dataset.action, 'mute-done');
+  assert.deepEqual([menu.hidden, view.focused()], [true, row], 'the menu closed and returned focus to its chat');
+  return row;
 }

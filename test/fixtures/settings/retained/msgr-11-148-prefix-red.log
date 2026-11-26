@@ -1,0 +1,343 @@
+# MSGR-11.148-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: a5c9b94922f24a1b454bdacc68e1c49656e1fb25 (git archive), overlaid with ONLY these test files: test/appearance-cards-ui.test.mjs; built with the base sources.
+# Command: node --test test/appearance-cards-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/settings/prefix-red-msgr-11-148.mjs.
+✔ MSGR-11.148 AC1: the three Appearance cards are found in the shipped markup (1.402084ms)
+✖ MSGR-11.148 AC1: the Light and Dark previews are the artboard mockup: a side panel and a bubbles column of an incoming then an outgoing bubble (0.894958ms)
+✖ MSGR-11.148 AC1: the Match system preview is two halves, light then dark, each holding ONE accent bubble (0.444167ms)
+✖ MSGR-11.148 AC1: the mockup geometry is the artboard's (DesktopSettings.dc.html:136, 139, 142), every value a named one (0.754292ms)
+✖ MSGR-11.148 AC1: each mockup colour is its mode's token under tokens.css's mode-fixed name; the accent is on the outgoing bubble (0.522083ms)
+✖ MSGR-11.148 AC1 (regression 1): each preview's border is its mode's fixed line colour, never the theme-following --color-line-strong (0.534291ms)
+✖ MSGR-11.148 AC1: the flat accent stripe and the plain 50/50 split are gone; the header names what remains (0.86625ms)
+✖ MSGR-11.148 AC2 (regression 2): each card is [preview, ONE group of label then hint] (0.172584ms)
+✖ MSGR-11.148 AC2: the preview and the group sit 10 px apart, the label and hint 2 px (DesktopSettings.dc.html:134, 144) (0.551792ms)
+✖ MSGR-11.148 AC2 (regression 3): the settings column's right border is var(--color-raised), the reference aside's var(--raised) (0.35975ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 1
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 179.387167
+
+✖ failing tests:
+
+test at test/appearance-cards-ui.test.mjs:55:1
+✖ MSGR-11.148 AC1: the Light and Dark previews are the artboard mockup: a side panel and a bubbles column of an incoming then an outgoing bubble (0.894958ms)
+  AssertionError [ERR_ASSERTION]: light: panel then bubbles
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     'settings-preview-panel'
+  -   ],
+  -   [
+  -     'settings-preview-bubbles'
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-cards-ui.test.mjs:60:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ 'settings-preview-panel' ], [ 'settings-preview-bubbles' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/appearance-cards-ui.test.mjs:67:1
+✖ MSGR-11.148 AC1: the Match system preview is two halves, light then dark, each holding ONE accent bubble (0.444167ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     'settings-preview-half',
+  -     'settings-preview-half-light'
+  -   ],
+  -   [
+  -     'settings-preview-half',
+  -     'settings-preview-half-dark'
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-cards-ui.test.mjs:71:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ 'settings-preview-half', 'settings-preview-half-light' ], [ 'settings-preview-half', 'settings-preview-half-dark' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/appearance-cards-ui.test.mjs:75:1
+✖ MSGR-11.148 AC1: the mockup geometry is the artboard's (DesktopSettings.dc.html:136, 139, 142), every value a named one (0.754292ms)
+  AssertionError [ERR_ASSERTION]: --settings-preview-pad
+  
+  undefined !== '8px'
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-cards-ui.test.mjs:79:62)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: '8px',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/appearance-cards-ui.test.mjs:96:1
+✖ MSGR-11.148 AC1: each mockup colour is its mode's token under tokens.css's mode-fixed name; the accent is on the outgoing bubble (0.522083ms)
+  AssertionError [ERR_ASSERTION]: light surface
+  + actual - expected
+  
+  + undefined
+  - 'var(--light-color-surface)'
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-cards-ui.test.mjs:99:14)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'var(--light-color-surface)',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/appearance-cards-ui.test.mjs:111:1
+✖ MSGR-11.148 AC1 (regression 1): each preview's border is its mode's fixed line colour, never the theme-following --color-line-strong (0.534291ms)
+  AssertionError [ERR_ASSERTION]: light: the artboard's border under the mode-fixed name
+  + actual - expected
+  
+  + undefined
+  - 'var(--light-color-line)'
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-cards-ui.test.mjs:114:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'var(--light-color-line)',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/appearance-cards-ui.test.mjs:123:1
+✖ MSGR-11.148 AC1: the flat accent stripe and the plain 50/50 split are gone; the header names what remains (0.86625ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /--settings-preview-stripe/. Input:
+  
+  '\n' +
+    ':root {\n' +
+    '  --settings-nav-width: 260px;       \n' +
+    '  --settings-nav-span: 64;          \n' +
+    '  --settings-nav-gap: 4px;\n' +
+    '  --settings-title-size: 1.75rem;\n' +
+    '  --settings-title-tracking: -0.5px;\n' +
+    '  --settings-item-height: 48px;\n' +
+    '  --settings-item-radius: 14px;\n' +
+    '  --settings-heading-size: 1.625rem;\n' +
+    '  --settings-lede-leading: 1.45;\n' +
+    '  --settings-card-radius: 18px;\n' +
+    '  --settings-row-height: 52px;\n' +
+    '  --settings-small-size: 0.8125rem;\n' +
+    '  --settings-small-tracking: 0.6px;\n' +
+    '  --settings-choice-min: 190px;\n' +
+    '  --settings-choice-padding: 12px;\n' +
+    '  --settings-choice-gap: 10px;       \n' +
+    '  --settings-preview-height: 92px;\n' +
+    '  --settings-preview-radius: 12px;\n' +
+    '  --settings-preview-stripe: 12px;   \n' +
+    '  --settings-checked-border: 2px;    \n' +
+    '  --settings-focus-ring: 2px;        \n' +
+    '  --settings-focus-offset: 2px;\n' +
+    '  --settings-heading-focus-offset: 4px;\n' +
+    '  \n' +
+    '  --settings-preview-light-bg: var(--light-color-bg);\n' +
+    '  --settings-preview-light-accent: var(--light-color-accent);\n' +
+    '  --settings-preview-dark-bg: var(--dark-color-bg);\n' +
+    '  --settings-preview-dark-accent: var(--dark-color-accent);\n' +
+    '  \n' +
+    '  --settings-switch-width: 48px;\n' +
+    '  --settings-switch-target: 44px;\n' +
+    '  --settings-switch-height: 28px;\n' +
+    '  --settings-switch-pad: 3px;\n' +
+    '  --settings-switch-radius: 14px;\n' +
+    '  --settings-switch-knob: 22px;\n' +
+    '  --settings-switch-knob-radius: 11px;\n' +
+    '}\n' +
+    '\n' +
+    'body[data-view="settings"] main.link-page { max-width: calc(var(--link-layout-max) + var(--settings-nav-width) + var(--space-6)); display: grid;\n' +
+    '  grid-template-columns: var(--settings-nav-width) minmax(0, 1fr); column-gap: var(--space-6); align-content: start; }\n' +
+    'body[data-view="settings"] main.link-page > * { grid-column: 2; }\n' +
+    'body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: 1 / span var(--settings-nav-span); }\n' +
+    '.settings-nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; box-sizing: border-box;\n' +
+    '  padding: var(--space-5) var(--space-3) var(--space-5) 0; border-right: 1px solid var(--color-line);\n' +
+    '  display: flex; flex-direction: column; gap: var(--settings-nav-gap); }\n' +
+    '\n' +
+    '@media (max-width: 940px) {\n' +
+    '  body[data-view="settings"] main.link-page { max-width: var(--link-layout-max); grid-template-columns: minmax(0, 1fr); }\n' +
+    '  body[data-view="settings"] main.link-page > *, body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: auto; }\n' +
+    '  .settings-nav { position: static; max-height: none; overflow-y: visible; padding: 0 0 var(--space-4); margin-bottom: var(--space-4);\n' +
+    '    border-right: 0; border-bottom: 1px solid var(--color-line); }\n' +
+    '}\n' +
+    '.settings-nav[hidden], .settings-section[hidden] { display: none; }\n' +
+    '.settings-title { margin: 0 var(--space-2) var(--space-3); font-family: var(--font-display); font-weight: 700; font-size: var(--settings-title-size);\n' +
+    '  letter-spacing: var(--settings-title-tracking); color: var(--color-text); }\n' +
+    '.settings-nav-item { min-height: var(--settings-item-height); padding: 0 var(--space-3); border: 0; border-radius: var(--settings-item-radius); background: transparent;\n' +
+    '  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }\n' +
+    '.settings-nav-item:hover { background: var(--color-surface-2); }\n' +
+    '.settings-nav-item[aria-current="true"] { background: var(--color-surface); color: var(--color-accent); font-weight: 600; }\n' +
+    '.settings-nav-item:focus-visible, .settings-choice:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }\n' +
+    '.settings-nav-note { margin: var(--space-2); font-size: var(--settings-small-size); color: var(--color-muted); }\n' +
+    '.settings-nav-note:empty { display: none; }\n' +
+    '.settings-section h2, #devices h2, #folders h2, #timers h2, #username h2 { font-family: var(--font-display); font-weight: 700; font-size: var(--settings-heading-size); }\n' +
+    '.settings-section h2:focus, #devices h2:focus, #folders h2:focus, #timers h2:focus, #username h2:focus { outline: none; }\n' +
+    '.settings-section h2:focus-visible, #devices h2:focus-visible, #folders h2:focus-visible, #timers h2:focus-visible, #username h2:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-heading-focus-offset); }\n' +
+    '.settings-lede { margin: 0 0 var(--space-4); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n' +
+    '.settings-hint { margin: var(--space-3) 0 0; font-size: var(--settings-small-size); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n' +
+    '.settings-card { display: flex; flex-direction: column; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n' +
+    '.settings-row { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }\n' +
+    '.settings-row + .settings-row { border-top: 1px solid var(--color-bg); }\n' +
+    '.settings-value { color: var(--color-muted); }\n' +
+    '.settings-section[data-state="ready"] .settings-value[data-on="true"] { color: var(--color-accent); }\n' +
+    '\n' +
+    '.settings-section[data-state="ready"] .backups-state[data-backup="on"] { color: var(--color-accent); }\n' +
+    '.settings-subhead { margin: var(--space-5) 0 var(--space-2); font-size: var(--settings-small-size); font-weight: 600; letter-spacing: var(--settings-small-tracking);\n' +
+    '  text-transform: uppercase; color: var(--color-muted); }\n' +
+    '.settings-notes { margin: 0; white-space: pre-line; }\n' +
+    '.settings-notes[data-state="unavailable"] { color: var(--color-muted); }\n' +
+    '.settings-licenses { margin: var(--space-3) 0; padding: 0; list-style: none; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n' +
+    '.settings-license { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; font-family: var(--font-mono); font-size: var(--settings-small-size); overflow-wrap: anywhere; }\n' +
+    '.settings-license + .settings-license { border-top: 1px solid var(--color-bg); }\n' +
+    '.settings-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--settings-choice-min), 100%), 1fr)); gap: var(--space-3); }\n' +
+    '.settings-choice { padding: var(--settings-choice-padding); border: 1px solid var(--color-line); border-radius: var(--settings-card-radius); background: var(--color-surface);\n' +
+    '  color: var(--color-text); font: inherit; text-align: left; display: flex; flex-direction: column; gap: var(--settings-choice-gap); cursor: pointer; }\n' +
+    '.settings-choice[aria-checked="true"] { border: var(--settings-checked-border) solid var(--color-accent); }\n' +
+    '.settings-choice-label { font-weight: 600; }\n' +
+    '.settings-choice-hint { font-size: var(--settings-small-size); color: var(--color-muted); }\n' +
+    '.settings-preview { display: block; height: var(--settings-preview-height); border-radius: var(--settings-preview-radius); border: 1px solid var(--color-line-strong); }\n' +
+    '.settings-preview-light { background: linear-gradient(to top, var(--settings-preview-light-accent) 0 var(--settings-preview-stripe), var(--settings-preview-light-bg) var(--settings-preview-stripe)); }\n' +
+    '.settings-preview-dark { background: linear-gradient(to top, var(--settings-preview-dark-accent) 0 var(--settings-preview-stripe), var(--settings-preview-dark-bg) var(--settings-preview-stripe)); }\n' +
+    '.settings-preview-system { background: linear-gradient(to right, var(--settings-preview-light-bg) 50%, var(--settings-preview-dark-bg) 50%); }\n' +
+    '\n' +
+    '.settings-hint + .settings-card { margin-top: var(--space-4); }\n' +
+    '.settings-switch { font: inherit; width: var(--settings-switch-width); height: var(--settings-switch-target); padding: 0; border: 0; background: none; display: flex; align-items: center;\n' +
+    '  flex-shrink: 0; cursor: pointer; }\n' +
+    '.settings-switch:disabled { cursor: default; }\n' +
+    '.settings-switch:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }\n' +
+    '.settings-switch-track { width: var(--settings-switch-width); height: var(--settings-switch-height); box-sizing: border-box; padding: var(--settings-switch-pad);\n' +
+    '  border-radius: var(--settings-switch-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }\n' +
+    '.settings-switch-knob { width: var(--settings-switch-knob); height: var(--settings-switch-knob); border-radius: var(--settings-switch-knob-radius); background: var(--color-muted); }\n' +
+    '.settings-switch[aria-checked="true"] .settings-switch-track { background: var(--color-accent); justify-content: flex-end; }\n' +
+    '.settings-switch[aria-checked="true"] .settings-switch-knob { background: var(--color-on-accent); }\n'
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-cards-ui.test.mjs:124:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n:root {\n  --settings-nav-width: 260px;       \n  --settings-nav-span: 64;          \n  --settings-nav-gap: 4px;\n  --settings-title-size: 1.75rem;\n  --settings-title-tracking: -0.5px;\n  --settings-item-height: 48px;\n  --settings-item-radius: 14px;\n  --settings-heading-size: 1.625rem;\n  --settings-lede-leading: 1.45;\n  --settings-card-radius: 18px;\n  --settings-row-height: 52px;\n  --settings-small-size: 0.8125rem;\n  --settings-small-tracking: 0.6px;\n  --settings-choice-min: 190px;\n  --settings-choice-padding: 12px;\n  --settings-choice-gap: 10px;       \n  --settings-preview-height: 92px;\n  --settings-preview-radius: 12px;\n  --settings-preview-stripe: 12px;   \n  --settings-checked-border: 2px;    \n  --settings-focus-ring: 2px;        \n  --settings-focus-offset: 2px;\n  --settings-heading-focus-offset: 4px;\n  \n  --settings-preview-light-bg: var(--light-color-bg);\n  --settings-preview-light-accent: var(--light-color-accent);\n  --settings-preview-dark-bg: var(--dark-color-bg);\n  --settings-preview-dark-accent: var(--dark-color-accent);\n  \n  --settings-switch-width: 48px;\n  --settings-switch-target: 44px;\n  --settings-switch-height: 28px;\n  --settings-switch-pad: 3px;\n  --settings-switch-radius: 14px;\n  --settings-switch-knob: 22px;\n  --settings-switch-knob-radius: 11px;\n}\n\nbody[data-view="settings"] main.link-page { max-width: calc(var(--link-layout-max) + var(--settings-nav-width) + var(--space-6)); display: grid;\n  grid-template-columns: var(--settings-nav-width) minmax(0, 1fr); column-gap: var(--space-6); align-content: start; }\nbody[data-view="settings"] main.link-page > * { grid-column: 2; }\nbody[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: 1 / span var(--settings-nav-span); }\n.settings-nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; box-sizing: border-box;\n  padding: var(--space-5) var(--space-3) var(--space-5) 0; border-right: 1px solid var(--color-line);\n  display: flex; flex-direction: column; gap: var(--settings-nav-gap); }\n\n@media (max-width: 940px) {\n  body[data-view="settings"] main.link-page { max-width: var(--link-layout-max); grid-template-columns: minmax(0, 1fr); }\n  body[data-view="settings"] main.link-page > *, body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: auto; }\n  .settings-nav { position: static; max-height: none; overflow-y: visible; padding: 0 0 var(--space-4); margin-bottom: var(--space-4);\n    border-right: 0; border-bottom: 1px solid var(--color-line); }\n}\n.settings-nav[hidden], .settings-section[hidden] { display: none; }\n.settings-title { margin: 0 var(--space-2) var(--space-3); font-family: var(--font-display); font-weight: 700; font-size: var(--settings-title-size);\n  letter-spacing: var(--settings-title-tracking); color: var(--color-text); }\n.settings-nav-item { min-height: var(--settings-item-height); padding: 0 var(--space-3); border: 0; border-radius: var(--settings-item-radius); background: transparent;\n  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }\n.settings-nav-item:hover { background: var(--color-surface-2); }\n.settings-nav-item[aria-current="true"] { background: var(--color-surface); color: var(--color-accent); font-weight: 600; }\n.settings-nav-item:focus-visible, .settings-choice:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }\n.settings-nav-note { margin: var(--space-2); font-size: var(--settings-small-size); color: var(--color-muted); }\n.settings-nav-note:empty { display: none; }\n.settings-section h2, #devices h2, #folders h2, #timers h2, #username h2 { font-family: var(--font-display); font-weight: 700; font-size: var(--settings-heading-size); }\n.settings-section h2:focus, #devices h2:focus, #folders h2:focus, #timers h2:focus, #username h2:focus { outline: none; }\n.settings-section h2:focus-visible, #devices h2:focus-visible, #folders h2:focus-visible, #timers h2:focus-visible, #username h2:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-heading-focus-offset); }\n.settings-lede { margin: 0 0 var(--space-4); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n.settings-hint { margin: var(--space-3) 0 0; font-size: var(--settings-small-size); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n.settings-card { display: flex; flex-direction: column; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n.settings-row { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }\n.settings-row + .settings-row { border-top: 1px solid var(--color-bg); }\n.settings-value { color: var(--color-muted); }\n.settings-section[data-state="ready"] .settings-value[data-on="true"] { color: var(--color-accent); }\n\n.settings-section[data-state="ready"] .backups-state[data-backup="on"] { color: var(--color-accent); }\n.settings-subhead { margin: var(--space-5) 0 var(--space-2); font-size: var(--settings-small-size); font-weight: 600; letter-spacing: var(--settings-small-tracking);\n  text-transform: uppercase; color: var(--color-muted); }\n.settings-notes { margin: 0; white-space: pre-line; }\n.settings-notes[data-state="unavailable"] { color: var(--color-muted); }\n.settings-licenses { margin: var(--space-3) 0; padding: 0; list-style: none; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n.settings-license { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; font-family: var(--font-mono); font-size: var(--settings-small-size); overflow-wrap: anywhere; }\n.settings-license + .settings-license { border-top: 1px solid var(--color-bg); }\n.settings-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--settings-choice-min), 100%), 1fr)); gap: var(--space-3); }\n.settings-choice { padding: var(--settings-choice-padding); border: 1px solid var(--color-line); border-radius: var(--settings-card-radius); background: var(--color-surface);\n  color: var(--color-text); font: inherit; text-align: left; display: flex; flex-direction: column; gap: var(--settings-choice-gap); cursor: pointer; }\n.settings-choice[aria-checked="true"] { border: var(--settings-checked-border) solid var(--color-accent); }\n.settings-choice-label { font-weight: 600; }\n.settings-choice-hint { font-size: var(--settings-small-size); color: var(--color-muted); }\n.settings-preview { display: block; height: var(--settings-preview-height); border-radius: var(--settings-preview-radius); border: 1px solid var(--color-line-strong); }\n.settings-preview-light { background: linear-gradient(to top, var(--settings-preview-light-accent) 0 var(--settings-preview-stripe), var(--settings-preview-light-bg) var(--settings-preview-stripe)); }\n.settings-preview-dark { background: linear-gradient(to top, var(--settings-preview-dark-accent) 0 var(--settings-preview-stripe), var(--settings-preview-dark-bg) var(--settings-preview-stripe)); }\n.settings-preview-system { background: linear-gradient(to right, var(--settings-preview-light-bg) 50%, var(--settings-preview-dark-bg) 50%); }\n\n.settings-hint + .settings-card { margin-top: var(--space-4); }\n.settings-switch { font: inherit; width: var(--settings-switch-width); height: var(--settings-switch-target); padding: 0; border: 0; background: none; display: flex; align-items: center;\n  flex-shrink: 0; cursor: pointer; }\n.settings-switch:disabled { cursor: default; }\n.settings-switch:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }\n.settings-switch-track { width: var(--settings-switch-width); height: var(--settings-switch-height); box-sizing: border-box; padding: var(--settings-switch-pad);\n  border-radius: var(--settings-switch-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }\n.settings-switch-knob { width: var(--settings-switch-knob); height: var(--settings-switch-knob); border-radius: var(--settings-switch-knob-radius); background: var(--color-muted); }\n.settings-switch[aria-checked="true"] .settings-switch-track { background: var(--color-accent); justify-content: flex-end; }\n.settings-switch[aria-checked="true"] .settings-switch-knob { background: var(--color-on-accent); }\n',
+    expected: /--settings-preview-stripe/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+
+test at test/appearance-cards-ui.test.mjs:133:1
+✖ MSGR-11.148 AC2 (regression 2): each card is [preview, ONE group of label then hint] (0.172584ms)
+  AssertionError [ERR_ASSERTION]: system: two direct children
+  
+  3 !== 2
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-cards-ui.test.mjs:135:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/appearance-cards-ui.test.mjs:143:1
+✖ MSGR-11.148 AC2: the preview and the group sit 10 px apart, the label and hint 2 px (DesktopSettings.dc.html:134, 144) (0.551792ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== '2px'
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-cards-ui.test.mjs:147:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: '2px',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/appearance-cards-ui.test.mjs:151:1
+✖ MSGR-11.148 AC2 (regression 3): the settings column's right border is var(--color-raised), the reference aside's var(--raised) (0.35975ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '1px solid var(--color-line)'
+  - '1px solid var(--color-raised)'
+                           ^
+  
+      at TestContext.<anonymous> (file://<base>/test/appearance-cards-ui.test.mjs:153:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '1px solid var(--color-line)',
+    expected: '1px solid var(--color-raised)',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

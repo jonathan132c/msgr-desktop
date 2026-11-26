@@ -76,6 +76,8 @@ import { createStories } from './stories.js';
 import { storiesBoundary } from './stories-boundary.js';
 import { chatOfMembers } from './stories-viewer.js';
 import { storiesViewerBoundary } from './stories-viewer-boundary.js';
+import { createPrivacy } from './privacy.js';
+import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
@@ -163,6 +165,8 @@ export function deviceStore(): Promise<DeviceStoreOpenResult> {
     : openDeviceStore(app.getPath('userData'), electronSecretStore(safeStorage)));
   return deviceStoreOpen;
 }
+/** MSGR-11.59-DESKTOP: the link flow's one-shot code-lifetime timer (real time; never keeps the process alive). */
+const linkTimer = (ms: number, fire: () => void): (() => void) => { const t = setTimeout(fire, ms); t.unref(); return () => clearTimeout(t); };
 /**
  * Composes the production link flow over the encrypted store: the native libsignal adapter, the main-process
  * provisioning socket and PUT /v1/devices/link. An already-linked store resumes as ready-for-initial-sync; otherwise
@@ -174,11 +178,11 @@ export function deviceStore(): Promise<DeviceStoreOpenResult> {
 export async function composeLink(): Promise<LinkFlow> {
   if (server.state !== 'configured') return link;
   const opened = await deviceStore();
-  if (!opened.ok) { link = staticLinkFlow('failed', 'store'); return link; }
-  openStore = opened.store;
+  if (!opened.ok) { link = staticLinkFlow('failed', 'store-unavailable'); return link; }
+  openStore = opened.store; storeOpened();
   await disappearing.sweepNow().catch(() => 0); await stories.start();
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
-    store: opened.store, now: Date.now, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
+    store: opened.store, now: Date.now, timer: linkTimer, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); },
     history: (handoff) => historyImport.accept(handoff) });
   void initialSync.start(); void messages.start(); void historyImport.resume();
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
@@ -313,11 +317,14 @@ const appearance = createAppearance({ store: () => openStore }); // MSGR-16.5-DE
 const paintTheme = (mode: AppearanceMode): void => { nativeTheme.themeSource = mode; };
 const appearanceRestoreWaitMs = 1500;
 let launchLink: Promise<unknown> | null = null;
+// MSGR-11.162-DESKTOP: composeLink resolves launchStore as soon as openStore is set (before the disappearing sweep / stories start);
+// launchLink settling covers its early returns (unconfigured, failed open). Neither before the timer = restore() answers what it can.
+let launchStore: Promise<void> | null = null, storeOpened: () => void = () => {};
 /** The stored mode once the launch's store open settled; past appearanceRestoreWaitMs whatever restore() answers then. */
 async function restoredAppearance(): Promise<AppearanceMode> {
   if (launchLink !== null) {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([launchLink.then(() => null, () => null), new Promise((resolve) => { timer = setTimeout(() => resolve(null), appearanceRestoreWaitMs); })]);
+    await Promise.race([launchStore, launchLink.then(() => null, () => null), new Promise((resolve) => { timer = setTimeout(() => resolve(null), appearanceRestoreWaitMs); })]);
     clearTimeout(timer);
   }
   return appearance.restore();
@@ -346,6 +353,10 @@ const disappearing = createDisappearing({ store: () => openStore, linked: () => 
 // Stories (MSGR-23.4-DESKTOP): received stories (messages.ts hands each decrypted one over) each kept in a sealed inbox/story/ record
 // of the same store, swept at launch (composeLink, before the link flow) and by ONE unref'd timer for the next expiresAt.
 const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
+// The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
+// ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
+const privacy = createPrivacy({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
+  emit: (event) => accountSync.emit(event) });
 // The chat row menu (MSGR-13.7-DESKTOP): Pin / Unpin applies one convPinSync locally and seals it to this account's other devices
 // (emit); Delete (this device only) purges this computer's copy behind a local tombstone and is given no sender at all.
 const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
@@ -437,7 +448,7 @@ function composeUnlink(): UnlinkService {
   const renewing = renewingPorts({ context: () => link.context(), watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
     probe: httpsProbe(probeSend),
     markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
-    wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store'); throw error; } } },
+    wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store-unavailable'); throw error; } } },
   () => idle.recordUse());
   renewal = renewing;
   return createUnlinkService(renewing.ports);
@@ -460,9 +471,10 @@ function composePrekeys() {
     exclusive: (work) => initialSync.exclusive(work) });
 }
 let prekeys = composePrekeys();
-async function openWindow(): Promise<void> {
+async function openWindow(pending?: Promise<number>): Promise<void> {
   // MSGR-16.5-DESKTOP AC2: the OS text size, read for each window opened, is its rem base (text-size.ts), so all type scales.
-  const scale = await osTextScale(process.platform, execTextSize);
+  // MSGR-11.162-DESKTOP: the launch window takes the read whenReady started beside the appearance wait (no serial stacking).
+  const scale = await (pending ?? osTextScale(process.platform, execTextSize));
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
     minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload, defaultFontSize: defaultFontSizeFor(scale) } });
   mainWindow.webContents.setWindowOpenHandler(() => windowOpenAction());
@@ -524,6 +536,8 @@ void app.whenReady().then(async () => {
     ...appearanceBoundary(() => appearance, paintTheme), // MSGR-16.5-DESKTOP: System / Light / Dark per device.
     // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
     ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)),
+    // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
+    ...privacyBoundary(() => privacy),
     // MSGR-23.13-DESKTOP: the story viewer: the frozen order, a story's stage, viewed LOCALLY, a photo over the attachment path +
     // the isolated worker under the one media protection, the STORED link through shell.openExternal, and the story's chat row.
     ...storiesViewerBoundary({ stories: () => (link.context().state === 'ready-for-initial-sync' ? stories : null), now: Date.now, monotonic: () => performance.now(),
@@ -541,14 +555,16 @@ void app.whenReady().then(async () => {
     void deviceStore();
     // MSGR-12.10-DESKTOP: the launch idle check runs before the watcher starts; an expired computer wipes and relinks
     // (wipeOnce makes the old service's start() inert), and the hourly check keeps the clock while it runs.
+    launchStore = new Promise((resolve) => { storeOpened = resolve; });
     launchLink = composeLink();
     void launchLink.then(() => idle.check()).then(() => unlink.start(), () => unlink.start());
     idleTimer = setInterval(() => { void idle.check(); }, checkIntervalMs);
     idleTimer.unref();
     disappearing.start((fn, ms) => { const t = setInterval(fn, ms); t.unref(); return () => clearInterval(t); });
-  } else link = staticLinkFlow('failed', 'store');
+  } else link = staticLinkFlow('failed', 'store-unavailable');
+  const firstScale = osTextScale(process.platform, execTextSize);
   paintTheme(await restoredAppearance());
-  void openWindow();
+  void openWindow(firstScale);
   updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
 });
