@@ -63,6 +63,21 @@ test('MSGR-15.18 AC5 protection is consulted before profile/list reads and a pro
   assert.deepEqual([answer.state, answer.width, answer.height, answer.rgba], ['protected', 0, 0, '']);
 });
 
+test('MSGR-15.18 AC5 protection answers `protected` for an unlisted or blocked ref too, so any probe row sees a lock; reveal allowed keeps found: false / none', () => {
+  const ref = 'a'.repeat(32), other = 'b'.repeat(32);
+  let allowed = false;
+  const store = { get: (ns, id) => ns === 'profile' && id === 'account-state' ? { format: 'msgr-account-state/1', versions: { 'block:peer': [1, '1'] } } : undefined };
+  const profiles = { own: () => 'own', revision: () => 0, name: () => null, about: () => '', picture: () => { throw new Error('picture read'); } };
+  const chats = { members: () => [{ row: { ref, kind: 'direct', title: 'A person' }, aci: 'peer', groupId: null }], pending: () => [] };
+  const handler = profileBoundary(() => profiles, () => chats, () => store, () => ({ revealAllowed: () => allowed }), () => 0)['profiles.view'];
+  for (const r of [ref, other]) {
+    const answer = handler({ ref: r, index: -1 });
+    assert.deepEqual([answer.found, answer.state, answer.name, answer.rgba], [false, 'protected', '', ''], r === ref ? 'blocked while protected' : 'unlisted while protected');
+  }
+  allowed = true;
+  for (const r of [ref, other]) assert.deepEqual([handler({ ref: r, index: -1 }).found, handler({ ref: r, index: -1 }).state], [false, 'none']);
+});
+
 test('MSGR-15.18 AC5 the renderer script has no authority but the bridge: no network, file, storage or Node access, no image URL', async () => {
   const source = await read('src/renderer/profile.js');
   assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|WebSocket|require\(|import\(|localStorage|indexedDB|\.src\s*=|createObjectURL|innerHTML|eval\(|new Function/);

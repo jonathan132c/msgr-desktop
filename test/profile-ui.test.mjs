@@ -462,6 +462,54 @@ test('MSGR-15.18 the protection tick asks a row whose answer carries no pixels; 
   } finally { await f.cleanup(); }
 });
 
+/** The table with no group or Note to Self listed and every direct chat but Pat's blocked on the phone (still listed for Unblock). */
+async function blockedFixture() {
+  const f = await tableFixture();
+  for (const m of f.h.chats.members().filter((m) => m.row.kind !== 'direct')) await f.h.chats.removeLocal(m.id);
+  const blocked = f.h.chats.members().filter((m) => m.row.kind === 'direct' && m.aci !== table[0].aci);
+  await f.h.phoneSends(blocked.map((m) => events.blockSync(f.h.clock.now++, m.aci, true)));
+  await f.settled('blocks applied');
+  return { f, blockedRefs: new Set(blocked.map((m) => m.row.ref)) };
+}
+
+test('MSGR-15.18 AC5 the protection tick reads a blocked row\'s found: false as no lock (pictures stay); a protected answer still clears', async () => {
+  const { f, blockedRefs } = await blockedFixture();
+  try {
+    const view = await loadChatsUi((channel, payload) => f.call(channel, payload), { profile: true });
+    await view.until(() => view.rows.dataset.pictures === '1', 'initial picture pass'); await view.idle();
+    const pat = view.row('Pat Profile'), canvas = painted(pat.children[0]);
+    assert.ok(canvas, 'Pat\'s picture is up');
+    assert.ok(view.rows.children.filter((r) => r.dataset.ref).every((r) => r === pat || blockedRefs.has(r.dataset.ref)), 'only Pat and blocked rows listed');
+    assert.ok(blockedRefs.size >= 2, 'blocked rows stay listed');
+    for (let round = 0; round < 3; round++) {
+      const from = view.calls.length;
+      view.tick(); await view.idle();
+      const asks = view.calls.slice(from).filter((c) => c.channel === 'profiles.view').map((c) => JSON.parse(c.payload).ref);
+      assert.ok(blockedRefs.has(asks[0]), `round ${round}: the tick probes a blocked row (found: false, state none)`);
+      assert.equal(view.rows.dataset.pictures, '1', `round ${round}: no row picture withdrawn`);
+      assert.equal(painted(pat.children[0]), canvas, `round ${round}: the same canvas stays painted`);
+    }
+    f.protection.screenLocked(true); view.tick();
+    await view.until(() => view.rows.dataset.pictures === '0', 'a lock seen through the blocked probe row withdraws pictures');
+    assert.equal(painted(pat.children[0]), null);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-15.18 AC3 a blocked direct chat\'s details heading is its row title, never "Unknown" while a value exists', async () => {
+  const { f } = await blockedFixture();
+  try {
+    const view = await loadChatsUi((channel, payload) => f.call(channel, payload), { profile: true });
+    await view.until(() => view.rows.dataset.pictures === '1', 'initial picture pass'); await view.idle();
+    for (const [title, heading] of [['Wes Contact', 'Wes Contact'], ['Unknown', 'Unknown'], ['tia.12', 'tia.12']]) {
+      view.by('details-members').dataset.state = 'reset';
+      view.row(title).click();
+      await view.until(() => view.by('details-members').dataset.state === 'person', `${title}: details answered`);
+      assert.equal((await f.call('profiles.view', { ref: view.row(title).dataset.ref, index: -1 })).found, false, `${title}: the boundary withholds the blocked profile`);
+      assert.equal(view.by('details-title').textContent, heading, `${title}: the details heading`);
+    }
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-15.18 AC3 switching chats discards the previous chat\'s delayed name, about and picture', async () => {
   const f = await tableFixture();
   let pending;

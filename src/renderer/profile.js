@@ -141,7 +141,7 @@
     const v = await view(row.dataset.ref);
     if (!current()) return;
     if (!paint(head, v) || !paint(detailsAvatar, v)) return;
-    if (heading) write(heading, row.dataset.kind === 'group' ? 'Group details' : str(v?.name) || 'Unknown');
+    if (heading) write(heading, row.dataset.kind === 'group' ? 'Group details' : str(v?.name) || str(row.dataset.title) || 'Unknown');
     if (detailsAvatar) {
       detailsAvatar.hidden = !v || v.found !== true || row.dataset.kind === 'group';
       // The initials square takes the row's tint, as ui.js paints the header's, so one person reads the same in both.
@@ -178,12 +178,12 @@
   rows.addEventListener('click', () => { void Promise.resolve().then(details); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) protect(); else void refresh(); });
   // One ask a second withdraws pixels on a screen lock and repaints after unlock, even though no picture is then showing. It
-  // reads only state and found, so it asks a row whose answer carries no pixels when one exists (a group, or a person shown
+  // reads only state (a blocked or unlisted row answers found: false yet still reports `protected`), so it asks a row whose answer carries no pixels when one exists (a group, or a person shown
   // without a picture); only a list where every row shows a picture costs one picture's RGBA a second.
   const tick = () => setTimeout(async () => {
     const listed = document.hidden ? [] : Array.from(rows.children).filter((r) => r.dataset.ref);
     const row = listed.find((r) => r.dataset.kind === 'group') ?? listed.find((r) => avatarOf(r)?.dataset.picture !== 'ready') ?? listed[0];
-    if (row) { const v = await view(row.dataset.ref); if (!v || v.state === 'protected' || v.found !== true) protect(); else if (guarded) await refresh(); }
+    if (row) { const v = await view(row.dataset.ref); if (!v || v.state === 'protected') protect(); else if (guarded) await refresh(); }
     tick();
   }, 1000);
   tick();

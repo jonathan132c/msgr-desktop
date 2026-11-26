@@ -121,7 +121,8 @@ export function profileBoundary(profiles: () => Profiles, chats: () => Chats, st
       if (!isRef(ref) || !Number.isInteger(index) || index < -1 || index >= maxListedMembers) throw refused();
       const allowed = protection().revealAllowed();
       const t = target(ref, index), p = profiles();
-      if (!t) return empty(false, 'none', null);
+      // An unlisted or blocked ref still reports protection, so the renderer's tick sees a lock through any probe row.
+      if (!t) return empty(false, allowed ? 'none' : 'protected', null);
       const about = t.aci ? p.about(t.aci) ?? '' : '';
       if (!allowed) return empty(true, 'protected', t, about);
       const picture = t.aci ? p.picture(t.aci) : null;
