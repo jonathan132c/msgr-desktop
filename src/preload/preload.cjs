@@ -63,7 +63,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete',
   'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',
   'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status',
-  'appearance.status', 'appearance.set',
+  'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
   'stories.status', 'stories.list', 'stories.setEnabled',
   'privacy.status', 'privacy.set']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)

@@ -70,7 +70,7 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
-  block: withBlock = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false } = {}) {
+  block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -94,6 +94,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const blockSource = withBlock ? await read('block.js').catch(() => '') : '';
   const blockHtml = withBlock || folders || withDeletes ? await read('index.html').catch(() => '') : '';
   const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
+  const voiceSource = withVoice ? await read('voice.js') : '';
   const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [], focusCalls = [];
@@ -468,8 +469,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     '(prefers-reduced-motion: reduce)': reducedMotion };
   const mediaListeners = {};
   // innerWidth / innerHeight: the modeled window's viewport (MSGR-14.4-DESKTOP quote.js keeps its menu inside it).
+  // MSGR-19.3-DESKTOP: window focus / blur fire only through setFocus(); every other window event (MSGR-14.24-DESKTOP
+  // voice.js's pagehide) is heard on the document root, where the tests dispatch it.
   const windowListeners = {};
-  const window = { innerWidth: 1280, innerHeight: 800, addEventListener: (type, fn) => { (windowListeners[type] ??= []).push(fn); }, matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
+  const window = { innerWidth: 1280, innerHeight: 800, addEventListener: (type, fn) => {
+    if (type === 'focus' || type === 'blur') (windowListeners[type] ??= []).push(fn); else root.addEventListener(type, fn); },
+    matchMedia: (q) => ({ get matches() { return media[q] ?? false; },
     addEventListener(type, fn) { if (type === 'change') (mediaListeners[q] ??= []).push(fn); } }) };
   const setMedia = (q, value) => { media[q] = value; for (const fn of mediaListeners[q] ?? []) fn({ matches: value, media: q }); };
   class MutationObserver { constructor(fn) { this.fn = fn; }
@@ -639,8 +644,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     region.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
     if (toastSource !== '') vm.runInContext(toastSource, context);
   }
-  // MSGR-15.7-DESKTOP: with `block: true` the production Block / Unblock script runs last, as in index.html.
+  // MSGR-15.7-DESKTOP: with `block: true` the production Block / Unblock script runs after the toasts, as in index.html.
   if (withBlock && blockSource !== '') vm.runInContext(blockSource, context);
+  // MSGR-14.24-DESKTOP: with `voice: true` the production voice-note controls run last, as in index.html.
+  if (withVoice) vm.runInContext(voiceSource, context);
 
   // `ms` (optional) widens the stall bound for a wait behind a real main-process round trip.
   // Bounded and named (a stall detector, never a sleep): 20 s (was the shared 5 s within() default), because an answer behind a wait

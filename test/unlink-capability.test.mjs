@@ -39,6 +39,8 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     'backups.status',
     // MSGR-16.5-DESKTOP: this computer's appearance (a mode word only, never synced).
     'appearance.status', 'appearance.set',
+    // MSGR-14.24-DESKTOP: received voice-note playback controls (opaque refs; no device, code or provisioning).
+    'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
     // MSGR-23.4-DESKTOP: the Stories list and its local switch (no device, code or provisioning).
     'stories.status', 'stories.list', 'stories.setEnabled',
     // MSGR-16.1-DESKTOP: the Privacy screen's settings (no device, code or provisioning).

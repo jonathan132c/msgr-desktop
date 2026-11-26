@@ -56,6 +56,30 @@ The product budget is under 400 MB with 3 windows open and media loaded (`docs/p
 
 ## Consequences
 
+MSGR-14.24-DESKTOP adds received voice playback through `voice.play`, `voice.pause`, `voice.setSpeed`, `voice.stop` and
+`voice.status` (owned by `contracts/msgr-14-24-desktop.yaml`). Main re-derives live message authorization, verifies the
+ciphertext length/digest and opens native chunked AEAD once under playback's abort signal; native provisional plaintext
+is zeroed even when tag authentication throws. `findVoiceTarget` in `voice-boundary.ts` owns the live target lookup used
+by main and controlled receive/playback fixtures. Public voice requests and replies have value bounds as well as exact
+field shapes in `security.ts`. Account-state changes and incoming phone snapshots revalidate active output
+directly; history writes do so once per microtask turn, before the writer's continuation runs. A snapshot that removes chat authorization disposes playback before its subsequent progress writes and chunk
+cleanup, without waiting for a renderer status poll. Failed snapshot writes also revalidate against the state actually
+readable in storage. The private media adapter validates offsets/rates before posting, allows one load per host,
+and checks each reply against its command and the acknowledged output state (a speed change cannot start or pause audio).
+Malformed state transitions dispose the host and settle pending work. Compressed audio then crosses a typed private port to a separate,
+sandboxed Chromium process. The conversation renderer receives state only. The private host has its own in-memory
+session with cache disabled, exactly two permitted bundled assets, denied permissions/navigation and no account
+preload, store, credentials, network, key or path authority. It bounds AAC/M4A sample tables using both the declared
+audio rate and container timescale, refuses duplicate sample descriptions and checks the projected 48 kHz PCM size
+before creating AudioContext. Decoded duration, channels, sample rate and PCM size are checked again after Chromium
+decode. It retains PCM only in its heap. No playback media URL or plaintext file is created. Main synchronously mutes and destroys
+the host on lock/hide/close or unlink entry, zeroes its own buffers and invalidates late generations; unlock requires a
+fresh action. `media-protection.ts` remains the sole unchanged protection policy for images, GIFs and voice.
+Conversation controls retain the requested opaque target from trusted activation. Leaving the chat or removing that
+target's controls sends `voice.stop` even while play/status replies are in flight, cancelling main's playback generation.
+Backend availability, native audio and OS/device/signing observations remain incomplete until the controller/operator
+retains actual per-host evidence; see `docs/evidence/voice-notes-msgr-14.24-desktop.md`.
+
 - Every new privileged feature is a reviewed change to the capability registry plus its pinning tests (`test/capabilities.test.mjs`, `test/boundary.test.mjs`).
 - `npm run probe` boots the production main process and runs hostile-renderer and request-filter probes per OS (`test/probe/launcher.mjs`), producing the retained report `test/probe/reports/<platform>-<arch>.json`; `npm run check` verifies each retained report against the current launch sources (`test/probe-evidence.test.mjs`).
 - This record is pinned by `test/architecture-record.test.mjs`.

@@ -670,7 +670,7 @@ test('AC1 no query leaves the device: no socket, fetch or relay request while se
     net.Socket.prototype.connect = function (...args) { egress.push('socket'); return connect.apply(this, args); };
     globalThis.fetch = (...args) => { egress.push('fetch'); return fetch(...args); };
     const requests = f.h.requests.length, outbox = f.h.mailbox.outbox().length;
-    // The ports a search is composed from: only store, linked and now exist, and only they are read.
+    // Only store, linked, now and the optional local change notification are read; no network port exists.
     const ports = new Proxy({ store: () => f.h.store(), linked: () => true, now: () => T }, { get: (t, k) => { touched.add(String(k)); return t[k]; } });
     const s = createMessageSearch(ports);
     await s.recordMessageHistory(history);
@@ -680,7 +680,7 @@ test('AC1 no query leaves the device: no socket, fetch or relay request while se
     assert.deepEqual(egress, []);
     assert.equal(f.h.requests.length, requests, 'no relay request');
     assert.equal(f.h.mailbox.outbox().length, outbox, 'nothing queued to send');
-    assert.deepEqual([...touched].sort(), ['linked', 'now', 'store']);
+    assert.deepEqual([...touched].sort(), ['changed', 'linked', 'now', 'store']);
     for (const file of ['src/main/search.ts', 'src/main/search-boundary.ts']) {
       const source = await readFile(new URL(`../${file}`, import.meta.url), 'utf8');
       assert.doesNotMatch(source, /https|fetch\(|socket|enqueue|node:(net|http|dns|tls)|from '\.\/(unlink-ports|delivery|delivery-ports|sync-ports|link-ports|outbox)\.js'/, file);

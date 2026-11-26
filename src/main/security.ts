@@ -22,6 +22,10 @@ export function mayRequest(url: string, rendererRoot: string): boolean {
 export function windowOpenAction() { return { action: 'deny' } as const; }
 /** Every permission request and permission check is refused. */
 export function permissionDecision(): false { return false; }
+/** The private audio process can load exactly its page and script, never another bundled file or a media URL. */
+export function mayVoiceMediaRequest(url: string, entry: string): boolean {
+  return entry.startsWith('file:///') && entry.endsWith('/voice-media.html') && (url === entry || url === new URL('./voice-media.js', entry).href);
+}
 
 /** Shared listing cap; kept here so response validation and sync-boundary need no runtime cycle. */
 export const maxListedConversations = 500;
@@ -210,6 +214,10 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * nothing creates, uploads, restores or schedules a backup or touches a recovery key. Strings only; no id, key or epoch crosses.
  * appearance.status and appearance.set (MSGR-16.5-DESKTOP, appearance-boundary.ts): this computer's System /
  * Light / Dark choice as ONE sealed device-store record; the mode word re-derived against the closed set. Never synced.
+ * voice.play / voice.pause / voice.setSpeed / voice.stop / voice.status (MSGR-14.24-DESKTOP, voice-boundary.ts):
+ * received-note controls by opaque chat/message refs, rates 1/1.5/2 and a bounded revision wait. Responses are bounded
+ * state, current opaque ref, position/duration in milliseconds, rate and revision. No compressed audio or PCM crosses
+ * this public registry. The private decoder/output port is bound to its own sandboxed host, without this preload.
  * stories.status, stories.list and stories.setEnabled (MSGR-23.4-DESKTOP, stories-boundary.ts, newest last): the Stories rail
  * entry's switch state and change revision, one list row by index (name, meta line, New / Viewed, an opaque per-launch ref) and
  * the local Settings > Privacy Stories switch (off deletes every stored story). No aci, group id, content or key crosses.
@@ -222,6 +230,7 @@ const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
 const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) as FieldSpec;
 const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec;
+const voiceView = Object.freeze({ schemaVersion: 'number', state: 'string', messageRef: 'string', position: 'number', duration: 'number', rate: 'number', revision: 'number' }) as FieldSpec;
 const imagePixels = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec;
 const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string', username: 'string' }) as FieldSpec;
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
@@ -370,6 +379,11 @@ export const capabilities = Object.freeze({
     status: 'string', plan: 'string', lastBackup: 'string', note: 'string' }) as FieldSpec }),
   'appearance.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', mode: 'string' }) as FieldSpec }),
   'appearance.set': Object.freeze({ request: Object.freeze({ mode: 'string' }) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
+  'voice.play': Object.freeze({ request: Object.freeze({ chatRef: 'string', messageRef: 'string' }) as FieldSpec, response: voiceView }),
+  'voice.pause': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec, response: voiceView }),
+  'voice.setSpeed': Object.freeze({ request: Object.freeze({ messageRef: 'string', rate: 'number' }) as FieldSpec, response: voiceView }),
+  'voice.stop': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: voiceView }),
+  'voice.status': Object.freeze({ request: Object.freeze({ revision: 'number' }) as FieldSpec, response: voiceView }),
   'stories.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' }) as FieldSpec }),
   'stories.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
@@ -387,6 +401,7 @@ type FolderDone = { schemaVersion: number; done: boolean };
 type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
+type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
@@ -489,6 +504,11 @@ export interface CapabilityContract {
     note: string } };
   'appearance.status': { request: Record<string, never>; response: { schemaVersion: number; mode: string } };
   'appearance.set': { request: { mode: string }; response: { schemaVersion: number; saved: boolean } };
+  'voice.play': { request: { chatRef: string; messageRef: string }; response: VoiceView };
+  'voice.pause': { request: { messageRef: string }; response: VoiceView };
+  'voice.setSpeed': { request: { messageRef: string; rate: number }; response: VoiceView };
+  'voice.stop': { request: Record<string, never>; response: VoiceView };
+  'voice.status': { request: { revision: number }; response: VoiceView };
   'stories.status': { request: Record<string, never>; response: { schemaVersion: number; enabled: boolean; rows: number; revision: number } };
   'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
   'stories.setEnabled': { request: { on: boolean }; response: FolderDone };
@@ -528,12 +548,28 @@ function conversationRows(value: unknown): value is readonly SyncConversationRow
   }
   return true;
 }
+const voiceRef = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
+/** Only bounded playback state can cross the public voice boundary, even if a handler returns a mistyped native result. */
+function boundedVoiceView(value: Record<string, unknown>): boolean {
+  return value.schemaVersion === 1 && typeof value.state === 'string'
+    && ['idle', 'loading', 'playing', 'paused', 'transport', 'decrypt', 'decode', 'failed', 'protected'].includes(value.state)
+    && (value.messageRef === '' || voiceRef(value.messageRef))
+    && Number.isSafeInteger(value.position) && Number(value.position) >= 0
+    && Number.isSafeInteger(value.duration) && Number(value.duration) >= Number(value.position) && Number(value.duration) <= 600_000
+    && [1, 1.5, 2].includes(Number(value.rate)) && Number.isSafeInteger(value.revision) && Number(value.revision) >= 0;
+}
 /** Fail-closed validation: a typed request only for a registered channel with an exactly-shaped payload. */
 export function validateCapabilityRequest(channel: unknown, payload: unknown): CapabilityVerdict {
   if (typeof channel !== 'string' || !Object.hasOwn(capabilities, channel)) return { ok: false, reason: 'unknown-capability' };
   const known = channel as Capability;
   const spec = capabilities[known].request;
   if (!exactRecord(payload, spec)) return { ok: false, reason: 'malformed-request' };
+  if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
+    || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
+    || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
+    || (known === 'voice.status' && (!Number.isSafeInteger(payload.revision) || Number(payload.revision) < -1))) {
+    return { ok: false, reason: 'malformed-request' };
+  }
   // MSGR-11.130: three exact forms on the existing channel. Cancellation conveys no message authority.
   if (known === 'attachments.animation') {
     const ref = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
@@ -567,7 +603,8 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || (verdict.channel === 'sync.conversations' && response.schemaVersion !== 1)
       || (verdict.channel === 'chats.list' && (typeof response.activity !== 'number' || !Number.isSafeInteger(response.activity) || response.activity < 0))
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
-        && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))) throw new Error('capability refused');
+        && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
+      || (verdict.channel.startsWith('voice.') && !boundedVoiceView(response))) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
   return response;
 }

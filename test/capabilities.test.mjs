@@ -66,6 +66,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'backups.status',
       // MSGR-16.5-DESKTOP: this computer's System / Light / Dark appearance (a mode word only, never synced).
       'appearance.status', 'appearance.set',
+      // MSGR-14.24-DESKTOP: received voice-note playback controls by opaque refs.
+      'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
       // MSGR-23.4-DESKTOP: the Stories rail entry's list and the local Settings > Privacy Stories switch, newest last.
       'stories.status', 'stories.list', 'stories.setEnabled',
       // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.

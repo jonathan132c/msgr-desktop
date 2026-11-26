@@ -1,0 +1,69 @@
+key: MSGR-14.24-DESKTOP
+status: proposed
+provenance:
+  source: input/desktop-2026-10-23/original-spec.md
+  ownership: input/desktop-2026-10-23/coverage.md
+implementation:
+  codec: src/main/attachments-codec.ts
+  storage: src/main/attachments.ts
+  historyStorage: src/main/history-import.ts
+  playback: src/main/voice-playback.ts
+  boundary: src/main/voice-boundary.ts
+  authorizationSignals:
+    - src/main/search.ts
+    - src/main/account-sync.ts
+    - src/main/sync.ts
+  isolatedMedia: src/main/voice-media-electron.ts
+  privateProtocol: msgr-voice-media/1
+  wire: MSGR-5.5-IOS
+  contentType: audio/mp4
+  container: AAC-in-M4A
+  durationUnit: milliseconds
+  storedFormat: msgr-attachment/1
+  optionalStoredFields:
+    - duration
+    - viewOnce
+  capabilities:
+    - voice.play
+    - voice.pause
+    - voice.setSpeed
+    - voice.stop
+    - voice.status
+  publicView:
+    - schemaVersion
+    - state
+    - messageRef
+    - position
+    - duration
+    - rate
+    - revision
+  rates: [1, 1.5, 2]
+  publicBounds:
+    schemaVersion: 1
+    reference: empty-current-ref-or-32-lowercase-hex
+    requestReference: 32-lowercase-hex
+    states: [idle, loading, playing, paused, transport, decrypt, decode, failed, protected]
+    positionDurationUnit: integer-milliseconds
+    maxDuration: 600000
+    position: between-zero-and-duration
+    revision: nonnegative-safe-integer
+    requestRevisionMinimum: -1
+    revisionWaitMs: 1000
+  restrictions:
+    - Received, live, non-view-once message of a currently listed unblocked chat only.
+    - Account-state and snapshot writes directly revalidate active playback before subsequent receive bookkeeping; history writes revalidate once per microtask turn, before the writer's continuation runs.
+    - Missing legacy duration is readable; unknown legacy viewOnce never authorizes playback.
+    - One private sandboxed output host at a time, no account preload or network authority.
+    - Private commands validate offsets and rates before posting; one load per host; speed replies must preserve output state.
+    - Before decoding, declared audio rate and container timescale bound sample-table duration and projected 48 kHz PCM size; duplicate sample descriptions refuse.
+    - Concurrent status callers share one bounded revision wait; state changes and protection reset all waiting callers.
+    - Main-process crypto; digest before one cancellable opening pass; provisional plaintext erased on authentication failure.
+    - In-memory isolated decoding; no playback plaintext files or media URLs.
+    - Lock, hide, minimize, close and unlink invalidate output immediately; unlock never resumes.
+    - Leaving the active chat or removing its voice controls cancels pending playback before play/status replies arrive.
+    - Phone owns registration, link authorization and recovery keys.
+  recordingOwner: MSGR-14.13-DESKTOP
+evidence:
+  record: docs/evidence/voice-notes-msgr-14.24-desktop.md
+  status: incomplete
+  reason: Changed sources await controller build, lint, compiled suites, AAC backend/UI producers and affected evidence refreshes; native observations stay incomplete.

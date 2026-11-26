@@ -57,6 +57,8 @@ import { createUsernames } from '../dist/main/username.js';
 import { createChatBlock } from '../dist/main/chat-block.js';
 import { chatBlockBoundary } from '../dist/main/chat-block-boundary.js';
 import { usernameBoundary } from '../dist/main/username-boundary.js';
+import { voiceBoundary } from '../dist/main/voice-boundary.js';
+import { createVoicePlayback } from '../dist/main/voice-playback.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
 const idle = { state: 'idle', reason: '', offeredVersion: '', notes: '' };
@@ -64,6 +66,8 @@ const updateHandlers = updateBoundary({ snapshot: () => idle, install: async () 
 const linkHandlers = linkBoundary(() => staticLinkFlow('unconfigured'));
 const unlinked = () => Object.freeze({ state: 'unlinked' });
 const refused = async () => { throw new Error('unused'); };
+const voiceHandlers = voiceBoundary(() => createVoicePlayback({ allowed: () => false, target: () => null, open: refused,
+  output: () => { throw new Error('unused'); }, now: () => 0, wallNow: () => 0, timer: () => () => {} }));
 const unlinkService = createUnlinkService({ context: unlinked, watch: refused, probe: refused, markUnlink: refused, deleteDevice: refused, wipe: async () => {}, delay: refused });
 const unlinkHandlers = unlinkBoundary({ context: unlinked, unlink: () => unlinkService, pendingRevocation: async () => false });
 const idleExpiry = createIdleExpiry({ linked: () => false, read: () => undefined, write: refused, now: () => 0, monotonic: () => 0, expire: refused });
@@ -206,14 +210,14 @@ test('the native boundary module exports only its capability handler table, hold
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
     && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
     && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('stories.') && !c.startsWith('privacy.')), ['boundary.status']);
+    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
-    appearanceHandlers, storiesHandlers, privacyHandlers].map((table) => Object.keys(table));
+    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

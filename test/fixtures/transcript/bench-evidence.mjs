@@ -47,7 +47,7 @@ export function openPaintTarget(perOpen) {
   return { proposedMs: targets.openPaintMs, metric: openMetric, measuredMs, warmMet, coldMetric: coldOpenMetric, coldMs, coldMet, met: warmMet && coldMet };
 }
 export const scrollMetric = 'mean frames per second over the programmatic scroll, from the recorded requestAnimationFrame timestamps';
-export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/search-boundary.ts', 'src/main/device-store.ts', 'src/main/security.ts',
+export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/search-api.ts','src/main/search-boundary.ts', 'src/main/device-store.ts', 'src/main/security.ts',
   'src/preload/preload.cjs', 'src/renderer/index.html', 'src/renderer/workspace.css', 'src/renderer/ui.js', 'src/renderer/chats.js', 'src/renderer/search.js',
   'src/renderer/multichat.js', 'src/renderer/transcript.js', 'src/renderer/folders.js', 'src/renderer/requests.js', 'test/perf/transcript-bench.mjs', 'test/fixtures/transcript/bench-evidence.mjs',
   'test/fixtures/fake-secret-store.mjs',
@@ -72,7 +72,7 @@ export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/searc
   // MSGR-14.7-DESKTOP: the Delete for me script the entrypoint loads (every row carries its Delete action).
   'src/renderer/delete.js',
   // MSGR-16.5-DESKTOP: the appearance script loaded beside the transcript (its status poll runs only while Settings shows).
-  'src/renderer/appearance.js',
+  'src/renderer/appearance.js', 'src/renderer/voice.js',
   // MSGR-19.3-DESKTOP: the in-app toast script and its theme file.
   'src/renderer/toasts.js', 'src/renderer/toasts.css',
   // MSGR-16.1-DESKTOP: the privacy queue disappearing.ts now shares and the privacy script the entrypoint loads.

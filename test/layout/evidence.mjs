@@ -62,6 +62,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-16.5-DESKTOP: the script restoring the shared theme in every window; the measured text-size scaling and the
   // Appearance previews' token colours (test/layout/text-size.mjs) and the token renderer that emits their mode-fixed names.
   'src/renderer/appearance.js', 'test/layout/text-size.mjs', 'design/tokens/validate.mjs',
+  // MSGR-14.24-DESKTOP: the received voice-note playback controls script.
+  'src/renderer/voice.js',
   // MSGR-19.3-DESKTOP: the in-app toast script, its theme file and the layout probe's toast measurement.
   'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs',
   // MSGR-23.4-DESKTOP: the Stories column's script (its styles live in workspace.css above).

@@ -466,6 +466,15 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .msg-file-action:focus-visible, .msg-gif-play:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-own .msg-file-action:focus-visible, .msg-own .msg-gif-play:focus-visible { outline-color: var(--color-on-accent); }
 button:disabled { cursor: default; }
+/* MSGR-14.24-DESKTOP: no playback artboard in Desktop.dc.html. Reuse the file controls and shared tokens. */
+.msg-voice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.msg-voice-speed { min-width: var(--size-control); min-height: var(--size-control); padding: 0 var(--space-2);
+  border: var(--ws-line) solid currentColor; border-radius: var(--ws-control-radius); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.msg-voice-speed:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.msg-voice-note { flex-basis: 100%; font-size: var(--ws-meta-size); }
+/* aria-disabled (never `disabled`, which would drop keyboard focus): muted and inert-looking, still focusable. */
+.msg-voice .msg-file-action[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
+.msg-voice-speed[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
 /* MSGR-11.70-DESKTOP: a disabled accent or icon button (New message, Search in chat, Add attachment, Send until their scripts
    enable them) is muted like the existing disabled controls (shell.css #update-install:disabled, .chat-search / .viewer-head
    .button-icon:disabled). No new value, keyed off :disabled alone, so a script enabling a control lifts it. */

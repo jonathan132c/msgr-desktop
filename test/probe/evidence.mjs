@@ -50,7 +50,7 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-13.2-DESKTOP: the chat list module and boundary main.ts composes at launch, and the chat list / New message script.
   'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/renderer/chats.js',
   // MSGR-13.3-DESKTOP: the on-device search module and boundary main.ts composes at launch, and the search script.
-  'src/main/search.ts', 'src/main/search-boundary.ts', 'src/renderer/search.js',
+  'src/main/search.ts', 'src/main/search-api.ts', 'src/main/search-boundary.ts', 'src/renderer/search.js',
   // MSGR-13.8-DESKTOP: the multi-chat layout module and boundary main.ts composes at launch, and the multi-chat script.
   'src/main/chat-layout.ts', 'src/main/chat-layout-boundary.ts', 'src/renderer/multichat.js',
   // MSGR-12.11-DESKTOP: the account-state sync main.ts composes at launch beside the initial sync, its codec and reducers.
@@ -115,6 +115,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/appearance.ts', 'src/main/appearance-boundary.ts', 'src/renderer/appearance.js',
   // MSGR-16.5-DESKTOP review round 1: the OS text-size reader main.ts runs for every window it opens.
   'src/main/text-size.ts',
+  // MSGR-14.24-DESKTOP: received voice-note playback: the service, its isolated media host, lifecycle and boundary, and its scripts.
+  'src/main/voice-playback.ts', 'src/main/voice-media.ts', 'src/main/voice-media-electron.ts', 'src/main/voice-lifecycle.ts', 'src/main/voice-boundary.ts',
+  'src/preload/voice-media.cjs', 'src/renderer/voice.js', 'src/renderer/voice-media.html', 'src/renderer/voice-media.js',
   // MSGR-19.3-DESKTOP: the in-app toast script and its theme file.
   'src/renderer/toasts.js', 'src/renderer/toasts.css',
   // MSGR-23.4-DESKTOP: the store-backed Stories service, its typed boundary and the renderer's new capability caller.

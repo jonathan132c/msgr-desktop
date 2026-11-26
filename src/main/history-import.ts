@@ -271,7 +271,7 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
         files: [...files].sort((a, b) => a.position - b.position).map((f) => {
           const key = partKey(archiveKey, f.part), p = parts[f.part]!;
           const stored = { attachmentId: p.attachmentId, contentType: f.contentType, key: key.toString('base64'), nonce, digest: p.digest, size: f.size,
-            fileName: f.fileName, stored: true };
+            fileName: f.fileName, stored: true, duration: f.durationMs, viewOnce: false };
           key.fill(0);
           return stored;
         }) });
