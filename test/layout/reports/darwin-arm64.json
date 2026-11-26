@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-21.3-DESKTOP",
+  "ticket": "MSGR-11.59-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "cc5e58247fe4ffa9880bfbb5a8cafd187ba4f2dbc046b058ee58c66ca5dcf696",
-  "startedAt": "2026-11-23T22:11:22.677Z",
+  "sourceDigest": "0de72349f8e63b3294932ea95cfc8b8b500f7b3f2a2e427b9b83f57df18d56d0",
+  "startedAt": "2026-11-25T01:08:34.301Z",
   "result": "pass",
   "checks": [
     {
@@ -93,6 +93,39 @@
           "bottom": 0,
           "shown": false
         }
+      }
+    },
+    {
+      "name": "MSGR-11.59: at 1280 px the link screen's layout is the design's 980 px wide, inside the 48 px / 24 px page padding, centred",
+      "pass": true,
+      "observed": {
+        "view": "link",
+        "width": 1280,
+        "page": {
+          "x": 126,
+          "y": 0,
+          "w": 1028,
+          "h": 1094,
+          "right": 1154,
+          "bottom": 1094,
+          "shown": true
+        },
+        "layout": {
+          "x": 150,
+          "y": 48,
+          "w": 980,
+          "h": 448,
+          "right": 1130,
+          "bottom": 496,
+          "shown": true
+        },
+        "clientWidth": 980,
+        "padding": [
+          "48px",
+          "24px",
+          "48px",
+          "24px"
+        ]
       }
     },
     {
@@ -892,6 +925,76 @@
           8,
           8,
           8
+        ]
+      }
+    },
+    {
+      "name": "1280: MSGR-11.77 a 256-character folder pill is one 36 px line inside the strip, its name cut by an ellipsis",
+      "pass": true,
+      "observed": {
+        "strip": {
+          "x": 84,
+          "y": 108,
+          "w": 295,
+          "h": 124,
+          "right": 379,
+          "bottom": 232,
+          "shown": true
+        },
+        "pill": {
+          "x": 92,
+          "y": 152,
+          "w": 279,
+          "h": 36,
+          "right": 371,
+          "bottom": 188,
+          "shown": true
+        },
+        "overflow": "ellipsis",
+        "wrap": "nowrap",
+        "cut": true,
+        "chars": 256
+      }
+    },
+    {
+      "name": "1280: MSGR-11.77 the open chat-row menu covers the top rows and moves none of them",
+      "pass": true,
+      "observed": {
+        "before": [
+          278,
+          344,
+          410,
+          476,
+          542,
+          608,
+          674
+        ],
+        "menu": {
+          "x": 92,
+          "y": 278,
+          "w": 279,
+          "h": 271,
+          "right": 371,
+          "bottom": 549,
+          "shown": true
+        },
+        "rows": [
+          278,
+          344,
+          410,
+          476,
+          542,
+          608,
+          674
+        ],
+        "after": [
+          278,
+          344,
+          410,
+          476,
+          542,
+          608,
+          674
         ]
       }
     },
@@ -5064,6 +5167,48 @@
             "duration": "0s",
             "easing": "ease"
           }
+        },
+        "long": {
+          "one": {
+            "inner": 800,
+            "inset": 16,
+            "cards": [
+              {
+                "y": 16,
+                "h": 380.9765625,
+                "bottom": 396.9765625,
+                "openScroll": 303,
+                "openClient": 303
+              }
+            ]
+          },
+          "three": {
+            "inner": 800,
+            "inset": 16,
+            "cards": [
+              {
+                "y": 16,
+                "h": 249.3359375,
+                "bottom": 265.3359375,
+                "openScroll": 303,
+                "openClient": 171
+              },
+              {
+                "y": 275.3359375,
+                "h": 249.328125,
+                "bottom": 524.6640625,
+                "openScroll": 303,
+                "openClient": 171
+              },
+              {
+                "y": 534.6640625,
+                "h": 249.3359375,
+                "bottom": 784,
+                "openScroll": 303,
+                "openClient": 171
+              }
+            ]
+          }
         }
       }
     },
@@ -5135,6 +5280,52 @@
       }
     },
     {
+      "name": "toasts: a lone long toast shows its whole message; three long toasts stay inside the window",
+      "pass": true,
+      "observed": {
+        "one": {
+          "inner": 800,
+          "inset": 16,
+          "cards": [
+            {
+              "y": 16,
+              "h": 380.9765625,
+              "bottom": 396.9765625,
+              "openScroll": 303,
+              "openClient": 303
+            }
+          ]
+        },
+        "three": {
+          "inner": 800,
+          "inset": 16,
+          "cards": [
+            {
+              "y": 16,
+              "h": 249.3359375,
+              "bottom": 265.3359375,
+              "openScroll": 303,
+              "openClient": 171
+            },
+            {
+              "y": 275.3359375,
+              "h": 249.328125,
+              "bottom": 524.6640625,
+              "openScroll": 303,
+              "openClient": 171
+            },
+            {
+              "y": 534.6640625,
+              "h": 249.3359375,
+              "bottom": 784,
+              "openScroll": 303,
+              "openClient": 171
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element's type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion",
       "pass": true,
       "observed": {
@@ -5147,8 +5338,8 @@
           16,
           24
         ],
-        "elements": 659,
-        "textElements": 219,
+        "elements": 701,
+        "textElements": 226,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
@@ -5373,26 +5564,108 @@
       "observed": [
         {
           "theme": "light",
-          "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
-          "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
-          "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+          "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
+          "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
+          "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
           "tokens": {
             "light-color-bg": "rgb(247, 248, 244)",
             "light-color-accent": "rgb(74, 106, 0)",
             "dark-color-bg": "rgb(15, 19, 21)",
             "dark-color-accent": "rgb(200, 241, 105)"
+          },
+          "lines": {
+            "light-color-line": "rgb(213, 218, 211)",
+            "dark-color-line": "rgb(42, 51, 56)",
+            "light-color-line-strong": "rgb(169, 178, 172)",
+            "color-raised": "rgb(233, 236, 230)",
+            "color-line": "rgb(213, 218, 211)"
+          },
+          "cards": [
+            {
+              "choice": "system",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(169, 178, 172)",
+              "outgoing": [
+                "rgb(74, 106, 0)",
+                "rgb(200, 241, 105)"
+              ]
+            },
+            {
+              "choice": "light",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(213, 218, 211)",
+              "outgoing": [
+                "rgb(74, 106, 0)"
+              ]
+            },
+            {
+              "choice": "dark",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(42, 51, 56)",
+              "outgoing": [
+                "rgb(200, 241, 105)"
+              ]
+            }
+          ],
+          "navBorder": {
+            "width": "1px",
+            "color": "rgb(233, 236, 230)"
           }
         },
         {
           "theme": "dark",
-          "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
-          "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
-          "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+          "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
+          "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
+          "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
           "tokens": {
             "light-color-bg": "rgb(247, 248, 244)",
             "light-color-accent": "rgb(74, 106, 0)",
             "dark-color-bg": "rgb(15, 19, 21)",
             "dark-color-accent": "rgb(200, 241, 105)"
+          },
+          "lines": {
+            "light-color-line": "rgb(213, 218, 211)",
+            "dark-color-line": "rgb(42, 51, 56)",
+            "light-color-line-strong": "rgb(169, 178, 172)",
+            "color-raised": "rgb(31, 38, 42)",
+            "color-line": "rgb(42, 51, 56)"
+          },
+          "cards": [
+            {
+              "choice": "system",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(169, 178, 172)",
+              "outgoing": [
+                "rgb(74, 106, 0)",
+                "rgb(200, 241, 105)"
+              ]
+            },
+            {
+              "choice": "light",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(213, 218, 211)",
+              "outgoing": [
+                "rgb(74, 106, 0)"
+              ]
+            },
+            {
+              "choice": "dark",
+              "previewToGroup": 10,
+              "labelToHint": 2,
+              "border": "rgb(42, 51, 56)",
+              "outgoing": [
+                "rgb(200, 241, 105)"
+              ]
+            }
+          ],
+          "navBorder": {
+            "width": "1px",
+            "color": "rgb(31, 38, 42)"
           }
         }
       ]
@@ -5620,6 +5893,35 @@
         "bottom": 800,
         "shown": true
       }
+    },
+    "linkWidth": {
+      "view": "link",
+      "width": 1280,
+      "page": {
+        "x": 126,
+        "y": 0,
+        "w": 1028,
+        "h": 1094,
+        "right": 1154,
+        "bottom": 1094,
+        "shown": true
+      },
+      "layout": {
+        "x": 150,
+        "y": 48,
+        "w": 980,
+        "h": 448,
+        "right": 1130,
+        "bottom": 496,
+        "shown": true
+      },
+      "clientWidth": 980,
+      "padding": [
+        "48px",
+        "24px",
+        "48px",
+        "24px"
+      ]
     },
     "onboarding": {
       "onboarding": {
@@ -6418,6 +6720,68 @@
           "selected": false,
           "role": "tab"
         }
+      ]
+    },
+    "longFolderTab": {
+      "strip": {
+        "x": 84,
+        "y": 108,
+        "w": 295,
+        "h": 124,
+        "right": 379,
+        "bottom": 232,
+        "shown": true
+      },
+      "pill": {
+        "x": 92,
+        "y": 152,
+        "w": 279,
+        "h": 36,
+        "right": 371,
+        "bottom": 188,
+        "shown": true
+      },
+      "overflow": "ellipsis",
+      "wrap": "nowrap",
+      "cut": true,
+      "chars": 256
+    },
+    "rowMenu": {
+      "before": [
+        278,
+        344,
+        410,
+        476,
+        542,
+        608,
+        674
+      ],
+      "menu": {
+        "x": 92,
+        "y": 278,
+        "w": 279,
+        "h": 271,
+        "right": 371,
+        "bottom": 549,
+        "shown": true
+      },
+      "rows": [
+        278,
+        344,
+        410,
+        476,
+        542,
+        608,
+        674
+      ],
+      "after": [
+        278,
+        344,
+        410,
+        476,
+        542,
+        608,
+        674
       ]
     },
     "1280-collapsed": {
@@ -9440,31 +9804,155 @@
           "duration": "0s",
           "easing": "ease"
         }
+      },
+      "long": {
+        "one": {
+          "inner": 800,
+          "inset": 16,
+          "cards": [
+            {
+              "y": 16,
+              "h": 380.9765625,
+              "bottom": 396.9765625,
+              "openScroll": 303,
+              "openClient": 303
+            }
+          ]
+        },
+        "three": {
+          "inner": 800,
+          "inset": 16,
+          "cards": [
+            {
+              "y": 16,
+              "h": 249.3359375,
+              "bottom": 265.3359375,
+              "openScroll": 303,
+              "openClient": 171
+            },
+            {
+              "y": 275.3359375,
+              "h": 249.328125,
+              "bottom": 524.6640625,
+              "openScroll": 303,
+              "openClient": 171
+            },
+            {
+              "y": 534.6640625,
+              "h": 249.3359375,
+              "bottom": 784,
+              "openScroll": 303,
+              "openClient": 171
+            }
+          ]
+        }
       }
     },
     "appearancePreviews": [
       {
         "theme": "light",
-        "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
-        "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
-        "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+        "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
+        "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
+        "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
         "tokens": {
           "light-color-bg": "rgb(247, 248, 244)",
           "light-color-accent": "rgb(74, 106, 0)",
           "dark-color-bg": "rgb(15, 19, 21)",
           "dark-color-accent": "rgb(200, 241, 105)"
+        },
+        "lines": {
+          "light-color-line": "rgb(213, 218, 211)",
+          "dark-color-line": "rgb(42, 51, 56)",
+          "light-color-line-strong": "rgb(169, 178, 172)",
+          "color-raised": "rgb(233, 236, 230)",
+          "color-line": "rgb(213, 218, 211)"
+        },
+        "cards": [
+          {
+            "choice": "system",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(169, 178, 172)",
+            "outgoing": [
+              "rgb(74, 106, 0)",
+              "rgb(200, 241, 105)"
+            ]
+          },
+          {
+            "choice": "light",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(213, 218, 211)",
+            "outgoing": [
+              "rgb(74, 106, 0)"
+            ]
+          },
+          {
+            "choice": "dark",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(42, 51, 56)",
+            "outgoing": [
+              "rgb(200, 241, 105)"
+            ]
+          }
+        ],
+        "navBorder": {
+          "width": "1px",
+          "color": "rgb(233, 236, 230)"
         }
       },
       {
         "theme": "dark",
-        "light": "linear-gradient(to top, rgb(74, 106, 0) 0px, rgb(74, 106, 0) 12px, rgb(247, 248, 244) 12px)",
-        "dark": "linear-gradient(to top, rgb(200, 241, 105) 0px, rgb(200, 241, 105) 12px, rgb(15, 19, 21) 12px)",
-        "system": "linear-gradient(to right, rgb(247, 248, 244) 50%, rgb(15, 19, 21) 50%)",
+        "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
+        "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
+        "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
         "tokens": {
           "light-color-bg": "rgb(247, 248, 244)",
           "light-color-accent": "rgb(74, 106, 0)",
           "dark-color-bg": "rgb(15, 19, 21)",
           "dark-color-accent": "rgb(200, 241, 105)"
+        },
+        "lines": {
+          "light-color-line": "rgb(213, 218, 211)",
+          "dark-color-line": "rgb(42, 51, 56)",
+          "light-color-line-strong": "rgb(169, 178, 172)",
+          "color-raised": "rgb(31, 38, 42)",
+          "color-line": "rgb(42, 51, 56)"
+        },
+        "cards": [
+          {
+            "choice": "system",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(169, 178, 172)",
+            "outgoing": [
+              "rgb(74, 106, 0)",
+              "rgb(200, 241, 105)"
+            ]
+          },
+          {
+            "choice": "light",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(213, 218, 211)",
+            "outgoing": [
+              "rgb(74, 106, 0)"
+            ]
+          },
+          {
+            "choice": "dark",
+            "previewToGroup": 10,
+            "labelToHint": 2,
+            "border": "rgb(42, 51, 56)",
+            "outgoing": [
+              "rgb(200, 241, 105)"
+            ]
+          }
+        ],
+        "navBorder": {
+          "width": "1px",
+          "color": "rgb(31, 38, 42)"
         }
       }
     ],
@@ -9478,8 +9966,8 @@
         16,
         24
       ],
-      "elements": 659,
-      "textElements": 219,
+      "elements": 701,
+      "textElements": 226,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],

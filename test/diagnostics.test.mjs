@@ -390,11 +390,16 @@ test('AC2 crash store: a record that cannot fit is dropped before any stored lin
 // Absence scan over the production main process: no network or analytics path exists, so with default settings
 // there is nothing that COULD send an analytics/crash request (not merely a request that happens to fail).
 const networkPatterns = [/\bnet\.(request|fetch)\b/, /\bfetch\s*\(/, /\bhttps?\.(request|get)\b/, /from ['"](node:)?https?['"]/,
-  /\bsubmitURL\b/, /uploadToServer\s*:\s*true/, /setUploadToServer/, /import[^;]*\b(analytics|telemetry|sentry|segment|mixpanel)\b/i];
+  /\bsubmitURL\b/, /uploadToServer\s*:\s*true/, /setUploadToServer/, /import[^;]*\b(analytics|telemetry|sentry|segment|mixpanel)\b/i,
+  // MSGR-11.59-DESKTOP N1: the global WebSocket needs no import, so a socket constructor is its own pattern.
+  /\bnew\s+WebSocket\b/];
 const networkHits = (text) => networkPatterns.filter((p) => p.test(text)).map(String);
 test('AC1 no request: the scan catches a planted network or upload call (not vacuous)', () => {
   for (const planted of ["net.request('https://x')", "await fetch('https://x')", "https.request(opts)", "import https from 'node:https'",
-    "crashReporter.start({ submitURL: 'https://x', uploadToServer: true })", "import { init } from 'analytics'"]) {
+    "crashReporter.start({ submitURL: 'https://x', uploadToServer: true })", "import { init } from 'analytics'",
+    // MSGR-11.59 N1: no earlier pattern matched a socket constructor. The fix IS this scan, so the overlaid pre-fix run
+    // (fixtures/provisioning/prefix-red-msgr-11-59.mjs) cannot show it red; the gap is the base pattern list itself.
+    "new WebSocket('wss://x')"]) {
     assert.notDeepEqual(networkHits(planted), [], planted);
   }
 });
@@ -407,9 +412,13 @@ test('AC1 no request: the scan catches a planted network or upload call (not vac
 // (DELETE /v1/devices/:id and the 401 probe, same origin, only while linked). The fourth is MSGR-14.10-DESKTOP's
 // attachment-ports signedTransfer (a bare https PUT/GET of ciphertext to the server-minted signed URL, no credential).
 // The fifth is MSGR-14.16-DESKTOP's link-preview-ports (the sending computer's https GET of the page a user explicitly asked
-// to preview, every hop's address validated first, no credential). All are pinned to exactly their known hits.
+// to preview, every hop's address validated first, no credential). MSGR-11.59-DESKTOP N1: the two main-process sockets are
+// reviewed paths too: link-ports socketChannel's provisioning wss socket (MSGR-12.6-DESKTOP, to the configured origin only)
+// and unlink-ports' authenticated wss /v1/websocket watcher (MSGR-12.9 / 12.12-DESKTOP, only while linked); each module's
+// one `new WebSocket` is part of its pin. All are pinned to exactly their known hits.
 const updateNetwork = Object.freeze({ updater: [String(networkPatterns[1])], 'update-ports': [String(networkPatterns[3])],
-  'link-ports': [String(networkPatterns[3])], 'unlink-ports': [String(networkPatterns[3])], 'attachment-ports': [String(networkPatterns[3])],
+  'link-ports': [String(networkPatterns[3]), String(networkPatterns[8])],
+  'unlink-ports': [String(networkPatterns[3]), String(networkPatterns[8])], 'attachment-ports': [String(networkPatterns[3])],
   'link-preview-ports': [String(networkPatterns[3])] });
 test('AC1 no request: the compiled main process and its sources contain no network, upload or analytics call', async () => {
   const files = [];
@@ -459,7 +468,9 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     // MSGR-16.12-DESKTOP: the Settings list, Appearance / Privacy, the generated license list and release notes and Help and About.
     // MSGR-16.5-DESKTOP: appearance.js, the per-device appearance.
     ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
-      '<script src="./gif.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      '<script src="./gif.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>',
+      // MSGR-16.1-DESKTOP: the Settings > Privacy script.
+      '<script src="./privacy.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
       '<script src="./sounds-settings.js" defer>', '<script src="./sounds.js" defer>',
       // MSGR-23.4-DESKTOP: the Stories list and its Settings > Privacy switch.
@@ -590,10 +601,13 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   // MSGR-23.4-DESKTOP: the Stories list and its local switch.
   const stories = await readFile(new URL('contracts/msgr-23-4-desktop.yaml', root), 'utf8');
   const storiesList = [...(stories.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  // MSGR-16.1-DESKTOP: the Privacy screen.
+  const privacy = await readFile(new URL('contracts/msgr-16-1-desktop.yaml', root), 'utf8');
+  const privacyList = [...(privacy.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...storiesList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...storiesList, ...privacyList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

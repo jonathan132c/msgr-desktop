@@ -567,6 +567,32 @@ test('MSGR-13.10 an unchanged chat re-derives its transcript without re-reading 
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-11.163 N3 a chat evicted from the 4-chat derive cache by reading four others keeps its unchanged revision; a real change still moves it', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    const s = createMessageSearch({ store: () => f.h.store(), linked: () => true, now: () => f.clock.now });
+    const fifth = { conversationId: 'conv-fifth', id: 'f1', at: T - minute, outgoing: false, text: 'A fifth chat', expiresAt: null };
+    await s.recordMessageHistory([fifth]);
+    const revision = (id) => s.transcript(chatRef(id), null).revision;
+    // As toasts.js's arrival scan does: read four OTHER chats while one stays open (the LRU holds four).
+    const readOthers = () => { for (const id of ['conv-priya', 'conv-jonas', 'conv-request', 'conv-fifth']) revision(id); };
+    const r1 = revision('conv-mara');
+    readOthers();
+    assert.equal(revision('conv-mara'), r1, 'evicted, then re-derived unchanged: the revision is kept (no full row refetch)');
+    await s.recordMessageHistory([{ ...fifth, id: 'f2', text: 'Unrelated' }]);
+    readOthers();
+    assert.equal(revision('conv-mara'), r1, 'an unrelated write keeps it across the eviction too');
+    await s.recordMessageHistory([{ conversationId: 'conv-mara', id: 'm9', at: T - minute, outgoing: true, text: 'Queued here', expiresAt: null, sending: true }]);
+    readOthers();
+    const r2 = revision('conv-mara');
+    assert.notEqual(r2, r1, 'a real change to the evicted chat moves its revision');
+    assert.equal(await s.markSent('conv-mara', 'm9'), true);
+    readOthers();
+    assert.notEqual(revision('conv-mara'), r2, 'and so does the relay ack (the sending marker is part of what it shows)');
+  } finally { await f.cleanup(); }
+});
+
 test('AC2 deleted messages: an explicit delete removes the message and its postings; a re-delivery stays deleted', async () => {
   const f = await searchFixture();
   try {

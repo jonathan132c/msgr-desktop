@@ -50,8 +50,8 @@
       "hidden": false,
       "text": "This version of the app can no longer send or receive messages. Update it to continue.",
       "rows": [
-        "Pending",
-        "Pending"
+        "Waiting for update",
+        "Waiting for update"
       ],
       "prompt": {
         "hidden": false,
@@ -66,8 +66,8 @@
       "hidden": false,
       "text": "This version of the app can no longer send or receive messages. Update it to continue.",
       "rows": [
-        "Pending",
-        "Pending"
+        "Waiting for update",
+        "Waiting for update"
       ],
       "prompt": {
         "hidden": false,

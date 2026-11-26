@@ -20,7 +20,8 @@ import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
 import { createQuoteAuthors } from '../../../dist/main/quotes.js';
 // MSGR-11.134-DESKTOP: read through the namespace, so this harness still loads on a pre-fix base (no such export: nothing is
 // routed to the deadlines there) for the retained red run (fixtures/typing/prefix-red.mjs <base> MSGR-11.134).
-const { createMessages, typingSendDeadlineMs } = messagesModule;
+// MSGR-11.79-DESKTOP: firstFetchWaitMs likewise (absent on the base: nothing is routed to fetchWaits there).
+const { createMessages, typingSendDeadlineMs, firstFetchWaitMs } = messagesModule;
 import { reactionsBoundary } from '../../../dist/main/reactions-boundary.js';
 import { createPins } from '../../../dist/main/pins.js';
 import { pinsBoundary } from '../../../dist/main/pins-boundary.js';
@@ -82,9 +83,11 @@ function compose(h, state) {
   // GET /v1/keys over the production httpsKeyBundle, counted: every call, and how many were in flight at once (each answer
   // is held for one event-loop turn, as a real round trip is, so fetches started together are seen together).
   const fetches = { calls: 0, inFlight: 0, peak: 0 }, keyBundle = httpsKeyBundle(h.http);
+  // MSGR-11.79-DESKTOP: a scenario may hold every GET /v1/keys round trip (holdFetches: a stalled download) until release().
+  let fetchHold = null;
   const fetchBundle = async (...args) => {
     fetches.calls++; fetches.inFlight++; fetches.peak = Math.max(fetches.peak, fetches.inFlight);
-    try { await new Promise((resolve) => setImmediate(resolve)); return await keyBundle(...args); } finally { fetches.inFlight--; }
+    try { if (fetchHold) { fetchHold.enter(); await fetchHold.released; } await new Promise((resolve) => setImmediate(resolve)); return await keyBundle(...args); } finally { fetches.inFlight--; }
   };
   /** msgr-server storeGroupBatch: every device of every active member (this account's own included), the sending device optional. */
   const groupAnswer = (members, body) => {
@@ -115,7 +118,10 @@ function compose(h, state) {
   };
   // The decrypt spy proves WHEN decryption was attempted; everything else is the production peer session layer.
   const decrypts = [];
+  // MSGR-11.79-DESKTOP: a scenario may take the peer session layer away (peersDown: messages.ts sees null, a `session-failed`).
+  let noPeers = false;
   const peers = (ready) => {
+    if (noPeers) return null;
     const p = messagePeers(ready);
     return p && Object.freeze({ ...p, open: (aci, d, c) => { decrypts.push({ aci, d }); return p.open(aci, d, c); },
       groupOpen: (aci, d, ...rest) => { decrypts.push({ aci, d, group: true }); return p.groupOpen(aci, d, ...rest); } });
@@ -123,8 +129,10 @@ function compose(h, state) {
   // The draftSync idle timer (messages.ts `timer` port): armed here, fired only by the scenario (fireDraftTimers).
   // MSGR-11.134-DESKTOP: the same port arms each typing round trip's deadline (typingSendDeadlineMs); those are kept apart
   // (sendDeadlines) on the harness clock and fired only by advance() once due, never by fireDraftTimers.
-  const draftTimers = [], sendDeadlines = [];
-  const timer = (fn, ms) => { const t = { ms, at: h.clock.now + ms, fn, cancelled: false }; (ms === typingSendDeadlineMs ? sendDeadlines : draftTimers).push(t); return () => { t.cancelled = true; }; };
+  // MSGR-11.79-DESKTOP: a send's first bundle-fetch wait (firstFetchWaitMs) is kept apart too (fetchWaits), fired only by advance() once due.
+  const draftTimers = [], sendDeadlines = [], fetchWaits = [];
+  const timer = (fn, ms) => { const t = { ms, at: h.clock.now + ms, fn, cancelled: false };
+    (ms === typingSendDeadlineMs ? sendDeadlines : ms === firstFetchWaitMs ? fetchWaits : draftTimers).push(t); return () => { t.cancelled = true; }; };
   // MSGR-14.3-DESKTOP: the typing service composed as main.ts composes it (synced switch, delivery online, the message path's
   // typing()); its timer port is the scenario's own (typingTimers: armed here, fired only by advance()).
   const typingTimers = [];
@@ -143,6 +151,16 @@ function compose(h, state) {
   const laneWaiters = [];
   const exclusive = (work) => { const queued = h.sync.exclusive(work); for (const w of laneWaiters.splice(0)) w(); return queued; };
   let messages = null;
+  // MSGR-11.79-DESKTOP: every put the message path makes through its store port (messagePuts: namespace, id, JSON), over the SAME
+  // store (an Object.create view: reads and every other method are the store's own).
+  const messagePuts = [], recorders = new WeakMap();
+  const messageStore = () => {
+    const s = h.store();
+    if (!s) return s;
+    if (!recorders.has(s)) recorders.set(s, Object.freeze(Object.defineProperty(Object.create(s), 'put',
+      { value: (ns, id, value) => { messagePuts.push({ ns, id, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); } })));
+    return recorders.get(s);
+  };
   const typing = createTyping({ now: () => h.clock.now, timer: typingTimer, enabled: () => typingIndicatorsOn(h.store()),
     online: () => h.session.status().state === 'online', send: (ref, action) => messages.typing(ref, action), members: () => h.chats.members() });
   // MSGR-14.2-DESKTOP: receipts composed as main.ts composes them (the message path's sendReceipt, the account sync's emit).
@@ -172,7 +190,7 @@ function compose(h, state) {
   // like `decrypts`; every call still reaches the production chat list.
   const memberReads = { count: 0 };
   const chatsPort = () => h.chats && Object.freeze({ ...h.chats, members: () => { memberReads.count++; return h.chats.members(); } });
-  messages = createMessages({ context: () => h.context(), store: () => h.store(), peers, fetchBundle, ...gate,
+  messages = createMessages({ context: () => h.context(), store: messageStore, peers, fetchBundle, ...gate,
     enqueue: (input) => h.session.enqueue(input), sendNow, received: () => h.mailbox.history().received, now: () => h.clock.now, timer,
     history: () => h.search, chats: chatsPort, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive,
     // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
@@ -214,7 +232,7 @@ function compose(h, state) {
   /** Every PUT /v1/groups/<id>/messages this computer sent, with the server's answer status. */
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
-    h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads,
+    h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
     storyTimers: () => storyTimers.filter((t) => !t.cancelled),
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
@@ -253,10 +271,21 @@ function compose(h, state) {
      */
     advance(ms) {
       h.clock.now += ms; previewClock.now += ms;
-      for (const t of sendDeadlines.filter((d) => !d.cancelled && d.at <= h.clock.now)) { t.cancelled = true; t.fn(); }
+      for (const t of [...sendDeadlines, ...fetchWaits].filter((d) => !d.cancelled && d.at <= h.clock.now)) { t.cancelled = true; t.fn(); }
       // MSGR-23.4-DESKTOP: a due story expiry timer fires through its own callback (the production expiry path; not counted).
       for (const t of storyTimers.filter((d) => !d.cancelled && d.at <= h.clock.now)) { t.cancelled = true; t.fn(); }
       const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length;
+    },
+    /** MSGR-11.79-DESKTOP: with `down` the peer session layer is unavailable (messages.ts's ports.peers answers null). */
+    peersDown(down) { noPeers = Boolean(down); },
+    /** MSGR-11.79-DESKTOP: armed, not yet fired or cancelled first bundle-fetch waits of sends. */
+    fetchWaits: () => fetchWaits.filter((t) => !t.cancelled),
+    /** MSGR-11.79-DESKTOP: holds every GET /v1/keys round trip until release(): `entered` resolves when the first one reaches the relay edge. */
+    holdFetches() {
+      let enter, release;
+      const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
+      fetchHold = { enter, released };
+      return { entered, release: () => { fetchHold = null; release(); } };
     },
     /** MSGR-11.134-DESKTOP: armed, not yet fired or cancelled typing round-trip deadlines; `armed()` counts every one ever armed. */
     sendDeadlines: Object.assign(() => sendDeadlines.filter((t) => !t.cancelled), { armed: () => sendDeadlines.length }),

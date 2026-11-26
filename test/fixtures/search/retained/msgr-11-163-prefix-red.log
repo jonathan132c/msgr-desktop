@@ -1,0 +1,77 @@
+# MSGR-11.163-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 9e21ef7c35a8 (git archive), overlaid with ONLY these test files: test/search.test.mjs, test/toasts-ui.test.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=^MSGR-11\.163  test/search.test.mjs test/toasts-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/search/prefix-red-msgr-11-163.mjs.
+TAP version 13
+# Subtest: MSGR-11.163 N3 a chat evicted from the 4-chat derive cache by reading four others keeps its unchanged revision; a real change still moves it
+not ok 1 - MSGR-11.163 N3 a chat evicted from the 4-chat derive cache by reading four others keeps its unchanged revision; a real change still moves it
+  ---
+  duration_ms: 554.783542
+  type: 'test'
+  location: '<base>/test/search.test.mjs:570:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    evicted, then re-derived unchanged: the revision is kept (no full row refetch)
+    
+    '6' !== '1'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '1'
+  actual: '6'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/search.test.mjs:582:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.163 N4: toasts.css caps each card so three fit the window, and the Open area scrolls
+not ok 2 - MSGR-11.163 N4: toasts.css caps each card so three fit the window, and the Open area scrolls
+  ---
+  duration_ms: 1.937584
+  type: 'test'
+  location: '<base>/test/toasts-ui.test.mjs:210:1'
+  failureType: 'testCodeFailure'
+  error: 'capped at the viewport minus the inset on both edges'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: ' position: relative; box-sizing: border-box; border-radius: var(--toast-radius); background: var(--color-surface); color: var(--color-text); border: var(--toast-border) solid var(--color-line); box-shadow: var(--toast-shadow); padding: var(--toast-padding); display: flex; flex-direction: column; gap: var(--toast-gap); pointer-events: auto; animation: toast-in var(--toast-duration) var(--toast-easing) both; '
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/toasts-ui.test.mjs:214:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.163 N5: an untinted row’s toast avatar is neutral like its row, a green row’s stays green
+not ok 3 - MSGR-11.163 N5: an untinted row’s toast avatar is neutral like its row, a green row’s stays green
+  ---
+  duration_ms: 402.283625
+  type: 'test'
+  location: '<base>/test/toasts-ui.test.mjs:221:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /background:\s*var\(--color-raised\)/. Input:
+    
+    ' width: var(--toast-avatar-size); height: var(--toast-avatar-size); border-radius: var(--toast-avatar-radius); background: var(--color-accent-soft); color: var(--color-accent); font-weight: var(--toast-weight); font-size: var(--toast-body-size); display: flex; align-items: center; justify-content: center; flex-shrink: 0; '
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: ' width: var(--toast-avatar-size); height: var(--toast-avatar-size); border-radius: var(--toast-avatar-radius); background: var(--color-accent-soft); color: var(--color-accent); font-weight: var(--toast-weight); font-size: var(--toast-body-size); display: flex; align-items: center; justify-content: center; flex-shrink: 0; '
+  operator: 'match'
+  stack: |-
+    file://<base>/test/toasts-ui.test.mjs:224:10
+    async use (file://<base>/test/toasts-ui.test.mjs:11:68)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 0
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 680.1

@@ -91,7 +91,8 @@ import type { Ready, SyncPorts } from './sync.js';
  *     the sentSync content; a received card is recorded (sanitized, search.ts `preview`) only when its url is one of the body's links.
  * All session use runs on the initial sync's serial queue (`exclusive`), never nested in an emit. Nothing logs.
  */
-export { maxGroups, maxPeers, maxRetained, maxRoster, messagesFormat, messagesRecordId, readMessagesProgress } from './messages-progress.js';
+export { legacyMessagesNamespace, legacyMessagesRecordId, maxGroups, maxPeers, maxRetained, maxRoster, messagesFormat, messagesNamespace, messagesRecordId,
+  readMessagesProgress } from './messages-progress.js';
 /** Every message outbox entry id starts with this; answered() acts only on such entries. */
 export const messageIdPrefix = 'message-';
 export const maxImmediateResends = 4, rememberedSends = 64, rememberedEnvelopes = 256;
@@ -107,6 +108,14 @@ export type EditResult = Readonly<{ state: SendState | 'expired' }>;
 export const bundleConcurrency = 8;
 /** A retained text that last failed offline is not re-tried by a 200-triggered drain for this long (doubling to the cap); a reconnect retries it once. */
 export const offlineRetryMs = 30_000, maxOfflineRetryMs = 600_000;
+/** MSGR-11.79-DESKTOP: one that last failed for another reason (no peer session layer, a seal that failed: kind `other`) waits likewise, doubling to the cap; a reconnect retries it once. */
+export const failedRetryMs = 30_000, maxFailedRetryMs = 600_000;
+/**
+ * MSGR-11.79-DESKTOP: a send's FIRST attempt waits at most this long for a GET /v1/keys session bundle (injected timer); past it the
+ * text is retained (`waiting`), the send answers and the lane is freed, while the fetch goes on and, once it brings a bundle,
+ * re-tries that text on the lane with the fetched bundle (no second request).
+ */
+export const firstFetchWaitMs = 2000;
 /** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
 export const draftSyncIdleMs = 3000, typingSendDeadlineMs = 10_000; // MSGR-11.134-DESKTOP: one typing round trip's own deadline (sendStaged)
 export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {

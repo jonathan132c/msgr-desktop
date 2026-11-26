@@ -1,0 +1,383 @@
+# MSGR-11.162-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: dbe64f73d3b891db29479ffcc5beb20ce56768c4 (git archive), overlaid with ONLY these test files: test/appearance-capability.test.mjs, test/text-size.test.mjs; built with the base sources.
+# Command: node --test test/appearance-capability.test.mjs test/text-size.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/settings/prefix-red-msgr-11-162.mjs.
+✔ the registry gains exactly appearance.status and appearance.set, appended after backups.status (then MSGR-23.4-DESKTOP stories.*): a mode word in, a mode word / saved flag out; no id, aci or key field (2.476875ms)
+✖ AC1 first paint: main.ts sets nativeTheme.themeSource from the restored record BEFORE the window loads, follows every set, and resets on a wipe (0.642583ms)
+✖ MSGR-11.162 N1: the launch restore waits for the store open only, not the rest of composeLink (disappearing sweep, stories start); the 1500 ms cap stays (0.501083ms)
+✔ AC1: appearance.set hands every closed-set mode to the session theme (main's nativeTheme), saved or not; a refused mode touches nothing (97.528292ms)
+✔ AC1: appearance.status answers Match system on a fresh store; appearance.set persists Light / Dark / System and status follows (production dispatcher) (179.412ms)
+✔ a mode outside the closed set, a malformed payload, extra fields or a foreign sender is refused whole before anything is written (87.610833ms)
+✔ an off-schema stored record answers Match system and is never overwritten through the capability (85.143583ms)
+✔ AC2 Windows: TextScaleFactor (100..225 %) is the scale; anything else reads as no setting (0.919625ms)
+✔ AC2 GNOME: text-scaling-factor (0.5..3) is the scale; anything else reads as no setting (0.145583ms)
+✔ AC2: the scale becomes the window's default font size (the rem base): 16 px at 1, 24 px at 1.5; a non-scale is 16 (0.086ms)
+✔ AC2: osTextScale asks each OS its own setting through the runner (no shell); a failure, an off-range value or macOS is 1 (0.421875ms)
+✖ AC2 wiring: main.ts reads the OS text size for every window it opens and passes it as webPreferences.defaultFontSize (3.2545ms)
+✖ MSGR-11.162 N2: the first window's OS text-size read starts before the launch appearance wait, so the two run concurrently; later windows still read fresh (0.99425ms)
+✖ MSGR-11.162 N3: reg and gsettings run from their absolute system paths, never a search-path lookup; any other program is refused (osTextScale: 16 px) (0.371333ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 9
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 527.8465
+
+✖ failing tests:
+
+test at test/appearance-capability.test.mjs:49:1
+✖ AC1 first paint: main.ts sets nativeTheme.themeSource from the restored record BEFORE the window loads, follows every set, and resets on a wipe (0.642583ms)
+  AssertionError [ERR_ASSERTION]: before the window exists, so its first paint is right
+      at TestContext.<anonymous> (file://<base>/test/appearance-capability.test.mjs:56:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/appearance-capability.test.mjs:61:1
+✖ MSGR-11.162 N1: the launch restore waits for the store open only, not the rest of composeLink (disappearing sweep, stories start); the 1500 ms cap stays (0.501083ms)
+  AssertionError [ERR_ASSERTION]: composeLink signals the open store BEFORE the sweep and the stories start
+      at TestContext.<anonymous> (file://<base>/test/appearance-capability.test.mjs:65:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/text-size.test.mjs:52:1
+✖ AC2 wiring: main.ts reads the OS text size for every window it opens and passes it as webPreferences.defaultFontSize (3.2545ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /const scale = await \(pending \?\? osTextScale\(process\.platform, execTextSize\)\);/. Input:
+  
+  "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\n" +
+    "import { join } from 'node:path';\n" +
+    "import { performance } from 'node:perf_hooks';\n" +
+    "import { fileURLToPath, pathToFileURL } from 'node:url';\n" +
+    "import { aboutBoundary } from './about-boundary.js';\n" +
+    "import { backupsBoundary } from './backups-boundary.js';\n" +
+    "import { createAppearance, type AppearanceMode } from './appearance.js';\n" +
+    "import { appearanceBoundary } from './appearance-boundary.js';\n" +
+    "import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\n" +
+    "import { createAttachments, liveMessage, type Attachments } from './attachments.js';\n" +
+    "import { attachmentsBoundary } from './attachments-boundary.js';\n" +
+    "import { createChatActions } from './chat-actions.js';\n" +
+    "import { chatActionsBoundary } from './chat-actions-boundary.js';\n" +
+    "import { createChatFolders } from './chat-folders.js';\n" +
+    "import { chatFoldersBoundary } from './chat-folders-boundary.js';\n" +
+    "import { createChatLayout } from './chat-layout.js';\n" +
+    "import { chatLayoutBoundary } from './chat-layout-boundary.js';\n" +
+    "import { createChatRequests } from './chat-requests.js';\n" +
+    "import { chatRequestsBoundary } from './chat-requests-boundary.js';\n" +
+    "import { createChatReport } from './chat-report.js';\n" +
+    "import { chatReportBoundary } from './chat-report-boundary.js';\n" +
+    "import { createChatBlock } from './chat-block.js';\n" +
+    "import { chatBlockBoundary } from './chat-block-boundary.js';\n" +
+    "import { httpsChatBlocks } from './chat-block-ports.js';\n" +
+    "import { chatsBoundary } from './chats-boundary.js';\n" +
+    "import { createChats } from './chats.js';\n" +
+    "import { createDeliverySession } from './delivery.js';\n" +
+    "import { deliveryBoundary } from './delivery-boundary.js';\n" +
+    "import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\n" +
+    "import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\n" +
+    "import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\n" +
+    "import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\n" +
+    "import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\n" +
+    "import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\n" +
+    "import { createHistoryImport, type HistoryImport } from './history-import.js';\n" +
+    "import { idleBoundary } from './idle-boundary.js';\n" +
+    "import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\n" +
+    "import { linkBoundary } from './link-boundary.js';\n" +
+    "import { linksBoundary } from './links-boundary.js';\n" +
+    "import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\n" +
+    "import { linkPreviewBoundary } from './link-preview-boundary.js';\n" +
+    "import { previewFetcher } from './link-preview-ports.js';\n" +
+    "import { linkNative } from './link-native.js';\n" +
+    "import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\n" +
+    "import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\n" +
+    "import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\n" +
+    "import { nativeBoundary } from './native-boundary.js';\n" +
+    "import { createMessages, type Messages } from './messages.js';\n" +
+    "import { messagesBoundary } from './messages-boundary.js';\n" +
+    "import { createMessageDeletes } from './message-delete.js';\n" +
+    "import { messageDeleteBoundary } from './message-delete-boundary.js';\n" +
+    "import { createOnboarding } from './onboarding.js';\n" +
+    "import { onboardingBoundary } from './onboarding-boundary.js';\n" +
+    "import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\n" +
+    "import { createTyping, typingIndicatorsOn } from './typing.js';\n" +
+    "import { typingBoundary } from './typing-boundary.js';\n" +
+    "import { createMailbox } from './outbox.js';\n" +
+    "import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\n" +
+    "import { createReceipts } from './receipts.js';\n" +
+    "import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\n" +
+    "import { createPrekeyWorker } from './prekey-ports.js';\n" +
+    "import { createSafetyNumbers } from './safety-numbers.js';\n" +
+    "import { safetyBoundary } from './safety-boundary.js';\n" +
+    "import { electronSecretStore } from './secret-store.js';\n" +
+    'import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n' +
+    "  windowPreferences, type CapabilityHandlers } from './security.js';\n" +
+    "import { createQuoteAuthors } from './quotes.js';\n" +
+    "import { reactionsBoundary } from './reactions-boundary.js';\n" +
+    "import { createPins } from './pins.js';\n" +
+    "import { pinsBoundary } from './pins-boundary.js';\n" +
+    "import { createMessageSearch } from './search.js';\n" +
+    "import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\n" +
+    "import { createDisappearing } from './disappearing.js';\n" +
+    "import { disappearingBoundary } from './disappearing-boundary.js';\n" +
+    "import { createStories } from './stories.js';\n" +
+    "import { storiesBoundary } from './stories-boundary.js';\n" +
+    "import { searchBoundary } from './search-boundary.js';\n" +
+    "import { createAccountSync, type AccountSync } from './account-sync.js';\n" +
+    "import { createInitialSync, type InitialSync } from './sync.js';\n" +
+    "import { syncBoundary } from './sync-boundary.js';\n" +
+    "import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\n" +
+    "import { unlinkBoundary } from './unlink-boundary.js';\n" +
+    "import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\n" +
+    "import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\n" +
+    "import { updateBoundary } from './update-boundary.js';\n" +
+    "import { createUsernames } from './username.js';\n" +
+    "import { usernameBoundary } from './username-boundary.js';\n" +
+    "import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\n" +
+    "import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\n" +
+    "import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n" +
+    '\n' +
+    'app.enableSandbox();\n' +
+    '// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n' +
+    '// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n' +
+    "// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n" +
+    '// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n' +
+    "// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n" +
+    '// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n' +
+    '// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n' +
+    '// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n' +
+    '// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\n' +
+    "const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\n" +
+    'const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\n' +
+    'let diagnostics: Promise<PrivateDiagnostics> | null = null;\n' +
+    'const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n' +
+    '/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\n' +
+    'async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n' +
+    '  let cipher: DiagnosticsCipher, available = true;\n' +
+    '  try {\n' +
+    '    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n' +
+    '    migrateDiagnostics(profileDir, cipher);\n' +
+    '  } catch {\n' +
+    "    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n" +
+    '    cipher = { encrypt: refused, decrypt: refused }; available = false;\n' +
+    '  }\n' +
+    '  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n' +
+    '    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },\n' +
+    '    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,\n' +
+    '    appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });\n' +
+    '}\n' +
+    '/** The diagnostics.* handlers, each awaiting the composition (a failed composition refuses, like any throwing handler). */\n' +
+    "const diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'diagnostics.setConsent'> = Object.freeze({\n" +
+    "  'diagnostics.consent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.consent'](request)),\n" +
+    "  'diagnostics.setConsent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.setConsent'](request)),\n" +
+    '});\n' +
+    "function diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }\n" +
+    'let mainWindow: BrowserWindow | null = null;\n' +
+    "const entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;\n" +
+    '// The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).\n' +
+    "const rendererRoot = new URL('./', entrypoint).href;\n" +
+    '// The sandboxed preload only bridges window.msgr.invoke over the reviewed capability channels (MSGR-12.1-DESKTOP).\n' +
+    "const preload = fileURLToPath(new URL('../preload/preload.cjs', import.meta.url));\n" +
+    '// The production updater (MSGR-16.17-DESKTOP): main-process https fetch, userData staging, OS installer hand-off.\n' +
+    '// Its trust root and feed come only from the validated build-time dist/release-config.json; a missing or invalid\n' +
+    '// file leaves it unconfigured, so it never touches the network.\n' +
+    'export c'... 41673 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/text-size.test.mjs:55:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\nimport { join } from 'node:path';\nimport { performance } from 'node:perf_hooks';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\nimport { aboutBoundary } from './about-boundary.js';\nimport { backupsBoundary } from './backups-boundary.js';\nimport { createAppearance, type AppearanceMode } from './appearance.js';\nimport { appearanceBoundary } from './appearance-boundary.js';\nimport { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\nimport { createAttachments, liveMessage, type Attachments } from './attachments.js';\nimport { attachmentsBoundary } from './attachments-boundary.js';\nimport { createChatActions } from './chat-actions.js';\nimport { chatActionsBoundary } from './chat-actions-boundary.js';\nimport { createChatFolders } from './chat-folders.js';\nimport { chatFoldersBoundary } from './chat-folders-boundary.js';\nimport { createChatLayout } from './chat-layout.js';\nimport { chatLayoutBoundary } from './chat-layout-boundary.js';\nimport { createChatRequests } from './chat-requests.js';\nimport { chatRequestsBoundary } from './chat-requests-boundary.js';\nimport { createChatReport } from './chat-report.js';\nimport { chatReportBoundary } from './chat-report-boundary.js';\nimport { createChatBlock } from './chat-block.js';\nimport { chatBlockBoundary } from './chat-block-boundary.js';\nimport { httpsChatBlocks } from './chat-block-ports.js';\nimport { chatsBoundary } from './chats-boundary.js';\nimport { createChats } from './chats.js';\nimport { createDeliverySession } from './delivery.js';\nimport { deliveryBoundary } from './delivery-boundary.js';\nimport { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\nimport { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\nimport { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\nimport { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\nimport { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\nimport { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\nimport { createHistoryImport, type HistoryImport } from './history-import.js';\nimport { idleBoundary } from './idle-boundary.js';\nimport { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\nimport { linkBoundary } from './link-boundary.js';\nimport { linksBoundary } from './links-boundary.js';\nimport { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\nimport { linkPreviewBoundary } from './link-preview-boundary.js';\nimport { previewFetcher } from './link-preview-ports.js';\nimport { linkNative } from './link-native.js';\nimport { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\nimport { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\nimport { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\nimport { nativeBoundary } from './native-boundary.js';\nimport { createMessages, type Messages } from './messages.js';\nimport { messagesBoundary } from './messages-boundary.js';\nimport { createMessageDeletes } from './message-delete.js';\nimport { messageDeleteBoundary } from './message-delete-boundary.js';\nimport { createOnboarding } from './onboarding.js';\nimport { onboardingBoundary } from './onboarding-boundary.js';\nimport { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\nimport { createTyping, typingIndicatorsOn } from './typing.js';\nimport { typingBoundary } from './typing-boundary.js';\nimport { createMailbox } from './outbox.js';\nimport { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\nimport { createReceipts } from './receipts.js';\nimport { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\nimport { createPrekeyWorker } from './prekey-ports.js';\nimport { createSafetyNumbers } from './safety-numbers.js';\nimport { safetyBoundary } from './safety-boundary.js';\nimport { electronSecretStore } from './secret-store.js';\nimport { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n  windowPreferences, type CapabilityHandlers } from './security.js';\nimport { createQuoteAuthors } from './quotes.js';\nimport { reactionsBoundary } from './reactions-boundary.js';\nimport { createPins } from './pins.js';\nimport { pinsBoundary } from './pins-boundary.js';\nimport { createMessageSearch } from './search.js';\nimport { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\nimport { createDisappearing } from './disappearing.js';\nimport { disappearingBoundary } from './disappearing-boundary.js';\nimport { createStories } from './stories.js';\nimport { storiesBoundary } from './stories-boundary.js';\nimport { searchBoundary } from './search-boundary.js';\nimport { createAccountSync, type AccountSync } from './account-sync.js';\nimport { createInitialSync, type InitialSync } from './sync.js';\nimport { syncBoundary } from './sync-boundary.js';\nimport { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\nimport { unlinkBoundary } from './unlink-boundary.js';\nimport { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\nimport { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\nimport { updateBoundary } from './update-boundary.js';\nimport { createUsernames } from './username.js';\nimport { usernameBoundary } from './username-boundary.js';\nimport { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\nimport { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\nimport { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n\napp.enableSandbox();\n// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\nconst diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\nconst earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\nlet diagnostics: Promise<PrivateDiagnostics> | null = null;\nconst withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\nasync function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n  let cipher: DiagnosticsCipher, available = true;\n  try {\n    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n    migrateDiagnostics(profileDir, cipher);\n  } catch {\n    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n    cipher = { encrypt: refused, decrypt: refused }; available = false;\n  }\n  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },\n    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,\n    appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });\n}\n/** The diagnostics.* handlers, each awaiting the composition (a failed composition refuses, like any throwing handler). */\nconst diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'diagnostics.setConsent'> = Object.freeze({\n  'diagnostics.consent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.consent'](request)),\n  'diagnostics.setConsent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.setConsent'](request)),\n});\nfunction diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }\nlet mainWindow: BrowserWindow | null = null;\nconst entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;\n// The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).\nconst rendererRoot = new URL('./', entrypoint).href;\n// The sandboxed preload only bridges window.msgr.invoke over the reviewed capability channels (MSGR-12.1-DESKTOP).\nconst preload = fileURLToPath(new URL('../preload/preload.cjs', import.meta.url));\n// The production updater (MSGR-16.17-DESKTOP): main-process https fetch, userData staging, OS installer hand-off.\n// Its trust root and feed come only from the validated build-time dist/release-config.json; a missing or invalid\n// file leaves it unconfigured, so it never touches the network.\nexport c"... 41673 more characters,
+    expected: /const scale = await \(pending \?\? osTextScale\(process\.platform, execTextSize\)\);/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/text-size.test.mjs:62:1
+✖ MSGR-11.162 N2: the first window's OS text-size read starts before the launch appearance wait, so the two run concurrently; later windows still read fresh (0.99425ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /async function openWindow\(pending\?: Promise<number>\): Promise<void> \{/. Input:
+  
+  "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\n" +
+    "import { join } from 'node:path';\n" +
+    "import { performance } from 'node:perf_hooks';\n" +
+    "import { fileURLToPath, pathToFileURL } from 'node:url';\n" +
+    "import { aboutBoundary } from './about-boundary.js';\n" +
+    "import { backupsBoundary } from './backups-boundary.js';\n" +
+    "import { createAppearance, type AppearanceMode } from './appearance.js';\n" +
+    "import { appearanceBoundary } from './appearance-boundary.js';\n" +
+    "import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\n" +
+    "import { createAttachments, liveMessage, type Attachments } from './attachments.js';\n" +
+    "import { attachmentsBoundary } from './attachments-boundary.js';\n" +
+    "import { createChatActions } from './chat-actions.js';\n" +
+    "import { chatActionsBoundary } from './chat-actions-boundary.js';\n" +
+    "import { createChatFolders } from './chat-folders.js';\n" +
+    "import { chatFoldersBoundary } from './chat-folders-boundary.js';\n" +
+    "import { createChatLayout } from './chat-layout.js';\n" +
+    "import { chatLayoutBoundary } from './chat-layout-boundary.js';\n" +
+    "import { createChatRequests } from './chat-requests.js';\n" +
+    "import { chatRequestsBoundary } from './chat-requests-boundary.js';\n" +
+    "import { createChatReport } from './chat-report.js';\n" +
+    "import { chatReportBoundary } from './chat-report-boundary.js';\n" +
+    "import { createChatBlock } from './chat-block.js';\n" +
+    "import { chatBlockBoundary } from './chat-block-boundary.js';\n" +
+    "import { httpsChatBlocks } from './chat-block-ports.js';\n" +
+    "import { chatsBoundary } from './chats-boundary.js';\n" +
+    "import { createChats } from './chats.js';\n" +
+    "import { createDeliverySession } from './delivery.js';\n" +
+    "import { deliveryBoundary } from './delivery-boundary.js';\n" +
+    "import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\n" +
+    "import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\n" +
+    "import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\n" +
+    "import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\n" +
+    "import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\n" +
+    "import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\n" +
+    "import { createHistoryImport, type HistoryImport } from './history-import.js';\n" +
+    "import { idleBoundary } from './idle-boundary.js';\n" +
+    "import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\n" +
+    "import { linkBoundary } from './link-boundary.js';\n" +
+    "import { linksBoundary } from './links-boundary.js';\n" +
+    "import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\n" +
+    "import { linkPreviewBoundary } from './link-preview-boundary.js';\n" +
+    "import { previewFetcher } from './link-preview-ports.js';\n" +
+    "import { linkNative } from './link-native.js';\n" +
+    "import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\n" +
+    "import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\n" +
+    "import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\n" +
+    "import { nativeBoundary } from './native-boundary.js';\n" +
+    "import { createMessages, type Messages } from './messages.js';\n" +
+    "import { messagesBoundary } from './messages-boundary.js';\n" +
+    "import { createMessageDeletes } from './message-delete.js';\n" +
+    "import { messageDeleteBoundary } from './message-delete-boundary.js';\n" +
+    "import { createOnboarding } from './onboarding.js';\n" +
+    "import { onboardingBoundary } from './onboarding-boundary.js';\n" +
+    "import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\n" +
+    "import { createTyping, typingIndicatorsOn } from './typing.js';\n" +
+    "import { typingBoundary } from './typing-boundary.js';\n" +
+    "import { createMailbox } from './outbox.js';\n" +
+    "import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\n" +
+    "import { createReceipts } from './receipts.js';\n" +
+    "import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\n" +
+    "import { createPrekeyWorker } from './prekey-ports.js';\n" +
+    "import { createSafetyNumbers } from './safety-numbers.js';\n" +
+    "import { safetyBoundary } from './safety-boundary.js';\n" +
+    "import { electronSecretStore } from './secret-store.js';\n" +
+    'import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n' +
+    "  windowPreferences, type CapabilityHandlers } from './security.js';\n" +
+    "import { createQuoteAuthors } from './quotes.js';\n" +
+    "import { reactionsBoundary } from './reactions-boundary.js';\n" +
+    "import { createPins } from './pins.js';\n" +
+    "import { pinsBoundary } from './pins-boundary.js';\n" +
+    "import { createMessageSearch } from './search.js';\n" +
+    "import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\n" +
+    "import { createDisappearing } from './disappearing.js';\n" +
+    "import { disappearingBoundary } from './disappearing-boundary.js';\n" +
+    "import { createStories } from './stories.js';\n" +
+    "import { storiesBoundary } from './stories-boundary.js';\n" +
+    "import { searchBoundary } from './search-boundary.js';\n" +
+    "import { createAccountSync, type AccountSync } from './account-sync.js';\n" +
+    "import { createInitialSync, type InitialSync } from './sync.js';\n" +
+    "import { syncBoundary } from './sync-boundary.js';\n" +
+    "import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\n" +
+    "import { unlinkBoundary } from './unlink-boundary.js';\n" +
+    "import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\n" +
+    "import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\n" +
+    "import { updateBoundary } from './update-boundary.js';\n" +
+    "import { createUsernames } from './username.js';\n" +
+    "import { usernameBoundary } from './username-boundary.js';\n" +
+    "import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\n" +
+    "import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\n" +
+    "import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n" +
+    '\n' +
+    'app.enableSandbox();\n' +
+    '// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n' +
+    '// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n' +
+    "// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n" +
+    '// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n' +
+    "// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n" +
+    '// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n' +
+    '// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n' +
+    '// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n' +
+    '// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\n' +
+    "const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\n" +
+    'const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\n' +
+    'let diagnostics: Promise<PrivateDiagnostics> | null = null;\n' +
+    'const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n' +
+    '/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\n' +
+    'async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n' +
+    '  let cipher: DiagnosticsCipher, available = true;\n' +
+    '  try {\n' +
+    '    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n' +
+    '    migrateDiagnostics(profileDir, cipher);\n' +
+    '  } catch {\n' +
+    "    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n" +
+    '    cipher = { encrypt: refused, decrypt: refused }; available = false;\n' +
+    '  }\n' +
+    '  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n' +
+    '    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },\n' +
+    '    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,\n' +
+    '    appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });\n' +
+    '}\n' +
+    '/** The diagnostics.* handlers, each awaiting the composition (a failed composition refuses, like any throwing handler). */\n' +
+    "const diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'diagnostics.setConsent'> = Object.freeze({\n" +
+    "  'diagnostics.consent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.consent'](request)),\n" +
+    "  'diagnostics.setConsent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.setConsent'](request)),\n" +
+    '});\n' +
+    "function diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }\n" +
+    'let mainWindow: BrowserWindow | null = null;\n' +
+    "const entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;\n" +
+    '// The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).\n' +
+    "const rendererRoot = new URL('./', entrypoint).href;\n" +
+    '// The sandboxed preload only bridges window.msgr.invoke over the reviewed capability channels (MSGR-12.1-DESKTOP).\n' +
+    "const preload = fileURLToPath(new URL('../preload/preload.cjs', import.meta.url));\n" +
+    '// The production updater (MSGR-16.17-DESKTOP): main-process https fetch, userData staging, OS installer hand-off.\n' +
+    '// Its trust root and feed come only from the validated build-time dist/release-config.json; a missing or invalid\n' +
+    '// file leaves it unconfigured, so it never touches the network.\n' +
+    'export c'... 41673 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/text-size.test.mjs:64:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\nimport { join } from 'node:path';\nimport { performance } from 'node:perf_hooks';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\nimport { aboutBoundary } from './about-boundary.js';\nimport { backupsBoundary } from './backups-boundary.js';\nimport { createAppearance, type AppearanceMode } from './appearance.js';\nimport { appearanceBoundary } from './appearance-boundary.js';\nimport { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\nimport { createAttachments, liveMessage, type Attachments } from './attachments.js';\nimport { attachmentsBoundary } from './attachments-boundary.js';\nimport { createChatActions } from './chat-actions.js';\nimport { chatActionsBoundary } from './chat-actions-boundary.js';\nimport { createChatFolders } from './chat-folders.js';\nimport { chatFoldersBoundary } from './chat-folders-boundary.js';\nimport { createChatLayout } from './chat-layout.js';\nimport { chatLayoutBoundary } from './chat-layout-boundary.js';\nimport { createChatRequests } from './chat-requests.js';\nimport { chatRequestsBoundary } from './chat-requests-boundary.js';\nimport { createChatReport } from './chat-report.js';\nimport { chatReportBoundary } from './chat-report-boundary.js';\nimport { createChatBlock } from './chat-block.js';\nimport { chatBlockBoundary } from './chat-block-boundary.js';\nimport { httpsChatBlocks } from './chat-block-ports.js';\nimport { chatsBoundary } from './chats-boundary.js';\nimport { createChats } from './chats.js';\nimport { createDeliverySession } from './delivery.js';\nimport { deliveryBoundary } from './delivery-boundary.js';\nimport { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\nimport { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\nimport { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\nimport { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\nimport { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\nimport { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\nimport { createHistoryImport, type HistoryImport } from './history-import.js';\nimport { idleBoundary } from './idle-boundary.js';\nimport { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\nimport { linkBoundary } from './link-boundary.js';\nimport { linksBoundary } from './links-boundary.js';\nimport { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\nimport { linkPreviewBoundary } from './link-preview-boundary.js';\nimport { previewFetcher } from './link-preview-ports.js';\nimport { linkNative } from './link-native.js';\nimport { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\nimport { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\nimport { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\nimport { nativeBoundary } from './native-boundary.js';\nimport { createMessages, type Messages } from './messages.js';\nimport { messagesBoundary } from './messages-boundary.js';\nimport { createMessageDeletes } from './message-delete.js';\nimport { messageDeleteBoundary } from './message-delete-boundary.js';\nimport { createOnboarding } from './onboarding.js';\nimport { onboardingBoundary } from './onboarding-boundary.js';\nimport { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\nimport { createTyping, typingIndicatorsOn } from './typing.js';\nimport { typingBoundary } from './typing-boundary.js';\nimport { createMailbox } from './outbox.js';\nimport { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\nimport { createReceipts } from './receipts.js';\nimport { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\nimport { createPrekeyWorker } from './prekey-ports.js';\nimport { createSafetyNumbers } from './safety-numbers.js';\nimport { safetyBoundary } from './safety-boundary.js';\nimport { electronSecretStore } from './secret-store.js';\nimport { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n  windowPreferences, type CapabilityHandlers } from './security.js';\nimport { createQuoteAuthors } from './quotes.js';\nimport { reactionsBoundary } from './reactions-boundary.js';\nimport { createPins } from './pins.js';\nimport { pinsBoundary } from './pins-boundary.js';\nimport { createMessageSearch } from './search.js';\nimport { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\nimport { createDisappearing } from './disappearing.js';\nimport { disappearingBoundary } from './disappearing-boundary.js';\nimport { createStories } from './stories.js';\nimport { storiesBoundary } from './stories-boundary.js';\nimport { searchBoundary } from './search-boundary.js';\nimport { createAccountSync, type AccountSync } from './account-sync.js';\nimport { createInitialSync, type InitialSync } from './sync.js';\nimport { syncBoundary } from './sync-boundary.js';\nimport { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\nimport { unlinkBoundary } from './unlink-boundary.js';\nimport { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\nimport { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\nimport { updateBoundary } from './update-boundary.js';\nimport { createUsernames } from './username.js';\nimport { usernameBoundary } from './username-boundary.js';\nimport { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\nimport { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\nimport { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n\napp.enableSandbox();\n// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\nconst diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\nconst earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\nlet diagnostics: Promise<PrivateDiagnostics> | null = null;\nconst withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\nasync function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n  let cipher: DiagnosticsCipher, available = true;\n  try {\n    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n    migrateDiagnostics(profileDir, cipher);\n  } catch {\n    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n    cipher = { encrypt: refused, decrypt: refused }; available = false;\n  }\n  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },\n    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,\n    appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });\n}\n/** The diagnostics.* handlers, each awaiting the composition (a failed composition refuses, like any throwing handler). */\nconst diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'diagnostics.setConsent'> = Object.freeze({\n  'diagnostics.consent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.consent'](request)),\n  'diagnostics.setConsent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.setConsent'](request)),\n});\nfunction diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }\nlet mainWindow: BrowserWindow | null = null;\nconst entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;\n// The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).\nconst rendererRoot = new URL('./', entrypoint).href;\n// The sandboxed preload only bridges window.msgr.invoke over the reviewed capability channels (MSGR-12.1-DESKTOP).\nconst preload = fileURLToPath(new URL('../preload/preload.cjs', import.meta.url));\n// The production updater (MSGR-16.17-DESKTOP): main-process https fetch, userData staging, OS installer hand-off.\n// Its trust root and feed come only from the validated build-time dist/release-config.json; a missing or invalid\n// file leaves it unconfigured, so it never touches the network.\nexport c"... 41673 more characters,
+    expected: /async function openWindow\(pending\?: Promise<number>\): Promise<void> \{/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/text-size.test.mjs:72:1
+✖ MSGR-11.162 N3: reg and gsettings run from their absolute system paths, never a search-path lookup; any other program is refused (osTextScale: 16 px) (0.371333ms)
+  AssertionError [ERR_ASSERTION]: text-size.ts exports the resolver
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/text-size.test.mjs:74:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -15,7 +15,7 @@ import { readLinkedDevice } from '../../../dist/main/identity-adapter.js';
 import { linkNative, prekeyNative } from '../../../dist/main/link-native.js';
 import { createMailbox } from '../../../dist/main/outbox.js';
 import { maintainPrekeys } from '../../../dist/main/prekeys.js';
-import { createAccountSync } from '../../../dist/main/account-sync.js';
+import { createAccountSync, storeIdentity } from '../../../dist/main/account-sync.js';
 import { createChats } from '../../../dist/main/chats.js';
 import { createMessageSearch } from '../../../dist/main/search.js';
 import { createInitialSync, linkedStateRecordId, syncNamespace } from '../../../dist/main/sync.js';
@@ -98,7 +98,8 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   const observed = (s) => {
     const write = (ns, id, value) => { puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); };
     // Forward every read; the listing regression observes only an aggregate count of linked-state reads, never contents.
-    if (!spied.has(s)) spied.set(s, Object.freeze({ get: (ns, id) => {
+    // [storeIdentity]: this view forwards to `s`, so state keyed by the store (account-sync.ts held privacy) is the one store's.
+    if (!spied.has(s)) spied.set(s, Object.freeze({ [storeIdentity]: s, get: (ns, id) => {
       if (ns === syncNamespace && id === linkedStateRecordId) snapshotReads++;
       return s.get(ns, id);
     }, recordToken: (ns, id) => s.recordToken(ns, id),

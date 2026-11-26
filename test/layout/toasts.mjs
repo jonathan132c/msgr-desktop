@@ -5,7 +5,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 export const toastChecks = Object.freeze([
   'toasts: both themes measure the authored region, cards, avatar, typography and controls at 1120 px',
   'toasts: real Tab input reaches Open, Dismiss, Reply and Send in order with visible focus',
-  'toasts: right-entry animation measures 260 ms and reduced motion disables it'
+  'toasts: right-entry animation measures 260 ms and reduced motion disables it',
+  'toasts: a lone long toast shows its whole message; three long toasts stay inside the window'
 ]);
 export const toastShots = (platform, arch) => ['dark', 'light'].map((theme) => `${platform}-${arch}-toasts-${theme}.png`);
 
@@ -16,7 +17,7 @@ export async function probeToasts({ win, run, until, resize, check, report, repo
   await run(`(() => {
     document.body.dataset.view = 'workspace';
     const rows = document.getElementById('chat-rows');
-    for (const [ref, name, initials, tint] of [['eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 'Mara Okafor', 'MO', 'green'], ['ffffffffffffffffffffffffffffffff', 'Dad', 'D', 'blue']]) {
+    for (const [ref, name, initials, tint] of [['eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 'Mara Okafor', 'MO', 'green'], ['ffffffffffffffffffffffffffffffff', 'Dad', 'D', 'blue'], ['dddddddddddddddddddddddddddddddd', 'Jonas', 'J', 'purple']]) {
       const row = document.createElement('button'); row.type = 'button'; row.dataset.ref = ref; row.dataset.title = name;
       row.dataset.initials = initials; row.dataset.tint = tint; row.dataset.kind = 'direct'; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false'); rows.append(row);
     }
@@ -58,7 +59,9 @@ export async function probeToasts({ win, run, until, resize, check, report, repo
     report.measurements.toasts = {};
     const files = toastShots(report.platform, report.arch);
     for (const [i, theme] of ['dark', 'light'].entries()) {
-      await run(`document.documentElement.dataset.theme = '${theme}'`, `toast ${theme} theme`);
+      // The capture waits for two frames painted after the theme switch, or it can repeat the previous theme's frame.
+      await run(`(() => { document.documentElement.dataset.theme = '${theme}';
+        return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))); })()`, `toast ${theme} theme painted`);
       const m = await run(measure, `toast ${theme} computed geometry`); report.measurements.toasts[theme] = m;
       const image = await win.webContents.capturePage(); await writeFile(new URL(files[i], reportsDir), image.toPNG());
     }
@@ -91,5 +94,20 @@ export async function probeToasts({ win, run, until, resize, check, report, repo
     report.measurements.toasts.motion = { normal: motion, reduced };
     check(toastChecks[2], motion.timings.length === 1 && motion.timings[0].duration === 260 && motion.name === 'toast-in' && motion.easing === 'cubic-bezier(0.2, 0.9, 0.3, 1.1)'
       && reduced.timings.length === 0 && reduced.name === 'none', report.measurements.toasts.motion);
+    // MSGR-11.163-DESKTOP: a long message (about 380 px of card at 360 px wide, over a third of the 800 px window) is shown
+    // whole while it is the only card, and three such cards never reach past the window's bottom inset.
+    const long = (ref) => `(() => { document.querySelectorAll('#toasts .toast-dismiss').forEach((n) => n.click());
+      ${JSON.stringify(ref)}.forEach((r) => document.getElementById('toasts').dispatchEvent(new CustomEvent('msgr:incoming', { detail: { ref: r, messages: [{ text: 'Long message for the stack. '.repeat(18) }] } })));
+      const region = document.getElementById('toasts'), cards = [...region.children], inset = parseFloat(getComputedStyle(region).top);
+      return { inner: innerHeight, inset, cards: cards.map((c) => { const b = c.getBoundingClientRect(), o = c.querySelector('.toast-open');
+        return { y: b.y, h: b.height, bottom: b.bottom, openScroll: o.scrollHeight, openClient: o.clientHeight }; }) };
+    })()`;
+    const one = await run(long(['eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee']), 'one long toast');
+    const three = await run(long(['ffffffffffffffffffffffffffffffff', 'dddddddddddddddddddddddddddddddd', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee']), 'three long toasts');
+    report.measurements.toasts.long = { one, three };
+    const lone = one.cards[0];
+    check(toastChecks[3], one.cards.length === 1 && lone.h > (one.inner - 2 * one.inset) / 3 && lone.openScroll <= lone.openClient + 1
+      && three.cards.length === 3 && three.cards.every((c) => c.bottom <= three.inner - three.inset + 1 && c.openClient > 0), report.measurements.toasts.long);
+    await run(`document.querySelectorAll('#toasts .toast-dismiss').forEach((n) => n.click()); true`, 'clear long cards');
   } finally { await media('no-preference'); win.webContents.debugger.detach(); }
 }

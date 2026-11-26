@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { aboutBoundary, aboutLinks, minOpenIntervalMs } from '../dist/main/about-boundary.js';
+import { aboutBoundary, aboutLinks, minOpenIntervalMs, versionGrammar } from '../dist/main/about-boundary.js';
 import { allowedLinkUrl } from '../dist/main/links.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 
@@ -33,6 +33,20 @@ test('MSGR-16.12 AC2: about.status answers the main process\'s own version, exac
     await assert.rejects(harness({ version }).call('about.status', {}), /capability refused/, JSON.stringify(version));
   }
   await assert.rejects(harness().call('about.status', { verbose: true }), /capability refused/, 'an extra field refuses whole');
+});
+
+test('MSGR-11.171 AC1: about.status accepts a hyphenated pre-release version (1.2.0-rc-1), the grammar the release-notes build step shares', async () => {
+  for (const version of ['1.2.0-rc-1', '1.2.0-rc.1-hotfix', '10.0.0-alpha-beta.2']) {
+    assert.deepEqual(await harness({ version }).call('about.status', {}), { schemaVersion: 1, version }, version);
+    assert.equal(versionGrammar.test(version), true, version);
+  }
+});
+
+test('MSGR-11.171 AC2: a version outside the shared grammar is still refused: "about refused" at the boundary, refused whole by the dispatcher', async () => {
+  for (const version of ['1.2.0-rc_1', '1.2.0-rc 1', '1.2.0-rc~1', '1.2.0-', 'v1.2.0-rc-1', '1.2.0-rc-1\n', `1.2.0-${'a-'.repeat(33)}`]) {
+    assert.throws(() => harness({ version }).handlers['about.status']({}), /^Error: about refused$/, JSON.stringify(version));
+    await assert.rejects(harness({ version }).call('about.status', {}), /capability refused/, JSON.stringify(version));
+  }
 });
 
 test('MSGR-16.12 AC2: about.openLink opens ONLY the fixed license URL, through allowedLinkUrl, in the injected external opener', async () => {
@@ -86,7 +100,7 @@ test('MSGR-16.12 AC2: main.ts serves the about pair over app.getVersion(), shell
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.aboutBoundary\(\{ version: \(\) => app\.getVersion\(\), open: \(url\) => shell\.openExternal\(url\), now: \(\) => performance\.now\(\) \}\)/);
   const preload = await read('src/preload/preload.cjs');
-  assert.match(preload, /'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled'\]\);/);
+  assert.match(preload, /'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set'\]\);/);
   const html = await read('src/renderer/index.html');
   assert.doesNotMatch(html, /gnu\.org|https?:\/\//, 'no URL in the page: the renderer names the link only');
 });

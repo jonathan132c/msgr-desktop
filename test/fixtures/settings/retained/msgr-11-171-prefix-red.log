@@ -1,0 +1,86 @@
+# MSGR-11.171-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 25ae8c3e33a6bec0465452e9b2ad76b94e615462 (git archive), overlaid with ONLY these test files: test/about-capability.test.mjs, test/release-notes.test.mjs, test/about-ui.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs; built with the base sources.
+# Command: node --test test/about-capability.test.mjs test/release-notes.test.mjs test/about-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/settings/prefix-red-msgr-11-171.mjs.
+✔ MSGR-16.12 AC2: the registry holds about.status {} -> {version} and about.openLink {link} -> {opened}, exactly (0.738375ms)
+✔ MSGR-16.12 AC2: about.status answers the main process's own version, exactly, and refuses a value outside the version grammar (0.592125ms)
+✖ MSGR-11.171 AC1: about.status accepts a hyphenated pre-release version (1.2.0-rc-1), the grammar the release-notes build step shares (0.126708ms)
+✔ MSGR-11.171 AC2: a version outside the shared grammar is still refused: "about refused" at the boundary, refused whole by the dispatcher (0.235375ms)
+✔ MSGR-16.12 AC2: about.openLink opens ONLY the fixed license URL, through allowedLinkUrl, in the injected external opener (0.516ms)
+✔ MSGR-16.12 AC2: an unknown name, a renderer-supplied URL or a malformed payload refuses the whole call and never reaches the opener (0.636ms)
+✔ MSGR-16.12 AC2: one open per second on the monotonic clock; a failed open answers opened: false (0.160708ms)
+✔ MSGR-16.12 AC2: no account or device secret can cross: closed field names, answers carry only the version / flag, the boundary holds no store or link port (2.671ms)
+✔ MSGR-16.12 AC2: main.ts serves the about pair over app.getVersion(), shell.openExternal and the monotonic clock; the preload bridges both channels (0.836375ms)
+✔ MSGR-16.12 AC2: Help and About shows the app version about.status answers (6.143125ms)
+✔ MSGR-16.12 AC2: release notes show only for a verified offer (update.status ready / installing); otherwise an honest none-to-show state (11.498167ms)
+✔ MSGR-16.12 AC2: the installed version's release notes show in every update state, from the build-generated release-notes.js (6.298375ms)
+✔ MSGR-16.12 AC2: release notes for another version than the running one are never shown as this version's (2.213667ms)
+✖ MSGR-11.171 AC2: a hyphenated pre-release build (1.2.0-rc-1) shows its version and keeps the installed notes the build step stamped (1.918541ms)
+✔ MSGR-11.171 AC2: a version outside the shared grammar is still refused: Unavailable, and the stamped notes are withdrawn (4.283291ms)
+✔ MSGR-16.12 AC2: without the generated release notes the section says they are unavailable, never an empty success (1.467708ms)
+✔ MSGR-16.12 AC2: the open-source licenses list this app and its runtime closure, the AGPL ones included, from the generated script (1.561666ms)
+✔ MSGR-16.12 AC2: without the generated list the section says it is unavailable, never an empty success (2.430291ms)
+✔ MSGR-16.12 AC2: no bridge or a refused bridge shows Unavailable, never a made-up version or notes, and offers no link (2.937167ms)
+✔ MSGR-16.12 AC2: only a trusted activation sends ONE about.openLink {link: license}; the main process opens the fixed URL; the answer is said (1.904875ms)
+✔ MSGR-16.12 AC2: Help and About is read again each time Settings opens (2.735167ms)
+✔ MSGR-16.12 AC2: release-notes.json carries non-empty notes for package.json's version (2.368458ms)
+✔ MSGR-16.12 AC2: npm run build wrote dist/renderer/release-notes.js exactly as the inputs give (the build step ran and is deterministic) (0.940584ms)
+✔ MSGR-16.12 AC2: an off-schema file, a duplicate version, empty notes or no entry for the version fail the step loudly and write nothing (357.736166ms)
+✔ MSGR-11.171 AC1: the build step accepts a hyphenated pre-release version (1.2.0-rc-1) and stamps it; a malformed one fails loudly, nothing written (299.60025ms)
+✖ MSGR-11.171 AC1: ONE shared version grammar: the build step imports about-boundary's versionGrammar and holds no copy of its own (0.692ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 23
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 739.423542
+
+✖ failing tests:
+
+test at test/about-capability.test.mjs:38:1
+✖ MSGR-11.171 AC1: about.status accepts a hyphenated pre-release version (1.2.0-rc-1), the grammar the release-notes build step shares (0.126708ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:453:15)
+      at Object.call (file://<base>/test/about-capability.test.mjs:18:38)
+      at TestContext.<anonymous> (file://<base>/test/about-capability.test.mjs:40:49)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/about-ui.test.mjs:76:1
+✖ MSGR-11.171 AC2: a hyphenated pre-release build (1.2.0-rc-1) shows its version and keeps the installed notes the build step stamped (1.918541ms)
+  AssertionError [ERR_ASSERTION]: Version: 1.2.0-rc-1, not Unavailable
+  + actual - expected
+  
+  + 'Unavailable'
+  - '1.2.0-rc-1'
+  
+      at TestContext.<anonymous> (file://<base>/test/about-ui.test.mjs:80:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'Unavailable',
+    expected: '1.2.0-rc-1',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/release-notes.test.mjs:87:1
+✖ MSGR-11.171 AC1: ONE shared version grammar: the build step imports about-boundary's versionGrammar and holds no copy of its own (0.692ms)
+  AssertionError [ERR_ASSERTION]: imports the about.status grammar
+      at TestContext.<anonymous> (file://<base>/test/release-notes.test.mjs:89:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "// Build step (`npm run build`, MSGR-16.12-DESKTOP): the INSTALLED version's release notes Settings > Help and About shows.\n// Reads package.json's version and the committed release-notes.json (msgr-release-notes/1: {format, releases: [{version,\n// notes}]}, versions unique) and writes dist/renderer/release-notes.js: a classic deferred renderer script (CSP script-src\n// 'self') that writes the running version's notes into #about-release-notes / #about-release-version with textContent and marks\n// them data-state ready + data-version (about.js withdraws them when about.status answers another version). Deterministic: the\n// same inputs always give the same bytes (test/release-notes.test.mjs pins the built file to them).\n// FAILS LOUDLY (exit 1, nothing written) for an off-schema file, a duplicate version or no entry for package.json's version: a\n// build that silently shows no notes, or another version's, is worse than a failed build.\n// Usage: node scripts/release-notes.mjs [--package <package.json>] [--notes <release-notes.json>] [--out <file>]\nimport { mkdir, readFile, writeFile } from 'node:fs/promises';\nimport { dirname } from 'node:path';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\n\nconst root = new URL('../', import.meta.url);\nexport const format = 'msgr-release-notes/1';\nexport const maxNotes = 4000;\nconst versionGrammar = /^\\d{1,9}\\.\\d{1,9}\\.\\d{1,9}(?:-[0-9A-Za-z.-]{1,64})?$/;\n\n/** {version, notes} for package.json's version; throws naming the first thing it cannot account for. */\nexport function releaseNotes(pkg, doc) {\n  if (typeof pkg?.version !== 'string' || !versionGrammar.test(pkg.version)) throw new Error('package.json has no valid version');\n  if (typeof doc !== 'object' || doc === null || Array.isArray(doc) || Object.keys(doc).sort().join(',') !== 'format,releases'\n    || doc.format !== format || !Array.isArray(doc.releases)) throw new Error(`release-notes.json is not ${format}`);\n  const seen = new Set();\n  for (const entry of doc.releases) {\n    if (typeof entry !== 'object' || entry === null || Array.isArray(entry) || Object.keys(entry).sort().join(',') !== 'notes,version'\n      || typeof entry.version !== 'string' || !versionGrammar.test(entry.version)) throw new Error('release-notes.json has an off-schema release');\n    if (typeof entry.notes !== 'string' || entry.notes.trim() === '' || entry.notes.length > maxNotes) throw new Error(`release ${entry.version} has no notes`);\n    if (seen.has(entry.version)) throw new Error(`release ${entry.version} is listed twice`);\n    seen.add(entry.version);\n  }\n  const found = doc.releases.find((entry) => entry.version === pkg.version);\n  if (found === undefined) throw new Error(`release-notes.json has no notes for version ${pkg.version}`);\n  return Object.freeze({ version: found.version, notes: found.notes });\n}\n\n/** The renderer script for one release: data as JSON literals, rendered with textContent only. */\nexport function renderScript({ version, notes }) {\n  return `'use strict';\n// GENERATED by scripts/release-notes.mjs (MSGR-16.12-DESKTOP) from package.json and release-notes.json at build time; never hand-edit.\n// Settings > Help and About's release notes for the installed version, written as text only.\n(() => {\n  const notes = document.getElementById('about-release-notes'), label = document.getElementById('about-release-version');\n  if (!notes || !label) return;\n  const version = ${JSON.stringify(version)};\n  notes.textContent = ${JSON.stringify(notes)};\n  notes.dataset.version = version;\n  notes.dataset.state = 'ready';\n  label.textContent = 'Version ' + version;\n  label.hidden = false;\n})();\n`;\n}\n\nconst arg = (flag, fallback) => { const at = process.argv.indexOf(flag); return at > 0 && process.argv[at + 1] ? process.argv[at + 1] : fallback; };\nif (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {\n  const pkgPath = arg('--package', fileURLToPath(new URL('package.json', root))), notesPath = arg('--notes', fileURLToPath(new URL('release-notes.json', root)));\n  const out = arg('--out', fileURLToPath(new URL('dist/renderer/release-notes.js', root)));\n  try {\n    const release = releaseNotes(JSON.parse(await readFile(pkgPath, 'utf8')), JSON.parse(await readFile(notesPath, 'utf8')));\n    await mkdir(dirname(out), { recursive: true });\n    await writeFile(out, renderScript(release));\n  } catch (error) {\n    process.stderr.write(`release-notes: ${error instanceof Error ? error.message : 'failed'}\\n`);\n    process.exit(1);\n  }\n}\n",
+    expected: /^import \{ versionGrammar \} from '\.\.\/dist\/main\/about-boundary\.js';$/m,
+    operator: 'match',
+    diff: 'simple'
+  }

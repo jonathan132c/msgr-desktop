@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chatRef, createChats } from '../dist/main/chats.js';
 import { readAccountState } from '../dist/main/account-sync-reducers.js';
-import { messagesRecordId } from '../dist/main/messages.js';
+import { readMessagesProgress } from '../dist/main/messages.js';
 import { createPins, maxPins, maxPinSkewMs } from '../dist/main/pins.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { dispatchCapability } from '../dist/main/security.js';
@@ -36,7 +36,7 @@ function stateOf(f) {
   return JSON.stringify({ manifest, segments, account: store.get('profile', 'account-state') });
 }
 /** The message path's retained sends (nothing queued for a refused call). */
-const retained = (f) => JSON.stringify(f.h.store().get('profile', messagesRecordId)?.outbound ?? []);
+const retained = (f) => JSON.stringify(readMessagesProgress(f.h.store()).outbound);
 async function untimed(f) {
   const store = f.h.store(), a = readApplied(store);
   await store.put(syncNamespace, linkedStateRecordId, { ...a, conversations: a.conversations.map((c) => (c.kind === 'direct' && c.recipientAci === alice ? { ...c, timerSeconds: 0 } : c)) });

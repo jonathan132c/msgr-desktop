@@ -1,0 +1,145 @@
+# MSGR-11.59-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 54a59babb352500f98e4e745b1dd8dff02857221 (git archive), overlaid with ONLY these test files: test/diagnostics.test.mjs, test/provisioning.test.mjs, test/link-capability.test.mjs, test/fixtures/provisioning/phone.mjs; built with the base sources.
+# Command: node --test test/diagnostics.test.mjs test/provisioning.test.mjs test/link-capability.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.0. Absolute paths redacted. Written by test/fixtures/provisioning/prefix-red-msgr-11-59.mjs.
+✔ canary fixtures: every canary marker is present in its own raw value and the fixture covers every private kind (0.776292ms)
+✔ canary matcher: a deliberately unredacted record is caught (the absence checks are not vacuous) (1.018208ms)
+✔ AC2 logs: the redacting logger keeps no canary from any error shape (0.870166ms)
+✔ AC2 identifiers only: a record is exactly {ts, event, errorName, errorCode} with the useful identifiers preserved (0.17875ms)
+✔ AC2 identifiers only: the event and error-name allowlists are frozen and carry no private data (0.244667ms)
+✔ AC2 crash payloads: crash extras keep only allowlisted, identifier-shaped build facts (0.602ms)
+✔ AC2 crash payloads: a crash record keeps only identifiers and drops every private process detail (0.327666ms)
+✔ AC1 default off: crash collection runs only for an explicit opt-in; every other consent value fails closed (0.119625ms)
+✔ AC1 no upload, AC2 no memory dumps: opt-in enables LOCAL redacted records only, never Crashpad minidumps (0.080792ms)
+✔ AC1 restart: the production store round-trips opt-in and opt-out through a fresh load from disk (57.448667ms)
+✔ AC1 restart: a missing, corrupt or off-schema consent file always loads as opted OUT, never in (12.972125ms)
+✔ AC1 restart: serialization accepts only a boolean opt-in (0.362709ms)
+✔ AC1 relay: diagnostics.setConsent relays the validated optIn to the handler (never a dropped payload) (0.187375ms)
+✔ AC1 production path: opt-in then opt-out through the dispatcher persist and apply to collection at once (0.2335ms)
+✔ AC1 production path: dispatcher + real store survive a simulated restart, and opt-out differs from never-opted on disk (28.182834ms)
+✔ AC1 + AC2 failures: a store failure is logged redacted and refused to the renderer with no detail (0.396833ms)
+✔ AC1 unavailable host: without a diagnostics cipher both channels refuse, so the toggle shows unavailable (not a fake opt-out) (0.20025ms)
+✔ AC1 unavailable host, renderer: the production toggle is disabled and reads unavailable when the consent read is refused (1.480125ms)
+✔ AC2 across errors: any throwing handler reaches the renderer only as the generic refusal (0.460417ms)
+✔ AC1 hostile requests: malformed diagnostics payloads fail closed and never reach the store (0.159042ms)
+✔ AC2 controlled crash: opted in, a real crash holding every canary leaves only redacted crash records and logs (96.13325ms)
+✔ AC1 controlled crash: default-off and a live opt-out write no crash artifact; a live opt-in collects at once (264.24675ms)
+✔ AC2 crash store: records are single-line, owner-only and bounded so a crash loop cannot grow it without limit (647.565625ms)
+✔ AC2 crash store: a record that cannot fit is dropped before any stored line is read or decrypted (4.412416ms)
+✔ AC1 no request: the scan catches a planted network or upload call (not vacuous) (0.382125ms)
+✔ AC1 no request: the compiled main process and its sources contain no network, upload or analytics call (21.002292ms)
+✔ AC2 no memory dumps: the scan catches a planted crashReporter start, and the main process contains none (0.575125ms)
+✔ UI: the renderer toggle uses only the reviewed bridge channels and loads as a bundled script under the CSP (0.626583ms)
+✔ UI: the consent disclosure names every kind of fact a crash record holds, and only those (0.227041ms)
+✔ contract: the record states the exact log-record and crash-extra fields the production builders emit (0.291625ms)
+✔ contract: the record lists the diagnostics capabilities, which with MSGR-12.1, MSGR-16.17 and MSGR-12.6 cover the whole registry (2.412042ms)
+✔ contract: the canary fixture digest is pinned so the proof inputs cannot drift silently (0.482ms)
+✔ encrypted diagnostics: ciphertext round-trips across restart, plaintext and tampering fail closed (26.645666ms)
+✔ encrypted diagnostics: absent OS store and Linux plaintext backends create no fallback (1.192416ms)
+✔ legacy diagnostics migrate atomically; plaintext consent cannot opt in and plaintext appends refuse (69.467375ms)
+✔ AC1: a fresh code is msgr://link?address=<provisioning address>&key=<base64url public key> over a REAL ephemeral key (61.532292ms)
+✔ AC1: "Show a new code" CHANGES the address and key and discards the old code, which can no longer link (26.683417ms)
+✔ AC1: an idle code that the server times out is reported as expired, distinct from an explicit new code (21.164084ms)
+✔ AC1: the link capabilities carry only state, reason and the public QR matrix through the production dispatcher (29.081333ms)
+✔ AC1: an unconfigured build shows no code and makes no request (0.247208ms)
+✔ AC1: the link screen has no input of any kind; secrets are never typed on the computer (1.26325ms)
+✔ AC1: the production link screen paints the QR while waiting and Show a new code asks for a new one (5.010292ms)
+✖ MSGR-11.59 N3: secure storage failing hides Show a new code (a no-op there); any other failure keeps it usable (1.139166ms)
+✖ MSGR-11.59 N4: the link page pads OUTSIDE the 980 px content, as DesktopLink.dc.html (shipped CSS; measured by the layout probe) (0.522ms)
+✔ AC1: the painted QR decodes, independently, to exactly the link URI (byte mode, level M, valid Reed-Solomon) (21.869959ms)
+✔ the authentic MSGR-7.3-IOS envelope opens byte-exactly through the production native adapter (1.627ms)
+✔ the test phone is the iOS producer: it reproduces the pinned ciphertext byte for byte (0.248875ms)
+✔ a tampered authentic envelope never opens (ciphertext, tag, nonce or ephemeral key) (0.579792ms)
+✔ the authentic vector carries placeholder values, so the decoder opens it and then refuses it as a link (0.309042ms)
+✔ the plaintext decoder takes exactly v/aci/identityKeyPair/linkCode and an optional non-null profileKey (0.308708ms)
+✔ AC2: a phone envelope links: native credentials, the exchange, validation, then one encrypted commit (47.861417ms)
+✔ AC2: the phone carries no device credential: the password and registration id are generated natively per link (72.243459ms)
+✔ MSGR-12.8: once linked, the history port gets the open channel and a one-decision key bound to this account, device and link code (46.900417ms)
+✔ MSGR-12.8: a link that fails hands nothing over: the channel closes and no key survives (24.021875ms)
+✔ AC2: decryption failures (tampered, wrong key, malformed, invalid identity) stop before any exchange (71.846542ms)
+✔ AC2: an expired code cannot link, on the injected clock (29.426291ms)
+✖ MSGR-11.59 N2: a waiting code expires on the injected timer with no server activity (9.0515ms)
+✖ MSGR-11.59 N2: stop, a newer code or a link cancels the timer, and a stale fire never expires the current code (9.67975ms)
+✖ MSGR-11.59 N2: the server closing the socket still expires the code (and cancels the local timer) (19.175542ms)
+✔ AC2: a replayed envelope cannot link, whether replayed to a new code or refused as used by the server (29.468125ms)
+✔ AC2: a server answer for another account, or off its schema, is validated before anything is committed (71.89075ms)
+✔ AC3: at the 5-device limit linking is refused with the exact copy and no partially linked store remains (10.471083ms)
+✔ production ports: the server origin comes only from a validated msgr-server-config/1 file (no default) (1.747ms)
+✔ production ports: the provisioning socket yields the server-allocated address, then the relayed frame, then null (0.518667ms)
+✔ AC3: the link screen shows exactly the refusal copy for device-limit (1.221167ms)
+ℹ tests 65
+ℹ suites 0
+ℹ pass 60
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1320.043708
+
+✖ failing tests:
+
+test at test/link-capability.test.mjs:159:1
+✖ MSGR-11.59 N3: secure storage failing hides Show a new code (a no-op there); any other failure keeps it usable (1.139166ms)
+  AssertionError [ERR_ASSERTION]: no inert button
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/link-capability.test.mjs:163:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/link-capability.test.mjs:171:1
+✖ MSGR-11.59 N4: the link page pads OUTSIDE the 980 px content, as DesktopLink.dc.html (shipped CSS; measured by the layout probe) (0.522ms)
+  AssertionError [ERR_ASSERTION]: the cap adds both inline paddings back
+      at TestContext.<anonymous> (file://<base>/test/link-capability.test.mjs:175:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: ' max-width: var(--link-layout-max); width: 100%; box-sizing: border-box; padding: var(--link-page-padding); ',
+    expected: /max-width: calc\(var\(--link-layout-max\) \+ 2 \* var\(--link-page-padding-inline\)\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/provisioning.test.mjs:240:1
+✖ MSGR-11.59 N2: a waiting code expires on the injected timer with no server activity (9.0515ms)
+  AssertionError [ERR_ASSERTION]: one code-lifetime timer armed per code
+  + actual - expected
+  
+  + []
+  - [
+  -   600000
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/provisioning.test.mjs:245:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 600000 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/provisioning.test.mjs:254:1
+✖ MSGR-11.59 N2: stop, a newer code or a link cancels the timer, and a stale fire never expires the current code (9.67975ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'cancelled')
+      at TestContext.<anonymous> (file://<base>/test/provisioning.test.mjs:260:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/provisioning.test.mjs:275:1
+✖ MSGR-11.59 N2: the server closing the socket still expires the code (and cancels the local timer) (19.175542ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'cancelled')
+      at TestContext.<anonymous> (file://<base>/test/provisioning.test.mjs:283:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

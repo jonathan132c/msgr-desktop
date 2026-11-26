@@ -28,7 +28,7 @@ const expectedPreloadChannels = ['boundary.status', 'diagnostics.consent', 'diag
   'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete',
   'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',
   'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status', 'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
-  'stories.status', 'stories.list', 'stories.setEnabled'];
+  'stories.status', 'stories.list', 'stories.setEnabled', 'privacy.status', 'privacy.set'];
 /** The whole `const channels = Object.freeze([ ... ]);` array of a preload source: its quoted names in order, or null when the
  * list holds anything but quoted names, commas and whitespace (a spread, an identifier, a call), so nothing can ride along. */
 const preloadChannels = (source) => {
@@ -39,9 +39,9 @@ const preloadChannels = (source) => {
 
 test('the registry gains exactly messages.react (followed only by MSGR-14.8-DESKTOP messages.pin / messages.pins, MSGR-14.9-DESKTOP\'s three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*): opaque row + message refs, the emoji and a remove flag in; a flag and a state out; no id, aci or key field', () => {
   // MSGR-14.8-DESKTOP appended messages.pin / messages.pins after it, then MSGR-14.9-DESKTOP its three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*: the exact tail of the registry.
-  // MSGR-16.12-DESKTOP then appended about.status / about.openLink, MSGR-16.9-DESKTOP backups.status, MSGR-16.5-DESKTOP appearance.status / appearance.set, then MSGR-14.24-DESKTOP voice.* and MSGR-23.4-DESKTOP the three stories.* channels.
-  assert.deepEqual(Object.keys(capabilities).slice(-30), ['preview.card', 'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete', 'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink', 'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status', 'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
-    'stories.status', 'stories.list', 'stories.setEnabled']);
+  // MSGR-16.12-DESKTOP then appended about.status / about.openLink, MSGR-16.9-DESKTOP backups.status, MSGR-16.5-DESKTOP appearance.status / appearance.set, then MSGR-14.24-DESKTOP voice.* and MSGR-23.4-DESKTOP the three stories.* channels, then MSGR-16.1-DESKTOP privacy.status / privacy.set.
+  assert.deepEqual(Object.keys(capabilities).slice(-32), ['preview.card', 'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete', 'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink', 'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status', 'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
+    'stories.status', 'stories.list', 'stories.setEnabled', 'privacy.status', 'privacy.set']);
   assert.deepEqual(capabilities['messages.react'], { request: { ref: 'string', messageRef: 'string', emoji: 'string', remove: 'boolean' },
     response: { schemaVersion: 'number', reacted: 'boolean', state: 'string' } });
   for (const field of [...Object.keys(capabilities['messages.react'].request), ...Object.keys(capabilities['messages.react'].response)]) {
@@ -62,16 +62,16 @@ test('the preload bridges messages.react; main.ts composes the boundary over the
 
 test('MSGR-11.109 AC1: the preload pin rejects an appended, an inserted or an unparsed channel; the old prefix-anchored pattern let an insertion through', async () => {
   const preload = await read('src/preload/preload.cjs');
-  // MSGR-23.4-DESKTOP: the list now ends with the stories.* channels (after MSGR-14.24-DESKTOP voice.*).
-  const appended = preload.replace("'stories.setEnabled']);", "'stories.setEnabled', 'evil.channel']);");
+  // MSGR-23.4-DESKTOP: the list now ends with the stories.* channels (after MSGR-14.24-DESKTOP voice.*), then MSGR-16.1-DESKTOP privacy.*.
+  const appended = preload.replace("'privacy.status', 'privacy.set']);", "'privacy.status', 'privacy.set', 'evil.channel']);");
   const inserted = preload.replace("'boundary.status',", "'evil.channel', 'boundary.status',");
-  const smuggled = preload.replace("'stories.setEnabled']);", "'stories.setEnabled', ...extra]);");
+  const smuggled = preload.replace("'privacy.status', 'privacy.set']);", "'privacy.status', 'privacy.set', ...extra]);");
   for (const [name, doctored] of [['appended', appended], ['inserted', inserted], ['smuggled', smuggled]]) {
     assert.notEqual(doctored, preload, `${name}: the control really changed the source`);
     assert.notDeepEqual(preloadChannels(doctored), expectedPreloadChannels, `${name}: the full-list pin rejects it`);
   }
   // The pattern this test used before only anchored at 'preview.generate', so it accepted anything inserted before it.
-  const oldPattern = /'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled'\]\);/;
+  const oldPattern = /'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set'\]\);/;
   assert.match(inserted, oldPattern, 'the hole the full-list pin closes');
 });
 

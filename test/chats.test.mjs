@@ -11,6 +11,7 @@ import * as chatsModule from '../dist/main/chats.js';
 import * as boundaryModule from '../dist/main/chats-boundary.js';
 import { capabilities } from '../dist/main/security.js';
 import { accountNamespace, accountStateFormat, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
+import { accountSyncRecordId } from '../dist/main/account-sync.js';
 import { blockedDirect } from '../dist/main/messages-policy.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { typingIndicatorsOn } from '../dist/main/typing.js';
@@ -429,10 +430,12 @@ test('MSGR-11.104 read budget: small and larger valid state reads each eligibili
       for (const peer of [acis.mara, acis.lena]) {
         reads.clear();
         assert.equal(chats.typingMayLeave(peer), true);
+        // MSGR-16.1-DESKTOP: plus the account-sync progress record ONCE: a retained, not yet applied privacy document closes the
+        // effective Typing indicators switch (privacy-state.ts), read over the snapshot and account state already read here.
         assert.deepEqual([...reads].sort(), [
-          [`${syncNamespace}/${linkedStateRecordId}`, 1], [`${accountNamespace}/${accountStateRecordId}`, 1],
+          [`${syncNamespace}/${linkedStateRecordId}`, 1], [`${accountNamespace}/${accountStateRecordId}`, 1], [`${syncNamespace}/${accountSyncRecordId}`, 1],
           [`${chatsNamespace}/${activityRecordId}`, 1], [`${chatsNamespace}/${startedRecordId}`, 1], [`${chatsNamespace}/${removedRecordId}`, 1],
-        ].sort(), `${count} conversations: ${peer} reads only its five required records once`);
+        ].sort(), `${count} conversations: ${peer} reads only its six required records once`);
         assert.equal(draftReads, 0, 'typing never derives drafts, even when drafts() would succeed');
       }
     }

@@ -38,7 +38,7 @@ export const maxVersions = 50_000;
 export type Version = readonly [timestamp: number, value: string];
 export type AccountState = Readonly<{ format: typeof accountStateFormat; versions: Readonly<Record<string, Version>> }>;
 /** MSGR-14.6-DESKTOP: `editMessage` (when given) lets a synced edit replace the text shown. */
-export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage'> & Partial<Pick<MessageSearch, 'editMessage' | 'reactToMessage'>>;
+export type HistoryPort = Pick<MessageSearch, 'recordMessageHistory' | 'deleteMessage' | 'holders'> & Partial<Pick<MessageSearch, 'editMessage' | 'reactToMessage'>>;
 /** MSGR-14.2-DESKTOP: `activity` (when given) lets a readSync clear the read chat's unread count without moving its time. */
 export type ActivityPort = Pick<Chats, 'recordConversationActivity'> & Partial<Pick<Chats, 'activity'>>;
 /** MSGR-14.1-DESKTOP: where a draftSync lands: the listed chat it names (chats.ts members(), local starts included) and outbox.ts drafts. */
@@ -141,8 +141,9 @@ const conversationField = (aci: string, field: 'blocked' | 'timerSeconds' | 'req
  * sent: key, written only by a 1:1 sentSync text) is in that ONE chat: Note to Self when sent to this account, else the direct
  * chat with that peer (synced, or listed: a locally started chat). Otherwise: the direct chat with the peer that wrote it, Note
  * to Self for this account's own, then every listed synced group, and for this account's own message (an attachment or group
- * message has no sent: key) every listed chat and synced direct chat. The deleteSync names no chat; purgeDeleted() stops at the
- * one that holds it, so each candidate not holding it costs a scan of its history: the list is kept to where it can be.
+ * message has no sent: key) every listed chat and synced direct chat. The deleteSync names no chat; purgeDeleted() purges the
+ * candidate holding it only when exactly ONE does (MSGR-11.112-DESKTOP nit 2: an <author>:<ts> held in two chats is ambiguous,
+ * and neither is touched), so each candidate costs a read-only scan of its history: the list is kept to where it can be.
  */
 function deleteCandidates(ports: ReducerPorts, author: string, sentTo: string | null, own: string): string[] {
   const applied = appliedOrNull(ports.store), d = ports.drafts ?? null, peer = sentTo ?? (author === own ? null : author);
@@ -153,14 +154,17 @@ function deleteCandidates(ports: ReducerPorts, author: string, sentTo: string | 
         ...(author === own ? [...(d?.listed?.() ?? []), ...(applied?.conversations ?? []).map((c) => c.id)] : [])])];
   return [...new Set(ids.filter((id): id is string => id !== null))];
 }
-/** MSGR-14.7-DESKTOP: every message id this account deleted (history-import.ts skips them); none when unreadable. */
+/**
+ * MSGR-14.7-DESKTOP: every message id this account deleted (history-import.ts skips them). MSGR-11.112-DESKTOP: throws when the
+ * account state is unreadable (fails closed): the import's apply then stops before writing anything and is retried later.
+ */
 export function deletedIds(store: Pick<SyncStore, 'get'>): ReadonlySet<string> {
-  try { return new Set(Object.keys(readAccountState(store).versions).filter((k) => k.startsWith('delete:')).map((k) => k.slice(7))); } catch { return new Set(); }
+  return new Set(Object.keys(readAccountState(store).versions).filter((k) => k.startsWith('delete:')).map((k) => k.slice(7)));
 }
 /** MSGR-13.6-DESKTOP: the account-state key of an accepted message request (one per peer, account-wide, never evicted). */
 export const acceptKey = (peerAci: string) => `accept:${peerAci}`;
 
-/** The registry: exactly one reducer per event family of the closed inventory (plus the MSGR-13.6-DESKTOP acceptSync extension). */
+/** The registry: exactly one reducer per event family of the closed inventory (plus the desktop-proposed extensions). */
 export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.freeze({
   text: (state, e, own) => {
     if (e.kind !== 'sentSync' || e.content.kind !== 'text') return null;
@@ -256,8 +260,9 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     return { set, drop: [], effect };
   },
   // MSGR-14.7-DESKTOP: the same effect for the phone's delete and this computer's own (message-delete.ts emits it): the message
-  // is purged from whichever chat holds it (a direct chat, synced or locally started, Note to Self or a group), with its
+  // is purged from the chat that holds it (a direct chat, synced or locally started, Note to Self or a group), with its
   // attachment records and, for an unread incoming one, its unread count; the key stops every writer from storing it again.
+  // MSGR-11.112-DESKTOP: only when exactly one candidate holds it (nit 2); nit 3 (a scan per candidate) declined, see purgeDeleted().
   deleteSync: (state, e, own) => {
     if (e.kind !== 'deleteSync') return null;
     const msg = messageKey(e.targetAuthorAci, e.targetTimestamp);
@@ -309,7 +314,17 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
   // this computer holds nothing of a backup, so the status is only ever shown.
   backupStatusSync: (state, e) => (e.kind !== 'backupStatusSync' ? null
     : lww(state, backupStatusKey, [e.timestamp, canonicalJson({ state: e.state, plan: e.plan, lastSuccessAt: e.lastSuccessAt })])),
+  // MSGR-16.1-DESKTOP: who can see / find this account by number, last-writer-wins as ONE value (numberPrivacy, canonical JSON of
+  // both settings, account-wide), written into the synced settings in the same one-put shape as privacySync's effect.
+  numberPrivacySync: (state, e) => {
+    if (e.kind !== 'numberPrivacySync') return null;
+    const { numberVisibility, findByNumber } = e;
+    return lww(state, numberPrivacyKey, [e.timestamp, canonicalJson({ findByNumber, numberVisibility })], (ports) =>
+      updateApplied(ports.store, (a) => ({ ...a, settings: { ...a.settings, numberVisibility, findByNumber } })));
+  },
 });
+/** MSGR-16.1-DESKTOP: the account-state key of the converged number privacy (account-wide: no ':' so never evicted). */
+export const numberPrivacyKey = 'numberPrivacy';
 /** MSGR-16.9-DESKTOP: the account-state key of the phone's backup status (account-wide: no ':', never evicted). */
 export const backupStatusKey = 'backupStatus';
 export type SyncedBackupStatus = Readonly<{ timestamp: number; state: BackupState; plan: BackupPlan | null; lastSuccessAt: number | null }>;
@@ -394,7 +409,9 @@ export type AccountView = Readonly<{ sent: Record<string, string>; reactions: Re
   pins: readonly string[]; receipts: Record<string, string>; deleted: readonly string[]; timers: Record<string, number>;
   blocks: Record<string, boolean>; folders: readonly Folder[] | null; privacy: Readonly<Record<string, unknown>> | null;
   /** MSGR-13.6-DESKTOP: the peers whose message request this account accepted, sorted. */
-  accepts: readonly string[] }>;
+  accepts: readonly string[];
+  /** MSGR-16.1-DESKTOP: the converged {findByNumber, numberVisibility}, or null. */
+  numberPrivacy: Readonly<Record<string, unknown>> | null }>;
 export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
   const v = readAccountState(store).versions;
   const of = (prefix: string) => Object.entries(v).filter(([k]) => k.startsWith(`${prefix}:`)).map(([k, x]) => [k.slice(prefix.length + 1), x] as const).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -410,6 +427,7 @@ export function accountView(store: Pick<SyncStore, 'get'>): AccountView {
     folders: v.folders ? (JSON.parse(v.folders[1]) as Folder[]) : null,
     privacy: v.privacy ? (JSON.parse(v.privacy[1]) as Record<string, unknown>) : null,
     accepts: of('accept').map(([k]) => k),
+    numberPrivacy: v[numberPrivacyKey] ? (JSON.parse(v[numberPrivacyKey][1]) as Record<string, unknown>) : null,
   });
 }
 /** MSGR-13.6-DESKTOP: the accepted peers; an unreadable account state accepts nobody (fail closed: a request stays a request). */

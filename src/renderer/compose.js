@@ -16,7 +16,8 @@
 //     becomes the draft; the sent text is never saved back as one.
 //   - Each chat keeps its draft: opening a chat restores drafts.get (unless typing already started), and every change is
 //     saved by drafts.set after a short pause, at once when another chat opens.
-//   - The field grows with its content up to workspace.css's max-height, then scrolls.
+//   - The field grows with its content up to workspace.css's max-height, then scrolls; MSGR-11.79-DESKTOP: it is re-measured
+//     when its width changes too (a ResizeObserver; a rewrap changes the lines).
 //   - A send that did not go is SAID in #composer-note (role=status, aria-live=polite, textContent only): a refused chat
 //     (unsupported: blocked, or a group this account is no longer an active member of) and a failed or unavailable send
 //     each name what happened and that the text is still in the field to try again. The note clears on the next send and
@@ -72,7 +73,8 @@
   if (!composer || !field || !sendButton || !rows) return;
   const say = (text) => { if (note) { note.hidden = text === ''; note.textContent = text; } };
   // MSGR-15.2-DESKTOP `held`: taken, but kept unsent until the changed safety number is accepted (Details).
-  const told = Object.freeze({ unsupported: "Can't send to this chat.", failed: "Couldn't send. Your message is still here. Try again.", sent: '',
+  // MSGR-11.79-DESKTOP: `unsupported` also says the text was kept (restore() puts it back; main refuses before writing anything).
+  const told = Object.freeze({ unsupported: "Can't send to this chat. Your message is still here.", failed: "Couldn't send. Your message is still here. Try again.", sent: '',
     held: 'Not sent yet: the safety number with this contact changed. Review and accept it in Details to send.',
     // A group's Details has no safety number (safety.js is direct-only): the member's own chat is where it is accepted.
     heldGroup: "Not sent yet: the safety number of someone in this group changed. Open your chat with them and accept it in that chat's Details to send." });
@@ -87,6 +89,10 @@
     held: 'Attachment not sent yet: the safety number with this contact changed. Review and accept it in Details to send.' });
   const toldSave = "Couldn't save the file. Try again.", toldSending = 'Sending the attachment…';
   const grow = () => { if (field.style) { field.style.height = ''; if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight}px`; } };
+  // MSGR-11.79-DESKTOP: a change of the field's WIDTH (window resize, details panel, columns) rewraps its text, so its height is
+  // re-derived then too; a height-only change (grow()'s own write) re-runs nothing.
+  let grownWidth = null;
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (field.clientWidth !== grownWidth) { grownWidth = field.clientWidth; grow(); } }).observe(field);
   // Without the bridge nothing can be sent or saved: the field only grows with its lines and Send stays disabled.
   const bridge = window.msgr;
   if (!bridge) { field.addEventListener('input', grow); return; }

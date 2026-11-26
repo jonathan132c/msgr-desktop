@@ -17,7 +17,8 @@
     'invalid-envelope': 'That link could not be verified. Show a new code.',
     'account-mismatch': 'That link was for another account. Show a new code.',
     network: 'Could not reach the server. Show a new code.', server: 'Linking did not finish. Show a new code.',
-    store: 'Secure storage on this computer is unavailable.', 'already-linked': 'This computer is already linked.' };
+    store: 'Secure storage on this computer is unavailable.',
+    'store-unavailable': 'Secure storage on this computer is unavailable.', 'already-linked': 'This computer is already linked.' };
   const paint = (qr) => {
     const rows = qr === '' ? [] : qr.split('/');
     canvas.hidden = rows.length === 0; placeholder.hidden = rows.length > 0;
@@ -32,7 +33,10 @@
   const render = (s) => {
     status.textContent = s.state === 'failed' ? (reasons[s.reason] ?? messages.unavailable) : (messages[s.state] ?? messages.unavailable);
     paint(s.state === 'waiting' ? s.qr : '');
-    button.hidden = !(s.state === 'waiting' || s.state === 'failed' || s.state === 'connecting');
+    // MSGR-11.59-DESKTOP: not for failed/store-unavailable. A store that refused to open (main.ts staticLinkFlow) makes
+    // link.newCode a no-op, so the button would be visible yet inert. The live flow's failed record commit (failed/store)
+    // keeps it: there link.newCode issues a fresh code, the only retry short of a relaunch.
+    button.hidden = !(s.state === 'waiting' || (s.state === 'failed' && s.reason !== 'store-unavailable') || s.state === 'connecting');
     button.disabled = s.state === 'connecting';
     region.dataset.state = s.state; region.dataset.reason = s.reason ?? '';
   };

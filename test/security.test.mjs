@@ -98,6 +98,8 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       // MSGR-23.4-DESKTOP: the Stories list and the Privacy Stories switch, after the Settings list (it hands Story settings to it).
       ['src="./stories.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
       ['src="./about.js" defer', ''],
+      // MSGR-16.1-DESKTOP: the privacy script (Settings > Privacy), before the appearance script.
+      ['src="./privacy.js" defer', ''],
       // MSGR-16.5-DESKTOP: the per-device appearance (the one appearance bridge holder), deferred (it only listens on <html>).
       ['src="./appearance.js" defer', ''],
       // MSGR-14.24-DESKTOP: the received voice-note controls, deferred last (it owns only the transcript's voice controls).

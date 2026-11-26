@@ -57,3 +57,36 @@ test('MSGR-16.12 AC2: an off-schema file, a duplicate version, empty notes or no
     assert.equal(await readFile(out, 'utf8'), renderScript(releaseNotes(pkg, doc)), 'the positive control writes the notes');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('MSGR-11.171 AC1: the build step accepts a hyphenated pre-release version (1.2.0-rc-1) and stamps it; a malformed one fails loudly, nothing written', async () => {
+  const doc = { format: 'msgr-release-notes/1', releases: [{ version: '1.2.0-rc-1', notes: 'Release candidate notes.' }] };
+  assert.deepEqual(releaseNotes({ version: '1.2.0-rc-1' }, doc), { version: '1.2.0-rc-1', notes: 'Release candidate notes.' });
+  const dir = await mkdtemp(join(tmpdir(), 'msgr-release-notes-rc-'));
+  try {
+    const notesPath = join(dir, 'release-notes.json'), pkgPath = join(dir, 'package.json');
+    await writeFile(notesPath, JSON.stringify(doc));
+    const build = async (version) => {
+      const out = join(dir, `out-${encodeURIComponent(version)}`, 'release-notes.js');
+      await writeFile(pkgPath, JSON.stringify({ version }));
+      return { out, run: spawnSync(process.execPath, [script, '--package', pkgPath, '--notes', notesPath, '--out', out], { encoding: 'utf8' }) };
+    };
+    const good = await build('1.2.0-rc-1');
+    assert.equal(good.run.status, 0, good.run.stderr);
+    const built = await readFile(good.out, 'utf8');
+    assert.equal(built, renderScript({ version: '1.2.0-rc-1', notes: 'Release candidate notes.' }));
+    assert.match(built, /const version = "1\.2\.0-rc-1";\n[\s\S]*notes\.dataset\.version = version;/, 'stamped data-version 1.2.0-rc-1');
+    for (const version of ['1.2.0-rc~1', '1.2.0-rc_1', '1.2.0-rc 1', '1.2.0-']) {
+      const bad = await build(version);
+      assert.equal(bad.run.status, 1, `${version}: exit 1`); assert.match(bad.run.stderr, /package\.json has no valid version/, version);
+      await assert.rejects(stat(bad.out), { code: 'ENOENT' }, `${version}: nothing written`);
+      assert.throws(() => releaseNotes({ version }, doc), /package\.json has no valid version/, version);
+    }
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('MSGR-11.171 AC1: ONE shared version grammar: the build step imports about-boundary\'s versionGrammar and holds no copy of its own', async () => {
+  const source = await readFile(new URL('scripts/release-notes.mjs', repo), 'utf8');
+  assert.match(source, /^import \{ versionGrammar \} from '\.\.\/dist\/main\/about-boundary\.js';$/m, 'imports the about.status grammar');
+  assert.doesNotMatch(source, /versionGrammar\s*=/, 'no second definition');
+  assert.doesNotMatch(source, /\\d\{1,9\}/, 'no copy of the pattern');
+});

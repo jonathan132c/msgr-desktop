@@ -59,6 +59,7 @@ import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { within } from '../unlink/harness.mjs';
+import { privacyDisplay as displayFromCss, privacyNodes as buildPrivacyNodes } from '../privacy/privacy-dom.mjs';
 
 /** MSGR-14.10-DESKTOP: the platform File/Blob a drop or paste hands the page: name, type, size and byte-range slice(). */
 const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size: bytes.length, bytes, start,
@@ -69,7 +70,7 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
-  block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true } = {}) {
+  block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -83,12 +84,15 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const reactionsSource = withReactions ? await read('reactions.js').catch(() => '') : '';
   const pinsSource = withPins ? await read('pins.js').catch(() => '') : '';
   const timerSource = withTimer ? await read('timer.js').catch(() => '') : '';
+  const privacySource = withPrivacy ? await read('privacy.js').catch(() => '') : '';
+  const privacyHtml = withPrivacy ? await read('index.html') : '';
+  const privacyCss = withPrivacy ? await read('workspace.css') : '';
   // MSGR-15.8-DESKTOP: the Report confirm's disclosure, read from the shipped markup (absent before this ticket: '').
   const reportCopy = withRequests ? ((await read('index.html').catch(() => '')).match(/<p id="report-copy"[^>]*>([^<]*)<\/p>/)?.[1] ?? '') : '';
   const deleteSource = withDeletes ? await read('delete.js').catch(() => '') : '';
   // MSGR-15.7-DESKTOP: the Block / Unblock script and the confirm's two disclosures, read from the shipped markup ('' before it).
   const blockSource = withBlock ? await read('block.js').catch(() => '') : '';
-  const blockHtml = withBlock || folders ? await read('index.html').catch(() => '') : '';
+  const blockHtml = withBlock || folders || withDeletes ? await read('index.html').catch(() => '') : '';
   const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
   const voiceSource = withVoice ? await read('voice.js') : '';
   const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
@@ -328,7 +332,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (folders) { byId.get('folders')._hidden = true; byId.get('folders-rename')._hidden = true; }
   // MSGR-14.9-DESKTOP: index.html's Settings > Disappearing messages section (hidden until a default is synced).
   const timerNodes = withTimer ? [tree(element('section', 'timers'), element('div', 'timers-options'), element('p', 'timers-status'))] : [];
-  const page = tree(element('main'), ...ids('link-layout', 'sync'), ...settingsNodes, ...timerNodes);
+  // MSGR-16.1-DESKTOP (`privacy`): index.html's Settings > Privacy section and #privacy-live (fixtures/privacy/privacy-dom.mjs).
+  const privacyNodes = withPrivacy ? buildPrivacyNodes({ element, tree, notify, html: privacyHtml }) : [];
+  const page = tree(element('main'), ...ids('link-layout', 'sync'), ...settingsNodes, ...timerNodes, ...privacyNodes);
   byId.get('sync')._hidden = true;
   // MSGR-13.5-DESKTOP: index.html's folder delete confirm (hidden alertdialog: the title's name span, the copy, Cancel, Delete),
   // the always-present polite #folder-undo-live and the hidden Undo toast (text, Undo), after the settings page.
@@ -370,8 +376,14 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // its data-* writes wake until().
   if (withDeletes) {
     const button = (id, text) => { const b = element('button', id); b.type = 'button'; b.textContent = text; return b; };
-    const dialog = tree(element('div', 'message-delete-confirm'), tree(element('div'), element('h2', 'message-delete-title'), element('p', 'message-delete-copy'),
+    // MSGR-11.112-DESKTOP: the copies read from the shipped markup; the Note to Self copy is modeled only when the markup carries it.
+    const copies = [element('p', 'message-delete-copy')];
+    copies[0].textContent = blockCopy('message-delete-copy');
+    const self = /<p id="message-delete-copy-self"([^>]*)>/.exec(blockHtml);
+    if (self) { const p = element('p', 'message-delete-copy-self'); p.textContent = blockCopy('message-delete-copy-self'); p._hidden = /\shidden(\s|$)/.test(self[1]); copies.push(p); }
+    const dialog = tree(element('div', 'message-delete-confirm'), tree(element('div'), element('h2', 'message-delete-title'), ...copies,
       tree(element('div'), button('message-delete-cancel', 'Cancel'), button('message-delete-ok', 'Delete'))));
+    dialog.setAttribute('aria-describedby', 'message-delete-copy');
     dialog.setAttribute('role', 'alertdialog'); dialog.setAttribute('aria-modal', 'true'); dialog._hidden = true;
     const plain = dialog.dataset; dialog.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); notify(); return true; } });
     overlayNodes.push(dialog);
@@ -613,6 +625,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     }
     if (timerSource !== '') vm.runInContext(timerSource, context);
   }
+  // MSGR-16.1-DESKTOP: with `privacy: true` the production privacy script runs after timer.js, as in index.html; every #privacy
+  // data-* write (state, reads, sends) wakes until(). MSGR_RENDERER_SRC without a privacy.js runs nothing (the pre-fix renderer).
+  if (withPrivacy && privacySource !== '') vm.runInContext(privacySource, context);
   // MSGR-15.2-DESKTOP: with `safety: true` the production safety-number script runs last, as in index.html; every #safety
   // data-* write (state, loads) wakes until(). MSGR_RENDERER_SRC without a safety.js runs nothing for it (the pre-fix renderer).
   if (withSafety) {
@@ -658,13 +673,26 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     clock = target; await idle();
   };
   const key = (node, k) => node.dispatch('keydown', { key: k });
+  /** MSGR-16.1-DESKTOP: Privacy's bounded DISPLAY model over the shipped workspace.css (fixtures/privacy/privacy-dom.mjs). */
+  const privacyDisplay = (node, css = privacyCss) => {
+    return displayFromCss(node, css);
+  };
+  /** Native button default action: Enter activates at keydown, Space at keyup; a synthetic key has no trusted default click. */
+  const activateButton = (node, key, trusted = true) => {
+    if (node.tagName !== 'BUTTON' || node.disabled || !['Enter', ' '].includes(key)) throw new Error('not a button activation');
+    node.focus();
+    const down = node.dispatch('keydown', { key, isTrusted: trusted });
+    if (trusted && key === 'Enter' && !down.defaultPrevented) node.dispatch('click', { isTrusted: true, detail: 0 });
+    const up = node.dispatch('keyup', { key, isTrusted: trusted });
+    if (trusted && key === ' ' && !down.defaultPrevented && !up.defaultPrevented) node.dispatch('click', { isTrusted: true, detail: 0 });
+  };
   const type = (text) => { const f = byId.get('picker-filter'); f.value = text; f.dispatch('input'); };
   const row = (title) => rowsNode.children.find((r) => r.dataset.title === title) ?? null;
-  return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, type, row,
+  return { by: (id) => byId.get(id), body, workspace, rows: rowsNode, compose, picker, signals, calls, timers, until, rendered, pickerStep, armed, tick, key, activateButton, type, row,
     showRows, showPicker, focused: () => focused, focusCalls, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
-    scrollWrites, relayout, setHidden, rgbaAllocations, gifResourceEvents, setFocus, advance, now: () => clock, toastsLoaded: toastSource !== '', transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
+    scrollWrites, relayout, setHidden, privacyDisplay, rgbaAllocations, gifResourceEvents, setFocus, advance, now: () => clock, toastsLoaded: toastSource !== '', transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
+    privacyLoaded: privacySource !== '', viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
     /** MSGR-20.3-DESKTOP: the vm context, so fixtures/sounds/sounds-ui.mjs can add the platform's Audio / focus and run sounds.js last. */
     context,
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */

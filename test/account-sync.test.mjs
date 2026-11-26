@@ -16,6 +16,7 @@ import { otherAci } from './fixtures/provisioning/phone.mjs';
 import { pairedHarness, unpairedHarness } from './fixtures/account-sync/harness.mjs';
 import { alice, aliceConversation, bob, canonical, conformsToSchema, events, folder, vectors } from './fixtures/account-sync/phone.mjs';
 import { signalDevice } from './fixtures/sync/phone.mjs';
+import { phone, privacyFixture } from './fixtures/privacy/state.mjs';
 
 const T = 1_800_000_100_000;
 const zero = Object.fromEntries(accountFamilies.map((f) => [f, 0]));
@@ -349,3 +350,82 @@ test('AC1 the received hook is wired in the production composition root (main.ts
   assert.match(main, /connected: \(\) => \{ void accountSync\.resume\(\); void messages\.resume\(\); typing\.reset\(\); void historyImport\.resume\(\); \}/, 'every authenticated (re)connect resumes retained changes');
   assert.match(main, /initialSync = composeSync\(\); accountSync = composeAccountSync\(\); messages = composeMessages\(\);/, 'a wipe recomposes all three');
 });
+
+// MSGR-16.1: each family has its own offline, replay and restart case. The counterpart's ordering state uses the production
+// reducers in a fixture store (not an iOS implementation); documents cross the real own-device libsignal session both ways.
+for (const row of [
+  { kind: 'privacySync', key: 'privacy', setting: 'readReceipts', value: 'on',
+    later: (at) => phone.privacy(at, { readReceipts: false, typingIndicators: false }),
+    expected: { defaultTimerSeconds: 604800, linkPreviews: false, readReceipts: false, typingIndicators: false } },
+  { kind: 'numberPrivacySync', key: 'numberPrivacy', setting: 'numberVisibility', value: 'everyone',
+    later: (at) => phone.number(at, { numberVisibility: 'nobody', findByNumber: 'everyone' }),
+    expected: { findByNumber: 'everyone', numberVisibility: 'nobody' } },
+]) {
+  test(`MSGR-16.1 ${row.kind}: offline local change and concurrent later phone change converge on BOTH devices after resume`, async () => {
+    const p = await privacyFixture();
+    try {
+      const h = p.f.h, at = h.clock.now + 1000;
+      h.clock.now = at; h.disconnect();
+      assert.deepEqual(await p.set(row.setting, row.value), { schemaVersion: 1, done: true });
+      await p.settled('offline local change');
+      assert.deepEqual(await p.phoneGets(), [], 'offline: no change reached the phone');
+      // The phone changes independently, without seeing the local document, and holds its push until reconnect.
+      await p.phoneChanges([row.later(at + 1)], { deliver: false });
+      await h.reconnect(); await p.settled('resume');
+      const old = (await p.phoneGets()).filter((event) => event.kind === row.kind);
+      assert.equal(old.length, 1, 'the offline document was retained and delivered once');
+      assert.equal(old[0].timestamp, at);
+      await h.phoneSends([row.later(at + 1)]); await p.settled('phone push after reconnect');
+      assert.deepEqual(accountView(h.store())[row.key], row.expected, 'desktop winner');
+      assert.deepEqual(p.phoneView()[row.key], row.expected, 'fixture phone winner, measured after decrypting the losing desktop document');
+      await h.phoneSends(old); await p.settled('earlier loser replayed');
+      assert.deepEqual(accountView(h.store())[row.key], row.expected, 'the earlier timestamp never reappears');
+      assert.deepEqual(await p.phoneGets(), [], 'an applied phone change is never echoed');
+    } finally { await p.cleanup(); }
+  });
+
+  test(`MSGR-16.1 ${row.kind}: duplicate GUID and same document under a new GUID apply exactly once`, async () => {
+    const p = await privacyFixture();
+    try {
+      const h = p.f.h, doc = row.later(h.clock.now + 1), frames = await h.phoneFrames([doc]);
+      const before = h.accountPuts();
+      await h.deliver(frames); await h.deliver(frames); await h.phoneSends([doc]);
+      await p.settled('duplicate and replay');
+      assert.equal(h.accountPuts() - before, 1, 'one ordering-record write');
+      assert.deepEqual(accountView(h.store())[row.key], row.expected);
+      assert.deepEqual(await p.phoneGets(), [], 'no echo');
+    } finally { await p.cleanup(); }
+  });
+
+  test(`MSGR-16.1 ${row.kind}: restart while the offline outbox holds a change preserves its effective value and delivers once`, async () => {
+    const p = await privacyFixture();
+    let q = p;
+    try {
+      p.f.h.disconnect(); p.f.h.clock.now += 1000;
+      await p.set(row.setting, row.value); await p.settled('offline backlog');
+      const expected = accountView(p.f.h.store())[row.key];
+      q = await p.relaunch(); await q.settled('restarted backlog');
+      assert.deepEqual(accountView(q.f.h.store())[row.key], expected);
+      const docs = (await q.phoneGets()).filter((doc) => doc.kind === row.kind);
+      assert.equal(docs.length, 1);
+      assert.deepEqual(q.phoneView()[row.key], expected, 'counterpart applies the decrypted retained document');
+      await q.f.h.account.resume(); await q.settled('second resume');
+      assert.deepEqual(await q.phoneGets(), [], 'resume cannot repeat the drained change');
+    } finally { await q.cleanup(); }
+  });
+
+  test(`MSGR-16.1 ${row.kind}: restart mid-inbound-backlog retries a failed encrypted state write and converges without echo`, async () => {
+    const p = await privacyFixture();
+    let q = p;
+    try {
+      const h = p.f.h, at = h.clock.now;
+      h.faults.put = (ns, id) => ns === 'profile' && id === 'account-state';
+      await h.phoneSends([row.later(at + 1), row.later(at + 2)]);
+      assert.equal(readAccountProgress(h.store()).inbound.length, 2, 'both decrypted documents retained encrypted before the GUIDs are recorded');
+      q = await p.relaunch(); await q.settled('failed backlog retried after restart');
+      assert.equal(readAccountProgress(q.f.h.store()).inbound.length, 0);
+      assert.deepEqual(accountView(q.f.h.store())[row.key], row.expected);
+      assert.deepEqual(await q.phoneGets(), [], 'retrying an inbound document never sends it back');
+    } finally { await q.cleanup(); }
+  });
+}
