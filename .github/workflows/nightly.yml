@@ -1,0 +1,32 @@
+# Nightly unit tests (MSGR-17.11-DESKTOP): the unit-test suite only, as the nightly's gate.
+# No UI / end-to-end step on any OS: no launch probe, layout probe or transcript bench, and the Electron
+# binary is never downloaded (npm ci --ignore-scripts, no electron install step), so nothing can drive a UI.
+# `npm run check` = typecheck + lint + build + node --test test/*.test.mjs; its nonzero exit fails the run.
+# Pinned by test/nightly-workflow.test.mjs. Not the generated PR gate (claude-quality-gate.yml): no gantry markers.
+name: Nightly unit tests
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci --ignore-scripts
+      - name: Unit tests
+        run: npm run check
