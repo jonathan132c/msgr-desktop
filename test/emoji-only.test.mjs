@@ -32,6 +32,12 @@ test('MSGR-14.28 AC3 whitespace is ignored and 3 or more emoji are counted (regu
   assert.equal(count('\u{1F602}\u{1F602}\u{1F602}'), 3);
 });
 
+test('MSGR-11.193 N2 counting stops at the third emoji: mark() treats 3 and more alike, so nothing past it is segmented or checked', () => {
+  assert.equal(count('\u{1F44D}'.repeat(4)), 3, 'four emoji read 3');
+  assert.equal(count('\u{1F602}\u{1F602}\u{1F602}x'), 3, 'three emoji, then anything: 3 (regular, as any 3+ count)');
+  assert.equal(count('\u{1F602}\u{1F602}x'), 0, 'a non-emoji within the first three clusters still reads 0');
+});
+
 test('MSGR-14.28 AC3 any non-emoji, non-whitespace character makes the message regular (0)', () => {
   for (const text of ['x\u{1F44D}', '\u{1F44D}.', '\u{1F44D} ok', 'ok', '1', '#', '', '   ', '\u{1F1E9}', '\u{1F44D}\u{1F1E9}', '‍', '️', 42, null]) {
     assert.equal(count(text), 0, JSON.stringify(text));

@@ -15,7 +15,9 @@
   const emojiShape = new RegExp(`^(?:\\p{Regional_Indicator}{2}|[#*0-9]\\uFE0F?\\u20E3|${piece}(?:[\\u{E0020}-\\u{E007E}]+\\u{E007F})?(?:\\u200D${piece})*)$`, 'u');
   const maxEmojiBytes = 64, space = /^\s+$/u, graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
   const utf8 = (s) => { let n = 0; for (const c of s) { const p = c.codePointAt(0); n += p < 0x80 ? 1 : p < 0x800 ? 2 : p < 0x10000 ? 3 : 4; } return n; };
-  /** The number of emoji when every non-whitespace grapheme cluster of `text` is one emoji; 0 otherwise (also for none). */
+  /** The number of emoji when every non-whitespace grapheme cluster of `text` is one emoji; 0 otherwise (also for none).
+   *  Counting stops at 3 (MSGR-11.193-DESKTOP): mark() treats every count of 3 or more alike, so once three emoji are found
+   *  the rest of the text is neither segmented nor checked, and any text of 3 emoji followed by anything reads 3. */
   const emojiOnlyCount = (text) => {
     if (typeof text !== 'string') return 0;
     let n = 0;
@@ -23,6 +25,7 @@
       if (space.test(segment)) continue;
       if (utf8(segment) > maxEmojiBytes || !emojiShape.test(segment)) return 0;
       n += 1;
+      if (n > 2) return 3;
     }
     return n;
   };

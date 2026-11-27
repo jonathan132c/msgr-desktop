@@ -91,3 +91,15 @@ test('MSGR-14.28 AC1 the shipped workspace.css draws an emoji-only row at twice 
   assert.match(css, /\.msg-own\[data-emoji-only\] \.msg-meta \{[^}]*color: var\(--color-muted\);/, 'the time and delivery state stay visible without the accent');
   assert.doesNotMatch(css.match(/\.msg\[data-emoji-only\][^}]*\}/g)?.join('') ?? '', /#[0-9a-f]{3,8}\b|\d+px/i, 'var()s only');
 });
+
+test('MSGR-11.193 N1 a sent emoji-only row\'s send-in entrance never paints the accent bubble: its resting fill and ink outrank the keyframes', async () => {
+  const css = (await readFile(new URL('../dist/renderer/workspace.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  // send-in animates background and color (surface -> accent); only an !important author declaration outranks an animation's.
+  assert.match(css, /@keyframes send-in \{[^}]*background: var\(--color-surface\);/, 'the shared entrance still fills (the case this pins)');
+  const rule = css.match(/#transcript > \.msg-own\[data-emoji-only\]\[data-arrived\] \{([^}]*)\}/);
+  assert.ok(rule, 'an arriving emoji-only own row has its own rule');
+  assert.match(rule[1], /background: none !important;/, 'no fill through the entrance');
+  assert.match(rule[1], /color: var\(--color-text\) !important;/, 'the text ink, not on-accent, through the entrance');
+  assert.doesNotMatch(rule[1], /animation/, 'the motion and its name stay send-in (search.js ends the arrival marks on it)');
+  assert.doesNotMatch(rule[1], /#[0-9a-f]{3,8}\b|\d+px/i, 'var()s only');
+});
