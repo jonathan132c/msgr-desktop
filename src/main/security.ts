@@ -26,6 +26,11 @@ export function permissionDecision(): false { return false; }
 export function mayVoiceMediaRequest(url: string, entry: string): boolean {
   return entry.startsWith('file:///') && entry.endsWith('/voice-media.html') && (url === entry || url === new URL('./voice-media.js', entry).href);
 }
+/** The private story video process (MSGR-23.13-DESKTOP): its page, its script and the in-memory blob: it made of the bytes it was handed. */
+export function mayStoryVideoRequest(url: string, entry: string): boolean {
+  return entry.startsWith('file:///') && entry.endsWith('/story-video.html')
+    && (url === entry || url === new URL('./story-video.js', entry).href || /^blob:file:\/\/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url));
+}
 
 /** Shared listing cap; kept here so response validation and sync-boundary need no runtime cycle. */
 export const maxListedConversations = 500;
@@ -225,6 +230,15 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * settings (read receipts, typing indicators, who can see / find this account by number; fail closed while not synced) and
  * one change by setting name + value from closed lists, applied locally first, then ONE sealed own-device privacySync /
  * numberPrivacySync. No aci, number, hash or key crosses.
+ * stories.open, stories.story, stories.view, stories.media, stories.openLink and stories.chat (MSGR-23.13-DESKTOP,
+ * stories-viewer-boundary.ts, newest last): the story viewer by the list's opaque row ref + a story index only: where a row
+ * starts, one story's shown words and tokens (text, closed background / font, caption, a link flag, age, index of total,
+ * a video's duration), marking it viewed LOCALLY (no envelope or receipt leaves), a photo's protected RGBA (fetched,
+ * digest-verified and decrypted in main, decoded in the isolated worker; media protection before and after) or a video's
+ * current protected frame (the same fetch, decoded and played in the isolated story video host; the renderer's muted /
+ * paused flags ride along, so M and Space reach the host's audio; no compressed video crosses this registry), opening its
+ * stored https link through the messages.openUrl opener (one per second), and the chat list's row ref of that person's
+ * chat. No aci, group id, timestamp, key, pointer or URL crosses either way.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -236,6 +250,7 @@ const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string',
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
 /** MSGR-11.109-DESKTOP: a timer set's answer carries the sentence disappearing.ts owns ('' when not done). */
 const timerSet = Object.freeze({ schemaVersion: 'number', done: 'boolean', announcement: 'string' }) as FieldSpec;
+const storyAt = Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -393,6 +408,15 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean', numberVisibility: 'string',
       findByNumber: 'string' }) as FieldSpec }),
   'privacy.set': Object.freeze({ request: Object.freeze({ setting: 'string', value: 'string' }) as FieldSpec, response: folderDone }),
+  'stories.open': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', name: 'string', count: 'number', index: 'number' }) as FieldSpec }),
+  'stories.story': Object.freeze({ request: storyAt, response: Object.freeze({ schemaVersion: 'number', found: 'boolean', kind: 'string', body: 'string',
+    background: 'string', font: 'string', caption: 'string', link: 'boolean', age: 'string', index: 'number', total: 'number', duration: 'number', group: 'boolean' }) as FieldSpec }),
+  'stories.view': Object.freeze({ request: storyAt, response: folderDone }),
+  'stories.media': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number', muted: 'boolean', paused: 'boolean' }) as FieldSpec, response: imagePixels }),
+  'stories.openLink': Object.freeze({ request: storyAt, response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
+  'stories.chat': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', chatRef: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -401,6 +425,7 @@ type FolderDone = { schemaVersion: number; done: boolean };
 type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
+type StoryAt = { ref: string; index: number };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
@@ -515,6 +540,13 @@ export interface CapabilityContract {
   'privacy.status': { request: Record<string, never>; response: { schemaVersion: number; synced: boolean; readReceipts: boolean; indicators: boolean;
     numberVisibility: string; findByNumber: string } };
   'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
+  'stories.open': { request: { ref: string }; response: { schemaVersion: number; found: boolean; name: string; count: number; index: number } };
+  'stories.story': { request: StoryAt; response: { schemaVersion: number; found: boolean; kind: string; body: string; background: string; font: string;
+    caption: string; link: boolean; age: string; index: number; total: number; duration: number; group: boolean } };
+  'stories.view': { request: StoryAt; response: FolderDone };
+  'stories.media': { request: StoryAt & { muted: boolean; paused: boolean }; response: ImagePixels };
+  'stories.openLink': { request: StoryAt; response: { schemaVersion: number; opened: boolean } };
+  'stories.chat': { request: { ref: string }; response: { schemaVersion: number; found: boolean; chatRef: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

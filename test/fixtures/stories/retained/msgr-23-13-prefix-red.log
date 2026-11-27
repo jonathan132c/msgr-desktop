@@ -1,0 +1,117 @@
+# MSGR-23.13-DESKTOP pre-fix red run.
+# Base: d76a16147e0521f33ab7d0028f3a03a6117b1e27 (git archive); overlaid tests only: test/stories-viewer.test.mjs, test/story-media.test.mjs, test/stories-viewer-capability.test.mjs, test/stories-viewer-ui.test.mjs, test/fixtures/stories/viewer-ui.mjs, test/fixtures/stories/state.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs.
+# Command: node --test test/stories-viewer.test.mjs test/story-media.test.mjs test/stories-viewer-capability.test.mjs test/stories-viewer-ui.test.mjs (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/stories-viewer.js' imported from <base>/test/stories-viewer-capability.test.mjs
+Did you mean to import "../../dist/main/stories-viewer.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/stories-viewer.js'
+}
+
+Node.js v26.13.1
+✖ test/stories-viewer-capability.test.mjs (401.2775ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/stories-viewer.js' imported from <base>/test/fixtures/stories/viewer-ui.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/stories-viewer.js'
+}
+
+Node.js v26.13.1
+✖ test/stories-viewer-ui.test.mjs (486.725208ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/stories-viewer.js' imported from <base>/test/stories-viewer.test.mjs
+Did you mean to import "../../dist/main/stories-viewer.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/stories-viewer.js'
+}
+
+Node.js v26.13.1
+✖ test/stories-viewer.test.mjs (371.678209ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/stories-viewer.js' imported from <base>/test/story-media.test.mjs
+Did you mean to import "../../dist/main/stories-viewer.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/stories-viewer.js'
+}
+
+Node.js v26.13.1
+✖ test/story-media.test.mjs (384.504625ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 528.667625
+
+✖ failing tests:
+
+test at test/stories-viewer-capability.test.mjs:1:1
+✖ test/stories-viewer-capability.test.mjs (401.2775ms)
+  'test failed'
+
+test at test/stories-viewer-ui.test.mjs:1:1
+✖ test/stories-viewer-ui.test.mjs (486.725208ms)
+  'test failed'
+
+test at test/stories-viewer.test.mjs:1:1
+✖ test/stories-viewer.test.mjs (371.678209ms)
+  'test failed'
+
+test at test/story-media.test.mjs:1:1
+✖ test/story-media.test.mjs (384.504625ms)
+  'test failed'

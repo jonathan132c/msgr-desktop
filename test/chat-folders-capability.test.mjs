@@ -22,8 +22,8 @@ test('the registry gains exactly the seven chats.folder* channels: typed, flat, 
   // MSGR-14.2-DESKTOP's messages.read, the MSGR-14.3-DESKTOP typing pair, MSGR-14.6-DESKTOP's messages.edit and MSGR-12.13-DESKTOP's
   // four onboarding.* channels.) MSGR-13.5-DESKTOP's chats.folderUndo directly follows them (the test below pins it);
   // MSGR-13.7-DESKTOP's chats.pin / chats.delete, then MSGR-14.16-DESKTOP's three preview.* channels come last.
-  assert.deepEqual(Object.keys(capabilities).slice(-71, -64), folderChannels); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*, then MSGR-16.12-DESKTOP about.* after them
-  assert.equal(Object.keys(capabilities).at(-64), 'chats.folderUndo'); // MSGR-16.9-DESKTOP appended backups.status, then MSGR-16.5-DESKTOP appearance.*, then MSGR-14.24-DESKTOP voice.*, then MSGR-23.4-DESKTOP the stories trio, then MSGR-16.1-DESKTOP privacy.*
+  assert.deepEqual(Object.keys(capabilities).slice(-77, -70), folderChannels); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*, then MSGR-16.12-DESKTOP about.* after them
+  assert.equal(Object.keys(capabilities).at(-70), 'chats.folderUndo'); // MSGR-16.9-DESKTOP appended backups.status, then MSGR-16.5-DESKTOP appearance.*, then MSGR-14.24-DESKTOP voice.*, then MSGR-23.4-DESKTOP the stories trio, then MSGR-16.1-DESKTOP privacy.*, then MSGR-23.13-DESKTOP the six story viewer channels
   const done = { schemaVersion: 'number', done: 'boolean' };
   assert.deepEqual(Object.fromEntries(folderChannels.map((c) => [c, capabilities[c]])), {
     'chats.folders': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', tabs: 'number', revision: 'number' } },

@@ -68,6 +68,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs',
   // MSGR-23.4-DESKTOP: the Stories column's script (its styles live in workspace.css above).
   'src/renderer/stories.js',
+  // MSGR-23.13-DESKTOP: the story viewer's script and its theme file (its markup is in index.html above).
+  'src/renderer/stories-viewer.js', 'src/renderer/story-viewer.css',
   // MSGR-16.1-DESKTOP: the privacy script and the synced settings it shows in Settings > Privacy.
   'src/renderer/privacy.js',
   // MSGR-11.59-DESKTOP: the link screen width measurement.
@@ -150,6 +152,7 @@ export const requiredChecks = Object.freeze([
   'Stories is not rendered while disabled and renders with its label when enabled',
   'MSGR-23.4: Stories shows the 360 px column beside the rail (1 px raised border) with the 44 px, 15 px-radius Story settings button in its head, the 28 px bold title and the 16 px-radius My story card; the workspace is not rendered; the entry is current on the accent',
   'MSGR-23.4: Stories rows measure 64 px with 14 px radii and 48 px avatars; New and Viewed rings resolve to 2.5 px accent and 2 px line-strong, Viewed opacity .8 and My story 2 px dashed',
+  'MSGR-23.13: the story stage measures 400 x 700 with a 24 px radius, flanked 28 px away by the 48 px round Previous / Next story buttons (1 px line); Close stories 44 px at a 15 px radius; the 34 px / 12 px avatar, 40 px Pause / Mute / More options and the 13 px hint row',
   'MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
   'the theme toggle switches the shared tokens to light and back',
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',

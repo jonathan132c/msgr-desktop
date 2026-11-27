@@ -1,0 +1,43 @@
+key: MSGR-23.13-DESKTOP
+exposedSurface:
+  capabilities:
+    - stories.open
+    - stories.story
+    - stories.view
+    - stories.media
+    - stories.openLink
+    - stories.chat
+  registrationApi: false
+  recoveryKeyApi: false
+exposes: []
+dependsOn: []
+viewer:
+  rows: 'every channel names a row by the opaque per-launch ref stories.list gave it and a story by
+    its index (oldest first), re-derived through stories.ts entries() NOW; no aci, group id, timestamp,
+    key, attachment pointer or URL crosses either way'
+  viewedState: 'the existing msgr-story/1 `viewed` field (stories.ts markViewed): one sealed write and
+    one revision move; no receipt, outbox entry or request (the viewer path holds no sender port)'
+  media: 'a photo only: POST download-url + the signed GET (attachment-ports.ts), SHA-256 verified BEFORE
+    decryption, the chunked AEAD opened in main-process memory, then the isolated media worker (media-decoder.ts
+    view) to <= viewEdge RGBA; media-protection.ts consulted before and after; the plaintext zeroed on every
+    path; nothing stored (no ciphertext cache, no new record), so no stored format changes'
+  video: 'the same fetch, digest-before-decrypt and in-memory AEAD open as a photo (an ISO base-media ftyp
+    file <= 64 MiB), then ONE exact copy handed to a fresh isolated story video host (story-video-electron.ts:
+    a hidden sandboxed window in the in-memory msgr-story-video partition, its page, script and own blob: only)
+    over the private channel msgr-story-video/1 (story-video.ts, main-process internal, not a wire or stored
+    format); Chromium decodes and plays the audio there; stories.media {ref, index, muted, paused} answers
+    its current frame (<= 700 px long edge RGBA), the renderer asking every 100 ms (250 ms paused), so M
+    toggles the host audio and Space pauses it; another story, protection, closing the store or 750 ms
+    without an ask stops the host; the bar runs over the producer attachment document duration (stories.story
+    duration); no compressed video, blob: URL or key reaches the renderer'
+  capabilityChange: 'stories.media request widened from {ref, index} to {ref, index, muted, paused} (both
+    booleans; the renderer stories-viewer.js is the only producer, stories-viewer-boundary.ts the only consumer;
+    tests: test/stories-viewer-capability.test.mjs, test/stories-viewer-ui.test.mjs, test/story-media.test.mjs,
+    test/story-video.test.mjs); no channel added'
+  link: 'stories.openLink re-derives the stored https link, re-checks it with links.ts allowedLinkUrl and
+    hands it to the same injected opener as messages.openUrl (shell.openExternal), one open per second'
+  storedFormats: 'unchanged: msgr-story/1 already carries viewed (MSGR-23.4-DESKTOP); no new record or field'
+  namedGaps: the link chip, the More options menu and the failure card have no artboard; the web fonts are
+    not loaded (CSP), system fallbacks
+  designArtboard: subprojects/boards/MSGR/design/msgr/DesktopStories.dc.html (the main area; its reply
+    field, React buttons and R reply chip belong to the reply/react piece)

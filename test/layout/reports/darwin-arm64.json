@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "211208b01f83cb38d18e3674ffe47cdff9856ba6d89a408aac3fef454ccde52c",
-  "startedAt": "2026-11-26T04:36:35.357Z",
+  "sourceDigest": "08f2722bcf02d37a6396c277bd8c4d0e2ef5f4eea40844bc1b9388445b24c508",
+  "startedAt": "2026-11-27T02:06:45.747Z",
   "result": "pass",
   "checks": [
     {
@@ -1498,6 +1498,102 @@
       "name": "MSGR-23.4: Stories shows the 360 px column beside the rail (1 px raised border) with the 44 px, 15 px-radius Story settings button in its head, the 28 px bold title and the 16 px-radius My story card; the workspace is not rendered; the entry is current on the accent",
       "pass": true,
       "observed": {
+        "viewer": {
+          "stage": {
+            "x": 656,
+            "y": 33,
+            "w": 400,
+            "h": 700,
+            "right": 1056,
+            "bottom": 733,
+            "shown": true
+          },
+          "radius": "24px",
+          "shadow": "rgba(0, 0, 0, 0.35) 0px 24px 60px 0px",
+          "prev": {
+            "x": 580,
+            "y": 359,
+            "w": 48,
+            "h": 48,
+            "right": 628,
+            "bottom": 407,
+            "shown": true
+          },
+          "next": {
+            "x": 1084,
+            "y": 359,
+            "w": 48,
+            "h": 48,
+            "right": 1132,
+            "bottom": 407,
+            "shown": true
+          },
+          "navRadius": "24px",
+          "navLine": [
+            "1px",
+            "rgb(42, 51, 56)",
+            "rgb(42, 51, 56)"
+          ],
+          "close": {
+            "x": 1216,
+            "y": 20,
+            "w": 44,
+            "h": 44,
+            "right": 1260,
+            "bottom": 64,
+            "shown": true
+          },
+          "closeRadius": "15px",
+          "avatar": {
+            "x": 668,
+            "y": 64,
+            "w": 34,
+            "h": 34,
+            "right": 702,
+            "bottom": 98,
+            "shown": true
+          },
+          "avatarRadius": "12px",
+          "buttons": [
+            {
+              "x": 910,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 950,
+              "bottom": 101,
+              "shown": true
+            },
+            {
+              "x": 960,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 1000,
+              "bottom": 101,
+              "shown": true
+            },
+            {
+              "x": 1010,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 1050,
+              "bottom": 101,
+              "shown": true
+            }
+          ],
+          "hints": {
+            "x": 654,
+            "y": 751,
+            "w": 403,
+            "h": 16,
+            "right": 1058,
+            "bottom": 767,
+            "shown": true
+          },
+          "hintSize": "13px"
+        },
         "rail": {
           "x": 0,
           "y": 0,
@@ -1804,6 +1900,102 @@
       "name": "MSGR-23.4: Stories rows measure 64 px with 14 px radii and 48 px avatars; New and Viewed rings resolve to 2.5 px accent and 2 px line-strong, Viewed opacity .8 and My story 2 px dashed",
       "pass": true,
       "observed": {
+        "viewer": {
+          "stage": {
+            "x": 656,
+            "y": 33,
+            "w": 400,
+            "h": 700,
+            "right": 1056,
+            "bottom": 733,
+            "shown": true
+          },
+          "radius": "24px",
+          "shadow": "rgba(0, 0, 0, 0.35) 0px 24px 60px 0px",
+          "prev": {
+            "x": 580,
+            "y": 359,
+            "w": 48,
+            "h": 48,
+            "right": 628,
+            "bottom": 407,
+            "shown": true
+          },
+          "next": {
+            "x": 1084,
+            "y": 359,
+            "w": 48,
+            "h": 48,
+            "right": 1132,
+            "bottom": 407,
+            "shown": true
+          },
+          "navRadius": "24px",
+          "navLine": [
+            "1px",
+            "rgb(42, 51, 56)",
+            "rgb(42, 51, 56)"
+          ],
+          "close": {
+            "x": 1216,
+            "y": 20,
+            "w": 44,
+            "h": 44,
+            "right": 1260,
+            "bottom": 64,
+            "shown": true
+          },
+          "closeRadius": "15px",
+          "avatar": {
+            "x": 668,
+            "y": 64,
+            "w": 34,
+            "h": 34,
+            "right": 702,
+            "bottom": 98,
+            "shown": true
+          },
+          "avatarRadius": "12px",
+          "buttons": [
+            {
+              "x": 910,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 950,
+              "bottom": 101,
+              "shown": true
+            },
+            {
+              "x": 960,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 1000,
+              "bottom": 101,
+              "shown": true
+            },
+            {
+              "x": 1010,
+              "y": 61,
+              "w": 40,
+              "h": 40,
+              "right": 1050,
+              "bottom": 101,
+              "shown": true
+            }
+          ],
+          "hints": {
+            "x": 654,
+            "y": 751,
+            "w": 403,
+            "h": 16,
+            "right": 1058,
+            "bottom": 767,
+            "shown": true
+          },
+          "hintSize": "13px"
+        },
         "rail": {
           "x": 0,
           "y": 0,
@@ -2104,6 +2296,106 @@
             "rgb(200, 241, 105)"
           ]
         }
+      }
+    },
+    {
+      "name": "MSGR-23.13: the story stage measures 400 x 700 with a 24 px radius, flanked 28 px away by the 48 px round Previous / Next story buttons (1 px line); Close stories 44 px at a 15 px radius; the 34 px / 12 px avatar, 40 px Pause / Mute / More options and the 13 px hint row",
+      "pass": true,
+      "observed": {
+        "stage": {
+          "x": 656,
+          "y": 33,
+          "w": 400,
+          "h": 700,
+          "right": 1056,
+          "bottom": 733,
+          "shown": true
+        },
+        "radius": "24px",
+        "shadow": "rgba(0, 0, 0, 0.35) 0px 24px 60px 0px",
+        "prev": {
+          "x": 580,
+          "y": 359,
+          "w": 48,
+          "h": 48,
+          "right": 628,
+          "bottom": 407,
+          "shown": true
+        },
+        "next": {
+          "x": 1084,
+          "y": 359,
+          "w": 48,
+          "h": 48,
+          "right": 1132,
+          "bottom": 407,
+          "shown": true
+        },
+        "navRadius": "24px",
+        "navLine": [
+          "1px",
+          "rgb(42, 51, 56)",
+          "rgb(42, 51, 56)"
+        ],
+        "close": {
+          "x": 1216,
+          "y": 20,
+          "w": 44,
+          "h": 44,
+          "right": 1260,
+          "bottom": 64,
+          "shown": true
+        },
+        "closeRadius": "15px",
+        "avatar": {
+          "x": 668,
+          "y": 64,
+          "w": 34,
+          "h": 34,
+          "right": 702,
+          "bottom": 98,
+          "shown": true
+        },
+        "avatarRadius": "12px",
+        "buttons": [
+          {
+            "x": 910,
+            "y": 61,
+            "w": 40,
+            "h": 40,
+            "right": 950,
+            "bottom": 101,
+            "shown": true
+          },
+          {
+            "x": 960,
+            "y": 61,
+            "w": 40,
+            "h": 40,
+            "right": 1000,
+            "bottom": 101,
+            "shown": true
+          },
+          {
+            "x": 1010,
+            "y": 61,
+            "w": 40,
+            "h": 40,
+            "right": 1050,
+            "bottom": 101,
+            "shown": true
+          }
+        ],
+        "hints": {
+          "x": 654,
+          "y": 751,
+          "w": 403,
+          "h": 16,
+          "right": 1058,
+          "bottom": 767,
+          "shown": true
+        },
+        "hintSize": "13px"
       }
     },
     {
@@ -5338,13 +5630,13 @@
           16,
           24
         ],
-        "elements": 702,
-        "textElements": 226,
+        "elements": 752,
+        "textElements": 238,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
         "textlessControlFont": {
-          "count": 85,
+          "count": 107,
           "elements": [
             "button#rail-chats.rail-item: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
@@ -5429,6 +5721,28 @@
             "path: 13.3333 -> 21.3333",
             "circle: 13.3333 -> 21.3333",
             "circle: 13.3333 -> 21.3333",
+            "button#story-prev.story-nav: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#story-pause.story-head-button: 13.3333 -> 21.3333",
+            "svg.icon.icon-solid: 13.3333 -> 21.3333",
+            "rect: 13.3333 -> 21.3333",
+            "rect: 13.3333 -> 21.3333",
+            "button#story-mute.story-head-button: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#story-more.story-head-button: 13.3333 -> 21.3333",
+            "svg.icon.icon-solid: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "button#story-next.story-nav: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#story-close.story-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
             "input#diagnostics-opt-in: 13.3333 -> 21.3333",
             "input#sounds-toggle: 13.3333 -> 21.3333"
           ]
@@ -7069,6 +7383,102 @@
       ]
     },
     "stories": {
+      "viewer": {
+        "stage": {
+          "x": 656,
+          "y": 33,
+          "w": 400,
+          "h": 700,
+          "right": 1056,
+          "bottom": 733,
+          "shown": true
+        },
+        "radius": "24px",
+        "shadow": "rgba(0, 0, 0, 0.35) 0px 24px 60px 0px",
+        "prev": {
+          "x": 580,
+          "y": 359,
+          "w": 48,
+          "h": 48,
+          "right": 628,
+          "bottom": 407,
+          "shown": true
+        },
+        "next": {
+          "x": 1084,
+          "y": 359,
+          "w": 48,
+          "h": 48,
+          "right": 1132,
+          "bottom": 407,
+          "shown": true
+        },
+        "navRadius": "24px",
+        "navLine": [
+          "1px",
+          "rgb(42, 51, 56)",
+          "rgb(42, 51, 56)"
+        ],
+        "close": {
+          "x": 1216,
+          "y": 20,
+          "w": 44,
+          "h": 44,
+          "right": 1260,
+          "bottom": 64,
+          "shown": true
+        },
+        "closeRadius": "15px",
+        "avatar": {
+          "x": 668,
+          "y": 64,
+          "w": 34,
+          "h": 34,
+          "right": 702,
+          "bottom": 98,
+          "shown": true
+        },
+        "avatarRadius": "12px",
+        "buttons": [
+          {
+            "x": 910,
+            "y": 61,
+            "w": 40,
+            "h": 40,
+            "right": 950,
+            "bottom": 101,
+            "shown": true
+          },
+          {
+            "x": 960,
+            "y": 61,
+            "w": 40,
+            "h": 40,
+            "right": 1000,
+            "bottom": 101,
+            "shown": true
+          },
+          {
+            "x": 1010,
+            "y": 61,
+            "w": 40,
+            "h": 40,
+            "right": 1050,
+            "bottom": 101,
+            "shown": true
+          }
+        ],
+        "hints": {
+          "x": 654,
+          "y": 751,
+          "w": 403,
+          "h": 16,
+          "right": 1058,
+          "bottom": 767,
+          "shown": true
+        },
+        "hintSize": "13px"
+      },
       "rail": {
         "x": 0,
         "y": 0,
@@ -9966,13 +10376,13 @@
         16,
         24
       ],
-      "elements": 702,
-      "textElements": 226,
+      "elements": 752,
+      "textElements": 238,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
       "textlessControlFont": {
-        "count": 85,
+        "count": 107,
         "elements": [
           "button#rail-chats.rail-item: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
@@ -10057,6 +10467,28 @@
           "path: 13.3333 -> 21.3333",
           "circle: 13.3333 -> 21.3333",
           "circle: 13.3333 -> 21.3333",
+          "button#story-prev.story-nav: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#story-pause.story-head-button: 13.3333 -> 21.3333",
+          "svg.icon.icon-solid: 13.3333 -> 21.3333",
+          "rect: 13.3333 -> 21.3333",
+          "rect: 13.3333 -> 21.3333",
+          "button#story-mute.story-head-button: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#story-more.story-head-button: 13.3333 -> 21.3333",
+          "svg.icon.icon-solid: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "button#story-next.story-nav: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#story-close.story-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
           "input#diagnostics-opt-in: 13.3333 -> 21.3333",
           "input#sounds-toggle: 13.3333 -> 21.3333"
         ]

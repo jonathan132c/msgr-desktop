@@ -47,6 +47,9 @@
 // never synced (MSGR-16.5-DESKTOP); stories.status, stories.list and stories.setEnabled are the Stories rail entry's list
 // rows by index and the local Settings > Privacy Stories switch (MSGR-23.4-DESKTOP).
 // privacy.status and privacy.set read and change the Privacy screen's four synced settings by name + value (MSGR-16.1-DESKTOP).
+// stories.open / story / view / media / openLink / chat are the story viewer's, by opaque row ref + story index only:
+// one story's words and tokens, the local viewed flag (nothing sent), a photo's protected RGBA, its link opened in the OS
+// browser and the row ref of that person's chat (MSGR-23.13-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -65,6 +68,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status',
   'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
   'stories.status', 'stories.list', 'stories.setEnabled',
-  'privacy.status', 'privacy.set']);
+  'privacy.status', 'privacy.set',
+  'stories.open', 'stories.story', 'stories.view', 'stories.media', 'stories.openLink', 'stories.chat']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

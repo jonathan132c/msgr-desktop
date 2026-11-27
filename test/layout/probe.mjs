@@ -310,7 +310,16 @@ async function probe(win) {
       return { theme, avatars, mine: { bg: [cs(own).backgroundColor, resolve('--color-tint-green')], ink: [cs(own).color, resolve('--color-accent')] } };
     });
     if (previousTheme === null) root.removeAttribute('data-theme'); else root.dataset.theme = previousTheme;
-    const out = { rail: L.box(q('#rail')), list: L.box(list), listLine: [cs(list).borderRightWidth, cs(list).borderRightColor, resolve('--color-raised')],
+    // MSGR-23.13-DESKTOP: the viewer's chrome (bridge-free: no story, so its empty state is lifted for the measurement only).
+    const viewerRoot = q('#story-viewer'), viewerState = viewerRoot.dataset.state;
+    viewerRoot.dataset.state = 'shown';
+    const vStage = q('#story-stage'), vPrev = q('#story-prev'), vNext = q('#story-next'), vClose = q('#story-close'), vHints = q('#story-hints');
+    const viewer = { stage: L.box(vStage), radius: cs(vStage).borderTopLeftRadius, shadow: cs(vStage).boxShadow, prev: L.box(vPrev), next: L.box(vNext),
+      navRadius: cs(vPrev).borderTopLeftRadius, navLine: [cs(vPrev).borderTopWidth, cs(vPrev).borderTopColor, resolve('--color-line')],
+      close: L.box(vClose), closeRadius: cs(vClose).borderTopLeftRadius, avatar: L.box(q('#story-avatar')), avatarRadius: cs(q('#story-avatar')).borderTopLeftRadius,
+      buttons: ['story-pause', 'story-mute', 'story-more'].map((id) => L.box(q('#' + id))), hints: L.box(vHints), hintSize: cs(vHints).fontSize };
+    viewerRoot.dataset.state = viewerState;
+    const out = { viewer, rail: L.box(q('#rail')), list: L.box(list), listLine: [cs(list).borderRightWidth, cs(list).borderRightColor, resolve('--color-raised')],
       button: L.box(button), buttonLine: [cs(button).borderTopWidth, cs(button).borderTopColor, resolve('--color-line')], buttonRadius: cs(button).borderTopLeftRadius,
       title: { box: L.box(title), size: cs(title).fontSize, weight: cs(title).fontWeight }, mine: { box: L.box(mine), radius: cs(mine).borderTopLeftRadius, bg: [cs(mine).backgroundColor, resolve('--color-surface')] },
       rows, avatarTints, myRing: { width: cs(q('.story-ring-mine')).borderTopWidth, style: cs(q('.story-ring-mine')).borderTopStyle },
@@ -327,6 +336,13 @@ async function probe(win) {
     column.rows.length === 2 && column.rows.every((r) => r.box.h === 64 && r.radius === '14px' && r.avatar.w === 48 && r.avatar.h === 48
       && r.ink[0] === r.ink[1] && near(parseFloat(r.ring), r.section === 'new' ? 2.5 : 2, 0.5) && r.opacity === (r.section === 'viewed' ? '0.8' : '1'))
       && column.myRing.width === '2px' && column.myRing.style === 'dashed', column);
+  const v = column.viewer;
+  check('MSGR-23.13: the story stage measures 400 x 700 with a 24 px radius, flanked 28 px away by the 48 px round Previous / Next story buttons (1 px line); Close stories 44 px at a 15 px radius; the 34 px / 12 px avatar, 40 px Pause / Mute / More options and the 13 px hint row',
+    v.stage.shown && v.stage.w === 400 && v.stage.h === 700 && v.radius === '24px' && v.shadow !== 'none'
+    && v.prev.w === 48 && v.prev.h === 48 && v.next.w === 48 && v.next.h === 48 && v.navRadius === '24px' && v.navLine[0] === '1px' && v.navLine[1] === v.navLine[2]
+    && near(v.stage.x - v.prev.right, 28, 0.5) && near(v.next.x - v.stage.right, 28, 0.5)
+    && v.close.w === 44 && v.close.h === 44 && v.closeRadius === '15px' && v.avatar.w === 34 && v.avatar.h === 34 && v.avatarRadius === '12px'
+    && v.buttons.every((b) => b.w === 40 && b.h === 40) && v.hints.shown && v.hintSize === '13px', v);
   check('MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
     column.avatarTints.length === 2 && column.avatarTints.every((m) => m.avatars.length === 5
       && [...m.avatars, m.mine].every((a) => a.bg[0] === a.bg[1] && a.ink[0] === a.ink[1])), column.avatarTints);

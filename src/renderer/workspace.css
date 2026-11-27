@@ -808,8 +808,8 @@ button.privacy-row { width: 100%; cursor: pointer; }
 /* Stories list (MSGR-23.4-DESKTOP): workspace.css owns the Stories column's visual values, laid out as the board's
    design of record design/msgr/DesktopStories.dc.html (its aside: the 360 px column beside the 72 px rail). Colors, fonts and
    radii are var()s from tokens.css (MSGR-12.3-DESKTOP); the reference values the token export does not carry are named once
-   below (--st-*) so they can be swapped for tokens later. The main area beside the column is the viewer's (MSGR-23.7-DESKTOP):
-   only its var(--color-bg-deep) ground is drawn here. The rail entry's hide rule stays workspace.css's
+   below (--st-*) so they can be swapped for tokens later. The main area beside the column is the viewer's (MSGR-23.13-DESKTOP,
+   its values in its own theme file, story-viewer.css: they include the artboard's colour literals, which this file may not hold). The rail entry's hide rule stays workspace.css's
    (.rail[data-stories="disabled"] .rail-stories). Fonts fall back to system-ui (the renderer CSP forbids remote font sheets). */
 :root {
   --st-column-width: 360px;          /* reference aside: flex 0 0 360px */
@@ -900,3 +900,4 @@ body[data-view="stories"] .stories:not([hidden]) { display: flex; flex: 1 1 auto
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .stories-foot { margin: var(--st-foot-margin); font-size: var(--st-foot-size); color: var(--color-muted); line-height: var(--st-foot-leading); }
+

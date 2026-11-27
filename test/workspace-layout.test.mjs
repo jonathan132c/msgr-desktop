@@ -26,6 +26,14 @@ for (const { name, report } of reports) {
     assert.deepEqual(report.checks.map((c) => c.name), [...requiredChecks]);
     assert.deepEqual(report.checks.filter((c) => c.pass !== true).map((c) => c.name), []);
   });
+  test(`MSGR-23.13 ${name}: the story stage and its controls match the measured artboard dimensions`, () => {
+    const v = report.measurements.stories.viewer;
+    assert.deepEqual([v.stage.w, v.stage.h, v.radius], [400, 700, '24px']);
+    assert.deepEqual([v.prev.w, v.prev.h, v.next.w, v.next.h, v.navRadius], [48, 48, 48, 48, '24px']);
+    assert.ok(near(v.stage.x - v.prev.right, 28, 0.5) && near(v.next.x - v.stage.right, 28, 0.5), 'flanked 28 px away');
+    assert.deepEqual([v.close.w, v.close.h, v.closeRadius, v.avatar.w, v.avatar.h, v.avatarRadius, v.hintSize], [44, 44, '15px', 34, 34, '12px', '13px']);
+    assert.deepEqual(v.buttons.map((b) => [b.w, b.h]), [[40, 40], [40, 40], [40, 40]]);
+  });
   test(`MSGR-23.4 ${name}: Stories column and controls match the measured artboard dimensions`, () => {
     const m = report.measurements.stories;
     assert.equal(m.list.w, 360); assert.ok(near(m.list.x, m.rail.right, tolerance.rail));

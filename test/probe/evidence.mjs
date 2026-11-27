@@ -121,7 +121,12 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-19.3-DESKTOP: the in-app toast script and its theme file.
   'src/renderer/toasts.js', 'src/renderer/toasts.css',
   // MSGR-23.4-DESKTOP: the store-backed Stories service, its typed boundary and the renderer's new capability caller.
-  'src/main/stories.ts', 'src/main/stories-boundary.ts', 'src/renderer/stories.js']);
+  'src/main/stories.ts', 'src/main/stories-boundary.ts', 'src/renderer/stories.js',
+  // MSGR-23.13-DESKTOP: the story viewer's service, its photo / video path, its isolated video host and boundary main.ts composes at
+  // launch, and the viewer script.
+  'src/main/stories-viewer.ts', 'src/main/story-media.ts', 'src/main/stories-viewer-boundary.ts', 'src/renderer/stories-viewer.js',
+  'src/renderer/story-viewer.css', 'src/main/story-video.ts', 'src/main/story-video-electron.ts', 'src/preload/story-video.cjs',
+  'src/renderer/story-video.html', 'src/renderer/story-video.js']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

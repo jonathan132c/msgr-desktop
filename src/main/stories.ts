@@ -12,7 +12,8 @@ import { readApplied } from './sync.js';
 import { isLowerUuid } from './sync-codec.js';
 
 /**
- * The Stories list's main-process side (MSGR-23.4-DESKTOP; receive only: posting is MSGR-23.10-DESKTOP, the viewer MSGR-23.7-DESKTOP).
+ * The Stories list's main-process side (MSGR-23.4-DESKTOP; receive only: posting is MSGR-23.10-DESKTOP; the viewer,
+ * MSGR-23.13-DESKTOP stories-viewer.ts, reads through entries() and markViewed()).
  * The producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, read by messages-codec.ts; this module owns what happens next.
  *   - accept(): messages.ts hands over every decrypted story (an envelope tagged `story`, authorized before decryption like any
  *     other: a blocked or unknown sender never reaches here). It is kept ONLY while the local Stories switch is on, from an aci
@@ -30,7 +31,7 @@ import { isLowerUuid } from './sync-codec.js';
  *     before the link flow exists) and arms ONE timer for the next expiresAt on the injected timer port, re-armed after every
  *     change; an expired story is also excluded at read time, so it never renders between sweeps. The stable storyMediaRef
  *     names any attachment/thumb secondary records; both are nulled BEFORE the story so a failed cleanup remains retryable.
- *     This ticket downloads no media (the viewer, MSGR-23.7-DESKTOP, owns that).
+ *     This service downloads no media (the viewer's story-media.ts fetches it on demand and stores nothing).
  *   - the switch: the local-only inbox/stories-settings {format msgr-stories-settings/1, enabled} (absent = on; off-schema = off,
  *     fail closed). setEnabled(false) deletes every stored story in the same call; while off every story is dropped after its ack.
  *   - change signal: `revision` moves by exactly ONE per effective change (a story stored, expiry, the switch, a story marked
@@ -53,6 +54,8 @@ export const maxStories = 500;
 export type StoredStory = Readonly<{ authorAci: string; timestamp: number; groupId: string | null; text: StoryText | null; attachment: Record<string, unknown> | null;
   caption: string | null; link: string | null; receivedAt: number; expiresAt: number; viewed: boolean }>;
 export type StoryRow = Readonly<{ ref: string; name: string; meta: string; section: 'new' | 'viewed'; group: boolean }>;
+/** The viewer's read of one row (MSGR-23.13-DESKTOP; main process only): its unexpired stories, oldest first. */
+export type StoryEntries = Readonly<{ name: string; group: boolean; authorAci: string; groupId: string | null; stories: readonly StoredStory[] }>;
 /** Main-process-only snapshot; validity costs no story reads, title resolution, sorting or HMACs. */
 export type StorySnapshot = Readonly<{ rows: readonly StoryRow[]; current(): boolean }>;
 /** messages.ts counts these as its refusals; null = stored, or a duplicate dropped. */
@@ -74,8 +77,14 @@ export interface Stories {
   accept(senderAci: string, story: PeerStory, groupTag: string | null): Promise<StoryRefusal>;
   enabled(): boolean;
   setEnabled(on: boolean): Promise<boolean>;
-  /** The viewer's seam (MSGR-23.7-DESKTOP): marks one story viewed. */
+  /** The viewer's seam (MSGR-23.13-DESKTOP): marks one story viewed, locally only (this service holds no sender). */
   markViewed(authorAci: string, timestamp: number): Promise<boolean>;
+  /**
+   * MSGR-23.13-DESKTOP: the row named by the opaque per-launch `ref` (as list() gives it), re-derived NOW from the live
+   * records: its unexpired stories oldest first (min(timestamp, receivedAt), then timestamp). A ref is the HMAC of the row's
+   * key, so it survives revision moves (a story viewed, another arriving); null for any other ref, while off or unreadable.
+   */
+  entries(ref: string): StoryEntries | null;
   list(): readonly StoryRow[];
   snapshot(): StorySnapshot | null;
   revision(): number;
@@ -155,6 +164,9 @@ export function createStories(ports: StoriesPorts): Stories {
   const refKey = randomBytes(32);
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   const ref = (key: string) => createHmac('sha256', refKey).update(key, 'utf8').digest('hex').slice(0, 32);
+  const keyOf = (e: StoredStory) => (e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`);
+  const shownAt = (e: StoredStory) => Math.min(e.timestamp, e.receivedAt);
+  const titlesOf = (s: StoriesStore): StoryTitles | null => { try { return ports.titles ? ports.titles(s) : syncedTitles(s); } catch { return null; } };
   const read = (s: StoriesStore) => {
     try {
       if (s !== indexedStore) { indexedStore = s; liveIds = null; expired.clear(); }
@@ -219,13 +231,14 @@ export function createStories(ports: StoriesPorts): Stories {
     if (!s || !list) return null;
     noteExpiry(list); // status must signal an expired contribution even when the aggregate row count stays the same
     const now = ports.now(), atRevision = revision;
-    let expiresAt = Infinity, titles: StoryTitles;
-    try { titles = ports.titles ? ports.titles(s) : syncedTitles(s); } catch { return null; }
+    let expiresAt = Infinity;
+    const titles = titlesOf(s);
+    if (!titles) return null;
     const rows = new Map<string, { key: string; name: string; group: boolean; count: number; newest: number; unviewed: boolean }>();
     for (const e of list) {
       if (e.expiresAt <= now) continue; // an expired story never renders, swept or not
       expiresAt = Math.min(expiresAt, e.expiresAt);
-      const key = e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`, at = Math.min(e.timestamp, e.receivedAt);
+      const key = keyOf(e), at = shownAt(e);
       const row = rows.get(key) ?? { key, group: e.groupId !== null, count: 0, newest: 0, unviewed: false,
         name: (e.groupId !== null ? titles.groups.get(e.groupId) : titles.direct.get(e.authorAci)) ?? 'Unknown' };
       row.count++; row.newest = Math.max(row.newest, at); row.unviewed ||= !e.viewed;
@@ -238,6 +251,17 @@ export function createStories(ports: StoriesPorts): Stories {
       // Invalidate the whole snapshot at its first expiry: even a surviving row's count or New/Viewed section can change.
       current: () => ports.store() === s && on(s) && revision === atRevision && ports.now() < expiresAt,
     });
+  };
+  const entries = (wanted: string): StoryEntries | null => {
+    const s = ports.store(), list = s && on(s) && typeof wanted === 'string' && /^[0-9a-f]{32}$/.test(wanted) ? read(s) : null;
+    if (!s || !list) return null;
+    const now = ports.now(), live = list.filter((e) => e.expiresAt > now), hit = live.find((e) => ref(keyOf(e)) === wanted);
+    const titles = hit ? titlesOf(s) : null;
+    if (!hit || !titles) return null;
+    const key = keyOf(hit), mine = live.filter((e) => keyOf(e) === key)
+      .sort((a, b) => shownAt(a) - shownAt(b) || a.timestamp - b.timestamp || (a.authorAci < b.authorAci ? -1 : 1));
+    const name = (hit.groupId !== null ? titles.groups.get(hit.groupId) : titles.direct.get(hit.authorAci)) ?? 'Unknown';
+    return Object.freeze({ name, group: hit.groupId !== null, authorAci: hit.authorAci, groupId: hit.groupId, stories: Object.freeze(mine) });
   };
   const service: Stories = Object.freeze({
     accept: (aci: string, story: PeerStory, groupTag: string | null) => serial(async (): Promise<StoryRefusal> => {
@@ -288,6 +312,7 @@ export function createStories(ports: StoriesPorts): Stories {
       revision++;
       return true;
     }),
+    entries,
     list: () => snapshot()?.rows ?? [],
     snapshot,
     revision: () => revision,

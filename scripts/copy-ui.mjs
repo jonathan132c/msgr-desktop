@@ -3,3 +3,4 @@ import { cp } from 'node:fs/promises';
 await cp('src/renderer', 'dist/renderer', { recursive: true });
 await cp('src/preload/preload.cjs', 'dist/preload/preload.cjs');
 await cp('src/preload/voice-media.cjs', 'dist/preload/voice-media.cjs');
+await cp('src/preload/story-video.cjs', 'dist/preload/story-video.cjs');

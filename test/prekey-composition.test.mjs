@@ -294,7 +294,8 @@ test('main.ts wires the shared worker and drain into the wipe and constructs a f
     'generation, persistence and publication all finish before the session queue is released');
   assert.match(main, /function composePrekeys\(\) \{[\s\S]*?exclusive: \(work\) => initialSync\.exclusive\(work\) \}\);/,
     'main.ts runs every tick on the session queue');
-  assert.match(main, /closeStore: async \(\) => \{ stories\.stop\(\); openStore = null; await voice\.settled\(\); await prekeys\.stop\(\);/,
+  // MSGR-23.13-DESKTOP: the story viewer's video host is stopped synchronously beside stories.stop().
+  assert.match(main, /closeStore: async \(\) => \{ stories\.stop\(\); storiesViewer\.stopVideo\(\); openStore = null; await voice\.settled\(\); await prekeys\.stop\(\);/,
     'the wipe stops maintenance and waits out an in-flight tick before closing and deleting the store');
   assert.match(main, /relink: async \(\) => \{ prekeys = composePrekeys\(\); await composeLink\(\);/);
 });

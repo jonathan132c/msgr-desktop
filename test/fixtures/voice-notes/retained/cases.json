@@ -1,6 +1,6 @@
 {
   "schema": "msgr-voice-cases/1",
-  "sourceDigest": "809388ee308dab469c7893a0801aa49e5965ec7fc76649a6d6671e99ae55094f",
+  "sourceDigest": "5c7d3ebf4dd9c4022f108ace8ffef032a5277698cbfa97b637ab7babb5840719",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "command": [
@@ -141,5 +141,5 @@
     "production row-removal cancels pending playback before play/status replies reach the controls",
     "the Electron voice probe geometry expression evaluates after two layout frames"
   ],
-  "recordedAt": "2026-11-26T05:23:37.885Z"
+  "recordedAt": "2026-11-27T02:07:41.620Z"
 }

@@ -6,6 +6,7 @@ import { backupsBoundary } from '../dist/main/backups-boundary.js';
 import { createAppearance } from '../dist/main/appearance.js';
 import { appearanceBoundary } from '../dist/main/appearance-boundary.js';
 import { storiesBoundary } from '../dist/main/stories-boundary.js';
+import { storiesViewerBoundary } from '../dist/main/stories-viewer-boundary.js';
 import { createChatActions } from '../dist/main/chat-actions.js';
 import { chatActionsBoundary } from '../dist/main/chat-actions-boundary.js';
 import { createChatFolders } from '../dist/main/chat-folders.js';
@@ -133,6 +134,8 @@ const backupsHandlers = backupsBoundary({ store: () => null, linked: () => false
 const appearanceHandlers = appearanceBoundary(() => createAppearance({ store: () => null }));
 // MSGR-23.4-DESKTOP: the Stories list and its local switch, as main.ts composes it on an unlinked computer (no service).
 const storiesHandlers = storiesBoundary(() => null);
+// MSGR-23.13-DESKTOP: the story viewer with no service (unlinked) and the media protection closed.
+const storyViewerHandlers = storiesViewerBoundary(() => null, () => ({ revealAllowed: () => false }), refused, () => 0);
 
 test('MSGR-15.7-DESKTOP: on an unlinked computer chats.blockStatus is unknown, Block / Unblock are done: false (unavailable), a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -217,7 +220,7 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
-    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers].map((table) => Object.keys(table));
+    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers, storyViewerHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

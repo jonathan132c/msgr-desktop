@@ -10,7 +10,7 @@ import { capabilities } from '../dist/main/security.js';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('MSGR-16.1 the registry gains exactly privacy.status and privacy.set, newest last: closed names and values in, four settings and synced out', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-2), ['privacy.status', 'privacy.set']);
+  assert.deepEqual(Object.keys(capabilities).slice(-8, -6), ['privacy.status', 'privacy.set']);
   assert.deepEqual(capabilities['privacy.status'], { request: {}, response: { schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean',
     numberVisibility: 'string', findByNumber: 'string' } });
   assert.deepEqual(capabilities['privacy.set'], { request: { setting: 'string', value: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });

@@ -37,20 +37,22 @@ async function linksFixture(messages = [], { fail = false } = {}) {
 test('the registry gains exactly messages.openUrl: opaque refs + an index in, an opened flag out, NO url field', async () => {
   // Followed only by MSGR-14.2-DESKTOP's messages.read (test/receipts-capability.test.mjs) and the MSGR-14.3-DESKTOP typing
   // pair (test/typing-capability.test.mjs), then MSGR-14.6-DESKTOP's messages.edit.
-  assert.deepEqual(Object.keys(capabilities).slice(-45, -40), ['messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit']);
+  assert.deepEqual(Object.keys(capabilities).slice(-51, -46), ['messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit']);
   assert.deepEqual(capabilities['messages.openUrl'], { request: { chatRef: 'string', messageRef: 'string', index: 'number' },
     response: { schemaVersion: 'number', opened: 'boolean' } });
   for (const field of [...Object.keys(capabilities['messages.openUrl'].request), ...Object.keys(capabilities['messages.openUrl'].response)]) {
     assert.doesNotMatch(field, /url|href|link|scheme|path|command|aci|hash|key|^id$|conversation/i, field);
   }
   // MSGR-15.2-DESKTOP's three safety.* channels sit between attachments.image (+ MSGR-14.12-DESKTOP's attachments.animation) and messages.openUrl.
-  assert.match(await read('src/preload/preload.cjs'), /'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'attachments\.animation',\n {2}'safety\.status', 'safety\.verify', 'safety\.accept', 'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'attachments\.animation',\n {2}'safety\.status', 'safety\.verify', 'safety\.accept', 'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set',\n {2}'stories\.open', 'stories\.story', 'stories\.view', 'stories\.media', 'stories\.openLink', 'stories\.chat'\]\);/);
   // main.ts binds the opener port to the OS default browser, and nothing else in the main process opens a message link.
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.linksBoundary\(\(\) => search, \(\) => chats, \(url\) => shell\.openExternal\(url\), \(\) => performance\.now\(\)\)/);
   // MSGR-16.12-DESKTOP adds the ONE other call site: Help and About's fixed named link (about-boundary.ts), never a message link.
-  assert.equal(main.match(/shell\.openExternal/g)?.length, 2, 'two openExternal call sites: message links and the about link');
+  // MSGR-23.13-DESKTOP adds a third: a story's stored https link (stories-viewer-boundary.ts), the same OS default browser opener.
+  assert.equal(main.match(/shell\.openExternal/g)?.length, 3, 'three openExternal call sites: message links, the about link and a story link');
   assert.match(main, /\.\.\.aboutBoundary\(\{ version: \(\) => app\.getVersion\(\), open: \(url\) => shell\.openExternal\(url\),/);
+  assert.match(main, /\.\.\.storiesViewerBoundary\(\(\) => storiesViewer, \(\) => protection, \(url\) => shell\.openExternal\(url\), \(\) => performance\.now\(\)\)/);
 });
 
 test('AC1: an allowed link in a listed chat\'s stored message reaches the opener exactly once, as its parsed https URL', async () => {
