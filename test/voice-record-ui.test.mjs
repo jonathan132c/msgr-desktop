@@ -38,6 +38,25 @@ test('only a TRUSTED record click starts; recording shows elapsed m:ss, moves fo
   } finally { ui?.root.dispatch('pagehide'); await r.cleanup(); }
 });
 
+test('focus never rests on a hidden chip control: Stop and send hands it to the record button while sending, and it stays there', async () => {
+  const r = await recordFixture({ holdSend: true }); let ui;
+  try {
+    ui = await opened(r);
+    ui.record.focus(); ui.record.dispatch('click', { isTrusted: true });
+    await ui.until(() => ui.state() === 'recording', 'recording shown');
+    assert.equal(ui.focused(), ui.stop);
+    r.capture.last().emit(10);
+    ui.stop.dispatch('click', { isTrusted: true });
+    await r.sendGate.reached(1);
+    await ui.until(() => ui.state() === 'sending', 'sending shown');
+    assert.equal(ui.stop.hidden, true); assert.equal(ui.cancel.hidden, true);
+    assert.equal(ui.focused(), ui.record, 'the hidden Stop and send handed focus to the record button');
+    r.sendGate.release();
+    await ui.until(() => ui.by('composer').dataset.recording === 'sent', 'sent');
+    assert.equal(ui.focused(), ui.record);
+  } finally { ui?.root.dispatch('pagehide'); await r.cleanup(); }
+});
+
 test('the microphone menu lists in context and a trusted choice is the microphone the next note opens', async () => {
   const r = await recordFixture(); let ui;
   try {
@@ -94,4 +113,7 @@ test('the shipped markup and theme: 44 px-class controls from the composer vocab
   const rules = css.slice(css.indexOf('/* MSGR-14.13-DESKTOP'), css.indexOf('.record-live {') + 200);
   assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b|\d+px/i, 'no raw colour or pixel value: tokens.css / --ws- names only');
   assert.match(rules, /\.composer-recording-cancel \{[^}]*height: var\(--size-control\)/);
+  // Below 900 px the chooser is not shown, so the field is not squeezed (MEASURED by test/probe/voice-record.mjs at 480 / 800 px).
+  const narrow = css.slice(css.indexOf('@media (max-width: 899.98px)'));
+  assert.match(narrow.slice(0, narrow.indexOf('\n}')), /\.composer \.composer-mic \{ display: none; \}/);
 });

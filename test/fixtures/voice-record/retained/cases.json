@@ -1,6 +1,6 @@
 {
   "schema": "msgr-voice-record-cases/1",
-  "sourceDigest": "bab94f0ef0d3c0ee856d4f09543c04a1ebcaea1a5aa8bfe221b59c5cadad4961",
+  "sourceDigest": "2998f017d930b79ab6fc9d6981d0619797424f46c7d791730f6500eed6db9828",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "command": [
@@ -45,11 +45,13 @@
     "AC2 window hidden / minimized stops the recording AND the playback at once, zeroing every capture buffer; it never resumes on its own",
     "AC2 lock removes an UNSENT draft: its staged slot (key and ciphertext) is dropped and the recording state cleared",
     "AC2 a lock while the upload is in flight never zeroes the slot under it; a failed in-flight upload is dropped when it returns",
+    "AC2 the wipe stops the attachment path before awaiting the recorder: an in-flight note is never uploaded or sent after unlink",
     "AC2 unlink, revocation and idle expiry stop the recording through the shared unlink entry before any marker or network wait",
     "main.ts stops the recorder at every playback invalidation entry and settles it before the store closes",
     "no recording path writes anything to the console, and refusals carry no payload",
     "the recorder, its channel, host and capture script hold no logging call at all",
     "only a TRUSTED record click starts; recording shows elapsed m:ss, moves focus to Stop and send, and Stop sends the note",
+    "focus never rests on a hidden chip control: Stop and send hands it to the record button while sending, and it stays there",
     "the microphone menu lists in context and a trusted choice is the microphone the next note opens",
     "a denied microphone leaves recording off and says so; Dismiss clears it; a group chat offers no recording",
     "the shipped markup and theme: 44 px-class controls from the composer vocabulary, every value a token or --ws- name",
@@ -63,8 +65,9 @@
     "the microphone is never switched mid-note, and an unknown microphone ref is refused whole",
     "AC4 three distinct terminals on the injected timer: explicit stop (sent), the 10-minute limit (kept and sent, `limit`) and cancel (discarded)",
     "every capture buffer, the muxed plaintext and the AudioSpecificConfig are zeroed once staged; cancel zeroes what was captured",
+    "the frames the encoder flushes while the stop is pending are kept: the note carries its tail, every copy still zeroed",
     "a late start answer belongs to an old generation: cancelled while asking, the host is disposed and nothing records",
     "status waits on the revision and is woken by every change; one shared bounded wait"
   ],
-  "recordedAt": "2026-11-27T07:06:37.219Z"
+  "recordedAt": "2026-11-27T10:41:43.733Z"
 }

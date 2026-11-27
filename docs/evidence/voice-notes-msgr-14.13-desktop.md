@@ -34,15 +34,17 @@ of our own was written. Hosts other than darwin-arm64 were not probed.
   staged note at once (main.ts calls `recorder.protect()` beside `voice.protect()`).
 - This computer's own sent note is a voice row and plays through the MSGR-14.24 controller (named regression below).
 - Design: Desktop.dc.html has no recording artboard (named gap). The record and microphone buttons are the composer's 48 px
-  Add attachment button, the chip the quote chip's 44 px surface row, the menu the timer menu's panel, the elapsed time the
-  artboard's "Voice message · 0:42" m:ss form; every value is a tokens.css var or an existing --ws- name.
+  Add attachment button, the chip (the group named "Voice message") the quote chip's 44 px surface row showing the elapsed
+  m:ss beside "Recording" / "Recording · <microphone>", the menu the timer menu's panel; every value is a tokens.css var or an
+  existing --ws- name. Below 900 px the microphone chooser is not shown, so the message field keeps its width in the
+  slide-over and stacked layouts (measured at 480 / 800 px; the chosen microphone stays in effect; it is chosen again from a wider window).
 
-## Retained evidence (darwin-arm64, source digest `bab94f0e…` of `test/fixtures/voice-record/evidence.mjs digest()`)
+## Retained evidence (darwin-arm64, source digest `2998f017…` of `test/fixtures/voice-record/evidence.mjs digest()`)
 
 | Proof | Producer | Result |
 | --- | --- | --- |
-| Behaviour suites over the production path (scripted capture edge emitting genuine AAC frames of the retained fixture; controlled clock, timer, relay / object store) | `npm run voice-record:evidence` -> `cases.json` + `recording.tap` | 43 / 43 passed, exit 0 |
-| Real Electron: production workspace + capture host + Chromium's fake capture device (a generated tone) -> WebCodecs AAC -> mux -> seal -> send -> phone-side open -> real playback decode; MEASURED layout | `npm run voice-record:ui-evidence` -> `ui-darwin-arm64.json` + screenshots | 14 / 14 checks, `observed-controlled`: 44 px targets at 480 / 800 / 1600, the recording chip 48 px with the transcript 56 px shorter, a separate sandboxed capture process in its own partition, 55 AAC frames (1173 ms) decoded back to 1173 ms by the playback host, a denial opening no capture host |
+| Behaviour suites over the production path (scripted capture edge emitting genuine AAC frames of the retained fixture; controlled clock, timer, relay / object store) | `npm run voice-record:evidence` -> `cases.json` + `recording.tap` | 46 / 46 passed, exit 0 |
+| Real Electron: production workspace + capture host + Chromium's fake capture device (a generated tone) -> WebCodecs AAC -> mux -> seal -> send -> phone-side open -> real playback decode; MEASURED layout | `npm run voice-record:ui-evidence` -> `ui-darwin-arm64.json` + screenshots | 14 / 14 checks, `observed-controlled`: 44 px targets at 480 / 800 / 1600 (the chooser not shown below 900 px, the field 165 px wide there instead of 107), the recording chip 48 px with the transcript 56 px shorter, a separate sandboxed capture process in its own partition, 55 AAC frames (1173 ms) decoded back to 1173 ms by the playback host, a denial opening no capture host |
 | Pre-fix red | `node test/fixtures/voice-record/prefix-red-msgr-14-13.mjs 91a44127` -> `msgr-14-13-prefix-red.log` | red on the base: (a) the own note was an attachment row and `voice.play` refused it (assertion); (b) no capture-session permission exception existed (no recordPermission / channel module); (c) no recorder reached the wire (no voice-mux / stageVoice) |
 | Codec decision | `npm run voice-record:codecs` -> `codecs-darwin-arm64.json` | observed |
 | Native OS permission, physical microphone, physical lock, phone playback, attended release | `npm run voice-record:native-evidence -- --scenario <name>` -> `native-darwin-arm64-*.json` | incomplete (not observed) |

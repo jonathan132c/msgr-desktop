@@ -4,8 +4,8 @@
 // row's opaque ref and a microphone only by the per-launch ref the main process listed. No audio, device id or path is ever
 // here: the microphone is opened by the main process's isolated capture host, and the note is sealed and sent there.
 //   - #composer-record (a direct chat only): a TRUSTED click starts a recording (the main process asks the OS for the
-//     microphone in this context; a denial leaves recording off and says so). #composer-recording shows the elapsed m:ss
-//     (Desktop.dc.html's "Voice message · 0:42" form) and the microphone, with Cancel (discards; Escape too) and Stop and send
+//     microphone in this context; a denial leaves recording off and says so). #composer-recording (the group named "Voice message")
+//     shows the elapsed m:ss beside "Recording" or "Recording · <microphone>", with Cancel (discards; Escape too) and Stop and send
 //     (Send again after a failed upload). Focus moves to Stop and send when recording starts and back to the record button.
 //   - #composer-mic: a TRUSTED click lists the microphones in context (voice.recordList), then opens #record-menu
 //     (menuitemradio: System default + each microphone, the current one checked and focused; ArrowUp / ArrowDown / Home /
@@ -50,6 +50,11 @@
     write(stop, s === 'unsent' ? 'Send again' : 'Stop and send');
     cancel.hidden = s === 'sending';
     write(cancel, s === 'recording' || s === 'requesting' || s === 'unsent' ? 'Cancel' : 'Dismiss');
+    // A chip control that just hid (Stop and send / Send again / Cancel while sending) hands its focus to the record button,
+    // before the browser drops it to <body>.
+    const held = document.activeElement;
+    const lost = (held === stop && stop.hidden) || (held === cancel && cancel.hidden) || (chip.hidden && chip.contains(held));
+    if (lost && !record.disabled) record.focus();
     if (s !== before) {
       const line = v.limit === true && s === 'sent' ? 'Voice message reached 10 minutes and was sent' : (said[s] ?? copy[s] ?? '');
       if (line !== '') write(live, line);
@@ -109,11 +114,8 @@
     const v = await call('voice.recordList', {});
     if (v === null) { write(live, "Couldn't list the microphones"); return; }
     paint(v);
-    const found = [];
-    for (let index = 0; index < v.devices; index++) {
-      const d = await call('voice.recordDevice', { index });
-      if (d?.found === true) found.push(d);
-    }
+    const rows = await Promise.all(Array.from({ length: v.devices }, (_, index) => call('voice.recordDevice', { index })));
+    const found = rows.filter((d) => d?.found === true);
     menu.replaceChildren(item('', 'System default', !found.some((d) => d.selected)), ...found.map((d) => item(d.ref, d.label, d.selected === true)));
     menu.hidden = false; mic.setAttribute('aria-expanded', 'true'); place();
     (items().find((b) => b.getAttribute('aria-checked') === 'true') ?? items()[0])?.focus();

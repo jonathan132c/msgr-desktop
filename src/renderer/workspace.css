@@ -816,6 +816,9 @@ button.privacy-row { width: 100%; cursor: pointer; }
 @media (max-width: 899.98px) {
   .details { position: absolute; top: 0; right: 0; bottom: 0; max-width: 100%; z-index: 2; }
   .workspace .details-close { display: flex; }
+  /* MSGR-14.13-DESKTOP: Add attachment, Record and the chooser beside Send squeezed the field to ~100 px at 480 and 800 px
+     (measured); the chooser is not shown here, the chosen microphone stays in effect. */
+  .composer .composer-mic { display: none; }
 }
 /* Below 640 px the list and the conversation stack: one at a time, full width, with Back to the list. */
 @media (max-width: 639.98px) {

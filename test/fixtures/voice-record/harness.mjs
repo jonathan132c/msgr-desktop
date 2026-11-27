@@ -71,7 +71,7 @@ export async function fixtureAac() {
 export function captureEdge(aac, options = {}) {
   const hosts = [], relayed = [], arrivals = [];
   const state = { devices: options.devices ?? [{ deviceId: 'mic-built-in', label: 'Built-in Microphone' }, { deviceId: 'mic-usb', label: 'USB Microphone' }],
-    start: options.start ?? 'recording', next: 0, configs: [], release: null };
+    start: options.start ?? 'recording', tail: options.tail ?? 0, next: 0, configs: [], release: null };
   const spawn = (events) => {
     const host = { events, startedWith: null, disposed: 0, listed: 0, stopped: 0,
       async list() { host.listed++; return state.devices.map((d) => ({ ...d })); },
@@ -81,7 +81,8 @@ export function captureEdge(aac, options = {}) {
         if (deviceId !== '' && !state.devices.some((d) => d.deviceId === deviceId)) return { state: 'device' };
         return state.start === 'recording' || state.start === 'hold' ? { state: 'recording', sampleRate: aac.sampleRate } : { state: state.start };
       },
-      async stop() { host.stopped++; const config = Uint8Array.from(aac.config); state.configs.push(config); return { config, sampleRate: aac.sampleRate, channels: aac.channels }; },
+      // `tail`: the frames the encoder's flush emits while the stop is pending (before `stopped`), as the capture page does.
+      async stop() { host.stopped++; if (state.tail) host.emit(state.tail); const config = Uint8Array.from(aac.config); state.configs.push(config); return { config, sampleRate: aac.sampleRate, channels: aac.channels }; },
       dispose() { host.disposed++; },
       emit(n) { for (let i = 0; i < n; i++) { const f = Uint8Array.from(aac.frames[state.next++ % aac.frames.length]); relayed.push(f); events.frame(f); } },
       lose() { events.lost(); },

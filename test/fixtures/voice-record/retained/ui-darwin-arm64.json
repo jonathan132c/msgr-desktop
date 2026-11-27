@@ -114,7 +114,7 @@
       "name": "AAC frames reached the main process from the capture host",
       "pass": true,
       "measured": {
-        "frames": 47
+        "frames": 48
       }
     },
     {
@@ -137,7 +137,7 @@
         "frames": 55,
         "sampleRate": 48000,
         "channels": 1,
-        "bytes": 3270
+        "bytes": 3350
       }
     },
     {
@@ -155,14 +155,14 @@
       "measured": {}
     },
     {
-      "name": "recording controls keep 44 px+ targets at 480",
+      "name": "recording controls keep 44 px+ targets at 480 (the chooser not shown, the field kept wide)",
       "pass": true,
       "measured": [
         {
           "id": "composer-mic",
-          "width": 48,
-          "height": 48,
-          "display": "flex",
+          "width": 0,
+          "height": 0,
+          "display": "none",
           "control": 44
         },
         {
@@ -170,19 +170,26 @@
           "width": 48,
           "height": 48,
           "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-field",
+          "width": 165.3515625,
+          "height": 70,
+          "display": "block",
           "control": 44
         }
       ]
     },
     {
-      "name": "recording controls keep 44 px+ targets at 800",
+      "name": "recording controls keep 44 px+ targets at 800 (the chooser not shown, the field kept wide)",
       "pass": true,
       "measured": [
         {
           "id": "composer-mic",
-          "width": 48,
-          "height": 48,
-          "display": "flex",
+          "width": 0,
+          "height": 0,
+          "display": "none",
           "control": 44
         },
         {
@@ -190,6 +197,13 @@
           "width": 48,
           "height": 48,
           "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-field",
+          "width": 165.3515625,
+          "height": 70,
+          "display": "block",
           "control": 44
         }
       ]
@@ -211,6 +225,13 @@
           "height": 48,
           "display": "flex",
           "control": 44
+        },
+        {
+          "id": "composer-field",
+          "width": 607.3515625,
+          "height": 48,
+          "display": "block",
+          "control": 44
         }
       ]
     }
@@ -219,16 +240,16 @@
   "osPermission": "incomplete: controlled port, no native prompt observed",
   "host": "darwin-arm64",
   "electron": "45.0.0",
-  "sourceDigest": "bab94f0ef0d3c0ee856d4f09543c04a1ebcaea1a5aa8bfe221b59c5cadad4961",
+  "sourceDigest": "2998f017d930b79ab6fc9d6981d0619797424f46c7d791730f6500eed6db9828",
   "geometry": [
     {
       "width": 480,
       "measured": [
         {
           "id": "composer-mic",
-          "width": 48,
-          "height": 48,
-          "display": "flex",
+          "width": 0,
+          "height": 0,
+          "display": "none",
           "control": 44
         },
         {
@@ -236,6 +257,13 @@
           "width": 48,
           "height": 48,
           "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-field",
+          "width": 165.3515625,
+          "height": 70,
+          "display": "block",
           "control": 44
         }
       ]
@@ -245,9 +273,9 @@
       "measured": [
         {
           "id": "composer-mic",
-          "width": 48,
-          "height": 48,
-          "display": "flex",
+          "width": 0,
+          "height": 0,
+          "display": "none",
           "control": 44
         },
         {
@@ -255,6 +283,13 @@
           "width": 48,
           "height": 48,
           "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-field",
+          "width": 165.3515625,
+          "height": 70,
+          "display": "block",
           "control": 44
         }
       ]
@@ -274,6 +309,13 @@
           "width": 48,
           "height": 48,
           "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-field",
+          "width": 607.3515625,
+          "height": 48,
+          "display": "block",
           "control": 44
         }
       ]

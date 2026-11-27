@@ -81,11 +81,15 @@ export function createVoiceRecorder(ports: RecordPorts) {
   const same = (gen: number) => { if (gen !== generation) return false; if (!allowed()) { reset('protected'); return false; } return true; };
   const events = (gen: number): RecordEvents => Object.freeze({
     frame: (chunk: Uint8Array) => {
-      const live = gen === generation && state === 'recording' && chunk instanceof Uint8Array;
+      // While a stop is pending (finish() awaits host.stop()), the encoder's flushed tail still belongs to this note.
+      const stopping = gen === generation && state === 'sending' && host !== null;
+      const live = gen === generation && (state === 'recording' || stopping) && chunk instanceof Uint8Array;
       const copy = live && chunk.length >= 1 && chunk.length <= maxFrameBytes ? (ports.copy ? ports.copy(chunk) : Buffer.from(chunk)) : null;
       if (chunk instanceof Uint8Array) chunk.fill(0);
       if (!live) return;
       if (!copy) { reset('failed'); return; }
+      // The flushed tail is kept only within the frame and byte limits.
+      if (stopping && (frames.length >= maxCount || bytes + copy.length + 4096 + (frames.length + 1) * 4 >= maxVoiceBytes)) { copy.fill(0); return; }
       frames.push(copy); bytes += copy.length;
       // The frame and byte limits end the recording the same way as the time limit: kept and sent, `limit`.
       if (frames.length >= maxCount || bytes + 4096 + frames.length * 4 >= maxVoiceBytes) void track(finish(gen, true));

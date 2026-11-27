@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "86fc387a047f8a05280713b0dd55a52a40c7ed829b60a2bec5c0de503ca7dd55",
-  "startedAt": "2026-11-27T07:12:37.785Z",
+  "sourceDigest": "a4b39085bcacf2fdb6184fe418c17d11a4dc219a29da27bdb0cd2b0938e4fe91",
+  "startedAt": "2026-11-27T10:42:50.827Z",
   "result": "pass",
   "checks": [
     {
@@ -2907,16 +2907,16 @@
           "x": 392,
           "y": 181,
           "w": 408,
-          "h": 477,
+          "h": 499,
           "right": 800,
-          "bottom": 658,
+          "bottom": 680,
           "shown": true
         },
         "composer": {
           "x": 392,
-          "y": 676,
+          "y": 698,
           "w": 408,
-          "h": 124,
+          "h": 102,
           "right": 800,
           "bottom": 800,
           "shown": true
@@ -2985,16 +2985,16 @@
           "x": 392,
           "y": 181,
           "w": 408,
-          "h": 477,
+          "h": 499,
           "right": 800,
-          "bottom": 658,
+          "bottom": 680,
           "shown": true
         },
         "composer": {
           "x": 392,
-          "y": 676,
+          "y": 698,
           "w": 408,
-          "h": 124,
+          "h": 102,
           "right": 800,
           "bottom": 800,
           "shown": true
@@ -3087,16 +3087,16 @@
           "x": 392,
           "y": 181,
           "w": 408,
-          "h": 477,
+          "h": 499,
           "right": 800,
-          "bottom": 658,
+          "bottom": 680,
           "shown": true
         },
         "composer": {
           "x": 392,
-          "y": 676,
+          "y": 698,
           "w": 408,
-          "h": 124,
+          "h": 102,
           "right": 800,
           "bottom": 800,
           "shown": true
@@ -4403,8 +4403,8 @@
         },
         "after": {
           "top": 1596,
-          "max": 3517,
-          "client": 555,
+          "max": 3495,
+          "client": 577,
           "width": 408,
           "count": 42,
           "anchor": {
@@ -5812,16 +5812,16 @@
         "x": 392,
         "y": 181,
         "w": 408,
-        "h": 477,
+        "h": 499,
         "right": 800,
-        "bottom": 658,
+        "bottom": 680,
         "shown": true
       },
       "composer": {
         "x": 392,
-        "y": 676,
+        "y": 698,
         "w": 408,
-        "h": 124,
+        "h": 102,
         "right": 800,
         "bottom": 800,
         "shown": true
@@ -7880,16 +7880,16 @@
         "x": 392,
         "y": 181,
         "w": 408,
-        "h": 477,
+        "h": 499,
         "right": 800,
-        "bottom": 658,
+        "bottom": 680,
         "shown": true
       },
       "composer": {
         "x": 392,
-        "y": 676,
+        "y": 698,
         "w": 408,
-        "h": 124,
+        "h": 102,
         "right": 800,
         "bottom": 800,
         "shown": true
@@ -7954,16 +7954,16 @@
         "x": 392,
         "y": 181,
         "w": 408,
-        "h": 477,
+        "h": 499,
         "right": 800,
-        "bottom": 658,
+        "bottom": 680,
         "shown": true
       },
       "composer": {
         "x": 392,
-        "y": 676,
+        "y": 698,
         "w": 408,
-        "h": 124,
+        "h": 102,
         "right": 800,
         "bottom": 800,
         "shown": true
@@ -9070,8 +9070,8 @@
         },
         "after": {
           "top": 1596,
-          "max": 3517,
-          "client": 555,
+          "max": 3495,
+          "client": 577,
           "width": 408,
           "count": 42,
           "anchor": {

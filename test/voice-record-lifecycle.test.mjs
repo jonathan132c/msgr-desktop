@@ -8,6 +8,7 @@ import { createUnlinkService } from '../dist/main/unlink.js';
 import { deferred } from './fixtures/voice-notes/harness.mjs';
 import { within } from './fixtures/unlink/harness.mjs';
 import { recordFixture } from './fixtures/voice-record/harness.mjs';
+import { alice } from './fixtures/messages/harness.mjs';
 
 const zeroed = (b) => b.every((x) => x === 0);
 /** Records and sends one note, then plays it back (this computer's own note) and starts a second recording. */
@@ -79,6 +80,24 @@ test('AC2 a lock while the upload is in flight never zeroes the slot under it; a
   } finally { await r.cleanup(); }
 });
 
+test('AC2 the wipe stops the attachment path before awaiting the recorder: an in-flight note is never uploaded or sent after unlink', async () => {
+  const r = await recordFixture({ holdSend: true });
+  try {
+    assert.equal((await r.call('voice.recordStart', { chatRef: r.chatRef })).state, 'recording');
+    r.capture.last().emit(10);
+    const stopping = r.call('voice.recordStop');
+    await r.sendGate.reached(1);
+    const uploads = r.a.routeCalls.length, objects = r.a.store.calls.length;
+    // main.ts closeStore's order: protect (stopLink), then attachments.stop(), then recorder.settled().
+    r.recorder.protect(); r.a.attachments.stop();
+    r.sendGate.release();
+    await stopping; await within(r.recorder.settled(), 'recorder settled after the attachment path stopped');
+    assert.deepEqual([r.a.routeCalls.length, r.a.store.calls.length], [uploads, objects], 'no upload-url and no signed PUT after the stop');
+    assert.deepEqual(r.discards, [r.staged.at(-1).ref], 'the refused slot is dropped once it returned');
+    assert.equal((await r.a.peerReceives(r.a.f.device(alice, 1))).length, 0, 'the peer received nothing');
+  } finally { await r.cleanup(); }
+});
+
 test('AC2 unlink, revocation and idle expiry stop the recording through the shared unlink entry before any marker or network wait', async () => {
   const r = await recordFixture(), marker = deferred(), entered = deferred();
   const protect = () => { r.flags.suspended = true; r.voice.protect(); r.recorder.protect(); };
@@ -105,7 +124,8 @@ test('main.ts stops the recorder at every playback invalidation entry and settle
   assert.ok(main.includes(`protect: () => { ${suspend} }`), 'unlink / revocation / idle expiry entry');
   assert.ok(main.includes(`stopLink: () => { ${suspend}`), 'the wipe sequence');
   assert.ok(main.includes(`app.on('before-quit', () => { ${suspend}`), 'quit');
-  assert.ok(main.includes('await voice.settled(); await recorder.settled();'), 'closeStore waits for the recorder before the store closes');
+  // The attachment and message services stop BEFORE the recorder is awaited: an in-flight upload is aborted, never waited on or sent.
+  assert.ok(main.includes('await voice.settled(); messages.stop(); attachments.stop(); await recorder.settled();'), 'closeStore aborts the upload, then waits for the recorder before the store closes');
   assert.ok(main.includes('allowed: () => !voiceSuspended && protection.revealAllowed(), chat: (chatRef) => recordChat(chats, chatBlock, chatRef)'), 'the same protection gates recording');
   assert.ok(main.includes('bindRecordPermission((kind) => recorder.permits(kind));'), 'the capture session asks the recorder');
   assert.ok(main.includes('...voiceRecordBoundary(() => recorder)'), 'the record capabilities are registered');

@@ -114,6 +114,16 @@ test('every capture buffer, the muxed plaintext and the AudioSpecificConfig are 
   } finally { await r.cleanup(); }
 });
 
+test('the frames the encoder flushes while the stop is pending are kept: the note carries its tail, every copy still zeroed', async () => {
+  const r = await recordFixture({ capture: { tail: 3 } });
+  try {
+    const { stopped } = await r.record(10);
+    assert.equal(stopped.state, 'sent');
+    assert.equal(readM4a(r.staged.at(-1).copy).frames.length, 13, 'the 10 recorded frames and the 3 flushed at stop');
+    assert.equal(r.copies.length, 13); assert.ok(r.copies.every(zeroed));
+  } finally { await r.cleanup(); }
+});
+
 test('a late start answer belongs to an old generation: cancelled while asking, the host is disposed and nothing records', async () => {
   const r = await recordFixture({ capture: { start: 'hold' } });
   try {

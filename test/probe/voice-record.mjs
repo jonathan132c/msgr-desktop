@@ -134,9 +134,15 @@ async function probe() {
   for (const width of [480, 800, 1600]) {
     win.setContentSize(width, 800);
     const measured = await run(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(
-      ['composer-mic', 'composer-record'].map((id) => { const n = document.getElementById(id), r = n.getBoundingClientRect(), s = getComputedStyle(n);
+      ['composer-mic', 'composer-record', 'composer-field'].map((id) => { const n = document.getElementById(id), r = n.getBoundingClientRect(), s = getComputedStyle(n);
         return { id, width: r.width, height: r.height, display: s.display, control: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--size-control')) }; })))))`);
-    check(`recording controls keep 44 px+ targets at ${width}`, measured.every((m) => m.width >= m.control && m.height >= m.control && m.display !== 'none'), measured);
+    const [mic, record, field] = measured;
+    // Below 900 px (the slide-over and stacked layouts) the chooser is not shown, so the field keeps its width; at and above it both show.
+    const narrow = width < 900;
+    check(`recording controls keep 44 px+ targets at ${width}${narrow ? ' (the chooser not shown, the field kept wide)' : ''}`,
+      record.width >= record.control && record.height >= record.control && record.display !== 'none'
+      && (narrow ? mic.display === 'none' && field.width >= 3 * field.control
+        : mic.width >= mic.control && mic.height >= mic.control && mic.display !== 'none'), measured);
     geometry.push({ width, measured });
     await writeFile(new URL(`ui-${process.platform}-${process.arch}-${width}.png`, retained), (await win.webContents.capturePage()).toPNG());
   }
