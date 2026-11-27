@@ -2,6 +2,7 @@
 // MSGR-19.3-DESKTOP. Renderer-local presentation only: the arrival scan below reads incoming refs over search.js's lane; the listed
 // row supplies identity/colour and ui.js/multichat.js own Open. Quick reply uses the composer's existing validated send
 // boundary, with no draft, quote or column side effect. No global, persistence, network, OS notification or diagnostics.
+// MSGR-19.6-DESKTOP: reaction cards come only from the main process's notify.next feed (title / body text, an opaque row ref).
 (() => {
   const region = document.getElementById('toasts'), rows = document.getElementById('chat-rows'), columns = document.getElementById('columns');
   const bridge = window.msgr;
@@ -49,7 +50,7 @@
     send.type = 'button'; send.setAttribute('aria-label', 'Send'); send.disabled = true;
     const note = el('span', 'toast-note'); note.hidden = true;
     reply.append(field, send); node.append(open, dismiss, reply, note);
-    const p = { ref, node, body, field, send, note, count: 0, remaining: lifetime, deadline: 0, timer: null, generation: 0, pauses: new Set(), sending: false, composing: false };
+    const p = { ref, node, title, body, field, send, note, count: 0, remaining: lifetime, deadline: 0, timer: null, generation: 0, pauses: new Set(), sending: false, composing: false };
     const update = () => { send.disabled = p.sending || field.value.trim() === ''; pause(p, 'text', field.value !== ''); };
     const submit = async () => {
       const text = field.value;
@@ -87,13 +88,12 @@
     send.addEventListener('click', () => { void submit(); });
     return p;
   };
-  region.addEventListener('msgr:incoming', (event) => {
-    const { ref, messages } = event.detail, row = rowFor(ref);
-    if (!row || !foreground() || isOpen(ref) || !messages.length) return;
+  /** The chat's card (made or moved to the newest end of `cards`), its name line and message line set, then shown on top. */
+  const raise = (ref, row, name, text, kind) => {
     const p = cards.get(ref) ?? make(ref, row);
-    cards.delete(ref); cards.set(ref, p); p.count += messages.length;
-    const latest = messages[messages.length - 1], text = latest.text || latest.fileLabel || '';
-    p.body.textContent = p.count > 1 ? `${p.count} new messages · ${text}` : text;
+    cards.delete(ref); cards.set(ref, p);
+    p.title.textContent = name; p.body.textContent = text(p);
+    if (kind) p.node.dataset.toastKind = kind; else delete p.node.dataset.toastKind;
     if (region.children[0] !== p.node) {
       // A state-preserving move keeps a focused reply's caret/composition. The fallback restores focus on older engines.
       const focused = document.activeElement === p.field;
@@ -102,7 +102,32 @@
     }
     while (cards.size > cap) drop(cards.values().next().value);
     p.remaining = lifetime; arm(p); signal();
+  };
+  region.addEventListener('msgr:incoming', (event) => {
+    const { ref, messages } = event.detail, row = rowFor(ref);
+    if (!row || !foreground() || isOpen(ref) || !messages.length) return;
+    const latest = messages[messages.length - 1], text = latest.text || latest.fileLabel || '';
+    raise(ref, row, row.dataset.title || 'Unknown', (p) => { p.count += messages.length; return p.count > 1 ? `${p.count} new messages · ${text}` : text; }, '');
   });
+  // MSGR-19.6-DESKTOP: a reaction to this account's message, composed by the main process while the window was focused
+  // (reaction-notify.ts; unfocused it went to the OS instead), is TAKEN over notify.next once a second while the window is in
+  // front, so each is shown at most once. Its chat on screen (selected or in a column) drops it: the reaction chip is there.
+  // The card is the same chat's card (name line = the reactor, message line = "<name> liked your …"); data-toast-kind reaction.
+  let taking = false, takes = 0;
+  const takeReactions = async () => {
+    if (taking || !foreground() || rows.dataset.state === 'unlinked') return;
+    taking = true;
+    try {
+      for (let n = 0; n < cap * 3; n++) {
+        const a = await bridge.invoke('notify.next', {}).catch(() => null);
+        if (!a || a.found !== true || typeof a.ref !== 'string' || typeof a.title !== 'string' || typeof a.body !== 'string') break;
+        const row = rowFor(a.ref);
+        if (row && foreground() && !isOpen(a.ref)) raise(a.ref, row, a.title, () => a.body, 'reaction');
+      }
+    } finally { taking = false; region.dataset.reactionTakes = String(++takes); }
+  };
+  const tick = () => { setTimeout(tick, 1000); void takeReactions(); };
+  setTimeout(tick, 1000);
   // Receive presentation over the SAME validated reads as the transcript: search.js (loaded earlier) hands over its window
   // reader (one lane shared with navigation and refresh) and its in-place reconciler once, on a synchronous
   // `msgr:arrivals-lane` from #transcript. A row is read only when its

@@ -186,6 +186,11 @@ function readRecord(store: Pick<DeviceStore, 'get'>, messageRef: string): Record
     || !Array.isArray(v.files) || v.files.length === 0 || !v.files.every(validFile)) throw new Error('attachment record unreadable');
   return v as unknown as Record_;
 }
+/** MSGR-19.6-DESKTOP: a message's attachment kind by its first file's stored type (image/* = image), null without a record; throws when off-schema. */
+export function attachmentKind(store: Pick<DeviceStore, 'get'>, messageRef: string): 'image' | 'file' | null {
+  const r = readRecord(store, messageRef);
+  return r ? ((r.files[0] as StoredFile).contentType.startsWith('image/') ? 'image' : 'file') : null;
+}
 /** A display name only: no control/format characters, bounded. */
 export const cleanName = (name: string) => name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').replace(/[\\/]/g, '_').trim().slice(0, maxFileName);
 const cleanType = (type: string) => (type.length <= maxContentType && /^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/i.test(type) ? type.toLowerCase() : 'application/octet-stream');

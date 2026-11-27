@@ -71,7 +71,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-23.4-DESKTOP: the Stories rail entry's list and the local Settings > Privacy Stories switch, newest last.
       'stories.status', 'stories.list', 'stories.setEnabled',
       // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.
-      'privacy.status', 'privacy.set']);
+      'privacy.status', 'privacy.set',
+      // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref).
+      'notify.next']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

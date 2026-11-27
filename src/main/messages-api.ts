@@ -5,7 +5,7 @@ import type { DraftPort } from './account-sync-reducers.js';
 import type { Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import type { PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
+import type { PeerReaction, PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
 import type { LinkPreviews } from './link-preview.js';
 import type { Mailbox } from './outbox.js';
 import type { ReactResult } from './reactions.js';
@@ -85,7 +85,7 @@ import type { Ready, SyncPorts } from './sync.js';
  *     editMessage), seals the content-schema `edit` document through the same 1:1 outbox path as a text (Note to Self: none),
  *     then emits the published sentSync edit; a received 1:1 edit applies only to the envelope sender's own message.
  *   - reactions (MSGR-14.5-DESKTOP; the rules and the send lane are reactions.ts's): react() = sendReaction() over this lane; a
- *     received 1:1 reaction is the envelope sender's, applied only to a live message of its own chat (applyPeerReaction); MSGR-14.8-DESKTOP pins likewise (pins.ts over pinLane(), applyPeerPin).
+ *     received 1:1 reaction is the envelope sender's, applied only to a live message of its own chat (applyPeerReaction), then handed with its outcome to the optional `reactionNotify` port (MSGR-19.6-DESKTOP); MSGR-14.8-DESKTOP pins likewise (pins.ts over pinLane(), applyPeerPin).
  *   - link previews (MSGR-14.16-DESKTOP; the policy is link-preview.ts's): every send consumes the chat's staged card (`previews`
  *     take: only while its url is still the text's first https link; a group text never carries one) into the sealed text and
  *     the sentSync content; a received card is recorded (sanitized, search.ts `preview`) only when its url is one of the body's links.
@@ -144,6 +144,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   safety?(): SafetyGate | null;
   /** MSGR-14.16-DESKTOP link-preview.ts: take() consumes the chat's staged card, only while its url is still the text's first https link. */
   previews?(): Pick<LinkPreviews, 'take'> | null;
+  /** MSGR-19.6-DESKTOP reaction-notify.ts reacted(): every decrypted 1:1 peer reaction that was not dropped, with applyPeerReaction()'s outcome (it decides whether to notify). */
+  reactionNotify?(conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction, outcome: 'applied' | 'unchanged'): void;
   /** MSGR-23.4-DESKTOP stories.ts accept(): where a decrypted story goes (its acceptance rule is there; null = kept or dropped silently); absent = `unavailable`. */ stories?(): { accept(aci: string, story: PeerStory, groupTag: string | null): Promise<MessageRefusal | null> } | null;
 }
 /**

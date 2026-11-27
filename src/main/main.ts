@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -7,7 +7,7 @@ import { backupsBoundary } from './backups-boundary.js';
 import { createAppearance, type AppearanceMode } from './appearance.js';
 import { appearanceBoundary } from './appearance-boundary.js';
 import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
-import { createAttachments, liveMessage, type Attachments } from './attachments.js';
+import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';
 import { attachmentsBoundary } from './attachments-boundary.js';
 import { createChatActions } from './chat-actions.js';
 import { chatActionsBoundary } from './chat-actions-boundary.js';
@@ -70,6 +70,8 @@ import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDe
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { createQuoteAuthors } from './quotes.js';
 import { reactionsBoundary } from './reactions-boundary.js';
+import { createReactionNotifier } from './reaction-notify.js';
+import { notifyBoundary } from './notify-boundary.js';
 import { createPins } from './pins.js';
 import { pinsBoundary } from './pins-boundary.js';
 import { createMessageSearch } from './search.js';
@@ -257,7 +259,8 @@ function composeMessages(): Messages {
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
     attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories,
-    typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
+    typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt),
+    reactionNotify: (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome) });
 }
 // Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
 // uploaded as ciphertext to the relay-minted signed URL (POST /v1/attachments/upload-url over device auth, then a bare PUT,
@@ -440,6 +443,12 @@ const linkPreviews = createLinkPreviews({ enabled: () => linkPreviewsOn(openStor
 // Pinned messages (MSGR-14.8-DESKTOP): the converged account-state pin keys over the live history (read time); a pin is applied
 // locally and synced to this account's devices (emit), then sealed 1:1 to the peer over the message path's lane. At most three.
 const pins = createPins({ members: () => chats.members(), lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event) });
+// Reaction notifications (MSGR-19.6-DESKTOP): composed here from the decrypted reaction and the encrypted history; window
+// unfocused = ONE main-process OS Notification (no renderer permission), focused = ONE pending in-window toast (notify.next).
+const reactionNotes = createReactionNotifier({ members: () => chats.members(), history: () => search,
+  attachmentKind: (ref) => (openStore ? attachmentKind(openStore, ref) : null),
+  focused: () => mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused(),
+  notify: (title, body) => { if (Notification.isSupported()) new Notification({ title, body }).show(); } });
 const quoteAuthors = createQuoteAuthors({ own: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; },
   store: () => openStore, members: () => chats.members() });
 function composeUnlink(): UnlinkService {
@@ -453,7 +462,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
-    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); search.release(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); search.release(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -551,7 +560,9 @@ void app.whenReady().then(async () => {
     // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
     ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)),
     // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
-    ...privacyBoundary(() => privacy) }));
+    ...privacyBoundary(() => privacy),
+    // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once.
+    ...notifyBoundary(() => reactionNotes) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);

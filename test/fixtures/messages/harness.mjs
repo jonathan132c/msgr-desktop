@@ -34,6 +34,7 @@ import { searchBoundary } from '../../../dist/main/search-boundary.js';
 import * as storiesModule from '../../../dist/main/stories.js';
 import * as storiesBoundaryModule from '../../../dist/main/stories-boundary.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
+import * as attachmentsModule from '../../../dist/main/attachments.js';
 import { httpsKeyBundle, messagePeers } from '../../../dist/main/sync-ports.js';
 import { readApplied } from '../../../dist/main/sync.js';
 import { chunkSnapshot, vector } from '../sync/phone.mjs';
@@ -41,6 +42,11 @@ import { pairedHarness, unpairedHarness } from '../account-sync/harness.mjs';
 import { alice, bob } from '../account-sync/phone.mjs';
 import { entrypoint } from '../unlink/harness.mjs';
 import { messageFrame, peerDevice } from './peers.mjs';
+
+// MSGR-19.6-DESKTOP: loaded when present, so this harness still loads on a pre-fix base (no notifier: no reactionNotify port,
+// no notify.next handler); the retained red run is fixtures/notifications/retained/msgr-19-6-prefix-red.log.
+const reactionNotifyModule = await import('../../../dist/main/reaction-notify.js').catch(() => ({}));
+const notifyBoundaryModule = await import('../../../dist/main/notify-boundary.js').catch(() => ({}));
 
 export { alice, bob, entrypoint };
 export const groupId = '44444444-4444-4444-8444-444444444444', cara = '33333333-3333-4333-8333-333333333333';
@@ -188,6 +194,14 @@ function compose(h, state) {
   if (stories) { gate.stories = () => stories; h.hooks.settled.push(() => stories.settled()); }
   // MSGR-11.82-DESKTOP: the message path's chat-list reads (chats().members(), each a chats.ts row rebuild) are COUNTED, a spy
   // like `decrypts`; every call still reaches the production chat list.
+  // MSGR-19.6-DESKTOP: the reaction notifier composed as main.ts composes it (the chat list, the search history, the sealed
+  // attachment records); the window focus and the OS notification sender are the scenario's seams (notifyWindow.focused,
+  // osNotifications: every title/body main.ts would hand to Electron's Notification).
+  const notifyWindow = { focused: false }, osNotifications = [];
+  const reactionNotes = reactionNotifyModule.createReactionNotifier?.({ members: () => h.chats.members(), history: () => h.search,
+    attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
+    focused: () => notifyWindow.focused, notify: (title, body) => { osNotifications.push({ title, body }); } }) ?? null;
+  if (reactionNotes) gate.reactionNotify = (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome);
   const memberReads = { count: 0 };
   const chatsPort = () => h.chats && Object.freeze({ ...h.chats, members: () => { memberReads.count++; return h.chats.members(); } });
   messages = createMessages({ context: () => h.context(), store: messageStore, peers, fetchBundle, ...gate,
@@ -215,7 +229,8 @@ function compose(h, state) {
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now), ...(state.typing ? typingBoundary(() => typing) : {}),
     ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now) : {}),
-    ...(stories ? storiesBoundaryModule.storiesBoundary(() => stories) : {}) });
+    ...(stories ? storiesBoundaryModule.storiesBoundary(() => stories) : {}),
+    ...(reactionNotes && notifyBoundaryModule.notifyBoundary ? notifyBoundaryModule.notifyBoundary(() => reactionNotes) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
@@ -233,6 +248,7 @@ function compose(h, state) {
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
+    reactionNotes, notifyWindow, osNotifications,
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
     storyTimers: () => storyTimers.filter((t) => !t.cancelled),
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
