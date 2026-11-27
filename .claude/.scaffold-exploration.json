@@ -1,18 +1,20 @@
 {
   "schema_version": 1,
-  "head_sha": "abc6594d6f2d108d48f68ebd52ba4d7ea6769590",
+  "head_sha": "f30f1aff7793950cca7f8f94fb27e458453dc17a",
   "exploration": {
     "project_name": "msgr-desktop",
-    "description": "Messenger Desktop: an Electron/TypeScript linked-device client for macOS 13+, Windows 10/11 and Linux. It is currently a sandboxed, local-only shell window with a hardened main process and no Node, network, preload or IPC authority in the renderer. Linking, encrypted storage, messaging and calls are specified on the MSGR board but not yet built.",
     "primary_language": "TypeScript",
     "tech_stack": [
-      "TypeScript 7.0.2 (tsc, strict, NodeNext ESM)",
-      "Electron 45.0.0",
-      "Node.js >= 22 (ESM, \"type\": \"module\")",
-      "node:test + node:assert/strict (built-in test runner)",
-      "HTML + CSS renderer with a strict Content-Security-Policy",
-      "npm (package-lock.json, npm ci --ignore-scripts)",
-      "@types/node ^26"
+      "TypeScript 7.0.2 (strict, NodeNext ESM, noUncheckedIndexedAccess)",
+      "Electron 45.0.0 (sandboxed renderer, contextIsolation, utilityProcess media worker)",
+      "Node.js >=22 (node:test, node:assert/strict)",
+      "@signalapp/libsignal-client 0.105.0 (pinned native runtime dependency, main process only)",
+      "tsc + scripts/copy-ui.mjs build (no bundler, no linter dependency; lint = node --check)",
+      "Static HTML/CSS/vanilla JS renderer under strict CSP",
+      "W3C-style design tokens (design/tokens/msgr-tokens.json -> generated src/renderer/tokens.css)",
+      "Contract YAML records + gantry contract_gate.py receipts (contracts/, scripts/*-contract-receipts.mjs)",
+      "OS vendor installer tooling (notarized dmg, Authenticode NSIS, dpkg-sig deb)",
+      "GitHub Actions (claude-quality-gate.yml, npm ci --ignore-scripts)"
     ],
     "quality_gate": {
       "commands": [
@@ -22,78 +24,114 @@
         "npm test",
         "npm run check"
       ],
-      "wrapper": "npm run check",
-      "type_checker": "tsc --noEmit (tsconfig.json: strict, noUncheckedIndexedAccess)",
-      "linter": "node --check syntax check of scripts/copy-ui.mjs and test/security.test.mjs (no ESLint/Prettier configured)",
-      "test_runner": "node --test test/*.test.mjs (runs after npm run build; tests import compiled dist/main/*.js)"
+      "wrapper": "npm run check"
     },
-    "source_layout": "msgr-desktop/\n  src/main/            Electron main process (TypeScript, compiled to dist/main)\n    main.ts            app entry: enableSandbox, BrowserWindow, deny-all permission/window-open/navigation, file:-only request filter\n    security.ts        shared security kernel: windowPreferences() and mayNavigate(); the most-central file\n  src/renderer/        static renderer shell copied as-is to dist/renderer (no JS, no preload)\n    index.html         placeholder \"Link desktop to phone\" page with a strict CSP meta tag\n    shell.css          temporary platform defaults (product tokens must come from the shared design export)\n  scripts/copy-ui.mjs  build step: copies src/renderer into dist/renderer\n  test/                node:test suites against the compiled dist/ output\n    security.test.mjs  pins sandbox webPreferences and exact-entrypoint navigation\n  docs/product/        desktop-spec.md, desktop-coverage.md, epic-12..16.md: the MSGR desktop spec and epic drafts\n  docs/signal-blueprint.md  architecture blueprint reference\n  dist/                build output (gitignored; main.js is package.json \"main\")\n  package.json         npm scripts (build/typecheck/lint/test/check/start), pinned electron + typescript\n  tsconfig.json        strict TS config, rootDir src, outDir dist\n  .audit/              scaffold/audit scratch artifacts (not product source)",
     "domains": [
       {
-        "name": "electron-main-security",
-        "description": "Electron main process and its security boundary. Hotspot and shared kernel: src/main/security.ts (most-central file by import PageRank). It defines windowPreferences() (sandbox, contextIsolation, no nodeIntegration, webSecurity, no insecure content, no webview) and mayNavigate() (exact-entrypoint match only). src/main/main.ts (second most central) is the app entry. It calls app.enableSandbox(), denies window.open, will-navigate, every permission request and permission check, and cancels every web request that is not file: or devtools:. test/security.test.mjs pins these guarantees against the compiled dist output, so security.ts, main.ts and that test should be reviewed together. Any widening of renderer authority (preload, IPC, network, new schemes, relaxed webPreferences) is a security-critical change. It needs a reviewed, typed boundary introduced by a ticket.",
+        "name": "desktop-shell",
+        "description": "Electron main-process services (linking, prekeys, delivery, sync, messages, attachments, search, chats, folders, safety, onboarding, username) and the bundled renderer scripts, plus their node:test suites and fixtures",
         "paths": [
           "src/main/",
+          "src/renderer/",
+          "scripts/copy-ui.mjs",
+          "scripts/installer.mjs",
+          "scripts/release-config.mjs",
+          "scripts/server-config.mjs",
+          "scripts/search-bench.mjs",
+          "build/",
           "test/"
         ]
       },
       {
-        "name": "renderer-shell",
-        "description": "The static renderer UI: src/renderer/index.html (the placeholder link screen carrying a strict Content-Security-Policy: default-src 'none', connect-src 'none', no scripts) and shell.css (temporary platform defaults). scripts/copy-ui.mjs copies them into dist/renderer at build time. Changes here must keep the CSP at least as strict, add no remote origins, and source product styling from the shared design-system tokens rather than ad-hoc values.",
+        "name": "electron-security",
+        "description": "The hardened security boundary: windowPreferences, navigation/request/window-open/permission denial, the typed capability registry and dispatchCapability, the frozen preload bridge, the renderer CSP and private diagnostics",
         "paths": [
-          "src/renderer/",
-          "scripts/"
+          "src/main/security.ts",
+          "src/main/main.ts",
+          "src/main/native-boundary.ts",
+          "src/main/diagnostics.ts",
+          "src/main/diagnostics-store.ts",
+          "src/main/diagnostics-crypto.ts",
+          "src/preload/preload.cjs",
+          "src/renderer/index.html",
+          "test/security.test.mjs",
+          "test/capabilities.test.mjs",
+          "test/boundary.test.mjs",
+          "test/diagnostics.test.mjs",
+          "test/probe/"
         ]
       },
       {
-        "name": "build-toolchain",
-        "description": "Build, type-check and gate configuration. package.json defines the npm scripts that form the quality gate (typecheck, lint, build, test, check, start) and pins electron 45.0.0 and typescript 7.0.2. tsconfig.json enforces strict mode and noUncheckedIndexedAccess with rootDir src and outDir dist. package-lock.json backs the reproducible `npm ci --ignore-scripts` install, and .gitignore keeps dist/ and secrets (.env) out of git. Because these files encode the strictness, ESM and gate invariants, a change to any of them is a gate change.",
+        "name": "design-tokens",
+        "description": "The platform-neutral MSGR token artifact, its board-export provenance, the validator and the generated tokens.css theme file",
         "paths": [
-          "package.json",
-          "package-lock.json",
-          "tsconfig.json",
-          ".gitignore"
+          "design/",
+          "scripts/render-tokens.mjs",
+          "scripts/import-tokens.mjs",
+          "src/renderer/tokens.css",
+          "test/design-tokens.test.mjs",
+          "test/fixtures/tokens/"
+        ]
+      },
+      {
+        "name": "contracts",
+        "description": "Cross-repo wire contract proposals (contracts/msgr-*.yaml) and the pinned contract_gate.py receipts regenerated by the contract:*-receipts scripts",
+        "paths": [
+          "contracts/",
+          "scripts/contract-receipts.mjs",
+          "scripts/link-contract-receipts.mjs",
+          "scripts/prekey-contract-receipts.mjs",
+          "scripts/delivery-contract-receipts.mjs",
+          "scripts/update-incompat-contract-receipts.mjs",
+          "scripts/sync-contract-receipts.mjs",
+          "scripts/account-sync-contract-receipts.mjs",
+          "scripts/attachment-contract-receipts.mjs",
+          "scripts/quote-contract-receipts.mjs",
+          "scripts/history-contract-receipts.mjs",
+          "scripts/reaction-contract-receipts.mjs",
+          "scripts/pin-contract-receipts.mjs",
+          "test/fixtures/contracts/"
         ]
       },
       {
         "name": "product-spec",
-        "description": "Product specification and planning docs that are the reference for feature tickets: docs/product/desktop-spec.md (platforms, linking/device lifecycle, iOS parity table), desktop-coverage.md, epic-12..16.md, and docs/signal-blueprint.md. The MSGR Jira board is the implementation source of truth. These docs must stay consistent with it and with the stated non-goals: no standalone desktop registration, no browser web client, and no holding of the backup recovery key.",
+        "description": "Desktop product spec, coverage table, epic drafts, ADRs and README claims, kept consistent with the MSGR board and never describing planned features as built",
         "paths": [
           "docs/",
           "README.md"
         ]
+      },
+      {
+        "name": "toolchain",
+        "description": "Build, dependency and gate configuration: package.json scripts (incl. the lint file list), lockfile, tsconfig, .gitignore and the CI workflow",
+        "paths": [
+          "package.json",
+          "package-lock.json",
+          "tsconfig.json",
+          ".gitignore",
+          ".github/workflows/"
+        ]
       }
     ],
     "key_invariants": [
-      "The renderer has no Node, network, preload or IPC authority. windowPreferences() must keep sandbox:true, contextIsolation:true, nodeIntegration:false, webSecurity:true, allowRunningInsecureContent:false and webviewTag:false, and test/security.test.mjs pins each value.",
-      "Navigation never leaves the exact bundled entrypoint. mayNavigate() is a strict equality check, so other origins, javascript:, other file: paths and the entrypoint with a query string are all refused.",
-      "main.ts denies every window.open (setWindowOpenHandler returns 'deny'), every permission request and permission check, and cancels every web request whose URL is not file: or devtools:. app.enableSandbox() runs before the app is ready.",
-      "The renderer CSP in src/renderer/index.html stays at least this strict: default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'. No inline or remote scripts.",
-      "Network and crypto capabilities may only be added behind reviewed, typed boundaries introduced by the corresponding MSGR ticket. Never add them ad hoc to the renderer.",
-      "Desktop never registers an account, and never creates, restores or holds the backup recovery key. The phone owns registration and links desktop by QR.",
-      "This shell holds no account credentials. .env and secrets stay out of git (.gitignore).",
-      "Tests import the compiled dist/main/*.js, so `npm test` always runs `npm run build` first. Never point tests at stale dist output.",
-      "Electron and TypeScript are pinned exact versions (electron 45.0.0, typescript 7.0.2), and installs use `npm ci --ignore-scripts`. Electron is downloaded explicitly via node node_modules/electron/install.js.",
-      "Product styling tokens must come from the shared design export (one design system with phone and tablet). shell.css holds only temporary platform defaults.",
-      "Licensed AGPL-3.0-only, consistent with the other MSGR repositories."
-    ],
-    "conventions": [
-      "ESM throughout (\"type\": \"module\"). TypeScript uses NodeNext resolution, so relative imports carry the .js extension (e.g. './security.js').",
-      "Security policy lives in small, pure, exported functions in src/main/security.ts. main.ts wires them into Electron, so tests can assert on them without launching Electron.",
-      "Tests are plain .mjs files using node:test and node:assert/strict, one test() per guarantee, and they read the compiled dist output.",
-      "Strict TypeScript with noUncheckedIndexedAccess; `as const` is used for literal security configs.",
-      "Deny-by-default Electron hardening: handlers return false/deny/cancel unless explicitly allowed.",
-      "Compact source style: short files and dense single-line handlers.",
-      "Build is tsc plus a tiny copy script (scripts/copy-ui.mjs). No bundler and no linter/formatter dependency; lint is `node --check` syntax validation.",
-      "Node built-ins are imported with the node: prefix (node:url, node:fs/promises, node:test)."
-    ],
-    "entry_points": [
-      "src/main/main.ts (compiled to dist/main/main.js, the package.json \"main\" Electron entry)",
-      "src/renderer/index.html (bundled renderer entrypoint loaded via file: URL)",
-      "npm start (build, then electron .)",
-      "npm run check (typecheck, lint, then test, which includes build)",
-      "npm run build (tsc, then node scripts/copy-ui.mjs)",
-      "node --test test/*.test.mjs"
+      "The renderer has no Node, network or file authority; its only IPC is the frozen window.msgr.invoke bridge (src/preload/preload.cjs) over the reviewed capability registry in security.ts, and every request goes through dispatchCapability(), which refuses unknown channels, malformed payloads, non-entrypoint senders and off-schema responses. No capability carries protocol key material.",
+      "windowPreferences() keeps sandbox:true, contextIsolation:true, nodeIntegration:false, webSecurity:true, allowRunningInsecureContent:false, webviewTag:false (pinned by test/security.test.mjs); the preload is added in main.ts by spread, never inside windowPreferences(); app.enableSandbox() runs before ready.",
+      "Navigation never leaves the exact bundled entrypoint (mayNavigate strict equality); every window.open, permission request/check is denied, and every web request not devtools: or a file: URL inside dist/renderer/ is cancelled.",
+      "The renderer CSP stays at least default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' with no inline or remote scripts.",
+      "Network and crypto capabilities are added only behind reviewed, typed, validated boundaries introduced by the corresponding MSGR ticket; protocol/storage crypto stays native in the main process (libsignal loaded only by src/main/link-native.ts, pinned exact version).",
+      "Desktop never registers an account and never creates, holds or restores the backup recovery key; the phone owns registration and device-link authorization.",
+      "Preserve end-to-end encryption and encrypted managed storage: linked credentials and history live only in the encrypted device store whose key is wrapped by the OS secret store; a missing/locked secret store fails closed and writes nothing; no plaintext to disk or relay.",
+      "Private diagnostics: logging only through createDiagnosticLog() ({ts, event, errorName, errorCode}); never log content, names, keys, SDP or ICE; crashReporter is never started; crash records only under explicit opt-in, encrypted, never uploaded.",
+      "Unlink, remote revocation and idle expiry share ONE wipe (marker first, key.wrapped first, completed at startup before the store opens); a network-loss close never wipes.",
+      "Delivery uses the ONE authenticated socket: ack only after the encrypted inbox write lands, outbox entries marked sent on 200 and never resent, 409/410/404/400 park; an exact 426 PROTOCOL_INCOMPATIBLE stops sending for good with no version downgrade.",
+      "Authorize before decrypt: envelopes from foreign/blocked/unknown senders are refused before decryption and persist nothing; account-state changes are applied locally first and sync only to this account's own devices.",
+      "Renderer answers carry only opaque refs (chat/message/folder/row refs), never an aci, conversation id, message id, hash or key; every relayed ref is re-derived in the main process and refused whole on doubt.",
+      "Server origin and release trust root are build-time configuration only (dist/server-config.json, dist/release-config.json); unconfigured builds make no network request; .env and secrets stay out of git.",
+      "src/renderer/tokens.css is GENERATED by npm run tokens from design/tokens/msgr-tokens.json; never hand-edit; use board design exports and tokens, never invent artboards or token values.",
+      "Retained evidence (probe/layout reports, bench artifacts, contract receipts) is digest-gated: a change to their sources requires re-running the producing command, and unavailable OS/device/signing evidence stays incomplete, never counted as passed.",
+      "Every new .mjs/.js file must be added to the package.json lint node --check list (test/lint-coverage.test.mjs pins it).",
+      "Install with npm ci --ignore-scripts; run npm run check for every change; do not describe planned features as built.",
+      "Gantry owns generated .claude/ artifacts: change their canonical generator/input and regenerate, never hand-edit."
     ],
     "has_first_class_js": true
   }

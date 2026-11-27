@@ -17,6 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Gate contract (gantry)
@@ -51,6 +52,12 @@ jobs:
       # the phase: /scaffold-bootstrap renders this region from the plan, so a check name here is a
       # phase name in the lane's gate. Edit the plan and this region together, never one alone.
       # >>> gantry gate-plan phases
-      - name: gate
-        run: npm run check
+      - name: typecheck
+        run: npm run typecheck
+      - name: lint
+        run: npm run lint
+      - name: build
+        run: npm run build
+      - name: test
+        run: node scripts/gate/node-test.mjs
       # <<< gantry gate-plan phases

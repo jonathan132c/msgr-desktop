@@ -14,12 +14,16 @@ from pathlib import Path
 # Build daemons are terminated as infrastructure; other surviving children leave the run incomplete.
 BUILD_DAEMON = re.compile(r'org\.gradle\.launcher\.daemon\.bootstrap\.GradleDaemon'
                           r'|org\.jetbrains\.kotlin\.daemon\.KotlinCompileDaemon')
-# Xcode's DTServiceHub outlives UI tests: a STRAGGLER only, never a BUILD_DAEMON (stall_pids()
-# counts every live BUILD_DAEMON as progress; counting it would hide a hung `swift test`).
+# Xcode's DTServiceHub outlives UI tests: an excused STRAGGLER at cleanup, never progress.
 EXCUSED_STRAGGLER = re.compile(BUILD_DAEMON.pattern
                                + r'|DVTInstrumentsFoundation\.framework/Resources/DTServiceHub')
 
-from test_lifecycle_adb import managed_adb_helper
+from test_lifecycle_adb import (
+    device_lock_wait,
+    instrumentation_wait,
+    managed_adb_helper,
+    prepare_managed_devices,
+)
 from test_lifecycle_state import (
     alive,
     atomic,
@@ -64,6 +68,29 @@ def stall_secs():
         return float(STALL_SECS)
 
 
+# A READ-MODE PROBE is held to a shorter silence than a build or test phase (DK-68.5-FORGE,
+# 2026-11-02: an agent's throwaway Electron probe sat at 0% CPU with no output for the full 900s,
+# holding a build unit — STALL_SECS equals the default --timeout, so the stall rule could never
+# fire first). The class is exact, not "mode read": a gate phase also runs --mode read but with
+# inputProfile full-dependencies, and a device-resource run idles legitimately while a simulator
+# boots outside its owned tree. Never above the general stall; 0 there still disables both.
+READ_STALL_SECS = 120
+
+
+def read_stall_secs():
+    try:
+        wanted = max(0.0, float(os.environ.get('GANTRY_TEST_READ_STALL_SECS', READ_STALL_SECS)))
+    except ValueError:
+        wanted = float(READ_STALL_SECS)
+    general = stall_secs()
+    return min(wanted, general) if general else 0.0
+
+
+def is_read_probe(rec):
+    return (rec.get('mode') == 'read' and rec.get('inputProfile') == 'source'
+            and rec.get('resource') == 'build' and not rec.get('ui'))
+
+
 def cpu_seconds(pids):
     """Cumulative CPU of the live pids, centisecond-grained on both platforms."""
     if sys.platform.startswith('linux'):  # procps `time=` is whole seconds; /proc has the ticks
@@ -88,13 +115,12 @@ def cpu_seconds(pids):
 
 
 def stall_pids(rec, known, table):
-    """The owned tree, what escaped it by double-fork, and any build daemon doing its work."""
-    pids = {rec['child']['pid'], *known, *capability_descendants(rec, table)}
-    # A REUSED Gradle daemon predates the run, so no ownership proof reaches it; its client waits
-    # silently while it works. Counting its CPU can only delay a verdict, never fabricate one.
-    daemons = subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True,
-                             timeout=15).stdout.splitlines()
-    return pids | {int(line.split(None, 1)[0]) for line in daemons if BUILD_DAEMON.search(line)}
+    """The owned tree and what escaped it by double-fork — never another run's build daemon.
+
+    Counting every live Gradle daemon let a foreign build's CPU keep a deadlocked run "alive"
+    until its deadline; bounded_command() forbids daemon reuse, so a run's JVMs are its own.
+    """
+    return {rec['child']['pid'], *known, *capability_descendants(rec, table)}
 
 
 def snapshot():
@@ -177,6 +203,7 @@ def supervise(directory, spec):
     queue = 0.0
     outcome, code, reason = 'incomplete', 125, 'supervisor interrupted'
     hung = None
+    ui_refusal = None
     settled = False  # the owned tree is PROVEN gone; only then may the queue slot be released
     cancelled = []
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -189,6 +216,13 @@ def supervise(directory, spec):
         atomic(directory / 'run.json', rec)
         from test_resources import queue_seconds
         resource = spec.get('resource')
+        def verify_host():
+            if spec.get('hostPolicy') is not None:
+                from test_host import host_policy
+                if (resource != 'build' or not isinstance(spec['hostPolicy'], str)
+                        or host_policy(spec['argv'], spec['cwd'], rec['workspace']) != spec['hostPolicy']):
+                    raise ValueError('registered host command contract changed before execution')
+        verify_host()
         limit = start + queue_seconds() + 5 if resource else (
             start + spec['timeout'] if spec['timeout'] else float('inf'))
 
@@ -239,9 +273,11 @@ def supervise(directory, spec):
 
             def acquire():
                 try:
+                    from test_resources import pool_for
+                    pool = pool_for(resource, spec['argv'], host=spec.get('hostPolicy') is not None)
                     acquired.append(testq.acquire(label, cancel=cancel_admission, resource=resource,
                                                   ui=spec.get('ui'), workspace=rec['workspace'],
-                                                  argv=spec['argv'], cwd=spec['cwd']))
+                                                  argv=spec['argv'], cwd=spec['cwd'], pool=pool))
                 except testq.AdmissionCancelled:
                     pass
                 except Exception as exc:
@@ -262,6 +298,8 @@ def supervise(directory, spec):
                 thread.join(delay)  # same ps-storm as the pre-execution loop: back off
                 delay = min(delay * 1.5, 1.0)
             if admission_errors:
+                if spec.get('ui') and isinstance(admission_errors[0], ValueError):
+                    ui_refusal = str(admission_errors[0])  # testq.acquire re-verifies the UI claim
                 raise admission_errors[0]
             token = acquired[0] if acquired else None
             admitted = True
@@ -278,9 +316,14 @@ def supervise(directory, spec):
         why = interrupted()
         if why:
             raise TimeoutError(why + ' during admission')
-        if (spec.get('ui') or {}).get('version') == 2:
-            from test_ui_android import verify_android
-            verify_android(spec['argv'], spec['cwd'], rec['workspace'], os.environ, spec['ui'])
+        if spec.get('ui') or spec.get('uiProducer'):
+            from test_ui import verify_ui
+            try:
+                verify_ui(spec['argv'], spec['cwd'], rec['workspace'], os.environ, spec.get('ui') or spec['uiProducer'])
+            except Exception as e:
+                ui_refusal = str(e)  # the reason rides the receipt as `uiRefusal`, not just `reason`
+                raise
+        verify_host()  # outside registry/admission locks; declarations may change in the queue
         queue = time.monotonic() - start
         if resource:
             limit = time.monotonic() + spec['timeout'] if spec['timeout'] else float('inf')
@@ -340,11 +383,18 @@ def supervise(directory, spec):
                     rec['joinable'] = False
                     atomic(directory / 'run.json', rec)
         env = dict(os.environ)
+        env.pop('GANTRY_TEST_HOST_POLICY', None)
         env['GANTRY_TEST_RUN'] = rec['runId']
         env['GANTRY_TEST_STATE'] = str(root)
         capability = secrets.token_hex(32)
         env['GANTRY_TEST_CAPABILITY'] = capability
         rec['ownershipDigest'] = hashlib.sha256(capability.encode()).hexdigest()
+        try:  # a killed JVM's leaked AGP reservation makes every later managed-device run poll forever
+            if prepare_managed_devices(spec['argv'], env):
+                print('test lifecycle: reset a stale Android managed-device count (no live consumer)',
+                      file=sys.stderr)
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            print(f'test lifecycle: managed-device recovery refused: {e}', file=sys.stderr)
         with (directory / 'stdout.log').open('ab', buffering=0) as out, \
                 (directory / 'stderr.log').open('ab', buffering=0) as err:
             # The private control pipe gates execution until identity is durable. Original
@@ -376,8 +426,9 @@ def supervise(directory, spec):
                 control.write(json.dumps(spec['argv']).encode())
             active = time.monotonic()
             delay = .1
-            stall = 0.0 if rec.get('mode') == 'watch' else stall_secs()
-            mark, progressed, probe = None, active, active
+            stall = (0.0 if rec.get('mode') == 'watch'
+                     else read_stall_secs() if is_read_probe(rec) else stall_secs())
+            mark, progressed, probe, output_at = None, active, active, active
             while child.poll() is None:
                 table = snapshot()
                 descendants(who, known, table)
@@ -397,6 +448,17 @@ def supervise(directory, spec):
                         cpu = cpu_seconds(stall_pids(rec, known, table))
                     except (OSError, ValueError, subprocess.SubprocessError):
                         size, cpu = None, 0.0  # unmeasurable is progress: a cost guard fails open
+                    if mark is None or size != mark[0]:
+                        output_at = now
+                    # Polling a device burns CPU, so only output silence + a process proof names it.
+                    if size is not None and now - output_at >= stall:
+                        owned = {child.pid: who, **known}
+                        if device_lock_wait(spec['argv'], owned):
+                            hung = 'hung: no output while waiting on the Android managed-device lock'
+                            break
+                        if instrumentation_wait(spec['argv'], owned):
+                            hung = 'hung: no output while an instrumented test runs on the device'
+                            break
                     if mark is None or size != mark[0] or cpu - mark[1] >= stall * STALL_CPU_RATE:
                         if mark is not None:  # the first probe is the baseline, not progress
                             rec['lastProgressAt'] = time.time()
@@ -404,7 +466,8 @@ def supervise(directory, spec):
                         mark, progressed = (size, cpu), now
                     elif now - progressed >= stall:
                         hung = (f'hung: no output and no CPU time in the owned process tree for '
-                                f'{int(now - progressed)}s (GANTRY_TEST_STALL_SECS)')
+                                f'{int(now - progressed)}s '
+                                f'({"GANTRY_TEST_READ_STALL_SECS" if is_read_probe(rec) else "GANTRY_TEST_STALL_SECS"})')
                         break
                     else:  # a process exiting lowers the sum: rebase so its successors still count
                         mark = (size, min(cpu, mark[1]))
@@ -481,22 +544,28 @@ def supervise(directory, spec):
                 atomic(directory / 'run.json', rec)
                 return 125  # no terminal result: reconciliation must refuse rather than race
     finally:
-        if (admitted and token) or acquired:
-            import testq
-            # THE SLOT OUTLIVES AN UNPROVEN CLEANUP (DK-44.5-FORGE): the queue is machine-wide, so
-            # releasing beside a still-running build hands its capacity to the next gate.
-            left = [] if settled or child is None else unsettled(child, known)
-            if left:
-                print(f'test lifecycle: cleanup unproven — the test slot stays held until owned '
-                      f'pid(s) {left} exit', file=sys.stderr)
-                testq.retain(token or acquired[0], left)
-            else:
-                testq.release(token or acquired[0])
+        try:
+            ui_selection = None
+            if child is not None and (spec.get('ui') or spec.get('uiProducer')):
+                from test_ui import selection_snapshot
+                ui_selection = selection_snapshot(spec.get('ui') or spec['uiProducer'], rec['runId'])
+        finally:
+            if (admitted and token) or acquired:
+                import testq
+                # THE SLOT OUTLIVES AN UNPROVEN CLEANUP (DK-44.5-FORGE): the queue is machine-wide, so
+                # releasing beside a still-running build hands its capacity to the next gate.
+                left = [] if settled or child is None else unsettled(child, known)
+                if left:
+                    print(f'test lifecycle: cleanup unproven — the test slot stays held until owned '
+                          f'pid(s) {left} exit', file=sys.stderr)
+                    testq.retain(token or acquired[0], left)
+                else:
+                    testq.release(token or acquired[0])
     if outcome == 'incomplete':
         code = 125
     result = {k: rec.get(k) for k in ('runId', 'workspace', 'phase', 'mode',
                                      'inputFingerprint', 'inputProfile', 'commandKey')}
-    result.update(resource=spec.get('resource'), ui=spec.get('ui'), executionStarted=child is not None,
+    result.update(resource=spec.get('resource'), ui=spec.get('ui'), uiProducer=spec.get('uiProducer'), uiSelection=ui_selection, uiRefusal=ui_refusal, executionStarted=child is not None,
                   reasonCode=('waiting-for-capacity' if child is None and
                               reason.startswith('waiting-for-capacity:') else None),
                   managedHelpers=managed_helpers, outcome=outcome, exitCode=code, complete=outcome == 'completed', reason=reason,

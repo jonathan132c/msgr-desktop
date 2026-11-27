@@ -63,7 +63,8 @@ Usage:
 Env:
   TESTQ_DISABLE=1   hard off — every acquire admits immediately (operator kill switch)
   TESTQ_DIR         state dir (default ~/.claude/testq); one queue per machine, per user
-  TESTQ_MAX_SLOTS   holder ceiling (default: max(2, cores // 4), matching the belt ceiling)
+  TESTQ_MAX_SLOTS   holder ceiling (default: the build+test+ui unit sum, never below the belt
+                    ceiling cores // 4; a value below the unit sum disables backfill)
   TESTQ_WAIT_MAX    seconds before admitting anyway (default 45; WAIT + BUILD must fit
                     the caller's timeout, whose default is 120s — not its 600s cap)
   TESTQ_LOAD_RATIO  OPTIONAL catastrophic valve; unset = load is never consulted
@@ -134,17 +135,19 @@ def cores():
 
 
 def max_slots():
-    """The holder ceiling, derived from core count so a bigger host gets more parallelism without an
-    edit: 16 cores -> 4, 32 -> 8. The floor of 2 is deliberate — 1 would serialize the fleet behind
-    one suite, which on an 8-lane board with ~10-minute gates is itself a stall.
+    """The holder ceiling: the build+test+ui unit sum (16 cores -> 2 + 4 + 2 = 8), so the unit
+    budgets in testq_policy.CAPACITY are what bounds the queue and the slot count can never cut a
+    lane the units would grant (a ceiling below the unit sum also switches backfill off). The
+    floor of 2 is deliberate — 1 would serialize the fleet behind one suite, which on an 8-lane
+    board with ~10-minute gates is itself a stall.
 
-    DERIVED THE SAME WAY AS lane_belt_ceiling() (cores // 4), and that agreement is the point. An
-    earlier draft used cores // 8 here while the belt used cores // 4, so the belt was tuned to
-    admit exactly TWICE what the queue could hold: the surplus lanes could only ever wait out
-    TESTQ_WAIT_MAX and then bypass, which is all of the delay and none of the bound. If you change
-    one, change the other."""
+    NEVER BELOW lane_belt_ceiling() (cores // 4), and that bound is the point. An earlier draft
+    used cores // 8 here while the belt used cores // 4, so the belt was tuned to admit exactly
+    TWICE what the queue could hold: the surplus lanes could only ever wait out TESTQ_WAIT_MAX and
+    then bypass, which is all of the delay and none of the bound."""
+    from testq_policy import CAPACITY
     n = cores()
-    return _int_env("TESTQ_MAX_SLOTS", max(2, n // 4) if n else 2)
+    return _int_env("TESTQ_MAX_SLOTS", max(2, n // 4 if n else 0, sum(CAPACITY.values())))
 
 
 def load1():
@@ -210,7 +213,8 @@ def _check_cancel(cancel):
         raise AdmissionCancelled("test admission cancelled")
 
 
-def acquire(label="", cancel=None, resource=None, ui=None, workspace=None, argv=None, cwd=None):
+def acquire(label="", cancel=None, resource=None, ui=None, workspace=None, argv=None, cwd=None,
+            pool=None):
     """Block until a slot is free, then return a token for release(). Returns SENTINEL_INHERITED for
     a LIVE inherited token (reentrancy), and admits on TESTQ_DISABLE or queue errors.
     Explicit owner cancellation raises AdmissionCancelled instead of admitting."""
@@ -218,11 +222,14 @@ def acquire(label="", cancel=None, resource=None, ui=None, workspace=None, argv=
     from testq_policy import ui_claim
     if ui is not None and ui_claim({'resource': resource, 'ui': ui}) is None:
         raise ValueError('invalid UI reservation')
-    if ui and ui.get('version') == 2:
-        from test_ui_android import verify_android
-        verify_android(argv, cwd, workspace, os.environ, ui)
+    if ui:
+        from test_ui import verify_ui
+        verify_ui(argv, cwd, workspace, os.environ, ui)
     if resource not in (None, 'build', 'device'):
         raise ValueError('unknown admission resource')
+    if pool not in (None, 'build', 'test', 'ios', 'android') or (
+            pool and resource != ('device' if pool in ('ios', 'android') else 'build')):
+        raise ValueError('unknown admission pool')
     if os.environ.get("TESTQ_DISABLE", "").strip() == "1":
         return SENTINEL_INHERITED
     # ONLY A TOKEN NAMING A LIVE HOLDER PASSES THROUGH. The sentinel is deliberately NOT accepted
@@ -243,7 +250,14 @@ def acquire(label="", cancel=None, resource=None, ui=None, workspace=None, argv=
                 raise CapacityDeferred('nested resource upgrade requires a separately scheduled phase')
         return SENTINEL_INHERITED
     try:
-        return _acquire(label, cancel, resource, ui, workspace)
+        token = _acquire(label, cancel, resource, ui, workspace, pool)
+        try:
+            if ui:
+                verify_ui(argv, cwd, workspace, os.environ, ui)
+        except Exception:
+            release(token)
+            raise
+        return token
     except (AdmissionCancelled, CapacityDeferred):
         raise
     except Exception as e:  # noqa — a broken queue must never block a build
@@ -254,7 +268,7 @@ def acquire(label="", cancel=None, resource=None, ui=None, workspace=None, argv=
         return SENTINEL_INHERITED
 
 
-def _acquire(label, cancel=None, resource=None, ui=None, workspace=None):
+def _acquire(label, cancel=None, resource=None, ui=None, workspace=None, pool=None):
     _ensure_dirs()
     _, holders, waiters, lockp = _paths()
     token = f"{os.getpid()}-{int(time.time() * 1000)}-{random.randrange(1 << 30)}"
@@ -262,7 +276,7 @@ def _acquire(label, cancel=None, resource=None, ui=None, workspace=None):
     if resource:
         from test_resources import queue_seconds
         wait_max = queue_seconds()
-    extra = {'resource': resource, 'ui': ui, 'workspace': workspace}
+    extra = {'resource': resource, 'ui': ui, 'workspace': workspace, 'pool': pool}
     deadline = _clock() + wait_max
     me = None
     registered = False
@@ -291,7 +305,9 @@ def _acquire(label, cancel=None, resource=None, ui=None, workspace=None):
                 if ok:
                     _rm(waiters, token)
                     registered = False
-                    _write_rec(holders, token, _self_rec(label, extra))
+                    # `ts` becomes the admission time; the backfill rule needs the ARRIVAL to tell an
+                    # original holder from a prior backfill (DOCK-545), so carry it as `arrived`.
+                    _write_rec(holders, token, _self_rec(label, {**extra, 'arrived': rec['ts']}))
                     return token
             # OBSERVABLE WAITING. A single line followed by silence is indistinguishable from a
             # hang, and a watcher (human or agent) that reads a slow suite as a hung one starts
@@ -408,16 +424,18 @@ def cmd_run(args):
 
 
 def _rows(entries, now):
+    from testq_policy import units
     out = []
     for t, rec in entries:
         rec = rec if isinstance(rec, dict) else {}
         ts = rec.get("ts") if isinstance(rec.get("ts"), (int, float)) else None
         out.append({"token": t, "label": rec.get("label", ""), "pid": rec.get("pid"),
                     "age_secs": round(now - (ts if ts is not None else now)), "ts": ts,
+                    "arrived": rec.get("arrived") if isinstance(rec.get("arrived"), (int, float)) else None,
                     "cwd": rec.get("cwd"), "bypassed": bool(rec.get("bypassed")),
                     "resource": rec.get('resource'), "ui": rec.get('ui'),
-                    "workspace": rec.get('workspace'),
-                    "units": 2 if rec.get('resource') == 'device' else 1})
+                    "workspace": rec.get('workspace'), "pool": rec.get('pool'),
+                    "units": sum(units(rec).values())})
     return out
 
 
@@ -432,7 +450,7 @@ def cmd_status(args):
     # the queue's own FIFO order (_order_key), not by rounded age, which ties.
     from testq_policy import CAPACITY, units
     usage = {k: sum(units(r)[k] for _, r in live_h) for k in CAPACITY}
-    state = {"resource_capacities": CAPACITY, "resource_usage": usage, "slots": max_slots(), "cores": cores(), "load1": load1(), "resource_capacity": 2,
+    state = {"resource_capacities": CAPACITY, "resource_usage": usage, "slots": max_slots(), "cores": cores(), "load1": load1(), "resource_capacity": CAPACITY['build'],
              "slots_source": "env" if _int_env("TESTQ_MAX_SLOTS", 0) else "cores",
              "wait_max": _int_env("TESTQ_WAIT_MAX", 45),
              "load_valve_armed": bool(str(os.environ.get("TESTQ_LOAD_RATIO", "")).strip()),

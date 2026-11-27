@@ -55,54 +55,13 @@
    "kind": "test",
    "argv": [
     "node",
-    "--test",
-    "test/*.test.mjs"
+    "scripts/gate/node-test.mjs"
    ],
-   "cwd": "."
+   "cwd": ".",
+   "focus": {
+    "tests": "test/*.test.mjs",
+    "arg": "{path}"
+   }
   }
- ],
- "focusedTests": {
-  "test": {
-   "tests": [
-    "test/*.test.mjs"
-   ],
-   "argv": [
-    "node",
-    "--test",
-    "{tests}"
-   ]
-  }
- },
- "ciProfiles": {
-  "pull_request": {
-   "reason": "The local controller generates real Electron launch evidence before source review. Hosted CI independently verifies the committed report and runs the complete check command.",
-   "phases": [
-    {
-     "name": "gate",
-     "kind": "test",
-     "argv": [
-      "npm",
-      "run",
-      "check"
-     ],
-     "cwd": "."
-    }
-   ]
-  },
-  "default": {
-   "reason": "The local controller generates real Electron launch evidence before source review. Hosted CI independently verifies the committed report and runs the complete check command.",
-   "phases": [
-    {
-     "name": "gate",
-     "kind": "test",
-     "argv": [
-      "npm",
-      "run",
-      "check"
-     ],
-     "cwd": "."
-    }
-   ]
-  }
- }
+ ]
 }
