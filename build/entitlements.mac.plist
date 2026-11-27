@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- MSGR-16.17-DESKTOP: hardened-runtime entitlements for the signed macOS app (scripts/installer.mjs).
-     Only what the V8 JIT of the pinned Electron runtime needs; no camera, microphone, network-server or
-     library-validation exemptions (those belong to the tickets that add the capability). -->
+     Only what the V8 JIT of the pinned Electron runtime needs, plus (MSGR-14.13-DESKTOP) audio input for recording voice
+     notes; no camera, network-server or library-validation exemptions (those belong to the tickets that add the capability). -->
 <plist version="1.0">
 <dict>
   <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.device.audio-input</key>
   <true/>
 </dict>
 </plist>

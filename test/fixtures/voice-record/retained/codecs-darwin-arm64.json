@@ -1,0 +1,24 @@
+{
+  "schema": "msgr-voice-record-codecs/1",
+  "host": "darwin-arm64",
+  "electron": "45.0.0",
+  "chrome": "156.0.8078.48",
+  "status": "observed",
+  "mediaRecorder": {
+    "audio/mp4": true,
+    "audio/mp4;codecs=mp4a.40.2": true,
+    "audio/mp4;codecs=opus": true,
+    "audio/webm;codecs=opus": true
+  },
+  "audioEncoder": {
+    "available": true,
+    "config": true,
+    "encodedChunks": 50,
+    "descriptionBytes": 2,
+    "maxChunkBytes": 139
+  },
+  "getUserMedia": true,
+  "audioWorklet": true,
+  "trackProcessor": true,
+  "choice": "webcodecs-aac-main-mux"
+}

@@ -1,0 +1,70 @@
+key: MSGR-14.13-DESKTOP
+status: proposed
+provenance:
+  source: input/desktop-2026-10-23/original-spec.md
+  ownership: input/desktop-2026-10-23/coverage.md
+implementation:
+  recorder: src/main/voice-record.ts
+  container: src/main/voice-mux.ts
+  privateChannel: src/main/voice-record-media.ts
+  isolatedCapture: src/main/voice-record-electron.ts
+  boundary: src/main/voice-record-boundary.ts
+  sharedStorageAndUpload: src/main/attachments.ts
+  playbackOwner: MSGR-14.24-DESKTOP
+  privateProtocol: msgr-voice-record/1
+  capturePartition: msgr-voice-record
+  wire: MSGR-5.5-IOS
+  contentType: audio/mp4
+  codec: AAC-LC (mp4a.40.2, WebCodecs AudioEncoder in the capture host)
+  layout: unfragmented M4A (ftyp M4A, one sound track, mdhd at the audio rate, one stts run of 1024, per-frame stsz, one stsc chunk, one stco)
+  durationUnit: milliseconds
+  maxDurationMs: 600000
+  viewOnce: false
+  capabilities:
+    - voice.recordStatus
+    - voice.recordList
+    - voice.recordDevice
+    - voice.recordChoose
+    - voice.recordStart
+    - voice.recordStop
+    - voice.recordCancel
+    - voice.recordSend
+  publicView:
+    - schemaVersion
+    - state
+    - elapsed
+    - devices
+    - device
+    - limit
+    - revision
+  deviceView:
+    - schemaVersion
+    - found
+    - ref
+    - label
+    - selected
+  publicBounds:
+    schemaVersion: 1
+    states: [idle, requesting, recording, sending, sent, unsent, denied, device, failed, unsupported, protected]
+    chatReference: 32-lowercase-hex
+    microphoneReference: empty-system-default-or-32-lowercase-hex-per-launch
+    elapsed: integer-milliseconds-0-to-600000
+    devices: 0-to-32
+    device: minus-one-system-default-or-index
+    revisionWaitMs: 1000
+  extendsPlayback:
+    - This computer's own sent voice note (outgoing, audio/mp4, not view-once, its ciphertext stored at send) is a voice row and plays through the MSGR-14.24-DESKTOP controller under the same live / listed / unblocked rules and digest-before-decrypt; a failed verify is decrypt and keeps the sent record.
+  restrictions:
+    - Listed, unblocked direct chats only; group, Note to Self and unknown refs never open a microphone.
+    - The OS microphone permission is asked only in the context of a trusted Record; a denial leaves recording off.
+    - The capture partition grants media for audio alone, to its own entrypoint, only while a start is pending or a capture / listing host is live; the default session stays deny-all.
+    - The chosen microphone exactly (getUserMedia deviceId exact); never a fall-back; never switched during a note.
+    - PCM never leaves the capture host; only AAC frames cross the private port; main muxes in memory and seals through the existing attachment sealer; no plaintext file.
+    - Explicit stop and the 600000 ms limit (limit true) keep and send the note; cancel discards; a failed upload stays staged for Send again.
+    - Lock, hide, minimize, unlink, revocation, idle expiry and quit stop capture and playback, zero capture buffers and drop unsent staged notes at once.
+    - Nothing logs; refusals are payload-free.
+    - Phone owns registration, link authorization and recovery keys.
+evidence:
+  record: docs/evidence/voice-notes-msgr-14.13-desktop.md
+  status: incomplete
+  reason: Controlled production-path suites and controller-run Electron evidence are retained; the native OS microphone permission, a physical microphone, real phone playback and the operator-attended signed release were not observed.

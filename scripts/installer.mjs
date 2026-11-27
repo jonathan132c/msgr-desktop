@@ -16,6 +16,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const productName = 'Messenger Desktop';
 export const packageName = 'messenger-desktop';
+/** MSGR-14.13-DESKTOP: Info.plist NSMicrophoneUsageDescription (the macOS microphone prompt's reason). */
+export const microphoneUsage = 'Messenger Desktop uses the microphone you choose to record voice messages.';
 /** Installer targets: one per OS-floor report name in test/probe/evidence.mjs osFloors. */
 export const installerTargets = Object.freeze({
   'darwin-arm64': { floor: 'macOS 13+', format: 'dmg' }, 'darwin-x64': { floor: 'macOS 13+', format: 'dmg' },
@@ -61,7 +63,9 @@ export function installerPlan({ target, host, version, env, release, out = 'out/
     const entitlements = 'build/entitlements.mac.plist';
     steps = [{ op: 'stage', from: join(runtime, 'Electron.app'), to: app, appDir: join(app, 'Contents/Resources/app') },
       ...[['CFBundleIdentifier', id.MSGR_APP_ID], ['CFBundleName', productName], ['CFBundleDisplayName', productName],
-        ['CFBundleShortVersionString', version], ['CFBundleVersion', version]].map(([k, v]) => exec('plutil', '-replace', k, '-string', v, plist)),
+        ['CFBundleShortVersionString', version], ['CFBundleVersion', version],
+        // MSGR-14.13-DESKTOP: the text macOS shows when the app first asks for the microphone (recording a voice note).
+        ['NSMicrophoneUsageDescription', microphoneUsage]].map(([k, v]) => exec('plutil', '-replace', k, '-string', v, plist)),
       exec('codesign', '--force', '--deep', '--options', 'runtime', '--timestamp', '--entitlements', entitlements, '--sign', id.MSGR_MAC_SIGN_IDENTITY, app),
       exec('hdiutil', 'create', '-volname', productName, '-srcfolder', app, '-ov', '-format', 'UDZO', artifact),
       exec('codesign', '--force', '--timestamp', '--sign', id.MSGR_MAC_SIGN_IDENTITY, artifact),

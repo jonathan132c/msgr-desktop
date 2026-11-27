@@ -103,11 +103,13 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       // MSGR-16.5-DESKTOP: the per-device appearance (the one appearance bridge holder), deferred (it only listens on <html>).
       ['src="./appearance.js" defer', ''],
       // MSGR-14.24-DESKTOP: the received voice-note controls, deferred last (it owns only the transcript's voice controls).
-      ['src="./voice.js" defer', '']]);
+      ['src="./voice.js" defer', ''],
+      // MSGR-14.13-DESKTOP: voice-note recording (the composer's record / microphone buttons), deferred after the playback script.
+      ['src="./voice-record-ui.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'sounds.js', 'sounds-settings.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'sounds.js', 'sounds-settings.js', 'voice-record-ui.js', 'voice-record.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);
@@ -148,4 +150,15 @@ test('the provisioning network calls are main-process only: the renderer keeps c
 test('every window.open is denied and every permission request/check is refused', () => {
   assert.deepEqual(windowOpenAction(), { action: 'deny' });
   assert.equal(permissionDecision(), false);
+});
+test('MSGR-14.13-DESKTOP: the one permission exception is audio media for the capture host entry while permitted, nothing wider', async () => {
+  const { recordPermission, mayVoiceRecordRequest } = await import('../dist/main/security.js');
+  const entry = 'file:///app/dist/renderer/voice-record.html', workspace = 'file:///app/dist/renderer/index.html';
+  assert.equal(recordPermission('media', entry, ['audio'], entry, true), true);
+  assert.equal(recordPermission('media', entry, ['audio'], entry, false), false);
+  assert.equal(recordPermission('media', workspace, ['audio'], workspace, true), false, 'never the workspace');
+  assert.equal(recordPermission('media', entry, ['video'], entry, true), false);
+  assert.equal(recordPermission('notifications', entry, ['audio'], entry, true), false);
+  assert.equal(mayVoiceRecordRequest('https://example.com/', entry), false);
+  assert.equal(mayVoiceRecordRequest(workspace, entry), false);
 });

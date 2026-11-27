@@ -71,7 +71,10 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-23.4-DESKTOP: the Stories rail entry's list and the local Settings > Privacy Stories switch, newest last.
       'stories.status', 'stories.list', 'stories.setEnabled',
       // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.
-      'privacy.status', 'privacy.set']);
+      'privacy.status', 'privacy.set',
+      // MSGR-14.13-DESKTOP: voice-note recording with the chosen microphone, newest last.
+      'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose', 'voice.recordStart', 'voice.recordStop', 'voice.recordCancel',
+      'voice.recordSend']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

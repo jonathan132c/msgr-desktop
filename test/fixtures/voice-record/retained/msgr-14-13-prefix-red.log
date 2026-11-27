@@ -1,0 +1,89 @@
+# MSGR-14.13-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 91a44127803899e2383f8f6da0a0779d32786fcd (git archive), overlaid with ONLY these test files: test/voice-own-note.test.mjs, test/voice-record-isolation.test.mjs, test/voice-record-wire.test.mjs, test/fixtures/voice-record/harness.mjs; built with the base sources.
+# Command: node --test test/voice-own-note.test.mjs test/voice-record-isolation.test.mjs test/voice-record-wire.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/voice-record/prefix-red-msgr-14-13.mjs.
+✖ MSGR-14.13 own note: a sent audio/mp4 note is a voice row and plays through desktop playback (the exact bytes, digest before decrypt) (1440.615875ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/voice-record-media.js' imported from <base>/test/voice-record-isolation.test.mjs
+Did you mean to import "../../dist/main/voice-record-media.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/voice-record-media.js'
+}
+
+Node.js v26.13.1
+✖ test/voice-record-isolation.test.mjs (382.948833ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/voice-mux.js' imported from <base>/test/voice-record-wire.test.mjs
+Did you mean to import "../../dist/main/voice-mux.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/voice-mux.js'
+}
+
+Node.js v26.13.1
+✖ test/voice-record-wire.test.mjs (414.653709ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1946.433125
+
+✖ failing tests:
+
+test at test/voice-own-note.test.mjs:11:1
+✖ MSGR-14.13 own note: a sent audio/mp4 note is a voice row and plays through desktop playback (the exact bytes, digest before decrypt) (1440.615875ms)
+  AssertionError [ERR_ASSERTION]: the own note is a voice row (pre-fix: attachment)
+  + actual - expected
+  
+    [
+      true,
+  +   'attachment'
+  -   'voice'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/voice-own-note.test.mjs:22:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ true, 'attachment' ],
+    expected: [ true, 'voice' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/voice-record-isolation.test.mjs:1:1
+✖ test/voice-record-isolation.test.mjs (382.948833ms)
+  'test failed'
+
+test at test/voice-record-wire.test.mjs:1:1
+✖ test/voice-record-wire.test.mjs (414.653709ms)
+  'test failed'

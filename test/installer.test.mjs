@@ -134,7 +134,14 @@ test('the production runner and staging ports lay out the Debian package; a fail
     assert.equal('sha256' in failing, false);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
-test('the NSIS script and entitlements the plan names exist; entitlements grant only the JIT', async () => {
+test('MSGR-14.13-DESKTOP: the macOS app carries NSMicrophoneUsageDescription before it is signed', () => {
+  const p = plan('darwin-arm64'), steps = p.steps.map((s) => s.tool === 'plutil' ? s.args[1] : s.tool);
+  const usage = p.steps.find((s) => s.tool === 'plutil' && s.args[1] === 'NSMicrophoneUsageDescription');
+  assert.ok(usage, 'the microphone usage string is written into Info.plist');
+  assert.match(usage.args[3], /microphone/); assert.match(usage.args[3], /voice messages/);
+  assert.ok(steps.indexOf('NSMicrophoneUsageDescription') < steps.indexOf('codesign'), 'written before the app is signed');
+});
+test('the NSIS script and entitlements the plan names exist; entitlements grant only the JIT and (MSGR-14.13-DESKTOP) audio input', async () => {
   const nsi = await readFile(new URL('../build/installer.nsi', import.meta.url), 'utf8');
   for (const define of ['PRODUCT', 'VERSION', 'SRC', 'OUT', 'EXE']) assert.match(nsi, new RegExp(`!ifndef ${define}\\n`));
   assert.match(nsi, /RequestExecutionLevel user/);
@@ -142,7 +149,8 @@ test('the NSIS script and entitlements the plan names exist; entitlements grant 
   assert.match(nsi, /\nInstallDir "\$LOCALAPPDATA\\Programs\\\$\{PRODUCT\}"\n/);
   assert.doesNotMatch(nsi, /^\s*Page\s+directory\b/mi, 'the install folder is not user-selectable');
   const entitlements = await readFile(new URL('../build/entitlements.mac.plist', import.meta.url), 'utf8');
-  assert.deepEqual([...entitlements.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]), ['com.apple.security.cs.allow-jit']);
+  assert.deepEqual([...entitlements.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]), ['com.apple.security.cs.allow-jit', 'com.apple.security.device.audio-input']);
+  assert.doesNotMatch(entitlements, /<key>com\.apple\.security\.device\.camera<\/key>/);
 });
 test('the per-OS signed-installer contract rows stay incomplete until the operator verifies on the native host', async () => {
   const contract = await readFile(new URL('../contracts/msgr-16-17-desktop.yaml', import.meta.url), 'utf8');

@@ -44,7 +44,9 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     // MSGR-23.4-DESKTOP: the Stories list and its local switch (no device, code or provisioning).
     'stories.status', 'stories.list', 'stories.setEnabled',
     // MSGR-16.1-DESKTOP: the Privacy screen's settings (no device, code or provisioning).
-    'privacy.status', 'privacy.set']);
+    'privacy.status', 'privacy.set',
+    // MSGR-14.13-DESKTOP: voice-note recording with the chosen MICROPHONE (opaque chat / microphone refs; no linked device, code or provisioning).
+    'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose', 'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.
@@ -53,7 +55,9 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
   // namespace, so any later link / device / code channel still has to be reviewed here.
   // MSGR-16.12-DESKTOP adds one more reviewed exemption by NAME: about.openLink opens a fixed external web link (the AGPL text) by a
   // closed name; it takes no device, code or provisioning input and returns a flag.
-  const usernameLinkChannels = ['username.copyLink', 'username.resetLink', 'about.openLink'];
+  // MSGR-14.13-DESKTOP adds one more reviewed exemption by NAME: voice.recordDevice reads one listed MICROPHONE by index (an opaque
+  // per-launch ref and a label); it names no linked device, credential, code or provisioning.
+  const usernameLinkChannels = ['username.copyLink', 'username.resetLink', 'about.openLink', 'voice.recordDevice'];
   assert.deepEqual(Object.keys(capabilities).filter((c) => /link|device|code|provision/i.test(c) && !usernameLinkChannels.includes(c)), ['link.status', 'link.newCode', 'settings.devices', 'unlink.confirm']);
   for (const channel of ['settings.devices', 'unlink.confirm', 'link.newCode']) assert.deepEqual(capabilities[channel].request, {}, channel);
   assert.deepEqual(Object.keys(unlinkBoundaryModule), ['unlinkBoundary']);

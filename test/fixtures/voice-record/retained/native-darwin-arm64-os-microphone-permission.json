@@ -1,0 +1,10 @@
+{
+  "schema": "msgr-voice-record-native/1",
+  "scenario": "os-microphone-permission",
+  "sourceDigest": "bab94f0ef0d3c0ee856d4f09543c04a1ebcaea1a5aa8bfe221b59c5cadad4961",
+  "host": "darwin-arm64",
+  "status": "incomplete",
+  "observed": false,
+  "reason": "Signed build (NSMicrophoneUsageDescription, com.apple.security.device.audio-input) on macOS 13+, Windows 10/11 and Linux: first Record asks the OS in context; Deny leaves recording off; Allow records. Needs the operator and signing credentials.",
+  "recordedAt": "2026-11-27T07:07:20.941Z"
+}

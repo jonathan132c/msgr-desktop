@@ -47,6 +47,8 @@
 // never synced (MSGR-16.5-DESKTOP); stories.status, stories.list and stories.setEnabled are the Stories rail entry's list
 // rows by index and the local Settings > Privacy Stories switch (MSGR-23.4-DESKTOP).
 // privacy.status and privacy.set read and change the Privacy screen's four synced settings by name + value (MSGR-16.1-DESKTOP).
+// voice.recordStatus / recordList / recordDevice / recordChoose / recordStart / recordStop / recordCancel / recordSend record
+// a voice note in a listed direct chat with the chosen microphone, by opaque chat / microphone refs (MSGR-14.13-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -65,6 +67,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status',
   'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
   'stories.status', 'stories.list', 'stories.setEnabled',
-  'privacy.status', 'privacy.set']);
+  'privacy.status', 'privacy.set',
+  'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose', 'voice.recordStart', 'voice.recordStop', 'voice.recordCancel',
+  'voice.recordSend']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

@@ -1,0 +1,10 @@
+{
+  "schema": "msgr-voice-record-native/1",
+  "scenario": "physical-microphone",
+  "sourceDigest": "bab94f0ef0d3c0ee856d4f09543c04a1ebcaea1a5aa8bfe221b59c5cadad4961",
+  "host": "darwin-arm64",
+  "status": "incomplete",
+  "observed": false,
+  "reason": "A physical built-in and a USB microphone: the chosen one records, unplugging it mid-note ends the note as unavailable, nothing falls back to the other.",
+  "recordedAt": "2026-11-27T07:07:21.276Z"
+}

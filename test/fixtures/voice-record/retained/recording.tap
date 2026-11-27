@@ -1,0 +1,268 @@
+TAP version 13
+# Subtest: MSGR-14.13 own note: a sent audio/mp4 note is a voice row and plays through desktop playback (the exact bytes, digest before decrypt)
+ok 1 - MSGR-14.13 own note: a sent audio/mp4 note is a voice row and plays through desktop playback (the exact bytes, digest before decrypt)
+  ---
+  duration_ms: 2727.275167
+  type: 'test'
+  ...
+# Subtest: the registry, the preload list and the boundary carry exactly the eight record channels, newest last
+ok 2 - the registry, the preload list and the boundary carry exactly the eight record channels, newest last
+  ---
+  duration_ms: 5.461417
+  type: 'test'
+  ...
+# Subtest: malformed refs, indexes and revisions are refused before the recorder runs
+ok 3 - malformed refs, indexes and revisions are refused before the recorder runs
+  ---
+  duration_ms: 0.995458
+  type: 'test'
+  ...
+# Subtest: answers outside the reviewed bounds never reach the renderer
+ok 4 - answers outside the reviewed bounds never reach the renderer
+  ---
+  duration_ms: 0.67475
+  type: 'test'
+  ...
+# Subtest: only the workspace entrypoint may call: the capture host page (and anything else) is refused
+ok 5 - only the workspace entrypoint may call: the capture host page (and anything else) is refused
+  ---
+  duration_ms: 0.111125
+  type: 'test'
+  ...
+# Subtest: AC1 the OS refusing the microphone leaves recording off: no capture host, nothing staged, no retry without a new start
+ok 6 - AC1 the OS refusing the microphone leaves recording off: no capture host, nothing staged, no retry without a new start
+  ---
+  duration_ms: 1665.430125
+  type: 'test'
+  ...
+# Subtest: AC1 Chromium refusing the capture session (getUserMedia NotAllowedError) is `denied`: the host is disposed, nothing recorded
+ok 7 - AC1 Chromium refusing the capture session (getUserMedia NotAllowedError) is `denied`: the host is disposed, nothing recorded
+  ---
+  duration_ms: 1296.980875
+  type: 'test'
+  ...
+# Subtest: AC1 the chosen microphone unavailable at start is `device`: no fall-back to another microphone, nothing recorded
+ok 8 - AC1 the chosen microphone unavailable at start is `device`: no fall-back to another microphone, nothing recorded
+  ---
+  duration_ms: 1683.132708
+  type: 'test'
+  ...
+# Subtest: AC1 the microphone unplugged mid-recording is `device`: capture stopped, buffers zeroed, nothing staged or sent
+ok 9 - AC1 the microphone unplugged mid-recording is `device`: capture stopped, buffers zeroed, nothing staged or sent
+  ---
+  duration_ms: 712.388292
+  type: 'test'
+  ...
+# Subtest: AC1 an upload failure stays staged (`unsent`) and Send again re-issues the slot request and the PUT; exactly one note arrives
+ok 10 - AC1 an upload failure stays staged (`unsent`) and Send again re-issues the slot request and the PUT; exactly one note arrives
+  ---
+  duration_ms: 1136.259875
+  type: 'test'
+  ...
+# Subtest: AC1 cancel discards an unsent note: its slot is dropped and Send again sends nothing
+ok 11 - AC1 cancel discards an unsent note: its slot is dropped and Send again sends nothing
+  ---
+  duration_ms: 737.69425
+  type: 'test'
+  ...
+# Subtest: AC1 recorded audio is persisted and uploaded ENCRYPTED: no plaintext temp file, no plaintext egress, ciphertext stored
+ok 12 - AC1 recorded audio is persisted and uploaded ENCRYPTED: no plaintext temp file, no plaintext egress, ciphertext stored
+  ---
+  duration_ms: 949.36525
+  type: 'test'
+  ...
+# Subtest: a group, Note to Self or unlisted chat is never recorded: unsupported / refused before any microphone access
+ok 13 - a group, Note to Self or unlisted chat is never recorded: unsupported / refused before any microphone access
+  ---
+  duration_ms: 714.434875
+  type: 'test'
+  ...
+# Subtest: the capture session grants ONLY audio `media` to its own entrypoint while permitted; everything else, and the default session, is refused
+ok 14 - the capture session grants ONLY audio `media` to its own entrypoint while permitted; everything else, and the default session, is refused
+  ---
+  duration_ms: 0.489375
+  type: 'test'
+  ...
+# Subtest: the capture host loads exactly its page and script: no other bundled file, no workspace page, no network
+ok 15 - the capture host loads exactly its page and script: no other bundled file, no workspace page, no network
+  ---
+  duration_ms: 1.376584
+  type: 'test'
+  ...
+# Subtest: the production host: its own in-memory partition, sandboxed preferences, the capture rules on its session, no account preload
+ok 16 - the production host: its own in-memory partition, sandboxed preferences, the capture rules on its session, no account preload
+  ---
+  duration_ms: 9.283667
+  type: 'test'
+  ...
+# Subtest: the recorder permits the microphone only while a trusted start is pending or a capture / listing host is live
+ok 17 - the recorder permits the microphone only while a trusted start is pending or a capture / listing host is live
+  ---
+  duration_ms: 1667.410208
+  type: 'test'
+  ...
+# Subtest: the private channel: strict replies; a malformed, unsolicited or late message, or a deadline, terminates the host
+ok 18 - the private channel: strict replies; a malformed, unsolicited or late message, or a deadline, terminates the host
+  ---
+  duration_ms: 2.634083
+  type: 'test'
+  ...
+# Subtest: frames flow only while recording or stopping; the host losing the microphone is `lost`, terminating it
+ok 19 - frames flow only while recording or stopping; the host losing the microphone is `lost`, terminating it
+  ---
+  duration_ms: 0.41025
+  type: 'test'
+  ...
+# Subtest: AC2 screen lock stops the recording AND the playback at once, zeroing every capture buffer; it never resumes on its own
+ok 20 - AC2 screen lock stops the recording AND the playback at once, zeroing every capture buffer; it never resumes on its own
+  ---
+  duration_ms: 2697.247583
+  type: 'test'
+  ...
+# Subtest: AC2 window hidden / minimized stops the recording AND the playback at once, zeroing every capture buffer; it never resumes on its own
+ok 21 - AC2 window hidden / minimized stops the recording AND the playback at once, zeroing every capture buffer; it never resumes on its own
+  ---
+  duration_ms: 2448.111458
+  type: 'test'
+  ...
+# Subtest: AC2 lock removes an UNSENT draft: its staged slot (key and ciphertext) is dropped and the recording state cleared
+ok 22 - AC2 lock removes an UNSENT draft: its staged slot (key and ciphertext) is dropped and the recording state cleared
+  ---
+  duration_ms: 681.408958
+  type: 'test'
+  ...
+# Subtest: AC2 a lock while the upload is in flight never zeroes the slot under it; a failed in-flight upload is dropped when it returns
+ok 23 - AC2 a lock while the upload is in flight never zeroes the slot under it; a failed in-flight upload is dropped when it returns
+  ---
+  duration_ms: 651.7975
+  type: 'test'
+  ...
+# Subtest: AC2 unlink, revocation and idle expiry stop the recording through the shared unlink entry before any marker or network wait
+ok 24 - AC2 unlink, revocation and idle expiry stop the recording through the shared unlink entry before any marker or network wait
+  ---
+  duration_ms: 704.342958
+  type: 'test'
+  ...
+# Subtest: main.ts stops the recorder at every playback invalidation entry and settles it before the store closes
+ok 25 - main.ts stops the recorder at every playback invalidation entry and settles it before the store closes
+  ---
+  duration_ms: 0.489458
+  type: 'test'
+  ...
+# Subtest: no recording path writes anything to the console, and refusals carry no payload
+ok 26 - no recording path writes anything to the console, and refusals carry no payload
+  ---
+  duration_ms: 3236.764375
+  type: 'test'
+  ...
+# Subtest: the recorder, its channel, host and capture script hold no logging call at all
+ok 27 - the recorder, its channel, host and capture script hold no logging call at all
+  ---
+  duration_ms: 2.514625
+  type: 'test'
+  ...
+# Subtest: only a TRUSTED record click starts; recording shows elapsed m:ss, moves focus to Stop and send, and Stop sends the note
+ok 28 - only a TRUSTED record click starts; recording shows elapsed m:ss, moves focus to Stop and send, and Stop sends the note
+  ---
+  duration_ms: 2596.74475
+  type: 'test'
+  ...
+# Subtest: the microphone menu lists in context and a trusted choice is the microphone the next note opens
+ok 29 - the microphone menu lists in context and a trusted choice is the microphone the next note opens
+  ---
+  duration_ms: 1717.761791
+  type: 'test'
+  ...
+# Subtest: a denied microphone leaves recording off and says so; Dismiss clears it; a group chat offers no recording
+ok 30 - a denied microphone leaves recording off and says so; Dismiss clears it; a group chat offers no recording
+  ---
+  duration_ms: 833.165459
+  type: 'test'
+  ...
+# Subtest: the shipped markup and theme: 44 px-class controls from the composer vocabulary, every value a token or --ws- name
+ok 31 - the shipped markup and theme: 44 px-class controls from the composer vocabulary, every value a token or --ws- name
+  ---
+  duration_ms: 3.937
+  type: 'test'
+  ...
+# Subtest: AC1 the phone side opens the sent note: audio/mp4, integer-millisecond duration, not view-once, an unfragmented AAC-LC M4A
+ok 32 - AC1 the phone side opens the sent note: audio/mp4, integer-millisecond duration, not view-once, an unfragmented AAC-LC M4A
+  ---
+  duration_ms: 2786.824041
+  type: 'test'
+  ...
+# Subtest: AC1 this computer plays its OWN sent note through desktop playback (digest before decrypt; the isolated host gets the exact M4A)
+ok 33 - AC1 this computer plays its OWN sent note through desktop playback (digest before decrypt; the isolated host gets the exact M4A)
+  ---
+  duration_ms: 2385.44125
+  type: 'test'
+  ...
+# Subtest: AC1 an own note whose stored ciphertext no longer verifies is `decrypt` (never transport) and its sent record is kept
+ok 34 - AC1 an own note whose stored ciphertext no longer verifies is `decrypt` (never transport) and its sent record is kept
+  ---
+  duration_ms: 1220.507542
+  type: 'test'
+  ...
+# Subtest: AC1 a receiving desktop plays the sent note through its production receive -> attachments.voice -> voice.play path
+ok 35 - AC1 a receiving desktop plays the sent note through its production receive -> attachments.voice -> voice.play path
+  ---
+  duration_ms: 2509.27775
+  type: 'test'
+  ...
+# Subtest: the muxed note is ONE unfragmented AAC-LC M4A carrying exactly the encoded frames (the shared voice-note layout)
+ok 36 - the muxed note is ONE unfragmented AAC-LC M4A carrying exactly the encoded frames (the shared voice-note layout)
+  ---
+  duration_ms: 51.255084
+  type: 'test'
+  ...
+# Subtest: the muxer refuses anything outside the shared layout, whole
+ok 37 - the muxer refuses anything outside the shared layout, whole
+  ---
+  duration_ms: 13.727459
+  type: 'test'
+  ...
+# Subtest: AC1 start / stop use the CHOSEN microphone: listed in context, chosen by an opaque ref, opened exactly; System default is ""
+ok 38 - AC1 start / stop use the CHOSEN microphone: listed in context, chosen by an opaque ref, opened exactly; System default is ""
+  ---
+  duration_ms: 3180.218708
+  type: 'test'
+  ...
+# Subtest: the microphone is never switched mid-note, and an unknown microphone ref is refused whole
+ok 39 - the microphone is never switched mid-note, and an unknown microphone ref is refused whole
+  ---
+  duration_ms: 1596.110292
+  type: 'test'
+  ...
+# Subtest: AC4 three distinct terminals on the injected timer: explicit stop (sent), the 10-minute limit (kept and sent, `limit`) and cancel (discarded)
+ok 40 - AC4 three distinct terminals on the injected timer: explicit stop (sent), the 10-minute limit (kept and sent, `limit`) and cancel (discarded)
+  ---
+  duration_ms: 1538.753334
+  type: 'test'
+  ...
+# Subtest: every capture buffer, the muxed plaintext and the AudioSpecificConfig are zeroed once staged; cancel zeroes what was captured
+ok 41 - every capture buffer, the muxed plaintext and the AudioSpecificConfig are zeroed once staged; cancel zeroes what was captured
+  ---
+  duration_ms: 1119.085042
+  type: 'test'
+  ...
+# Subtest: a late start answer belongs to an old generation: cancelled while asking, the host is disposed and nothing records
+ok 42 - a late start answer belongs to an old generation: cancelled while asking, the host is disposed and nothing records
+  ---
+  duration_ms: 558.136834
+  type: 'test'
+  ...
+# Subtest: status waits on the revision and is woken by every change; one shared bounded wait
+ok 43 - status waits on the revision and is woken by every change; one shared bounded wait
+  ---
+  duration_ms: 717.345083
+  type: 'test'
+  ...
+1..43
+# tests 43
+# suites 0
+# pass 43
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9561.398208

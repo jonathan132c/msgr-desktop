@@ -48,6 +48,10 @@ import { createVoicePlayback } from './voice-playback.js';
 import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';
 import { voiceProtection } from './voice-lifecycle.js';
 import { electronVoiceOutput } from './voice-media-electron.js';
+import { createVoiceRecorder } from './voice-record.js';
+import { recordChat, voiceRecordBoundary } from './voice-record-boundary.js';
+import { bindRecordPermission, electronRecordHost, microphoneAccess } from './voice-record-electron.js';
+import { randomBytes } from 'node:crypto';
 import { nativeBoundary } from './native-boundary.js';
 import { createMessages, type Messages } from './messages.js';
 import { messagesBoundary } from './messages-boundary.js';
@@ -282,7 +286,7 @@ export const media = createMediaDecoder(spawnMediaWorker);
 // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
 // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
 export const protection = voiceProtection(createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' }),
-  { protect: () => voice.protect() });
+  { protect: () => { recorder.protect(); return voice.protect(); } });
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
@@ -357,6 +361,15 @@ export const voice = createVoicePlayback({
   now: () => performance.now(), wallNow: Date.now,
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
 });
+// MSGR-14.13-DESKTOP: voice-note recording with the chosen microphone in an isolated capture host, sealed and sent through
+// the SAME attachment path; protected with playback (hide / lock / unlink / idle expiry / quit stop it and drop its buffers).
+export const recorder = createVoiceRecorder({
+  allowed: () => !voiceSuspended && protection.revealAllowed(), chat: (chatRef) => recordChat(chats, chatBlock, chatRef),
+  access: microphoneAccess, host: electronRecordHost, stage: (audio, ms) => attachments.stageVoice(audio, ms),
+  send: (ref, chatRef) => attachments.send(ref, chatRef, ''), discard: (ref) => attachments.discard(ref), now: () => performance.now(),
+  timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, random: randomBytes,
+});
+bindRecordPermission((kind) => recorder.permits(kind));
 // Disappearing messages (MSGR-14.9-DESKTOP): the ONE expiry scheduler, at launch (composeLink awaits it BEFORE the link flow exists,
 // so nothing reports linked, and no workspace, chat list or transcript shows, until what expired while closed is purged) and every minute on
 // an unref'd interval: each expired message's history slot, search postings, attachment pointer and thumbnail, and its share
@@ -447,18 +460,18 @@ function composeUnlink(): UnlinkService {
   const send = httpsAuthed(origin);
   const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
-    stopLink: () => { voiceSuspended = true; voice.protect(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
+    stopLink: () => { voiceSuspended = true; voice.protect(); recorder.protect(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate
     // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
-    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); search.release(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await recorder.settled(); await prekeys.stop(); typing.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); search.release(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
-  const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; voice.protect(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
+  const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; voice.protect(); recorder.protect(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
     probe: httpsProbe(probeSend),
     markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
     wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store-unavailable'); throw error; } } },
@@ -551,7 +564,9 @@ void app.whenReady().then(async () => {
     // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
     ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)),
     // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
-    ...privacyBoundary(() => privacy) }));
+    ...privacyBoundary(() => privacy),
+    // MSGR-14.13-DESKTOP: voice-note recording by opaque chat / microphone refs (the audio stays in the main process).
+    ...voiceRecordBoundary(() => recorder) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);
@@ -576,7 +591,7 @@ void app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
 });
 // MSGR-16.4-DESKTOP: a Copied username link still within its 60 s is cleared now (only if the clipboard still holds it).
-app.on('before-quit', () => { voiceSuspended = true; voice.protect(); updater.stop(); void usernamesSettings.flushCopy(); });
+app.on('before-quit', () => { voiceSuspended = true; voice.protect(); recorder.protect(); updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
 app.on('will-quit', () => { if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then((result) => { if (result.ok) result.store.close(); }); });

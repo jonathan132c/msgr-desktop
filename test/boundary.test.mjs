@@ -59,6 +59,8 @@ import { chatBlockBoundary } from '../dist/main/chat-block-boundary.js';
 import { usernameBoundary } from '../dist/main/username-boundary.js';
 import { voiceBoundary } from '../dist/main/voice-boundary.js';
 import { createVoicePlayback } from '../dist/main/voice-playback.js';
+import { voiceRecordBoundary } from '../dist/main/voice-record-boundary.js';
+import { createVoiceRecorder } from '../dist/main/voice-record.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
 const idle = { state: 'idle', reason: '', offeredVersion: '', notes: '' };
@@ -68,6 +70,10 @@ const unlinked = () => Object.freeze({ state: 'unlinked' });
 const refused = async () => { throw new Error('unused'); };
 const voiceHandlers = voiceBoundary(() => createVoicePlayback({ allowed: () => false, target: () => null, open: refused,
   output: () => { throw new Error('unused'); }, now: () => 0, wallNow: () => 0, timer: () => () => {} }));
+// MSGR-14.13-DESKTOP: the recorder's table, over an unlinked (never allowed) composition.
+const recordHandlers = voiceRecordBoundary(() => createVoiceRecorder({ allowed: () => false, chat: () => null, access: async () => false,
+  host: () => { throw new Error('unused'); }, stage: () => { throw new Error('unused'); }, send: refused, discard: () => {}, now: () => 0, timer: () => () => {},
+  random: () => Buffer.alloc(16) }));
 const unlinkService = createUnlinkService({ context: unlinked, watch: refused, probe: refused, markUnlink: refused, deleteDevice: refused, wipe: async () => {}, delay: refused });
 const unlinkHandlers = unlinkBoundary({ context: unlinked, unlink: () => unlinkService, pendingRevocation: async () => false });
 const idleExpiry = createIdleExpiry({ linked: () => false, read: () => undefined, write: refused, now: () => 0, monotonic: () => 0, expire: refused });
@@ -217,7 +223,7 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
-    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers].map((table) => Object.keys(table));
+    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers, recordHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

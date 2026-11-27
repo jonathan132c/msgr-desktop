@@ -1,0 +1,10 @@
+{
+  "schema": "msgr-voice-record-native/1",
+  "scenario": "phone-playback",
+  "sourceDigest": "bab94f0ef0d3c0ee856d4f09543c04a1ebcaea1a5aa8bfe221b59c5cadad4961",
+  "host": "darwin-arm64",
+  "status": "incomplete",
+  "observed": false,
+  "reason": "Real MSGR-5.5-IOS phone with linked test credentials: a desktop-recorded note plays on the phone.",
+  "recordedAt": "2026-11-27T07:07:21.825Z"
+}

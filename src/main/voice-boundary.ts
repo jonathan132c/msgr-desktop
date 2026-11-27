@@ -16,7 +16,8 @@ export function findVoiceTarget(chats: Pick<Chats, 'rows'>, search: Pick<Message
     if (!status.known || status.blocked) return null;
   }
   const message = search.quotable(chatRef, messageRef);
-  return message && !message.outgoing && attachments.row(messageRef)?.voice ? { expiresAt: message.expiresAt } : null;
+  // MSGR-14.13-DESKTOP: this computer's own sent note plays as a received one does (same live / listed / unblocked rules).
+  return message && attachments.row(messageRef)?.voice ? { expiresAt: message.expiresAt } : null;
 }
 
 /** Opaque refs and bounded state only. No media bytes, paths, keys, credentials or network authority cross. */

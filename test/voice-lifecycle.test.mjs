@@ -169,9 +169,10 @@ test('expiry rechecks the wall deadline after an early wake caused by a backward
 // only place the lifecycle signal can silently go missing. Pin that main.ts actually delivers every one of them.
 test('main.ts wires every playback invalidation signal into the production composition', () => {
   const main = readFileSync(new URL('../src/main/main.ts', import.meta.url), 'utf8');
-  const suspend = 'voiceSuspended = true; voice.protect();';
+  // MSGR-14.13-DESKTOP: the same entries stop the recorder too (voice-record-lifecycle.test.mjs pins its half).
+  const suspend = 'voiceSuspended = true; voice.protect(); recorder.protect();';
   assert.match(main, /export const protection = voiceProtection\(createMediaProtection\(/, 'lock / hide drive the ONE policy through the voice wrapper');
-  assert.match(main, /\{ protect: \(\) => voice\.protect\(\) \}\)/, 'the wrapper protects the production controller');
+  assert.match(main, /\{ protect: \(\) => \{ recorder\.protect\(\); return voice\.protect\(\); \} \}\)/, 'the wrapper protects the production controller');
   assert.ok(main.includes(`renewingPorts({ context: () => link.context(), protect: () => { ${suspend} }`), 'unlink / revocation / idle expiry entry protects first');
   assert.ok(main.includes(`stopLink: () => { ${suspend}`), 'the wipe sequence suspends playback before the link stops');
   assert.ok(main.includes(`app.on('before-quit', () => { ${suspend}`), 'quit stops output');

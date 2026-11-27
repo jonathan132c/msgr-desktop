@@ -535,6 +535,26 @@ button:disabled { cursor: default; }
 .composer-quote-author { font-weight: 600; color: var(--color-ink-blue); }
 .composer-quote-text { color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer-quote-cancel { background: none; }
+/* MSGR-14.13-DESKTOP voice-note recording. Desktop.dc.html has no recording artboard (named gap; every value an existing token
+   or --ws- name): #composer-mic and #composer-record are the composer's 48 px Add attachment button (.composer .button-icon);
+   the recording chip is the quote chip's 44 px surface row with its accent edge (.composer-quote), the elapsed m:ss in the
+   artboard's mono time face, a --space-2 accent dot while recording, a quiet 44 px Cancel and the accent 44 px Stop and send;
+   the microphone menu is the timer menu's surface panel (.folder-menu, fixed above its trigger). */
+.composer-recording { padding-right: var(--space-2); }
+.composer-recording-dot { width: var(--space-2); height: var(--space-2); flex-shrink: 0; border-radius: var(--space-2); background: var(--color-accent); }
+.composer-recording:not([data-state="recording"]) .composer-recording-dot { display: none; }
+.composer-recording-time { font-family: var(--font-mono); font-size: var(--ws-meta-size); color: var(--color-text); }
+.composer-recording-time:empty { display: none; }
+.composer-recording-cancel { flex-shrink: 0; height: var(--size-control); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-2);
+  background: none; color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
+.composer-recording-stop { flex-shrink: 0; }
+.composer-recording-cancel:focus-visible, .composer-recording-stop:focus-visible, .composer-mic:focus-visible, .composer-record:focus-visible {
+  outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.composer-mic[aria-disabled="true"], .composer-record[aria-disabled="true"] { color: var(--color-muted); cursor: default; }
+.composer[data-recording="recording"] .composer-record { background: var(--color-accent); color: var(--color-on-accent); }
+.record-menu { position: fixed; z-index: 3; margin: 0; }
+.record-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .quote-menu { position: fixed; z-index: 3; margin: 0; }
 .column-preview .msg-reply { display: none; }
 /* MSGR-14.7-DESKTOP Delete for me (no message-menu or delete-confirm artboard, named gap; no new value). The row's Delete action

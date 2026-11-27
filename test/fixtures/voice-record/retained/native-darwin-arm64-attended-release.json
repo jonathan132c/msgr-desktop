@@ -1,0 +1,10 @@
+{
+  "schema": "msgr-voice-record-native/1",
+  "scenario": "attended-release",
+  "sourceDigest": "bab94f0ef0d3c0ee856d4f09543c04a1ebcaea1a5aa8bfe221b59c5cadad4961",
+  "host": "darwin-arm64",
+  "status": "incomplete",
+  "observed": false,
+  "reason": "MSGR operator, signed release packages and credentials on every OS floor; observe the recording UI with keyboard and assistive technology.",
+  "recordedAt": "2026-11-27T07:07:22.034Z"
+}

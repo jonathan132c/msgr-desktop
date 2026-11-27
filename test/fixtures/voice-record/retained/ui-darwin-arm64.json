@@ -1,0 +1,282 @@
+{
+  "schema": "msgr-voice-record-ui/1",
+  "status": "observed-controlled",
+  "checks": [
+    {
+      "name": "record and microphone buttons are 44 px+ targets in the composer row",
+      "pass": true,
+      "measured": {
+        "record": {
+          "x": 474,
+          "y": 696,
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "control": 44
+        },
+        "mic": {
+          "x": 532,
+          "y": 696,
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "control": 44
+        },
+        "transcript": {
+          "x": 392,
+          "y": 69,
+          "width": 588,
+          "height": 601,
+          "display": "flex",
+          "visibility": "visible",
+          "control": 44
+        },
+        "composer": {
+          "x": 392,
+          "y": 688,
+          "width": 588,
+          "height": 80,
+          "display": "flex",
+          "visibility": "visible",
+          "control": 44
+        }
+      }
+    },
+    {
+      "name": "the microphone menu lists System default and the capture devices (labels via the capture session only)",
+      "pass": true,
+      "measured": {
+        "items": 3,
+        "roles": [
+          "menuitemradio"
+        ]
+      }
+    },
+    {
+      "name": "a script-made click does not start recording",
+      "pass": true,
+      "measured": {}
+    },
+    {
+      "name": "the recording state is a measured layout change: a 44 px+ chip above the composer, the transcript shorter by it",
+      "pass": true,
+      "measured": {
+        "before": {
+          "x": 392,
+          "y": 69,
+          "width": 588,
+          "height": 601,
+          "display": "flex",
+          "visibility": "visible",
+          "control": 44
+        },
+        "during": {
+          "chip": {
+            "x": 416,
+            "y": 640,
+            "width": 540,
+            "height": 48,
+            "display": "flex",
+            "visibility": "visible",
+            "control": 44
+          },
+          "stop": {
+            "x": 813.234375,
+            "y": 642,
+            "width": 134.765625,
+            "height": 44,
+            "display": "flex",
+            "visibility": "visible",
+            "control": 44
+          },
+          "transcript": {
+            "x": 392,
+            "y": 69,
+            "width": 588,
+            "height": 545,
+            "display": "flex",
+            "visibility": "visible",
+            "control": 44
+          }
+        }
+      }
+    },
+    {
+      "name": "the capture host is a separate sandboxed process in its own partition",
+      "pass": true,
+      "measured": {
+        "hosts": 2
+      }
+    },
+    {
+      "name": "AAC frames reached the main process from the capture host",
+      "pass": true,
+      "measured": {
+        "frames": 47
+      }
+    },
+    {
+      "name": "the capture host and its microphone are gone once stopped",
+      "pass": true,
+      "measured": {}
+    },
+    {
+      "name": "every capture buffer was zeroed",
+      "pass": true,
+      "measured": {
+        "frames": 55
+      }
+    },
+    {
+      "name": "the sent note is the shared voice-note wire: audio/mp4, integer ms duration, not view-once, unfragmented AAC-LC M4A",
+      "pass": true,
+      "measured": {
+        "duration": 1173,
+        "frames": 55,
+        "sampleRate": 48000,
+        "channels": 1,
+        "bytes": 3270
+      }
+    },
+    {
+      "name": "the recorded note decodes and plays in the real isolated playback host",
+      "pass": true,
+      "measured": {
+        "state": "playing",
+        "decoded": 1173,
+        "declared": 1173
+      }
+    },
+    {
+      "name": "a denied microphone leaves recording off: no capture host",
+      "pass": true,
+      "measured": {}
+    },
+    {
+      "name": "recording controls keep 44 px+ targets at 480",
+      "pass": true,
+      "measured": [
+        {
+          "id": "composer-mic",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-record",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        }
+      ]
+    },
+    {
+      "name": "recording controls keep 44 px+ targets at 800",
+      "pass": true,
+      "measured": [
+        {
+          "id": "composer-mic",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-record",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        }
+      ]
+    },
+    {
+      "name": "recording controls keep 44 px+ targets at 1600",
+      "pass": true,
+      "measured": [
+        {
+          "id": "composer-mic",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-record",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        }
+      ]
+    }
+  ],
+  "microphone": "Chromium fake capture device (generated tone); no physical microphone",
+  "osPermission": "incomplete: controlled port, no native prompt observed",
+  "host": "darwin-arm64",
+  "electron": "45.0.0",
+  "sourceDigest": "bab94f0ef0d3c0ee856d4f09543c04a1ebcaea1a5aa8bfe221b59c5cadad4961",
+  "geometry": [
+    {
+      "width": 480,
+      "measured": [
+        {
+          "id": "composer-mic",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-record",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        }
+      ]
+    },
+    {
+      "width": 800,
+      "measured": [
+        {
+          "id": "composer-mic",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-record",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        }
+      ]
+    },
+    {
+      "width": 1600,
+      "measured": [
+        {
+          "id": "composer-mic",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        },
+        {
+          "id": "composer-record",
+          "width": 48,
+          "height": 48,
+          "display": "flex",
+          "control": 44
+        }
+      ]
+    }
+  ]
+}

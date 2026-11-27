@@ -95,7 +95,8 @@ type Staged = { name: string; type: string; size: number; key: Buffer; nonce: Bu
    * MSGR-14.20-DESKTOP: decided by the first kindPrefix bytes (held in `head` until then): `stream` seals as before, `image`
    * buffers into `image` for the worker, `refused` discards the bytes and send() answers `refusal`.
    */
-  mode: 'pending' | 'stream' | 'image' | 'refused'; head: Buffer[]; received: number; image: Buffer | null; refusal: ImageRefusal | null; thumb: ThumbRecord | null };
+  mode: 'pending' | 'stream' | 'image' | 'refused'; head: Buffer[]; received: number; image: Buffer | null; refusal: ImageRefusal | null; thumb: ThumbRecord | null;
+  /** MSGR-14.13-DESKTOP: a recorded voice note's integer-millisecond duration (stageVoice), else null. */ duration?: number | null };
 
 export interface AttachmentPorts {
   store(): Pick<DeviceStore, 'get' | 'put' | 'putAttachment' | 'getAttachment'> | null;
@@ -159,8 +160,18 @@ export interface Attachments {
   animation(messageRef: string, requestRef: string): Promise<Animation>;
   /** Cancels one opaque animation request; allowed even while media is protected. */
   cancelAnimation(requestRef: string): void;
-  /** Main-only handoff. Caller owns and zeroes the bytes; abort zeroes an in-flight opening immediately. */
+  /**
+   * Main-only handoff (received notes; MSGR-14.13-DESKTOP also this computer's own sent ones). Caller owns and zeroes the
+   * bytes; abort zeroes an in-flight opening immediately.
+   */
   voice(messageRef: string, signal: AbortSignal): Promise<VoiceFile>;
+  /**
+   * MSGR-14.13-DESKTOP, main-only (the recorder): stages a recorded M4A through the same begin/append sealer (in memory, a
+   * plaintext chunk at a time, never a file) as audio/mp4 with its duration, so send() writes the shared voice-note pointer.
+   * The caller zeroes `audio`. A slot it returns is sent with send(ref, chatRef, '') and dropped with discard(ref).
+   */
+  stageVoice(audio: Uint8Array, durationMs: number): Readonly<{ state: BeginState; ref: string }>;
+  discard(ref: string): void;
   /**
    * Moves whenever the attachment state of one of `messageRefs` changed (messages.open folds in the open window's, so another
    * chat's attachment activity never re-derives this one); without refs, whenever any changed.
@@ -419,10 +430,11 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       await ports.transfer.put(ticket.uploadUrl, ticket.uploadHeaders, ciphertext, aborts.signal);
       attachmentId = ticket.attachmentId;
     } catch { return Object.freeze({ state: 'failed' as const, messageRef: '' }); }
+    const duration = s.duration ?? null;
     const file = { attachmentId, contentType: s.type, digest, key: s.key, nonce: s.nonce, size: s.size, viewOnce: false,
-      fileName: s.name === '' ? null : s.name, width: null, height: null, duration: null };
+      fileName: s.name === '' ? null : s.name, width: null, height: null, duration };
     const stored: StoredFile = { attachmentId, contentType: s.type, key: s.key.toString('base64'), nonce: s.nonce.toString('base64'), digest: digest.toString('base64'),
-      size: s.size, fileName: file.fileName, stored: true, duration: null, viewOnce: false };
+      size: s.size, fileName: file.fileName, stored: true, duration, viewOnce: false };
     const result = await messages.sendAttachment(chatRef, caption, (timestamp, timer) => encodeAttachment({ timestamp, attachments: [file], body: caption === '' ? null : caption,
       expireTimerSeconds: timer > 0 ? timer : null }), async (messageRef) => {
       await store.putAttachment(storedAttachmentId(attachmentId), ciphertext);
@@ -537,7 +549,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       const allowed = () => !stopped && !signal.aborted && ports.store() !== null && ports.auth() !== null && ports.live(messageRef);
       if (!isRef(messageRef) || !store || !allowed()) throw new Error('attachment refused');
       const record = readRecord(store, messageRef), file = record?.files[0];
-      if (!record || record.outgoing || record.files.length !== 1 || !file || !voiceFile(file)) return { state: 'none' as const };
+      // MSGR-14.13-DESKTOP: an own sent note (its ciphertext stored at send) plays too, under the same digest-before-decrypt.
+      if (!record || record.files.length !== 1 || !file || !voiceFile(file)) return { state: 'none' as const };
       if (!file.stored) return { state: record.state === 'decrypt' ? 'decrypt' as const : 'transport' as const };
       let plain: Buffer | null = null;
       try {
@@ -554,11 +567,21 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       } catch {
         plain?.fill(0);
         if (!allowed()) return { state: 'none' as const };
-        // Persist the failure and forget the cached copy so the existing Try again action really re-fetches it.
-        await write(store, messageRef, { ...record, state: 'decrypt', files: [{ ...file, stored: false }] });
+        // Persist the failure and forget the cached copy so the existing Try again action really re-fetches it (an own note
+        // has no download to retry: its record is kept as sent).
+        if (!record.outgoing) await write(store, messageRef, { ...record, state: 'decrypt', files: [{ ...file, stored: false }] });
         return { state: allowed() ? 'decrypt' as const : 'none' as const };
       }
     })()),
+    stageVoice(audio: Uint8Array, durationMs: number) {
+      if (!(audio instanceof Uint8Array) || audio.length === 0 || audio.length > maxVoiceBytes || !Number.isSafeInteger(durationMs) || durationMs <= 0) throw new Error('attachment refused');
+      const opened = self.begin({ name: '', type: 'audio/mp4', size: audio.length });
+      if (opened.state !== 'open') return opened;
+      (staged.get(opened.ref) as Staged).duration = durationMs;
+      try { for (let at = 0; at < audio.length; at += maxAppendBytes) self.append(opened.ref, audio.subarray(at, at + maxAppendBytes)); } catch { drop(opened.ref); throw new Error('attachment refused'); }
+      return opened;
+    },
+    discard: (ref: string) => drop(ref),
     revision: (messageRefs?: readonly string[]) => (messageRefs === undefined ? rev : messageRefs.reduce((n, r) => n + (revs.get(r) ?? 0), 0)),
     sink: (): AttachmentSink => Object.freeze({
       async received(messageRef: string, doc: PeerAttachment, auto: boolean) {

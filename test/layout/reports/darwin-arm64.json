@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "89fa5a1df2fc2752a4eb62b7de3746317994f03fe8da77e0fe553a97f096e14e",
-  "startedAt": "2026-11-27T00:13:27.502Z",
+  "sourceDigest": "86fc387a047f8a05280713b0dd55a52a40c7ed829b60a2bec5c0de503ca7dd55",
+  "startedAt": "2026-11-27T07:12:37.785Z",
   "result": "pass",
   "checks": [
     {
@@ -1340,9 +1340,9 @@
       "observed": {
         "one": {
           "field": {
-            "x": 474,
+            "x": 590,
             "y": 728,
-            "w": 403,
+            "w": 287,
             "h": 48,
             "right": 877,
             "bottom": 776,
@@ -1363,9 +1363,9 @@
         },
         "grown": {
           "field": {
-            "x": 474,
+            "x": 590,
             "y": 684,
-            "w": 403,
+            "w": 287,
             "h": 92,
             "right": 877,
             "bottom": 776,
@@ -1382,9 +1382,9 @@
           }
         },
         "back": {
-          "x": 474,
+          "x": 590,
           "y": 728,
-          "w": 403,
+          "w": 287,
           "h": 48,
           "right": 877,
           "bottom": 776,
@@ -2907,16 +2907,16 @@
           "x": 392,
           "y": 181,
           "w": 408,
-          "h": 521,
+          "h": 477,
           "right": 800,
-          "bottom": 702,
+          "bottom": 658,
           "shown": true
         },
         "composer": {
           "x": 392,
-          "y": 720,
+          "y": 676,
           "w": 408,
-          "h": 80,
+          "h": 124,
           "right": 800,
           "bottom": 800,
           "shown": true
@@ -2985,16 +2985,16 @@
           "x": 392,
           "y": 181,
           "w": 408,
-          "h": 521,
+          "h": 477,
           "right": 800,
-          "bottom": 702,
+          "bottom": 658,
           "shown": true
         },
         "composer": {
           "x": 392,
-          "y": 720,
+          "y": 676,
           "w": 408,
-          "h": 80,
+          "h": 124,
           "right": 800,
           "bottom": 800,
           "shown": true
@@ -3087,16 +3087,16 @@
           "x": 392,
           "y": 181,
           "w": 408,
-          "h": 521,
+          "h": 477,
           "right": 800,
-          "bottom": 702,
+          "bottom": 658,
           "shown": true
         },
         "composer": {
           "x": 392,
-          "y": 720,
+          "y": 676,
           "w": 408,
-          "h": 80,
+          "h": 124,
           "right": 800,
           "bottom": 800,
           "shown": true
@@ -4403,8 +4403,8 @@
         },
         "after": {
           "top": 1596,
-          "max": 3495,
-          "client": 577,
+          "max": 3517,
+          "client": 555,
           "width": 408,
           "count": 42,
           "anchor": {
@@ -4560,14 +4560,14 @@
           "pill": false
         },
         "b0": {
-          "top": 3285,
-          "max": 3285,
-          "client": 521,
+          "top": 3307,
+          "max": 3307,
+          "client": 499,
           "width": 443.5,
           "count": 40,
           "anchor": {
-            "ref": "b-34",
-            "at": -60
+            "ref": "b-35",
+            "at": 7
           },
           "heights": 3290,
           "gaps": [
@@ -4577,14 +4577,14 @@
           "pill": false
         },
         "b1": {
-          "top": 1095,
-          "max": 3285,
-          "client": 521,
+          "top": 1102,
+          "max": 3307,
+          "client": 499,
           "width": 443.5,
           "count": 40,
           "anchor": {
             "ref": "b-11",
-            "at": -57
+            "at": -64
           },
           "heights": 3290,
           "gaps": [
@@ -4594,14 +4594,14 @@
           "pill": false
         },
         "b2": {
-          "top": 1095,
-          "max": 3285,
-          "client": 521,
+          "top": 1102,
+          "max": 3307,
+          "client": 499,
           "width": 443.5,
           "count": 40,
           "anchor": {
             "ref": "b-11",
-            "at": -57
+            "at": -64
           },
           "heights": 3290,
           "gaps": [
@@ -4635,8 +4635,8 @@
         },
         "after": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3853,
+          "client": 555,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -4658,8 +4658,8 @@
       "observed": {
         "before": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3853,
+          "client": 555,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -5338,13 +5338,13 @@
           16,
           24
         ],
-        "elements": 702,
-        "textElements": 226,
+        "elements": 719,
+        "textElements": 228,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
         "textlessControlFont": {
-          "count": 85,
+          "count": 92,
           "elements": [
             "button#rail-chats.rail-item: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
@@ -5410,6 +5410,13 @@
             "svg.icon: 13.3333 -> 21.3333",
             "path: 13.3333 -> 21.3333",
             "button#composer-attach.button-icon: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#composer-record.button-icon.composer-record: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "rect: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#composer-mic.button-icon.composer-mic: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
             "path: 13.3333 -> 21.3333",
             "button#viewer-prev.button-icon: 13.3333 -> 21.3333",
@@ -5805,16 +5812,16 @@
         "x": 392,
         "y": 181,
         "w": 408,
-        "h": 521,
+        "h": 477,
         "right": 800,
-        "bottom": 702,
+        "bottom": 658,
         "shown": true
       },
       "composer": {
         "x": 392,
-        "y": 720,
+        "y": 676,
         "w": 408,
-        "h": 80,
+        "h": 124,
         "right": 800,
         "bottom": 800,
         "shown": true
@@ -6991,9 +6998,9 @@
     "composer": {
       "one": {
         "field": {
-          "x": 474,
+          "x": 590,
           "y": 728,
-          "w": 403,
+          "w": 287,
           "h": 48,
           "right": 877,
           "bottom": 776,
@@ -7014,9 +7021,9 @@
       },
       "grown": {
         "field": {
-          "x": 474,
+          "x": 590,
           "y": 684,
-          "w": 403,
+          "w": 287,
           "h": 92,
           "right": 877,
           "bottom": 776,
@@ -7033,9 +7040,9 @@
         }
       },
       "back": {
-        "x": 474,
+        "x": 590,
         "y": 728,
-        "w": 403,
+        "w": 287,
         "h": 48,
         "right": 877,
         "bottom": 776,
@@ -7873,16 +7880,16 @@
         "x": 392,
         "y": 181,
         "w": 408,
-        "h": 521,
+        "h": 477,
         "right": 800,
-        "bottom": 702,
+        "bottom": 658,
         "shown": true
       },
       "composer": {
         "x": 392,
-        "y": 720,
+        "y": 676,
         "w": 408,
-        "h": 80,
+        "h": 124,
         "right": 800,
         "bottom": 800,
         "shown": true
@@ -7947,16 +7954,16 @@
         "x": 392,
         "y": 181,
         "w": 408,
-        "h": 521,
+        "h": 477,
         "right": 800,
-        "bottom": 702,
+        "bottom": 658,
         "shown": true
       },
       "composer": {
         "x": 392,
-        "y": 720,
+        "y": 676,
         "w": 408,
-        "h": 80,
+        "h": 124,
         "right": 800,
         "bottom": 800,
         "shown": true
@@ -9063,8 +9070,8 @@
         },
         "after": {
           "top": 1596,
-          "max": 3495,
-          "client": 577,
+          "max": 3517,
+          "client": 555,
           "width": 408,
           "count": 42,
           "anchor": {
@@ -9208,14 +9215,14 @@
           "pill": false
         },
         "b0": {
-          "top": 3285,
-          "max": 3285,
-          "client": 521,
+          "top": 3307,
+          "max": 3307,
+          "client": 499,
           "width": 443.5,
           "count": 40,
           "anchor": {
-            "ref": "b-34",
-            "at": -60
+            "ref": "b-35",
+            "at": 7
           },
           "heights": 3290,
           "gaps": [
@@ -9225,14 +9232,14 @@
           "pill": false
         },
         "b1": {
-          "top": 1095,
-          "max": 3285,
-          "client": 521,
+          "top": 1102,
+          "max": 3307,
+          "client": 499,
           "width": 443.5,
           "count": 40,
           "anchor": {
             "ref": "b-11",
-            "at": -57
+            "at": -64
           },
           "heights": 3290,
           "gaps": [
@@ -9242,14 +9249,14 @@
           "pill": false
         },
         "b2": {
-          "top": 1095,
-          "max": 3285,
-          "client": 521,
+          "top": 1102,
+          "max": 3307,
+          "client": 499,
           "width": 443.5,
           "count": 40,
           "anchor": {
             "ref": "b-11",
-            "at": -57
+            "at": -64
           },
           "heights": 3290,
           "gaps": [
@@ -9279,8 +9286,8 @@
         },
         "after": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3853,
+          "client": 555,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -9298,8 +9305,8 @@
       "columnClose": {
         "before": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3853,
+          "client": 555,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -9966,13 +9973,13 @@
         16,
         24
       ],
-      "elements": 702,
-      "textElements": 226,
+      "elements": 719,
+      "textElements": 228,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
       "textlessControlFont": {
-        "count": 85,
+        "count": 92,
         "elements": [
           "button#rail-chats.rail-item: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
@@ -10038,6 +10045,13 @@
           "svg.icon: 13.3333 -> 21.3333",
           "path: 13.3333 -> 21.3333",
           "button#composer-attach.button-icon: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#composer-record.button-icon.composer-record: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "rect: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#composer-mic.button-icon.composer-mic: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
           "path: 13.3333 -> 21.3333",
           "button#viewer-prev.button-icon: 13.3333 -> 21.3333",

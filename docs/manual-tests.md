@@ -25,3 +25,28 @@ After merge to `main`, observe one completed nightly run:
 5. Confirm the run's conclusion follows the unit step (a failing unit test fails the run).
 
 Record the run URL, date and result here, then change the status to PASSED or FAILED.
+
+## MSGR-14.13-DESKTOP: recording a voice note with the native microphone permission
+
+Status: **PENDING (attended; not executed).** The MSGR operator runs it on each native host with a signed build and
+linked test credentials; `npm run voice-record:native-evidence -- --scenario <name>` only records the unmet prerequisite.
+
+The automated proofs are the controlled production-path suites (`test/voice-record*.test.mjs`, retained by
+`npm run voice-record:evidence`) and the controller-run Electron probe (`npm run voice-record:ui-evidence`: Chromium's fake
+capture device, the real capture host, AAC encoder, sealer and playback decoder). Neither observes the OS prompt, a physical
+microphone, a physical lock or a phone.
+
+On a signed build (macOS 13+, Windows 10/11, supported Linux), with a test account linked and a direct chat open:
+
+1. First Record: the OS asks for the microphone with the app's reason ("…uses the microphone you choose to record voice
+   messages."). Choose Don't Allow: the chip says microphone access is off and nothing records; no capture process starts.
+2. Allow it in system settings, Record again: recording starts; the elapsed time counts; Stop and send delivers the note.
+3. With a built-in and a USB microphone: Choose microphone lists both; pick the USB one, record, and confirm (speaking into
+   each) that only the USB one is heard on playback. Unplug it mid-recording: the note ends as unavailable, nothing is sent,
+   no other microphone takes over.
+4. Lock the screen (and separately minimize the window) while recording: recording stops at once, nothing is sent, unlock
+   resumes nothing. Unlink while recording: the same, before any network wait.
+5. Play the sent note on this computer and on the linked phone (MSGR-5.5-IOS): both play the same audio.
+6. Keyboard only, then with VoiceOver / Narrator / Orca: reach Choose microphone and Record, hear the state changes.
+
+Record per host: OS + version, build, date, operator and each step's result, then change the status to PASSED or FAILED.

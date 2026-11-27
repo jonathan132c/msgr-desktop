@@ -1,0 +1,8 @@
+{
+  "schema": "msgr-voice-record-pending/1",
+  "ticket": "MSGR-14.13-DESKTOP",
+  "status": "incomplete",
+  "observed": false,
+  "reason": "Controlled darwin-arm64 evidence (cases.json, recording.tap, ui-darwin-arm64.json, codecs-darwin-arm64.json, msgr-14-13-prefix-red.log) is retained for the current sources; these observations need a signed build, a physical microphone, a real phone, other native hosts, an operator or credentials and were not made.",
+  "pending": ["native OS microphone permission", "physical microphone", "physical OS lock", "real phone playback", "Windows/Linux observations", "assistive technology", "operator-attended signed release"]
+}

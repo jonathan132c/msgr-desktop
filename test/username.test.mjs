@@ -294,7 +294,7 @@ test('copy flush (main.ts before-quit): a quit inside the 60 s clears the copied
     await f.service.flushCopy();
     assert.equal(f.clipboard.readText(), 'something the user copied since', 'another copy is left alone');
     const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
-    assert.match(main, /app\.on\('before-quit', \(\) => \{ voiceSuspended = true; voice\.protect\(\); updater\.stop\(\); void usernamesSettings\.flushCopy\(\); \}\);/, 'main.ts protects voice and flushes the copied link on quit');
+    assert.match(main, /app\.on\('before-quit', \(\) => \{ voiceSuspended = true; voice\.protect\(\); recorder\.protect\(\); updater\.stop\(\); void usernamesSettings\.flushCopy\(\); \}\);/, 'main.ts protects voice and flushes the copied link on quit');
   } finally { await f.close(); }
 });
 

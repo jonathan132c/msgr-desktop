@@ -1,3 +1,5 @@
+import { isRecordChannel, recordCapabilities, recordRequestValid, recordResponseValid, type RecordContract } from './voice-record-boundary.js';
+
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
     webSecurity: true, allowRunningInsecureContent: false, webviewTag: false } as const;
@@ -25,6 +27,19 @@ export function permissionDecision(): false { return false; }
 /** The private audio process can load exactly its page and script, never another bundled file or a media URL. */
 export function mayVoiceMediaRequest(url: string, entry: string): boolean {
   return entry.startsWith('file:///') && entry.endsWith('/voice-media.html') && (url === entry || url === new URL('./voice-media.js', entry).href);
+}
+/** MSGR-14.13-DESKTOP: the private capture host loads exactly its page and script, never another file or any network. */
+export function mayVoiceRecordRequest(url: string, entry: string): boolean {
+  return entry.startsWith('file:///') && entry.endsWith('/voice-record.html') && (url === entry || url === new URL('./voice-record.js', entry).href);
+}
+/**
+ * MSGR-14.13-DESKTOP: the ONE permission exception, and only on the capture host's own partition session (the default
+ * session keeps permissionDecision()): `media` for audio alone, asked by the capture host's exact entrypoint, while the
+ * recorder `permits` it (a trusted start pending, or a live capture / listing host for checks). Everything else is refused.
+ */
+export function recordPermission(permission: string, requestingUrl: string, mediaTypes: readonly string[] | undefined, entry: string, permits: boolean): boolean {
+  return permits === true && permission === 'media' && requestingUrl === entry && entry.endsWith('/voice-record.html')
+    && (mediaTypes === undefined || (mediaTypes.length === 1 && mediaTypes[0] === 'audio'));
 }
 
 /** Shared listing cap; kept here so response validation and sync-boundary need no runtime cycle. */
@@ -225,6 +240,9 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * settings (read receipts, typing indicators, who can see / find this account by number; fail closed while not synced) and
  * one change by setting name + value from closed lists, applied locally first, then ONE sealed own-device privacySync /
  * numberPrivacySync. No aci, number, hash or key crosses.
+ * voice.record* (MSGR-14.13-DESKTOP, voice-record-boundary.ts, newest last): record a voice note in a listed direct chat with
+ * the chosen microphone (status / list / device / choose / start / stop / cancel / send again). Opaque chat and per-launch
+ * microphone refs, a state word, bounded counts and elapsed milliseconds; no device id, audio, path, key or URL crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -393,6 +411,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean', numberVisibility: 'string',
       findByNumber: 'string' }) as FieldSpec }),
   'privacy.set': Object.freeze({ request: Object.freeze({ setting: 'string', value: 'string' }) as FieldSpec, response: folderDone }),
+  // MSGR-14.13-DESKTOP: voice-note recording (voice-record-boundary.ts), newest last.
+  ...recordCapabilities,
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -402,7 +422,7 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
-export interface CapabilityContract {
+export interface CapabilityContract extends RecordContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
   'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
@@ -567,7 +587,8 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
-    || (known === 'voice.status' && (!Number.isSafeInteger(payload.revision) || Number(payload.revision) < -1))) {
+    || (known === 'voice.status' && (!Number.isSafeInteger(payload.revision) || Number(payload.revision) < -1))
+    || (isRecordChannel(known) && !recordRequestValid(known, payload))) {
     return { ok: false, reason: 'malformed-request' };
   }
   // MSGR-11.130: three exact forms on the existing channel. Cancellation conveys no message authority.
@@ -604,7 +625,8 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || (verdict.channel === 'chats.list' && (typeof response.activity !== 'number' || !Number.isSafeInteger(response.activity) || response.activity < 0))
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
-      || (verdict.channel.startsWith('voice.') && !boundedVoiceView(response))) throw new Error('capability refused');
+      || (isRecordChannel(verdict.channel) ? !recordResponseValid(verdict.channel, response)
+        : verdict.channel.startsWith('voice.') && !boundedVoiceView(response))) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
   return response;
 }
