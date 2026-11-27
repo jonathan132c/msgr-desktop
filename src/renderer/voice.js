@@ -38,11 +38,12 @@
   // trusted activation, so leaving its view cancels main's generation even before current.messageRef is acknowledged.
   const stop = () => { activeChat = ''; requestedRef = ''; void call('voice.stop'); };
   // At most one bounded revision wait. Lock/unlink revisions settle it immediately, independent of transcript polling.
+  // MSGR-11.186-DESKTOP: paused while document.hidden (the in-flight wait settles, nothing new is asked); visibilitychange resumes it.
   const watch = async () => {
-    if (watching || !alive || controls.size === 0) return;
+    if (watching || !alive || document.hidden || controls.size === 0) return;
     watching = true;
     try {
-      while (alive && controls.size > 0) {
+      while (alive && !document.hidden && controls.size > 0) {
         const value = await call('voice.status', { revision: current.revision });
         if (!value) break;
       }
@@ -91,7 +92,7 @@
     const target = requestedRef || current.messageRef;
     if (target !== '' && (activeChat !== selected() || !Array.from(transcript.children).some((n) => n.dataset.messageRef === target))) stop();
   }).observe(rows, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else void watch(); });
   window.addEventListener('pagehide', () => { alive = false; stop(); });
   reconcile();
 })();

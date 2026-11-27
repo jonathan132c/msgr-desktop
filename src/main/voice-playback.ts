@@ -52,8 +52,9 @@ export function createVoicePlayback(ports: VoicePorts) {
     stop(next); chatRef = chat; messageRef = message; moved(); return view();
   };
   const revalidate = () => { if (messageRef !== '' && !authorized()) stop(allowed() ? 'idle' : 'protected'); };
-  // History writes signal every receive, receipt, edit and import batch. Re-derive once per microtask turn: still before
-  // the writer's continuation runs, but a burst costs one history read instead of one per write.
+  // History writes signal every receive, receipt, edit and import batch. Calls made in the same synchronous turn coalesce
+  // here into one re-derivation, still before the writer's continuation runs. A burst of SERIALIZED writes costs one history
+  // read because search.ts serial() signals changed once per queue drain, not once per write (MSGR-11.186-DESKTOP).
   let recheck = false;
   const revalidateSoon = () => {
     if (recheck || messageRef === '') return;

@@ -49,8 +49,10 @@ export async function receivedVoiceFixture(options = {}) {
   const a = await attachmentsFixture(), clock = options.clock ?? voiceClock(), sink = outputFixture(clock);
   const block = createChatBlock({ store: () => a.h.store(), linked: () => a.h.chats.linked(), members: () => a.h.chats.members(),
     pending: () => a.h.chats.pending(), client: () => null, emit: (event) => a.h.account.emit(event), now: () => a.h.clock.now });
+  // `options.target` may wrap (never replace) the production re-derivation, e.g. to count its calls (MSGR-11.186-DESKTOP).
+  const find = (chatRef, messageRef) => findVoiceTarget(a.h.chats, a.h.search, a.attachments, block, chatRef, messageRef);
   const voice = createVoicePlayback({ allowed: () => a.protection.revealAllowed(),
-    target: (chatRef, messageRef) => findVoiceTarget(a.h.chats, a.h.search, a.attachments, block, chatRef, messageRef),
+    target: options.target ? options.target(find) : find,
     open: (ref, signal) => a.attachments.voice(ref, signal), output: options.output ?? sink.spawn,
     now: clock.now, wallNow: () => a.h.clock.now, timer: clock.timer });
   // The same history/account/snapshot signals as main.ts; tests must not rely on a status poll to cancel stale output.

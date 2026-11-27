@@ -181,13 +181,16 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   // MSGR-11.161-DESKTOP: a write forgets only the chats it names (`touches`), so another chat's receive between post-restart
   // receipt acks costs no rescan; a writer of unknown scope ('all': expiry sweeps) and a failed write forget every chat. An
   // acknowledgement ('ack') only clears markers, so it keeps them.
+  // MSGR-11.186-DESKTOP: `changed` fires once per queue DRAIN: a write with another queued behind it stays silent, so a burst
+  // of serialized writes costs its listener (voice playback's re-derivation) one call after the last one, not one per write.
   const serial = <T>(work: () => Promise<T>, touches: 'ack' | 'all' | readonly unknown[] = 'all'): Promise<T> => {
     const next = queue.then(async () => {
       if (touches === 'all') sendingLocations = null;
       else if (touches !== 'ack') for (const id of touches) sendingLocations?.chats.delete(String(id));
-      try { return await work(); } catch (error) { sendingLocations = null; throw error; } finally { generation++; ports.changed?.(); }
+      try { return await work(); } catch (error) { sendingLocations = null; throw error; } finally { generation++; if (queue === tail) ports.changed?.(); }
     });
-    queue = next.catch(() => undefined); return next;
+    const tail = next.catch(() => undefined);
+    queue = tail; return next;
   };
   // MSGR-13.10-DESKTOP: the last chat derived (its live messages sorted, with their refs). The renderer re-derives the open
   // chat's newest window every second; while nothing was written, the store is the same and no timer has passed, that is
