@@ -1,6 +1,6 @@
 // The gate's test runner (.claude/gate-plan.json; run after `npm run build`, tests import dist/).
-//   node scripts/gate/node-test.mjs              every test/*.test.mjs (phase `test`: hosted CI, nightly)
-//   node scripts/gate/node-test.mjs <files...>   exactly those files (the lane's narrow `test-changed` row)
+//   node tools/node-test.mjs              every test/*.test.mjs (phase `test`: hosted CI, nightly)
+//   node tools/node-test.mjs <files...>   exactly those files (the lane's narrow `test-changed` row)
 // None of these boot Electron: `*-ui` tests drive DOM fixtures and the layout checks read committed reports.
 import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';

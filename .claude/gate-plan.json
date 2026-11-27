@@ -55,7 +55,7 @@
    "kind": "test",
    "argv": [
     "node",
-    "scripts/gate/node-test.mjs"
+    "tools/node-test.mjs"
    ],
    "cwd": ".",
    "focus": {

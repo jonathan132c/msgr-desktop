@@ -21,6 +21,10 @@ import { prepareMedia } from '../dist/main/media-worker.js';
 import { checkViewReply } from '../dist/main/media-decoder.js';
 import { readFile } from 'node:fs/promises';
 
+// Re-encoded bytes depend on the platform's zlib (the retained evidence is produced on macOS; hosted CI is Linux):
+// compare byte-exact on darwin, and everything but the encoder's bytes/sha256 elsewhere.
+const encoderNeutral = (v) => (process.platform === 'darwin' ? v : JSON.parse(JSON.stringify(v, (k, x) => (k === 'bytes' || k === 'sha256' ? undefined : x))));
+
 const protectedAnswer = { schemaVersion: 1, state: 'protected', width: 0, height: 0, rgba: '' };
 const empty = (state) => ({ schemaVersion: 1, state, width: 0, height: 0, rgba: '' });
 const rgbaOf = (t) => Buffer.from(t.rgba, 'base64');
@@ -182,7 +186,7 @@ test('nothing at rest, nothing sent, nothing logged: a viewer open writes no sto
 test('AC4 retained evidence: viewer-cases.json is stamped with the current sources and every named case re-derives identically', async () => {
   const retained = JSON.parse(await readFile(retainedFile, 'utf8'));
   assert.equal(retained.sourceDigest, await evidenceDigest(), 'a decoder/worker/check/fixture change needs a fresh `npm run viewer:evidence`');
-  assert.deepEqual(retained.cases, viewerCases(prepareMedia, checkViewReply));
+  assert.deepEqual(encoderNeutral(retained.cases), encoderNeutral(viewerCases(prepareMedia, checkViewReply)));
   const by = Object.fromEntries(retained.cases.map((c) => [c.case, c]));
   assert.deepEqual([by['png-8x4'].view.width, by['jpeg-16x16'].view.width, by['png-2000x10-past-view-edge'].view.width], [8, 16, 1600]);
   assert.ok(retained.cases.every((c) => c.accepted && !c.carriesBytes), 'every reply passes the main process\'s check and carries no image bytes');
