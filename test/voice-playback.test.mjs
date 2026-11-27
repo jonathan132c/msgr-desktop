@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { playbackFixture, chat, message, other, deferred } from './fixtures/voice-notes/harness.mjs';
+import { playbackFixture, receivedVoiceFixture, chat, message, other, deferred } from './fixtures/voice-notes/harness.mjs';
 import { within } from './fixtures/unlink/harness.mjs';
 
 test('production dispatcher/controller: play, pause, resume and all rates use the output acknowledgements and media clock', async () => {
@@ -38,6 +38,28 @@ test('a burst of history writes re-derives the playing target once per turn, and
     assert.equal(await writer, true, 'output is disposed before the writer\'s continuation runs');
     targets = 0; f.voice.revalidateSoon(); await null;
     assert.equal(targets, 0, 'nothing playing: no re-derivation at all');
+  } finally { await f.cleanup(); }
+});
+test('MSGR-11.186 N1 a burst of history writes queued through search.ts serial() re-derives a paused note once when the queue drains', async () => {
+  // The real search service's write queue drives revalidateSoon exactly as main.ts wires it (fixture hooks.historyChanged);
+  // only the production findVoiceTarget re-derivation is wrapped, to count it.
+  let targets = 0;
+  const f = await receivedVoiceFixture({ target: (find) => (c, m) => { targets++; return find(c, m); } });
+  try {
+    const { row, chatRef } = await f.receive();
+    assert.equal((await f.call('voice.play', { chatRef, messageRef: row.messageRef })).state, 'playing');
+    await f.sink.started;
+    assert.equal((await f.call('voice.pause', { messageRef: row.messageRef })).state, 'paused');
+    const write = (i) => f.a.h.search.recordMessageHistory([{ conversationId: 'msgr-11-186-burst', id: `burst:${i}`, at: f.a.h.clock.now + i,
+      outgoing: false, text: `burst ${i}`, expiresAt: null }]);
+    // Every microtask (and so every queued revalidate) has run once the event loop reaches the check phase.
+    const drained = () => new Promise(setImmediate);
+    targets = 0;
+    await Promise.all([1, 2, 3, 4].map(write)); await drained();
+    assert.equal(targets, 1, 'four serialized writes in one burst cost one re-derivation, not one per write');
+    await write(5); await drained();
+    assert.equal(targets, 2, 'a later write, after the queue drained, still re-derives the note');
+    assert.equal((await f.voice.status(-1)).state, 'paused', 'the note stays loaded and paused');
   } finally { await f.cleanup(); }
 });
 test('another received note replaces the first; natural completion is an output signal, independent of explicit stop', async () => {

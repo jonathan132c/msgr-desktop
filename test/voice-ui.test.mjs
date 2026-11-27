@@ -160,6 +160,37 @@ for (const navigation of ['chat-switch', 'row-removal']) test(`production ${navi
   }
 });
 
+test('MSGR-11.186 N2 the voice.status loop issues no call while document.hidden and resumes with one once visible', async () => {
+  const f = await receivedVoiceFixture(); let ui;
+  // Count every voice.status the shipped voice.js issues through a fake call() over the production dispatcher.
+  let started = 0, settled = 0, stops = 0; const pending = new Set();
+  try {
+    await f.receive();
+    ui = await loadSearchUi({ call: (channel, payload) => {
+      if (channel === 'voice.stop') stops++;
+      if (channel !== 'voice.status') return f.call(channel, payload);
+      started++;
+      const p = f.call(channel, payload).finally(() => { settled++; pending.delete(p); });
+      pending.add(p); return p;
+    } }, { voice: true, composer: true });
+    await ui.rendered(1); ui.row('Alice Liddell').click(); await ui.loaded(1);
+    // The loop is parked on main's bounded wait (the 1000 ms timer of the fixture's voice clock, never advanced here).
+    await ui.until(() => ui.by('transcript').dataset.voiceState === 'idle' && pending.size === 1 && settled >= 1, 'voice.status long-poll parked');
+    const parked = [...pending][0], before = started;
+    ui.setHidden(true);
+    assert.equal(stops, 1, 'becoming hidden still stops playback explicitly');
+    // That stop moves main's revision, which answers the one in-flight wait at once (not the timer).
+    await within(parked, 'the in-flight voice.status answered after the hide');
+    const drained = () => new Promise(setImmediate);
+    await drained();
+    for (let i = 0; i < 3; i++) { f.clock.advance(1000); await drained(); }
+    assert.equal(started, before, `no new voice.status while hidden (${started - before} issued)`);
+    assert.equal(pending.size, 0, 'nothing left waiting while hidden');
+    ui.setHidden(false);
+    await ui.until(() => started > before, 'visible again: the loop resumes with a voice.status call');
+  } finally { ui?.root.dispatch('pagehide'); f.clock.advance(1000); await f.cleanup(); }
+});
+
 test('the Electron voice probe geometry expression evaluates after two layout frames', async () => {
   const source = await readFile(new URL('probe/voice.mjs', import.meta.url), 'utf8');
   const expression = source.match(/const measured = await run\(`([^`]+)`\);/)?.[1];
