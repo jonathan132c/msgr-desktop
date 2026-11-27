@@ -14,7 +14,9 @@ The gate is `.claude/gate-plan.json` — the plan file is the contract; this ski
 | typecheck | check | `npm run typecheck` | . |
 | lint | check | `npm run lint` | . |
 | build | check | `npm run build` | . |
-| test | test | `node --test 'test/*.test.mjs'` | . |
+| test | test | `node tools/node-test.mjs` | . |
+
+`test` is every `test/*.test.mjs` (none boots Electron). Hosted CI runs every check and `test` whole. The delivery lane's local gate is narrow: setup and check phases plus `test-changed` (the plan's `test` with only the test files the ticket added or changed).
 
 Run from the repository root, in order (cheapest first: every setup, then every check, then every test). Stop at the first required red and report it with the failing output verbatim — fix nothing. A non-zero exit IS the verdict.
 
@@ -28,5 +30,5 @@ python3 .claude/hooks/test_lifecycle.py run --workspace . --cwd . --mode mutate 
 python3 .claude/hooks/test_lifecycle.py run --workspace . --cwd . --mode read --phase typecheck --timeout 7200 --resource device --admission --gate-env -- npm run typecheck
 python3 .claude/hooks/test_lifecycle.py run --workspace . --cwd . --mode read --phase lint --timeout 7200 --resource device --admission --gate-env -- npm run lint
 python3 .claude/hooks/test_lifecycle.py run --workspace . --cwd . --mode read --phase build --timeout 7200 --resource device --admission --gate-env -- npm run build
-python3 .claude/hooks/test_lifecycle.py run --workspace . --cwd . --mode read --phase test --timeout 7200 --resource device --admission --gate-env -- node --test 'test/*.test.mjs'
+python3 .claude/hooks/test_lifecycle.py run --workspace . --cwd . --mode read --phase test --timeout 7200 --resource device --admission --gate-env -- node tools/node-test.mjs
 ```

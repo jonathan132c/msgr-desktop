@@ -16,6 +16,10 @@ import { within } from './fixtures/unlink/harness.mjs';
 import { evidenceDigest, exifCases, retainedFile } from './fixtures/attachments/write-retained.mjs';
 import { badCrcPng, chunk, jpegFixture, jpegLevels, jpegRgb, metadataIn, pngFixture, pngPixel, pngSize, tiffImage, truncatedJpeg } from './fixtures/attachments/exif-fixtures.mjs';
 
+// Re-encoded bytes depend on the platform's zlib (the retained evidence is produced on macOS; hosted CI is Linux):
+// compare byte-exact on darwin, and everything but the encoder's bytes/sha256 elsewhere.
+const encoderNeutral = (v) => (process.platform === 'darwin' ? v : JSON.parse(JSON.stringify(v, (k, x) => (k === 'bytes' || k === 'sha256' ? undefined : x))));
+
 const request = (bytes, id = 7) => ({ v: mediaProtocol, id, bytes });
 const pixel = (t, x, y) => Array.from(t.rgba.subarray((y * t.width + x) * 4, (y * t.width + x) * 4 + 4));
 
@@ -103,7 +107,7 @@ test('the main process uses a reply only when its shape fits the request: wrong 
 test('the retained EXIF case evidence (retained/exif-cases.json) proves the CURRENT sources and re-derives case for case', async () => {
   const retained = JSON.parse(await readFile(retainedFile, 'utf8'));
   assert.equal(retained.sourceDigest, await evidenceDigest(), 'a sanitizer/decoder/fixture change needs a fresh `npm run attachments:evidence`');
-  assert.deepEqual(retained.cases, exifCases(prepareMedia), 'every retained outcome is what the production worker code gives now');
+  assert.deepEqual(encoderNeutral(retained.cases), encoderNeutral(exifCases(prepareMedia)), 'every retained outcome is what the production worker code gives now');
   const byCase = Object.fromEntries(retained.cases.map((c) => [c.case, c]));
   for (const name of ['jpeg-exif-gps-xmp-iptc-icc-comment-trailer', 'png-exif-text-ztxt-itxt-time']) {
     const c = byCase[name];

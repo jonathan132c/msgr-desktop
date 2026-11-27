@@ -13,6 +13,6 @@ and dependencies. The current app is a development shell. Do not describe planne
 - Use the board's shared design exports and tokens; do not invent missing artboards or token values.
 - Install dependencies with `npm ci --ignore-scripts`. Download the pinned Electron runtime explicitly
   with `node node_modules/electron/install.js` when a local UI launch is needed.
-- Run the test file(s) you touched or that pin what you changed (`npm run build` once, then `node --test test/<file>.test.mjs ...`); the complete `npm run check` runs in post-PR CI. Prove behavior through production paths and controlled failures;
+- Run the test file(s) you touched or that pin what you changed (`npm run build` once, then `node --test test/<file>.test.mjs ...`); PR CI runs typecheck, lint, build and every test (`node tools/node-test.mjs`) whole, and is the merge authority; the lane's local gate runs only the test files a ticket adds or changes. Prove behavior through production paths and controlled failures;
   unavailable OS/device/signing evidence remains incomplete.
 - Gantry owns generated `.claude/` artifacts. Change their canonical generator/input and regenerate.
