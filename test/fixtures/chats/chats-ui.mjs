@@ -77,6 +77,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     multichat ? read('multichat.js') : '', search ? read('transcript.js').catch(() => '') : '', folders ? read('folders.js').catch(() => '') : '',
     withRequests ? read('requests.js').catch(() => '') : '', withComposer ? read('compose.js').catch(() => '') : '', withTyping ? read('typing.js').catch(() => '') : '',
     withQuotes ? read('quote.js').catch(() => '') : '']);
+  // MSGR-14.28-DESKTOP: the authority-free emoji-only rule search.js asks per text row, loaded before it as in index.html ('' before it).
+  const emojiSource = search ? await read('emoji-only.js').catch(() => '') : '';
   const viewerSource = withViewer ? await read('viewer.js').catch(() => '') : '';
   const safetySource = withSafety ? await read('safety.js').catch(() => '') : '';
   const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
@@ -542,6 +544,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     Uint8ClampedArray: RendererRgba, getComputedStyle, CustomEvent, performance: { now: () => clock } });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
+  if (search && emojiSource !== '') vm.runInContext(emojiSource, context);
   if (search) vm.runInContext(searchSource, context);
   if (multichat) vm.runInContext(multiSource, context);
   if (folders && foldersSource !== '') vm.runInContext(foldersSource, context);

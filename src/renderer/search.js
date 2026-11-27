@@ -253,6 +253,7 @@
     node.setAttribute('role', 'note'); node.dataset.kind = 'system'; node.dataset.quotable = 'false'; node.dataset.messageRef = str(m.messageRef);
     return node;
   };
+  const emojiMark = (node, m) => window.msgrEmojiOnly.mark(node, str(m.text), !isFile(m.kind) && str(m.quoteState) === ''); // MSGR-14.28: emoji-only.js
   const bubble = (m, newest = false) => {
     if (m.kind === 'system') return systemRow(m);
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
@@ -272,7 +273,7 @@
     // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply, React and Delete actions).
     if (m.outgoing === true) markEditable(node, m);
     node.dataset.messageRef = str(m.messageRef); node.dataset.quote = str(m.quoteState); node.dataset.sender = str(m.sender);
-    if (isFile(m.kind)) node.dataset.kind = m.kind;
+    if (isFile(m.kind)) node.dataset.kind = m.kind; else emojiMark(node, m);
     return node;
   };
   // MSGR-14.20-DESKTOP inline thumbnails, under the main process's window media protection (media-protection.ts, the ONE
@@ -399,7 +400,7 @@
       if (n.dataset.quote !== str(m.quoteState)) n.dataset.quote = str(m.quoteState);
       if (n.dataset.sender !== str(m.sender)) n.dataset.sender = str(m.sender);
       if (paintReactions(box, n, m)) changed = true;
-      return n;
+      emojiMark(n, m); return n; // after an edit or a taken send's first quote, the tag follows the current text
     }).filter((n) => n !== null);
     // Only unanswered bubbles stay after the authoritative rows. A confirmed absent row is gone, including its text.
     const ordered = own ? [...nodes, ...pendingFor(shownRef)] : nodes, wanted = new Set(ordered);

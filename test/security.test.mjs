@@ -64,7 +64,8 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
   // and empty-bodied, nothing else.
   assert.deepEqual([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => [m[1].trim(), m[2]]),
     // MSGR-11.67-DESKTOP: update-offer.js, the authority-free offer rules update.js and delivery.js share, before both.
-    [['src="./update-offer.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
+    // MSGR-14.28-DESKTOP: emoji-only.js, the authority-free emoji-only rule search.js asks, right after it (before search.js).
+    [['src="./update-offer.js" defer', ''], ['src="./emoji-only.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       // MSGR-12.13-DESKTOP: onboarding.js right after sync.js (ui.js observes the #onboarding route it writes, whatever the order).
       ['src="./delivery.js" defer', ''], ['src="./sync.js" defer', ''], ['src="./onboarding.js" defer', ''], ['src="./chats.js" defer', ''], ['src="./ui.js" defer', ''],
       ['src="./search.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],

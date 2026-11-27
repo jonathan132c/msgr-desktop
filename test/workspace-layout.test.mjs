@@ -275,6 +275,25 @@ for (const { name, report } of reports) {
     assert.deepEqual(p[0].lines['light-color-line-strong'], 'rgb(169, 178, 172)');
     assert.deepEqual(p[0].cards.map((c) => c.border), p[1].cards.map((c) => c.border), 'the preview borders do not follow the active theme');
   });
+  // MSGR-14.28-DESKTOP AC1 / AC2, MEASURED in the production window in both active themes: rows built as search.js builds them
+  // and tagged by the production emoji-only.js; the emoji-only rows' text renders at exactly twice the regular rows' size with
+  // a transparent bubble, the regular, 3-emoji and mixed rows keep the regular size and the raised / accent bubble, and the
+  // bubble-less own row's text and meta take the regular text / muted colours (time and delivery state stay visible).
+  test(`MSGR-14.28-DESKTOP ${name}: emoji-only rows measure 2x the text size with no bubble; 3+ emoji and mixed rows stay regular`, () => {
+    const e = report.measurements.emojiOnly;
+    assert.deepEqual(e.map((x) => x.theme), ['light', 'dark']);
+    for (const { theme, rows, tokens } of e) {
+      const [ownEmoji, recvEmoji, own, recv, three, mixed] = rows;
+      assert.deepEqual(rows.map((r) => r.tag), ['1', '2', null, null, null, null], theme);
+      assert.ok(own.size > 0 && own.size === recv.size, `${theme}: regular size ${own.size}`);
+      assert.deepEqual([ownEmoji.size, recvEmoji.size, three.size, mixed.size], [2 * own.size, 2 * recv.size, recv.size, own.size], `${theme}: measured font sizes`);
+      assert.deepEqual([ownEmoji.bg, recvEmoji.bg], ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'], `${theme}: no bubble background`);
+      assert.deepEqual([own.bg, mixed.bg, recv.bg, three.bg], [tokens['color-accent'], tokens['color-accent'], tokens['color-raised'], tokens['color-raised']], `${theme}: regular bubbles`);
+      assert.deepEqual([ownEmoji.color, ownEmoji.meta, recvEmoji.meta, own.meta], [tokens['color-text'], tokens['color-muted'], tokens['color-muted'], tokens['color-on-accent-muted']], `${theme}: colours`);
+      assert.notEqual(tokens['color-muted'], tokens['color-on-accent-muted'], `${theme}: the measured meta colour tells the bubble-less meta from the accent one`);
+      assert.equal(ownEmoji.metaSize, own.metaSize, `${theme}: the meta keeps its size`);
+    }
+  });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));
     for (const file of report.screenshots) {

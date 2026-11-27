@@ -10,11 +10,11 @@
 import { BrowserWindow } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
-import { contentHeight, textSizes, widths } from './evidence.mjs';
+import { contentHeight, emojiOnlyVerdict, textSizes, widths } from './evidence.mjs';
 
 const entry = fileURLToPath(new URL('../../dist/renderer/index.html', import.meta.url));
 
-async function settingsWindow(defaultFontSize, within) {
+async function settingsWindow(defaultFontSize, within, settings = true) {
   const win = new BrowserWindow({ width: widths[0], height: contentHeight, useContentSize: true, show: false,
     webPreferences: { ...windowPreferences(), backgroundThrottling: false, defaultFontSize } });
   const loaded = new Promise((resolve) => win.webContents.once('did-finish-load', resolve));
@@ -24,6 +24,7 @@ async function settingsWindow(defaultFontSize, within) {
     while (!(${expr})) await f(); await f(); return true; })()`, name);
   await run("document.getElementById('onboarding').dataset.state = 'done'; document.getElementById('sync').hidden = false; true", 'linked signal');
   await until("document.body.dataset.view === 'workspace'", 'workspace view');
+  if (!settings) return { win, run };
   await run("document.getElementById('rail-settings').click(); true", 'open Settings');
   await until("document.body.dataset.view === 'settings'", 'settings view');
   return { win, run };
@@ -61,6 +62,23 @@ const previewScan = `(() => { const probe = document.createElement('span'); docu
       .map((n) => [n, resolve('--' + n)])), cards, navBorder: { width: getComputedStyle(nav).borderRightWidth, color: getComputedStyle(nav).borderRightColor } };
   probe.remove(); return out; })()`;
 
+/** MSGR-14.28-DESKTOP: rows built as search.js bubble() builds them (div.msg > div.msg-bubble > text span + span.msg-meta;
+ *  div.msg-own > text span + span.msg-meta), tagged by the PRODUCTION window.msgrEmojiOnly.mark, appended to #transcript; then
+ *  each row's measured text size, bubble background, text and meta colours, against the active tokens. */
+const emojiScan = `(() => { const t = document.getElementById('transcript'), el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+  const probe = el('span'); document.body.append(probe);
+  const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+  const row = (own, text) => { const parts = [el('span', '', text), el('span', 'msg-meta', '13:44 · Delivered')]; let node, box;
+    if (own) { node = box = el('div', 'msg-own'); node.append(...parts); } else { node = el('div', 'msg'); box = el('div', 'msg-bubble'); box.append(...parts); node.append(box); }
+    window.msgrEmojiOnly.mark(node, text, true); t.append(node);
+    const cs = (e) => getComputedStyle(e);
+    return { text, own, tag: node.dataset.emojiOnly ?? null, size: parseFloat(cs(parts[0]).fontSize), bg: cs(box).backgroundColor, color: cs(box).color,
+      meta: cs(parts[1]).color, metaSize: parseFloat(cs(parts[1]).fontSize) }; };
+  const rows = [row(true, '\\u{1F44D}'), row(false, '\\u{1F602}\\u{1F602}'), row(true, 'Yes, see you there'), row(false, 'On my way'),
+    row(false, '\\u{1F602}\\u{1F602}\\u{1F602}'), row(true, '\\u{1F44D} ok')];
+  const out = { rows, tokens: Object.fromEntries(['color-raised', 'color-accent', 'color-text', 'color-muted', 'color-on-accent-muted'].map((n) => [n, resolve('--' + n)])) };
+  for (const n of [...t.children].slice(-rows.length)) n.remove(); probe.remove(); return out; })()`;
+
 export async function probeTextSize({ check, report, within }) {
   const scans = {}, wins = [];
   try {
@@ -76,6 +94,14 @@ export async function probeTextSize({ check, report, within }) {
         report.measurements.appearancePreviews = previews;
       }
     }
+    // MSGR-14.28-DESKTOP: emoji-only rows measured in the workspace view, in both active themes.
+    const w = await settingsWindow(textSizes[0], within, false); wins.push(w.win);
+    const emoji = [];
+    for (const theme of ['light', 'dark']) {
+      await w.run(`document.documentElement.dataset.theme = '${theme}'; true`, `emoji-only theme ${theme}`);
+      emoji.push({ theme, ...(await w.run(emojiScan, `emoji-only scan (${theme})`)) });
+    }
+    report.measurements.emojiOnly = emoji;
   } finally {
     for (const win of wins) win.destroy();
   }
@@ -101,4 +127,9 @@ export async function probeTextSize({ check, report, within }) {
     p.length === 2 && p.every((x) => has(x.light, x.tokens['light-color-bg'], x.tokens['light-color-accent']) && has(x.dark, x.tokens['dark-color-bg'], x.tokens['dark-color-accent'])
       && has(x.system, x.tokens['light-color-bg'], x.tokens['dark-color-bg']) && x.tokens['light-color-bg'] === 'rgb(247, 248, 244)' && x.tokens['dark-color-bg'] === 'rgb(15, 19, 21)')
       && p[0].light === p[1].light && p[0].dark === p[1].dark, p);
+  const e = report.measurements.emojiOnly;
+  check('MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',
+    e.length === 2 && e.every((x) => emojiOnlyVerdict(x).size && emojiOnlyVerdict(x).bubbles), e);
+  check('MSGR-14.28: the bubble-less own row keeps its time and delivery state visible: text and meta in the regular text / muted colours, the meta at its regular size',
+    e.length === 2 && e.every((x) => emojiOnlyVerdict(x).meta), e);
 }

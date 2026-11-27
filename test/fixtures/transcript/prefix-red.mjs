@@ -11,6 +11,9 @@
 //     base search.js marks no arrival, re-derives a send only on its tick and never writes #typing data-out; the base
 //     workspace.css has no motion keyframes); the never-animated cases (nothing is ever marked on the base) and every
 //     other test, the MSGR-13.10 / MSGR-14.26 transcript and MSGR-14.3 typing tests included, green.
+//   - MSGR-14.28: emoji-only / emoji-only-ui (with the chat-list harness that loads emoji-only.js). Expected red: every test
+//     named MSGR-14.28 (the base ships no emoji-only.js, so no count and no global; the base search.js tags no row; the base
+//     workspace.css has no emoji-only rule).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -19,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 const runs = Object.freeze({
   'MSGR-14.26': { suites: ['test/transcript-ui.test.mjs'], log: 'msgr-14-26-prefix-red.log' },
   'MSGR-21.3': { suites: ['test/message-motion-ui.test.mjs', 'test/transcript-ui.test.mjs', 'test/typing-ui.test.mjs', 'test/workspace-ui.test.mjs'], log: 'msgr-21-3-prefix-red.log' },
+  'MSGR-14.28': { suites: ['test/emoji-only.test.mjs', 'test/emoji-only-ui.test.mjs'], fixtures: ['test/fixtures/chats/chats-ui.mjs'], log: 'msgr-14-28-prefix-red.log' },
 });
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const [base, ticket = 'MSGR-14.26'] = process.argv.slice(2);
@@ -26,7 +30,7 @@ if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !Object.hasOwn(runs, ticket)) {
   process.stderr.write(`usage: node test/fixtures/transcript/prefix-red.mjs <base-commit> [${Object.keys(runs).join(' | ')}]\n`); process.exit(2);
 }
 export const suites = runs[ticket].suites;
-const overlay = [...suites, 'test/fixtures/transcript/transcript-ui.mjs'];
+const overlay = [...suites, 'test/fixtures/transcript/transcript-ui.mjs', ...(runs[ticket].fixtures ?? [])];
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });

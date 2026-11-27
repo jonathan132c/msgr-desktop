@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "89fa5a1df2fc2752a4eb62b7de3746317994f03fe8da77e0fe553a97f096e14e",
-  "startedAt": "2026-11-27T00:13:27.502Z",
+  "sourceDigest": "8c9254c952cb84f6954e8b4de0bd02a76531ca3d9c01856626da928fa26f79c2",
+  "startedAt": "2026-11-27T07:37:53.193Z",
   "result": "pass",
   "checks": [
     {
@@ -5338,7 +5338,7 @@
           16,
           24
         ],
-        "elements": 702,
+        "elements": 703,
         "textElements": 226,
         "unscaled": [],
         "unscaledCount": 0,
@@ -5666,6 +5666,306 @@
           "navBorder": {
             "width": "1px",
             "color": "rgb(31, 38, 42)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles",
+      "pass": true,
+      "observed": [
+        {
+          "theme": "light",
+          "rows": [
+            {
+              "text": "👍",
+              "own": true,
+              "tag": "1",
+              "size": 30,
+              "bg": "rgba(0, 0, 0, 0)",
+              "color": "rgb(20, 26, 22)",
+              "meta": "rgb(91, 102, 99)",
+              "metaSize": 12
+            },
+            {
+              "text": "😂😂",
+              "own": false,
+              "tag": "2",
+              "size": 30,
+              "bg": "rgba(0, 0, 0, 0)",
+              "color": "rgb(20, 26, 22)",
+              "meta": "rgb(91, 102, 99)",
+              "metaSize": 12
+            },
+            {
+              "text": "Yes, see you there",
+              "own": true,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(74, 106, 0)",
+              "color": "rgb(255, 255, 255)",
+              "meta": "rgb(221, 232, 198)",
+              "metaSize": 12
+            },
+            {
+              "text": "On my way",
+              "own": false,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(233, 236, 230)",
+              "color": "rgb(20, 26, 22)",
+              "meta": "rgb(91, 102, 99)",
+              "metaSize": 12
+            },
+            {
+              "text": "😂😂😂",
+              "own": false,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(233, 236, 230)",
+              "color": "rgb(20, 26, 22)",
+              "meta": "rgb(91, 102, 99)",
+              "metaSize": 12
+            },
+            {
+              "text": "👍 ok",
+              "own": true,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(74, 106, 0)",
+              "color": "rgb(255, 255, 255)",
+              "meta": "rgb(221, 232, 198)",
+              "metaSize": 12
+            }
+          ],
+          "tokens": {
+            "color-raised": "rgb(233, 236, 230)",
+            "color-accent": "rgb(74, 106, 0)",
+            "color-text": "rgb(20, 26, 22)",
+            "color-muted": "rgb(91, 102, 99)",
+            "color-on-accent-muted": "rgb(221, 232, 198)"
+          }
+        },
+        {
+          "theme": "dark",
+          "rows": [
+            {
+              "text": "👍",
+              "own": true,
+              "tag": "1",
+              "size": 30,
+              "bg": "rgba(0, 0, 0, 0)",
+              "color": "rgb(238, 241, 236)",
+              "meta": "rgb(155, 167, 166)",
+              "metaSize": 12
+            },
+            {
+              "text": "😂😂",
+              "own": false,
+              "tag": "2",
+              "size": 30,
+              "bg": "rgba(0, 0, 0, 0)",
+              "color": "rgb(238, 241, 236)",
+              "meta": "rgb(155, 167, 166)",
+              "metaSize": 12
+            },
+            {
+              "text": "Yes, see you there",
+              "own": true,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(200, 241, 105)",
+              "color": "rgb(17, 26, 0)",
+              "meta": "rgb(46, 61, 10)",
+              "metaSize": 12
+            },
+            {
+              "text": "On my way",
+              "own": false,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(31, 38, 42)",
+              "color": "rgb(238, 241, 236)",
+              "meta": "rgb(155, 167, 166)",
+              "metaSize": 12
+            },
+            {
+              "text": "😂😂😂",
+              "own": false,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(31, 38, 42)",
+              "color": "rgb(238, 241, 236)",
+              "meta": "rgb(155, 167, 166)",
+              "metaSize": 12
+            },
+            {
+              "text": "👍 ok",
+              "own": true,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(200, 241, 105)",
+              "color": "rgb(17, 26, 0)",
+              "meta": "rgb(46, 61, 10)",
+              "metaSize": 12
+            }
+          ],
+          "tokens": {
+            "color-raised": "rgb(31, 38, 42)",
+            "color-accent": "rgb(200, 241, 105)",
+            "color-text": "rgb(238, 241, 236)",
+            "color-muted": "rgb(155, 167, 166)",
+            "color-on-accent-muted": "rgb(46, 61, 10)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MSGR-14.28: the bubble-less own row keeps its time and delivery state visible: text and meta in the regular text / muted colours, the meta at its regular size",
+      "pass": true,
+      "observed": [
+        {
+          "theme": "light",
+          "rows": [
+            {
+              "text": "👍",
+              "own": true,
+              "tag": "1",
+              "size": 30,
+              "bg": "rgba(0, 0, 0, 0)",
+              "color": "rgb(20, 26, 22)",
+              "meta": "rgb(91, 102, 99)",
+              "metaSize": 12
+            },
+            {
+              "text": "😂😂",
+              "own": false,
+              "tag": "2",
+              "size": 30,
+              "bg": "rgba(0, 0, 0, 0)",
+              "color": "rgb(20, 26, 22)",
+              "meta": "rgb(91, 102, 99)",
+              "metaSize": 12
+            },
+            {
+              "text": "Yes, see you there",
+              "own": true,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(74, 106, 0)",
+              "color": "rgb(255, 255, 255)",
+              "meta": "rgb(221, 232, 198)",
+              "metaSize": 12
+            },
+            {
+              "text": "On my way",
+              "own": false,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(233, 236, 230)",
+              "color": "rgb(20, 26, 22)",
+              "meta": "rgb(91, 102, 99)",
+              "metaSize": 12
+            },
+            {
+              "text": "😂😂😂",
+              "own": false,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(233, 236, 230)",
+              "color": "rgb(20, 26, 22)",
+              "meta": "rgb(91, 102, 99)",
+              "metaSize": 12
+            },
+            {
+              "text": "👍 ok",
+              "own": true,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(74, 106, 0)",
+              "color": "rgb(255, 255, 255)",
+              "meta": "rgb(221, 232, 198)",
+              "metaSize": 12
+            }
+          ],
+          "tokens": {
+            "color-raised": "rgb(233, 236, 230)",
+            "color-accent": "rgb(74, 106, 0)",
+            "color-text": "rgb(20, 26, 22)",
+            "color-muted": "rgb(91, 102, 99)",
+            "color-on-accent-muted": "rgb(221, 232, 198)"
+          }
+        },
+        {
+          "theme": "dark",
+          "rows": [
+            {
+              "text": "👍",
+              "own": true,
+              "tag": "1",
+              "size": 30,
+              "bg": "rgba(0, 0, 0, 0)",
+              "color": "rgb(238, 241, 236)",
+              "meta": "rgb(155, 167, 166)",
+              "metaSize": 12
+            },
+            {
+              "text": "😂😂",
+              "own": false,
+              "tag": "2",
+              "size": 30,
+              "bg": "rgba(0, 0, 0, 0)",
+              "color": "rgb(238, 241, 236)",
+              "meta": "rgb(155, 167, 166)",
+              "metaSize": 12
+            },
+            {
+              "text": "Yes, see you there",
+              "own": true,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(200, 241, 105)",
+              "color": "rgb(17, 26, 0)",
+              "meta": "rgb(46, 61, 10)",
+              "metaSize": 12
+            },
+            {
+              "text": "On my way",
+              "own": false,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(31, 38, 42)",
+              "color": "rgb(238, 241, 236)",
+              "meta": "rgb(155, 167, 166)",
+              "metaSize": 12
+            },
+            {
+              "text": "😂😂😂",
+              "own": false,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(31, 38, 42)",
+              "color": "rgb(238, 241, 236)",
+              "meta": "rgb(155, 167, 166)",
+              "metaSize": 12
+            },
+            {
+              "text": "👍 ok",
+              "own": true,
+              "tag": null,
+              "size": 15,
+              "bg": "rgb(200, 241, 105)",
+              "color": "rgb(17, 26, 0)",
+              "meta": "rgb(46, 61, 10)",
+              "metaSize": 12
+            }
+          ],
+          "tokens": {
+            "color-raised": "rgb(31, 38, 42)",
+            "color-accent": "rgb(200, 241, 105)",
+            "color-text": "rgb(238, 241, 236)",
+            "color-muted": "rgb(155, 167, 166)",
+            "color-on-accent-muted": "rgb(46, 61, 10)"
           }
         }
       ]
@@ -9956,6 +10256,152 @@
         }
       }
     ],
+    "emojiOnly": [
+      {
+        "theme": "light",
+        "rows": [
+          {
+            "text": "👍",
+            "own": true,
+            "tag": "1",
+            "size": 30,
+            "bg": "rgba(0, 0, 0, 0)",
+            "color": "rgb(20, 26, 22)",
+            "meta": "rgb(91, 102, 99)",
+            "metaSize": 12
+          },
+          {
+            "text": "😂😂",
+            "own": false,
+            "tag": "2",
+            "size": 30,
+            "bg": "rgba(0, 0, 0, 0)",
+            "color": "rgb(20, 26, 22)",
+            "meta": "rgb(91, 102, 99)",
+            "metaSize": 12
+          },
+          {
+            "text": "Yes, see you there",
+            "own": true,
+            "tag": null,
+            "size": 15,
+            "bg": "rgb(74, 106, 0)",
+            "color": "rgb(255, 255, 255)",
+            "meta": "rgb(221, 232, 198)",
+            "metaSize": 12
+          },
+          {
+            "text": "On my way",
+            "own": false,
+            "tag": null,
+            "size": 15,
+            "bg": "rgb(233, 236, 230)",
+            "color": "rgb(20, 26, 22)",
+            "meta": "rgb(91, 102, 99)",
+            "metaSize": 12
+          },
+          {
+            "text": "😂😂😂",
+            "own": false,
+            "tag": null,
+            "size": 15,
+            "bg": "rgb(233, 236, 230)",
+            "color": "rgb(20, 26, 22)",
+            "meta": "rgb(91, 102, 99)",
+            "metaSize": 12
+          },
+          {
+            "text": "👍 ok",
+            "own": true,
+            "tag": null,
+            "size": 15,
+            "bg": "rgb(74, 106, 0)",
+            "color": "rgb(255, 255, 255)",
+            "meta": "rgb(221, 232, 198)",
+            "metaSize": 12
+          }
+        ],
+        "tokens": {
+          "color-raised": "rgb(233, 236, 230)",
+          "color-accent": "rgb(74, 106, 0)",
+          "color-text": "rgb(20, 26, 22)",
+          "color-muted": "rgb(91, 102, 99)",
+          "color-on-accent-muted": "rgb(221, 232, 198)"
+        }
+      },
+      {
+        "theme": "dark",
+        "rows": [
+          {
+            "text": "👍",
+            "own": true,
+            "tag": "1",
+            "size": 30,
+            "bg": "rgba(0, 0, 0, 0)",
+            "color": "rgb(238, 241, 236)",
+            "meta": "rgb(155, 167, 166)",
+            "metaSize": 12
+          },
+          {
+            "text": "😂😂",
+            "own": false,
+            "tag": "2",
+            "size": 30,
+            "bg": "rgba(0, 0, 0, 0)",
+            "color": "rgb(238, 241, 236)",
+            "meta": "rgb(155, 167, 166)",
+            "metaSize": 12
+          },
+          {
+            "text": "Yes, see you there",
+            "own": true,
+            "tag": null,
+            "size": 15,
+            "bg": "rgb(200, 241, 105)",
+            "color": "rgb(17, 26, 0)",
+            "meta": "rgb(46, 61, 10)",
+            "metaSize": 12
+          },
+          {
+            "text": "On my way",
+            "own": false,
+            "tag": null,
+            "size": 15,
+            "bg": "rgb(31, 38, 42)",
+            "color": "rgb(238, 241, 236)",
+            "meta": "rgb(155, 167, 166)",
+            "metaSize": 12
+          },
+          {
+            "text": "😂😂😂",
+            "own": false,
+            "tag": null,
+            "size": 15,
+            "bg": "rgb(31, 38, 42)",
+            "color": "rgb(238, 241, 236)",
+            "meta": "rgb(155, 167, 166)",
+            "metaSize": 12
+          },
+          {
+            "text": "👍 ok",
+            "own": true,
+            "tag": null,
+            "size": 15,
+            "bg": "rgb(200, 241, 105)",
+            "color": "rgb(17, 26, 0)",
+            "meta": "rgb(46, 61, 10)",
+            "metaSize": 12
+          }
+        ],
+        "tokens": {
+          "color-raised": "rgb(31, 38, 42)",
+          "color-accent": "rgb(200, 241, 105)",
+          "color-text": "rgb(238, 241, 236)",
+          "color-muted": "rgb(155, 167, 166)",
+          "color-on-accent-muted": "rgb(46, 61, 10)"
+        }
+      }
+    ],
     "textSize": {
       "defaultFontSizes": [
         16,
@@ -9966,7 +10412,7 @@
         16,
         24
       ],
-      "elements": 702,
+      "elements": 703,
       "textElements": 226,
       "unscaled": [],
       "unscaledCount": 0,
