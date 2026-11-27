@@ -41,6 +41,7 @@ import { reactionsBoundary } from '../dist/main/reactions-boundary.js';
 import { createPins } from '../dist/main/pins.js';
 import { createPrivacy } from '../dist/main/privacy.js';
 import { privacyBoundary } from '../dist/main/privacy-boundary.js';
+import { notifyBoundary } from '../dist/main/notify-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -171,6 +172,16 @@ test('MSGR-16.1-DESKTOP: on an unlinked computer privacy.status is unsynced and 
   await assert.rejects(call('privacy.set', { setting: 'linkPreviews', value: 'on' }), /capability refused/);
 });
 
+// MSGR-19.6-DESKTOP: the in-window reaction notification feed with no notifier composed (nothing pending, nothing named).
+const notifyHandlers = notifyBoundary(() => null);
+
+test('MSGR-19.6-DESKTOP: with no notifier notify.next finds nothing; an extended payload refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  const call = (payload) => dispatchCapability(notifyHandlers, { senderUrl: entry, entrypoint: entry, channel: 'notify.next', payload });
+  assert.deepEqual(await call({}), { schemaVersion: 1, found: false, ref: '', title: '', body: '' });
+  await assert.rejects(call({ ref: 'a'.repeat(32) }), /capability refused/);
+});
+
 test('MSGR-15.8-DESKTOP: on an unlinked computer chats.report is done: false and a malformed ref refuses whole; nothing is recorded or sent', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
   const call = (payload) => dispatchCapability(reportHandlers, { senderUrl: entry, entrypoint: entry, channel: 'chats.report', payload });
@@ -210,14 +221,14 @@ test('the native boundary module exports only its capability handler table, hold
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
     && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
     && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.')), ['boundary.status']);
+    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
-    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers].map((table) => Object.keys(table));
+    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers, notifyHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

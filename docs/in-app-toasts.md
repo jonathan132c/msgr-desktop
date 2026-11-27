@@ -1,5 +1,6 @@
 MSGR-19.3-DESKTOP adds an in-app notification surface to the development shell. It uses the supplied
-`design/exports/DesktopInAppNotification.dc.html` app pane; prototype controls and OS notifications are outside its scope.
+`design/exports/DesktopInAppNotification.dc.html` app pane; prototype controls and OS notifications are outside its scope
+(MSGR-19.6-DESKTOP below adds OS notifications for reactions only).
 The export is retained verbatim with provenance. Component values join the existing token importer without changing
 shared palette names or radius/spacing scales. `npm run tokens:import` and `npm run tokens` reproduce the committed tokens.
 
@@ -49,6 +50,18 @@ reply, a send in flight and the remaining lifetime come back with the window. Ty
 (the OS text size is the rem base, MSGR-16.5-DESKTOP AC2). Dismiss and Escape cancel its deadline; stale callbacks
 cannot remove a replacement card. User strings use text nodes. The sandbox, CSP, encrypted storage and native crypto
 boundaries stay in place, with no renderer network/filesystem authority or notification settings.
+
+MSGR-19.6-DESKTOP adds reaction notifications on top. A peer's applied reaction to a message this account authored is
+composed in the main process (`src/main/reaction-notify.ts`, after authorize-before-decrypt, the target re-derived from
+the encrypted history): title = the reactor's name, body "<name> liked your comment | photo | file". With the window
+unfocused it is ONE OS notification sent by the main process (Electron `Notification`; the renderer's permission handlers
+stay deny-all); focused, it is ONE pending item `toasts.js` takes over the read-only `notify.next` capability once a
+second and shows on the chat's card (`data-toast-kind="reaction"`), or drops when that chat is selected or in a column
+(the reaction chip is on screen). An item goes to exactly one surface, so nothing is replayed on focus return. A remove,
+a replay, an older or dropped reaction, a reaction to someone else's message and this account's own reactions notify
+nothing. Coverage: `test/reaction-notify.test.mjs`, `test/reaction-toast-ui.test.mjs`, `test/notify-capability.test.mjs`
+(pre-fix red run: `test/fixtures/notifications/retained/msgr-19-6-prefix-red.log`). A real OS banner on macOS, Windows or
+Linux is not observed here (the tests assert the notification call and its title and body at the injected seam).
 
 Coverage: `test/toasts-ui.test.mjs` (receive/send through real libsignal peers, the encrypted store and the production
 dispatcher; a production `held` answer is driven, `waiting` is not), the pre-fix red run retained in

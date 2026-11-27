@@ -1,0 +1,321 @@
+# MSGR-19.6-DESKTOP pre-fix red run: the reaction-notify hook in messages.ts disabled (MSGR_PREFIX_RED=1 build), new suites run unchanged.
+# Every positive (AC1, AC2, AC3) and every negative beside its positive control (AC4) fails; nothing else changed.
+TAP version 13
+# Subtest: AC1 window unfocused: Alice reacting to a text this account sent raises ONE OS notification titled with her name, body "<name> liked your comment"
+not ok 1 - AC1 window unfocused: Alice reacting to a text this account sent raises ONE OS notification titled with her name, body "<name> liked your comment"
+  ---
+  duration_ms: 808.163417
+  type: 'test'
+  location: '<repo>/test/reaction-notify.test.mjs:53:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    exactly one OS notification, nothing in-window
+    + actual - expected
+    
+      {
+    +   os: [],
+    -   os: [
+    -     {
+    -       body: 'Alice Liddell liked your comment',
+    -       title: 'Alice Liddell'
+    -     }
+    -   ],
+        pending: []
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    os:
+      0:
+        title: 'Alice Liddell'
+        body: 'Alice Liddell liked your comment'
+    pending:
+  actual:
+    os:
+    pending:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/test/reaction-notify.test.mjs:60:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: AC1 surface boundary: the same reaction with the window FOCUSED raises no OS notification; one in-window item for that chat, taken once
+not ok 2 - AC1 surface boundary: the same reaction with the window FOCUSED raises no OS notification; one in-window item for that chat, taken once
+  ---
+  duration_ms: 789.310875
+  type: 'test'
+  location: '<repo>/test/reaction-notify.test.mjs:64:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      {
+    +   body: '',
+    +   found: false,
+    +   ref: '',
+    -   body: 'Alice Liddell liked your comment',
+    -   found: true,
+    -   ref: 'a30443bfbc09c6077cf6da1e70d06298',
+        schemaVersion: 1,
+    +   title: ''
+    -   title: 'Alice Liddell'
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    schemaVersion: 1
+    found: true
+    ref: 'a30443bfbc09c6077cf6da1e70d06298'
+    title: 'Alice Liddell'
+    body: 'Alice Liddell liked your comment'
+  actual:
+    schemaVersion: 1
+    found: false
+    ref: ''
+    title: ''
+    body: ''
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/test/reaction-notify.test.mjs:72:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: AC2 per content type: a photo this account sent yields "liked your photo", a file "liked your file", a text "liked your comment" (three distinct bodies)
+not ok 3 - AC2 per content type: a photo this account sent yields "liked your photo", a file "liked your file", a text "liked your comment" (three distinct bodies)
+  ---
+  duration_ms: 1680.932667
+  type: 'test'
+  location: '<repo>/test/reaction-notify.test.mjs:77:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+    + []
+    - [
+    -   {
+    -     body: 'Alice Liddell liked your photo',
+    -     title: 'Alice Liddell'
+    -   },
+    -   {
+    -     body: 'Alice Liddell liked your file',
+    -     title: 'Alice Liddell'
+    -   },
+    -   {
+    -     body: 'Alice Liddell liked your comment',
+    -     title: 'Alice Liddell'
+    -   }
+    - ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      title: 'Alice Liddell'
+      body: 'Alice Liddell liked your photo'
+    1:
+      title: 'Alice Liddell'
+      body: 'Alice Liddell liked your file'
+    2:
+      title: 'Alice Liddell'
+      body: 'Alice Liddell liked your comment'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/test/reaction-notify.test.mjs:99:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: AC4 a reaction to a message this account did NOT author (Alice's own, applied) raises nothing; the positive control in the same run does
+not ok 4 - AC4 a reaction to a message this account did NOT author (Alice's own, applied) raises nothing; the positive control in the same run does
+  ---
+  duration_ms: 2110.4425
+  type: 'test'
+  location: '<repo>/test/reaction-notify.test.mjs:104:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    positive control: the hook is live
+    + actual - expected
+    
+      {
+    +   os: [],
+    -   os: [
+    -     {
+    -       body: 'Alice Liddell liked your comment',
+    -       title: 'Alice Liddell'
+    -     }
+    -   ],
+        pending: []
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    os:
+      0:
+        title: 'Alice Liddell'
+        body: 'Alice Liddell liked your comment'
+    pending:
+  actual:
+    os:
+    pending:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/test/reaction-notify.test.mjs:121:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: AC4 this account's OWN reaction (this computer's messages.react, the phone's sentSync reaction) raises nothing, focused or not
+not ok 5 - AC4 this account's OWN reaction (this computer's messages.react, the phone's sentSync reaction) raises nothing, focused or not
+  ---
+  duration_ms: 2556.736083
+  type: 'test'
+  location: '<repo>/test/reaction-notify.test.mjs:125:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    positive control: the hook is live
+    + actual - expected
+    
+      {
+    +   os: [],
+    -   os: [
+    -     {
+    -       body: 'Alice Liddell liked your comment',
+    -       title: 'Alice Liddell'
+    -     }
+    -   ],
+        pending: []
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    os:
+      0:
+        title: 'Alice Liddell'
+        body: 'Alice Liddell liked your comment'
+    pending:
+  actual:
+    os:
+    pending:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/test/reaction-notify.test.mjs:146:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: AC4 boundaries: a removal, a replay of the same envelope, an older reaction and one naming an unknown message raise nothing beside the one that did
+not ok 6 - AC4 boundaries: a removal, a replay of the same envelope, an older reaction and one naming an unknown message raise nothing beside the one that did
+  ---
+  duration_ms: 905.2105
+  type: 'test'
+  location: '<repo>/test/reaction-notify.test.mjs:150:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    positive control
+    + actual - expected
+    
+      {
+    +   os: [],
+    -   os: [
+    -     {
+    -       body: 'Alice Liddell liked your comment',
+    -       title: 'Alice Liddell'
+    -     }
+    -   ],
+        pending: []
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    os:
+      0:
+        title: 'Alice Liddell'
+        body: 'Alice Liddell liked your comment'
+    pending:
+  actual:
+    os:
+    pending:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/test/reaction-notify.test.mjs:157:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: the in-window feed carries no identifier: no aci, conversation or message id crosses notify.next
+ok 7 - the in-window feed carries no identifier: no aci, conversation or message id crosses notify.next
+  ---
+  duration_ms: 828.257958
+  type: 'test'
+  ...
+# Subtest: AC3 focused on ANOTHER chat: Mara's reaction raises the in-window toast with the same title and body as the OS notification would carry
+not ok 8 - AC3 focused on ANOTHER chat: Mara's reaction raises the in-window toast with the same title and body as the OS notification would carry
+  ---
+  duration_ms: 1210.673292
+  type: 'test'
+  location: '<repo>/test/reaction-toast-ui.test.mjs:33:1'
+  failureType: 'testCodeFailure'
+  error: "a toast for Mara's chat"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: ~
+  operator: '=='
+  stack: |-
+    <repo>/test/reaction-toast-ui.test.mjs:39:10
+    async use (<repo>/test/reaction-toast-ui.test.mjs:9:68)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: AC3 boundary: the same reaction while Mara's chat IS the active column raises no toast (the reaction chip is on screen)
+ok 9 - AC3 boundary: the same reaction while Mara's chat IS the active column raises no toast (the reaction chip is on screen)
+  ---
+  duration_ms: 1413.299042
+  type: 'test'
+  ...
+# Subtest: AC3 single surface: a reaction that went to the OS while the window was unfocused is never replayed as a toast on focus return
+not ok 10 - AC3 single surface: a reaction that went to the OS while the window was unfocused is never replayed as a toast on focus return
+  ---
+  duration_ms: 2524.471625
+  type: 'test'
+  location: '<repo>/test/reaction-toast-ui.test.mjs:56:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    one OS notification with the AC1 title and body
+    + actual - expected
+    
+    + []
+    - [
+    -   {
+    -     body: 'Mara Okafor liked your comment',
+    -     title: 'Mara Okafor'
+    -   }
+    - ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      title: 'Mara Okafor'
+      body: 'Mara Okafor liked your comment'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    <repo>/test/reaction-toast-ui.test.mjs:61:10
+    async use (<repo>/test/reaction-toast-ui.test.mjs:9:68)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 2
+# fail 8
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9877.883

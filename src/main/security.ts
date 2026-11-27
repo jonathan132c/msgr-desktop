@@ -225,6 +225,8 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * settings (read receipts, typing indicators, who can see / find this account by number; fail closed while not synced) and
  * one change by setting name + value from closed lists, applied locally first, then ONE sealed own-device privacySync /
  * numberPrivacySync. No aci, number, hash or key crosses.
+ * notify.next (MSGR-19.6-DESKTOP, notify-boundary.ts): READ-ONLY toward the store; takes the oldest in-window reaction
+ * notification (title, body and the chat's opaque row ref) composed while the window was focused. No aci, id or emoji crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -393,6 +395,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean', numberVisibility: 'string',
       findByNumber: 'string' }) as FieldSpec }),
   'privacy.set': Object.freeze({ request: Object.freeze({ setting: 'string', value: 'string' }) as FieldSpec, response: folderDone }),
+  'notify.next': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', body: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -515,6 +519,7 @@ export interface CapabilityContract {
   'privacy.status': { request: Record<string, never>; response: { schemaVersion: number; synced: boolean; readReceipts: boolean; indicators: boolean;
     numberVisibility: string; findByNumber: string } };
   'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
+  'notify.next': { request: Record<string, never>; response: { schemaVersion: number; found: boolean; ref: string; title: string; body: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
