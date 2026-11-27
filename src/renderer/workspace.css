@@ -95,6 +95,7 @@
   --ws-privacy-track-pad: 3px;
   --ws-privacy-track-radius: 14px;
   --ws-privacy-knob: 22px;
+  --ws-emoji-scale: 2;                   /* MSGR-14.28: an emoji-only message at twice the regular message text size (the ticket's value; named gap: no emoji-only artboard) */
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -340,6 +341,14 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
   border-radius: var(--radius-5) var(--ws-tail-radius) var(--radius-5) var(--radius-5); background: var(--color-accent);
   color: var(--color-on-accent); display: flex; flex-direction: column; gap: var(--space-1); }
 .msg-own .msg-meta { color: var(--color-on-accent-muted); }
+/* MSGR-14.28-DESKTOP emoji-only rows (emoji-only.js data-emoji-only, set by search.js on plain text rows of 1 or 2 emoji, never
+   on a quote or attachment row, so the text span is the row's first child): no bubble background, the emoji at twice the regular
+   size; without the accent the own row's text and meta (time, Delivered / Read) take the regular text / muted pair. */
+.msg[data-emoji-only] .msg-bubble, .msg-own[data-emoji-only] { background: none; }
+.msg[data-emoji-only] .msg-bubble > span:first-child, .msg-own[data-emoji-only] > span:first-child { font-size: calc(var(--ws-emoji-scale) * 1em); }
+.msg-own[data-emoji-only] { color: var(--color-text); }
+.msg-own[data-emoji-only] .msg-meta { color: var(--color-muted); }
+.msg-own[data-emoji-only] .msg-actions:focus-visible { outline-color: var(--color-accent); }
 /* MSGR-14.15-DESKTOP message links (search.js a.msg-link, href-less, focusable). The design of record's only anchor rule
    (Desktop.dc.html: a { color: inherit; text-decoration: none } a:hover { accent }) is kept for color and hover; named gaps
    for design review: no artboard shows a link inside a message, so the link is underlined as iOS shows message links (else it

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "05ca4f5c9825edadc94c34df5d3f45df92af7500c66b8a34617782250a88d77a",
-  "startedAt": "2026-11-27T00:05:15.576Z",
+  "sourceDigest": "beac45779849fb3dd320d82b9d58511d95bc63664239ad82f055af9dbda3823f",
+  "startedAt": "2026-11-27T07:53:46.261Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -94,7 +94,7 @@
     {
       "name": "canary: baseline global scan saw Chromium globals",
       "pass": true,
-      "observed": 1236
+      "observed": 1237
     },
     {
       "name": "the preload adds exactly one global, msgr (no registration or recovery-key surface)",
@@ -890,7 +890,7 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "d826c1331abcefbb61b26efa5df5ff156b92954b147208c959e919176650b851"
+            "sha256": "df9b3175f0ee5c4032639f6173bbc9aa47b5c8dbe5c9554b003726554d77a90d"
           },
           {
             "file": "darwin-arm64-preview-loading.png",
@@ -1012,6 +1012,6 @@
       }
     }
   ],
-  "finishedAt": "2026-11-27T00:05:31.836Z",
+  "finishedAt": "2026-11-27T07:54:03.858Z",
   "result": "pass"
 }

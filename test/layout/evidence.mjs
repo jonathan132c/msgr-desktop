@@ -71,13 +71,28 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-16.1-DESKTOP: the privacy script and the synced settings it shows in Settings > Privacy.
   'src/renderer/privacy.js',
   // MSGR-11.59-DESKTOP: the link screen width measurement.
-  'test/layout/link-width.mjs']);
+  'test/layout/link-width.mjs',
+  // MSGR-14.28-DESKTOP: the emoji-only rule the entrypoint loads before search.js (its rows measured by test/layout/text-size.mjs).
+  'src/renderer/emoji-only.js']);
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
 export const fixtureFolders = Object.freeze(['Work', 'Family']);
 /** MSGR-11.77-DESKTOP: a user folder name at chat-folders.ts maxFolderName (256 characters), for the one-line pill check. */
 export const longFolderName = 'Long folder name '.repeat(16).slice(0, 256);
+
+/** MSGR-14.28-DESKTOP: the emoji-only rows text-size.mjs measured (its emojiScan, rows in its order) judged; the probe's checks
+ * and the gate (test/workspace-layout.test.mjs) both use it on the retained measurements. */
+export function emojiOnlyVerdict({ rows, tokens }) {
+  const [ownEmoji, recvEmoji, own, recv, three, mixed] = rows, none = 'rgba(0, 0, 0, 0)';
+  return {
+    size: ownEmoji.size === 2 * own.size && recvEmoji.size === 2 * recv.size && three.size === recv.size && mixed.size === own.size && own.size === recv.size,
+    bubbles: ownEmoji.tag === '1' && recvEmoji.tag === '2' && three.tag === null && mixed.tag === null && ownEmoji.bg === none && recvEmoji.bg === none
+      && own.bg === tokens['color-accent'] && mixed.bg === tokens['color-accent'] && recv.bg === tokens['color-raised'] && three.bg === tokens['color-raised'],
+    meta: ownEmoji.color === tokens['color-text'] && ownEmoji.meta === tokens['color-muted'] && recvEmoji.meta === tokens['color-muted']
+      && own.meta === tokens['color-on-accent-muted'] && ownEmoji.metaSize === own.metaSize,
+  };
+}
 
 export async function layoutDigest(root = repoRoot) {
   const hash = createHash('sha256');
@@ -190,4 +205,6 @@ export const requiredChecks = Object.freeze([
   ...toastChecks,
   'MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element\'s type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion',
   'MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
+  'MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',
+  'MSGR-14.28: the bubble-less own row keeps its time and delivery state visible: text and meta in the regular text / muted colours, the meta at its regular size',
 ]);
