@@ -440,6 +440,10 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 }
 #transcript > .msg-own[data-arrived] { transform-origin: 100% 100%;
   animation: send-in var(--ws-send-in-time) var(--ws-send-in-ease) both, row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) backwards; animation-delay: var(--ws-arrive-delay); }
+/* MSGR-11.193-DESKTOP: an arriving emoji-only own row keeps its resting no-fill and text ink through send-in (important author
+   declarations outrank the animation's), so the entrance moves it as any sent row but never flashes the accent bubble; the
+   animation and its name (search.js ends the marks on send-in) are unchanged. Named gap: no emoji-only artboard. */
+#transcript > .msg-own[data-emoji-only][data-arrived] { background: none !important; color: var(--color-text) !important; }
 #transcript > .msg[data-arrived] { animation: row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) backwards; animation-delay: var(--ws-arrive-delay); }
 #transcript > .msg[data-arrived] > .msg-bubble { transform-origin: 0% 100%; animation: recv-in var(--ws-recv-in-time) var(--ws-recv-in-ease) both; animation-delay: var(--ws-arrive-delay); }
 #typing[data-out] { animation: typing-out var(--ws-typing-out-time) ease-in both; }

@@ -14,6 +14,9 @@
 //   - MSGR-14.28: emoji-only / emoji-only-ui (with the chat-list harness that loads emoji-only.js). Expected red: every test
 //     named MSGR-14.28 (the base ships no emoji-only.js, so no count and no global; the base search.js tags no row; the base
 //     workspace.css has no emoji-only rule).
+//   - MSGR-11.193: emoji-only / emoji-only-ui. Expected red: the tests named MSGR-11.193 N1 (the base workspace.css plays the
+//     accent-filling send-in on an emoji-only own row) and N2 (the base emojiOnlyCount counts past the third emoji); every
+//     MSGR-14.28 test green.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -23,6 +26,7 @@ const runs = Object.freeze({
   'MSGR-14.26': { suites: ['test/transcript-ui.test.mjs'], log: 'msgr-14-26-prefix-red.log' },
   'MSGR-21.3': { suites: ['test/message-motion-ui.test.mjs', 'test/transcript-ui.test.mjs', 'test/typing-ui.test.mjs', 'test/workspace-ui.test.mjs'], log: 'msgr-21-3-prefix-red.log' },
   'MSGR-14.28': { suites: ['test/emoji-only.test.mjs', 'test/emoji-only-ui.test.mjs'], fixtures: ['test/fixtures/chats/chats-ui.mjs'], log: 'msgr-14-28-prefix-red.log' },
+  'MSGR-11.193': { suites: ['test/emoji-only.test.mjs', 'test/emoji-only-ui.test.mjs'], fixtures: ['test/fixtures/chats/chats-ui.mjs'], log: 'msgr-11-193-prefix-red.log' },
 });
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const [base, ticket = 'MSGR-14.26'] = process.argv.slice(2);
