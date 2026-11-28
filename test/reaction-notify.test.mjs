@@ -176,3 +176,49 @@ test('the in-window feed carries no identifier: no aci, conversation or message 
     for (const id of [alice, f.h.ctx.aci, `${f.h.ctx.aci}:${T}`, 'conv-alice', '👍', 'private words']) assert.ok(!answer.includes(id), `no ${id} crosses`);
   } finally { await f.cleanup(); }
 });
+
+// MSGR-11.196-DESKTOP nit 1: the target is read through search.ts quotable(), never transcript(), so an applied reaction builds
+// no 200-message window and never replaces search.ts's single cached window (the pins.test.mjs MSGR-11.110 N1 model: object
+// identity of a re-read window). Pre-fix (findReactionTarget -> transcript()) the identity assertions are red.
+test('MSGR-11.196 N1 an applied peer reaction notifies on both surfaces without replacing the cached transcript window of another chat', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { T } = await sendText(f, 'react without a window');
+    const self = await f.ref('Note to Self');
+    assert.equal((await f.call('messages.send', { ref: self, text: 'a note that stays framed', quoteRef: '' })).sent, true, 'fixture: the note was sent');
+    await f.settled('note');
+    const framed = f.h.search.transcript(self, null);
+    assert.ok(framed && framed.messages.length > 0, 'fixture: a non-empty cached window');
+    f.notifyWindow.focused = false;
+    await aliceReacts(f, T, f.h.ctx.aci, '👍');
+    assert.deepEqual(await shown(f), { os: [liked('comment')], pending: [] }, 'positive control: unfocused = one OS notification');
+    assert.equal(f.h.search.transcript(self, null), framed, 'unfocused: the cached window was not replaced');
+    f.notifyWindow.focused = true;
+    await aliceReacts(f, T, f.h.ctx.aci, '❤️');
+    assert.equal(f.h.search.transcript(self, null), framed, 'focused: the cached window was not replaced');
+    assert.deepEqual(await shown(f), { os: [], pending: [{ ref: await f.ref(ALICE), ...liked('comment') }] }, 'positive control: focused = one in-window item');
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-11.196-DESKTOP: quotable() excludes view-once. No production path writes an own view-once row (messages.ts record()
+// marks only received ones), so the row is forged through the history writer to pin the declared boundary; pre-fix it notified.
+test('MSGR-11.196 N2 a reaction to an own VIEW-ONCE message raises no OS notification and no in-window item; a text in the same chat does', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { T } = await sendText(f, 'a plain text');
+    f.h.clock.now += 1000;
+    const V = f.h.clock.now;
+    assert.equal(await f.h.search.recordMessageHistory([{ conversationId: 'conv-alice', id: `${f.h.ctx.aci}:${V}`, at: V, outgoing: true, text: '', expiresAt: null, viewOnce: true }]), 1, 'fixture: an own view-once row');
+    f.notifyWindow.focused = false;
+    await aliceReacts(f, V, f.h.ctx.aci, '👍');
+    assert.equal(f.osNotifications.length, 0, 'no OS notification for a view-once target');
+    f.notifyWindow.focused = true;
+    await aliceReacts(f, V, f.h.ctx.aci, '❤️');
+    assert.deepEqual(await take(f), none, 'no in-window item for a view-once target');
+    f.notifyWindow.focused = false;
+    await aliceReacts(f, T, f.h.ctx.aci);
+    assert.deepEqual(await shown(f), { os: [liked('comment')], pending: [] }, 'positive control: the hook is live');
+  } finally { await f.cleanup(); }
+});

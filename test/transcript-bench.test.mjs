@@ -67,6 +67,15 @@ for (const { name, text } of reports) {
     for (const r of s.runs) assert.ok(r.frames === scrollFrames + 1 && ms(r.p95FrameMs) && ms(r.meanFps), JSON.stringify(r));
     assert.equal(s.reportedRun, medianRun(s.runs));
     assert.deepEqual(s.runs[s.reportedRun], scrollSummary(s.trace), 'the reported trace is the median pass');
+    // MSGR-11.196-DESKTOP (the MSGR-19.6 review's bench nit): a reported scroll p95 above the base (10.2 ms; MSGR-19.6's
+    // artifact read 23.5 ms) is not by itself a regression. Its own five passes, the same build in the same process back to
+    // back, spanned 9.1..36.5 ms p95 with baseWithinPasses true: this build reproduced the base inside its pass spread, the
+    // host-noise mechanism bench-evidence.mjs documents (9.2..12.2 ms at unchanged behaviour). The regression signal is a base
+    // below the FASTEST pass (baseWithinPasses false with every pass slower), but only on a quiet host. Re-run declined with a
+    // reason: MSGR-11.196 changed no bench source (the retained artifact's sourceDigest still matches) and its re-run of
+    // `npm run bench:transcript` (2026-11-28, load average 139 from concurrent lanes) measured 28..59.6 ms pass p95 over the
+    // SAME sources, i.e. host load, not code; a run on a loaded host is not comparison evidence, so the earlier artifact stays
+    // (never hand-edited) until a re-run on an idle host.
     assert.deepEqual(report.comparison, comparison(s));
   });
   test(`${name}: MSGR-11.106 the warm-open p95 is not the max of the warm opens (at least two may miss a frame)`, () => {

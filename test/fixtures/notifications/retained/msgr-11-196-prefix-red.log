@@ -1,0 +1,115 @@
+# MSGR-11.196-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: c7b2a02773ea18217d2c0686667d0136aec2eea6 (git archive), overlaid with ONLY these test files: test/reaction-notify.test.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=^MSGR-11\.196  test/reaction-notify.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/notifications/prefix-red-msgr-11-196.mjs.
+TAP version 13
+# Subtest: MSGR-11.196 N1 an applied peer reaction notifies on both surfaces without replacing the cached transcript window of another chat
+not ok 1 - MSGR-11.196 N1 an applied peer reaction notifies on both surfaces without replacing the cached transcript window of another chat
+  ---
+  duration_ms: 1750.204542
+  type: 'test'
+  location: '<base>/test/reaction-notify.test.mjs:183:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    unfocused: the cached window was not replaced
+    
+    {
+      focus: -1,
+      messages: [
+        {
+          at: 1800000901001,
+          edited: false,
+          expiresAt: null,
+          id: '6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8:1800000901001',
+          messageRef: 'bb7cbc95c20d526137c15f1f034c73c5',
+          outgoing: true,
+          preview: null,
+          quotable: true,
+          quote: null,
+          reactions: null,
+          sequence: 1,
+          system: null,
+          text: 'a note that stays framed'
+        }
+      ],
+      revision: '1',
+      sequence: 1
+    }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    messages:
+      0:
+        messageRef: 'bb7cbc95c20d526137c15f1f034c73c5'
+        id: '6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8:1800000901001'
+        at: 1800000901001
+        sequence: 1
+        text: 'a note that stays framed'
+        outgoing: true
+        edited: false
+        quote: ~
+        expiresAt: ~
+        quotable: true
+        preview: ~
+        reactions: ~
+        system: ~
+    focus: -1
+    revision: '1'
+    sequence: 1
+  actual:
+    messages:
+      0:
+        messageRef: 'bb7cbc95c20d526137c15f1f034c73c5'
+        id: '6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8:1800000901001'
+        at: 1800000901001
+        sequence: 1
+        text: 'a note that stays framed'
+        outgoing: true
+        edited: false
+        quote: ~
+        expiresAt: ~
+        quotable: true
+        preview: ~
+        reactions: ~
+        system: ~
+    focus: -1
+    revision: '1'
+    sequence: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/reaction-notify.test.mjs:196:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.196 N2 a reaction to an own VIEW-ONCE message raises no OS notification and no in-window item; a text in the same chat does
+not ok 2 - MSGR-11.196 N2 a reaction to an own VIEW-ONCE message raises no OS notification and no in-window item; a text in the same chat does
+  ---
+  duration_ms: 1069.399208
+  type: 'test'
+  location: '<base>/test/reaction-notify.test.mjs:206:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    no OS notification for a view-once target
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/reaction-notify.test.mjs:216:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3601.549833

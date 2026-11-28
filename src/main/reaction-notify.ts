@@ -1,7 +1,6 @@
 import type { ChatMember } from './chats.js';
 import type { PeerReaction } from './messages-codec.js';
 import { unknownLabel } from './quotes.js';
-import { findReactionTarget } from './reactions.js';
 import { messageRef, type MessageSearch } from './search.js';
 
 /**
@@ -12,7 +11,13 @@ import { messageRef, type MessageSearch } from './search.js';
  *     this account), only to a message whose author is THIS account. The target is RE-DERIVED from the encrypted history (a
  *     live, outgoing, non-system message <own aci>:<targetTimestamp> of the peer's listed direct chat), never read from the
  *     relayed document beyond its timestamp. So a peer reacting to its own message, or this account's own reaction (the send
- *     lane and the phone's sentSync never reach here), notifies nobody.
+ *     lane and the phone's sentSync never reach here), notifies nobody. MSGR-11.196-DESKTOP: the target is read through
+ *     search.ts quotable() (one message over the chat's cached derive, as pins.ts does), never transcript(): no 200-message
+ *     window is built per applied reaction, so messages.open's single cached window is never replaced. quotable() also
+ *     excludes a view-once message; in production an own (outgoing) message is never view-once (messages.ts record() marks
+ *     only received rows, this computer's sends and the history import write viewOnce false), so the notified set is
+ *     unchanged, and a view-once target, should one ever exist, notifies nothing (a "liked your photo" for a view-once
+ *     picture would be the leakier choice; quotes and pins exclude it the same way).
  *   - WHAT: title = the reactor's name by quotes.ts's direct-chat rule (the chat's synced title, else Unknown); body
  *     "<name> liked your comment" for a text, "... photo" for an image attachment, "... file" for any other attachment (the
  *     kind read from the target's own sealed attachment record, attachments.ts attachmentKind, never from the reaction).
@@ -30,8 +35,8 @@ export type ReactionOutcome = 'applied' | 'unchanged' | 'dropped';
 export interface ReactionNotifyPorts {
   /** The chats listed now (chats.ts members()). */
   members(): readonly ChatMember[];
-  /** The encrypted history (search.ts), or null. */
-  history(): Pick<MessageSearch, 'transcript'> | null;
+  /** The encrypted history (search.ts; quotable() only, never a transcript window), or null. */
+  history(): Pick<MessageSearch, 'quotable'> | null;
   /** The message's attachment kind from its sealed record (attachments.ts attachmentKind): null = no attachment (a text); throws on an unreadable one. */
   attachmentKind(messageRef: string): 'image' | 'file' | null;
   /** The app window is focused and shown (main.ts: BrowserWindow focus / visibility). */
@@ -55,7 +60,7 @@ export function createReactionNotifier(ports: ReactionNotifyPorts): ReactionNoti
     if (doc.remove || senderAci === ownAci || doc.targetAuthorAci !== ownAci) return null;
     const m = ports.members().find((x) => x.id === conversationId && x.row.kind === 'direct' && x.aci === senderAci), history = ports.history();
     if (!m || !history) return null;
-    const id = `${ownAci}:${doc.targetTimestamp}`, target = findReactionTarget(history, m.row.ref, messageRef(conversationId, id));
+    const id = `${ownAci}:${doc.targetTimestamp}`, target = history.quotable(m.row.ref, messageRef(conversationId, id));
     if (!target || target.id !== id || !target.outgoing || target.system !== null) return null;
     const kind = ports.attachmentKind(target.messageRef), name = m.row.title || unknownLabel;
     return Object.freeze({ ref: m.row.ref, title: name, body: reactionBody(name, kind === 'image' ? 'photo' : kind === 'file' ? 'file' : 'comment') });
