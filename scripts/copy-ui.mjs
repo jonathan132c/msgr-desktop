@@ -1,5 +1,6 @@
 import { cp } from 'node:fs/promises';
 // The renderer (index.html, tokens.css, shell.css, link.css, update.js, link.js) and the sandboxed preload.
 await cp('src/renderer', 'dist/renderer', { recursive: true });
+await cp('src/assets', 'dist/assets', { recursive: true });
 await cp('src/preload/preload.cjs', 'dist/preload/preload.cjs');
 await cp('src/preload/voice-media.cjs', 'dist/preload/voice-media.cjs');

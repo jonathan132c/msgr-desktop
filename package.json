@@ -1,5 +1,6 @@
 {
   "name": "msgr-desktop",
+  "desktopName": "messenger-desktop.desktop",
   "version": "0.1.0",
   "private": true,
   "description": "Linked-device Messenger desktop app",

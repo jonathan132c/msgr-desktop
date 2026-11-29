@@ -59,8 +59,10 @@ export function installerPlan({ target, host, version, env, release, out = 'out/
   if (os === 'darwin') {
     const app = join(out, `${productName}.app`), plist = join(app, 'Contents/Info.plist');
     const entitlements = 'build/entitlements.mac.plist';
-    steps = [{ op: 'stage', from: join(runtime, 'Electron.app'), to: app, appDir: join(app, 'Contents/Resources/app') },
+    steps = [{ op: 'stage', from: join(runtime, 'Electron.app'), to: app, appDir: join(app, 'Contents/Resources/app'),
+      bundleIcon: join(app, 'Contents/Resources/AppIcon.icns') },
       ...[['CFBundleIdentifier', id.MSGR_APP_ID], ['CFBundleName', productName], ['CFBundleDisplayName', productName],
+        ['CFBundleIconFile', 'AppIcon.icns'],
         ['CFBundleShortVersionString', version], ['CFBundleVersion', version]].map(([k, v]) => exec('plutil', '-replace', k, '-string', v, plist)),
       exec('codesign', '--force', '--deep', '--options', 'runtime', '--timestamp', '--entitlements', entitlements, '--sign', id.MSGR_MAC_SIGN_IDENTITY, app),
       exec('hdiutil', 'create', '-volname', productName, '-srcfolder', app, '-ov', '-format', 'UDZO', artifact),
@@ -86,7 +88,8 @@ export function installerPlan({ target, host, version, env, release, out = 'out/
         `Maintainer: ${id.MSGR_DEB_MAINTAINER}`, 'Section: net', 'Priority: optional', `Description: ${productName}`,
         ' Linked-device MSGR desktop client.', ''].join('\n') },
       { op: 'write', path: join(root, `usr/share/applications/${packageName}.desktop`), text: ['[Desktop Entry]', 'Type=Application',
-        `Name=${productName}`, `Exec=/opt/${packageName}/${packageName} %U`, 'Categories=Network;InstantMessaging;', ''].join('\n') },
+        `Name=${productName}`, `Exec=/opt/${packageName}/${packageName} %U`,
+        `Icon=/opt/${packageName}/resources/app/dist/assets/app-icon-light.png`, 'Categories=Network;InstantMessaging;', ''].join('\n') },
       // Chromium's setuid sandbox helper must be root-owned 4755, or the renderer sandbox cannot start on Linux.
       { op: 'write', path: join(root, 'DEBIAN/postinst'), mode: 0o755, text: ['#!/bin/sh', 'set -e',
         `chmod 4755 /opt/${packageName}/chrome-sandbox`, ''].join('\n') },
@@ -122,9 +125,10 @@ export async function runtimeModules(root = '.') {
 /** Production ports: vendor tools via execFile (no shell), the built app copied into the runtime, real files. */
 export const systemPorts = Object.freeze({
   exec: (tool, args) => new Promise((resolve) => { execFile(tool, args, { windowsHide: true }, (error) => resolve(error ? 1 : 0)); }),
-  stage: async ({ from, to, appDir, rename: names }) => {
+  stage: async ({ from, to, appDir, rename: names, bundleIcon }) => {
     await rm(to, { recursive: true, force: true }); await cp(from, to, { recursive: true, verbatimSymlinks: true });
     if (names) await rename(join(to, names[0]), join(to, names[1]));
+    if (bundleIcon) await cp('build/app-icon.icns', bundleIcon);
     await mkdir(appDir, { recursive: true });
     await cp('dist', join(appDir, 'dist'), { recursive: true }); await cp('package.json', join(appDir, 'package.json'));
     for (const module of await runtimeModules()) await cp(module, join(appDir, module), { recursive: true });

@@ -18,6 +18,8 @@ Unicode true
   !error "scripts/installer.mjs must define EXE"
 !endif
 Name "${PRODUCT}"
+Icon "app-icon.ico"
+UninstallIcon "app-icon.ico"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\${PRODUCT}"
 RequestExecutionLevel user
@@ -35,8 +37,9 @@ UninstPage instfiles
 Section "Install"
   SetOutPath "$INSTDIR"
   File /r "${SRC}\*.*"
+  File "app-icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\${PRODUCT}.lnk" "$INSTDIR\${EXE}"
+  CreateShortcut "$SMPROGRAMS\${PRODUCT}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\app-icon.ico"
 SectionEnd
 
 Section "Uninstall"
