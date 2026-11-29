@@ -33,6 +33,8 @@ test('every OS-floor launch report name has an installer target with the same fl
 test('macOS: hardened-runtime sign, dmg, sign, notarize, staple, then codesign/spctl/stapler verification', () => {
   const p = plan('darwin-arm64');
   assert.equal(p.status, 'ready'); assert.equal(p.artifact, 'out/installer/messenger-desktop-1.2.3-darwin-arm64.dmg');
+  assert.equal(p.steps[0].bundleIcon, join('out', 'installer', 'Messenger Desktop.app', 'Contents', 'Resources', 'AppIcon.icns'));
+  assert.ok(p.steps.some((s) => s.tool === 'plutil' && s.args.includes('CFBundleIconFile') && s.args.includes('AppIcon.icns')));
   assert.deepEqual(tools(p).filter((t) => !t.startsWith('plutil')), ['codesign --force', 'hdiutil create', 'codesign --force',
     'xcrun notarytool submit', 'xcrun stapler staple', 'codesign --verify', 'spctl --assess', 'xcrun stapler validate']);
   const appSign = p.steps.find((s) => s.tool === 'codesign');
@@ -119,13 +121,16 @@ test('the production runner and staging ports lay out the Debian package; a fail
     const opt = join(dir, 'out/deb/opt/messenger-desktop');
     for (const file of ['messenger-desktop', 'chrome-sandbox', 'resources/app/package.json', 'resources/app/LICENSE',
       'resources/app/dist/main/main.js', 'resources/app/dist/main/release-config.js', 'resources/app/dist/renderer/index.html',
-      'resources/app/dist/preload/preload.cjs',
+      'resources/app/dist/preload/preload.cjs', 'resources/app/dist/assets/app-icon-light.png',
+      'resources/app/dist/assets/app-icon-dark.png',
       // MSGR-12.6-DESKTOP: the main process loads the pinned native libsignal module, so the app ships it and its prebuild.
       'resources/app/node_modules/@signalapp/libsignal-client/package.json',
       'resources/app/node_modules/@signalapp/libsignal-client/dist/index.js',
       'resources/app/node_modules/node-gyp-build/package.json']) assert.ok((await stat(join(opt, file))).isFile(), file);
     await assert.rejects(stat(join(opt, 'resources/app/node_modules/electron')), 'devDependencies never ship inside the app');
     await assert.rejects(stat(join(opt, 'electron')), 'the runtime binary is renamed to the product');
+    const launcher = await readFile(join(dir, 'out/deb/usr/share/applications/messenger-desktop.desktop'), 'utf8');
+    assert.ok(launcher.includes('\nIcon=/opt/messenger-desktop/resources/app/dist/assets/app-icon-light.png\n'));
     assert.match(await readFile(join(dir, 'out/deb/DEBIAN/control'), 'utf8'), /^Package: messenger-desktop\nVersion: 1\.2\.3\nArchitecture: amd64\n/);
     assert.equal((await stat(join(dir, 'out/deb/DEBIAN/postinst'))).mode & 0o777, 0o755);
     const failing = await runInstaller(plan('linux-x64', { out: join(dir, 'out2'), runtime }),
@@ -138,6 +143,8 @@ test('the NSIS script and entitlements the plan names exist; entitlements grant 
   const nsi = await readFile(new URL('../build/installer.nsi', import.meta.url), 'utf8');
   for (const define of ['PRODUCT', 'VERSION', 'SRC', 'OUT', 'EXE']) assert.match(nsi, new RegExp(`!ifndef ${define}\\n`));
   assert.match(nsi, /RequestExecutionLevel user/);
+  assert.ok(nsi.includes('\nIcon "app-icon.ico"\n'));
+  assert.ok(nsi.includes('"" "$INSTDIR\\app-icon.ico"'));
   // Uninstall removes a whole tree only because the install folder is fixed: no directory page lets a user point it elsewhere.
   assert.match(nsi, /\nInstallDir "\$LOCALAPPDATA\\Programs\\\$\{PRODUCT\}"\n/);
   assert.doesNotMatch(nsi, /^\s*Page\s+directory\b/mi, 'the install folder is not user-selectable');

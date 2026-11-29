@@ -133,6 +133,12 @@ const diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'dia
 });
 function diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }
 let mainWindow: BrowserWindow | null = null;
+const appIconPath = (): string => fileURLToPath(new URL(
+  nativeTheme.shouldUseDarkColors ? '../assets/app-icon-dark.png' : '../assets/app-icon-light.png', import.meta.url));
+function updateAppIcon(): void {
+  if (app.dock) app.dock.setIcon(appIconPath());
+  else mainWindow?.setIcon(appIconPath());
+}
 const entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;
 // The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).
 const rendererRoot = new URL('./', entrypoint).href;
@@ -498,6 +504,7 @@ async function openWindow(pending?: Promise<number>): Promise<void> {
   // MSGR-11.162-DESKTOP: the launch window takes the read whenReady started beside the appearance wait (no serial stacking).
   const scale = await (pending ?? osTextScale(process.platform, execTextSize));
   mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
+    ...(app.dock ? {} : { icon: appIconPath() }),
     minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload, defaultFontSize: defaultFontSizeFor(scale) } });
   mainWindow.webContents.setWindowOpenHandler(() => windowOpenAction());
   mainWindow.webContents.on('will-navigate', (event, target) => {
@@ -582,6 +589,8 @@ void app.whenReady().then(async () => {
   } else link = staticLinkFlow('failed', 'store-unavailable');
   const firstScale = osTextScale(process.platform, execTextSize);
   paintTheme(await restoredAppearance());
+  updateAppIcon();
+  nativeTheme.on('updated', updateAppIcon);
   void openWindow(firstScale);
   updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
