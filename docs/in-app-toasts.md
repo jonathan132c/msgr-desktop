@@ -63,6 +63,12 @@ nothing. Coverage: `test/reaction-notify.test.mjs`, `test/reaction-toast-ui.test
 (pre-fix red run: `test/fixtures/notifications/retained/msgr-19-6-prefix-red.log`). A real OS banner on macOS, Windows or
 Linux is not observed here (the tests assert the notification call and its title and body at the injected seam).
 
+MSGR-11.196-DESKTOP looks up the reaction target by its message ref in the encrypted history index. An applied reaction
+in another chat leaves the open chat's cached transcript in place. If the target's sealed attachment metadata fails
+validation, the reaction is still applied and neither notification surface is used.
+The [transcript benchmark investigation](../test/fixtures/transcript/retained/msgr-11-196-investigation.md) records the
+macOS rerun and the historical scroll timings.
+
 Coverage: `test/toasts-ui.test.mjs` (receive/send through real libsignal peers, the encrypted store and the production
 dispatcher; a production `held` answer is driven, `waiting` is not), the pre-fix red run retained in
 `test/fixtures/toasts/retained/prefix-red.json`, and the darwin-arm64 layout report's toast geometry, Tab order and

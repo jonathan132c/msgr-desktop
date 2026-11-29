@@ -1,0 +1,20 @@
+{
+  "runId": "ac2439aa95814f25b6f309fb064067f6",
+  "phase": "bench-transcript",
+  "command": "npm run bench:transcript",
+  "commandKey": "d640a99804c13be2a407b0e9939163877f08f4fc3da0f2c17c31e0bf0c711f5e",
+  "inputFingerprint": "02cc9913ab807575ec0cd0d899f085510fbdd2ad9cf592e10f74e2e9f04e61ec",
+  "createdAt": "2026-11-29T03:06:46.863Z",
+  "totalSeconds": 20.25555316696409,
+  "executionStarted": true,
+  "complete": true,
+  "outcome": "completed",
+  "exitCode": 0,
+  "report": "bench-darwin-arm64.json",
+  "reportGitBlob": "3b5abc78d5ed1defb947f07bd38d67a421baed6a",
+  "stdout": [
+    "chat open (10,000 messages, 200 rendered): first 91 ms, warm p50 24.6 ms, p95 33 ms -> warm met, cold met (proposed 300 ms)",
+    "scroll: 241 frames, mean 119.99 fps, p95 frame 9.3 ms, 0 long -> met (proposed 60 fps, display 120.00000762939453 Hz)",
+    "scroll p95 by pass: 8.8 9.2 9.3 9.3 9.3 ms (pass 3 reported); vs base 10.2 ms: -0.9 ms (pass spread 0.5 ms; base OUTSIDE the passes)"
+  ]
+}

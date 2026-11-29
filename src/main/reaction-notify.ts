@@ -1,7 +1,6 @@
 import type { ChatMember } from './chats.js';
 import type { PeerReaction } from './messages-codec.js';
 import { unknownLabel } from './quotes.js';
-import { findReactionTarget } from './reactions.js';
 import { messageRef, type MessageSearch } from './search.js';
 
 /**
@@ -31,7 +30,7 @@ export interface ReactionNotifyPorts {
   /** The chats listed now (chats.ts members()). */
   members(): readonly ChatMember[];
   /** The encrypted history (search.ts), or null. */
-  history(): Pick<MessageSearch, 'transcript'> | null;
+  history(): Pick<MessageSearch, 'quotable'> | null;
   /** The message's attachment kind from its sealed record (attachments.ts attachmentKind): null = no attachment (a text); throws on an unreadable one. */
   attachmentKind(messageRef: string): 'image' | 'file' | null;
   /** The app window is focused and shown (main.ts: BrowserWindow focus / visibility). */
@@ -55,7 +54,8 @@ export function createReactionNotifier(ports: ReactionNotifyPorts): ReactionNoti
     if (doc.remove || senderAci === ownAci || doc.targetAuthorAci !== ownAci) return null;
     const m = ports.members().find((x) => x.id === conversationId && x.row.kind === 'direct' && x.aci === senderAci), history = ports.history();
     if (!m || !history) return null;
-    const id = `${ownAci}:${doc.targetTimestamp}`, target = findReactionTarget(history, m.row.ref, messageRef(conversationId, id));
+    // MSGR-11.196-DESKTOP: use the indexed message lookup so another chat's cached transcript stays in place.
+    const id = `${ownAci}:${doc.targetTimestamp}`, target = history.quotable(m.row.ref, messageRef(conversationId, id));
     if (!target || target.id !== id || !target.outgoing || target.system !== null) return null;
     const kind = ports.attachmentKind(target.messageRef), name = m.row.title || unknownLabel;
     return Object.freeze({ ref: m.row.ref, title: name, body: reactionBody(name, kind === 'image' ? 'photo' : kind === 'file' ? 'file' : 'comment') });

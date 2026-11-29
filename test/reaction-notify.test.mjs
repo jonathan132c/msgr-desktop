@@ -7,6 +7,8 @@
 // dispatcher (notify.next). Every negative runs beside a positive control in the same harness, so a dormant hook cannot pass.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { attachmentNamespace, attachmentRecordId } from '../dist/main/attachments.js';
+import { maxTranscript } from '../dist/main/search.js';
 import { readApplied, linkedStateRecordId, syncNamespace } from '../dist/main/sync.js';
 import { events } from './fixtures/account-sync/phone.mjs';
 import { attachmentsFixture } from './fixtures/attachments/harness.mjs';
@@ -74,6 +76,38 @@ test('AC1 surface boundary: the same reaction with the window FOCUSED raises no 
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-11.196 cross-chat reaction preserves the cached transcript', async () => {
+  const f = await messagesFixture();
+  try {
+    await untimed(f);
+    const { T, messageRef } = await sendText(f, 'a target in another chat');
+    const own = f.h.ctx.aci, search = f.h.search, ref = await f.ref(ALICE);
+    const { id: conversationId } = f.h.chats.members().find((m) => m.row.ref === ref);
+    await search.recordMessageHistory(Array.from({ length: maxTranscript }, (_, i) => ({
+      conversationId, id: `${alice}:${T - i - 1}`, at: T - i - 1, outgoing: false, text: 'Earlier message', expiresAt: null,
+    })));
+    assert.equal((await f.call('messages.open', { chatRef: ref, messageRef })).count, maxTranscript);
+
+    const self = await f.ref('Note to Self');
+    f.h.clock.now += 1000;
+    const note = await f.call('messages.send', { ref: self, text: 'a note in the open chat', quoteRef: '' });
+    assert.equal(note.sent, true, 'fixture: the Note to Self message was sent');
+    await f.settled('Note to Self sent');
+    const opened = await f.call('messages.open', { chatRef: self, messageRef: '' });
+    assert.equal(opened.found, true);
+    assert.equal(opened.count, 1);
+    const cached = search.transcript(self, null);
+    assert.equal(cached.messages[0].text, 'a note in the open chat');
+
+    f.notifyWindow.focused = true;
+    await aliceReacts(f, T, own);
+    const target = search.quotable(ref, messageRef);
+    assert.equal(target?.reactions?.[alice]?.[1], '👍', 'the reaction was applied');
+    assert.deepEqual(await shown(f), { os: [], pending: [{ ref, ...liked('comment') }] }, 'one in-window notification');
+    assert.ok(search.transcript(self, null) === cached, 'the open chat keeps the same cached transcript object');
+  } finally { await f.cleanup(); }
+});
+
 test('AC2 per content type: a photo this account sent yields "liked your photo", a file "liked your file", a text "liked your comment" (three distinct bodies)', async () => {
   const a = await attachmentsFixture();
   const f = a.f;
@@ -98,6 +132,38 @@ test('AC2 per content type: a photo this account sent yields "liked your photo",
     const { os } = await shown(f);
     assert.deepEqual(os, [liked('photo'), liked('file'), liked('comment')]);
     assert.equal(new Set(os.map((n) => n.body)).size, 3, 'the three kinds read differently');
+  } finally { await a.cleanup(); }
+});
+
+test('MSGR-11.196 an applied reaction with off-schema sealed attachment metadata produces no notification', async () => {
+  const a = await attachmentsFixture();
+  const f = a.f;
+  try {
+    await untimed(f);
+    const ref = await f.ref(ALICE), own = f.h.ctx.aci;
+    f.h.clock.now += 1000;
+    const file = await a.relay(ref, 'notes.pdf', 'application/pdf', Buffer.from('%PDF-1.7 reaction notes'));
+    assert.equal(file.sent, true, 'fixture: the attachment was sent');
+    await a.settled('attachment sent');
+    const [{ doc }] = await a.peerReceives(f.device(alice, 1));
+    await f.reads(f.device(alice, 2));
+    const { T } = await sendText(f, 'a valid notification target');
+
+    const store = f.h.store(), recordId = attachmentRecordId(file.messageRef);
+    const record = store.get(attachmentNamespace, recordId);
+    assert.equal(record.files.length, 1, 'fixture: the attachment metadata exists');
+    await store.put(attachmentNamespace, recordId, { ...record, files: [] });
+
+    for (const [focused, emoji] of [[false, '👍'], [true, '❤️']]) {
+      f.notifyWindow.focused = focused;
+      await aliceReacts(f, doc.timestamp, own, emoji);
+      const target = f.h.search.quotable(ref, file.messageRef);
+      assert.equal(target?.reactions?.[alice]?.[1], emoji, 'the reaction was applied');
+      assert.deepEqual(await shown(f), { os: [], pending: [] }, `invalid metadata emits nothing (focused ${focused})`);
+    }
+
+    await aliceReacts(f, T, own);
+    assert.deepEqual(await shown(f), { os: [], pending: [{ ref, ...liked('comment') }] }, 'one in-window notification for the valid target');
   } finally { await a.cleanup(); }
 });
 

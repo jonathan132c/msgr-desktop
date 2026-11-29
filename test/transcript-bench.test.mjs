@@ -55,7 +55,8 @@ for (const { name, text } of reports) {
     const s = report.scroll;
     assert.equal(s.trace.length, scrollFrames + 1); assert.equal(s.trace[0], 0);
     assert.ok(s.trace.every((t, i) => ms(t) && (i === 0 || t > s.trace[i - 1])), 'monotonic frame timestamps');
-    assert.ok(s.scrollRangePx > s.viewportPx, 'the run scrolled a range taller than the viewport');
+    assert.ok(Number.isInteger(s.viewportPx) && s.viewportPx > 0, 'the run measured a positive viewport height in pixels');
+    assert.ok(Number.isInteger(s.scrollRangePx) && s.scrollRangePx > s.viewportPx, 'the run scrolled a range taller than the viewport');
     const summary = scrollSummary(s.trace);
     assert.deepEqual(Object.fromEntries(Object.keys(summary).map((k) => [k, s[k]])), summary);
     assert.deepEqual(report.targets.scrolling, { proposedFps: targets.fps, floorFps: targets.fpsFloor, metric: scrollMetric, measuredFps: summary.meanFps,
@@ -64,7 +65,10 @@ for (const { name, text } of reports) {
   test(`${name}: MSGR-11.106 the scroll ran ${scrollRuns} passes, the reported one is their median by p95 frame time, compared with the base ${baseline.scrollP95FrameMs} ms`, () => {
     const s = report.scroll;
     assert.equal(s.runs.length, scrollRuns, 'every scroll pass is retained');
-    for (const r of s.runs) assert.ok(r.frames === scrollFrames + 1 && ms(r.p95FrameMs) && ms(r.meanFps), JSON.stringify(r));
+    for (const r of s.runs) {
+      assert.ok(r.frames === scrollFrames + 1 && ms(r.p95FrameMs) && ms(r.meanFps), JSON.stringify(r));
+      assert.ok(Number.isInteger(r.longFrames) && r.longFrames >= 0 && r.longFrames <= scrollFrames, JSON.stringify(r));
+    }
     assert.equal(s.reportedRun, medianRun(s.runs));
     assert.deepEqual(s.runs[s.reportedRun], scrollSummary(s.trace), 'the reported trace is the median pass');
     assert.deepEqual(report.comparison, comparison(s));
