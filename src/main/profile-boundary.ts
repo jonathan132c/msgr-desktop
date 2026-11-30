@@ -11,7 +11,7 @@ import { linkedStateRecordId, readApplied, syncNamespace } from './sync.js';
 
 type View = CapabilityContract['profiles.view']['response'];
 type Store = Pick<DeviceStore, 'get'> & Partial<Pick<DeviceStore, 'recordToken'>>;
-type Target = { name: string; aci: string | null; groupId: string | null };
+type Target = { name: string; aci: string | null; groupId: string | null; self: boolean };
 type Listing = ReturnType<typeof derive>;
 
 export const profileInvalidatedChannel = 'profiles.invalidated';
@@ -41,11 +41,11 @@ function derive(store: Store, chats: Chats) {
   const synced = new Map(state?.conversations.map((c) => [c.id, c]));
   const listed = new Map<string, Target>();
   for (const chat of chats.members().slice(0, maxListedChats)) {
-    listed.set(chat.row.ref, { name: chat.row.title, aci: chat.aci, groupId: chat.groupId });
+    listed.set(chat.row.ref, { name: chat.row.title, aci: chat.aci, groupId: chat.groupId, self: chat.row.kind === 'noteToSelf' });
   }
   for (const request of chats.pending().slice(0, maxListedChats)) {
     const groupId = synced.get(request.id)?.groupId ?? null;
-    listed.set(request.ref, { name: request.title, aci: request.aci, groupId });
+    listed.set(request.ref, { name: request.title, aci: request.aci, groupId, self: false });
   }
   return { state, listed, blocked, labels, users };
 }
@@ -80,7 +80,9 @@ export function profileBoundary(ports: { profiles(): Profiles; store(): Store | 
         const roster = group?.members.filter((m) => m.role !== 'pending') ?? [];
         if (row.groupId && (!group || roster.length > maxRoster || !roster.some((m) => m.aci === own) ||
           state?.conversations.some((c) => c.groupId === row.groupId && c.blocked))) return empty('none');
-        const target = index === -1 ? row.aci ?? (row.groupId ? null : own) : roster[index]?.aci;
+        // index -1 = the row as listed (Note to Self keeps its label); on Note to Self, index 0 = the account's own
+        // profile by the people fallback (the rail's "Your profile" tile); otherwise index n = the group's nth member.
+        const target = index === -1 ? row.aci ?? (row.groupId ? null : own) : row.self ? (index === 0 ? own : null) : roster[index]?.aci;
         if (index >= 0 && (!target || blocked(target))) return empty('none');
         const profile = target ? service.display(target) : null;
         const name = index === -1 || !target ? displayName(row.name)

@@ -81,7 +81,6 @@ import { displayName, phoneLabels } from './profile.js';
 
 export interface ChatsPorts {
   profileName?(aci: string): string | undefined;
-  ownAci?(): string | null;
   /** The open device store, or null (closed, wiping). */
   store(): ChatsStore | null;
   /** This computer is linked (msgr-linked-device-context-v1 ready-for-initial-sync). */
@@ -244,10 +243,9 @@ export function createChats(ports: ChatsPorts): Chats {
     const hidden = hiddenIn(v);
     const rows = [...synced, ...local].map((c) => {
       const a = activity.get(c.id), aci = c.kind === 'direct' ? c.aci : null, groupId = c.kind === 'group' ? c.groupId : null;
-      const own = c.kind === 'noteToSelf' ? ports.ownAci?.() : null, target = aci ?? own;
-      const title = ports.profileName && target
-        ? displayName(ports.profileName(target), own ? v.applied?.settings.username : username.get(target), c.title || (own ? 'Note to Self' : labels?.get(target)))
-        : c.title;
+      // Note to Self keeps its label (Desktop.dc.html); the profile fallback names people only.
+      const title = c.kind === 'noteToSelf' ? c.title || 'Note to Self'
+        : ports.profileName && aci ? displayName(ports.profileName(aci), username.get(aci), c.title || labels?.get(aci)) : c.title;
       return { id: c.id, timerSeconds: c.timerSeconds, aci, groupId,
         row: Object.freeze({ ref: chatRef(c.id), title, kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
           lastActivityAt: lastActivity(a, c.since), unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,

@@ -96,7 +96,7 @@ export function profileFixture(h, { worker = 'serve', spawn = null, prepare, inv
   const profiles = createProfiles({ store, context: h.context, monotonic: () => clock.now, get: httpsProfile(httpsAuthed(relayOrigin, 20_000, 16_384, {}, http)),
     media: { prepare(bytes) { decodeCalls++; return prepare ? prepare(bytes) : media.prepare(bytes); } }, transfer: signedTransfer(http) });
   const own = () => h.context().aci ?? null;
-  const chats = createChats({ store, linked: () => Boolean(own()), drafts: () => [], now: () => h.clock.now, ownAci: own, profileName: profiles.name });
+  const chats = createChats({ store, linked: () => Boolean(own()), drafts: () => [], now: () => h.clock.now, profileName: profiles.name });
   let listener;
   const changed = () => { listener?.(); invalidated?.(); };
   observeProfileAccess(h.store(), changed);

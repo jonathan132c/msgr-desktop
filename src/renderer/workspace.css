@@ -666,6 +666,8 @@ button:disabled { cursor: default; }
 
 /* Details. */
 .details-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+/* The title block takes the free space, so it sits beside the portrait and Close stays at the end. */
+.details-heading { flex: 1; min-width: 0; }
 .details h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-details-title); color: var(--color-text); }
 .details-about { color: var(--color-muted); line-height: 1.4; }
 .details-rows { display: flex; flex-direction: column; border-radius: var(--radius-3); background: var(--color-surface); }

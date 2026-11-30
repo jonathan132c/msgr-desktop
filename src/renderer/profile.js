@@ -143,8 +143,8 @@
         if (rail.textContent !== initials(name)) { clear(rail); write(rail, initials(name)); }
         rail.setAttribute('aria-label', name || 'Your profile'); show(rail, result, own.ref);
       };
-      if (own === first) paintRail(answer);
-      else if (own && paintings.get(rail)?.key !== railKey) jobs.push({ ref: own.ref, render: paintRail });
+      // The rail tile is the account's own profile: Note to Self's index 0, never its "Note to Self" row label.
+      if (own && paintings.get(rail)?.key !== railKey) jobs.push({ ref: own.ref, index: 0, render: paintRail });
       const newMembers = [];
       if (current && workspace.dataset.details === 'open' && rosterRevision !== revision) {
         const size = Math.min(1000, answer.members || 0);

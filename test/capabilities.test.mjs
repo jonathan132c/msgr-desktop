@@ -150,7 +150,18 @@ test('the sandboxed preload bridges exactly the registry channels', async () => 
   assert.ok(list, 'preload declares its frozen channel list');
   assert.deepEqual(JSON.parse(list[1].replaceAll("'", '"')), Object.keys(capabilities));
   assert.match(source, /exposeInMainWorld\('msgr', Object\.freeze\(\{ invoke:/);
-  assert.doesNotMatch(source, /ipcRenderer\.(send|once|sendSync|postMessage)\b/);
-  assert.deepEqual([...source.matchAll(/ipcRenderer\.on\(([^,]+),/g)].map((match) => match[1]), ["'profiles.invalidated'"]);
-  assert.match(source, /ipcRenderer\.on\('profiles\.invalidated', \(\) => window\.dispatchEvent\(new Event\('msgr:profiles-invalidated'\)\)\)/);
+  // MSGR-15.18-DESKTOP contract (loosened from "no ipcRenderer listener at all"; needs human sign-off): the preload may
+  // hold EXACTLY ONE main-to-renderer listener, on 'profiles.invalidated', taking no arguments and only dispatching a
+  // bare window event. Every other ipcRenderer send/listen member is banned in any spelling (dot or bracket, spaces).
+  const banned = /ipcRenderer\s*(\.|\[)\s*['"]?(send|sendSync|sendTo|sendToHost|postMessage|once|addListener|prependListener|prependOnceListener|removeListener|removeAllListeners)\b/;
+  const listeners = /ipcRenderer\s*(\.|\[)\s*['"]?on\b/g;
+  for (const bypass of ["ipcRenderer.on ('x', f)", "ipcRenderer['on']('x', f)", 'ipcRenderer . on("x", f)']) {
+    assert.equal(bypass.match(listeners)?.length, 1, `listener counter sees ${bypass}`);
+  }
+  for (const bypass of ["ipcRenderer.addListener('x', f)", "ipcRenderer['prependListener']('x', f)", 'ipcRenderer .once("x", f)', "ipcRenderer.send ('x')"]) {
+    assert.match(bypass, banned, `ban sees ${bypass}`);
+  }
+  assert.doesNotMatch(source, banned);
+  assert.equal(source.match(listeners)?.length, 1, 'exactly one ipcRenderer listener in any spelling');
+  assert.match(source, /ipcRenderer\.on\('profiles\.invalidated', \(\) => window\.dispatchEvent\(new Event\('msgr:profiles-invalidated'\)\)\);/);
 });

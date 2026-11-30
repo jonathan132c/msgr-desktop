@@ -62,8 +62,9 @@ localBoundary:
   codec: src/main/profile-codec.ts
   view: profiles.view {ref, index} -> {schemaVersion, found, name, about, members, state, width, height,
     rgba, revision}; index -1 is the listed chat or request, nonnegative indices address the current active
-    synced group roster
-  refs: opaque 32 lowercase hex, no aci, URL or profile key; Note to Self addresses the own profile
+    synced group roster; on Note to Self index 0 is the own profile by the people fallback (the rail tile)
+  refs: opaque 32 lowercase hex, no aci, URL or profile key; Note to Self addresses the own profile's
+    pictures and about, its name staying the "Note to Self" label (Desktop.dc.html), never the own name
   authorization: media protection consulted first; listing derived once per bounded pass and invalidated
     by listing record versions, profile revisions or service/store changes; unversioned adapters re-derive
     on every request
@@ -127,7 +128,8 @@ display:
     field and excludes address-book-only titles; desktop never invents that field or discovers names'
   surfaces: chats.ts rows / requests / New message picker, sync-boundary.ts summary, quotes.ts sender
     and quoted-author names, the renderer header (ui.js, from the row), details (profile.js details-title,
-    details-about, details-avatar) and group members (details-members), the rail's own square
+    details-about, details-avatar) and group members (details-members), the rail's own square (name and
+    picture); the Note to Self row, header and sync summary keep the "Note to Self" label
   attribution: active synced group members use the same fallback, including phone-synced labels from pending
     or locally removed direct chats; a label never authorizes attribution for a pending invitee or nonmember
   revision: profile.ts revision() moves only on a decrypted change and folds into chats.status and messages.open

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { readApplied, syncNamespace, linkedStateRecordId } from '../dist/main/sync.js';
 import { createQuoteAuthors } from '../dist/main/quotes.js';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
@@ -75,6 +76,12 @@ test('profile, username, phone label and Unknown match across list, header, deta
     ui.tick(); await ui.rendered(2); await ui.idle();
     assert.equal(memberCalls(), before);
   } finally { await f.cleanup(); await m.cleanup(); }
+});
+test('the details portrait sits beside the title block, which takes the free space before Close', async () => {
+  const css = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<div class="details-head"><span id="details-avatar"[^>]*><\/span><div class="details-heading">/);
+  assert.match(css, /\.details-heading \{ flex: 1; min-width: 0; \}/);
 });
 test('the New message picker searches the phone roster and excludes an equally matching resolved profile', async () => {
   const m = await messagesFixture(), f = profileFixture(m.h);

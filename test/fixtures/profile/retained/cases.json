@@ -1,6 +1,6 @@
 {
   "schema": "msgr-profile-cases/1",
-  "sourceDigest": "c408e17ffb183126f1bfb84be50de66a715655c5f8310ab4b61e4a378ad53e8b",
+  "sourceDigest": "90342e7e8c8bbf23ffe0f9c45daed5f233a380ec824aac70792359beb2a8fbdf",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "groups": {
@@ -13,9 +13,10 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "4ff26f54fb7315727caaa3a09d42835a302359669f7638f47b6a7436f92a8f2c",
+      "tapDigest": "18820f228cbf144c5152b0f080fb5800c8508106370be705e8b25493c6a099af",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
+        "the details portrait sits beside the title block, which takes the free space before Close",
         "the New message picker searches the phone roster and excludes an equally matching resolved profile",
         "hide clears backing pixels, stale IPC replies are discarded, and unlock reauthorizes portraits",
         "duplicate direct chats preserve their selected phone labels and unchanged list portraits",
@@ -41,7 +42,7 @@
         "test/profile-codec.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "e0e1ccf65eb2b5754eeef972bc0adb9d5b6ad53ef6cdb1f76a281bd3bd006960",
+      "tapDigest": "317e67955a35a22e1b6c7f0f4353f812d9eb565a6b3110e616bf51cca4909a79",
       "cases": [
         "iOS vectors pin profile field keys, padded names and about, and the raw avatar seal",
         "native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces",
@@ -57,9 +58,10 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "761f4a45a09c63744c8416048a95c3cd96bd3b41b9268831d716e4d57005a9b3",
+      "tapDigest": "1f0baec4a77ddd6bf767265ea3d50828a3c03242e8c6d5ca9a07fa9ba0a7586d",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
+        "the details portrait sits beside the title block, which takes the free space before Close",
         "the New message picker searches the phone roster and excludes an equally matching resolved profile",
         "hide clears backing pixels, stale IPC replies are discarded, and unlock reauthorizes portraits"
       ]
@@ -74,7 +76,7 @@
         "test/media-isolation.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "2c79ab188f5503c6b0bb721acf608006fac015b62cb39e1d1b0ba6259fa1a8b5",
+      "tapDigest": "a498ffdb617569fcf9f2420f38736a403eebff94b0ad9e0cdf3926a1b15106cf",
       "cases": [
         "the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)",
         "a worker process forked with that environment inherits no environment variable (not the test runner's)",
@@ -136,7 +138,7 @@
         "test/lint-coverage.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "388a38dec0222d668ca4fe521d57410802dfe644c8ddee8f453cf84d60e3bbc6",
+      "tapDigest": "8f1eff18c792eaa2e3bc6edbf061021c60957454df05c0172d15510ded695f4a",
       "cases": [
         "AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map",
         "AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling",

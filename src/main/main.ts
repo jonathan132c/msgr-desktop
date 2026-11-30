@@ -252,9 +252,9 @@ function composeSync(): InitialSync {
     account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: () => voice.revalidate(),
     snapshotApplied: () => { void profiles.refreshKnown('snapshot'); }, profileRevision: () => profiles.revision(),
     conversationTitle: (row, state) => {
-      const own = row.kind === 'noteToSelf' ? ownAci() : null, aci = row.recipientAci ?? own;
-      return aci ? displayName(profiles.name(aci), own ? state.settings.username : state.contacts.find((c) => c.aci === aci)?.username,
-        row.title || (own ? 'Note to Self' : '')) : displayName(row.title);
+      if (row.kind === 'noteToSelf') return row.title || 'Note to Self';
+      const aci = row.recipientAci;
+      return aci ? displayName(profiles.name(aci), state.contacts.find((c) => c.aci === aci)?.username, row.title) : displayName(row.title);
     } });
 }
 // The account-state sync (MSGR-12.11-DESKTOP): msgr-linked-account-state-v1 both ways over the same own-device sessions. The
@@ -348,7 +348,7 @@ let historyImport = composeHistoryImport();
 // mailbox's drafts and the local activity/started records). Starting a conversation resolves the picked contact here and
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
 const chats = createChats({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
-  drafts: () => mailbox.drafts(), now: Date.now, ownAci, profileName: (aci) => profiles.name(aci) });
+  drafts: () => mailbox.drafts(), now: Date.now, profileName: (aci) => profiles.name(aci) });
 // The multi-chat columns (MSGR-13.8-DESKTOP): one sealed inbox/chat-layout record of the same store, holding the open
 // chats as the chat list's opaque row refs. It is restored against the rows listed now (inaccessible ones dropped) and
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.

@@ -36,18 +36,19 @@ test('duplicate direct chats preserve their selected phone labels and unchanged 
     const ui = await loadChatsUi(f.call, { profiles: true, onProfileInvalidated: f.onProfileInvalidated });
     ui.by('sync').hidden = false;
     await ui.rendered(1);
-    await ui.until(() => profilePixels(ui.row(ownName)?.children[0]), 'own profile list portrait is painted');
-    const listPortrait = profilePixels(ui.row(ownName).children[0]);
+    const self = 'Note to Self';
+    await ui.until(() => profilePixels(ui.row(self)?.children[0]), 'own profile list portrait is painted');
+    const listPortrait = profilePixels(ui.row(self).children[0]);
     for (const name of [first, second]) {
       ui.activateButton(ui.row(name), 'Enter');
       await ui.idle();
       assert.equal(ui.by('conversation-name').textContent, name);
       assert.equal(ui.by('details-title').textContent, name);
-      assert.equal(profilePixels(ui.row(ownName).children[0]), listPortrait);
+      assert.equal(profilePixels(ui.row(self).children[0]), listPortrait);
     }
     ui.by('details-toggle').dispatch('click');
     await ui.idle();
-    assert.equal(profilePixels(ui.row(ownName).children[0]), listPortrait);
+    assert.equal(profilePixels(ui.row(self).children[0]), listPortrait);
   } finally { await f.cleanup(); await m.cleanup(); }
 });
 
@@ -138,10 +139,19 @@ test('primary phone and another linked device refresh only the own ACI with the 
     const ui = await loadChatsUi(f.call, { profiles: true });
     ui.by('sync').hidden = false;
     await ui.rendered(1);
-    ui.activateButton(ui.row(own.row.title), 'Enter');
+    // Note to Self is always labelled "Note to Self" (Desktop.dc.html:178), never the account's own name;
+    // the own profile name is the rail tile's, and its picture shows on the row, header, details and rail.
+    const self = 'Note to Self';
+    assert.equal(own.row.title, self);
+    ui.activateButton(ui.row(self), 'Enter');
     await ui.idle();
-    const portraits = (name) => [ui.row(name)?.children[0], ui.by('conversation-avatar'), ui.by('details-avatar')]
-      .map((node) => profilePixels(node)?.bitmap);
+    const rail = ui.by('rail-profile');
+    // Copied at the moment the wait is satisfied, so a later poll's repaint cannot swap the canvases under the asserts.
+    let shown = [];
+    const portraits = () => (shown = [ui.row(self)?.children[0], ui.by('conversation-avatar'), ui.by('details-avatar'), rail]
+      .map((node) => { const bitmap = profilePixels(node)?.bitmap; return bitmap && Uint8Array.from(bitmap); }));
+    const labelled = (name) => ui.row(self) && ui.row(name) === null && ui.by('conversation-name').textContent === self
+      && rail.getAttribute('aria-label') === name;
     const sent = (timestamp) => ({ v: 1, kind: 'sentSync', timestamp, destinationAci: alice, content: text(timestamp) });
     f.responses.set(ownPath, wire(ownName, { key: accountKey }));
     const frame = (await h.phoneFrames([sent(h.clock.now)]))[0];
@@ -149,10 +159,10 @@ test('primary phone and another linked device refresh only the own ACI with the 
     assert.equal(await within(f.ownRefreshes[0], 'primary own refresh'), 'updated');
     ui.tick();
     await ui.until(() => ui.by('details-about').textContent === 'Synthetic about'
-      && ui.by('conversation-name').textContent === ownName && portraits(ownName).every((p) => p?.length === 16 * 16 * 4),
+      && labelled(ownName) && portraits().every((p) => p?.length === 16 * 16 * 4),
     'same window shows phone profile and color portrait');
-    const color = Uint8Array.from(portraits(ownName)[0]);
-    for (const pixels of portraits(ownName)) assert.deepEqual(Uint8Array.from(pixels), color);
+    const color = shown[0];
+    for (const pixels of shown) assert.deepEqual(pixels, color);
     const next = 'Updated from linked device';
     const gray = jpegFixture({ gray: true });
     f.relay.avatar = () => ({ bytes: profileCodec.sealAvatar(accountKey, gray) });
@@ -160,11 +170,11 @@ test('primary phone and another linked device refresh only the own ACI with the 
     await h.phoneSends([sent(++h.clock.now)], { sender: other });
     assert.equal(await within(f.ownRefreshes[1], 'second linked-device refresh'), 'updated');
     ui.tick();
-    await ui.until(() => ui.row(next) && ui.by('conversation-name').textContent === next
-      && ui.by('details-about').textContent === 'Linked update' && portraits(next).every((p) => p?.length === 8 * 8 * 4),
+    await ui.until(() => labelled(next)
+      && ui.by('details-about').textContent === 'Linked update' && portraits().every((p) => p?.length === 8 * 8 * 4),
     'same window shows linked-device profile and replacement portrait');
-    const replacement = Uint8Array.from(portraits(next)[0]);
-    for (const pixels of portraits(next)) assert.deepEqual(Uint8Array.from(pixels), replacement);
+    const replacement = shown[0];
+    for (const pixels of shown) assert.deepEqual(pixels, replacement);
     assert.notDeepEqual(replacement.subarray(0, 4), color.subarray(0, 4));
     await h.deliver([frame]);
     await h.phoneSends([sent(++h.clock.now)], { sourceAci: alice });
