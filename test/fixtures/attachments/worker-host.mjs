@@ -15,6 +15,8 @@ if (mode === 'env') {
   const deliver = (data) => { for (const fn of registered) fn({ data }); };
   process.on('message', (data) => {
     if (mode === 'hang') { process.stderr.write('received\n'); return; }
+    if (mode === 'exit') { process.disconnect(); return; }
+    if (mode === 'malformed') { process.send({ v: data.v, id: data.id, ok: true, bytes: 'not pixels' }); return; }
     if (ready) deliver(data); else queued.push(data);
   });
   process.parentPort = { on: (event, fn) => { if (event === 'message') registered.push(fn); }, postMessage: (message) => { process.send(message); } };

@@ -73,7 +73,7 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.
       'privacy.status', 'privacy.set',
       // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref).
-      'notify.next']);
+      'notify.next', 'profiles.view']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {
@@ -150,5 +150,7 @@ test('the sandboxed preload bridges exactly the registry channels', async () => 
   assert.ok(list, 'preload declares its frozen channel list');
   assert.deepEqual(JSON.parse(list[1].replaceAll("'", '"')), Object.keys(capabilities));
   assert.match(source, /exposeInMainWorld\('msgr', Object\.freeze\(\{ invoke:/);
-  assert.doesNotMatch(source, /ipcRenderer\.(send|on|once|sendSync|postMessage)\b/);
+  assert.doesNotMatch(source, /ipcRenderer\.(send|once|sendSync|postMessage)\b/);
+  assert.deepEqual([...source.matchAll(/ipcRenderer\.on\(([^,]+),/g)].map((match) => match[1]), ["'profiles.invalidated'"]);
+  assert.match(source, /ipcRenderer\.on\('profiles\.invalidated', \(\) => window\.dispatchEvent\(new Event\('msgr:profiles-invalidated'\)\)\)/);
 });

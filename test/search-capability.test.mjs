@@ -23,7 +23,7 @@ test('the registry gains exactly search.run, search.result, messages.open and me
   // MSGR-15.2-DESKTOP's three safety.* channels, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read
   // (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair; MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs), last.
   // ... and MSGR-14.9-DESKTOP's three timer channels after them.
-  assert.deepEqual(Object.keys(capabilities).slice(-78, -72), [...channels, 'chats.layout', 'chats.setLayout']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
+  assert.deepEqual(Object.keys(capabilities).slice(-79, -73), [...channels, 'chats.layout', 'chats.setLayout']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
@@ -164,7 +164,7 @@ test('nothing identifying crosses IPC: every response string is a 32-hex ref, a 
     // (MSGR-14.2-DESKTOP) is one of three words. MSGR-14.10-DESKTOP: a row's `kind` is text. MSGR-11.76-DESKTOP: the dotted
     // number is admitted for the `revision` field ONLY, never as any other field's value.
     const admitted = (key, s) => s === '' || s === 'text' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s)
-      || (key === 'revision' && /^\d+\.\d+$/.test(s)) || /^(sent|delivered|read)$/.test(s)
+      || (key === 'revision' && /^\d+\.\d+(\.\d+)?$/.test(s)) || /^(sent|delivered|read)$/.test(s) // MSGR-15.18-DESKTOP: + the profile revision once profiles moved
       || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s);
     assert.ok(fields.some(([key]) => key === 'revision'), 'a messages.open revision was checked');
     for (const [key, s] of fields) assert.ok(admitted(key, s), `${key}: ${s}`);

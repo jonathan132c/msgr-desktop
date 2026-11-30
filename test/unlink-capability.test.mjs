@@ -46,7 +46,7 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     // MSGR-16.1-DESKTOP: the Privacy screen's settings (no device, code or provisioning).
     'privacy.status', 'privacy.set',
     // MSGR-19.6-DESKTOP: the in-window reaction notification feed (no device, code or provisioning).
-    'notify.next']);
+    'notify.next', 'profiles.view']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.

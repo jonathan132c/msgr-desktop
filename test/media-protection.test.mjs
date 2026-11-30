@@ -11,10 +11,22 @@ import { fileURLToPath } from 'node:url';
 import { createMediaProtection } from '../dist/main/media-protection.js';
 
 const src = new URL('../src/', import.meta.url);
-/** SHA-256 of src/main/media-protection.ts as MSGR-14.20-DESKTOP shipped it (f9fd38b), LF line ends. */
-const protectionDigest = '87a625f2d11372b0eb8840f7e55e0be4eddf0e4bb4682aa0260a07735081f425';
+/** SHA-256 of src/main/media-protection.ts, LF line ends: as MSGR-14.20-DESKTOP shipped it (f9fd38b), re-pinned by
+ *  MSGR-15.18-DESKTOP after review: only the optional `changed` port was added (profile portraits withdraw on the same
+ *  transitions); revealAllowed(), reasons() and the revision's increments are unchanged for the thumbnails and viewer. */
+const protectionDigest = '321ec0edc96d3d01c974a1d0514abcdf2137cea4a9fba45e6258aa4568502fb7';
 const read = (path) => readFile(new URL(path, src), 'utf8');
 
+test('MSGR-15.18-DESKTOP: the optional changed port fires once per hide / lock transition, never on a repeat', () => {
+  let calls = 0;
+  const p = createMediaProtection({ linked: () => true, changed: () => { calls++; } }, { hidden: false });
+  p.windowHidden(false); p.screenLocked(false);
+  assert.equal(calls, 0);
+  p.windowHidden(true); p.windowHidden(true); p.screenLocked(true); p.screenLocked(true);
+  assert.deepEqual([calls, p.revision()], [2, 2]);
+  p.windowHidden(false); p.screenLocked(false);
+  assert.deepEqual([calls, p.revision(), p.revealAllowed()], [4, 4, true]);
+});
 test('shown, unlocked and linked: thumbnails may be revealed', () => {
   const p = createMediaProtection({ linked: () => true }, { hidden: false, locked: false });
   assert.deepEqual([p.revealAllowed(), p.reasons()], [true, { hidden: false, locked: false, unlinked: false }]);

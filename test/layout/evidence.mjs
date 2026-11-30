@@ -73,7 +73,7 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-11.59-DESKTOP: the link screen width measurement.
   'test/layout/link-width.mjs',
   // MSGR-14.28-DESKTOP: the emoji-only rule the entrypoint loads before search.js (its rows measured by test/layout/text-size.mjs).
-  'src/renderer/emoji-only.js']);
+  'src/renderer/emoji-only.js', 'src/renderer/profile.js']);
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */

@@ -113,7 +113,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   };
   sync = createInitialSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
     enqueue: (input) => session.enqueue(input), received: () => mailbox.history().received, now: () => clock.now,
-    changed: () => hooks.protectedChanged?.(),
+    changed: () => hooks.protectedChanged?.(), snapshotApplied: () => hooks.snapshotApplied?.(),
     timer: (fn, ms) => { const t = { ms, cancelled: false, fired: false, fn: () => { t.fired = true; fn(); } }; timers.push(t); return () => { t.cancelled = true; }; },
     ...(account ? { account: (envelope, plaintext) => accountSync.apply(envelope, plaintext) } : {}) });
   // MSGR-12.11-DESKTOP: the account-state sync composed exactly as main.ts composeAccountSync() does, over the REAL on-device
@@ -124,7 +124,8 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   if (account) {
     accountSync = createAccountSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
       enqueue: (input) => session.enqueue(input), now: () => clock.now, history: () => search, activity: () => chats,
-      drafts: () => hooks.drafts?.() ?? null, exclusive: (work) => sync.exclusive(work), changed: () => hooks.protectedChanged?.() });
+      drafts: () => hooks.drafts?.() ?? null, exclusive: (work) => sync.exclusive(work), changed: () => hooks.protectedChanged?.(),
+      refreshOwnProfile: () => hooks.refreshOwnProfile?.() });
   }
   const connect = () => session.attach({ send: (text) => { acks.push(text); return true; } });
   let sink = autoConnect ? connect() : null;

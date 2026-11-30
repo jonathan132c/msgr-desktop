@@ -95,6 +95,9 @@ export interface SyncPorts {
   store(): SyncStore | null;
   /** Revalidate protected output after a snapshot may have changed listed-chat authorization. */
   changed?(): void;
+  snapshotApplied?(): void;
+  conversationTitle?(conversation: SyncedConversation, state: AppliedState): string;
+  profileRevision?(): number;
   /** The own-device session layer for this linked device over this store (link-native.ts ownDeviceSessions), or null. */
   sessions(ready: Ready): OwnDeviceSessions | null;
   /** GET /v1/keys/<aci>/<deviceId> decoded (sync-codec decodeKeyBundle), or null. */
@@ -282,6 +285,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
         // progress writes or chunk cleanup can wait, including when a partially applied store write fails.
         try { await store.put(syncNamespace, linkedStateRecordId, mergeSnapshot(previous, state, key)); }
         finally { ports.changed?.(); }
+        ports.snapshotApplied?.();
       }
     } else counts['invalid-snapshot']++;
     progress.done = [...progress.done, p.snapshotId].slice(-rememberedSnapshots);
@@ -409,10 +413,11 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
         const state = readApplied(r.store);
         if (!state) return Object.freeze({ state: readProgress(r.store).pending ? 'receiving' : 'requesting', ...none });
         const requests = state.conversations.filter((c) => c.requestState === 'pending').length;
-        const shown = state.conversations.filter((c) => c.requestState === 'accepted').map((c) => [c.title ?? '', c.pinned]);
+        const shown = state.conversations.filter((c) => c.requestState === 'accepted').map((c) => [ports.conversationTitle?.(c, state) ?? c.title ?? '', c.pinned]);
         return Object.freeze({ state: 'applied', contacts: state.contacts.length, groups: state.groups.length,
           conversations: state.conversations.length - requests, requests, readReceipts: state.settings.readReceipts,
-          typingIndicators: state.settings.typingIndicators, linkPreviews: state.settings.linkPreviews, revision: fnv(JSON.stringify(shown)) });
+          typingIndicators: state.settings.typingIndicators, linkPreviews: state.settings.linkPreviews,
+          revision: fnv(JSON.stringify(ports.profileRevision ? [shown, ports.profileRevision()] : shown)) });
       } catch { return Object.freeze({ state: 'unavailable', ...none }); }
     },
     conversations(): readonly ConversationRow[] {
@@ -421,7 +426,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       if (!state) return Object.freeze([]);
       return Object.freeze(state.conversations.filter((c) => c.requestState === 'accepted')
         .sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-        .map((c) => Object.freeze({ title: c.title ?? '', kind: c.kind, pinned: c.pinned })));
+        .map((c) => Object.freeze({ title: ports.conversationTitle?.(c, state) ?? c.title ?? '', kind: c.kind, pinned: c.pinned })));
     },
     matchContact(numberHash: string): string | null {
       try { return view()?.contacts.find((c) => c.numberHashes.includes(numberHash))?.aci ?? null; } catch { return null; }

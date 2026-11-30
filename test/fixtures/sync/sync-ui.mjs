@@ -26,7 +26,7 @@ export async function loadSyncUi(answer) {
   const window = {};
   vm.runInNewContext(preload, { require: (name) => {
     if (name !== 'electron') throw new Error('unexpected preload dependency');
-    return { contextBridge: { exposeInMainWorld: (key, value) => { window[key] = value; } }, ipcRenderer: { invoke } };
+    return { contextBridge: { exposeInMainWorld: (key, value) => { window[key] = value; } }, ipcRenderer: { invoke, on() {} } };
   } });
   const timers = []; let armed = 0, onArm = () => {};
   const setTimeout = (fn, ms) => { timers.push({ fn, ms }); armed++; onArm(); return armed; };

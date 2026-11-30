@@ -3,7 +3,11 @@
   "ticket": "MSGR-13.10-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
+<<<<<<< Updated upstream
   "startedAt": "2026-11-29T03:07:05.864Z",
+=======
+  "startedAt": "2026-11-30T18:36:31.288Z",
+>>>>>>> Stashed changes
   "device": {
     "platform": "darwin",
     "arch": "arm64",
@@ -20,7 +24,11 @@
     "chrome": "156.0.8078.48",
     "node": "24.22.0",
     "commit": "25200b1e7ee10fa49248c56da94713220e273f04",
+<<<<<<< Updated upstream
     "sourceDigest": "135ccad6e0787ac7181ba17830c79da5b68fa290fb2ff2daae0d818e01f5039d",
+=======
+    "sourceDigest": "8fc5d5389300b73248a111c1fc2b89a509e429a97b2d8abd2356b51f7831d02e",
+>>>>>>> Stashed changes
     "secretStore": "test fixture wrap (fake-secret-store.mjs), real AES-256-GCM records",
     "window": {
       "width": 1280,
@@ -41,6 +49,7 @@
     "runs": 41,
     "perOpen": [
       {
+<<<<<<< Updated upstream
         "loadedMs": 77.7,
         "firstFrameMs": 83,
         "paintMs": 91
@@ -112,11 +121,128 @@
       },
       {
         "loadedMs": 13.1,
+=======
+        "loadedMs": 82.4,
+        "firstFrameMs": 84.9,
+        "paintMs": 93.3
+      },
+      {
+        "loadedMs": 15.1,
         "firstFrameMs": 16.2,
         "paintMs": 24.6
       },
       {
+        "loadedMs": 15.2,
+>>>>>>> Stashed changes
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 15.5,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.6
+      },
+      {
+<<<<<<< Updated upstream
         "loadedMs": 14.4,
+=======
+        "loadedMs": 15.3,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 13.7,
+        "firstFrameMs": 15.4,
+        "paintMs": 24
+      },
+      {
+        "loadedMs": 14.2,
+        "firstFrameMs": 16.9,
+        "paintMs": 24.2
+      },
+      {
+        "loadedMs": 13.7,
+        "firstFrameMs": 17.2,
+        "paintMs": 25.5
+      },
+      {
+        "loadedMs": 14.1,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 14,
+        "firstFrameMs": 16.1,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 12.9,
+        "firstFrameMs": 15.2,
+        "paintMs": 32
+      },
+      {
+        "loadedMs": 13.3,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.2
+      },
+      {
+        "loadedMs": 14.7,
+        "firstFrameMs": 16.6,
+        "paintMs": 25
+      },
+      {
+        "loadedMs": 13.8,
+        "firstFrameMs": 15.4,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 13.9,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 14,
+        "firstFrameMs": 16.1,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 13.8,
+        "firstFrameMs": 15.6,
+        "paintMs": 24.1
+      },
+      {
+        "loadedMs": 14.2,
+        "firstFrameMs": 15.9,
+        "paintMs": 24.2
+      },
+      {
+        "loadedMs": 12.9,
+        "firstFrameMs": 17.2,
+        "paintMs": 25.6
+      },
+      {
+        "loadedMs": 14,
+        "firstFrameMs": 16.5,
+        "paintMs": 33.1
+      },
+      {
+        "loadedMs": 13.8,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 13.5,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 13.3,
+        "firstFrameMs": 15.9,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 12.6,
+>>>>>>> Stashed changes
         "firstFrameMs": 16.3,
         "paintMs": 24.6
       },
@@ -126,6 +252,7 @@
         "paintMs": 23.7
       },
       {
+<<<<<<< Updated upstream
         "loadedMs": 16.3,
         "firstFrameMs": 23.2,
         "paintMs": 32.2
@@ -142,10 +269,24 @@
       },
       {
         "loadedMs": 12.6,
+=======
+        "loadedMs": 12.6,
         "firstFrameMs": 16.4,
         "paintMs": 24.7
       },
       {
+        "loadedMs": 12.9,
+        "firstFrameMs": 16.4,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 11.9,
+>>>>>>> Stashed changes
+        "firstFrameMs": 16.4,
+        "paintMs": 24.7
+      },
+      {
+<<<<<<< Updated upstream
         "loadedMs": 12.7,
         "firstFrameMs": 16.2,
         "paintMs": 23.8
@@ -232,10 +373,34 @@
       },
       {
         "loadedMs": 12.1,
+=======
+        "loadedMs": 11.6,
+        "firstFrameMs": 16.5,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 11.9,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 12.1,
+        "firstFrameMs": 16.4,
+        "paintMs": 24.8
+      },
+      {
+        "loadedMs": 12.3,
+        "firstFrameMs": 15.5,
+        "paintMs": 24.8
+      },
+      {
+        "loadedMs": 11.7,
+>>>>>>> Stashed changes
         "firstFrameMs": 16.3,
         "paintMs": 24.6
       },
       {
+<<<<<<< Updated upstream
         "loadedMs": 12.8,
         "firstFrameMs": 16.2,
         "paintMs": 24
@@ -250,21 +415,77 @@
     "warmP50Ms": 24.6,
     "warmP95Ms": 33,
     "warmMaxMs": 33.8
+=======
+        "loadedMs": 11.6,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.8
+      },
+      {
+        "loadedMs": 12,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 13.5,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 12.9,
+        "firstFrameMs": 16.4,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 12.2,
+        "firstFrameMs": 15.5,
+        "paintMs": 23.8
+      },
+      {
+        "loadedMs": 13.2,
+        "firstFrameMs": 17.2,
+        "paintMs": 25.5
+      },
+      {
+        "loadedMs": 12.6,
+        "firstFrameMs": 16,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 12.9,
+        "firstFrameMs": 15.9,
+        "paintMs": 24.2
+      }
+    ],
+    "firstPaintMs": 93.3,
+    "warmP50Ms": 24.6,
+    "warmP95Ms": 25.6,
+    "warmMaxMs": 33.1
+>>>>>>> Stashed changes
   },
   "scroll": {
     "scrollRangePx": 17746,
     "viewportPx": 633,
     "frames": 241,
+<<<<<<< Updated upstream
     "durationMs": 2000.1,
     "meanFps": 119.99,
     "p50FrameMs": 8.3,
     "p95FrameMs": 9.3,
     "maxFrameMs": 9.4,
     "longFrames": 0,
+=======
+    "durationMs": 2514.6,
+    "meanFps": 95.44,
+    "p50FrameMs": 8.4,
+    "p95FrameMs": 19.5,
+    "maxFrameMs": 106.4,
+    "longFrames": 11,
+>>>>>>> Stashed changes
     "trace": [
       0,
-      8.3,
+      8.4,
       16.7,
+<<<<<<< Updated upstream
       25,
       32.4,
       40.8,
@@ -503,11 +724,252 @@
       1983.4,
       1991.7,
       2000.1
+=======
+      26,
+      34.3,
+      42.1,
+      51,
+      59.3,
+      67.7,
+      76,
+      84.3,
+      92.6,
+      100,
+      108.3,
+      117.7,
+      126.2,
+      134.2,
+      142.7,
+      150.9,
+      161.1,
+      167.4,
+      175,
+      184.3,
+      192.6,
+      200.9,
+      208.4,
+      217.7,
+      225.9,
+      234.3,
+      242.6,
+      250.9,
+      259.3,
+      267.6,
+      275.9,
+      284.3,
+      292.7,
+      300.9,
+      309.2,
+      317.6,
+      325.3,
+      334.3,
+      342.6,
+      351,
+      359.3,
+      367.6,
+      375.9,
+      384.3,
+      392.6,
+      401,
+      409.3,
+      417.6,
+      425.9,
+      434.3,
+      442.5,
+      451,
+      459.3,
+      467.7,
+      477.4,
+      484.1,
+      494.8,
+      502.8,
+      519.1,
+      527.3,
+      533.4,
+      542.6,
+      569.4,
+      575.7,
+      584.3,
+      592.6,
+      601,
+      608.4,
+      657.1,
+      667.7,
+      676,
+      683.4,
+      691.7,
+      700.1,
+      715.7,
+      719.4,
+      725.8,
+      734.3,
+      745.2,
+      750.7,
+      764.7,
+      767,
+      776,
+      784.2,
+      793.9,
+      800.6,
+      809.4,
+      816.7,
+      826,
+      836.5,
+      842.8,
+      851,
+      858.4,
+      867.6,
+      875.9,
+      884.3,
+      892.5,
+      902.3,
+      910.7,
+      917.3,
+      926,
+      933.7,
+      942.3,
+      951,
+      959.2,
+      969,
+      980.5,
+      983.7,
+      995.8,
+      1000.5,
+      1009.7,
+      1017,
+      1032.3,
+      1036.1,
+      1042.2,
+      1050.4,
+      1060.5,
+      1067.2,
+      1077.4,
+      1084.1,
+      1091.9,
+      1102.9,
+      1132.1,
+      1182.8,
+      1183.5,
+      1192.7,
+      1201,
+      1211.5,
+      1217.3,
+      1226,
+      1234.2,
+      1242.6,
+      1294.4,
+      1300.8,
+      1314.9,
+      1316.9,
+      1325.1,
+      1334.4,
+      1344.8,
+      1350.2,
+      1362.6,
+      1367.1,
+      1375.5,
+      1383.5,
+      1391.7,
+      1400.3,
+      1409.4,
+      1417.6,
+      1425.9,
+      1434.3,
+      1441.7,
+      1451,
+      1459,
+      1467.6,
+      1475.9,
+      1484.3,
+      1492.6,
+      1501,
+      1509.2,
+      1517.6,
+      1525.9,
+      1534.2,
+      1550,
+      1559.3,
+      1567.9,
+      1583.3,
+      1592.7,
+      1600.9,
+      1609.3,
+      1617.6,
+      1637.1,
+      1646.3,
+      1650,
+      1659.3,
+      1667.6,
+      1675,
+      1684.4,
+      1691.7,
+      1701,
+      1709.2,
+      1717.6,
+      1725.9,
+      1734.3,
+      1748.1,
+      1775.8,
+      1822,
+      1825.4,
+      1834.4,
+      1851,
+      1859.3,
+      1867.7,
+      1875.9,
+      1885.8,
+      1892.5,
+      1900.1,
+      1909.4,
+      1917.6,
+      1925.1,
+      1935.8,
+      1944.5,
+      1950.7,
+      1960.7,
+      2012.9,
+      2025,
+      2036.8,
+      2048.3,
+      2050.3,
+      2059.3,
+      2068.8,
+      2104,
+      2125.1,
+      2134.4,
+      2142.6,
+      2157.9,
+      2169.4,
+      2175.1,
+      2184.4,
+      2290.8,
+      2301,
+      2309.3,
+      2324.8,
+      2336.7,
+      2342.3,
+      2351,
+      2358.9,
+      2373.7,
+      2375.6,
+      2385.5,
+      2394.3,
+      2400.7,
+      2409.3,
+      2416.9,
+      2425.4,
+      2434.4,
+      2443.5,
+      2450.4,
+      2459.4,
+      2514.6
+>>>>>>> Stashed changes
     ],
-    "reportedRun": 2,
+    "reportedRun": 1,
     "runs": [
       {
         "frames": 241,
+<<<<<<< Updated upstream
         "durationMs": 1999.9,
         "meanFps": 120.01,
         "p50FrameMs": 8.3,
@@ -550,11 +1012,56 @@
         "p95FrameMs": 9.3,
         "maxFrameMs": 9.4,
         "longFrames": 0
+=======
+        "durationMs": 2141.7,
+        "meanFps": 112.06,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 11.6,
+        "maxFrameMs": 68.9,
+        "longFrames": 2
+      },
+      {
+        "frames": 241,
+        "durationMs": 2514.6,
+        "meanFps": 95.44,
+        "p50FrameMs": 8.4,
+        "p95FrameMs": 19.5,
+        "maxFrameMs": 106.4,
+        "longFrames": 11
+      },
+      {
+        "frames": 241,
+        "durationMs": 2058.3,
+        "meanFps": 116.6,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 9.3,
+        "maxFrameMs": 56.4,
+        "longFrames": 1
+      },
+      {
+        "frames": 241,
+        "durationMs": 3658.5,
+        "meanFps": 65.6,
+        "p50FrameMs": 9,
+        "p95FrameMs": 53,
+        "maxFrameMs": 106.2,
+        "longFrames": 31
+      },
+      {
+        "frames": 241,
+        "durationMs": 2516.6,
+        "meanFps": 95.37,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 23.8,
+        "maxFrameMs": 78.3,
+        "longFrames": 11
+>>>>>>> Stashed changes
       }
     ]
   },
   "comparison": {
     "baseScrollP95FrameMs": 10.2,
+<<<<<<< Updated upstream
     "scrollP95FrameMs": 9.3,
     "deltaMs": -0.9,
     "withinBase": true,
@@ -564,15 +1071,33 @@
     ],
     "passSpreadMs": 0.5,
     "baseWithinPasses": false
+=======
+    "scrollP95FrameMs": 19.5,
+    "deltaMs": 9.3,
+    "withinBase": false,
+    "passP95RangeMs": [
+      9.3,
+      53
+    ],
+    "passSpreadMs": 43.7,
+    "baseWithinPasses": true
+>>>>>>> Stashed changes
   },
   "targets": {
     "openPaint": {
       "proposedMs": 300,
       "metric": "p95 over the warm opens of: row click -> the animation frame after the first frame that started after the transcript load landed (that load's frame has been presented)",
+<<<<<<< Updated upstream
       "measuredMs": 33,
       "warmMet": true,
       "coldMetric": "the first (cold, uncached derive) open of: the same row click -> presented-frame measurement",
       "coldMs": 91,
+=======
+      "measuredMs": 25.6,
+      "warmMet": true,
+      "coldMetric": "the first (cold, uncached derive) open of: the same row click -> presented-frame measurement",
+      "coldMs": 93.3,
+>>>>>>> Stashed changes
       "coldMet": true,
       "met": true
     },
@@ -580,7 +1105,11 @@
       "proposedFps": 60,
       "floorFps": 59,
       "metric": "mean frames per second over the programmatic scroll, from the recorded requestAnimationFrame timestamps",
+<<<<<<< Updated upstream
       "measuredFps": 119.99,
+=======
+      "measuredFps": 95.44,
+>>>>>>> Stashed changes
       "met": true
     }
   }

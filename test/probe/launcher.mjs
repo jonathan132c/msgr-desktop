@@ -34,6 +34,7 @@ import * as deviceStoreModule from '../../dist/main/device-store.js';
 import * as secretStoreModule from '../../dist/main/secret-store.js';
 import { openDiagnosticsCipher } from '../../dist/main/diagnostics-crypto.js';
 import { windowPreferences } from '../../dist/main/security.js';
+import { profileInvalidatedChannel } from '../../dist/main/profile-boundary.js';
 import { nativeBoundary } from '../../dist/main/native-boundary.js';
 import { updateBoundary } from '../../dist/main/update-boundary.js';
 import { createUpdater } from '../../dist/main/updater.js';
@@ -107,8 +108,13 @@ async function probe() {
   const surface = await run("JSON.stringify({ keys: Object.keys(window.msgr), frozen: Object.isFrozen(window.msgr), " +
     "ipc: typeof window.ipcRenderer })", 'bridge surface');
   const parsed = JSON.parse(surface);
+  await run(`window.profileSignal = new Promise((resolve) => {
+    window.addEventListener('msgr:profiles-invalidated', (event) => resolve(!('detail' in event)), { once: true });
+  }); true`, 'profile invalidation listener armed');
+  wc.send(profileInvalidatedChannel);
+  const profileSignal = await run('const observed = window.profileSignal; delete window.profileSignal; observed', 'payload-free profile invalidation');
   check('bridge surface is exactly window.msgr.invoke', JSON.stringify(parsed.keys) === '["invoke"]' && parsed.frozen === true
-    && parsed.ipc === 'undefined', parsed);
+    && parsed.ipc === 'undefined' && profileSignal, { ...parsed, profileSignal });
 
   // Global-surface diff: the same entrypoint in a hidden window with the pinned windowPreferences() and NO
   // preload is the baseline (Chromium's own globals, e.g. CustomElementRegistry). The production window may add

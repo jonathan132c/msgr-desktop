@@ -71,7 +71,8 @@ test('consumed text: the production encoder writes the content-schema.md vectors
   // Reading rules: unknown fields are ignored (a profile key, a future field); a negative timer is Unsupported. MSGR-14.4-DESKTOP
   // reads the quote (test/message-quote-contract.test.mjs pins it against the published vector).
   const keyed = '{"body":"Yes","kind":"text","profileKey":"ERERERERERERERERERERERERERERERERERERERERERE=","timestamp":2,"v":1}';
-  assert.deepEqual(decodePeerDocument(padded(keyed)), { kind: 'text', timestamp: 2, body: 'Yes', expireTimerSeconds: null });
+  assert.deepEqual(decodePeerDocument(padded(keyed)), { kind: 'text', timestamp: 2, body: 'Yes', expireTimerSeconds: null,
+    profileKey: 'ERERERERERERERERERERERERERERERERERERERERERE=' });
   assert.equal(decodePeerDocument(padded('{"body":"x","expireTimerSeconds":-1,"kind":"text","timestamp":1,"v":1}')), null);
   assert.deepEqual(decodePeerDocument(padded('{"kind":"sticker","pack":"cats","timestamp":1800000360000,"v":1}')), { kind: 'other' });
   for (const [body, timer] of [['', 0], ['   ', 0], ['x'.repeat(maxSendLength + 1), 0], ['ok', -1]]) assert.throws(() => encodeText(1, body, timer), /text refused/);

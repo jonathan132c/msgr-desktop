@@ -51,6 +51,7 @@
     const mention = el('span', 'chat-row-mention'), badge = el('span', 'chat-row-badge');
     avatar.setAttribute('aria-hidden', 'true'); mention.textContent = '@';
     top.append(name, time); bottom.append(preview, mention, badge); text.append(top, bottom); row.append(avatar, text);
+    avatar.dataset.profileRef = ref;
     const parts = { row, avatar, name, time, preview, mention, badge };
     made.set(ref, parts);
     return parts;

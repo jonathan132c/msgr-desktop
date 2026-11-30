@@ -55,6 +55,8 @@
       ? `${copy.applied} ${requests} message ${requests === 1 ? 'request' : 'requests'}.` : copy[s.state]);
     write(settings, s.state === 'applied' ? [onOff('Read receipts', s.readReceipts), onOff('Link previews', s.linkPreviews)].join(' · ') : '');
     region.dataset.state = s.state;
+    const revision = String(s.revision ?? 0);
+    if (region.dataset.revision !== revision) region.dataset.revision = revision;
   };
   const unavailable = { state: 'unavailable', conversations: 0, requests: 0, contacts: 0, groups: 0 };
   if (!bridge) { render(unavailable); return; }
