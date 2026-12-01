@@ -165,8 +165,16 @@
   function accessChanged() {
     withdrawPixels(); void refresh();
   }
-  window.addEventListener('msgr:profiles-invalidated', accessChanged);
-  document.addEventListener('visibilitychange', accessChanged);
+  // No main-to-renderer push: while a refresh is still awaiting replies, the poll asks the first row once more over the
+  // same profiles.view channel. A protected answer or a moved revision (profile, snapshot, account-state block / accept
+  // or protection change) withdraws every portrait and drops the replies still in flight before they can paint.
+  async function check() {
+    const first = candidates(rows).find((item) => item.ref === (header.dataset.profileRef || '')) ?? candidates(rows)[0];
+    if (!first || !visible()) return;
+    const started = generation, answer = await ask(first.ref);
+    if (pending && started === generation && visible() && (!answer || answer.state === 'protected' || (revision !== -1 && answer.revision !== revision))) accessChanged();
+  }
+  document.addEventListener('visibilitychange', () => { accessChanged(); if (!document.hidden && !timer) poll(); });
   rows.addEventListener('msgr:chats', () => { void refresh(); });
   new MutationObserver(() => { void refresh(); }).observe(header, { attributes: true, attributeFilter: ['data-profile-ref'] });
   new MutationObserver(accessChanged).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
@@ -176,6 +184,15 @@
   }).observe(workspace, { attributes: true, attributeFilter: ['data-details'] });
   const sync = by('sync');
   if (sync) new MutationObserver(() => { void refresh(); }).observe(sync, { attributes: true, attributeFilter: ['data-revision'] });
-  const poll = () => { void refresh(); setTimeout(poll, 500); };
+  // The poll stops while the page is hidden (visibilitychange restarts it) and backs off from 500 ms to 2 s while the
+  // revision stays put; any move returns it to 500 ms.
+  let timer = 0, delay = 500;
+  function poll() {
+    timer = 0;
+    if (document.hidden) return;
+    const before = revision;
+    timer = setTimeout(poll, delay);
+    void (pending ? check() : refresh()).then(() => { delay = revision !== -1 && revision === before ? Math.min(delay * 2, 2000) : 500; });
+  }
   poll();
 })();

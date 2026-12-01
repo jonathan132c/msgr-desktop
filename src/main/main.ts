@@ -86,7 +86,7 @@ import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
 import { createProfiles, displayName, httpsProfile, profileResponseLimit } from './profile.js';
-import { observeProfileAccess, profileBoundary, profileInvalidatedChannel } from './profile-boundary.js';
+import { profileBoundary } from './profile-boundary.js';
 import { syncBoundary } from './sync-boundary.js';
 import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';
 import { unlinkBoundary } from './unlink-boundary.js';
@@ -135,12 +135,6 @@ const diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'dia
 });
 function diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }
 let mainWindow: BrowserWindow | null = null;
-function invalidateProfileViews(): void {
-  try {
-    const contents = mainWindow?.webContents;
-    if (contents && !contents.isDestroyed() && contents.getURL() === entrypoint) contents.send(profileInvalidatedChannel);
-  } catch { /* the window or its frame can close during invalidation */ }
-}
 const appIconPath = (): string => fileURLToPath(new URL(
   nativeTheme.shouldUseDarkColors ? '../assets/app-icon-dark.png' : '../assets/app-icon-light.png', import.meta.url));
 function updateAppIcon(): void {
@@ -203,7 +197,7 @@ export async function composeLink(): Promise<LinkFlow> {
   link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
     store: opened.store, now: Date.now, timer: linkTimer, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); void refreshOwn(); },
     history: (handoff) => historyImport.accept(handoff) });
-  void initialSync.start(); void messages.start(); void historyImport.resume(); profilesOpened(opened.store);
+  void initialSync.start(); void messages.start(); void historyImport.resume(); profilesOpened();
   if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
   void prekeys.kick();
   return link;
@@ -306,8 +300,7 @@ export const media = createMediaDecoder(spawnMediaWorker);
 // The ONE window media protection (MSGR-14.20-DESKTOP): no image-derived pixels while the window is hidden or minimized, the
 // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
 // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
-export const protection = voiceProtection(createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync',
-  changed: invalidateProfileViews }),
+export const protection = voiceProtection(createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' }),
   { protect: () => voice.protect() });
 const ownAci = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; };
 function composeProfiles() {
@@ -317,10 +310,10 @@ function composeProfiles() {
 }
 let profiles = composeProfiles();
 export const refreshOwn = () => profiles.refreshOwn();
-// MSGR-15.18-DESKTOP: once a stored account's store is open, profile record changes invalidate the renderer's portraits
-// and the known-contact sweep and own refresh start (launch).
-function profilesOpened(store: DeviceStore): void {
-  observeProfileAccess(store, invalidateProfileViews); void profiles.refreshKnown('launch'); void refreshOwn();
+// MSGR-15.18-DESKTOP: once a stored account's store is open, the known-contact sweep and own refresh start (launch). The
+// renderer learns of profile, access and protection changes only by asking: profiles.view's revision moves with them.
+function profilesOpened(): void {
+  void profiles.refreshKnown('launch'); void refreshOwn();
 }
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
@@ -492,10 +485,7 @@ function composeUnlink(): UnlinkService {
   const send = httpsAuthed(origin);
   const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
-    stopLink: () => { voiceSuspended = true; voice.protect(); link.stop();
-      link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured');
-      invalidateProfileViews();
-    },
+    stopLink: () => { voiceSuspended = true; voice.protect(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate
     // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.

@@ -71,7 +71,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
   block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false,
-  profiles: withProfiles = false, onProfileInvalidated } = {}) {
+  profiles: withProfiles = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -658,7 +658,6 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-14.24-DESKTOP: with `voice: true` the production voice-note controls run last, as in index.html.
   if (withVoice) vm.runInContext(voiceSource, context);
   if (profileSource) {
-    onProfileInvalidated?.(() => root.dispatch('msgr:profiles-invalidated'));
     for (const node of [body, workspace, byId.get('sync'), byId.get('conversation-avatar')]) {
       node.dataset = new Proxy(node.dataset, { set(t, key, value) { t[key] = String(value); attributed(node, key); notify(); return true; } });
     }

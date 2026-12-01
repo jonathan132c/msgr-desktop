@@ -31,8 +31,6 @@ export interface DeviceStore {
   ids(namespace: Namespace): readonly string[];
   /** Main-process invalidation only: stable until this record commits; refuses after close. Never persisted or sent. */
   recordToken(namespace: Namespace, id: string): symbol;
-  /** Main-process listeners run after the specified records commit. */
-  observeRecords(records: readonly (readonly [Namespace, string])[], changed: () => void): void;
   /** Persists a JSON-serializable value, encrypted, before resolving. */
   put(namespace: Namespace, id: string, value: unknown): Promise<void>;
   putAttachment(id: string, bytes: Uint8Array): Promise<void>;
@@ -145,8 +143,6 @@ export async function openDeviceStore(dataDir: string, secretStore: SecretStore)
 function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: Map<Namespace, Map<string, unknown>>): DeviceStore {
   let open = true, queue: Promise<void> = Promise.resolve();
   const tokens = new Map<Namespace, Map<string, symbol>>();
-  const observers = new Map<string, Set<() => void>>();
-  const observationKey = (ns: Namespace, id: string) => `${ns}/${id}`;
   const table = (ns: unknown) => {
     const found = open && typeof ns === 'string' ? records.get(ns as Namespace) : undefined;
     if (!found) throw refused();
@@ -163,15 +159,6 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
     queue = next.catch(() => undefined); return next;
   };
   return Object.freeze({
-    observeRecords(watched: readonly (readonly [Namespace, string])[], changed: () => void): void {
-      for (const [ns, id] of watched) {
-        table(ns);
-        const key = observationKey(ns, id);
-        const listeners = observers.get(key) ?? new Set();
-        listeners.add(changed);
-        observers.set(key, listeners);
-      }
-    },
     recordToken(ns: Namespace, id: string): symbol {
       table(ns);
       if (typeof id !== 'string') throw refused();
@@ -202,9 +189,6 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
         entries.set(id, copy);
         const watched = tokens.get(ns);
         if (watched?.has(id)) watched.set(id, Symbol());
-        for (const changed of observers.get(observationKey(ns, id)) ?? []) {
-          try { changed(); } catch { /* a notification cannot change the committed write's outcome */ }
-        }
       });
     },
     async putAttachment(id: string, bytes: Uint8Array): Promise<void> {
@@ -217,7 +201,6 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
       try { return unseal(recordKey, `attachment/${id}`, sealed); } catch { throw refused(); }
     },
     close(): void {
-      observers.clear();
       if (!open) return;
       open = false; recordKey.fill(0); nameKey.fill(0); records.clear(); tokens.clear();
     },

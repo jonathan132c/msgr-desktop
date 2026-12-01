@@ -33,7 +33,7 @@ test('duplicate direct chats preserve their selected phone labels and unchanged 
     f.responses.set(profilePath(own), wire(ownName, { key }));
     f.relay.avatar = () => ({ bytes: profileCodec.sealAvatar(key, jpeg) });
     assert.equal(await f.profiles.refreshOwn(), 'updated');
-    const ui = await loadChatsUi(f.call, { profiles: true, onProfileInvalidated: f.onProfileInvalidated });
+    const ui = await loadChatsUi(f.call, { profiles: true });
     ui.by('sync').hidden = false;
     await ui.rendered(1);
     const self = 'Note to Self';
@@ -67,7 +67,7 @@ test('a visible workspace withdraws portraits and rejects an already authorized 
         retain = false; held.resolve(); await release.promise;
       }
       return answer;
-    }, { profiles: true, onProfileInvalidated: f.onProfileInvalidated });
+    }, { profiles: true });
     ui.by('sync').hidden = false;
     await ui.rendered(1);
     ui.activateButton(ui.row(name), 'Enter');
@@ -79,7 +79,9 @@ test('a visible workspace withdraws portraits and rejects an already authorized 
     await within(held.promise, 'authorized pixels held while workspace remains visible');
     f.protection.screenLocked(true);
     assert.equal(ui.document.hidden, false);
-    assert.ok(old.every((canvas) => canvas.width === 0 && canvas.height === 0));
+    // No push reaches the renderer: the next poll's ask over profiles.view answers protected while the reply is held.
+    ui.tick();
+    await ui.until(() => old.every((canvas) => canvas.width === 0 && canvas.height === 0), 'next poll withdraws the portraits');
     assert.equal(portrait.hidden, false);
     assert.ok(portrait.textContent);
     const allocated = ui.rgbaAllocations.length;
@@ -88,6 +90,7 @@ test('a visible workspace withdraws portraits and rejects an already authorized 
     assert.equal(ui.rgbaAllocations.length, allocated);
     assert.equal(profilePixels(header), null);
     f.protection.screenLocked(false);
+    ui.tick();
     await ui.until(() => profilePixels(header) && profilePixels(portrait), 'unlock repaints freshly authorized portraits');
   } finally { release.resolve(); await f.cleanup(); await m.cleanup(); }
 });
@@ -464,12 +467,14 @@ test('a held authorized member reply cannot paint after that member leaves the a
         retain = false; held.resolve(); await release.promise;
       }
       return answer;
-    }, { profiles: true, onProfileInvalidated: f.onProfileInvalidated });
+    }, { profiles: true });
     ui.by('sync').hidden = false;
     await ui.rendered(1);
     ui.activateButton(ui.row(f.chats.members().find((item) => item.groupId === groupId).row.title), 'Enter');
     await within(held.promise, 'active member pixels held after main authorization');
     await h.store().put(syncNamespace, linkedStateRecordId, state);
+    // The next poll's ask sees profiles.view's revision moved with the snapshot and drops the held roster.
+    ui.tick();
     const roster = ui.by('details-members');
     await ui.until(() => roster.children.length > 0 && !profileMember(ui, name) && profilePixels(ui.row(name)?.children[0]), 'replacement roster and current list rendered');
     const allocated = ui.rgbaAllocations.length;

@@ -4,7 +4,7 @@ import { createMediaDecoder, mediaWorkerEnv, utilityChannel } from '../../../dis
 import { createMediaProtection } from '../../../dist/main/media-protection.js';
 import { createProfiles, httpsProfile } from '../../../dist/main/profile.js';
 import { profileCodec } from '../../../dist/main/profile-codec.js';
-import { observeProfileAccess, profileBoundary } from '../../../dist/main/profile-boundary.js';
+import { profileBoundary } from '../../../dist/main/profile-boundary.js';
 import { httpsAuthed } from '../../../dist/main/unlink-ports.js';
 import { signedTransfer } from '../../../dist/main/attachment-ports.js';
 import { createChats } from '../../../dist/main/chats.js';
@@ -63,7 +63,7 @@ function transport(route, requests) {
   };
 }
 
-export function profileFixture(h, { worker = 'serve', spawn = null, prepare, invalidated } = {}) {
+export function profileFixture(h, { worker = 'serve', spawn = null, prepare } = {}) {
   const responses = new Map(), requests = [], forks = [], exits = [], commits = [];
   const clock = { now: 0 }, relay = { avatar: () => ({ bytes: profileCodec.sealAvatar(peerKey, jpeg) }) };
   const http = transport((call) => {
@@ -97,10 +97,7 @@ export function profileFixture(h, { worker = 'serve', spawn = null, prepare, inv
     media: { prepare(bytes) { decodeCalls++; return prepare ? prepare(bytes) : media.prepare(bytes); } }, transfer: signedTransfer(http) });
   const own = () => h.context().aci ?? null;
   const chats = createChats({ store, linked: () => Boolean(own()), drafts: () => [], now: () => h.clock.now, profileName: profiles.name });
-  let listener;
-  const changed = () => { listener?.(); invalidated?.(); };
-  observeProfileAccess(h.store(), changed);
-  const protection = createMediaProtection({ linked: () => Boolean(own() && store()), changed }, { hidden: false });
+  const protection = createMediaProtection({ linked: () => Boolean(own() && store()) }, { hidden: false });
   const handlers = { ...chatsBoundary(() => chats, () => h.clock.now, profiles.revision), ...profileBoundary({ store, profiles: () => profiles, chats: () => chats, own, protection }) };
   const call = (channel, payload = {}, senderUrl = entrypoint) => dispatchCapability(handlers, { entrypoint, senderUrl, channel, payload });
   const sweeps = [], ownRefreshes = [];
@@ -109,7 +106,6 @@ export function profileFixture(h, { worker = 'serve', spawn = null, prepare, inv
   h.hooks.snapshotApplied = () => sweeps.push(profiles.refreshKnown('snapshot'));
   h.hooks.connected.push(() => sweeps.push(profiles.refreshKnown('reconnect')));
   return { profiles, requests, responses, relay, protection, chats, handlers, call, clock, forks, ownRefreshes, sweeps, commits,
-    onProfileInvalidated: (callback) => { listener = callback; },
     nextCommit: () => nextCommit.promise, decodeCalls: () => decodeCalls,
     async cleanup() { await profiles.stop(); media.stop(); await within(Promise.all(exits), 'isolated worker exits'); } };
 }

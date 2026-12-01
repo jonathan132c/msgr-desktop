@@ -17,7 +17,6 @@
 export interface MediaProtectionPorts {
   /** Whether this computer is linked with an open store right now. */
   linked(): boolean;
-  changed?(): void;
 }
 export interface MediaProtection {
   windowHidden(hidden: boolean): void;
@@ -62,11 +61,11 @@ export function bindScreenLock(monitor: ScreenLockMonitor, p: Pick<MediaProtecti
 }
 export function createMediaProtection(ports: MediaProtectionPorts, initial: Readonly<{ hidden?: boolean; locked?: boolean }> = {}): MediaProtection {
   let hidden = initial.hidden ?? true, locked = initial.locked ?? false, rev = 0;
-  const changed = () => { rev++; ports.changed?.(); };
+  const set = (next: boolean, current: boolean) => { if (next !== current) rev++; return next; };
   const reasons = () => Object.freeze({ hidden, locked, unlinked: ports.linked() !== true });
   return Object.freeze({
-    windowHidden: (value: boolean) => { if (hidden !== (value === true)) { hidden = value === true; changed(); } },
-    screenLocked: (value: boolean) => { if (locked !== (value === true)) { locked = value === true; changed(); } },
+    windowHidden: (value: boolean) => { hidden = set(value === true, hidden); },
+    screenLocked: (value: boolean) => { locked = set(value === true, locked); },
     revealAllowed: () => { const r = reasons(); return !r.hidden && !r.locked && !r.unlinked; },
     reasons,
     revision: () => rev,

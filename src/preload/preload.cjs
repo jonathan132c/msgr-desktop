@@ -67,7 +67,5 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
   'stories.status', 'stories.list', 'stories.setEnabled',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view']);
-// Deliver a fixed DOM signal without forwarding the Electron event or any IPC arguments.
-ipcRenderer.on('profiles.invalidated', () => window.dispatchEvent(new Event('msgr:profiles-invalidated')));
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

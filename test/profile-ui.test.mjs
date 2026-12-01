@@ -122,7 +122,7 @@ test('hide clears backing pixels, stale IPC replies are discarded, and unlock re
         await gate.release.promise;
       }
       return answer;
-    }, { profiles: true, onProfileInvalidated: f.onProfileInvalidated });
+    }, { profiles: true });
     ui.by('sync').hidden = false;
     await ui.rendered(1);
     ui.activateButton(ui.row(name), 'Enter');

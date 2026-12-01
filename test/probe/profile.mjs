@@ -4,7 +4,6 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction, windowPreferences } from '../../dist/main/security.js';
 import { bindScreenLock, bindWindow } from '../../dist/main/media-protection.js';
-import { profileInvalidatedChannel } from '../../dist/main/profile-boundary.js';
 import { utilityChannel, mediaWorkerForkOptions } from '../../dist/main/media-decoder.js';
 import { syncBoundary } from '../../dist/main/sync-boundary.js';
 import { readApplied, syncNamespace, linkedStateRecordId } from '../../dist/main/sync.js';
@@ -54,9 +53,7 @@ async function probe() {
   report.sourceDigest = await digest();
   messageFixture = await messagesFixture();
   const h = messageFixture.h;
-  fixture = profileFixture(h, { invalidated: () => {
-    if (win && !win.isDestroyed() && win.webContents.getURL() === entrypoint) win.webContents.send(profileInvalidatedChannel);
-  }, spawn() {
+  fixture = profileFixture(h, { spawn() {
     worker = utilityProcess.fork(fileURLToPath(new URL('../../dist/main/media-worker.js', import.meta.url)), [], mediaWorkerForkOptions());
     return utilityChannel(worker);
   } });

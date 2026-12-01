@@ -14,24 +14,6 @@ type Store = Pick<DeviceStore, 'get'> & Partial<Pick<DeviceStore, 'recordToken'>
 type Target = { name: string; aci: string | null; groupId: string | null; self: boolean };
 type Listing = ReturnType<typeof derive>;
 
-export const profileInvalidatedChannel = 'profiles.invalidated';
-export function observeProfileAccess(store: Pick<DeviceStore, 'get' | 'recordToken' | 'observeRecords'>, changed: () => void) {
-  store.observeRecords([[syncNamespace, linkedStateRecordId], [chatsNamespace, removedRecordId]], changed);
-  const decisions = () => Object.entries(readAccountState(store).versions)
-    .filter(([key]) => key.startsWith('block:') || key.startsWith('accept:'))
-    .map(([key, [, value]]) => [key, value]);
-  let previous: string | undefined;
-  const check = () => {
-    let next: string | undefined;
-    try { next = JSON.stringify(decisions()); } catch { /* unreadable state invalidates access */ }
-    const changedAccess = next === undefined || previous !== next;
-    previous = next;
-    if (changedAccess) changed();
-  };
-  check();
-  store.observeRecords([[accountNamespace, accountStateRecordId]], check);
-}
-
 function derive(store: Store, chats: Chats) {
   const state = readApplied(store);
   const versions = readAccountState(store).versions;

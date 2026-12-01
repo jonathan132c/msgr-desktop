@@ -137,9 +137,10 @@ display:
     state write (roster, names, blocks), never on chat activity alone, so the renderer re-asks no unchanged
     row or open member
   protection: media-protection.ts is consulted before profile reads; the renderer invalidates in-flight
-    replies on hide/selection changes or the payload-free main-to-renderer profiles.invalidated signal.
-    Protection, roster and access changes withdraw pixels even while a response is pending. Unlock
-    re-requests authorized pixels.
+    replies on hide/selection changes, and its poll (paused while hidden) asks profiles.view again while
+    a response is pending, so a protected answer or a moved revision (protection, roster and access
+    changes) withdraws pixels before the held reply can paint. No main-to-renderer channel exists; the
+    preload stays invoke-only. Unlock re-requests authorized pixels.
 prerequisites:
   blockedBy: MSGR-12.7-DESKTOP (synced contacts and keys) and MSGR-14.10-DESKTOP (signed transfer, isolated
     media worker)
