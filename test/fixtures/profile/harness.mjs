@@ -102,7 +102,8 @@ export function profileFixture(h, { worker = 'serve', spawn = null, prepare } = 
   const call = (channel, payload = {}, senderUrl = entrypoint) => dispatchCapability(handlers, { entrypoint, senderUrl, channel, payload });
   const sweeps = [], ownRefreshes = [];
   h.hooks.learnedProfile = profiles.learned;
-  h.hooks.refreshOwnProfile = () => ownRefreshes.push(profiles.refreshOwn());
+  // As main.ts wires it (MSGR-11.204-DESKTOP nit 1): an own-device text asks for the throttled own refresh.
+  h.hooks.refreshOwnProfile = () => ownRefreshes.push(profiles.refreshOwn('sentSync'));
   h.hooks.snapshotApplied = () => sweeps.push(profiles.refreshKnown('snapshot'));
   h.hooks.connected.push(() => sweeps.push(profiles.refreshKnown('reconnect')));
   return { profiles, requests, responses, relay, protection, chats, handlers, call, clock, forks, ownRefreshes, sweeps, commits,

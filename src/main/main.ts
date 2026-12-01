@@ -85,7 +85,7 @@ import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
 import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
-import { createProfiles, displayName, httpsProfile, profileResponseLimit } from './profile.js';
+import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';
 import { profileBoundary } from './profile-boundary.js';
 import { syncBoundary } from './sync-boundary.js';
 import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';
@@ -245,11 +245,7 @@ function composeSync(): InitialSync {
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: () => voice.revalidate(),
     snapshotApplied: () => { void profiles.refreshKnown('snapshot'); }, profileRevision: () => profiles.revision(),
-    conversationTitle: (row, state) => {
-      if (row.kind === 'noteToSelf') return row.title || 'Note to Self';
-      const aci = row.recipientAci;
-      return aci ? displayName(profiles.name(aci), state.contacts.find((c) => c.aci === aci)?.username, row.title) : displayName(row.title);
-    } });
+    conversationTitle: conversationTitle((aci) => profiles.name(aci)) });
 }
 // The account-state sync (MSGR-12.11-DESKTOP): msgr-linked-account-state-v1 both ways over the same own-device sessions. The
 // initial sync stays the one decryptor of own-device `sync` envelopes and hands it every account document (`account` port);
@@ -261,7 +257,7 @@ function composeAccountSync(): AccountSync {
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), now: Date.now, history: () => search, activity: () => chats,
     drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work), changed: () => voice.revalidate(),
-    refreshOwnProfile: () => { void refreshOwn(); } });
+    refreshOwnProfile: () => { void profiles.refreshOwn('sentSync'); } });
 }
 // Encrypted 1:1 text and drafts (MSGR-14.1-DESKTOP): peer libsignal sessions (sessions installed only from GET /v1/keys bundles
 // under the peer's pinned identity) over the same store, outbox and inbox; sends leave only as ciphertext through the outbox,

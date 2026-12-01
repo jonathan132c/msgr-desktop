@@ -8,6 +8,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chatsFixture } from './fixtures/chats/state.mjs';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
+import { createChats } from '../dist/main/chats.js';
+import { syncNamespace, linkedStateRecordId } from '../dist/main/sync.js';
+import { requestsFixture } from './fixtures/requests/state.mjs';
 
 /** The UI over the fixture: the bridge answers through the production dispatcher (payloads JSON-cloned as IPC does). */
 const ui = (f, options) => loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), options);
@@ -93,4 +96,34 @@ test('MSGR-11.71 N5 controls: a typed filter that matches nothing still says "No
     const down = await view.pickerStep(3);
     assert.deepEqual([down.state, down.empty, down.note], ['unavailable', false, 'Contacts are unavailable right now. Close and try again.']);
   } finally { await f.cleanup(); }
+});
+
+// MSGR-11.204-DESKTOP nit 4 (MSGR-15.18-DESKTOP review): the production chats.ts over the requests fixture's store (requests
+// written by the production initial-sync path), the applied snapshot's contacts watched by a counting Proxy on every read.
+test('MSGR-11.204 nit 4: pending() titles requests from ONE aci -> username map and requests() counts without titling', async () => {
+  const r = await requestsFixture();
+  try {
+    let finds = 0, walks = 0, named = 0;
+    const real = r.h.store();
+    const store = Object.create(real, { get: { value(namespace, id) {
+      const value = real.get(namespace, id);
+      if (namespace !== syncNamespace || id !== linkedStateRecordId || !value) return value;
+      return { ...value, contacts: new Proxy(value.contacts, { get(target, key, receiver) {
+        if (key === 'find') finds++;
+        if (key === Symbol.iterator || key === 'map') walks++;
+        return Reflect.get(target, key, receiver);
+      } }) };
+    } } });
+    const chats = createChats({ store: () => store, linked: () => true, drafts: () => [], now: () => r.h.clock.now,
+      profileName: (aci) => { named++; return aci.startsWith('5555') ? 'Profile Dora' : undefined; } });
+    const titles = chats.pending().map((item) => item.title);
+    // The pre-fix titles, unchanged: profile name, else the contact's username, else the synced title.
+    assert.deepEqual(titles, ['cara.07', 'Hiking crew', 'Profile Dora']);
+    assert.equal(finds, 0, 'no contacts.find per request row');
+    const before = walks;
+    named = 0;
+    assert.equal(chats.requests(), titles.length, 'requests() counts what pending() lists');
+    assert.equal(named, 0, 'counting resolves no profile names');
+    assert.ok(walks - before <= 1, 'counting walks the contacts at most once (the snapshot validation)');
+  } finally { await r.cleanup(); }
 });

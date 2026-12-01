@@ -280,6 +280,8 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       if (!r || stopped) return;
       const event = decodeAccountDocument(plaintext);
       if (!event) { counts[refusalOf(plaintext)]++; return; }
+      // MSGR-11.204-DESKTOP nit 1: a text carries no profile-change signal, so the port (main.ts: profiles.refreshOwn('sentSync'))
+      // asks the relay at most once per interval on the monotonic clock; this trigger only reports the text.
       if (envelope.sourceAci === r.ctx.aci && envelope.sourceDeviceId !== null && envelope.sourceDeviceId !== r.ctx.deviceId
         && event.kind === 'sentSync' && event.content.kind === 'text') ports.refreshOwnProfile?.();
       // Already on sync.ts's serial queue (never lane() here). Earlier retained documents go first, in arrival order; a

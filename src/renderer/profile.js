@@ -4,14 +4,18 @@
 (() => {
   const by = (id) => document.getElementById(id);
   const rows = by('chat-rows'), requestRows = by('request-rows'), header = by('conversation-avatar'), workspace = by('workspace');
-  const portrait = by('details-avatar'), title = by('details-title'), about = by('details-about'), members = by('details-members');
+  // MSGR-11.204-DESKTOP nit 8: #details-title is ui.js's alone (the design's "Group details" / "Details"); the chat or
+  // profile name is written here, into #details-name under it.
+  const portrait = by('details-avatar'), detailsName = by('details-name'), about = by('details-about'), members = by('details-members');
+  const roster = by('details-members-section');
   const rail = by('rail-profile'), bridge = window.msgr;
-  if (!bridge || !rows || !header || !workspace || !portrait || !title || !about || !members || !rail) return;
+  if (!bridge || !rows || !header || !workspace || !portrait || !detailsName || !about || !members || !roster || !rail) return;
   const refPattern = /^[0-9a-f]{32}$/;
   const paintings = new Map();
   let generation = 0, revision = -1, selected = '', rosterRevision = -1, pending = false;
   const el = (tag, cls) => { const node = document.createElement(tag); node.className = cls; return node; };
   const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  const showName = (text) => { write(detailsName, text); detailsName.hidden = !text; };
   const initials = (name) => name.trim().split(/\s+/u).slice(0, 2).map((word) => [...word][0] ?? '').join('').toUpperCase();
   function clear(node) {
     const old = paintings.get(node);
@@ -48,7 +52,7 @@
     clear(portrait);
     portrait.hidden = true; about.hidden = true; write(portrait, ''); write(about, '');
     for (const row of [...members.children]) clear(row.firstElementChild);
-    members.hidden = true; members.replaceChildren(); rosterRevision = -1;
+    roster.hidden = true; members.replaceChildren(); members.removeAttribute('aria-busy'); rosterRevision = -1;
   }
   function cancelRefresh() {
     generation++; pending = false;
@@ -63,20 +67,24 @@
   });
   const visible = () => !document.hidden && document.body.dataset.view === 'workspace';
   const ask = (ref, index = -1) => bridge.invoke('profiles.view', { ref, index }).catch(() => null);
+  // true once every job rendered; 'protected' for a protected or failed answer (the caller withdraws every portrait);
+  // 'stale' when the pass was superseded or the revision moved (MSGR-11.204-DESKTOP nit 3: what is painted stays until the
+  // next pass repaints it, never withdrawn first).
   async function portraits(jobs, expected, valid) {
     for (let i = 0; i < jobs.length && valid(); i += 8) {
       const batch = jobs.slice(i, i + 8);
       const answers = await Promise.all(batch.map((job) => ask(job.ref, job.index)));
-      if (!valid()) return false;
-      if (answers.some((answer) => !answer || answer.revision !== expected || answer.state === 'protected')) return false;
+      if (!valid()) return 'stale';
+      if (answers.some((answer) => !answer || answer.state === 'protected')) return 'protected';
+      if (answers.some((answer) => answer.revision !== expected)) return 'stale';
       batch.forEach((job, j) => job.render(answers[j]));
     }
-    return valid();
+    return valid() || 'stale';
   }
   function showDetails(answer, ref, row) {
     if (workspace.dataset.details !== 'open') return;
     const name = answer?.found ? answer.name : row.dataset.title || 'Unknown';
-    write(title, name);
+    showName(name);
     const label = row.dataset.initials || initials(name);
     portrait.className = header.className;
     if (portrait.textContent !== label) { clear(portrait); write(portrait, label); }
@@ -100,12 +108,12 @@
     const ref = header.dataset.profileRef || '';
     const current = chats.find((item) => item.ref === ref);
     if (selected !== ref) {
-      cancelRefresh(); selected = ref; clear(header); clearDetails(); write(title, current?.row.dataset.title || 'Details');
+      cancelRefresh(); selected = ref; clear(header); clearDetails(); showName(current?.row.dataset.title || '');
     }
     const allowed = new Set([...items.map((item) => item.node), header, portrait, rail,
       ...[...members.children].map((row) => row.firstElementChild)]);
     for (const node of paintings.keys()) if (!allowed.has(node)) clear(node);
-    if (!current) { clear(header); clearDetails(); write(title, 'Details'); }
+    if (!current) { clear(header); clearDetails(); showName(''); }
     else if (portrait.hidden) showDetails(null, ref, current.row);
     if (pending) return;
     const first = current ?? items[0];
@@ -132,6 +140,7 @@
         else showDetails(answer, ref, current.row);
       }
       const own = chats.find((item) => item.row.dataset.kind === 'noteToSelf');
+      // MSGR-11.204-DESKTOP nit 11: without a listed Note to Self row the tile stays blank (index.html names the gap).
       if (!own) { clear(rail); write(rail, ''); }
       const jobs = items.filter((item) => item !== first && paintings.get(item.node)?.key !== `${item.ref}:${revision}`)
         .map((item) => ({ ref: item.ref, render: (result) => {
@@ -145,20 +154,28 @@
       };
       // The rail tile is the account's own profile: Note to Self's index 0, never its "Note to Self" row label.
       if (own && paintings.get(rail)?.key !== railKey) jobs.push({ ref: own.ref, index: 0, render: paintRail });
-      const newMembers = [];
-      if (current && workspace.dataset.details === 'open' && rosterRevision !== revision) {
+      const newMembers = [], rebuild = Boolean(current) && workspace.dataset.details === 'open' && rosterRevision !== revision;
+      if (rebuild) {
         const size = Math.min(1000, answer.members || 0);
+        // MSGR-11.204-DESKTOP nit 10: a roster not shown yet fills in batch by batch as its answers arrive, marked aria-busy
+        // until the last one; a roster already shown is swapped whole at the end, so a refresh never blanks it.
+        const progressive = size > 0 && members.children.length === 0;
+        if (size > 0) { members.setAttribute('aria-busy', 'true'); roster.hidden = false; }
         for (let index = 0; index < size; index++) jobs.push({ ref, index, render: (result) => {
           const row = memberRow(result, ref, index);
-          if (row) newMembers.push(row);
+          if (!row) return;
+          newMembers.push(row);
+          if (progressive) { members.append(row.row); paint(row.avatar, row.answer, row.key); }
         } });
       }
-      if (!await portraits(jobs, revision, valid)) { if (valid()) withdrawPixels(); return; }
-      if (current && workspace.dataset.details === 'open' && rosterRevision !== revision) {
-        for (const row of [...members.children]) clear(row.firstElementChild);
+      const outcome = await portraits(jobs, revision, valid);
+      if (outcome !== true) { if (outcome === 'protected' && valid()) withdrawPixels(); return; }
+      if (rebuild) {
+        const kept = new Set(newMembers.map((item) => item.row));
+        for (const row of [...members.children]) if (!kept.has(row)) clear(row.firstElementChild);
         members.replaceChildren(...newMembers.map((item) => item.row));
         for (const item of newMembers) paint(item.avatar, item.answer, item.key);
-        members.hidden = newMembers.length === 0; rosterRevision = revision;
+        members.removeAttribute('aria-busy'); roster.hidden = newMembers.length === 0; rosterRevision = revision;
       }
     } finally { if (started === generation) pending = false; }
   }
@@ -166,13 +183,21 @@
     withdrawPixels(); void refresh();
   }
   // No main-to-renderer push: while a refresh is still awaiting replies, the poll asks the first row once more over the
-  // same profiles.view channel. A protected answer or a moved revision (profile, snapshot, account-state block / accept
-  // or protection change) withdraws every portrait and drops the replies still in flight before they can paint.
+  // same profiles.view channel. A protected (or failed) answer withdraws every portrait and drops the replies still in
+  // flight before they can paint. MSGR-11.204-DESKTOP nit 3: a moved revision (profile, snapshot, account-state block /
+  // accept) drops those replies and re-asks at once, but keeps what is painted until each fresh answer repaints or clears
+  // it, so a launch sweep changing contacts one at a time no longer tears every portrait down; profiles.view still
+  // re-authorizes every portrait it repaints.
+  // MSGR-11.204-DESKTOP: declined — a per-ref revision (re-asking only the rows whose profile changed) needs a field
+  // profiles.view does not carry: its one revision is global (profile-boundary.ts), and widening a capability is outside
+  // this nit ticket, so every row is still re-asked once per move.
   async function check() {
     const first = candidates(rows).find((item) => item.ref === (header.dataset.profileRef || '')) ?? candidates(rows)[0];
     if (!first || !visible()) return;
     const started = generation, answer = await ask(first.ref);
-    if (pending && started === generation && visible() && (!answer || answer.state === 'protected' || (revision !== -1 && answer.revision !== revision))) accessChanged();
+    if (!pending || started !== generation || !visible()) return;
+    if (!answer || answer.state === 'protected') accessChanged();
+    else if (revision !== -1 && answer.revision !== revision) { cancelRefresh(); void refresh(); }
   }
   document.addEventListener('visibilitychange', () => { accessChanged(); if (!document.hidden && !timer) poll(); });
   rows.addEventListener('msgr:chats', () => { void refresh(); });

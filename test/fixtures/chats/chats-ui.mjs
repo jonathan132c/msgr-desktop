@@ -331,7 +331,11 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     blockNodes.push(section);
   }
   tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...ids('details-title', 'details-close'),
-    ...(withProfiles ? ids('details-avatar', 'details-about', 'details-members') : []), ...safetyNodes, ...blockNodes));
+    // MSGR-11.204-DESKTOP: index.html's #details-name under the heading, and #details-members inside its hidden Members section.
+    ...(withProfiles ? [...ids('details-avatar', 'details-name', 'details-about'),
+      tree(element('section', 'details-members-section'), element('h3', 'details-members-title'), element('div', 'details-members'))] : []),
+    ...safetyNodes, ...blockNodes));
+  if (withProfiles) { byId.get('details-members-section')._hidden = true; byId.get('details-name')._hidden = true; }
   if (withProfiles) rail.append(element('span', 'rail-profile'));
   // index.html's Settings > Chat folders section (MSGR-13.4-DESKTOP), hidden until linked.
   const settingsNodes = folders ? [tree(element('section', 'folders'), element('ul', 'folders-list'),
