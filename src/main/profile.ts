@@ -225,14 +225,16 @@ export function createProfiles(ports: ProfilePorts) {
     async learned(aci: string, supplied: string): Promise<void> {
       const r = ready(), key = profileKey(supplied);
       if (!r || !key || !isLowerUuid(aci) || aci === r.ctx.aci) return;
-      const changed = await write(async () => {
-        if (!current(r)) return false;
+      // Resolve only when owed: a new key, or one no successful resolve has displayed yet (so a failed first try is retried).
+      const none = { needed: false, changed: false };
+      const { needed, changed } = await write(async () => {
+        if (!current(r)) return none;
         const previous = readRecord(r.store, aci);
-        if (previous?.learned && previous.key === key) return false;
+        if (previous?.learned && previous.key === key) return { needed: previous.displayKey !== key, changed: false };
         await r.store.put('inbox', recordId(aci), { ...(previous ?? empty(key, true)), key, learned: true });
-        return previous?.key !== key;
-      }).catch(() => false);
-      if (current(r)) void enqueue(aci, true, changed);
+        return { needed: previous?.key !== key || previous?.displayKey !== key, changed: previous?.key !== key };
+      }).catch(() => none);
+      if (needed && current(r)) void enqueue(aci, true, changed);
     },
     refreshOwn(): Promise<ProfileOutcome> {
       const r = ready();

@@ -1,6 +1,6 @@
 {
   "schema": "msgr-profile-cases/1",
-  "sourceDigest": "806d29f53bfac3b43c31b17ed3e866ef6bd32534acaf7aa5858b79c530ac0e49",
+  "sourceDigest": "91771c0cbd6e880bb7189da0d3efaa6c3ce4869770ecc87f3d8d41ecbc548337",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "groups": {
@@ -13,7 +13,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "5a5e0a68ea9abefa1e194081c377f78cb3e01fb689d89009e3afbe07694b93ca",
+      "tapDigest": "00555a4ceda15b5ebab40dfda848d73f19076131f8c13abde5f2790b4eb7042f",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -28,6 +28,7 @@
         "an isolated worker exit or malformed reply produces no profile display",
         "launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys",
         "a new received key wins over an active passive result and joins waiting refreshes",
+        "a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does",
         "only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries",
         "stop aborts outstanding signed GET and a released response cannot write after stop",
         "stop drains a late decoder result without writing to the old or replacement store",
@@ -42,7 +43,7 @@
         "test/profile-codec.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "55f82b03f8479e7fab462a880b5f62a4c6611559dbaadf17e3478838b6497f1f",
+      "tapDigest": "ccbf16e1fc7f99ae6a735905bb8a1da68814c3d27a8443fd7fc2b2bde0b61b06",
       "cases": [
         "iOS vectors pin profile field keys, padded names and about, and the raw avatar seal",
         "native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces",
@@ -58,7 +59,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "b44c111f40f6b55d714afcb3573433e4df279573ec23188d7da02a738a90c1f0",
+      "tapDigest": "23cf8088f1ca677989598958aa8c1441161652dc55545ab1d5a7caf33670a24f",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -76,7 +77,7 @@
         "test/media-isolation.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "95b00ec350308619a63bbd249f483b6b8f9bc51a4d9975b13a61bce7ef4cc70f",
+      "tapDigest": "10432ebba99202f3c8d715a6268900ca58559adcb9a6fc5e9b55c683ca3c3d50",
       "cases": [
         "the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)",
         "a worker process forked with that environment inherits no environment variable (not the test runner's)",
@@ -102,6 +103,7 @@
         "an isolated worker exit or malformed reply produces no profile display",
         "launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys",
         "a new received key wins over an active passive result and joins waiting refreshes",
+        "a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does",
         "only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries",
         "stop aborts outstanding signed GET and a released response cannot write after stop",
         "stop drains a late decoder result without writing to the old or replacement store",
@@ -138,7 +140,7 @@
         "test/lint-coverage.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "afe2c7f244609ebd0154f58d5334d1dfa4f0709d08c410c297bcd3b03d7c56fc",
+      "tapDigest": "28597304eeecd5bea21d4f254f5e4a895c44e28705817ffc07e22a1ea5d1c5d8",
       "cases": [
         "AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map",
         "AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling",
@@ -292,6 +294,7 @@
         "an isolated worker exit or malformed reply produces no profile display",
         "launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys",
         "a new received key wins over an active passive result and joins waiting refreshes",
+        "a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does",
         "only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries",
         "stop aborts outstanding signed GET and a released response cannot write after stop",
         "stop drains a late decoder result without writing to the old or replacement store",

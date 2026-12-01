@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "e2a826f28843820bed936d1f046c55d4f30beb26ca8c7cad4f3a261dbdfc1eac",
-  "startedAt": "2026-12-01T01:54:44.513Z",
+  "sourceDigest": "218b8517c24700fa0eaad423eac50bb7e94c9c0edeeae6dafdf93c5619d3225a",
+  "startedAt": "2026-12-01T03:09:11.774Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -217,7 +217,7 @@
           "diagnostics-consent.json",
           "diagnostics-key.bin"
         ],
-        "scanned": 54,
+        "scanned": 51,
         "leaks": []
       }
     },
@@ -243,7 +243,7 @@
           "diagnostics-consent.json",
           "diagnostics-key.bin"
         ],
-        "scanned": 55,
+        "scanned": 52,
         "leaks": [],
         "record": [
           {
@@ -468,7 +468,7 @@
       "name": "store: userData and crash-path scan finds no fixture plaintext or key material",
       "pass": true,
       "observed": {
-        "userDataFiles": 60,
+        "userDataFiles": 57,
         "storeFiles": 6,
         "crashDumpFiles": 0,
         "hits": 0
@@ -1012,6 +1012,6 @@
       }
     }
   ],
-  "finishedAt": "2026-12-01T01:55:20.285Z",
+  "finishedAt": "2026-12-01T03:09:35.507Z",
   "result": "pass"
 }

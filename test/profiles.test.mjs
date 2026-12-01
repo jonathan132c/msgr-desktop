@@ -342,6 +342,36 @@ test('a new received key wins over an active passive result and joins waiting re
   } finally { await f.cleanup(); await h.cleanup(); }
 });
 
+test('a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does', async () => {
+  const h = await pairedHarness();
+  const f = profileFixture(h);
+  try {
+    const path = profilePath(alice), gets = () => profileCalls(f).filter((call) => call.path === path).length;
+    // refreshOwn's urgent job queues behind any urgent job learned() enqueued, so awaiting it drains that job first.
+    const drained = () => within(f.profiles.refreshOwn(), 'queued profile jobs drained');
+    f.responses.set(path, () => ({ status: 500, bytes: Buffer.from('{}') }));
+    await f.profiles.learned(alice, keyText);
+    await drained();
+    assert.equal(gets(), 1);
+    f.responses.set(path, wire(peerName, { avatar: false }));
+    const first = f.nextCommit();
+    await f.profiles.learned(alice, keyText);
+    await within(first, 'failed first resolve retried by the next message');
+    await drained();
+    assert.equal(gets(), 2);
+    for (let i = 0; i < 3; i++) await f.profiles.learned(alice, keyText);
+    await drained();
+    assert.equal(gets(), 2, 'a repeated, already resolved key issues no GET');
+    const newerKey = Buffer.alloc(32, 0x73), changed = f.nextCommit();
+    f.responses.set(path, wire('Rotated key', { key: newerKey, avatar: false, version: 'rotated' }));
+    await f.profiles.learned(alice, newerKey.toString('base64'));
+    await within(changed, 'new key resolved');
+    await drained();
+    assert.equal(gets(), 3);
+    assert.equal(f.profiles.name(alice), 'Rotated key');
+  } finally { await f.cleanup(); await h.cleanup(); }
+});
+
 test('only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries', async (t) => {
   const h = await pairedHarness();
   const f = profileFixture(h);
