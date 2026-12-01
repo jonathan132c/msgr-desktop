@@ -266,17 +266,23 @@ export function createChats(ports: ChatsPorts): Chats {
       name: ports.profileName ? displayName(ports.profileName(c.aci), c.username, titled.get(c.aci)) : titled.get(c.aci) ?? c.username ?? '' }))
       .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));
   }
-  function pendingOf(v: View): RequestMember[] {
+  /** The listed requests, unsorted and untitled (requestsOf only counts them). */
+  function requestRowsOf(v: View) {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a.lastActivityAt])), hidden = hiddenIn(v);
+    return { activity, requests: (v.applied?.conversations ?? []).filter((c) => isRequest(v, c) && !hidden(c.id, activity.get(c.id) ?? null)) };
+  }
+  function pendingOf(v: View): RequestMember[] {
+    const { activity, requests } = requestRowsOf(v);
     const labels = ports.profileName ? phoneLabels(v.applied?.conversations ?? []) : null;
-    return (v.applied?.conversations ?? []).filter((c) => isRequest(v, c) && !hidden(c.id, activity.get(c.id) ?? null))
-      .sort((x, y) => (activity.get(y.id) ?? -1) - (activity.get(x.id) ?? -1) || byText(x.id, y.id))
+    // MSGR-11.204-DESKTOP nit 4: one aci -> username map per call (first contact wins, as find() did), as membersOf builds.
+    const username = new Map<string, string | undefined>();
+    if (ports.profileName) for (const c of v.applied?.contacts ?? []) if (!username.has(c.aci)) username.set(c.aci, c.username);
+    return requests.sort((x, y) => (activity.get(y.id) ?? -1) - (activity.get(x.id) ?? -1) || byText(x.id, y.id))
       .map((c) => Object.freeze({ ref: chatRef(c.id), title: ports.profileName && c.recipientAci
-        ? displayName(ports.profileName(c.recipientAci), v.applied?.contacts.find((contact) => contact.aci === c.recipientAci)?.username,
-          c.title || labels?.get(c.recipientAci))
+        ? displayName(ports.profileName(c.recipientAci), username.get(c.recipientAci), c.title || labels?.get(c.recipientAci))
         : c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null, id: c.id }));
   }
-  const requestsOf = (v: View) => pendingOf(v).length;
+  const requestsOf = (v: View) => requestRowsOf(v).requests.length;
   /** MSGR-13.7-DESKTOP: New message re-opens a chat removed here: its tombstone goes (one write), so the row shows again. */
   const reopen = async (v: View, id: string) => {
     if (!v.removed.some((r) => r.conversationId === id)) return;

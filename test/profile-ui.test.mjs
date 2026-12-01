@@ -38,7 +38,9 @@ test('profile, username, phone label and Unknown match across list, header, deta
     for (const name of [resolved, 'bob.42', 'Phone label', 'Second phone label', 'Unknown']) {
       assert.ok(ui.row(name));
       ui.activateButton(ui.row(name), 'Enter');
-      await ui.until(() => ui.by('details-title').textContent === name && !ui.by('details-avatar').hidden, `${name} details render`);
+      // MSGR-11.204-DESKTOP nit 8: the name shows in #details-name; #details-title keeps ui.js's design heading.
+      await ui.until(() => ui.by('details-name').textContent === name && !ui.by('details-avatar').hidden, `${name} details render`);
+      assert.equal(ui.by('details-title').textContent, 'Details');
       await ui.idle();
       assert.equal(ui.by('conversation-name').textContent, name);
       if (name === resolved) {

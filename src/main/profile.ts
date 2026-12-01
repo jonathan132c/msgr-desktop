@@ -5,7 +5,7 @@ import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { MediaDecoder, MediaThumb } from './media-decoder.js';
 import { thumbEdge } from './media-decoder.js';
 import { avatarMaxSealedBytes, canonicalBase64, profileCodec, profileKey } from './profile-codec.js';
-import { readApplied, type SyncStore } from './sync.js';
+import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
 import { isLowerUuid } from './sync-codec.js';
 import type { DeviceAuth } from './unlink.js';
 
@@ -48,6 +48,48 @@ export function phoneLabels(conversations: NonNullable<ReturnType<typeof readApp
   }
   return labels;
 }
+type Contacts = AppliedState['contacts'];
+/** MSGR-11.204-DESKTOP nit 5: one aci -> username map per applied state read (first contact wins, as find() did). */
+const usernames = new WeakMap<Contacts, ReadonlyMap<string, string | undefined>>();
+function usernameOf(contacts: Contacts, aci: string) {
+  let names = usernames.get(contacts);
+  if (!names) {
+    const built = new Map<string, string | undefined>();
+    for (const c of contacts) if (!built.has(c.aci)) built.set(c.aci, c.username);
+    usernames.set(contacts, names = built);
+  }
+  return names.get(aci);
+}
+/**
+ * sync.ts's conversationTitle port (main.ts): Note to Self keeps its label; a direct chat is the profile name, else the
+ * contact's username, else the synced title. sync.status() titles every accepted conversation on each poll over ONE state
+ * object, so the contacts are walked once per read, never once per conversation (MSGR-11.204-DESKTOP nit 5).
+ */
+export function conversationTitle(name: (aci: string) => string | undefined) {
+  return (row: AppliedState['conversations'][number], state: Pick<AppliedState, 'contacts'>): string => {
+    if (row.kind === 'noteToSelf') return row.title || 'Note to Self';
+    const aci = row.recipientAci;
+    return aci ? displayName(name(aci), usernameOf(state.contacts, aci), row.title) : displayName(row.title);
+  };
+}
+/**
+ * MSGR-11.204-DESKTOP nit 2: the applied snapshot's contacts and their aci -> profileKey, read and validated (readApplied:
+ * a structured copy, a stringify and decodeLinkedState) once per committed snapshot record, keyed on its record token. A
+ * store without record tokens (an injected reader) is read afresh, as before.
+ */
+type Snapshot = Readonly<{ token: symbol | undefined; contacts: Contacts; keys: ReadonlyMap<string, string> }>;
+const snapshots = new WeakMap<object, Snapshot>();
+function appliedContacts(store: SyncStore): Snapshot {
+  const token = store.recordToken?.(syncNamespace, linkedStateRecordId), cached = snapshots.get(store);
+  if (token !== undefined && cached?.token === token) return cached;
+  snapshots.delete(store);
+  const contacts = readApplied(store)?.contacts ?? [];
+  const keys = new Map<string, string>();
+  for (const c of contacts) if (c.profileKey && !keys.has(c.aci)) keys.set(c.aci, c.profileKey);
+  const snapshot = { token, contacts, keys };
+  if (token !== undefined) snapshots.set(store, snapshot);
+  return snapshot;
+}
 const object = (v: unknown): v is { [key: string]: unknown } => typeof v === 'object' && v !== null && !Array.isArray(v);
 const closed = (v: { [key: string]: unknown }, keys: readonly string[]) =>
   Object.keys(v).length === keys.length && keys.every((key) => Object.hasOwn(v, key));
@@ -86,9 +128,13 @@ const empty = (key: string, learned: boolean): Record =>
 
 export function createProfiles(ports: ProfilePorts) {
   const stop = new AbortController(), jobs = new Map<string, Job>();
+  // MSGR-11.204-DESKTOP nit 6: the queued urgent jobs' acis in the order they became urgent, so drain() never copies the queue.
+  const urgentJobs = new Set<string>();
+  // MSGR-11.204-DESKTOP nit 7: each contact's last settled resolve (monotonic time and the key it used), for snapshot sweeps.
+  const fresh = new Map<string, { at: number; key: string }>();
   const names = new Map<string, { token: symbol; name: string }>();
   let nameStore: SyncStore | null = null;
-  let revision = 0, lastReconnect = -Infinity, running: Promise<void> | null = null, active: Job | null = null;
+  let revision = 0, lastReconnect = -Infinity, lastOwnSync = -Infinity, running: Promise<void> | null = null, active: Job | null = null;
   let writes = Promise.resolve();
 
   function ready(): Ready | null {
@@ -111,7 +157,12 @@ export function createProfiles(ports: ProfilePorts) {
       try { return own ? Buffer.from(own).toString('base64') : undefined; }
       finally { own?.fill(0); }
     }
-    return previous?.learned ? previous.key : readApplied(r.store)?.contacts.find((c) => c.aci === aci)?.profileKey;
+    return previous?.learned ? previous.key : appliedContacts(r.store).keys.get(aci);
+  }
+  /** The relay answered for this key and the record now shows it. */
+  function settled(aci: string, key: string, outcome: ProfileOutcome): ProfileOutcome {
+    fresh.set(aci, { at: ports.monotonic(), key });
+    return outcome;
   }
   async function resolveProfile(r: Ready, aci: string): Promise<ProfileOutcome> {
     const previous = readRecord(r.store, aci), key = keyFor(r, aci, previous);
@@ -123,7 +174,7 @@ export function createProfiles(ports: ProfilePorts) {
       wire = relayProfile(answer.body);
     } catch { return 'transport'; }
     if (!current(r)) return 'stopped';
-    if (previous?.displayKey === key && previous.updatedAt === wire.updatedAt) return 'unchanged';
+    if (previous?.displayKey === key && previous.updatedAt === wire.updatedAt) return settled(aci, key, 'unchanged');
     const rawKey = Buffer.from(key, 'base64');
     let jpeg: Buffer | null = null, name: string, about: string;
     try {
@@ -161,12 +212,13 @@ export function createProfiles(ports: ProfilePorts) {
         updatedAt: wire.updatedAt, name, about, avatar });
       if (!current(r)) return 'stopped';
       if (changed) revision++;
-      return changed ? 'updated' : 'unchanged';
+      return settled(aci, key, changed ? 'updated' : 'unchanged');
     });
   }
   async function drain() {
     while (jobs.size && !stop.signal.aborted) {
-      const next = [...jobs].find(([, job]) => job.urgent) ?? jobs.entries().next().value;
+      const urgent = urgentJobs.values().next();
+      const next: [string, Job] | undefined = urgent.done ? jobs.entries().next().value : [urgent.value, jobs.get(urgent.value) as Job];
       if (!next) return;
       const [aci, job] = next;
       active = job;
@@ -175,7 +227,7 @@ export function createProfiles(ports: ProfilePorts) {
       const outcome = r ? await resolveProfile(r, aci).catch(() => 'unavailable' as const) : 'stopped';
       active = null;
       if (job.repeat && !stop.signal.aborted) continue;
-      jobs.delete(aci);
+      jobs.delete(aci); urgentJobs.delete(aci);
       job.resolve(stop.signal.aborted ? 'stopped' : outcome);
     }
   }
@@ -187,6 +239,7 @@ export function createProfiles(ports: ProfilePorts) {
     if (stop.signal.aborted || !isLowerUuid(aci)) return Promise.resolve('stopped');
     const existing = jobs.get(aci);
     if (existing) {
+      if (urgent && !existing.urgent) urgentJobs.add(aci);
       existing.urgent ||= urgent;
       existing.repeat ||= repeat && existing === active;
       return existing.promise;
@@ -194,6 +247,7 @@ export function createProfiles(ports: ProfilePorts) {
     let resolve!: Resolve;
     const promise = new Promise<ProfileOutcome>((done) => { resolve = done; });
     jobs.set(aci, { promise, resolve, urgent, repeat: false });
+    if (urgent) urgentJobs.add(aci);
     kick();
     return promise;
   }
@@ -236,9 +290,21 @@ export function createProfiles(ports: ProfilePorts) {
       }).catch(() => none);
       if (needed && current(r)) void enqueue(aci, true, changed);
     },
-    refreshOwn(): Promise<ProfileOutcome> {
+    /**
+     * Link and launch refresh at once. MSGR-11.204-DESKTOP nit 1: `sentSync` (account-sync.ts, every text this account sends
+     * from another own device) carries no profile-change signal (its profileKey is optional and repeats the same key), so it
+     * refreshes at most once per reconnectInterval on the monotonic clock; a text inside the interval joins any queued own
+     * job or asks nothing.
+     */
+    refreshOwn(reason?: 'sentSync'): Promise<ProfileOutcome> {
       const r = ready();
-      return r ? enqueue(r.ctx.aci, true, true) : Promise.resolve('stopped');
+      if (!r) return Promise.resolve('stopped');
+      if (reason === 'sentSync') {
+        const now = ports.monotonic();
+        if (now - lastOwnSync < reconnectInterval) return jobs.get(r.ctx.aci)?.promise ?? Promise.resolve('unchanged');
+        lastOwnSync = now;
+      }
+      return enqueue(r.ctx.aci, true, true);
     },
     async refreshKnown(reason: 'launch' | 'snapshot' | 'reconnect'): Promise<void> {
       const r = ready();
@@ -247,10 +313,18 @@ export function createProfiles(ports: ProfilePorts) {
       if (reason === 'reconnect' && now - lastReconnect < reconnectInterval) return;
       if (reason === 'reconnect') lastReconnect = now;
       try {
-        const contacts = readApplied(r.store)?.contacts ?? [];
+        const contacts = appliedContacts(r.store).contacts;
+        // MSGR-11.204-DESKTOP nit 7: snapshotApplied sweeps after EVERY applied snapshot, so one skips a contact this
+        // resolver settled within reconnectInterval under the key it would use now (a new or re-keyed contact still goes).
+        // MSGR-11.204-DESKTOP: declined for 'launch' — main.ts sweeps at launch once per composed resolver (a fresh `fresh`
+        // map), so there is no repeat to throttle, and the first sweep after opening must always run.
         const keyed = contacts.filter((c) => {
           if (c.aci === r.ctx.aci) return false;
-          try { return c.profileKey || readRecord(r.store, c.aci)?.learned; } catch { return false; }
+          try {
+            const record = readRecord(r.store, c.aci), key = record?.learned ? record.key : c.profileKey;
+            const seen = fresh.get(c.aci);
+            return Boolean(key) && !(reason === 'snapshot' && seen !== undefined && seen.key === key && now - seen.at < reconnectInterval);
+          } catch { return false; }
         });
         await Promise.all(keyed
           .map((c) => enqueue(c.aci, false)));
@@ -261,7 +335,7 @@ export function createProfiles(ports: ProfilePorts) {
       names.clear(); nameStore = null;
       for (const job of jobs.values()) if (job !== active) job.resolve('stopped');
       await running;
-      jobs.clear();
+      jobs.clear(); urgentJobs.clear(); fresh.clear();
       await writes;
     },
   });

@@ -43,7 +43,7 @@ test('duplicate direct chats preserve their selected phone labels and unchanged 
       ui.activateButton(ui.row(name), 'Enter');
       await ui.idle();
       assert.equal(ui.by('conversation-name').textContent, name);
-      assert.equal(ui.by('details-title').textContent, name);
+      assert.equal(ui.by('details-name').textContent, name);
       assert.equal(profilePixels(ui.row(self).children[0]), listPortrait);
     }
     ui.by('details-toggle').dispatch('click');
@@ -170,6 +170,8 @@ test('primary phone and another linked device refresh only the own ACI with the 
     const gray = jpegFixture({ gray: true });
     f.relay.avatar = () => ({ bytes: profileCodec.sealAvatar(accountKey, gray) });
     f.responses.set(ownPath, wire(next, { key: accountKey, about: 'Linked update', version: '2' }));
+    // MSGR-11.204-DESKTOP nit 1: own-device texts refresh at most once per interval (monotonic), so the next one is past it.
+    f.clock.now = 60_000;
     await h.phoneSends([sent(++h.clock.now)], { sender: other });
     assert.equal(await within(f.ownRefreshes[1], 'second linked-device refresh'), 'updated');
     ui.tick();
@@ -329,6 +331,8 @@ test('a new received key wins over an active passive result and joins waiting re
     await f.profiles.refreshKnown('launch');
     const hit = deferred(), reply = deferred();
     f.responses.set(path, () => { hit.resolve(); return reply.promise; });
+    // MSGR-11.204-DESKTOP nit 7: a snapshot sweep skips a contact settled within the interval, so this one is past it.
+    f.clock.now = 60_000;
     const pass = f.profiles.refreshKnown('snapshot');
     await within(hit.promise, 'passive GET in flight');
     const newerKey = Buffer.alloc(32, 0x72), committed = f.nextCommit();
