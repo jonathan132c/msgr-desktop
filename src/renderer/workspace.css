@@ -666,12 +666,18 @@ button:disabled { cursor: default; }
 
 /* Details. */
 .details-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+/* The title block takes the free space, so it sits beside the portrait and Close stays at the end. */
+.details-heading { flex: 1; min-width: 0; }
 .details h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-details-title); color: var(--color-text); }
 .details-about { color: var(--color-muted); line-height: 1.4; }
 .details-rows { display: flex; flex-direction: column; border-radius: var(--radius-3); background: var(--color-surface); }
 .details-row { min-height: var(--size-control); padding: 0 var(--space-4); display: flex; align-items: center;
   justify-content: space-between; gap: var(--space-2); border-bottom: var(--ws-line) solid var(--color-bg); }
 .details-row:last-child { border-bottom: 0; }
+.avatar[data-profile-ref], #details-avatar, .rail-profile, .profile-member .avatar { position: relative; overflow: hidden; }
+.profile-pixels { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.profile-member { justify-content: flex-start; }
+#details-avatar[hidden], .profile-members[hidden] { display: none; }
 .details-value { color: var(--color-muted); }
 .details h3 { margin: 0; font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking);
   text-transform: uppercase; color: var(--color-muted); }

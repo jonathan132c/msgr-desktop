@@ -116,6 +116,19 @@ close. It says when contacts are loading, unavailable or a start was refused. St
 Each status poll derives the list once; the rows and contacts are then read from that snapshot. The design of record has no artboard for the picker, the badges or the
 request row; they reuse the list's tokens and are named gaps in `workspace.css` for design review.
 
+## Private profiles (MSGR-15.18-DESKTOP)
+
+Desktop resolves private profiles shared in encrypted peer text and refreshes its own profile after
+authenticated text sync from another linked device. It reads the relay's encrypted record with the
+same profile cipher as iOS and keeps the last successfully resolved display in the encrypted device store.
+Known contacts also refresh when an applied phone snapshot changes or delivery reconnects.
+
+The display uses the profile name, synced username, then phone-synced conversation label.
+New message searches the phone's synced contact roster. The list, header, details and active group
+members use the shared avatar styles. Portrait pixels come from the isolated media worker and are
+withdrawn when the window is hidden, the screen locks, or the target becomes inaccessible.
+The local contract and retained checks document the read-only behavior and the release observations.
+
 ## Signed updates (MSGR-16.17-DESKTOP)
 
 `src/main/update-manifest.ts` owns the signed update format (`msgr-update-manifest/1`, Ed25519 over the

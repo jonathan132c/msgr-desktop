@@ -129,7 +129,9 @@ export type PeerQuote = Readonly<{ timestamp: number; authorAci: string; text: s
 /** MSGR-14.16-DESKTOP: a link preview card as read (an absent or mistyped optional field is null). */
 export type PeerLinkPreview = Readonly<{ url: string; title: string | null; description: string | null; image: AttachmentFile | null }>;
 /** `quote` / `linkPreview` are present only when the document carries one. */
-export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview }>;
+import { profileKey } from './profile-codec.js';
+
+export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview; profileKey?: string }>;
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
@@ -249,8 +251,9 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     if (value.quote !== undefined && quote === null) return null;
     // MSGR-14.16-DESKTOP: a bad card is dropped, never the text (tolerant, unlike the quote).
     const linkPreview = value.linkPreview === undefined ? null : readLinkPreview(value.linkPreview);
+    const key = profileKey(value.profileKey);
     return Object.freeze({ kind: 'text', timestamp: value.timestamp, body: value.body, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer,
-      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}) });
+      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(key ? { profileKey: key } : {}) });
   }
   if (value.kind === typingKind) {
     if (!(typingActions as readonly unknown[]).includes(value.action) || !count(value.timestamp)) return null;

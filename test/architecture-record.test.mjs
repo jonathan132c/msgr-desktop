@@ -170,10 +170,12 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(privacyOwned, ['privacy.status', 'privacy.set'], 'MSGR-16.1-DESKTOP owns the Privacy screen');
   const notifyOwned = await owned('msgr-19-6-desktop.yaml');
   assert.deepEqual(notifyOwned, ['notify.next'], 'MSGR-19.6-DESKTOP owns the in-window reaction notification feed');
+  const profilesOwned = await owned('msgr-15-18-desktop.yaml');
+  assert.deepEqual(profilesOwned, ['profiles.view']);
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
     ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned,
-    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...storiesOwned, ...privacyOwned, ...notifyOwned], Object.keys(capabilities));
+    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...storiesOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

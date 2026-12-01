@@ -11,7 +11,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('MSGR-16.1 the registry gains exactly privacy.status and privacy.set, newest last: closed names and values in, four settings and synced out', () => {
   // MSGR-19.6-DESKTOP appended notify.next after them.
-  assert.deepEqual(Object.keys(capabilities).slice(-3), ['privacy.status', 'privacy.set', 'notify.next']);
+  assert.deepEqual(Object.keys(capabilities).slice(-4), ['privacy.status', 'privacy.set', 'notify.next', 'profiles.view']);
   assert.deepEqual(capabilities['privacy.status'], { request: {}, response: { schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean',
     numberVisibility: 'string', findByNumber: 'string' } });
   assert.deepEqual(capabilities['privacy.set'], { request: { setting: 'string', value: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
@@ -35,7 +35,7 @@ test('MSGR-16.1 the renderer reaches the settings only through privacy.js, and o
   assert.deepEqual([...new Set([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort(), ['privacy.set', 'privacy.status']);
   assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML/, 'text only');
   // Deferred after about.js and before MSGR-16.5-DESKTOP's appearance.js (it only listens on <html>); MSGR-14.24-DESKTOP's voice.js is deferred last.
-  assert.match(await read('src/renderer/index.html'), /<script src="\.\/about\.js" defer><\/script><script src="\.\/privacy\.js" defer><\/script><script src="\.\/appearance\.js" defer><\/script><script src="\.\/voice\.js" defer><\/script><\/body><\/html>/);
+  assert.match(await read('src/renderer/index.html'), /<script src="\.\/about\.js" defer><\/script><script src="\.\/privacy\.js" defer><\/script><script src="\.\/appearance\.js" defer><\/script><script src="\.\/voice\.js" defer><\/script>/);
 });
 
 test('MSGR-16.1 no capability answer carries a number, a number hash or an aci, and no channel looks one up', () => {

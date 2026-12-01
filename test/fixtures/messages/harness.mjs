@@ -209,6 +209,7 @@ function compose(h, state) {
     history: () => h.search, chats: chatsPort, mailbox: () => h.mailbox, emit: (event) => h.account.emit(event), exclusive,
     // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
     attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts,
+    learnedProfile: (aci, key) => h.hooks.learnedProfile?.(aci, key),
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
   h.hooks.connected.push(() => { typing.reset(); void messages.resume(); }); h.hooks.drafts = () => messages.draftPort();

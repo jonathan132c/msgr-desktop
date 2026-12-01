@@ -52,6 +52,7 @@ export type AccountChange = LinkedEvent | (() => LinkedEvent | null);
 type Queue = 'inbound' | 'outbound';
 type Progress = { format: typeof accountSyncFormat; devices: number[]; refresh: number[]; sends: number; inbound: string[]; outbound: string[] };
 export interface AccountSyncPorts extends Pick<SyncPorts, 'context' | 'store' | 'sessions' | 'fetchBundle' | 'enqueue' | 'now'> {
+  refreshOwnProfile?(): void;
   /** Revalidate active protected media after account authorization changes. */
   changed?(): void;
   /** The on-device history writer (search.ts), or null. */
@@ -279,7 +280,8 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       if (!r || stopped) return;
       const event = decodeAccountDocument(plaintext);
       if (!event) { counts[refusalOf(plaintext)]++; return; }
-      void envelope;
+      if (envelope.sourceAci === r.ctx.aci && envelope.sourceDeviceId !== null && envelope.sourceDeviceId !== r.ctx.deviceId
+        && event.kind === 'sentSync' && event.content.kind === 'text') ports.refreshOwnProfile?.();
       // Already on sync.ts's serial queue (never lane() here). Earlier retained documents go first, in arrival order; a
       // document that cannot apply now is retained BEFORE sync.ts records its guid (it cannot be decrypted twice).
       await drain(r, false);

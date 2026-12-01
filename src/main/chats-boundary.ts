@@ -51,7 +51,7 @@ const inRange = (index: number, max: number) => Number.isInteger(index) && index
 
 type Snapshot = { linked: boolean; rows: readonly ListView[]; requests: number; contacts: readonly PickerContact[]; revision: number };
 
-export function chatsBoundary(chats: () => Chats, now: () => number): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
+export function chatsBoundary(chats: () => Chats, now: () => number, profileRevision: () => number = () => 0): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
   let snapshot: Snapshot | null = null, tokens = 0;
   // MSGR-19.3-DESKTOP: a row's `activity` is an opaque per-launch token, never a time: it takes the next number whenever
   // the row's latest activity time moves (rows that moved together numbered oldest first), so the renderer can see which
@@ -71,7 +71,7 @@ export function chatsBoundary(chats: () => Chats, now: () => number): Capability
     const contacts = o.contacts.slice(0, maxPickerContacts);
     // MSGR-19.3-DESKTOP: rows carry the activity token, so a message that leaves a row looking the same (the same minute, an
     // unread count read back to where it was) still moves the revision once.
-    snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts])) };
+    snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts, profileRevision()])) };
     return snapshot;
   };
   // MSGR-11.71-DESKTOP: a linked snapshot no longer holds once this computer is unlinked (an unlink or wipe resets the link):

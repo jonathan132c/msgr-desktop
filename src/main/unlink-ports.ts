@@ -97,25 +97,31 @@ export function authedHeaders(auth: DeviceAuth, payload: Buffer | null, extra: R
  * headers (MSGR-12.12-DESKTOP: the x-msgr-protocol/x-msgr-client pair) are sent as given and can never replace the
  * authorization, accept or content headers. MSGR-14.10-DESKTOP adds POST for /v1/attachments/upload-url (same origin, auth, bounds).
  */
-export function httpsAuthed(origin: string, timeoutMs = 20000, limit = 4096, extra: Readonly<Record<string, string>> = {}):
-  (method: 'GET' | 'DELETE' | 'PUT' | 'POST', path: string, auth: DeviceAuth, body?: string) => Promise<{ status: number; body: Uint8Array }> {
-  return (method, path, auth, body) => new Promise((resolve, reject) => {
+export function httpsAuthed(origin: string, timeoutMs = 20000, limit = 4096, extra: Readonly<Record<string, string>> = {}, requester = request):
+  (method: 'GET' | 'DELETE' | 'PUT' | 'POST', path: string, auth: DeviceAuth, body?: string, signal?: AbortSignal) => Promise<{ status: number; body: Uint8Array }> {
+  return (method, path, auth, body, signal) => new Promise((resolve, reject) => {
     const checked = httpsOrigin(origin);
-    if (!checked) { reject(new Error('request refused')); return; }
+    if (!checked || signal?.aborted) { reject(new Error('request refused')); return; }
+    const target = new URL(path, checked);
+    if (target.origin !== checked || target.username || target.password) { reject(new Error('request refused')); return; }
     const payload = body === undefined ? null : Buffer.from(body, 'utf8');
     const headers = authedHeaders(auth, payload, extra);
-    const req = request(new URL(path, checked), { method, timeout: timeoutMs, headers }, (res) => {
+    const timeout = () => req.destroy(new Error('request timed out'));
+    let deadline: NodeJS.Timeout | undefined;
+    const done = () => clearTimeout(deadline);
+    const req = requester(target, { method, timeout: timeoutMs, headers, signal }, (res) => {
       const chunks: Buffer[] = []; let total = 0;
       res.on('data', (chunk: Buffer) => {
         total += chunk.length;
         if (total > limit) { req.destroy(new Error('response over limit')); return; }
         chunks.push(chunk);
       });
-      res.on('end', () => { if (res.complete) resolve({ status: res.statusCode ?? 0, body: new Uint8Array(Buffer.concat(chunks)) }); else reject(new Error('request failed')); });
-      res.on('error', () => reject(new Error('request failed')));
+      res.on('end', () => { done(); if (res.complete) resolve({ status: res.statusCode ?? 0, body: new Uint8Array(Buffer.concat(chunks)) }); else reject(new Error('request failed')); });
+      res.on('error', () => { done(); reject(new Error('request failed')); });
     });
-    req.on('timeout', () => req.destroy(new Error('request timed out')));
-    req.on('error', () => reject(new Error('request failed')));
+    if (signal) deadline = setTimeout(timeout, timeoutMs).unref();
+    req.on('timeout', timeout);
+    req.on('error', () => { done(); reject(new Error('request failed')); });
     req.end(payload ?? undefined);
   });
 }

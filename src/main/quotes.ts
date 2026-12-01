@@ -48,7 +48,10 @@ export function quoteOf(original: TranscriptMessage | null): PeerQuote {
   return Object.freeze({ timestamp: id.timestamp, authorAci: id.authorAci, text: original.text });
 }
 
+import { displayName, phoneLabels } from './profile.js';
+
 export interface QuotePorts {
+  profileName?(aci: string): string | undefined;
   /** This account's aci, or null when not linked. */
   own(): string | null;
   /** The open device store (the synced state's groups, conversations and contacts), or null. */
@@ -73,7 +76,7 @@ export interface QuoteAuthors {
 
 type Applied = ReturnType<typeof readApplied>;
 /** One call's lazily read inputs: the synced state and the listed direct chats' titles by peer aci, each read at most once. */
-type Reads = Readonly<{ state: () => Applied; titles: () => ReadonlyMap<string, string> }>;
+type Reads = Readonly<{ state: () => Applied; titles: () => ReadonlyMap<string, string>; labels: () => ReadonlyMap<string, string> }>;
 export function createQuoteAuthors(ports: QuotePorts): QuoteAuthors {
   const readState = (): Applied => { try { const store = ports.store(); return store ? readApplied(store) : null; } catch { return null; } };
   // members() rebuilds the whole chat list (chats.ts view() -> readApplied), and messages.open runs authors() every second:
@@ -84,14 +87,19 @@ export function createQuoteAuthors(ports: QuotePorts): QuoteAuthors {
     return titles;
   };
   const lazy = <T>(read: () => T): (() => T) => { let memo: { v: T } | null = null; return () => (memo ??= { v: read() }).v; };
-  const reads = (listed?: readonly ChatMember[]): Reads => Object.freeze({ state: lazy(readState), titles: lazy(() => readTitles(listed)) });
+  const reads = (listed?: readonly ChatMember[]): Reads => {
+    const state = lazy(readState);
+    return { state, titles: lazy(() => readTitles(listed)), labels: lazy(() => phoneLabels(state()?.conversations ?? [])) };
+  };
   const nameOf = (m: ChatMember, aci: string, r: Reads): string | null => {
     if (!isLowerUuid(aci)) return null;
     if (aci === ports.own()) return youLabel;
     if (m.row.kind === 'direct') return aci === m.aci ? m.row.title || unknownLabel : null;
     if (m.row.kind !== 'group' || !m.groupId) return null;
     const applied = r.state(), group = applied?.groups.find((g) => g.groupId === m.groupId);
-    if (!group || !group.members.some((x) => x.aci === aci)) return null;
+    if (!group || !group.members.some((x) => x.aci === aci && (!ports.profileName || x.role !== 'pending'))) return null;
+    if (ports.profileName) return displayName(ports.profileName(aci), applied?.contacts.find((c) => c.aci === aci)?.username,
+      r.labels().get(aci));
     return r.titles().get(aci) || applied?.contacts.find((c) => c.aci === aci)?.username || someoneLabel;
   };
   return Object.freeze({

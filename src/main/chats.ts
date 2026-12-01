@@ -77,7 +77,10 @@ export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: s
  */
 export type RequestMember = Readonly<{ ref: string; title: string; kind: ChatKind; aci: string | null; id: string }>;
 export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
+import { displayName, phoneLabels } from './profile.js';
+
 export interface ChatsPorts {
+  profileName?(aci: string): string | undefined;
   /** The open device store, or null (closed, wiping). */
   store(): ChatsStore | null;
   /** This computer is linked (msgr-linked-device-context-v1 ready-for-initial-sync). */
@@ -225,6 +228,7 @@ export function createChats(ports: ChatsPorts): Chats {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
     // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
     const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
+    const labels = ports.profileName ? phoneLabels(v.applied?.conversations ?? []) : null;
     const synced = (v.applied?.conversations ?? []).filter((c) => accepted(v, c))
       .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null,
         aci: c.recipientAci ?? null, groupId: c.groupId ?? null,
@@ -239,8 +243,11 @@ export function createChats(ports: ChatsPorts): Chats {
     const hidden = hiddenIn(v);
     const rows = [...synced, ...local].map((c) => {
       const a = activity.get(c.id), aci = c.kind === 'direct' ? c.aci : null, groupId = c.kind === 'group' ? c.groupId : null;
+      // Note to Self keeps its label (Desktop.dc.html); the profile fallback names people only.
+      const title = c.kind === 'noteToSelf' ? c.title || 'Note to Self'
+        : ports.profileName && aci ? displayName(ports.profileName(aci), username.get(aci), c.title || labels?.get(aci)) : c.title;
       return { id: c.id, timerSeconds: c.timerSeconds, aci, groupId,
-        row: Object.freeze({ ref: chatRef(c.id), title: c.title, kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
+        row: Object.freeze({ ref: chatRef(c.id), title, kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
           lastActivityAt: lastActivity(a, c.since), unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
           draft: draftText.get(c.id) ?? '' }) };
     }).filter((r) => !hidden(r.id, r.row.lastActivityAt));
@@ -253,15 +260,21 @@ export function createChats(ports: ChatsPorts): Chats {
   function contactsOf(v: View): Contact[] {
     const conversations = v.applied?.conversations ?? [];
     const excluded = new Set(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && (blockedIn(v, c) || !accepted(v, c))).map((c) => c.recipientAci));
-    const titled = new Map(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && c.title).map((c) => [c.recipientAci, c.title as string]));
-    return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci), name: titled.get(c.aci) ?? c.username ?? '' }))
+    const titled = ports.profileName ? phoneLabels(conversations)
+      : new Map(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && c.title).map((c) => [c.recipientAci, c.title as string]));
+    return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci),
+      name: ports.profileName ? displayName(ports.profileName(c.aci), c.username, titled.get(c.aci)) : titled.get(c.aci) ?? c.username ?? '' }))
       .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));
   }
   function pendingOf(v: View): RequestMember[] {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a.lastActivityAt])), hidden = hiddenIn(v);
+    const labels = ports.profileName ? phoneLabels(v.applied?.conversations ?? []) : null;
     return (v.applied?.conversations ?? []).filter((c) => isRequest(v, c) && !hidden(c.id, activity.get(c.id) ?? null))
       .sort((x, y) => (activity.get(y.id) ?? -1) - (activity.get(x.id) ?? -1) || byText(x.id, y.id))
-      .map((c) => Object.freeze({ ref: chatRef(c.id), title: c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null, id: c.id }));
+      .map((c) => Object.freeze({ ref: chatRef(c.id), title: ports.profileName && c.recipientAci
+        ? displayName(ports.profileName(c.recipientAci), v.applied?.contacts.find((contact) => contact.aci === c.recipientAci)?.username,
+          c.title || labels?.get(c.recipientAci))
+        : c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null, id: c.id }));
   }
   const requestsOf = (v: View) => pendingOf(v).length;
   /** MSGR-13.7-DESKTOP: New message re-opens a chat removed here: its tombstone goes (one write), so the row shows again. */

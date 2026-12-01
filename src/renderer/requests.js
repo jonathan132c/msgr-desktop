@@ -50,7 +50,7 @@
     const title = typeof r.title === 'string' && r.title !== '' ? r.title : 'Unknown', look = avatarOf(r.ref, title);
     const item = el('div', 'request-row'), avatar = el('span', look.tint ? `avatar tint-${look.tint}` : 'avatar'), name = el('span', 'request-row-name');
     item.setAttribute('role', 'listitem'); item.dataset.ref = r.ref; item.dataset.title = title;
-    avatar.setAttribute('aria-hidden', 'true'); avatar.textContent = look.initials; name.textContent = title;
+    avatar.setAttribute('aria-hidden', 'true'); avatar.dataset.profileRef = r.ref; avatar.textContent = look.initials; name.textContent = title;
     item.append(avatar, name);
     if (r.acceptable === true) {
       const accept = el('button', 'button-accent request-accept'); accept.type = 'button'; accept.textContent = 'Accept';

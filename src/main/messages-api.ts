@@ -119,6 +119,7 @@ export const firstFetchWaitMs = 2000;
 /** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
 export const draftSyncIdleMs = 3000, typingSendDeadlineMs = 10_000; // MSGR-11.134-DESKTOP: one typing round trip's own deadline (sendStaged)
 export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
+  learnedProfile?(aci: string, key: string): Promise<void>;
   /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
   peers(ready: Ready): PeerSessions | null;
   /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */

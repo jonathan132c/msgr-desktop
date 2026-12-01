@@ -70,7 +70,8 @@ export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 })
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
-  block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false } = {}) {
+  block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false,
+  profiles: withProfiles = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -97,6 +98,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const blockHtml = withBlock || folders || withDeletes ? await read('index.html').catch(() => '') : '';
   const blockCopy = (id) => blockHtml.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1] ?? '';
   const voiceSource = withVoice ? await read('voice.js') : '';
+  const profileSource = withProfiles ? await read('profile.js').catch(() => '') : '';
   const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [], focusCalls = [];
@@ -104,6 +106,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const notify = () => { for (const w of [...waiters]) w(); };
   /** A child-list change on `parent`: each observer of it gets one callback per microtask. */
   const mutated = (parent) => {
+    if (withProfiles && parent.id === 'details-members') notify();
     for (const o of childObservers) if ((o.target === parent || o.subtree && o.target.contains(parent)) && !o.queued) { o.queued = true; queueMicrotask(() => { o.queued = false; o.fn([{ type: 'childList' }]); notify(); }); }
   };
   /** A data-* attribute write on `node` through a watched dataset: each observer filtering it gets one callback per microtask. */
@@ -142,6 +145,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
         const top = !p ? 0 : p.scroller ? p.getBoundingClientRect().top + p.offsetOf(this) - p.scrollTop : p.getBoundingClientRect().top;
         return { top, bottom: top + h, height: h, left: 0, right: 0, width: 0 }; },
       get id() { return this._id; }, set id(v) { this._id = v; byId.set(v, this); },
+      get firstElementChild() { return this.children[0] ?? null; },
       get textContent() { return this.children.length ? this.children.map((c) => c.textContent).join('') : this.textValue; },
       set textContent(v) { for (const c of this.children) c.parentNode = null; this.children = []; this.textValue = String(v); spoken(this); },
       get hidden() { return this._hidden; },
@@ -326,7 +330,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     section._hidden = true; byId.get('block-open').textContent = 'Block'; byId.get('block-open').setAttribute('aria-haspopup', 'dialog');
     blockNodes.push(section);
   }
-  tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...ids('details-title', 'details-close'), ...safetyNodes, ...blockNodes));
+  tree(workspace, list, columns, ...viewerNodes, tree(element('aside', 'details'), ...ids('details-title', 'details-close'),
+    ...(withProfiles ? ids('details-avatar', 'details-about', 'details-members') : []), ...safetyNodes, ...blockNodes));
+  if (withProfiles) rail.append(element('span', 'rail-profile'));
   // index.html's Settings > Chat folders section (MSGR-13.4-DESKTOP), hidden until linked.
   const settingsNodes = folders ? [tree(element('section', 'folders'), element('ul', 'folders-list'),
     tree(element('div', 'folders-rename'), element('input', 'folders-rename-name'), element('button', 'folders-rename-save'), element('button', 'folders-rename-cancel')),
@@ -651,6 +657,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (withBlock && blockSource !== '') vm.runInContext(blockSource, context);
   // MSGR-14.24-DESKTOP: with `voice: true` the production voice-note controls run last, as in index.html.
   if (withVoice) vm.runInContext(voiceSource, context);
+  if (profileSource) {
+    for (const node of [body, workspace, byId.get('sync'), byId.get('conversation-avatar')]) {
+      node.dataset = new Proxy(node.dataset, { set(t, key, value) { t[key] = String(value); attributed(node, key); notify(); return true; } });
+    }
+    vm.runInContext(profileSource, context);
+  }
 
   // `ms` (optional) widens the stall bound for a wait behind a real main-process round trip.
   // Bounded and named (a stall detector, never a sleep): 20 s (was the shared 5 s within() default), because an answer behind a wait

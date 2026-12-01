@@ -397,6 +397,8 @@ export const capabilities = Object.freeze({
   'privacy.set': Object.freeze({ request: Object.freeze({ setting: 'string', value: 'string' }) as FieldSpec, response: folderDone }),
   'notify.next': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', body: 'string' }) as FieldSpec }),
+  'profiles.view': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
+    response: Object.freeze({ ...imagePixels, found: 'boolean', name: 'string', about: 'string', members: 'number', revision: 'number' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -463,6 +465,8 @@ export interface CapabilityContract {
   'attachments.save': { request: { messageRef: string }; response: { schemaVersion: number; saved: boolean } };
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
   'attachments.thumbnail': { request: { messageRef: string }; response: ImagePixels };
+  'profiles.view': { request: { ref: string; index: number };
+    response: ImagePixels & { found: boolean; name: string; about: string; members: number; revision: number } };
   'attachments.image': { request: { messageRef: string }; response: ImagePixels };
   'attachments.animation': { request: { messageRef: string; requestRef: string; cancel: boolean }; response: { schemaVersion: number; state: string; width: number; height: number; frames: number;
     plays: number; delays: string; rgba: string } };
@@ -554,6 +558,21 @@ function conversationRows(value: unknown): value is readonly SyncConversationRow
   return true;
 }
 const voiceRef = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
+const profileMemberLimit = 1000; // Relay and desktop group roster limit.
+const natural = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
+function boundedProfileView(value: Record<string, unknown>): boolean {
+  const { state, width, height, rgba, found, name, about, members, revision } = value;
+  if (value.schemaVersion !== 1 || typeof name !== 'string' || name.length > 4096 || typeof about !== 'string' || about.length > 4096
+    || !natural(members) || Number(members) > profileMemberLimit || !natural(revision)
+    || (found === true ? !name || state === 'protected' : name !== '' || about !== '' || members !== 0)) return false;
+  if (state === 'protected' || state === 'none') return width === 0 && height === 0 && rgba === '';
+  if (state !== 'ready' || found !== true || !natural(width) || !natural(height)
+    || Number(width) < 1 || Number(width) > 160 || Number(height) < 1 || Number(height) > 160 || typeof rgba !== 'string') return false;
+  const size = Number(width) * Number(height) * 4;
+  if (rgba.length !== Math.ceil(size / 3) * 4) return false;
+  const bytes = Buffer.from(rgba, 'base64');
+  return bytes.length === size && bytes.toString('base64') === rgba;
+}
 /** Only bounded playback state can cross the public voice boundary, even if a handler returns a mistyped native result. */
 function boundedVoiceView(value: Record<string, unknown>): boolean {
   return value.schemaVersion === 1 && typeof value.state === 'string'
@@ -569,6 +588,8 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   const known = channel as Capability;
   const spec = capabilities[known].request;
   if (!exactRecord(payload, spec)) return { ok: false, reason: 'malformed-request' };
+  if (known === 'profiles.view' && (!voiceRef(payload.ref) || !Number.isSafeInteger(payload.index)
+    || Number(payload.index) < -1 || Number(payload.index) >= profileMemberLimit)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -609,6 +630,7 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || (verdict.channel === 'chats.list' && (typeof response.activity !== 'number' || !Number.isSafeInteger(response.activity) || response.activity < 0))
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
+      || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
       || (verdict.channel.startsWith('voice.') && !boundedVoiceView(response))) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
   return response;

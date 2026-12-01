@@ -53,6 +53,7 @@
     selected = row; row.setAttribute('aria-selected', 'true');
     const d = row.dataset, title = d.title || 'Unknown';
     write(head.name, title); write(head.avatar, d.initials || ''); head.avatar.setAttribute('aria-label', title);
+    head.avatar.dataset.profileRef = d.ref || '';
     head.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
     head.verified.hidden = d.verified !== 'true';
     write(head.timer, d.timer || ''); head.timerLine.hidden = !d.timer;

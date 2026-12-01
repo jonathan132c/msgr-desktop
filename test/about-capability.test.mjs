@@ -100,7 +100,7 @@ test('MSGR-16.12 AC2: main.ts serves the about pair over app.getVersion(), shell
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.aboutBoundary\(\{ version: \(\) => app\.getVersion\(\), open: \(url\) => shell\.openExternal\(url\), now: \(\) => performance\.now\(\) \}\)/);
   const preload = await read('src/preload/preload.cjs');
-  assert.match(preload, /'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set', 'notify\.next'\]\);/);
+  assert.match(preload, /'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view'\]\);/);
   const html = await read('src/renderer/index.html');
   assert.doesNotMatch(html, /gnu\.org|https?:\/\//, 'no URL in the page: the renderer names the link only');
 });

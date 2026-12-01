@@ -73,7 +73,7 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.
       'privacy.status', 'privacy.set',
       // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref).
-      'notify.next']);
+      'notify.next', 'profiles.view']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {
