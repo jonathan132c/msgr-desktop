@@ -80,6 +80,16 @@
 <div id="reaction-bar" class="folder-menu reaction-bar" role="toolbar" aria-label="React" hidden><button id="reaction-more" class="reaction-more" type="button" aria-label="More reactions" aria-haspopup="dialog" aria-controls="reaction-picker" tabindex="-1"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 <div id="reaction-picker" class="picker reaction-picker" role="dialog" aria-modal="true" aria-labelledby="reaction-picker-title" hidden><div class="picker-head"><h2 id="reaction-picker-title" class="picker-title">React</h2><button id="reaction-picker-close" class="button-icon picker-close" type="button" aria-label="Close reactions"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="reaction-grid" class="reaction-grid" role="group" aria-label="All reactions"></div></div>
 <p id="reaction-live" class="reaction-live" role="status" aria-live="polite" aria-atomic="true"></p>
+<div id="voice-record" class="composer voice-record" hidden>
+  <button id="voice-record-start" class="button-accent" type="button">Record</button>
+  <button id="voice-record-stop" class="button-accent" type="button" hidden>Stop</button>
+  <button id="voice-record-send" class="button-accent" type="button" hidden>Send again</button>
+  <button id="voice-record-cancel" class="composer-cancel" type="button" hidden>Cancel</button>
+  <button id="voice-record-mics" class="composer-cancel" type="button" aria-controls="voice-record-device" aria-expanded="false">Microphone</button>
+  <select id="voice-record-device" class="composer-cancel" aria-label="Microphone input" hidden></select>
+  <span id="voice-record-note" class="voice-record-note" role="status"></span>
+  <span id="voice-record-time" class="voice-record-time" aria-label="Recording time" hidden></span>
+</div><script src="./voice-record.js" defer></script>
 <p id="composer-note" class="composer-note" role="status" aria-live="polite" hidden></p><div id="composer" class="composer" data-region="composer"><button id="composer-attach" class="button-icon" type="button" aria-label="Add attachment" disabled><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="composer-field" class="composer-field" rows="1" maxlength="4096" placeholder="Message" aria-label="Message" autocomplete="off"></textarea><button id="composer-send" class="button-accent" type="button" disabled>Send</button><button id="composer-cancel" class="composer-cancel" type="button" hidden>Cancel</button></div>
 </section>
 </div>

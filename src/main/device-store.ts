@@ -1,7 +1,9 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto';
+import { renameSync } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SecretStore } from './secret-store.js';
+import type { RecordingBatch } from './recording-publication.js';
 
 /**
  * The encrypted device store (MSGR-12.4-DESKTOP): the linked device's protocol, session and profile state plus
@@ -32,8 +34,9 @@ export interface DeviceStore {
   /** Main-process invalidation only: stable until this record commits; refuses after close. Never persisted or sent. */
   recordToken(namespace: Namespace, id: string): symbol;
   /** Persists a JSON-serializable value, encrypted, before resolving. */
-  put(namespace: Namespace, id: string, value: unknown): Promise<void>;
-  putAttachment(id: string, bytes: Uint8Array): Promise<void>;
+  put(namespace: Namespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void>;
+  putAttachment(id: string, bytes: Uint8Array, batch?: RecordingBatch): Promise<void>;
+  prepareRecording(): RecordingBatch;
   getAttachment(id: string): Promise<Buffer | undefined>;
   /** Zeroes the in-memory keys; every later call is refused. */
   close(): void;
@@ -130,17 +133,18 @@ export async function openDeviceStore(dataDir: string, secretStore: SecretStore)
     }
     await mkdir(join(dir, attachmentsDir), { recursive: true, mode: 0o700 });
     for (const ns of perRecord) await mkdir(join(dir, ns), { recursive: true, mode: 0o700 });
-    // Only ciphertext reaches a temp file, so interrupted-write residue is safe to drop once the store is open.
+    // A promoted recording may still own its encrypted temporary blob after a crash.
+    const store = await deviceStore(dir, recordKey, nameKey, records);
     for (const sub of ['', attachmentsDir, ...perRecord]) {
       for (const name of await listOrEmpty(join(dir, sub))) if (name.endsWith('.tmp')) await rm(join(dir, sub, name), { force: true });
     }
-    return { ok: true, store: deviceStore(dir, recordKey, nameKey, records) };
+    return { ok: true, store };
   } catch {
     return failClosed('store-unreadable');
   }
 }
 
-function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: Map<Namespace, Map<string, unknown>>): DeviceStore {
+async function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: Map<Namespace, Map<string, unknown>>): Promise<DeviceStore> {
   let open = true, queue: Promise<void> = Promise.resolve();
   const tokens = new Map<Namespace, Map<string, symbol>>();
   const table = (ns: unknown) => {
@@ -154,10 +158,90 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
   };
   // Writes are serialized so a namespace file always holds the latest complete snapshot. A write still queued when
   // close() zeroes the keys is refused before it seals anything, so nothing is ever encrypted under a zeroed key.
-  const serial = (write: () => Promise<void>) => {
+  const serial = <T>(write: () => Promise<T>) => {
     const next = queue.then(() => { if (!open) throw refused(); return write(); });
-    queue = next.catch(() => undefined); return next;
+    queue = next.then(() => undefined, () => undefined); return next;
   };
+  const close = () => { open = false; recordKey.fill(0); nameKey.fill(0); records.clear(); tokens.clear(); };
+  const writeRecord = async (ns: Namespace, id: string, copy: unknown) => {
+    const entries = table(ns);
+    if (perRecord.has(ns)) {
+      const name = recordName(nameKey, ns, id);
+      await writeAtomic(join(dir, ns, `${name}.rec`), seal(recordKey, `record/${ns}/${name}`, Buffer.from(JSON.stringify({ id, value: copy }))));
+    } else {
+      const next = new Map(entries).set(id, copy);
+      await writeAtomic(join(dir, `${ns}.rec`), seal(recordKey, `record/${ns}`, Buffer.from(JSON.stringify(Object.fromEntries(next)))));
+    }
+    entries.set(id, copy);
+    const watched = tokens.get(ns);
+    if (watched?.has(id)) watched.set(id, Symbol());
+  };
+  type RecordWrite = { ns: Namespace; id: string; value: unknown };
+  type Publication = { blob: string; temp: string; writes: RecordWrite[] };
+  // One file pointer, conversation activity, outbox, history segment and history manifest.
+  const maxRecordingWrites = 5;
+  const journal = join(dir, 'voice-publication.rec'), aad = 'voice-publication/1';
+  // All paths are fixed or derived from authenticated IDs. Replaying after any individual
+  // rename/record write uses the original message and envelope IDs.
+  const applyPublication = async ({ blob, temp, writes }: Publication) => {
+    if (typeof blob !== 'string' || !/^[a-f0-9]{32}$/.test(temp) || !Array.isArray(writes) || writes.length !== maxRecordingWrites ||
+        !writes.every(({ ns, id }) => (ns === 'session' || ns === 'inbox') && typeof id === 'string')) throw refused();
+    const target = attachmentPath(blob);
+    try { await rename(join(dir, attachmentsDir, temp + '.tmp'), target); }
+    catch (error) { if (!isMissing(error) || await readOrNull(target) === null) throw error; }
+    for (const { ns, id, value } of writes) await writeRecord(ns, id, value);
+    await rm(journal);
+  };
+  const pending = await readOrNull(journal);
+  if (pending !== null) {
+    const plaintext = unseal(recordKey, aad, pending);
+    let publication: Publication;
+    try { publication = JSON.parse(plaintext.toString('utf8')) as Publication; }
+    finally { plaintext.fill(0); }
+    await applyPublication(publication);
+  }
+
+  function prepareRecording(): RecordingBatch {
+    const temp = randomBytes(16).toString('hex'), stagedBlob = join(dir, attachmentsDir, temp + '.tmp');
+    const writes: RecordWrite[] = [];
+    let blob: string | null = null, retired = false, promoted = false;
+    return {
+      async put(ns, id, value) {
+        if (retired || promoted || (ns !== 'session' && ns !== 'inbox') || writes.length >= maxRecordingWrites) throw refused();
+        writes.push({ ns, id, value: structuredClone(value) });
+      },
+      async putAttachment(id, bytes) {
+        if (retired || blob !== null) throw refused();
+        blob = id;
+        await serial(() => writeAtomic(stagedBlob, seal(recordKey, `attachment/${id}`, Buffer.from(bytes))));
+      },
+      promote: (eligible, published) => serial(async () => {
+        if (retired || promoted || blob === null || writes.length !== maxRecordingWrites || !eligible()) return false;
+        const publication: Publication = { blob, temp, writes };
+        const prepared = journal + '.tmp';
+        const plaintext = Buffer.from(JSON.stringify(publication));
+        let encrypted: Buffer;
+        try { encrypted = seal(recordKey, aad, plaintext); }
+        finally { plaintext.fill(0); }
+        await writeAtomic(prepared, encrypted);
+        if (retired || !eligible()) { await rm(prepared); return false; }
+        // The final eligibility check and rename share one event-loop turn. On restart the
+        // store discards an abandoned preparation and completes a promoted handoff.
+        renameSync(prepared, journal);
+        promoted = true;
+        published();
+        try { await applyPublication(publication); }
+        catch { close(); } // The durable journal owns delivery. Reopen must replay it before serving reads.
+        return true;
+      }),
+      async discard() {
+        if (promoted) return;
+        retired = true;
+        writes.length = 0;
+        await rm(stagedBlob, { force: true });
+      },
+    };
+  }
   return Object.freeze({
     recordToken(ns: Namespace, id: string): symbol {
       table(ns);
@@ -173,26 +257,17 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
       return value === undefined ? undefined : structuredClone(value);
     },
     ids(ns: Namespace): readonly string[] { return Object.freeze([...table(ns).keys()]); },
-    async put(ns: Namespace, id: string, value: unknown): Promise<void> {
-      const entries = table(ns);
+    async put(ns: Namespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void> {
+      table(ns);
       if (typeof id !== 'string') throw refused();
+      if (batch) return batch.put(ns, id, value);
       const copy: unknown = JSON.parse(JSON.stringify(value) ?? 'null');
-      await serial(async () => {
-        if (perRecord.has(ns)) {
-          // Only this record is sealed and written: a put's cost never grows with the rest of the namespace.
-          const name = recordName(nameKey, ns, id);
-          await writeAtomic(join(dir, ns, `${name}.rec`), seal(recordKey, `record/${ns}/${name}`, Buffer.from(JSON.stringify({ id, value: copy }), 'utf8')));
-        } else {
-          const next = new Map(entries).set(id, copy);
-          await writeAtomic(join(dir, `${ns}.rec`), seal(recordKey, `record/${ns}`, Buffer.from(JSON.stringify(Object.fromEntries(next)), 'utf8')));
-        }
-        entries.set(id, copy);
-        const watched = tokens.get(ns);
-        if (watched?.has(id)) watched.set(id, Symbol());
-      });
+      await serial(() => writeRecord(ns, id, copy));
     },
-    async putAttachment(id: string, bytes: Uint8Array): Promise<void> {
+    prepareRecording,
+    async putAttachment(id: string, bytes: Uint8Array, batch?: RecordingBatch): Promise<void> {
       const path = attachmentPath(id);
+      if (batch) return batch.putAttachment(id, bytes);
       await serial(() => writeAtomic(path, seal(recordKey, `attachment/${id}`, Buffer.from(bytes))));
     },
     async getAttachment(id: string): Promise<Buffer | undefined> {
@@ -200,9 +275,6 @@ function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, records: M
       if (sealed === null) return undefined;
       try { return unseal(recordKey, `attachment/${id}`, sealed); } catch { throw refused(); }
     },
-    close(): void {
-      if (!open) return;
-      open = false; recordKey.fill(0); nameKey.fill(0); records.clear(); tokens.clear();
-    },
+    close,
   });
 }

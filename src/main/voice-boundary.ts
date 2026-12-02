@@ -16,7 +16,8 @@ export function findVoiceTarget(chats: Pick<Chats, 'rows'>, search: Pick<Message
     if (!status.known || status.blocked) return null;
   }
   const message = search.quotable(chatRef, messageRef);
-  return message && !message.outgoing && attachments.row(messageRef)?.voice ? { expiresAt: message.expiresAt } : null;
+  const file = message ? attachments.row(messageRef) : null;
+  return message && file?.voice && (!message.outgoing || file.state === 'sent') ? { expiresAt: message.expiresAt } : null;
 }
 
 /** Opaque refs and bounded state only. No media bytes, paths, keys, credentials or network authority cross. */

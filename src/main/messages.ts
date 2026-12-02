@@ -1,15 +1,16 @@
 import { maxBatchMessages, maxDeviceId, maxGroupMessages, type DeliveredEnvelope, type GroupOutgoingMessage, type OutgoingMessage,
   type SendAnswer } from './delivery-codec.js';
+import type { RecordingStep, RecordingSend } from './recording-publication.js';
 import type { DraftScope } from './account-sync-codec.js';
-import { acceptedPeers, draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
+import { draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
 import type { ChatMember } from './chats.js';
 import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, encodeText, encodeTyping, linkPreviewValue, maxReceiptTimestamps, maxSendLength,
   type ReceiptType, type TypingAction } from './messages-codec.js';
 import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
-import { activeIn, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
-import { accountVersions, blockDecides, blockedDirect, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
+import { activeIn, correctGroupDevices, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
+import { accountVersions, authorizeEnvelope, blockedDirect, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
 import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
@@ -83,7 +84,7 @@ export function createMessages(ports: MessagePorts): Messages {
   type Sealed = { devices: readonly number[]; messages: OutgoingMessage[]; sends: number };
   const none = (reason: MessageRefusal, kind: typeof failure = 'other'): null => { fail(reason, kind); return null; };
   /** Seals `item` to every device of its peer (installing sessions first); null (with `failure` set) when it cannot. Runs on the lane. */
-  async function seal(r: Ready, item: Retained, bundles: Bundles, first = false): Promise<Sealed | null> {
+  async function seal(r: Ready, item: Retained, bundles: Bundles, first = false, recordingDoc?: Buffer): Promise<Sealed | null> {
     // MSGR-14.18-DESKTOP: a typing item (first send or 409/410 re-send) re-checks the switch, the listed row and the block NOW,
     // on the lane: a change applied since the request drops it silently (never retained, so nothing about it leaves later).
     if (transient.has(item) && !ports.chats()?.typingMayLeave(item.peerAci)) { failure = 'other'; return null; }
@@ -103,25 +104,30 @@ export function createMessages(ports: MessagePorts): Messages {
       if (installed === 'foreign-identity' && gate && await gate.changed(aci, bundle.identityKey)) return none('identity', 'held');
       if (installed !== 'installed') return none(installed === 'foreign-identity' ? 'foreign-identity' : 'session-failed', 'retire');
     }
-    const doc = Buffer.from(item.doc, 'base64'), messages: OutgoingMessage[] = [];
-    for (const d of devices) {
-      const sealed = await peers.seal(aci, d, doc);
-      if (!sealed) return none('session-failed');
-      // MSGR-14.23-DESKTOP: a typing item is tagged `typing` whatever its bytes are (the relay wakes on prekey/ciphertext only).
-      messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: transient.has(item) ? 'typing' : sealed.type, content: sealed.content });
-    }
-    doc.fill(0);
+    const doc = recordingDoc ?? Buffer.from(item.doc, 'base64'), messages: OutgoingMessage[] = [];
+    try {
+      for (const d of devices) {
+        const sealed = await peers.seal(aci, d, doc);
+        if (!sealed) return none('session-failed');
+        // A typing item is tagged typing whatever its bytes are.
+        messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: transient.has(item) ? 'typing' : sealed.type, content: sealed.content });
+      }
+    } finally { if (!recordingDoc) doc.fill(0); }
     return { devices, messages, sends: before.sends };
   }
   /** Seals `item` to every device of its peer and queues ONE outbox entry; false when nothing could be queued. Runs on the lane. */
   async function deliver(r: Ready, item: Retained, bundles: Bundles = new Map(), first = false): Promise<boolean> {
     const s = await seal(r, item, bundles, first);
     if (!s) return false;
-    const aci = item.peerAci, { devices, messages } = s;
     // A typing item's 409/410 re-send (resend, on the lane): staged here, its network wait never holds the lane.
-    if (transient.has(item)) { await stageNow(r, item, devices); void sendOrdered(item, messages); return true; }
+    if (transient.has(item)) { await stageNow(r, item, s.devices); void sendOrdered(item, s.messages); return true; }
+    return enqueueSealed(r, item, s);
+  }
+  async function enqueueSealed(r: Ready, item: Retained, s: Sealed, commit?: RecordingStep): Promise<boolean> {
+    const aci = item.peerAci, { devices, messages } = s;
     const id = `${messageIdPrefix}${item.timestamp}-${s.sends + 1}`;
-    try { await ports.enqueue({ id, destinationAci: aci, timestamp: item.timestamp, messages }); } catch { return fail('network', 'offline'); }
+    try { await ports.enqueue({ id, destinationAci: aci, timestamp: item.timestamp, messages, ...(commit && { commit }) }); }
+    catch { return fail('network', 'offline'); }
     remember(id, item);
     const progress = readMessagesProgress(r.store);
     progress.sends++;
@@ -296,35 +302,9 @@ export function createMessages(ports: MessagePorts): Messages {
    * fetched, handed this device's sender key or addressed); membership changes only through a group sync.
    */
   async function correctGroup(r: Ready, entry: Readonly<{ id: string; destinationAci: string }>, answer: SendAnswer) {
-    const progress = readMessagesProgress(r.store), groupId = entry.destinationAci, own = r.ctx.aci, members = new Set(membersOf(r, groupId) ?? []);
-    const ours = (a: { aci: string; deviceId: number }) => device(a.deviceId) && members.has(a.aci);
-    const held = new Set(progress.distributed[groupId] ?? []), absent = new Set(progress.absent[groupId] ?? []);
-    let relevant = false;
-    if (answer.kind === 'mismatched-devices') {
-      for (const a of (answer.missingAddresses ?? []).filter(ours)) {
-        // A member a 409 left with no device starts from the devices the server names, never the default device 1.
-        const known = progress.devices[a.aci] ?? (absent.has(a.aci) ? [] : [1]);
-        absent.delete(a.aci); relevant = true;
-        progress.devices[a.aci] = sortedSet([...known, a.deviceId]).slice(0, maxBatchMessages);
-      }
-      const extra = new Map<string, number[]>();
-      for (const a of (answer.extraAddresses ?? []).filter(ours)) extra.set(a.aci, [...(extra.get(a.aci) ?? []), a.deviceId]);
-      for (const [aci, ids] of extra) {
-        const kept = devicesOf(progress, aci).filter((d) => !ids.includes(d));
-        relevant = true;
-        if (kept.length === 0 && aci !== own) absent.add(aci);
-        else progress.devices[aci] = kept;
-      }
-    } else if (answer.kind === 'stale-devices') {
-      for (const a of (answer.staleAddresses ?? []).filter(ours)) {
-        progress.refresh[a.aci] = sortedSet([...(progress.refresh[a.aci] ?? []), a.deviceId]);
-        held.delete(`${a.aci}.${a.deviceId}`); relevant = true;
-      }
-    }
-    // Nothing about a member: nothing to correct, and no re-send a relay could loop on.
-    if (!relevant) return;
-    progress.distributed[groupId] = [...held].sort();
-    if (absent.size > 0) progress.absent[groupId] = [...absent].sort(); else delete progress.absent[groupId];
+    const progress = readMessagesProgress(r.store);
+    // Nothing about a member: nothing to correct, and no re-send a relay could loop on (messages-group.ts correctGroupDevices).
+    if (!correctGroupDevices(progress, entry.destinationAci, r.ctx.aci, new Set(membersOf(r, entry.destinationAci) ?? []), answer)) return;
     await save(r, progress);
     await resend(r, entry.id);
   }
@@ -357,32 +337,6 @@ export function createMessages(ports: MessagePorts): Messages {
     await resend(r, entry.id);
   }
 
-  /**
-   * The chat an authorized sender's 1:1 text belongs to, or a refusal reason (decided BEFORE anything is decrypted).
-   * `trusted`: the chat is accepted (synced requestState 'accepted' or this account's accept: key, as chats.ts derives it) or
-   * was started locally; a pending request's peer is authorized but never trusted (fails closed on an unreadable state).
-   */
-  function authorize(r: Ready, e: DeliveredEnvelope): { conversation: string | null; group: string | null; timer: number; trusted: boolean } | MessageRefusal {
-    if (e.sourceAci === null || e.sourceDeviceId === null || e.sourceAci === r.ctx.aci) return 'foreign-sender';
-    let applied: ReturnType<typeof readApplied>, account: ReturnType<typeof readAccountState>;
-    try { applied = readApplied(r.store); account = readAccountState(r.store); } catch { return 'unavailable'; }
-    const aci = e.sourceAci, convs = applied?.conversations ?? [];
-    // A blocked peer's every envelope is refused, group ones included: MSGR-15.7-DESKTOP blockDecides (the block:<aci> key decides
-    // when present, else its direct conversation's flag), so a stale snapshot flag never outlives a newer Unblock.
-    if (blockDecides(account.versions, convs, aci)) return 'blocked';
-    const direct = convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
-    if (e.groupId !== undefined) {
-      const conv = convs.find((c) => c.kind === 'group' && c.groupId === e.groupId);
-      if (!conv || !activeIn(applied, e.groupId, aci)) return 'unknown-sender';
-      return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds, trusted: false };
-    }
-    const local = direct ? null : members().find((m) => m.row.kind === 'direct' && m.aci === aci) ?? null;
-    const conversation = direct?.id ?? local?.id ?? null;
-    // Without a chat, only an active member of a synced, unblocked group (its sender-key hand-off) is known.
-    if (conversation === null && !(applied?.groups ?? []).some((g) => activeIn(applied, g.groupId, aci))) return 'unknown-sender';
-    const trusted = direct ? direct.requestState === 'accepted' || acceptedPeers(r.store).has(aci) : local !== null;
-    return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0, trusted };
-  }
   async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number, quote: string | null = null, viewOnce = false,
     preview: StoredPreview | null = null, versions: AccountVersions | null = null) {
     const history = ports.history(), chats = ports.chats();
@@ -436,7 +390,7 @@ export function createMessages(ports: MessagePorts): Messages {
     let progress: Progress;
     try { progress = readMessagesProgress(r.store); } catch { counts.unavailable++; gap = true; return; }
     if (progress.processed.includes(e.guid)) { if (!gap) handled = e.guid; return; }
-    const verdict = authorize(r, e);
+    const verdict = authorizeEnvelope(r, e, members); // messages-policy.ts: decided BEFORE anything is decrypted
     // Refused before decryption: only the in-memory cursor, except stories also retain the handled guid for restart replay.
     if (typeof verdict === 'string') { counts[verdict]++; if (!gap) handled = e.guid; if (e.type === 'story') await save(r, processedEnvelope(r.store, e.guid, gap ? null : e.guid, rememberedEnvelopes)); return; }
     const peers = ports.peers(r);
@@ -566,22 +520,62 @@ export function createMessages(ports: MessagePorts): Messages {
       void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
       return Object.freeze({ state, messageRef: messageRef(m.id, id) });
     },
-    async sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>): Promise<SendResult> {
+    async sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer,
+      recorded: (messageRef: string) => Promise<void>, recording?: RecordingSend): Promise<SendResult> {
       const m = member(rowRef);
       if (!m || typeof caption !== 'string' || caption.length > maxSendLength || typeof encode !== 'function') throw new Error('send refused');
       const r = ready(), history = ports.history(), chats = ports.chats();
-      if (!r || !history || !chats || stopped) return Object.freeze({ state: 'unavailable', messageRef: '' });
+      const unavailable = Object.freeze({ state: 'unavailable' as const, messageRef: '' });
+      const live = () => !stopped && recording?.eligible() !== false;
+      if (!r || !history || !chats || !live()) return unavailable;
       // Named gaps: a group message carries only text (MSGR-6.3-IOS) and no published own-device kind carries an attachment.
       if (m.row.kind !== 'direct' || !m.aci || blockedDirect(r, m.aci)) { counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' }); }
       const timestamp = Math.max(ports.now(), lastSent + 1), timer = m.timerSeconds, id = messageKey(r.ctx.aci, timestamp), ref = messageRef(m.id, id);
       lastSent = timestamp;
-      const doc = encode(timestamp, timer);
-      await recorded(ref);
-      await history.recordMessageHistory([{ conversationId: m.id, id, at: timestamp, outgoing: true, text: caption, expiresAt: timer > 0 ? timestamp + timer * 1000 : null }]);
-      await chats.recordConversationActivity(m.id, { at: timestamp, unreadCount: 0, mentioned: false });
-      const state = await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') });
-      doc.fill(0);
-      return Object.freeze({ state, messageRef: ref });
+      const peerAci = m.aci, activity = { at: timestamp, unreadCount: 0, mentioned: false };
+      const row = { conversationId: m.id, id, at: timestamp, outgoing: true, text: caption, expiresAt: timer > 0 ? timestamp + timer * 1000 : null };
+      let doc: Buffer | undefined = recording ? undefined : encode(timestamp, timer);
+      const erase = () => { doc?.fill(0); doc = undefined; };
+      try {
+        await recorded(ref);
+        if (!live()) return unavailable;
+        doc ??= encode(timestamp, timer);
+        const item = { peerAci, timestamp, doc: '' };
+        if (recording) {
+          // Until promotion, the peer sealer borrows these revocable bytes. Only a committed
+          // envelope can own an ordinary retained document for a 409/410 re-send.
+          const pendingDoc = doc;
+          recording.signal.addEventListener('abort', erase, { once: true });
+          let published = false;
+          const publishHistory = async () => {
+            if (!live()) return false;
+            await history.recordMessageHistory([row], { batch: recording.batch, finish: () => recording.batch.promote(live, () => {
+              item.doc = pendingDoc.toString('base64');
+              erase(); published = true; recording.published();
+            }) });
+            return published;
+          };
+          await lane(async () => {
+            if (!live()) return;
+            const sealed = await seal(r, item, new Map(), false, pendingDoc);
+            if (!sealed || !live()) return;
+            await chats.recordConversationActivity(m.id, activity, { batch: recording.batch, finish: async () => {
+              if (!live()) return false;
+              // A later progress-write failure cannot revoke an accepted envelope or create a second retry.
+              try { await enqueueSealed(r, item, sealed, { batch: recording.batch, finish: publishHistory }); }
+              catch (error) { if (!published) throw error; }
+              return published;
+            } });
+          });
+          return published ? Object.freeze({ state: 'queued', messageRef: ref }) : unavailable;
+        }
+        item.doc = doc.toString('base64');
+        erase();
+        await history.recordMessageHistory([row]);
+        await chats.recordConversationActivity(m.id, activity);
+        const state = await queue(r, item);
+        return Object.freeze({ state, messageRef: ref });
+      } finally { recording?.signal.removeEventListener('abort', erase); erase(); }
     },
     async edit(rowRef: string, ref: string, text: string): Promise<EditResult> {
       const m = member(rowRef);

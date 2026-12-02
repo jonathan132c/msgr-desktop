@@ -68,6 +68,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'appearance.status', 'appearance.set',
       // MSGR-14.24-DESKTOP: received voice-note playback controls by opaque refs.
       'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
+      'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
+      'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
       // MSGR-23.4-DESKTOP: the Stories rail entry's list and the local Settings > Privacy Stories switch, newest last.
       'stories.status', 'stories.list', 'stories.setEnabled',
       // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.
@@ -144,6 +146,35 @@ test('a boundary response outside the reviewed schema never reaches the renderer
   for (const response of [{ ...status, identityKey: 'AAAA' }, { schemaVersion: '1', boundary: 'native-stub' }, { schemaVersion: 1 }, null]) {
     await assert.rejects(dispatchCapability(spyBoundary(response).handlers,
       { senderUrl: entry, entrypoint: entry, channel: 'boundary.status', payload: {} }), /capability refused/);
+  }
+});
+test('recording requests accept opaque references and bounded device indices and revisions', () => {
+  const ref = 'abcd'.repeat(8);
+  for (const [channel, field, accepted, refused] of [
+    ['voice.recordStart', 'chatRef', [ref], ['', 'chat-name', ref.toUpperCase()]],
+    ['voice.recordChoose', 'ref', ['', ref], ['system-default', 'raw-device-id', ref + '0']],
+    ['voice.recordDevice', 'index', [0, 31], [-1, 32, 0.5]],
+    ['voice.recordStatus', 'revision', [-1, 0, 42], [-2, Infinity, 0.5]],
+  ]) {
+    for (const value of accepted) assert.ok(validateCapabilityRequest(channel, { [field]: value }).ok, channel);
+    for (const value of refused) assert.equal(validateCapabilityRequest(channel, { [field]: value }).ok, false, channel);
+  }
+});
+test('recording status and device replies reject private fields and out-of-contract values', async () => {
+  const status = { schemaVersion: 1, state: 'idle', elapsed: 0, devices: 1, device: 0, limit: false, revision: 1 };
+  const device = { schemaVersion: 1, found: true, ref: 'ab'.repeat(16), label: 'Microphone', selected: true };
+  for (const [channel, payload, valid, changes] of [
+    ['voice.recordStatus', { revision: -1 }, status, [{ rawDeviceId: 'private' }, { elapsed: 600001 },
+      { device: 1 }, { device: -3 }, { devices: 33 }, { revision: 0.5 }, { state: 'unknown' }, { limit: 1 }]],
+    ['voice.recordDevice', { index: 0 }, device, [{ bytes: new Uint8Array(1) }, { ref: 'raw-device-id' },
+      { label: 'x'.repeat(97) }, { label: 'Mic\nname' }, { found: false }, { selected: 'yes' }]],
+    ['voice.recordList', {}, { ...status, entries: [device], refreshed: true }, [{ entries: Array(33).fill(device) },
+      { entries: [{ ...device, id: 'private' }] }, { entries: [{ ...device, label: 'Mic\nname' }] }, { refreshed: false }]],
+  ]) {
+    const read = (reply) => dispatchCapability({ [channel]: () => reply },
+      { senderUrl: entry, entrypoint: entry, channel, payload });
+    assert.deepEqual(await read(valid), valid);
+    for (const change of changes) await assert.rejects(read({ ...valid, ...change }), /capability refused/);
   }
 });
 test('the sandboxed preload bridges exactly the registry channels', async () => {

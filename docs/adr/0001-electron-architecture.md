@@ -35,7 +35,7 @@ The app is licensed AGPL-3.0-only, consistent with the other MSGR repositories. 
 ## Native module boundary
 
 - Protocol and storage crypto live in a native module (libsignal, Rust) loaded by the main process, never in the renderer. Keys never cross into the UI process.
-- The renderer reaches privileged operations only through `window.msgr.invoke(channel, payload)`, exposed by the sandboxed preload `src/preload/preload.cjs` with a frozen channel list.
+- The workspace calls the sandboxed preload's frozen capability list through `window.msgr.invoke(channel, payload)`. Starting microphone capture requires the isolated preload's trusted Record listener described below.
 - The main process handles each registered channel with `dispatchCapability()` (`src/main/security.ts`): the sender frame must be the exact bundled entrypoint, `validateCapabilityRequest()` must accept the channel and the exactly-shaped payload, and the response must match the reviewed response schema. Anything else is refused and requests fail closed: unknown channels and malformed payloads never reach the boundary.
 - `src/main/native-boundary.ts` is the seam the native module will sit behind. Today it is a key-free stub answering `boundary.status`; it holds no protocol keys. The libsignal native module lands behind this seam in a later MSGR ticket.
 - The capability registry is the review point: no request or response field may carry protocol key material, and adding a capability updates the registry, the preload channel list, the boundary and their tests together.
@@ -52,9 +52,17 @@ The product budget is under 400 MB with 3 windows open and media loaded (`docs/p
   Amendment (MSGR-12.10-DESKTOP): one read-only idle-expiry capability, `idle.status`, served by `src/main/idle-boundary.ts`. It takes no input, writes and renews nothing, and returns only a state and whole days left before the relay's 45-day idle unlink (no timestamp, id, credential or key); the bundled `src/renderer/footer.js` renders it. Its contract record is `contracts/msgr-12-10-desktop.yaml`.
   Amendment (MSGR-11.126-DESKTOP): `sync.conversations` takes `{}` and returns `{schemaVersion: 1, rows: [{title, kind, onTop}]}` from `src/main/sync-boundary.ts`. The collection contains the first 500 accepted conversations, pinned first then lexicographic id, with the existing empty-title fallback in the renderer. Each call reads and validates the complete current snapshot once, including rows beyond the response limit, then sorts once; there is no persistent view cache. The renderer uses one collection call per positive-count rebuild and retains its existing count signature, polling intervals and failure behavior. `sync.status` and the indexed `sync.conversation` remain available. The dispatcher validates a dense bounded array of closed data rows (only the three existing fields, the three existing kinds, titles at most 4096 characters); sender authorization, sandbox, CSP and read-only behavior remain unchanged. Only this new channel is owned by `contracts/msgr-11-126-desktop.yaml`.
 - There is no standalone registration API and no recovery-key API: no capability creates, restores or holds an account registration or a backup recovery key. The phone owns registration and the recovery key; desktop is always a linked device.
-- Window opening, navigation away from the bundled entrypoint and permission requests remain denied. The main-process request filter admits only `devtools:` and `file:` loads inside the bundled `dist/renderer/` directory, so file-read denial does not rest on the renderer CSP alone.
+- The workspace denies window opening, navigation away from the bundled entrypoint and permission requests. Its main-process request filter admits only `devtools:` and `file:` loads inside the bundled `dist/renderer/` directory.
 
 ## Consequences
+
+MSGR-14.13-DESKTOP adds a separate sandboxed microphone host. A trusted activation of Record in the isolated preload
+opens a native confirmation. Main rechecks the chat and media protection before starting capture. The capture partition
+grants audio-only permission to the authorized top-level document. Opening the microphone picker only enumerates devices.
+PCM stays inside the capture host. Main receives AAC frames, builds an M4A in memory and sends it through the shared
+encrypted attachment path. Playback can open the sent note from local managed ciphertext. Lock and unlink retire both
+media hosts and discard an unsent recording. The ticket contract and evidence ledger describe the public capabilities,
+private port and outstanding physical-device observations. [Contract](../../contracts/msgr-14-13-desktop.yaml) · [Evidence](../evidence/voice-notes-msgr-14.13-desktop.md)
 
 MSGR-14.24-DESKTOP adds received voice playback through `voice.play`, `voice.pause`, `voice.setSpeed`, `voice.stop` and
 `voice.status` (owned by `contracts/msgr-14-24-desktop.yaml`). Main re-derives live message authorization, verifies the

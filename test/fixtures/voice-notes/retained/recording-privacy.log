@@ -1,0 +1,14 @@
+["test","test/voice-record-privacy.test.mjs"]
+
+Gantry targeted check exit code: 0
+✔ recording and sending keep media, microphone identity and attachment keys out of filesystem writes (532.747666ms)
+✔ a microphone reference saved by a previous launch cannot select the same hardware on relaunch (0.446833ms)
+✔ the Record prompt checks the linked chat list and refuses a contact blocked while it is open (299.017375ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1096.829042

@@ -62,7 +62,7 @@ export function installerPlan({ target, host, version, env, release, out = 'out/
     steps = [{ op: 'stage', from: join(runtime, 'Electron.app'), to: app, appDir: join(app, 'Contents/Resources/app'),
       bundleIcon: join(app, 'Contents/Resources/AppIcon.icns') },
       ...[['CFBundleIdentifier', id.MSGR_APP_ID], ['CFBundleName', productName], ['CFBundleDisplayName', productName],
-        ['CFBundleIconFile', 'AppIcon.icns'],
+        ['CFBundleIconFile', 'AppIcon.icns'], ['NSMicrophoneUsageDescription', 'Messenger uses the microphone when you record a voice note.'],
         ['CFBundleShortVersionString', version], ['CFBundleVersion', version]].map(([k, v]) => exec('plutil', '-replace', k, '-string', v, plist)),
       exec('codesign', '--force', '--deep', '--options', 'runtime', '--timestamp', '--entitlements', entitlements, '--sign', id.MSGR_MAC_SIGN_IDENTITY, app),
       exec('hdiutil', 'create', '-volname', productName, '-srcfolder', app, '-ov', '-format', 'UDZO', artifact),

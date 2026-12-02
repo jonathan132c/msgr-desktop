@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { RecordingStep, RecordingBatch } from './recording-publication.js';
 import { chatRef } from './chats.js';
 import type { Namespace } from './device-store.js';
 import { nextReactions, validReactions, type SlotReactions } from './reactions.js';
@@ -178,6 +179,9 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   const maxEditChats = 4;
   // `generation` moves once each write (successful or not) has finished, so a derive cached before or during it is dropped.
   let generation = 0;
+  // A recording has no searchable text. Keep its transcript/quote authority closed while its
+  // history writes settle within the outbox handoff, including throughout a cancelled write.
+  const unpublishedRecordings = new Set<string>();
   // MSGR-11.161-DESKTOP: a write forgets only the chats it names (`touches`), so another chat's receive between post-restart
   // receipt acks costs no rescan; a writer of unknown scope ('all': expiry sweeps) and a failed write forget every chat. An
   // acknowledgement ('ack') only clears markers, so it keeps them.
@@ -236,10 +240,10 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     tokens.set(token, entry);
     return entry;
   };
-  const writeAll = async (store: SearchStore, segments: Map<string, Segment>, shards: [number, Map<string, string>][], manifest: Conversation[] | null) => {
-    for (const [id, segment] of segments) await store.put(searchNamespace, id, segment);
+  const writeAll = async (store: SearchStore, segments: Map<string, Segment>, shards: [number, Map<string, string>][], manifest: Conversation[] | null, batch?: RecordingBatch) => {
+    for (const [id, segment] of segments) await store.put(searchNamespace, id, segment, batch);
     for (const [shard, postings] of shards) await store.put(searchNamespace, indexRecordId(shard), { format: indexFormat, postings: [...postings] });
-    if (manifest) await store.put(searchNamespace, manifestRecordId, { format: manifestFormat, conversations: manifest });
+    if (manifest) await store.put(searchNamespace, manifestRecordId, { format: manifestFormat, conversations: manifest }, batch);
   };
   const markSentBatch = (messages: readonly Pick<MessageInput, 'conversationId' | 'id'>[]) => serial(async () => {
     if (!Array.isArray(messages) || messages.length > maxBatch || !messages.every((m) => isObject(m) && ident(m.conversationId) && ident(m.id))) throw refused();
@@ -329,7 +333,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       for (let s = 0; s < c.segments; s++) {
         const messages = readSegment(store, n, s, c.id).messages;
         sequence = s * segmentSize + messages.length;
-        for (const [slot, m] of messages.entries()) if (isLive(m) && !expired(m, now)) live.push({ ...m, sequence: s * segmentSize + slot + 1 });
+        for (const [slot, m] of messages.entries()) if (isLive(m) && !expired(m, now) && !unpublishedRecordings.has(m.id))
+          live.push({ ...m, sequence: s * segmentSize + slot + 1 });
       }
       live.sort((a, b) => a.at - b.at || byText(a.id, b.id));
       const until = live.reduce((min, m) => (m.expiresAt !== null && m.expiresAt < min ? m.expiresAt : min), Infinity);
@@ -432,8 +437,9 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     liveToken: (ref: string) => {
       try { const d = derive(ref); return d === null ? null : d === 'empty' ? null : d.token; } catch { return null; }
     },
-    recordMessageHistory: (batch: readonly MessageInput[]) => serial(async () => {
+    recordMessageHistory: (batch: readonly MessageInput[], commitRecording?: RecordingStep) => serial(async () => {
       if (!Array.isArray(batch) || batch.length === 0 || batch.length > maxBatch || !batch.every(validInput)) throw new Error('history refused');
+      if (commitRecording && (batch.length !== 1 || !batch[0]?.outgoing || batch[0].text !== '')) throw refused();
       const store = writable();
       const manifest = readManifest(store).map((c) => ({ ...c })), numbers = new Map(manifest.map((c, n) => [c.id, n]));
       const grouped = new Map<string, MessageInput[]>();
@@ -468,6 +474,16 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         }
       }
       if (added === 0) return 0;
+      if (commitRecording) {
+        const id = batch[0]!.id;
+        unpublishedRecordings.add(id);
+        try {
+          await writeAll(store, segments, [], manifest, commitRecording.batch);
+          return await commitRecording.finish() ? 1 : 0;
+        } finally {
+          unpublishedRecordings.delete(id);
+        }
+      }
       await writeAll(store, segments, reindex(store, changes), manifest);
       return added;
     }, Array.isArray(batch) ? batch.map((m) => m?.conversationId) : 'all'),

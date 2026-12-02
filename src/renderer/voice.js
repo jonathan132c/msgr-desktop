@@ -1,5 +1,5 @@
 'use strict';
-// Received voice controls only. All decoding/output stays in the private process; this page holds bounded state only.
+// All decoding/output stays in the private process; this page holds bounded state only.
 (() => {
   const transcript = document.getElementById('transcript'), rows = document.getElementById('chat-rows'), bridge = window.msgr;
   if (!transcript || !rows || !bridge) return;
@@ -78,7 +78,8 @@
     const wanted = new Map();
     for (const n of Array.from(transcript.children)) {
       if (n.dataset.kind !== 'voice') continue;
-      const box = n.children[0]?.children[2];
+      const bubble = n.className === 'msg-own' ? n : n.children[0];
+      const box = Array.from(bubble?.children ?? []).find((child) => child.dataset.voice === 'true');
       if (box && box.dataset.voice === 'true') wanted.set(box, n.dataset.messageRef);
     }
     for (const [box, c] of controls) if (!wanted.has(box)) { c.line.remove(); controls.delete(box); }

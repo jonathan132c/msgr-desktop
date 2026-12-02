@@ -1,0 +1,177 @@
+Gantry host-supervised recording checks
+Recording source digest (test/fixtures/voice-notes/evidence.mjs): 9b396652489f73d22085389c644b05837f74bb863def8af130dda24a6f9101dc
+
+["test","test/voice-record.test.mjs"]
+Gantry targeted check exit code: 0
+✔ the shipped composer exposes a Record control (2.873ms)
+✔ the shipped IPC handler waits for native Record and refuses native Cancel (1.536834ms)
+✔ microphone capture requires native confirmation from the still-current window (0.122ms)
+✔ a native Record confirmation cannot survive a lock followed by an unlock (0.136583ms)
+✔ listing, wrong chats, blocked chat and denied microphone produce no note (1.136042ms)
+✔ chooser binds an opaque ref to exactly one microphone across busy selection and device loss (0.921125ms)
+✔ one picker reply carries all 32 bounded inputs and a failed refresh retires cached choices (0.467959ms)
+✔ refresh reports an unplugged selection before Record while other inputs remain (0.33025ms)
+✔ the composer opens a full picker in one list call and announces a failed refresh (4.84775ms)
+✔ a successful refresh clears the last concrete input even with redacted defaults (0.673834ms)
+✔ the Electron recorder geometry probe detects clipping inside the viewport (1.075667ms)
+✔ explicit stop creates one bounded recording and sealed retry does not reacquire (0.532791ms)
+✔ frames avoid chat queries while a chat change still retires the active capture (0.203917ms)
+✔ 600000 ms deadline is exclusive with explicit Stop and stale deadline is inert (0.271333ms)
+✔ lock discards recording during permission, including late replies (0.127291ms)
+✔ lock discards recording during capture, including late replies (0.058292ms)
+✔ lock discards recording during flush, including late replies (0.062ms)
+✔ lock discards recording during upload, including late replies (0.16725ms)
+✔ lock discards recording during retry, including late replies (0.118ms)
+✔ private capture grants audio only to its authorized top frame and rejects malformed frames (0.225458ms)
+✔ private ready and frames received before native authorization fail closed (0.125792ms)
+✔ the public registry accepts a recording start for an opaque chat (0.030625ms)
+✔ a generic capability call cannot authorize the microphone (0.074292ms)
+✔ only a trusted pointer or keyboard gesture on the shipped Record control reaches the preload IPC (1.915584ms)
+✔ the capture script reports a real getUserMedia rejection as denied (1.962292ms)
+✔ the capture script stops the exact selected microphone when enumeration loses it (1.304792ms)
+✔ Stop cannot flush while an already-started device check can report selected input loss (1.164917ms)
+✔ a burst of device changes during slow enumeration coalesces and Stop checks the latest inputs (0.884167ms)
+✔ Stop zeroes the worklet partial PCM after handing it to the encoder (0.859417ms)
+✔ direct Cancel stops a late getUserMedia track without starting a recording (0.654917ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 774.606041
+
+["test","test/voice-record-send.test.mjs"]
+Gantry targeted check exit code: 0
+✔ ticket refusal leaves an unsent note and Send again requests a fresh ticket for its sealed stage (3545.836167ms)
+✔ a rejected outbox write after PUT keeps the sealed retry and delivers only its second envelope (5015.017667ms)
+✔ a failed history write rolls back the persisted outbox handoff before Send again (3218.202ms)
+✔ reopening during a cancelled history write cannot deliver the recording (661.865875ms)
+✔ Cancel before durable promotion discards even a fully prepared recording (1327.925459ms)
+✔ reopening after promotion recovers one original envelope, history row and managed attachment (1438.326667ms)
+✔ the ten-minute deadline uploads every AAC frame and the isolated player accepts the resulting M4A (1175.175917ms)
+✔ confirmed unlink retires active recording and playback before DELETE and wipes the store (1041.979291ms)
+✔ Cancel during capture clears the timer and rejects late frames without uploading (631.918125ms)
+✔ recording refuse retries sealed bytes, persists duration, and plays its sent row offline (1073.6365ms)
+✔ recording drop retries sealed bytes, persists duration, and plays its sent row offline (1040.174625ms)
+✔ protection while a real attachment upload ticket is pending prevents PUT and history (788.871875ms)
+✔ protection aborts the real signed PUT and discards its sealed retry before a late reply (799.364167ms)
+✔ protection during managed ciphertext rolls back a recording before delivery (699.105167ms)
+✔ protection during history publication rolls back a recording before delivery (896.676833ms)
+✔ protection during conversation publication rolls back a recording before delivery (780.140083ms)
+✔ protection during outbox persistence rolls back a recording before delivery (789.807542ms)
+✔ Cancel denies playback and hides the recording while the conversation write is still held (776.074291ms)
+✔ a partially written history segment never grants playback of an uncommitted second note (869.06575ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26743.348125
+
+["test","test/voice-record-privacy.test.mjs"]
+Gantry targeted check exit code: 0
+✔ recording and sending keep media, microphone identity and attachment keys out of filesystem writes (1187.6255ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1737.037625
+
+Source-readiness repair, individual Gantry results
+
+["test","test/voice-record.test.mjs"]
+Gantry targeted check exit code: 0
+✔ the shipped composer exposes a Record control (2.83425ms)
+✔ the shipped IPC handler waits for native Record and refuses native Cancel (1.349959ms)
+✔ microphone capture requires native confirmation from the still-current window (0.095375ms)
+✔ a native Record confirmation cannot survive a lock followed by an unlock (0.115083ms)
+✔ listing, wrong chats, blocked chat and denied microphone produce no note (0.768916ms)
+✔ chooser binds an opaque ref to exactly one microphone across busy selection and device loss (0.771792ms)
+✔ one picker reply carries all 32 bounded inputs and a failed refresh retires cached choices (0.708542ms)
+✔ refresh reports an unplugged selection before Record while other inputs remain (0.250667ms)
+✔ the composer opens a full picker in one list call and announces a failed refresh (11.070541ms)
+✔ a successful refresh clears the last concrete input even with redacted defaults (0.640417ms)
+✔ the Electron recorder geometry probe detects clipping inside the viewport (0.964417ms)
+✔ explicit stop creates one bounded recording and sealed retry does not reacquire (0.497167ms)
+✔ frames avoid chat queries while a chat change still retires the active capture (0.176084ms)
+✔ 600000 ms deadline is exclusive with explicit Stop and stale deadline is inert (0.2355ms)
+✔ lock discards recording during permission, including late replies (0.114041ms)
+✔ lock discards recording during capture, including late replies (0.050625ms)
+✔ lock discards recording during flush, including late replies (0.050916ms)
+✔ lock discards recording during upload, including late replies (0.147084ms)
+✔ lock discards recording during retry, including late replies (0.108ms)
+✔ installed capture session checks and requests follow listing, native authorization and disposal (0.708958ms)
+✔ private capture grants audio only to its authorized top frame and rejects malformed frames (0.182375ms)
+✔ private ready and frames received before native authorization fail closed (0.105041ms)
+✔ the public registry accepts a recording start for an opaque chat (0.026583ms)
+✔ a generic capability call cannot authorize the microphone (0.070709ms)
+✔ only a trusted pointer or keyboard gesture on the shipped Record control reaches the preload IPC (4.458ms)
+✔ the capture script reports a real getUserMedia rejection as denied (1.33125ms)
+✔ the capture script stops the exact selected microphone when enumeration loses it (0.918458ms)
+✔ devicechange immediately retires a live default track whose concrete input disappeared (0.750209ms)
+✔ Stop checks a live System default track against concrete devices: unchanged (0.980375ms)
+✔ Stop checks a live System default track against concrete devices: removed (0.647708ms)
+✔ Stop checks a live System default track against concrete devices: new default (0.634458ms)
+✔ Stop cannot flush while an already-started device check can report selected input loss (0.778208ms)
+✔ a burst of device changes during slow enumeration coalesces and Stop checks the latest inputs (0.792417ms)
+✔ Stop zeroes the worklet partial PCM after handing it to the encoder (0.83675ms)
+✔ direct Cancel stops a late getUserMedia track without starting a recording (0.736292ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 506.84825
+
+["test","test/voice-record-send.test.mjs"]
+Gantry targeted check exit code: 0
+✔ ticket refusal leaves an unsent note and Send again requests a fresh ticket for its sealed stage (801.839542ms)
+✔ a rejected outbox write after PUT keeps the sealed retry and delivers only its second envelope (683.622666ms)
+✔ a failed history write rolls back the persisted outbox handoff before Send again (657.348458ms)
+✔ reopening during a cancelled history write cannot deliver the recording (550.193958ms)
+✔ Cancel before durable promotion discards even a fully prepared recording (389.559708ms)
+✔ reopening after promotion recovers one original envelope, history row and managed attachment (537.939333ms)
+✔ the ten-minute deadline uploads every AAC frame and the isolated player accepts the resulting M4A (590.664042ms)
+✔ confirmed unlink retires active recording and playback before DELETE and wipes the store (703.696917ms)
+✔ Cancel during capture clears the timer and rejects late frames without uploading (625.088125ms)
+✔ recording refuse retries sealed bytes, persists duration, and plays its sent row offline (568.830125ms)
+✔ recording drop retries sealed bytes, persists duration, and plays its sent row offline (675.520917ms)
+✔ protection while a real attachment upload ticket is pending prevents PUT and history (323.170625ms)
+✔ protection aborts the real signed PUT and discards its sealed retry before a late reply (403.389041ms)
+✔ protection during managed ciphertext rolls back a recording before delivery (443.592292ms)
+✔ protection during history publication rolls back a recording before delivery (483.655166ms)
+✔ protection during conversation publication rolls back a recording before delivery (366.098333ms)
+✔ protection during outbox persistence rolls back a recording before delivery (324.630666ms)
+✔ Cancel denies playback and hides the recording while the conversation write is still held (323.628542ms)
+✔ a partially written history segment never grants playback of an uncommitted second note (493.248375ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10656.188875
+
+["test","test/voice-record-privacy.test.mjs"]
+Gantry targeted check exit code: 0
+✔ recording and sending keep media, microphone identity and attachment keys out of filesystem writes (569.136917ms)
+✔ a microphone reference saved by a previous launch cannot select the same hardware on relaunch (0.55025ms)
+✔ the Record prompt checks the linked chat list and refuses a contact blocked while it is open (256.424125ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1010.084875

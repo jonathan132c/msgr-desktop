@@ -29,6 +29,16 @@ const wait = (expression, name) => within(win.webContents.executeJavaScript(`new
 })`), name, 20000);
 const run = (code) => within(win.webContents.executeJavaScript(code), 'voice renderer measurement', 20000);
 const key = (keyCode) => { win.webContents.sendInputEvent({ type: 'keyDown', keyCode }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode }); };
+const keyboardFocus = async (selector) => {
+  // Let Chromium finish the trusted keyboard event before moving focus. A queued Tab can otherwise move it again.
+  await run(`delete document.body.dataset.voiceProbeTab;
+    window.addEventListener('keyup', (event) => {
+      document.body.dataset.voiceProbeTab = String(event.isTrusted && event.key === 'Tab');
+    }, { once: true }); true`);
+  key('Tab');
+  await wait("document.body.dataset.voiceProbeTab === 'true'", 'trusted Tab finished');
+  await run(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+};
 
 async function probe() {
   profile = await mkdtemp(join(tmpdir(), 'msgr-voice-ui-')); app.setPath('userData', profile);
@@ -61,13 +71,15 @@ async function probe() {
   win.webContents.setWindowOpenHandler(() => windowOpenAction());
   win.webContents.on('will-navigate', (event, url) => { if (!mayNavigate(url, entry)) event.preventDefault(); });
   await win.loadURL(entry);
+  if (process.platform === 'darwin') app.focus({ steal: true });
+  win.show(); win.focus(); win.webContents.focus();
   await wait("document.body.dataset.view === 'workspace' && document.querySelector('#chat-rows [data-title=\"Alice Liddell\"]')", 'linked production workspace');
   await run("document.querySelector('#chat-rows [data-title=\"Alice Liddell\"]').click()");
   await wait("document.querySelector('.msg-voice button')", 'voice controls after production transcript receive');
   check('received AAC is reachable through production conversation controls', received.row.kind === 'voice', { kind: received.row.kind });
   await run("document.querySelector('.msg-voice button').click()");
   check('synthetic activation does not start output', (await fixture.voice.status(-1)).state === 'idle', {});
-  await run("document.querySelector('.msg-voice button').focus()"); key('Enter');
+  await keyboardFocus('.msg-voice button'); key('Enter');
   await wait("document.getElementById('transcript').dataset.voiceState === 'playing'", 'AAC decoded and output started');
   const focus = await run("(() => { const n=document.querySelector('.msg-voice button'),s=getComputedStyle(n); return {focused:document.activeElement===n,style:s.outlineStyle,width:parseFloat(s.outlineWidth)}; })()");
   check('keyboard focus has a rendered focus ring', focus.focused && focus.style !== 'none' && focus.width > 0, focus);
@@ -86,7 +98,7 @@ async function probe() {
   win.webContents.sendInputEvent({ type: 'keyUp', keyCode: '2' });
   await wait("document.getElementById('transcript').dataset.voiceRate === '2'", 'keyboard speed applied to output');
   check('speed selection reaches the production output adapter', (await fixture.voice.status(-1)).rate === 2, {});
-  key('Tab'); await run("document.querySelector('.msg-voice button').focus()"); key('Enter');
+  await keyboardFocus('.msg-voice button'); key('Enter');
   await wait("document.getElementById('transcript').dataset.voiceState === 'playing'", 'resume output at selected speed');
   report.outputTiming = [];
   for (const rate of [1, 1.5, 2]) {

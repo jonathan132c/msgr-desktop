@@ -1,3 +1,7 @@
+import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
+import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
+export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
+
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
     webSecurity: true, allowRunningInsecureContent: false, webviewTag: false } as const;
@@ -29,7 +33,7 @@ export function mayVoiceMediaRequest(url: string, entry: string): boolean {
 
 /** Shared listing cap; kept here so response validation and sync-boundary need no runtime cycle. */
 export const maxListedConversations = 500;
-type FieldType = 'string' | 'number' | 'boolean' | 'conversationRows';
+type FieldType = 'string' | 'number' | 'boolean' | 'conversationRows' | 'recordDevices';
 type FieldSpec = Readonly<Record<string, FieldType>>;
 type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 'noteToSelf'; onTop: boolean }>;
 /**
@@ -237,6 +241,8 @@ const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', r
 const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) as FieldSpec;
 const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec;
 const voiceView = Object.freeze({ schemaVersion: 'number', state: 'string', messageRef: 'string', position: 'number', duration: 'number', rate: 'number', revision: 'number' }) as FieldSpec;
+const recordView = Object.freeze({ schemaVersion: 'number', state: 'string', elapsed: 'number', devices: 'number', device: 'number', limit: 'boolean', revision: 'number' }) as FieldSpec;
+const recordDevice = Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', label: 'string', selected: 'boolean' }) as FieldSpec;
 const imagePixels = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec;
 const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string', username: 'string' }) as FieldSpec;
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
@@ -390,6 +396,14 @@ export const capabilities = Object.freeze({
   'voice.setSpeed': Object.freeze({ request: Object.freeze({ messageRef: 'string', rate: 'number' }) as FieldSpec, response: voiceView }),
   'voice.stop': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: voiceView }),
   'voice.status': Object.freeze({ request: Object.freeze({ revision: 'number' }) as FieldSpec, response: voiceView }),
+  'voice.recordStatus': Object.freeze({ request: Object.freeze({ revision: 'number' }) as FieldSpec, response: recordView }),
+  'voice.recordList': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ ...recordView, refreshed: 'boolean', entries: 'recordDevices' }) as FieldSpec }),
+  'voice.recordDevice': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec, response: recordDevice }),
+  'voice.recordChoose': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: recordView }),
+  'voice.recordStart': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: recordView }),
+  'voice.recordStop': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: recordView }),
+  'voice.recordCancel': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: recordView }),
+  'voice.recordSend': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: recordView }),
   'stories.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' }) as FieldSpec }),
   'stories.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
@@ -526,6 +540,14 @@ export interface CapabilityContract {
   'voice.setSpeed': { request: { messageRef: string; rate: number }; response: VoiceView };
   'voice.stop': { request: Record<string, never>; response: VoiceView };
   'voice.status': { request: { revision: number }; response: VoiceView };
+  'voice.recordStatus': { request: { revision: number }; response: RecordView };
+  'voice.recordList': { request: Record<string, never>; response: RecordList };
+  'voice.recordDevice': { request: { index: number }; response: RecordDevice };
+  'voice.recordChoose': { request: { ref: string }; response: RecordView };
+  'voice.recordStart': { request: { chatRef: string }; response: RecordView };
+  'voice.recordStop': { request: Record<string, never>; response: RecordView };
+  'voice.recordCancel': { request: Record<string, never>; response: RecordView };
+  'voice.recordSend': { request: Record<string, never>; response: RecordView };
   'stories.status': { request: Record<string, never>; response: { schemaVersion: number; enabled: boolean; rows: number; revision: number } };
   'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
   'stories.setEnabled': { request: { on: boolean }; response: FolderDone };
@@ -553,7 +575,7 @@ function exactRecord(value: unknown, spec: FieldSpec): value is Record<string, u
   return own.length === fields.length && fields.every((f) => {
     const field = Object.getOwnPropertyDescriptor(value, f);
     return field !== undefined && 'value' in field && (spec[f] === 'conversationRows'
-      ? conversationRows(field.value) : typeof field.value === spec[f]);
+      ? conversationRows(field.value) : spec[f] === 'recordDevices' ? recordDevices(field.value, (row) => exactRecord(row, recordDevice)) : typeof field.value === spec[f]);
   });
 }
 /** Only dense, ordinary arrays of closed data rows. Never invoke a row/array accessor while validating. */
@@ -569,7 +591,6 @@ function conversationRows(value: unknown): value is readonly SyncConversationRow
   }
   return true;
 }
-const voiceRef = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
 const profileMemberLimit = 1000; // Relay and desktop group roster limit.
 const natural = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
 function boundedProfileView(value: Record<string, unknown>): boolean {
@@ -617,7 +638,10 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
-    || (known === 'voice.status' && (!Number.isSafeInteger(payload.revision) || Number(payload.revision) < -1))) {
+    || ((known === 'voice.status' || known === 'voice.recordStatus') && !integerBetween(payload.revision, -1))
+    || (known === 'voice.recordStart' && !voiceRef(payload.chatRef))
+    || (known === 'voice.recordChoose' && payload.ref !== '' && !voiceRef(payload.ref))
+    || (known === 'voice.recordDevice' && !integerBetween(payload.index, 0, 31))) {
     return { ok: false, reason: 'malformed-request' };
   }
   // MSGR-11.130: three exact forms on the existing channel. Cancellation conveys no message authority.
@@ -641,7 +665,8 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
  * message (paths, names, content) to the renderer.
  */
 export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
-  call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown }): Promise<unknown> {
+  call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown; trustedRecord?: boolean }): Promise<unknown> {
+  if (call.channel === 'voice.recordStart' && call.trustedRecord !== true) throw new Error('capability refused');
   const verdict = mayNavigate(call.senderUrl, call.entrypoint) ? validateCapabilityRequest(call.channel, call.payload) : null;
   const handler = verdict?.ok && Object.hasOwn(handlers, verdict.channel) ? handlers[verdict.channel] : undefined;
   if (!verdict?.ok || typeof handler !== 'function') throw new Error('capability refused');
@@ -656,7 +681,11 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
       || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
-      || (verdict.channel.startsWith('voice.') && !boundedVoiceView(response))) throw new Error('capability refused');
+      || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
+      || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||
+        (response.entries as RecordDevice[]).length !== (response.refreshed ? response.devices : 0)))
+      || (capabilities[verdict.channel].response === recordView && !boundedRecordView(response))
+      || (capabilities[verdict.channel].response === voiceView && !boundedVoiceView(response))) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
   return response;
 }

@@ -1,0 +1,127 @@
+# Baseline 25200b1e7ee10fa49248c56da94713220e273f04, built with only test/voice-capability.test.mjs overlaid.
+# Host darwin-arm64, Node 26.13.1.
+# Command: node --test --test-reporter=tap "--test-name-pattern=^MSGR-14\\.13 " test/voice-capability.test.mjs
+# Expected exit 1. Worktree paths redacted.
+TAP version 13
+# Subtest: MSGR-14.13 the shipped composer exposes a Record control
+not ok 1 - MSGR-14.13 the shipped composer exposes a Record control
+  ---
+  duration_ms: 3.328916
+  type: 'test'
+  location: '<base>/test/voice-capability.test.mjs:9:1'
+  failureType: 'testCodeFailure'
+  error: 'missing bundled Record control'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/voice-capability.test.mjs:11:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-14.13 the public registry accepts a recording start for an opaque chat
+not ok 2 - MSGR-14.13 the public registry accepts a recording start for an opaque chat
+  ---
+  duration_ms: 0.291375
+  type: 'test'
+  location: '<base>/test/voice-capability.test.mjs:14:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    missing recording capability
+
+    false !== true
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/voice-capability.test.mjs:15:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-14.13 an eligible sent voice note supports projection independently of the recorder
+not ok 3 - MSGR-14.13 an eligible sent voice note supports projection independently of the recorder
+  ---
+  duration_ms: 618.3065
+  type: 'test'
+  location: '<base>/test/voice-capability.test.mjs:19:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    eligible outgoing attachment must project as a voice row
+    + actual - expected
+
+    + 'attachment'
+    - 'voice'
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'voice'
+  actual: 'attachment'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/voice-capability.test.mjs:31:16)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-14.13 an eligible sent voice note supports playback independently of the recorder
+not ok 4 - MSGR-14.13 an eligible sent voice note supports playback independently of the recorder
+  ---
+  duration_ms: 580.128916
+  type: 'test'
+  location: '<base>/test/voice-capability.test.mjs:19:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    eligible outgoing attachment must play from managed ciphertext
+    + actual - expected
+
+    + 'capability refused'
+    - 'playing'
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'playing'
+  actual: 'capability refused'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/voice-capability.test.mjs:35:16)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-14.13 an outgoing voice attachment preserves duration independently of the recorder
+not ok 5 - MSGR-14.13 an outgoing voice attachment preserves duration independently of the recorder
+  ---
+  duration_ms: 396.691834
+  type: 'test'
+  location: '<base>/test/voice-capability.test.mjs:42:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    outgoing voice attachment must preserve duration
+
+    undefined !== 512
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 512
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/voice-capability.test.mjs:56:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 0
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1970.109125

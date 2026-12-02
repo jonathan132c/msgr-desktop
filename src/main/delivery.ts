@@ -57,7 +57,7 @@ export interface DeliverySession {
   /** Called with each opened socket; returns how its frames and its end are handled. */
   attach(connection: DeliveryConnection): FrameSink;
   /** Queues one already-encrypted send (pending, visible) and flushes at once when online. */
-  enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }): Promise<OutboxEntry>;
+  enqueue: Mailbox['enqueue'];
   /**
    * MSGR-14.3-DESKTOP: sends one already-encrypted EPHEMERAL batch (typing) once, now, never through the persisted outbox and
    * never retried, parked or kept: null at once when offline/unlinked/incompatible/stopped or when the send threw, else the
@@ -142,7 +142,7 @@ export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
         ended: () => { if (!ended) { ended = true; open--; } },
       });
     },
-    enqueue: async (input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }) => {
+    enqueue: async (input: Parameters<Mailbox['enqueue']>[0]) => {
       if (stopped || !linked()) throw new Error('delivery unavailable');
       const entry = await ports.mailbox.enqueue(input);
       void flush();
