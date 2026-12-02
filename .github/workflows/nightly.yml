@@ -34,3 +34,5 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Unit tests
         run: npm run check
+
+# update-branch proof B: a base change to a workflow file
