@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { acceptKey, chatAccountState, readAccountState } from './account-sync-reducers.js';
 import { blockDecides } from './messages-policy.js';
+import type { RecordingStep, RecordingBatch } from './recording-publication.js';
 import type { Namespace } from './device-store.js';
 import type { Draft } from './outbox.js';
 import { privacyOver } from './privacy-state.js';
@@ -76,7 +77,7 @@ export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: s
  * MSGR-15.8-DESKTOP: `id` is the conversation id Report purges this computer's copy of the request's messages under.
  */
 export type RequestMember = Readonly<{ ref: string; title: string; kind: ChatKind; aci: string | null; id: string }>;
-export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown): Promise<void> }
+export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void> }
 import { displayName, phoneLabels } from './profile.js';
 
 export interface ChatsPorts {
@@ -109,7 +110,7 @@ export interface Chats {
    * one; its row ref, or null (unknown ref, contact no longer offered, unreadable state). */
   start(contactRef: string): Promise<string | null>;
   /** The typed production writer of a conversation's local activity (a later time never moves back). */
-  recordConversationActivity(conversationId: string, activity: Activity): Promise<void>;
+  recordConversationActivity(conversationId: string, activity: Activity, commit?: RecordingStep): Promise<void>;
   /** MSGR-14.1-DESKTOP: one conversation's recorded activity (what a received message adds its unread count to), or null. */
   activity(conversationId: string): Activity | null;
   /**
@@ -320,7 +321,7 @@ export function createChats(ports: ChatsPorts): Chats {
       await v.store.put(chatsNamespace, startedRecordId, { format: startedFormat, started: [...v.started, started] });
       return chatRef(started.id);
     }),
-    recordConversationActivity: (id: string, activity: Activity) => serial(async () => {
+    recordConversationActivity: (id: string, activity: Activity, commit?: RecordingStep) => serial(async () => {
       const at: unknown = activity?.at, unread: unknown = activity?.unreadCount, mentioned: unknown = activity?.mentioned;
       if (!conversationId(id) || !time(at) || !time(unread) || unread > maxUnread || typeof mentioned !== 'boolean') throw new Error('activity refused');
       const store = ports.store();
@@ -330,7 +331,8 @@ export function createChats(ports: ChatsPorts): Chats {
       const next: ActivityEntry = { conversationId: id, lastActivityAt: Math.max(at, previous?.lastActivityAt ?? 0), unreadCount: unread, mentioned };
       const rest = list.filter((a) => a.conversationId !== id);
       if (!previous && rest.length >= maxActivityRecords) throw new Error('activity refused');
-      await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: [...rest, next] });
+      await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: [...rest, next] }, commit?.batch);
+      if (commit) await commit.finish();
     }),
     // MSGR-14.9-DESKTOP: read from the open store whether or not the link already reports ready (the launch expiry sweep runs
     // before it does, and lowers the unread count of what expired); the writer below never needed the link either.

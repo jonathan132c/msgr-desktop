@@ -128,7 +128,7 @@ export function peerOpen(key, nonce, sealed) {
 
 /** The object store behind the signed URLs + a node:https-shaped requester for the production signedTransfer. */
 function objectStore() {
-  const objects = new Map(), calls = [], faults = { put: [], get: [], tamper: false };
+  const objects = new Map(), calls = [], faults = { put: [], get: [], tamper: false, beforePut: null, retiredPut: null };
   const serve = (method, url, headers, body) => {
     calls.push({ method, host: url.host, path: url.pathname, headers: { ...headers }, body });
     const id = url.pathname.replace('/attachments/', ''), fault = (method === 'PUT' ? faults.put : faults.get).shift();
@@ -147,7 +147,11 @@ function objectStore() {
   const requester = (url, options, callback) => {
     const req = new EventEmitter();
     req.destroy = (error) => { if (!req.destroyed) { req.destroyed = true; queueMicrotask(() => req.emit('error', error ?? new Error('destroyed'))); } };
-    req.end = (body) => queueMicrotask(() => {
+    req.end = (body) => queueMicrotask(async () => {
+      if (options.method === 'PUT' && faults.beforePut) {
+        await faults.beforePut();
+        if (req.destroyed) { faults.retiredPut?.(); return; }
+      }
       const answer = serve(options.method, url, options.headers ?? {}, body ? Buffer.from(body) : null);
       if (answer.error) { req.emit('error', new Error('socket hang up')); return; }
       const res = new EventEmitter(); res.statusCode = answer.status; res.complete = false;
@@ -183,7 +187,7 @@ export async function attachmentsFixture(options) {
     return relayed(method, path, body);
   };
   const dialogs = { pickPath: null, savePath: null, picks: 0, saves: [], onSave: null };
-  const writes = [];
+  const writes = [], writeHooks = {};
   const reads = { entries: [], active: 0, peak: 0, beforeRead: null };
   // Original sealer allocations, never copies; captured only inside this main-process test composition.
   const sealerBuffers = [];
@@ -206,10 +210,18 @@ export async function attachmentsFixture(options) {
     reads.entries.push(id); reads.active++; reads.peak = Math.max(reads.peak, reads.active);
     try { await reads.beforeRead?.(id); return await s.getAttachment(id); } finally { reads.active--; }
   },
-    put: (ns, id, v) => { writes.push({ kind: 'record', ns, id }); return s.put(ns, id, v); },
-    putAttachment: (id, bytes) => { writes.push({ kind: 'blob', id, size: bytes.length }); return s.putAttachment(id, bytes); } }); };
+    put: (ns, id, v, batch) => { writes.push({ kind: 'record', ns, id }); return s.put(ns, id, v, batch); },
+    putAttachment: async (id, bytes, batch) => {
+      writes.push({ kind: 'blob', id, size: bytes.length });
+      if (writeHooks.blob) await writeHooks.blob();
+      await s.putAttachment(id, bytes, batch);
+    }, prepareRecording: () => s.prepareRecording() }); };
   const attachments = createAttachments({ store: spied, auth: () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
-    routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), messages: () => f.messages, chats: () => h.chats, live: (ref) => liveMessage(h.search, h.chats, ref),
+    routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), chats: () => h.chats, live: (ref) => liveMessage(h.search, h.chats, ref),
+    messages: () => writeHooks.document ? { sendAttachment: (chat, caption, encode, ...args) =>
+      f.messages.sendAttachment(chat, caption, (...params) => {
+        const doc = encode(...params); writeHooks.document(doc); return doc;
+      }, ...args) } : f.messages,
     dialogs: { pick: async () => { dialogs.picks++; return dialogs.pickPath; }, saveTo: async (name) => { dialogs.saves.push(name); await dialogs.onSave?.(); return dialogs.savePath; } },
     readPicked: (path) => readPicked(path, options?.pickedDeps), createSealer,
     writeChosen: options?.writeChosen ?? ((path, bytes) => writeChosenFile(path, bytes)), media: options?.wrapMedia?.(observedMedia) ?? observedMedia });
@@ -219,7 +231,7 @@ export async function attachmentsFixture(options) {
     ...attachmentsBoundary(() => attachments, () => protection) });
   const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
   const a = {
-    f, h, attachments, store, routeCalls, dialogs, writes, reads, sealerBuffers, frameInputs, files, handlers, call, media, mediaWorker, protection, links,
+    f, h, attachments, store, routeCalls, dialogs, writes, writeHooks, reads, sealerBuffers, frameInputs, files, handlers, call, media, mediaWorker, protection, links,
     /** The user's own file on disk (what the OS picker names). */
     userFile: (name) => join(files, name),
     /** The transcript rows of `title` through the production dispatcher (with the attachment fields). */

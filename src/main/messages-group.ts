@@ -1,5 +1,6 @@
+import { maxBatchMessages, type SendAnswer } from './delivery-codec.js';
 import type { PeerSessions } from './link-native.js';
-import type { Progress } from './messages-progress.js';
+import { device, type Progress } from './messages-progress.js';
 import { readApplied, type Ready } from './sync.js';
 
 /**
@@ -36,6 +37,41 @@ export async function needInstall(peers: PeerSessions, progress: Progress, aci: 
   const refresh = progress.refresh[aci] ?? [], out: number[] = [];
   for (const d of progress.devices[aci] ?? [1]) if (refresh.includes(d) || !(await peers.hasSession(aci, d))) out.push(d);
   return out;
+}
+const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
+/**
+ * A group entry's 409/410 applied to `progress` (messages.ts correctGroup, split out unchanged for the size gate): the device
+ * sets corrected ONLY for acis in `members` (the synced group's active membership); true when anything about a member changed.
+ */
+export function correctGroupDevices(progress: Progress, groupId: string, own: string, members: ReadonlySet<string>, answer: SendAnswer): boolean {
+  const ours = (a: { aci: string; deviceId: number }) => device(a.deviceId) && members.has(a.aci);
+  const held = new Set(progress.distributed[groupId] ?? []), absent = new Set(progress.absent[groupId] ?? []);
+  let relevant = false;
+  if (answer.kind === 'mismatched-devices') {
+    for (const a of (answer.missingAddresses ?? []).filter(ours)) {
+      // A member a 409 left with no device starts from the devices the server names, never the default device 1.
+      const known = progress.devices[a.aci] ?? (absent.has(a.aci) ? [] : [1]);
+      absent.delete(a.aci); relevant = true;
+      progress.devices[a.aci] = sortedSet([...known, a.deviceId]).slice(0, maxBatchMessages);
+    }
+    const extra = new Map<string, number[]>();
+    for (const a of (answer.extraAddresses ?? []).filter(ours)) extra.set(a.aci, [...(extra.get(a.aci) ?? []), a.deviceId]);
+    for (const [aci, ids] of extra) {
+      const kept = devicesOf(progress, aci).filter((d) => !ids.includes(d));
+      relevant = true;
+      if (kept.length === 0 && aci !== own) absent.add(aci);
+      else progress.devices[aci] = kept;
+    }
+  } else if (answer.kind === 'stale-devices') {
+    for (const a of (answer.staleAddresses ?? []).filter(ours)) {
+      progress.refresh[a.aci] = sortedSet([...(progress.refresh[a.aci] ?? []), a.deviceId]);
+      held.delete(`${a.aci}.${a.deviceId}`); relevant = true;
+    }
+  }
+  if (!relevant) return false;
+  progress.distributed[groupId] = [...held].sort();
+  if (absent.size > 0) progress.absent[groupId] = [...absent].sort(); else delete progress.absent[groupId];
+  return true;
 }
 /**
  * MSGR-11.79-DESKTOP: `work`'s result, or `late` once `ms` passed first on the injected `timer` (cancelled when `work` settles

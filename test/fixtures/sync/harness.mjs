@@ -78,7 +78,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
     if (routed) { if (method === 'PUT') answers.push(routed.status); return routed; }
     return { status: 404, body: bytes('{"error":{"code":"NOT_FOUND"}}') };
   };
-  const mailbox = createMailbox(() => store);
+  const mailbox = createMailbox(() => faults.observeMailbox && store ? observed(store) : store);
   let sync = null, accountSync = null;
   // MSGR-12.11-DESKTOP (`account`): main.ts's fan-out, verbatim: every answer reaches both coordinators.
   const session = createDeliverySession({ context, mailbox, send: httpsSendMessages(http), update: () => {},
@@ -96,18 +96,18 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   let snapshotReads = 0;
   let held = null;
   const observed = (s) => {
-    const write = (ns, id, value) => { puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value); };
+    const write = (ns, id, value, batch) => { puts.push({ ns, id, size: JSON.stringify(value)?.length ?? 0, json: JSON.stringify(value) ?? '' }); return s.put(ns, id, value, batch); };
     // Forward every read; the listing regression observes only an aggregate count of linked-state reads, never contents.
     // [storeIdentity]: this view forwards to `s`, so state keyed by the store (account-sync.ts held privacy) is the one store's.
     if (!spied.has(s)) spied.set(s, Object.freeze({ [storeIdentity]: s, get: (ns, id) => {
       if (ns === syncNamespace && id === linkedStateRecordId) snapshotReads++;
       return s.get(ns, id);
-    }, recordToken: (ns, id) => s.recordToken(ns, id),
-      put: (ns, id, value) => {
+    }, ids: (ns) => s.ids(ns), recordToken: (ns, id) => s.recordToken(ns, id),
+      put: (ns, id, value, batch) => {
         if (faults.put?.(ns, id)) return Promise.reject(new Error('injected store write failure'));
-        if (!held) return write(ns, id, value);
+        if (!held || !held.matches(ns, id)) return write(ns, id, value, batch);
         const gate = held; held = null; gate.enter({ ns, id });
-        const landed = gate.released.then(() => write(ns, id, value)); gate.track(landed); return landed;
+        const landed = gate.released.then(() => write(ns, id, value, batch)); gate.track(landed); return landed;
       } }));
     return spied.get(s);
   };
@@ -219,11 +219,11 @@ export async function syncHarness({ device = null, store: reopened = null, phone
      * release(); `entered` resolves with its {ns, id} once it is held, `outcome` with {ok} (or {ok: false, error}) once the
      * released put settled at the real store.
      */
-    holdPut() {
+    holdPut(matches = () => true) {
       let enter, release, track;
       const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { release = resolve; });
       const outcome = new Promise((resolve) => { track = (p) => p.then(() => resolve({ ok: true }), (error) => resolve({ ok: false, error })); });
-      held = { enter, released, track };
+      held = { enter, released, track, matches };
       return { entered, outcome, release: () => release() };
     },
     /** Quit and relaunch over the same store directory: a fresh mailbox, session and coordinator; the phone keeps its state. */

@@ -152,7 +152,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
           const file = files?.row(m.messageRef) ?? null, receiptState = stateOf.get(m.messageRef) ?? 'sent';
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), sequence: m.sequence, outgoing: m.outgoing,
             state: m.outgoing ? (m.sending === true && receiptState === 'sent' ? 'sending' : receiptState) : '',
-            kind: file?.voice && !m.outgoing && m.quotable ? 'voice' : file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
+            kind: file?.voice && m.quotable && (!m.outgoing || file.state === 'sent') ? 'voice' : file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
             editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
             reactions: reactionsValue(summarize(m.reactions, me)), reactable });
         })) };

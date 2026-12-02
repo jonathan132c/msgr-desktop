@@ -67,8 +67,44 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',
   'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status',
   'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
+  'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
+  'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
   'stories.status', 'stories.list', 'stories.setEnabled',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
+  && channel !== 'voice.recordStart'
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
+
+// This IPC route is reachable only from the isolated preload's listener on the shipped control.
+document.addEventListener('DOMContentLoaded', () => {
+  const record = document.getElementById('voice-record-start');
+  const controls = document.getElementById('voice-record');
+  const rows = document.getElementById('chat-rows');
+  if (!record || !controls || !rows) return;
+  let pressed = '';
+  document.addEventListener('pointerdown', (event) => {
+    pressed = event.isTrusted && event.button === 0 && event.composedPath()[0] === record ? 'pointer' : '';
+  }, true);
+  document.addEventListener('pointerup', (event) => {
+    if (pressed === 'pointer') pressed = event.isTrusted && event.composedPath()[0] === record ? 'click' : '';
+  }, true);
+  document.addEventListener('keydown', (event) => {
+    pressed = event.isTrusted && event.target === record && (event.key === 'Enter' || event.key === ' ') ? 'click' : '';
+  }, true);
+  document.addEventListener('pointercancel', () => { pressed = ''; }, true);
+  record.addEventListener('blur', () => { pressed = ''; });
+  record.addEventListener('click', (event) => {
+    if (!event.isTrusted || pressed !== 'click') return;
+    pressed = '';
+    if (record.hidden || record.disabled || controls.hidden || document.hidden ||
+        document.body.dataset.view !== 'workspace' || document.getElementById('block')?.dataset.state === 'blocked') return;
+    const selected = Array.from(rows.children).find((row) => row.getAttribute('aria-selected') === 'true');
+    const chatRef = selected?.dataset.ref;
+    if (selected?.dataset.kind !== 'direct' || !/^[a-f0-9]{32}$/.test(chatRef)) return;
+    const refresh = () => record.dispatchEvent(new Event('voice-record-status'));
+    const request = ipcRenderer.invoke('voice-record:trusted-start', { chatRef });
+    record.dispatchEvent(new Event('voice-record-request'));
+    void request.then(refresh, refresh);
+  }, true);
+}, { once: true });

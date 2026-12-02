@@ -62,6 +62,8 @@ import { chatBlockBoundary } from '../dist/main/chat-block-boundary.js';
 import { usernameBoundary } from '../dist/main/username-boundary.js';
 import { voiceBoundary } from '../dist/main/voice-boundary.js';
 import { createVoicePlayback } from '../dist/main/voice-playback.js';
+import { voiceRecordBoundary } from '../dist/main/voice-record-boundary.js';
+import { createVoiceRecorder } from '../dist/main/voice-record.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
 const idle = { state: 'idle', reason: '', offeredVersion: '', notes: '' };
@@ -243,7 +245,8 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
-    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers].map((table) => Object.keys(table));
+    appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
+    storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

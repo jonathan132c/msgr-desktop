@@ -24,7 +24,8 @@ export async function loadSyncUi(answer) {
   const calls = [];
   const invoke = async (channel, payload) => { calls.push({ channel, payload: JSON.stringify(payload) }); return answer(channel, payload, calls.length); };
   const window = {};
-  vm.runInNewContext(preload, { require: (name) => {
+  // MSGR-14.13-DESKTOP: the preload also listens for DOMContentLoaded (the trusted Record start); this region never fires it.
+  vm.runInNewContext(preload, { document: { addEventListener: () => {} }, require: (name) => {
     if (name !== 'electron') throw new Error('unexpected preload dependency');
     return { contextBridge: { exposeInMainWorld: (key, value) => { window[key] = value; } }, ipcRenderer: { invoke, on() {} } };
   } });

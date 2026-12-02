@@ -1,3 +1,4 @@
+import type { RecordingStep, RecordingBatch } from './recording-publication.js';
 import type { Namespace } from './device-store.js';
 import type { SlotReactions } from './reactions.js';
 
@@ -56,7 +57,7 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
 export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string; sequence: number }>;
 export interface SearchStore {
   get(namespace: Namespace, id: string): unknown;
-  put(namespace: Namespace, id: string, value: unknown): Promise<void>;
+  put(namespace: Namespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void>;
   recordToken?(namespace: Namespace, id: string): symbol;
 }
 export interface SearchPorts {
@@ -78,7 +79,7 @@ export interface MessageSearch {
   /** Main-process only: identity of the current live derive (store, writes and natural expiry); builds no transcript window. */
   liveToken(chatRef: string): symbol | null;
   /** The typed production writer of message history and its index; resolves to how many messages were new. */
-  recordMessageHistory(messages: readonly MessageInput[]): Promise<number>;
+  recordMessageHistory(messages: readonly MessageInput[], commitRecording?: RecordingStep): Promise<number>;
   /** Clears a local text's persisted sending marker after a relay 200; never revives a deleted or expired row. */
   markSent(conversationId: string, messageId: string): Promise<boolean>;
   /** Startup recovery: clears acknowledged markers in one pass per affected conversation, including absent receipt targets. */

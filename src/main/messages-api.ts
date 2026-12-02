@@ -1,3 +1,4 @@
+import type { RecordingStep, RecordingSend } from './recording-publication.js';
 import type { DeliveredEnvelope, OutgoingMessage, SendAnswer } from './delivery-codec.js';
 import type { LinkedEvent } from './account-sync-codec.js';
 import type { EmitResult } from './account-sync.js';
@@ -118,12 +119,13 @@ export const failedRetryMs = 30_000, maxFailedRetryMs = 600_000;
 export const firstFetchWaitMs = 2000;
 /** A chat's draft syncs once the user paused typing this long (or at once on a switch to another chat or a clear). */
 export const draftSyncIdleMs = 3000, typingSendDeadlineMs = 10_000; // MSGR-11.134-DESKTOP: one typing round trip's own deadline (sendStaged)
-export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'enqueue' | 'received' | 'now' | 'timer'> {
+export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fetchBundle' | 'received' | 'now' | 'timer'> {
+  enqueue(input: Parameters<SyncPorts['enqueue']>[0] & { commit?: RecordingStep }): Promise<unknown>;
   learnedProfile?(aci: string, key: string): Promise<void>;
   /** The peer session layer for this linked device over this store (link-native.ts peerSessions), or null. */
   peers(ready: Ready): PeerSessions | null;
   /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */
-  history(): (Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> & Partial<Pick<MessageSearch, 'editMessage' | 'transcript' | 'reactToMessage' | 'markSent' | 'markSentBatch'>>) | null;
+  history(): (Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> & Partial<Pick<MessageSearch, 'deleteMessage' | 'editMessage' | 'transcript' | 'reactToMessage' | 'markSent' | 'markSentBatch'>>) | null;
   chats(): Pick<Chats, 'members' | 'typingMayLeave' | 'recordConversationActivity' | 'activity'> | null;
   mailbox(): (Pick<Mailbox, 'saveDraft' | 'drafts'> & Partial<Pick<Mailbox, 'history'>>) | null;
   /** account-sync.ts emit: a change made here, applied locally then sent to this account's other devices. */
@@ -166,7 +168,8 @@ export interface Messages {
    * chat `rowRef` through the same sealed outbox path as a text (409/410-corrected, retained offline); `recorded` runs with
    * the message ref before the history row is written. A group or Note to Self is `unsupported` (named gaps).
    */
-  sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>): Promise<SendResult>;
+  sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>,
+    recording?: RecordingSend): Promise<SendResult>;
   /** MSGR-14.6-DESKTOP: replaces the text of this account's message `messageRef` in the listed chat `rowRef`; throws on any doubt. */
   edit(rowRef: string, messageRef: string, text: string): Promise<EditResult>;
   /** MSGR-14.5-DESKTOP (reactions.ts sendReaction): reacts to (or `remove`s this account's reaction to) the live message `messageRef` of the listed chat `rowRef`; throws on any doubt. */

@@ -1,0 +1,73 @@
+import type { BrowserWindow, Dialog, IpcMain } from 'electron';
+import { capabilities, dispatchCapability, validateCapabilityRequest, type CapabilityHandlers, type CapabilityHandlersFor } from './security.js';
+import type { ChatBlock } from './chat-block.js';
+import type { Chats } from './chats.js';
+import type { VoiceRecorder } from './voice-record.js';
+
+export function createVoiceRecordConsent() {
+  let pending = false;
+  let revision = 0;
+  return Object.freeze({
+    invalidate: () => { revision++; },
+    async ask(current: () => boolean, prompt: () => Promise<boolean>): Promise<boolean> {
+      if (pending || !current()) return false;
+      const requested = revision;
+      pending = true;
+      try { return await prompt() && revision === requested && current(); }
+      catch { return false; }
+      finally { pending = false; }
+    },
+  });
+}
+
+export function canRecordVoice(chats: Pick<Chats, 'rows'>, blocks: Pick<ChatBlock, 'status'>, chat: string): boolean {
+  if (!chats.rows().some((row) => row.ref === chat && row.kind === 'direct')) return false;
+  const status = blocks.status(chat);
+  return status.known && !status.blocked;
+}
+
+/** The workspace IPC routes. Only the native dialog can authorize a recording start. */
+export function bindWorkspaceCapabilities(handlers: Partial<CapabilityHandlers>, ports: {
+  ipc: Pick<IpcMain, 'handle' | 'removeHandler'>; dialog: Pick<Dialog, 'showMessageBox'>; entrypoint: string;
+  window(): BrowserWindow | null; eligible(chat: string): boolean; consent: ReturnType<typeof createVoiceRecordConsent>;
+}) {
+  for (const channel of Object.keys(capabilities)) {
+    const start = channel === 'voice.recordStart', route = start ? 'voice-record:trusted-start' : channel;
+    ports.ipc.removeHandler(route);
+    ports.ipc.handle(route, async (event, payload: unknown) => {
+      const win = ports.window(), frame = event.senderFrame;
+      const current = () => win !== null && ports.window() === win && !win.isDestroyed() && event.sender === win.webContents &&
+        frame === event.sender.mainFrame && frame.url === ports.entrypoint;
+      const senderUrl = channel.startsWith('voice.record') && !current() ? '' : frame?.url ?? '';
+      let trustedRecord = false;
+      if (start && current() && win?.isFocused()) {
+        const verdict = validateCapabilityRequest(channel, payload);
+        if (verdict.ok && 'chatRef' in verdict.request && typeof verdict.request.chatRef === 'string') {
+          const chat = verdict.request.chatRef;
+          trustedRecord = await ports.consent.ask(() => current() && ports.eligible(chat), async () => (await ports.dialog.showMessageBox(win, {
+            type: 'question', message: 'Record a voice message?', detail: 'Messenger will use your selected microphone for this recording.',
+            buttons: ['Cancel', 'Record'], defaultId: 0, cancelId: 0, noLink: true,
+          })).response === 1);
+        }
+      }
+      if (channel === 'voice.recordCancel' && current() && validateCapabilityRequest(channel, payload).ok) ports.consent.invalidate();
+      return dispatchCapability(handlers, { senderUrl, entrypoint: ports.entrypoint, channel, payload, trustedRecord });
+    });
+  }
+}
+
+type RecordingCapability = 'voice.recordStatus' | 'voice.recordList' | 'voice.recordDevice' | 'voice.recordChoose' |
+  'voice.recordStart' | 'voice.recordStop' | 'voice.recordCancel' | 'voice.recordSend';
+export function voiceRecordBoundary(recorder: VoiceRecorder): CapabilityHandlersFor<RecordingCapability> {
+  const handlers: CapabilityHandlersFor<RecordingCapability> = {
+    'voice.recordStatus': ({ revision }) => recorder.status(revision),
+    'voice.recordList': () => recorder.list(),
+    'voice.recordDevice': ({ index }) => recorder.device(index),
+    'voice.recordChoose': ({ ref }) => recorder.choose(ref),
+    'voice.recordStart': ({ chatRef }) => recorder.start(chatRef),
+    'voice.recordStop': () => recorder.stop(),
+    'voice.recordCancel': () => recorder.cancel(),
+    'voice.recordSend': () => recorder.send(),
+  };
+  return Object.freeze(handlers);
+}

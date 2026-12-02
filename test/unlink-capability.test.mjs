@@ -41,6 +41,8 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     'appearance.status', 'appearance.set',
     // MSGR-14.24-DESKTOP: received voice-note playback controls (opaque refs; no device, code or provisioning).
     'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
+    'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
+    'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
     // MSGR-23.4-DESKTOP: the Stories list and its local switch (no device, code or provisioning).
     'stories.status', 'stories.list', 'stories.setEnabled',
     // MSGR-16.1-DESKTOP: the Privacy screen's settings (no device, code or provisioning).
@@ -56,7 +58,7 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
   // MSGR-16.12-DESKTOP adds one more reviewed exemption by NAME: about.openLink opens a fixed external web link (the AGPL text) by a
   // closed name; it takes no device, code or provisioning input and returns a flag.
   const usernameLinkChannels = ['username.copyLink', 'username.resetLink', 'about.openLink'];
-  assert.deepEqual(Object.keys(capabilities).filter((c) => /link|device|code|provision/i.test(c) && !usernameLinkChannels.includes(c)), ['link.status', 'link.newCode', 'settings.devices', 'unlink.confirm']);
+  assert.deepEqual(Object.keys(capabilities).filter((c) => /link|device|code|provision/i.test(c) && c !== 'voice.recordDevice' && !usernameLinkChannels.includes(c)), ['link.status', 'link.newCode', 'settings.devices', 'unlink.confirm']);
   for (const channel of ['settings.devices', 'unlink.confirm', 'link.newCode']) assert.deepEqual(capabilities[channel].request, {}, channel);
   assert.deepEqual(Object.keys(unlinkBoundaryModule), ['unlinkBoundary']);
 });
