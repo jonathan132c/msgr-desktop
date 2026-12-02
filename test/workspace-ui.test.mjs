@@ -315,8 +315,14 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
   // MSGR-13.4-DESKTOP adds Settings > Chat folders' rename and new-folder name fields
   // (folders.js; the name leaves only inside the sealed own-device folderSync).
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0]), ['<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">',
+    // MSGR-15.3-DESKTOP: New group's name and local contact filter (groups.js; the name leaves only sealed under the group key, the filter never).
+    '<input id="group-create-name" class="group-field" type="text" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Group name" aria-label="Group name">',
+    '<input id="group-create-filter" class="group-field" type="search" autocomplete="off" spellcheck="false" placeholder="Search name or username" aria-label="Search name or username" aria-controls="group-create-list">',
     '<input id="search-field" class="list-search-field" type="search" placeholder="Search on this device" aria-label="Search on this device" autocomplete="off" spellcheck="false" aria-controls="search-results">',
     '<input id="chat-search-field" class="chat-search-field" type="search" placeholder="Search in this chat" aria-label="Search in this chat" autocomplete="off" spellcheck="false">',
+    // MSGR-15.3-DESKTOP: a group's name / description in the details panel's edit (groups.js; shown only for canEdit, sealed in main).
+    '<input id="group-edit-name" class="group-field" type="text" maxlength="4096" autocomplete="off" spellcheck="false">',
+    '<input id="group-edit-about" class="group-field" type="text" maxlength="4096" autocomplete="off" spellcheck="false">',
     // MSGR-12.13-DESKTOP: onboarding's username field (onboarding.js; the nickname leaves only through onboarding.username to
     // the main process, which asks the server; shown only in the onboarding view).
     '<input id="onboarding-name" class="onboarding-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="onboarding-help">',

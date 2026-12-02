@@ -1,0 +1,68 @@
+// TEST BUILD ONLY (MSGR-15.3-DESKTOP): the PRODUCTION renderer script src/renderer/groups.js (verbatim) in a vm context over
+// fixtures/settings/dom.mjs: the shipped index.html's #chat-list aside (the New message picker with #group-new, the
+// #group-create panel, #chat-rows) and #details aside (#group-info, #group-live). The bridge is the production dispatcher
+// (security.ts dispatchCapability) over the handler table the test passes (fixtures/groups/state.mjs). #chat-rows holds the row
+// signals chats.js and ui.js write (data-ref / data-kind / data-title from chats.list, aria-selected for the open chat), not
+// those scripts themselves. The DOM fake adds an input's `value`; the page's timers are a controlled list fired by tick();
+// document.hidden is the test's. Clicks are trusted unless `untrusted`. Every wait is bounded and named.
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+import { dispatchCapability } from '../../../dist/main/security.js';
+import { createDom } from '../settings/dom.mjs';
+import { within } from './state.mjs';
+
+const entry = 'file:///app/dist/renderer/index.html';
+const read = (path) => readFile(new URL(`../../../${path}`, import.meta.url), 'utf8');
+
+export async function loadGroupsUi(handlers) {
+  const [html, script] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/groups.js')]);
+  const dom = createDom();
+  dom.body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
+  dom.body.appendChild(dom.parse(html, '<aside id="details"', 'aside'));
+  for (const node of dom.all(dom.html)) {
+    if (node.localName !== 'input') continue;
+    let value = node.attrs.value ?? '';
+    Object.defineProperty(node, 'value', { get: () => value, set: (v) => { value = String(v); }, configurable: true });
+  }
+  const by = (id) => dom.byId.get(id) ?? null;
+  // Every non-empty write to the one polite region, in order (a region announces each text it is given).
+  const said = [], live = by('group-live'), text = Object.getOwnPropertyDescriptor(live, 'textContent');
+  Object.defineProperty(live, 'textContent', { get: text.get, set(v) { text.set.call(live, v); if (String(v) !== '') said.push(String(v)); }, configurable: true });
+  const calls = [], inflight = new Set(), timers = [];
+  const invoke = (channel, payload) => {
+    calls.push({ channel, payload: structuredClone(payload) });
+    const answer = (async () => structuredClone(await dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload: structuredClone(payload) })))();
+    const settled = answer.then(() => undefined, () => undefined);
+    inflight.add(settled); void settled.then(() => inflight.delete(settled));
+    return answer;
+  };
+  const setTimer = (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return t; };
+  const clearTimer = (t) => { if (t) t.cancelled = true; };
+  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }) }, document: dom.document, setTimeout: setTimer, clearTimeout: clearTimer, Promise });
+  const idle = (name) => within((async () => {
+    for (;;) {
+      while (inflight.size > 0) await Promise.all([...inflight]);
+      await new Promise((resolve) => setImmediate(resolve));
+      if (inflight.size === 0) return;
+    }
+  })(), name);
+  const rowsNode = by('chat-rows');
+  /** Lists `rows` [{ref, title, kind}] as chats.js renders them. */
+  const setRows = (rows) => {
+    rowsNode.textContent = '';
+    for (const r of rows) rowsNode.appendChild(dom.element('div', { class: 'chat-row', role: 'option', 'aria-selected': 'false', 'data-ref': r.ref, 'data-kind': r.kind, 'data-title': r.title }));
+  };
+  /** Opens the row titled `title` as ui.js does (aria-selected), with the click the scripts follow. */
+  const open = (title) => {
+    let target = null;
+    for (const row of rowsNode.children) { const hit = row.dataset.title === title; row.setAttribute('aria-selected', String(hit)); if (hit) target = row; }
+    dom.dispatch(target, 'click');
+  };
+  vm.runInContext(script, context, { filename: 'groups.js' });
+  const type = (id, value) => { const field = by(id); field.value = value; dom.dispatch(field, 'input'); };
+  const click = (node, { untrusted = false } = {}) => { const n = typeof node === 'string' ? by(node) : node; if (!n.disabled) dom.dispatch(n, 'click', { isTrusted: !untrusted }); };
+  /** Fires every armed, not cancelled page timer once (the refresh cadence); how many fired. */
+  const tick = () => { const due = timers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); return due.length; };
+  const used = (channel) => calls.filter((c) => c.channel === channel);
+  return { dom, by, idle, type, click, open, setRows, tick, used, calls, said, invoke, setHidden: (v) => { dom.document.hidden = Boolean(v); } };
+}

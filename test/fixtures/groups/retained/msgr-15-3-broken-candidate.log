@@ -1,0 +1,24 @@
+# MSGR-15.3-DESKTOP broken-candidate guard proof: node --test --test-reporter=tap test/groups-capability.test.mjs
+# Node 26.13.1 on darwin-arm64
+## edit-check: exit 1; red: MSGR-15.3 AC2: a forged groups.edit by a member when editInfo is admins answers forbidden in main with ZERO network calls
+ok 1 - the registry gains exactly the four group channels, newest last: opaque refs and text in; state words and display strings out
+ok 2 - the production client maps the transcribed MSGR-6.1 answers exactly and never sends a malformed group id
+ok 3 - whole-call refusals: malformed, forged, extra or non-group refs and a foreign sender never reach the service or the relay
+not ok 4 - MSGR-15.3 AC2: a forged groups.edit by a member when editInfo is admins answers forbidden in main with ZERO network calls
+ok 5 - MSGR-15.3 AC2: the relay's 403 at the protocol boundary is the same distinct forbidden, and nothing is applied locally
+ok 6 - no answer carries an aci, a group id, a key or a revision; an unlinked service answers unavailable / not found
+ok 7 - the service and its boundary log nothing; the key leaves only as the 1:1 groupKey over the message lane; groups.js is the only renderer caller
+# tests 7
+# pass 6
+# fail 1
+## production (no candidate): exit 0; red: none
+ok 1 - the registry gains exactly the four group channels, newest last: opaque refs and text in; state words and display strings out
+ok 2 - the production client maps the transcribed MSGR-6.1 answers exactly and never sends a malformed group id
+ok 3 - whole-call refusals: malformed, forged, extra or non-group refs and a foreign sender never reach the service or the relay
+ok 4 - MSGR-15.3 AC2: a forged groups.edit by a member when editInfo is admins answers forbidden in main with ZERO network calls
+ok 5 - MSGR-15.3 AC2: the relay's 403 at the protocol boundary is the same distinct forbidden, and nothing is applied locally
+ok 6 - no answer carries an aci, a group id, a key or a revision; an unlinked service answers unavailable / not found
+ok 7 - the service and its boundary log nothing; the key leaves only as the 1:1 groupKey over the message lane; groups.js is the only renderer caller
+# tests 7
+# pass 7
+# fail 0

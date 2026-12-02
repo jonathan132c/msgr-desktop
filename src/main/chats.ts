@@ -104,6 +104,8 @@ export interface Chats {
   pending(): readonly RequestMember[];
   /** The New message picker's contacts, display name and opaque ref only, sorted by name. */
   contacts(): readonly PickerContact[];
+  /** MSGR-15.3-DESKTOP (main process only): the acis of the contacts offered NOW under `refs`, in order; null when any is not offered. */
+  offeredAcis(refs: readonly string[]): readonly string[] | null;
   /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs). */
   overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; requests: number; contacts: readonly PickerContact[] }>;
   /** Opens the conversation of the contact currently offered under `contactRef`: the existing thread or exactly one new
@@ -298,6 +300,11 @@ export function createChats(ports: ChatsPorts): Chats {
     requests: () => safe(requestsOf, 0),
     pending: () => Object.freeze(safe(pendingOf, [])),
     contacts: () => Object.freeze(safe(namesOf, [])),
+    offeredAcis: (refs: readonly string[]) => safe((v) => {
+      const offered = new Map(contactsOf(v).map((c) => [c.ref, c.aci]));
+      const acis = refs.map((r) => (isRef(r) ? offered.get(r) : undefined));
+      return acis.every((a): a is string => a !== undefined) ? Object.freeze(acis) : null;
+    }, null),
     overview: () => {
       const linked = ports.linked();
       const seen = linked ? safe<{ rows: ChatRow[]; requests: number; contacts: PickerContact[] } | null>(

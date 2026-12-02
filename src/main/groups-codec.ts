@@ -1,0 +1,149 @@
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
+import { canonicalJson, isLowerUuid, strictBase64 } from './sync-codec.js';
+
+/**
+ * The group wire codec (MSGR-15.3-DESKTOP): pure and strict, main process only, nothing logs or echoes a value. Every name below
+ * is TRANSCRIBED from an implemented producer, never guessed:
+ *   - the relay's group routes, msgr-server src/groups/routes.ts (MSGR-6.1-SERVER; the server-owned records
+ *     msgr-server-create-group-request-v1 / -patch-group-request-v1 / -group-record-response-v1 of MSGR-1.14-SERVER):
+ *     POST /v1/groups {members [{aci, role admin|member}], stateCiphertext, permissions {addMembers, sendMessages, editInfo,
+ *     pinMessages: admins|members}, inviteLinkApproval?} -> 200 {id, revision} (the caller is always an admin);
+ *     GET /v1/groups/:id -> 200 {id, revision, members [{aci, role admin|member|pending}], permissions, stateCiphertext,
+ *     inviteLinkApproval} (403 for a non-member); PATCH /v1/groups/:id {revision, members?, permissions?, stateCiphertext?,
+ *     inviteLinkApproval?} -> 200 {revision} | 409 {error: REVISION_MISMATCH, revision: <current>} | 403 FORBIDDEN.
+ *     stateCiphertext is standard padded base64 of at most 65536 bytes. The route takes NO client idempotency key.
+ *   - the encrypted group state, msgr-ios docs/content-schema.md "Group state" (MSGR-6.3-IOS GroupStateCipher.swift; the same
+ *     bytes msgr-android GroupStateCipher.kt writes): the canonical JSON {avatarAttachmentId?, description, name, timerSeconds}
+ *     (avatarAttachmentId omitted when there is none, timerSeconds 0 = off) sealed with AES-256-GCM under the 32-byte group key
+ *     and written as nonce (12 random bytes) || ciphertext || tag (16 bytes). No padding, no associated data.
+ *   - desktop-PROPOSED (contracts/msgr-15-3-desktop.yaml, named gap): the published state names the avatar only by an
+ *     attachment id and no published document carries its file key, so a member could never open it. groupAvatarKey() derives
+ *     that key from what every member holds: HKDF-SHA256(group key, no salt, info "msgr-group-avatar-v1" 0x00 attachmentId),
+ *     the file sealed with attachments-codec.ts's chunked AEAD under the zero base nonce (one key per attachment id, used once).
+ */
+export const groupsPath = '/v1/groups';
+export const groupPath = (groupId: string) => `${groupsPath}/${groupId}`;
+/** msgr-server routes.ts CREATE_GROUP_FIELDS / PATCH_GROUP_FIELDS / GROUP_RECORD_FIELDS, in schema order. */
+export const createGroupFields = Object.freeze(['members', 'stateCiphertext', 'permissions', 'inviteLinkApproval'] as const);
+export const patchGroupFields = Object.freeze(['revision', 'members', 'permissions', 'stateCiphertext', 'inviteLinkApproval'] as const);
+export const groupRecordFields = Object.freeze(['id', 'revision', 'members', 'permissions', 'stateCiphertext', 'inviteLinkApproval'] as const);
+/** routes.ts CREATE_MEMBER_ROLES / ROSTER_MEMBER_ROLES / PERMISSION_LEVELS; group-store.ts GROUP_PERMISSION_KEYS. */
+export const createMemberRoles = Object.freeze(['admin', 'member'] as const);
+export const rosterMemberRoles = Object.freeze(['admin', 'member', 'pending'] as const);
+export const permissionLevels = Object.freeze(['admins', 'members'] as const);
+export const permissionKeys = Object.freeze(['addMembers', 'sendMessages', 'editInfo', 'pinMessages'] as const);
+/** group-store.ts MAX_STATE_CIPHERTEXT_BYTES / MAX_GROUP_MEMBERS (the creator included). */
+export const maxStateCiphertextBytes = 65_536, maxGroupMembers = 1000;
+/** A new group's permissions, as msgr-ios GroupPermissions.defaults: anyone adds and sends, only admins edit the info and pin. */
+export const defaultPermissions = Object.freeze({ addMembers: 'members', sendMessages: 'members', editInfo: 'admins', pinMessages: 'admins' } as const);
+/** content-schema.md "Group state": the sealed document's fields in canonical (sorted) order; avatarAttachmentId optional. */
+export const groupStateFields = Object.freeze(['avatarAttachmentId', 'description', 'name', 'timerSeconds'] as const);
+export const groupStateOptional = Object.freeze(['avatarAttachmentId'] as const);
+export const groupKeyBytes = 32, stateNonceBytes = 12, stateTagBytes = 16;
+/** desktop-PROPOSED: the HKDF info prefix of a group avatar's file key (named gap: no published avatar key transport). */
+export const groupAvatarInfo = 'msgr-group-avatar-v1';
+/** A group name / description bound: the applied linked-state schema's own text bound (sync-codec.ts). */
+export const maxGroupText = 4096;
+
+export type Permission = (typeof permissionLevels)[number];
+export type Permissions = Readonly<Record<(typeof permissionKeys)[number], Permission>>;
+export type RosterMember = Readonly<{ aci: string; role: (typeof rosterMemberRoles)[number] }>;
+export type GroupState = Readonly<{ name: string; description: string; avatarAttachmentId: string | null; timerSeconds: number }>;
+export type GroupRecord = Readonly<{ id: string; revision: number; members: readonly RosterMember[]; permissions: Permissions;
+  stateCiphertext: Buffer; inviteLinkApproval: boolean }>;
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const exactly = (v: Record<string, unknown>, keys: readonly string[]) => Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const revisionOk = (v: unknown): v is number => count(v) && v >= 1 && v <= 2_147_483_647;
+const parse = (body: Uint8Array): unknown => {
+  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)) as unknown; } catch { return undefined; }
+};
+const permissionsOf = (v: unknown): Permissions | null => (isObject(v) && exactly(v, permissionKeys)
+  && permissionKeys.every((k) => (permissionLevels as readonly unknown[]).includes(v[k])) ? Object.freeze({ ...(v as Permissions) }) : null);
+
+/** The POST /v1/groups body (schema order): `members` the invited acis as role member (the server adds the caller as admin). */
+export function encodeCreateBody(members: readonly string[], stateCiphertext: Uint8Array, permissions: Permissions = defaultPermissions): string {
+  if (members.length + 1 > maxGroupMembers || new Set(members).size !== members.length || !members.every(isLowerUuid)
+    || stateCiphertext.length < 1 || stateCiphertext.length > maxStateCiphertextBytes || !permissionsOf(permissions)) throw new Error('group create refused');
+  return JSON.stringify({ members: members.map((aci) => ({ aci, role: 'member' })), stateCiphertext: Buffer.from(stateCiphertext).toString('base64'),
+    permissions: Object.fromEntries(permissionKeys.map((k) => [k, permissions[k]])), inviteLinkApproval: false });
+}
+/** POST 200 {id, revision}, re-derived whole (a lowercase uuid id, a positive revision), else null. */
+export function decodeCreateAnswer(body: Uint8Array): Readonly<{ id: string; revision: number }> | null {
+  const v = parse(body);
+  return isObject(v) && exactly(v, ['id', 'revision']) && isLowerUuid(v.id) && revisionOk(v.revision) ? Object.freeze({ id: v.id, revision: v.revision }) : null;
+}
+/** The PATCH /v1/groups/:id body changing only the sealed state at the revision the change was made against. */
+export function encodePatchBody(revision: number, stateCiphertext: Uint8Array): string {
+  if (!revisionOk(revision) || stateCiphertext.length < 1 || stateCiphertext.length > maxStateCiphertextBytes) throw new Error('group patch refused');
+  return JSON.stringify({ revision, stateCiphertext: Buffer.from(stateCiphertext).toString('base64') });
+}
+/** PATCH 200 {revision} or 409 {error, revision}: the revision, else null. */
+export function decodeRevision(body: Uint8Array, conflict: boolean): number | null {
+  const v = parse(body);
+  if (!isObject(v) || !exactly(v, conflict ? ['error', 'revision'] : ['revision']) || !revisionOk(v.revision)) return null;
+  if (conflict && !(isObject(v.error) && v.error.code === 'REVISION_MISMATCH')) return null;
+  return v.revision;
+}
+/** GET 200: the closed record (exactly its fields, a known roster role and permission level, strict base64 state), else null. */
+export function decodeGroupRecord(body: Uint8Array, groupId: string): GroupRecord | null {
+  const v = parse(body);
+  if (!isObject(v) || !exactly(v, groupRecordFields) || v.id !== groupId || !revisionOk(v.revision) || typeof v.inviteLinkApproval !== 'boolean'
+    || !Array.isArray(v.members) || v.members.length > maxGroupMembers) return null;
+  const members = v.members.every((m) => isObject(m) && exactly(m, ['aci', 'role']) && isLowerUuid(m.aci) && (rosterMemberRoles as readonly unknown[]).includes(m.role))
+    ? (v.members as RosterMember[]).map((m) => Object.freeze({ aci: m.aci, role: m.role })) : null;
+  const permissions = permissionsOf(v.permissions), state = strictBase64(v.stateCiphertext);
+  if (!members || new Set(members.map((m) => m.aci)).size !== members.length || !permissions || !state || state.length > maxStateCiphertextBytes) return null;
+  return Object.freeze({ id: groupId, revision: v.revision, members: Object.freeze(members), permissions, stateCiphertext: state, inviteLinkApproval: v.inviteLinkApproval });
+}
+
+const text = (v: unknown, empty: boolean): v is string => typeof v === 'string' && v.length <= maxGroupText && (empty || v.trim() !== '') && !v.includes('\0');
+/** The canonical state document's bytes (content-schema.md: sorted keys, no whitespace, avatarAttachmentId omitted when null). */
+export function encodeGroupState(state: GroupState): Buffer {
+  if (!text(state.name, false) || !text(state.description, true) || !count(state.timerSeconds)
+    || !(state.avatarAttachmentId === null || isLowerUuid(state.avatarAttachmentId))) throw new Error('group state refused');
+  return Buffer.from(canonicalJson({ name: state.name, description: state.description, timerSeconds: state.timerSeconds,
+    ...(state.avatarAttachmentId === null ? {} : { avatarAttachmentId: state.avatarAttachmentId }) }), 'utf8');
+}
+/** A state document read closed (exactly the published fields; an empty name is the phone's, read as given), else null. */
+export function decodeGroupState(bytes: Uint8Array): GroupState | null {
+  const v = parse(bytes);
+  if (!isObject(v) || !Object.keys(v).every((k) => (groupStateFields as readonly string[]).includes(k))
+    || !['description', 'name', 'timerSeconds'].every((k) => Object.hasOwn(v, k))) return null;
+  if (!text(v.name, true) || !text(v.description, true) || !count(v.timerSeconds)
+    || (Object.hasOwn(v, 'avatarAttachmentId') && !isLowerUuid(v.avatarAttachmentId))) return null;
+  return Object.freeze({ name: v.name, description: v.description, timerSeconds: v.timerSeconds, avatarAttachmentId: (v.avatarAttachmentId as string | undefined) ?? null });
+}
+/** nonce || AES-256-GCM(canonical state) || tag under the 32-byte group key (a fresh random nonce per seal). */
+export function sealGroupState(state: GroupState, key: Uint8Array, nonce: Uint8Array = randomBytes(stateNonceBytes)): Buffer {
+  if (key.length !== groupKeyBytes || nonce.length !== stateNonceBytes) throw new Error('group state refused');
+  const plain = encodeGroupState(state);
+  try {
+    const cipher = createCipheriv('aes-256-gcm', key, nonce);
+    const sealed = Buffer.concat([Buffer.from(nonce), cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
+    if (sealed.length > maxStateCiphertextBytes) throw new Error('group state refused');
+    return sealed;
+  } finally { plain.fill(0); }
+}
+/** The state `sealed` holds under `key`, or null (a wrong key, altered bytes, or not a group state). */
+export function openGroupState(sealed: Uint8Array, key: Uint8Array): GroupState | null {
+  if (key.length !== groupKeyBytes || sealed.length < stateNonceBytes + stateTagBytes) return null;
+  let plain: Buffer | null = null;
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, stateNonceBytes));
+    decipher.setAuthTag(sealed.subarray(sealed.length - stateTagBytes));
+    plain = Buffer.concat([decipher.update(sealed.subarray(stateNonceBytes, sealed.length - stateTagBytes)), decipher.final()]);
+    return decodeGroupState(plain);
+  } catch { return null; } finally { plain?.fill(0); }
+}
+/** desktop-PROPOSED: the file key of the group avatar stored under `attachmentId` (see the header). */
+export function groupAvatarKey(groupKey: Uint8Array, attachmentId: string): Buffer {
+  if (groupKey.length !== groupKeyBytes || !isLowerUuid(attachmentId)) throw new Error('group avatar refused');
+  return Buffer.from(hkdfSync('sha256', groupKey, Buffer.alloc(0), Buffer.from(`${groupAvatarInfo}\0${attachmentId}`, 'utf8'), groupKeyBytes));
+}
+/** The 1:1 groupKey content document (content-schema.md, MSGR-6.3-IOS), canonical; sync-codec.ts pad() before sealing. */
+export function encodeGroupKeyDocument(groupId: string, key: Uint8Array, revision: number): Buffer {
+  if (!isLowerUuid(groupId) || key.length !== groupKeyBytes || !count(revision)) throw new Error('group key refused');
+  return Buffer.from(canonicalJson({ v: 1, kind: 'groupKey', groupId, key: Buffer.from(key).toString('base64'), revision }), 'utf8');
+}

@@ -1,0 +1,49 @@
+/* Groups (MSGR-15.3-DESKTOP): the New group panel (#group-create) and the details panel's #group-info, the feature's ONE theme
+   file. Every product value is a var() from tokens.css or a named reference value below, transcribed from
+   design/exports/DesktopAddMembers.dc.html (the picker: 56 px person rows at 14 px radius, a 22 px check box at 7 px radius
+   with a 2 px border, the accent-soft picked row, the 44 px / 14 px search field, the uppercase 13 px "Selected · N" heading)
+   and the board's Desktop.dc.html details aside (the 16 px surface card with 44 px rows, the 6 px heading gap, the muted 1.4
+   description line). Named gaps: no create-group or group-edit artboard (the Add members picker and the details card are reused;
+   no avatar initials or tints in the picker rows, no "Selected" side column), no group photo preview (only its state word). */
+.group-create, .group-info {
+  --gr-row-height: 56px;
+  --gr-row-radius: var(--radius-2);
+  --gr-check: 22px;
+  --gr-check-radius: 7px;
+  --gr-check-border: 2px;
+  --gr-field-height: var(--size-control);
+  --gr-field-radius: var(--radius-2);
+  --gr-label-size: 0.8125rem;
+  --gr-label-tracking: 0.6px;
+  --gr-heading-gap: 6px;
+  --gr-leading: 1.4;
+  --gr-focus: 2px;
+}
+.group-create { gap: var(--space-3); }
+.group-create[hidden], .group-info[hidden], .group-edit[hidden] { display: none; }
+.group-new { min-height: var(--size-control); align-self: flex-start; }
+.group-field {
+  height: var(--gr-field-height); box-sizing: border-box; padding: 0 var(--space-3); border: 0; border-radius: var(--gr-field-radius);
+  background: var(--color-bg); color: var(--color-text); font: inherit;
+}
+.group-field:focus-visible, .group-person:focus-visible { outline: var(--gr-focus) solid var(--color-accent); outline-offset: var(--gr-focus); }
+.group-people { display: flex; flex-direction: column; max-height: var(--ws-picker-max); overflow-y: auto; }
+.group-person {
+  flex-shrink: 0; min-height: var(--gr-row-height); padding: 0 var(--space-3); border: 0; border-radius: var(--gr-row-radius); background: transparent;
+  color: var(--color-text); font: inherit; text-align: left; display: flex; align-items: center; gap: var(--space-3);
+}
+.group-person[aria-checked="true"] { background: var(--color-accent-soft); }
+.group-person[hidden] { display: none; }
+.group-person-name { flex: 1; min-width: 0; font-weight: 600; }
+.group-check {
+  width: var(--gr-check); height: var(--gr-check); box-sizing: border-box; flex-shrink: 0; border-radius: var(--gr-check-radius);
+  border: var(--gr-check-border) solid var(--color-line-strong);
+}
+.group-person[aria-checked="true"] .group-check { border-color: var(--color-accent); background: var(--color-accent); }
+.group-label { margin: 0; font-size: var(--gr-label-size); font-weight: 600; letter-spacing: var(--gr-label-tracking); text-transform: uppercase; color: var(--color-muted); }
+.group-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.group-info { display: flex; flex-direction: column; gap: var(--space-2); }
+.group-edit { display: flex; flex-direction: column; gap: var(--gr-heading-gap); }
+.group-note { margin: 0; color: var(--color-muted); line-height: var(--gr-leading); }
+.group-photo { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.group-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

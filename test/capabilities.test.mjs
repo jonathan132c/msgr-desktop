@@ -77,7 +77,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref).
       'notify.next', 'profiles.view',
       // MSGR-15.1-DESKTOP: the own-profile editor's prefill, main-process picker and publish, newest last.
-      'profiles.editView', 'profiles.editSave', 'profiles.pickPicture']);
+      'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
+      // MSGR-15.3-DESKTOP: create a group of picker contacts and a group chat's info / edit, newest last.
+      'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

@@ -86,6 +86,10 @@ now: () => number = Date.now, link: SocketLink = {}): (auth: DeviceAuth) => Revo
   };
 }
 
+/** A request failure that provably never reached the server (no connection existed): `unsent: true`. */
+export const unsentError = (message: string) => Object.assign(new Error(message), { unsent: true as const });
+/** True for httpsAuthed's never-sent failures (unsentError); anything else may have reached the server. */
+export const wasUnsent = (error: unknown) => typeof error === 'object' && error !== null && (error as { unsent?: unknown }).unsent === true;
 /** The request headers httpsAuthed sends: `extra` first, so it can never replace auth, accept or the content headers. */
 export function authedHeaders(auth: DeviceAuth, payload: Buffer | null, extra: Readonly<Record<string, string>> = {}): Record<string, string> {
   return { ...extra, authorization: basic(auth), accept: 'application/json',
@@ -95,15 +99,18 @@ export function authedHeaders(auth: DeviceAuth, payload: Buffer | null, extra: R
  * One main-process HTTPS request with this device's auth: https only, no redirects, bounded body, timeout. A JSON
  * `body` (MSGR-12.5-DESKTOP's PUT /v1/keys) is sent with its exact byte length; it is never logged or echoed. `extra`
  * headers (MSGR-12.12-DESKTOP: the x-msgr-protocol/x-msgr-client pair) are sent as given and can never replace the
- * authorization, accept or content headers. MSGR-14.10-DESKTOP adds POST for /v1/attachments/upload-url (same origin, auth, bounds).
+ * authorization, accept or content headers. MSGR-14.10-DESKTOP adds POST for /v1/attachments/upload-url (same origin, auth, bounds);
+ * MSGR-15.3-DESKTOP adds PATCH for /v1/groups/:id (groups-ports.ts), and a failure that happened before any connection to the
+ * server existed (refused origin, DNS, connection refused, a timeout before connect) rejects with `unsent: true` (unsentError): the
+ * request provably never left. Every other failure (a connected socket, a lost or truncated answer) may have reached the server.
  */
 export function httpsAuthed(origin: string, timeoutMs = 20000, limit = 4096, extra: Readonly<Record<string, string>> = {}, requester = request):
-  (method: 'GET' | 'DELETE' | 'PUT' | 'POST', path: string, auth: DeviceAuth, body?: string, signal?: AbortSignal) => Promise<{ status: number; body: Uint8Array }> {
+  (method: 'GET' | 'DELETE' | 'PUT' | 'POST' | 'PATCH', path: string, auth: DeviceAuth, body?: string, signal?: AbortSignal) => Promise<{ status: number; body: Uint8Array }> {
   return (method, path, auth, body, signal) => new Promise((resolve, reject) => {
     const checked = httpsOrigin(origin);
-    if (!checked || signal?.aborted) { reject(new Error('request refused')); return; }
+    if (!checked || signal?.aborted) { reject(unsentError('request refused')); return; }
     const target = new URL(path, checked);
-    if (target.origin !== checked || target.username || target.password) { reject(new Error('request refused')); return; }
+    if (target.origin !== checked || target.username || target.password) { reject(unsentError('request refused')); return; }
     const payload = body === undefined ? null : Buffer.from(body, 'utf8');
     const headers = authedHeaders(auth, payload, extra);
     const timeout = () => req.destroy(new Error('request timed out'));
@@ -119,9 +126,13 @@ export function httpsAuthed(origin: string, timeoutMs = 20000, limit = 4096, ext
       res.on('end', () => { done(); if (res.complete) resolve({ status: res.statusCode ?? 0, body: new Uint8Array(Buffer.concat(chunks)) }); else reject(new Error('request failed')); });
       res.on('error', () => { done(); reject(new Error('request failed')); });
     });
+    let connected = false; // a TCP connection to the server existed: from then on the request may have reached it
+    req.on('socket', (socket: { connecting?: boolean; once?: (event: string, listener: () => void) => unknown }) => {
+      if (socket?.connecting === true && typeof socket.once === 'function') socket.once('connect', () => { connected = true; }); else connected = true;
+    });
     if (signal) deadline = setTimeout(timeout, timeoutMs).unref();
     req.on('timeout', timeout);
-    req.on('error', () => { done(); reject(new Error('request failed')); });
+    req.on('error', () => { done(); reject(connected ? new Error('request failed') : unsentError('request failed')); });
     req.end(payload ?? undefined);
   });
 }
