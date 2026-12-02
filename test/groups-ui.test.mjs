@@ -117,6 +117,8 @@ test('MSGR-15.3 (UI): the refresh is paused while the page is hidden; a remove /
   try {
     const ui = await loadGroupsUi(x.handlers);
     ui.setRows(await listed(x)); ui.open('Book club'); await ui.idle('shown');
+    // A phone-synced group not yet read from the relay answers picture `unknown`: neutral copy, never a claim that a photo exists.
+    assert.equal(ui.by('group-info-picture').textContent, 'Not checked yet', 'unknown is not "Set on another device"');
     const asked = ui.used('groups.info').length;
     ui.setHidden(true); ui.tick(); await ui.idle('hidden tick');
     assert.equal(ui.used('groups.info').length, asked, 'nothing asked while hidden');

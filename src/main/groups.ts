@@ -8,6 +8,8 @@ import { defaultPermissions, encodeCreateBody, encodeGroupKeyDocument, encodePat
 import type { GroupsClient } from './groups-ports.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { MediaDecoder } from './media-decoder.js';
+import { bundleConcurrency } from './messages-api.js';
+import { settledWithin, windowed } from './messages-group.js';
 import type { PinLane } from './pins.js';
 import { isLowerUuid, pad, strictBase64, type SyncedGroup } from './sync-codec.js';
 import { readApplied, type SyncStore } from './sync.js';
@@ -51,6 +53,8 @@ export const infoFormat = 'msgr-group-info/1';
 export type CreateState = 'created' | 'pending' | 'offline' | 'unconfirmed' | 'refused' | 'unavailable';
 /** How long a group's relay record read for the details panel stands before info() reads it again (member convergence). */
 export const refreshEveryMs = 30_000;
+/** The ONE bound on how long Create (or resume()) waits for the lane to take a new group's keys, whatever the group's size. */
+export const handOffDeadlineMs = 5_000;
 export type EditState = 'saved' | 'forbidden' | 'stale' | 'offline' | 'refused' | 'picture' | 'upload' | 'unavailable';
 export type PickState = 'picked' | 'none' | 'refused' | 'unsupported' | 'failed' | 'unavailable';
 export type PictureChoice = 'keep' | 'new' | 'remove';
@@ -77,6 +81,8 @@ export interface GroupsPorts {
   attachments(): AttachmentRoutes | null;
   transfer: Pick<SignedTransfer, 'put'>;
   now(): number;
+  /** Arms `fn` after `ms` (the hand-off deadline); returns its cancel. */
+  timer(fn: () => void, ms: number): () => void;
 }
 
 const refused = () => new Error('group refused');
@@ -175,15 +181,22 @@ export function createGroups(ports: GroupsPorts) {
     return true;
   };
   /** The groupKey document 1:1 to each member over the message path's lane (sealed per device there; retained offline); false
-   *  when the lane is down, so nothing was handed over and the caller keeps the hand-off owed. Each queue is a first attempt, so a
-   *  member's stalled bundle download holds Create at most firstFetchWaitMs; its key stays retained and leaves once that fetch lands. */
+   *  when the lane is down, so nothing was handed over and the caller keeps the hand-off owed. The members are queued
+   *  bundleConcurrency at a time, each a first attempt (a stalled bundle download holds its queue call at most firstFetchWaitMs,
+   *  the key retained and leaving once that fetch lands), and the caller waits for all of it at most handOffDeadlineMs on the
+   *  injected timer, whatever the group's size (the lane runs one call at a time, so N members can take N x firstFetchWaitMs).
+   *  Past the deadline the queueing goes on in the background, nothing queued twice, under its own key copy zeroed once it
+   *  settled (each document zeroed after its own call). Residual: a quit before the lane took a late member's key loses it. */
   const handOff = async (groupId: string, key: Buffer, revision: number, members: readonly string[]) => {
     const lane = ports.lane(), r = lane?.ready() ?? null;
     if (!lane || !r) return false;
-    for (const aci of members) {
-      const doc = pad(encodeGroupKeyDocument(groupId, key, revision));
+    const held = Buffer.from(key);
+    const work = windowed(members, bundleConcurrency, async (aci) => {
+      const doc = pad(encodeGroupKeyDocument(groupId, held, revision));
       try { await lane.queue(r, { peerAci: aci, timestamp: lane.stamp(), doc: doc.toString('base64') }, true); } catch { /* retained by the lane or refused */ } finally { doc.fill(0); }
-    }
+      return true;
+    }, () => false).finally(() => held.fill(0));
+    await settledWithin(work, handOffDeadlineMs, ports.timer, 'late' as const);
     return true;
   };
 
@@ -229,7 +242,8 @@ export function createGroups(ports: GroupsPorts) {
   /** Member convergence (as msgr-ios GroupManager.refresh on Group info / before a send): the details panel's info() reads the
    *  relay record at most every refreshEveryMs per group OFF the edit queue (a slow GET never holds a Save back), then applies it
    *  on the edit queue when its revision is newer than the record held then and its state opens under that key, so an edit
-   *  another member made shows here without any notice being sent. */
+   *  another member made shows here without any notice being sent. At the SAME revision with no info record for it (a group
+   *  synced from the phone) only the avatar id is recorded, so info()'s picture leaves `unknown` after the first read. */
   const refreshedAt = new Map<string, number>(), refreshing = new Set<Promise<void>>();
   const heldGroup = (r: Ready, groupId: string) => (ready()?.store === r.store ? readApplied(r.store)?.groups.find((g) => g.groupId === groupId) : undefined);
   const refreshSoon = (r: Ready, groupId: string) => {
@@ -243,9 +257,15 @@ export function createGroups(ports: GroupsPorts) {
       if (fresh.state !== 'found') return;
       await serial(async () => {
         const current = heldGroup(r, groupId);
-        if (!current || fresh.record.revision <= current.revision) return;
+        if (!current || fresh.record.revision < current.revision) return;
+        // The SAME revision changes no group; it only records what this computer did not know yet: the avatar (a phone-synced group).
+        if (fresh.record.revision === current.revision && readInfoRecord(r.store, groupId)?.revision === current.revision) return;
         const key = Buffer.from(current.key, 'base64');
-        try { await applyFresh(r, current, fresh.record, key); } finally { key.fill(0); }
+        try {
+          if (fresh.record.revision > current.revision) { await applyFresh(r, current, fresh.record, key); return; }
+          const state = openGroupState(fresh.record.stateCiphertext, key);
+          if (state) await writeInfo(r, groupId, current.revision, state.avatarAttachmentId);
+        } finally { key.fill(0); }
       });
     })().catch(() => undefined).finally(() => refreshing.delete(run));
     refreshing.add(run);

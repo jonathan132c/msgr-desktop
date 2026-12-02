@@ -6,10 +6,11 @@
 // is never silently overwritten; the avatar is sanitized in the isolated worker before it is sealed. Every wait is bounded and named.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { nonceBytes, openChunked } from '../dist/main/attachments-codec.js';
 import { defaultPermissions, groupAvatarKey, openGroupAvatar, openGroupState, sealGroupState } from '../dist/main/groups-codec.js';
-import { createRecordId, infoRecordId, refreshEveryMs } from '../dist/main/groups.js';
-import { firstFetchWaitMs as FIRST_FETCH_WAIT } from '../dist/main/messages.js';
+import { createRecordId, handOffDeadlineMs, infoRecordId, refreshEveryMs } from '../dist/main/groups.js';
+import { bundleConcurrency, firstFetchWaitMs as FIRST_FETCH_WAIT } from '../dist/main/messages.js';
 import { jpegFixture, metadataIn, pngFixture } from './fixtures/attachments/exif-fixtures.mjs';
 import { alice, bob, bookClub, bookClubKey, groupsFixture, within } from './fixtures/groups/state.mjs';
 
@@ -186,6 +187,56 @@ test('MSGR-15.3 AC1 key hand-off: stalled member bundle downloads hold Create at
     assert.deepEqual(await keys(), [{ v: 1, kind: 'groupKey', groupId: id, key: group.key, revision: 1 }], 'the retained key left once its bundle arrived');
     assert.equal((await x.call('groups.create', { refs, name: 'Another group' })).state, 'created', 'the single-flight was released');
   } finally { first?.release(); second?.release(); await x.cleanup(); }
+});
+
+test('MSGR-15.3 AC1 key hand-off: a lane that never takes the keys holds a 20-member hand-off ONE handOffDeadlineMs, not members x firstFetchWaitMs; Create, resume() and stop() are free again', async () => {
+  const x = await groupsFixture();
+  try {
+    const members = Array.from({ length: 20 }, () => randomUUID()), key = Buffer.alloc(32, 9), real = x.f.messages.pinLane(), queued = [];
+    let window = null;
+    const filled = new Promise((resolve) => { window = resolve; });
+    // Every queue call stalls forever (a bundle download that never lands, the lane never settling): the worst case.
+    x.dialog.lane = { ready: () => real.ready(), stamp: () => real.stamp(),
+      queue: (_r, item, first) => { queued.push([item.peerAci, first]); if (queued.length === bundleConcurrency) window(); return new Promise(() => {}); } };
+    await x.f.h.store().put('inbox', createRecordId, { format: 'msgr-group-create/1', createId: randomUUID(), key: key.toString('base64'), members, name: NAME,
+      stateCiphertext: sealGroupState({ name: NAME, description: '', timerSeconds: 0, avatarAttachmentId: null }, key).toString('base64'), phase: 'handoff', groupId: randomUUID(), revision: 1 });
+    const resumed = x.groups.resume();
+    await within(filled, 'the hand-off queued one bundleConcurrency window at once', 20_000);
+    assert.equal(x.groupTimers().length, 1, 'ONE deadline armed on the injected timer for the whole hand-off');
+    x.advanceGroups(handOffDeadlineMs);
+    assert.equal(await within(resumed, 'resume() answered once the one deadline passed', 20_000), 'created');
+    assert.deepEqual([queued.length, queued.every(([, first]) => first === true)], [bundleConcurrency, true], 'a bounded window of first attempts, nothing double-queued');
+    assert.equal(x.f.h.store().get('inbox', createRecordId), null, 'the queued keys are the lane\'s now: the record ends');
+    x.dialog.lane = null;
+    assert.equal((await x.call('groups.create', { refs: refsOf(await x.contacts()).join(' '), name: 'Another group' })).state, 'created', 'the single-flight was released');
+    await x.settled('another');
+    await within(x.groups.stop(), 'stop() is not held by the stalled hand-off', 20_000);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.3 AC2 photo state: a phone-synced group with no info record answers unknown once; the relay read at the SAME revision then records none / set without re-applying the group', async () => {
+  const x = await groupsFixture();
+  try {
+    const ref = await x.ref('Book club'), store = x.f.h.store(), revision = x.group(bookClub).revision, held = x.relay.groups.get(bookClub);
+    assert.equal(store.get('inbox', infoRecordId(bookClub)) ?? null, null, 'synced from the phone: no info record');
+    assert.equal((await x.call('groups.info', { ref })).picture, 'unknown');
+    const applied = JSON.stringify(store.get('profile', 'linked-state'));
+    await x.settled('refreshed at the same revision');
+    assert.equal(x.relay.used('GET').length, 1);
+    assert.deepEqual(store.get('inbox', infoRecordId(bookClub)), { format: 'msgr-group-info/1', revision, avatarAttachmentId: null });
+    assert.equal(JSON.stringify(store.get('profile', 'linked-state')), applied, 'an equal revision writes no group (no applyGroup)');
+    assert.equal((await x.call('groups.info', { ref })).picture, 'none');
+    // The same revision carrying an avatar (set on another computer) reads `set` after the next refresh.
+    const avatar = randomUUID();
+    held.stateCiphertext = sealGroupState({ name: 'Book club', description: 'Tuesdays', timerSeconds: x.group(bookClub).timerSeconds, avatarAttachmentId: avatar }, bookClubKey).toString('base64');
+    await store.put('inbox', infoRecordId(bookClub), null);
+    x.f.h.clock.now += refreshEveryMs;
+    assert.equal((await x.call('groups.info', { ref })).picture, 'unknown');
+    await x.settled('refreshed again');
+    assert.deepEqual(store.get('inbox', infoRecordId(bookClub)), { format: 'msgr-group-info/1', revision, avatarAttachmentId: avatar });
+    assert.equal((await x.call('groups.info', { ref })).picture, 'set');
+    assert.equal(x.group(bookClub).revision, revision, 'the group itself is unchanged');
+  } finally { await x.cleanup(); }
 });
 
 test('MSGR-15.3 AC2 member sync: an edit another member made reaches this computer when the details panel reads the group', async () => {

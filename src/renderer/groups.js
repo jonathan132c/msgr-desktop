@@ -135,7 +135,7 @@
   const save = by('group-edit-save'), editNote = by('group-edit-note');
   if (!section || !rows || !members || !role || !timer || !photo || !readonly || !edit || !editName || !editAbout || !pickButton || !removeButton || !save) return;
   const refreshMs = 3000, roles = Object.freeze({ admin: 'Admin', member: 'Member', pending: 'Pending', none: 'Not a member' });
-  const pictures = Object.freeze({ set: 'Set', none: 'None', unknown: 'Set on another device' });
+  const pictures = Object.freeze({ set: 'Set', none: 'None', unknown: 'Not checked yet' });
   let ref = '', loads = 0, timerId = null, dirty = false, picture = 'keep', saving = false;
   const selected = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null;
   const clear = () => { section.hidden = true; section.dataset.state = 'none'; edit.hidden = true; note(editNote, ''); };

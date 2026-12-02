@@ -39,12 +39,15 @@ export async function within(promise, name, ms = 60_000) {
 }
 
 /** Composes the production group service over message fixture `f` (and its relay); `media` is shared across a relaunch.
- *  `dialog.laneDown` makes the lane port answer null, as main.ts's messages.pinLane() does while the message path is down. */
+ *  `dialog.laneDown` makes the lane port answer null, as main.ts's messages.pinLane() does while the message path is down;
+ *  `dialog.lane` (when set) replaces the lane at that edge. The group service's timer port is the scenario's own
+ *  (`dialog.timers`: armed here, fired only by advanceGroups() once due). */
 function compose(f, relay, media, dialog) {
   const auth = () => { const c = f.h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; };
+  const timer = (fn, ms) => { const t = { at: f.h.clock.now + ms, fn, cancelled: false }; dialog.timers.push(t); return () => { t.cancelled = true; }; };
   const groups = createGroups({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth),
-    exclusive: (work) => f.h.sync.exclusive(work), lane: () => (dialog.laneDown ? null : f.messages.pinLane()), media, pick: async () => { dialog.opened++; return dialog.next; },
-    read: readPicked, attachments: () => attachmentRoutes(f.h.http), transfer: relay.transfer, now: () => f.h.clock.now });
+    exclusive: (work) => f.h.sync.exclusive(work), lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), media, pick: async () => { dialog.opened++; return dialog.next; },
+    read: readPicked, attachments: () => attachmentRoutes(f.h.http), transfer: relay.transfer, now: () => f.h.clock.now, timer });
   const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
@@ -67,13 +70,20 @@ export async function groupsFixture() {
     exits.push(once(cp, 'exit'));
     return utilityChannel({ postMessage: (m) => cp.send(m), on: (name, listener) => cp.on(name, listener), kill: () => cp.kill() });
   });
-  const dialog = { next: null, opened: 0, laneDown: false };
+  const dialog = { next: null, opened: 0, laneDown: false, lane: null, timers: [] };
   const state = { f, ...compose(f, relay, media, dialog) };
   const x = {
     get f() { return state.f; }, get groups() { return state.groups; }, get handlers() { return state.handlers; }, get responses() { return state.responses; },
     relay, dialog, own, call: (...args) => state.call(...args),
     /** Every settled() signal: the group service's own, then the message path's. */
     async settled(name = 'groups settled') { await within(state.groups.settled(), `${name}: groups`); await state.f.settled(name); },
+    /** Armed, not yet fired or cancelled group-service timers. */
+    groupTimers: () => dialog.timers.filter((t) => !t.cancelled),
+    /** Moves the controlled clock by `ms` and fires every group-service timer now due through its own callback. */
+    advanceGroups(ms) {
+      state.f.h.clock.now += ms;
+      for (const t of dialog.timers.filter((d) => !d.cancelled && d.at <= state.f.h.clock.now)) { t.cancelled = true; t.fn(); }
+    },
     /** The applied (synced or desktop-created) group, or undefined. */
     group: (id) => readApplied(state.f.h.store()).groups.find((g) => g.groupId === id),
     /** The row ref the chat list gives the renderer for `title`. */
