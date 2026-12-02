@@ -110,3 +110,90 @@ test('MSGR-17.11 the matcher goes red on a UI step, a second job, a PR trigger o
     assert.notDeepEqual(violations(mutated), [], `${name} mutation must be refused`);
   }
 });
+
+// The quality gate's `update-branch` job (claude-quality-gate.yml) brings a behind pull request up to date before the
+// suite runs: it merges the base into the branch, dispatches the gate on the updated head (hence workflow_dispatch) and
+// cancels itself; every refusal runs the suite as before. Pinned here, in the workflow test already in `npm run lint`,
+// because a new test file would have to be listed in package.json, a digested launch source. This pins what would fail
+// silently: the job is first, `build` waits for it unconditionally, it holds exactly three write scopes, never checks
+// out pull request code, acts only on a same-repository pull_request run's first attempt, passes values through env
+// and binds the update to the head it inspected.
+const gateText = readFileSync(join(root, '.github/workflows/claude-quality-gate.yml'), 'utf8');
+// Every reason the gate would not update a behind pull request safely; empty when it would. Line-based on purpose:
+// it reads the committed text the way gate_contract.py does, so a reshaped job cannot pass by parsing differently.
+const SCOPES = ['      actions: write', '      contents: write', '      pull-requests: write']
+const GUARDS = ['[ "$EVENT" = pull_request ] || keep', '[ "$HEAD_REPO" = "$GH_REPO" ] || keep',
+  '[ "$ATTEMPT" = 1 ] || keep', 'expected_head_sha="$HEAD_SHA"']
+
+function topLevel(text, key) {
+  const out = []
+  let inside = false
+  for (const line of text.split('\n')) {
+    if (/^[A-Za-z_][\w-]*:/.test(line)) { inside = line.split(':')[0] === key; continue }
+    if (inside) out.push(line)
+  }
+  return out
+}
+
+function jobNames(text) {
+  return topLevel(text, 'jobs').filter((l) => /^ {2}[A-Za-z_][\w-]*:\s*$/.test(l)).map((l) => l.trim().replace(/:$/, ''))
+}
+
+function jobBlock(text, job) {
+  const out = []
+  let inside = false
+  for (const line of topLevel(text, 'jobs')) {
+    if (/^ {2}[A-Za-z_][\w-]*:/.test(line)) { inside = line.trim().replace(/:$/, '') === job; continue }
+    if (inside) out.push(line)
+  }
+  return out
+}
+
+function permissions(block) {
+  const out = []
+  let inside = false
+  for (const line of block) {
+    if (/^ {4}[A-Za-z_][\w-]*:/.test(line)) { inside = line.trim() === 'permissions:'; continue }
+    if (inside) out.push(line)
+  }
+  return out.sort()
+}
+
+function updateBranchProblems(text) {
+  if (!jobNames(text).includes('update-branch')) return ['the gate has no update-branch job']
+  const problems = []
+  if (jobNames(text)[0] !== 'update-branch') problems.push('update-branch is not the first job')
+  const job = jobBlock(text, 'update-branch')
+  if (JSON.stringify(permissions(job)) !== JSON.stringify(SCOPES)) problems.push('update-branch permissions differ')
+  if (job.some((l) => /^ {4}if:/.test(l))) problems.push('update-branch is conditional')
+  const body = job.join('\n')
+  if (body.includes('actions/checkout')) problems.push('update-branch checks out pull request code')
+  for (const guard of GUARDS) if (!body.includes(guard)) problems.push(`update-branch lacks ${guard}`)
+  if ((body.split('        run: |')[1] ?? '').includes('${{')) problems.push('update-branch interpolates an expression into its script')
+  const build = jobBlock(text, 'build')
+  if (!build.includes('    needs: [update-branch]')) problems.push('build does not wait for update-branch')
+  if (build.some((l) => /^ {4}if:/.test(l))) problems.push('build is conditional')
+  if (!topLevel(text, 'on').includes('  workflow_dispatch: {}')) problems.push('the gate cannot be dispatched on the updated head')
+  return problems
+}
+
+test('the quality gate updates a behind pull request before its suite, and each guarded property goes red when lost', () => {
+  assert.deepEqual(updateBranchProblems(gateText), []);
+  const mutated = (old, replacement) => {
+    assert.ok(gateText.includes(old), `fixture text missing: ${old}`);
+    return updateBranchProblems(gateText.replace(old, replacement));
+  };
+  assert.ok(mutated('  update-branch:\n', '  update-branch-gone:\n').includes('the gate has no update-branch job'));
+  assert.ok(mutated('jobs:\n  update-branch:\n', 'jobs:\n  first:\n    runs-on: ubuntu-latest\n  update-branch:\n').includes('update-branch is not the first job'));
+  assert.ok(mutated('  update-branch:\n    # BEHIND', '  update-branch:\n    if: false\n    # BEHIND').includes('update-branch is conditional'));
+  assert.ok(mutated('    needs: [update-branch]\n', '').includes('build does not wait for update-branch'));
+  assert.ok(mutated('    needs: [update-branch]\n', '    needs: [update-branch]\n    if: false\n').includes('build is conditional'));
+  assert.ok(mutated('    steps:\n      - name: Update a behind', '    steps:\n      - uses: actions/checkout@v4\n      - name: Update a behind').includes('update-branch checks out pull request code'));
+  assert.ok(mutated('      actions: write\n', '      actions: write\n      packages: write\n').includes('update-branch permissions differ'));
+  assert.ok(mutated('[ "$EVENT" = pull_request ] || keep', 'true').includes('update-branch lacks [ "$EVENT" = pull_request ] || keep'));
+  assert.ok(mutated(`[ "$HEAD_REPO" = "$GH_REPO" ] || keep`, 'true').includes(`update-branch lacks [ "$HEAD_REPO" = "$GH_REPO" ] || keep`));
+  assert.ok(mutated(`[ "$ATTEMPT" = 1 ] || keep`, 'true').includes(`update-branch lacks [ "$ATTEMPT" = 1 ] || keep`));
+  assert.ok(mutated(`expected_head_sha="$HEAD_SHA"`, 'true').includes(`update-branch lacks expected_head_sha="$HEAD_SHA"`));
+  assert.ok(mutated('keep() { echo', 'echo "${{ github.head_ref }}"\n          keep() { echo').includes('update-branch interpolates an expression into its script'));
+  assert.ok(mutated('  workflow_dispatch: {}\n', '').includes('the gate cannot be dispatched on the updated head'));
+});
