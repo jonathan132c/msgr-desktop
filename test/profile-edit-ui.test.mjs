@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { profileCodec } from '../dist/main/profile-codec.js';
+import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
 import { jpegFixture } from './fixtures/attachments/exif-fixtures.mjs';
 import { profileEditFixture, within } from './fixtures/profile-edit/harness.mjs';
 import { loadProfileEditUi } from './fixtures/profile-edit/ui.mjs';
@@ -54,12 +55,14 @@ test('MSGR-15.1 AC2: the UI adds no validation of its own: an over-long name rea
   try {
     const ui = await loadProfileEditUi(x.handlers);
     await ui.idle('prefill');
-    for (const [id, max] of [['profile-edit-first', '64'], ['profile-edit-last', '64'], ['profile-edit-about', '140'], ['ob-profile-first', '64'], ['ob-profile-about', '140']]) {
-      assert.equal(ui.by(id).getAttribute('maxlength'), max, `${id}: the artboard's affordance`);
+    // MSGR-11.206 N1: only About carries the artboard's maxlength (OnboardProfile.dc.html:56); First / Last have none (:48, :52).
+    for (const [id, max] of [['profile-edit-first', null], ['profile-edit-last', null], ['profile-edit-about', '140'], ['ob-profile-first', null],
+      ['ob-profile-last', null], ['ob-profile-about', '140']]) {
+      assert.equal(ui.by(id).getAttribute('maxlength'), max, `${id}: the artboard's maxlength`);
     }
-    ui.type('profile-edit-first', 'a'.repeat(64)); ui.type('profile-edit-last', 'b'.repeat(64));
+    ui.type('profile-edit-first', 'a'.repeat(80)); ui.type('profile-edit-last', 'b'.repeat(80));
     ui.click('profile-edit-save'); await ui.idle('refused');
-    assert.equal(ui.used('profiles.editSave')[0].payload.name.length, 129, 'sent as typed');
+    assert.equal(ui.used('profiles.editSave')[0].payload.name.length, 161, 'sent as typed, past the 64 a removed maxlength would have cut');
     assert.equal(ui.by('profile-edit-note').textContent, 'That profile can’t be saved: the name, about or photo is too long or not allowed. Nothing was changed.');
     assert.equal(x.relay.writes().length, 0, 'nothing published');
     await x.choose('notes.txt', Buffer.from('plain text'));
@@ -103,4 +106,79 @@ test('MSGR-15.1: profile-edit.css is the editor\'s ONE theme file, its values th
   assert.match(css, /\.profile-edit\[hidden\] \{ display: none; \}/);
   // No product colour outside tokens.css: every colour is a var().
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-fA-F]{3,8}\b|rgb\(/);
+});
+
+// MSGR-11.206-DESKTOP: the review nits of MSGR-15.1-DESKTOP, each named (N1, no First / Last maxlength, is in the AC2 test above).
+test('MSGR-11.206 N2: an empty required First name carries data-warn, which the shipped CSS draws in the artboard\'s warn border', async () => {
+  const x = await profileEditFixture();
+  try {
+    const ui = await loadProfileEditUi(x.handlers);
+    await ui.idle('prefill');
+    for (const id of ['profile-edit-first', 'ob-profile-first']) assert.equal(ui.by(id).hasAttribute('data-warn'), true, `${id}: empty = warn`);
+    assert.equal(ui.by('profile-edit-last').hasAttribute('data-warn'), false, 'the optional Last name never warns');
+    ui.type('profile-edit-first', 'Rowan');
+    assert.equal(ui.by('profile-edit-first').hasAttribute('data-warn'), false, 'a first name clears the warn');
+    ui.type('profile-edit-first', '   ');
+    assert.equal(ui.by('profile-edit-first').hasAttribute('data-warn'), true, 'blank is empty (trimmed, as Save reads it)');
+    // OnboardProfile.dc.html:86 firstBorder: f ? var(--line) : var(--warn).
+    assert.match(await read('src/renderer/profile-edit.css'), /\.profile-edit-input\[data-warn\] \{ border-color: var\(--color-warn\); \}/);
+  } finally { await x.cleanup(); }
+});
+
+// N3's two sub-paths are separate tests, so a fix of one cannot mask the other.
+const unavailableCopy = 'Your profile can’t be changed on this computer right now.';
+test('MSGR-11.206 N3a: an unavailable prefill is said in the note at load, never an editor that looks editable and empty', async () => {
+  const x = await profileEditFixture();
+  try {
+    // The production boundary with no service answers state `unavailable`.
+    const ui = await loadProfileEditUi({ ...x.handlers, ...profileEditBoundary(() => null) });
+    await ui.idle('unready prefill');
+    assert.equal(ui.by('profile').dataset.state, 'unavailable');
+    for (const id of ['profile-edit-note', 'ob-profile-note']) {
+      assert.equal(ui.by(id).textContent, unavailableCopy, `${id}: said at load, not first on Save`);
+      assert.equal(ui.by(id).hasAttribute('data-warn'), true, id);
+    }
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.206 N3b: a failed (rejected) prefill is said in the note at load, not swallowed', async () => {
+  const x = await profileEditFixture();
+  try {
+    const ui = await loadProfileEditUi({ ...x.handlers, 'profiles.editView': () => { throw new Error('prefill failed'); } });
+    await ui.idle('rejected prefill');
+    assert.equal(ui.used('profiles.editView').length > 0, true, 'the prefill was asked');
+    assert.equal(ui.by('profile').dataset.state, 'unavailable');
+    assert.equal(ui.by('profile-edit-note').textContent, unavailableCopy, 'rejected: said at load');
+    assert.equal(ui.by('profile-edit-note').hasAttribute('data-warn'), true);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.206 N4: refusal and error notes carry data-warn (the warn colour), a saved answer does not', async () => {
+  const x = await profileEditFixture();
+  try {
+    const ui = await loadProfileEditUi(x.handlers);
+    await ui.idle('prefill');
+    const note = ui.by('profile-edit-note');
+    ui.type('profile-edit-first', 'a'.repeat(200));
+    ui.click('profile-edit-save'); await ui.idle('refused');
+    assert.match(note.textContent, /can’t be saved/); assert.equal(note.hasAttribute('data-warn'), true, 'refused warns');
+    ui.type('profile-edit-first', 'Rowan');
+    x.relay.fail.put = 503;
+    ui.click('profile-edit-save'); await ui.idle('offline');
+    assert.match(note.textContent, /Can’t reach the server/); assert.equal(note.hasAttribute('data-warn'), true, 'offline warns');
+    delete x.relay.fail.put;
+    ui.click('profile-edit-save'); await ui.idle('saved');
+    assert.equal(note.textContent, 'Saved. People you message see your new profile.');
+    assert.equal(note.hasAttribute('data-warn'), false, 'saved does not warn');
+    const [css, onboarding] = await Promise.all([read('src/renderer/profile-edit.css'), read('src/renderer/onboarding.css')]);
+    assert.match(css, /#profile-edit-note\[data-warn\] \{ color: var\(--color-warn\); \}/, 'the settings note\'s warn colour');
+    assert.match(onboarding, /\.onboarding-help\[data-warn\] \{ color: var\(--color-warn\); \}/, 'the onboarding note\'s (existing) warn colour');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.206 N5: profile-edit.css reuses onboarding.css\'s hint size, field gap and focus width instead of duplicating them', async () => {
+  const [css, html] = await Promise.all([read('src/renderer/profile-edit.css'), read('src/renderer/index.html')]);
+  for (const name of ['--pe-hint-size', '--pe-field-gap', '--pe-focus']) assert.doesNotMatch(css, new RegExp(`${name}\\b`), `${name} is not redeclared`);
+  for (const name of ['--ob-help-size', '--ob-field-gap', '--ob-focus']) assert.match(css, new RegExp(`var\\(${name}\\)`), `uses ${name}`);
+  assert.ok(html.indexOf('href="./onboarding.css"') < html.indexOf('href="./profile-edit.css"'), 'onboarding.css (declaring them on :root) loads first');
 });

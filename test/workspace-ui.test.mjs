@@ -327,9 +327,10 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     // the main process, which asks the server; shown only in the onboarding view).
     '<input id="onboarding-name" class="onboarding-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="onboarding-help">',
     // MSGR-15.1-DESKTOP: onboarding step 2's profile fields (profile-edit.js; name and about leave only through
-    // profiles.editSave to the main process, which seals them with profile-codec.ts before anything is sent).
-    '<input id="ob-profile-first" class="profile-edit-input" type="text" maxlength="64" autocomplete="given-name">',
-    '<input id="ob-profile-last" class="profile-edit-input" type="text" maxlength="64" autocomplete="family-name">',
+    // profiles.editSave to the main process, which seals them with profile-codec.ts before anything is sent; MSGR-11.206-DESKTOP:
+    // First / Last carry no maxlength, as the artboard).
+    '<input id="ob-profile-first" class="profile-edit-input" type="text" autocomplete="given-name">',
+    '<input id="ob-profile-last" class="profile-edit-input" type="text" autocomplete="family-name">',
     '<input id="ob-profile-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">',
     '<input type="checkbox" id="diagnostics-opt-in" disabled>',
     // MSGR-20.6-DESKTOP: Settings > Sounds' Message sounds checkbox (sounds-settings.js; this window's storage only, never sent).
@@ -340,8 +341,8 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     // process, which asks the server; shown only for an account with a username; MSGR-11.113-DESKTOP: described by its suffix too).
     '<input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-suffix username-hint">',
     // MSGR-15.1-DESKTOP: Settings > Profile's fields (profile-edit.js; the same profiles.editSave path as onboarding's).
-    '<input id="profile-edit-first" class="profile-edit-input" type="text" maxlength="64" autocomplete="given-name">',
-    '<input id="profile-edit-last" class="profile-edit-input" type="text" maxlength="64" autocomplete="family-name">',
+    '<input id="profile-edit-first" class="profile-edit-input" type="text" autocomplete="given-name">',
+    '<input id="profile-edit-last" class="profile-edit-input" type="text" autocomplete="family-name">',
     '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
